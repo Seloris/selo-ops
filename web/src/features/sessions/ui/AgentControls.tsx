@@ -3,7 +3,7 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownCheck, DropdownItem, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
-import { BugIcon, CheckIcon, ChatIcon, MoreIcon, PlayIcon, RefreshIcon, RobotIcon, SearchIcon } from "../../../shared/ui/icons.tsx";
+import { BugIcon, ChatIcon, FlaskIcon, MoreIcon, PlayIcon, RefreshIcon, RobotIcon, SearchIcon } from "../../../shared/ui/icons.tsx";
 import { agentModelOf, modelOptions, optionOf, type AgentModel, type LaunchModel } from "../../settings/ui/launchModels.ts";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import type { Agent, AgentKind } from "../data/sessionView.ts";
@@ -261,6 +261,6 @@ export function AgentStateLabel({ label, tone }: { label: string; tone: DotTone 
 export function AgentIcon({ kind }: { kind: AgentKind }) {
   if (kind === "bugMonitor") return <BugIcon />;
   if (kind === "researcher") return <SearchIcon />;
-  if (kind === "qaTester") return <CheckIcon />;
+  if (kind === "qaTester") return <FlaskIcon />;
   return <RobotIcon />;
 }

@@ -10,7 +10,7 @@ import { Grip } from "../../../shared/ui/Grip.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { BackIcon, ChevronRightIcon, HistoryIcon } from "../../../shared/ui/icons.tsx";
+import { BackIcon, ChevronRightIcon, FlaskIcon, HistoryIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
@@ -661,7 +661,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               label={t("workbench.page.tabs")}
               options={[
                 { value: "board" as const, label: t("workbench.tab.board", { count: cards.filter((c) => c.status !== "done" && c.status !== "archived").length }) },
-                { value: "qa" as const, label: t("workbench.tab.qa", { count: runList.length }) },
+                { value: "qa" as const, label: t("workbench.tab.qa", { count: runList.length }), icon: <FlaskIcon /> },
               ]}
               value={tab}
               onChange={(next) => setParam({ tab: next, ticket: null, entry: null, pr: null, qa: null })}

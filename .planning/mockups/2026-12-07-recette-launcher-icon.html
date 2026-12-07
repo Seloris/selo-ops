@@ -1,0 +1,1352 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recette sur le lanceur du Dashboard Projet</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count (sessions-live FR-100): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status colours, reused by the landing entries, the ticket types and the recette's verdicts (workbench FR-31, FR-42, FR-43): coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --qa-agent   a researcher's and a qa-tester's stripe, icon and category line (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
+   --effort, --effort-text   a ticket's size and quota shares (workbench FR-60): olive, its fill the stronger the bigger the effort, and the text on a full fill; no state, ticket type, lane nor agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   --qs-treated, --qs-discuss, --qs-changed   a question sheet's treated points, points in discussion and changed points (sessions-live FR-167, FR-170): emerald, fuchsia, yellow, from the bugs', the mockup lane's and the delta's tokens
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --qa-agent: #0e6e80;
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
+    --effort: #5f6b12;
+    --effort-text: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --qa-agent: #3fb3c4;
+    --base-checkout: #d6a46c;
+    --base-checkout-soft: rgba(214,164,108,.16);
+    --effort: #c3cf6a;
+    --effort-text: #1b1f04;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --qa-agent: #0e6e80;
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
+  --effort: #5f6b12;
+  --effort-text: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --qa-agent: #3fb3c4;
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  --effort: #c3cf6a;
+  --effort-text: #1b1f04;
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » and « Merge interrompu » coral, « Orphelin » and « Déjà mergé » slate; no state
+   colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+  --land-interrupted: var(--land-failed);
+  --land-on-base: var(--land-orphan);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-167, FR-170: a question sheet's treated points (emerald), its points in discussion (fuchsia, the mockup
+   lane's) and a point the session changed (yellow, a delta's change), in their chips and its bar, both themes following them;
+   no state colour. */
+:root {
+  --qs-treated: var(--bug-fixed);
+  --qs-discuss: var(--lane-mockup);
+  --qs-changed: var(--delta-change);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+/* The page under the skin: reads the skin's tokens only (the selo plugin's skins/recipes.css, page section). */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+.theme-dark {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --qa-agent: #3fb3c4;
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  --effort: #c3cf6a;
+  --effort-text: #1b1f04;
+  color-scheme: dark;
+}
+
+/* Derived tokens restated in the dark block, so they follow it (overrides.css defines them on :root). */
+.theme-dark {
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --item-border: var(--border-width) solid var(--border);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+  color: var(--text);
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+}
+
+/* ---------- mockup frame (not part of the app) ---------- */
+body { padding: 24px 16px 64px; }
+.intro { max-width: 1280px; margin: 0 auto 28px; display: grid; gap: 6px; }
+.intro h1 { margin: 0; font-family: var(--font-display); font-size: 1.6em; font-weight: 600; }
+.intro p { margin: 0; color: var(--text-muted); max-width: 900px; }
+.plate { margin: 0 auto 40px; display: grid; gap: 10px; max-width: 1280px; }
+.plate > h2 { margin: 0; font-size: 1.02em; font-weight: 600; }
+.plate > p { margin: 0; color: var(--text-muted); font-size: 0.9em; max-width: 900px; }
+.frame { position: relative; width: 1280px; max-width: 100%; padding: 12px 16px; border: var(--border-width) dashed var(--border); border-radius: var(--radius-control); background: var(--surface); }
+.frame.phone { width: 360px; }
+.frame.theme-dark { background: var(--surface); }
+.cap { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8em; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.cap b { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 6px; color: var(--accent-soft-text); background: var(--accent-soft); border-radius: var(--radius-pill); }
+.cap.today b { color: var(--text-muted); background: var(--surface-2); }
+.stack { display: grid; gap: 14px; }
+.note { font-size: 0.82em; color: var(--text-muted); }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* the matrix of states */
+.matrix { width: 100%; border-collapse: collapse; font-size: 0.86em; }
+.matrix th, .matrix td { padding: 10px 12px; text-align: left; vertical-align: middle; border-bottom: var(--border-width) solid var(--border); }
+.matrix th { font-weight: 600; color: var(--text-muted); font-size: 0.9em; }
+.matrix td.k { color: var(--text-muted); white-space: nowrap; }
+.matrix .cell { display: flex; align-items: center; gap: 10px; }
+.tip { font-size: 0.82em; color: var(--text-muted); }
+
+/* the icons, enlarged only in the « icônes » plate */
+.icons { display: flex; flex-wrap: wrap; gap: 28px; }
+.icons > div { display: grid; gap: 8px; justify-items: start; }
+.icons .big { display: flex; align-items: center; gap: 14px; color: var(--qa-agent); }
+.icons .big svg.i { width: 48px; height: 48px; stroke-width: 2; }
+.icons .big svg.s15 { width: 15px; height: 15px; }
+.icons .big svg.s14 { width: 14px; height: 14px; }
+
+/* ---------- ProjectLauncher.module.css (copied) ---------- */
+.rest { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.rest .fieldBox { flex: 1; min-width: 0; }
+.restChips { display: inline-flex; flex: none; align-items: center; gap: 8px; }
+.types, .dests { display: inline-flex; gap: 4px; }
+.dests { padding-left: 8px; border-left: var(--border-width) solid var(--border); }
+.typeDot, .tile {
+  --agent: var(--text-muted);
+  position: relative;
+  display: grid; place-items: center;
+  width: 26px; height: 26px; padding: 0;
+  color: var(--chip, var(--agent));
+  background: color-mix(in srgb, var(--chip, var(--agent)) 14%, transparent);
+  border: 0; border-radius: var(--radius-pill); cursor: pointer;
+}
+.tile { border-radius: var(--radius-control); }
+.typeDot svg.i, .tile svg.i { width: 14px; height: 14px; }
+.tile:disabled, .chip:disabled { cursor: default; opacity: 0.55; }
+.open { display: grid; gap: 10px; }
+.fieldBox { display: grid; gap: 4px; }
+.field-mock { display: flex; align-items: center; min-height: var(--control-h); padding: 0 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); font-size: 0.95em; }
+.field-mock span { overflow: hidden; text-overflow: ellipsis; }
+.field-mock.tall { align-items: flex-start; min-height: calc(var(--control-h) * 2.3); padding: 10px 12px; color: var(--text); white-space: normal; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-top: 10px; border-top: var(--border-width) solid var(--border); }
+.chipsLabel { font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.group { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  --agent: var(--text-muted);
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 30px; padding: 0 12px 0 10px;
+  font: inherit; font-size: 0.84em; font-weight: 500; white-space: nowrap;
+  color: var(--text); background: var(--item-bg);
+  border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); cursor: pointer;
+}
+.chip svg.i { width: 15px; height: 15px; color: var(--chip, var(--agent)); }
+.chip[aria-pressed="true"] {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--chip, var(--agent)) 14%, transparent);
+  border-color: var(--chip, var(--agent));
+  box-shadow: inset 0 0 0 var(--border-width) var(--chip, var(--agent));
+}
+.chip.icon-only { padding: 0 9px; }
+.dest { border-radius: var(--radius-control); }
+.researcher { --agent: var(--researcher); }
+.qa { --agent: var(--qa-agent); }
+.free { --agent: var(--lane-free); }
+.sep { width: var(--border-width); height: 20px; margin: 0 4px; background: var(--border); }
+.hint { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82em; color: var(--text-muted); }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.buttons { display: inline-flex; gap: 8px; margin-left: auto; }
+/* Button.module.css .sm and Segmented.module.css (copied) */
+.btn.sm { height: calc(var(--control-h) - 10px); padding: 0 12px; gap: 7px; font-size: 0.87em; }
+.btn svg.i { width: 15px; height: 15px; }
+.btn.round { width: var(--control-h); padding: 0; justify-content: center; border-radius: var(--radius-pill); }
+.seg { display: inline-flex; align-items: center; gap: 2px; height: calc(var(--control-h) - 4px); padding: 3px; background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); }
+.seg .option { display: inline-flex; align-items: center; gap: 7px; height: 100%; padding: 0 12px; font: inherit; font-size: 0.87em; font-weight: 500; white-space: nowrap; color: var(--text-muted); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 3px); }
+.seg .option[aria-pressed="true"] { font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); }
+.seg .option svg.i { width: 15px; height: 15px; color: var(--qa-agent); }
+/* SessionBits .monitor .qaTester and CategoryLine (copied, simplified) */
+.rowmock { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 0.9em; background: var(--item-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: inset 3px 0 0 var(--qa-agent); }
+.rowmock .ico { display: inline-flex; color: var(--qa-agent); }
+.rowmock .ico svg.i { width: 14px; height: 14px; }
+.rowmock .muted { color: var(--text-muted); font-size: 0.9em; margin-left: auto; }
+.catline { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 0.86em; font-weight: 600; color: var(--qa-agent); background: color-mix(in srgb, var(--qa-agent) 10%, transparent); border-radius: var(--radius-control); }
+.catline svg.i { width: 14px; height: 14px; }
+.where { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.where > div { display: grid; gap: 8px; align-content: start; }
+
+/* ---------- NEW: the recette's state on the launcher ---------- */
+/* B: a dot at the tile's corner, the last recette's outcome in its verdict colour (workbench FR-31's tokens); running pulses in --working. */
+.pip { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--s); box-shadow: 0 0 0 2px var(--surface); }
+.pip.run { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+/* B and C: a small tag after the chip's label, in the outcome's colour (the « Suggéré » tag's recipe, .suggested). */
+.stat { display: inline-flex; align-items: center; gap: 4px; height: 17px; padding: 0 6px; font-size: 0.82em; font-weight: 600; color: var(--s); border: var(--border-width) solid color-mix(in srgb, var(--s) 55%, transparent); border-radius: var(--radius-pill); }
+.stat.dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--s); }
+.stat.run::before { animation: pulse 1.6s ease-in-out infinite; }
+/* C: the tile widened into a pill holding the icon and the short outcome. */
+.tile.wide { width: auto; gap: 5px; padding: 0 8px 0 6px; display: inline-flex; font: inherit; font-size: 0.76em; font-weight: 600; white-space: nowrap; }
+.tile.wide .t { color: var(--s, var(--agent)); }
+.chip .sub { font-weight: 400; color: var(--text-muted); }
+.s-failed { --s: var(--qa-failed); }
+.s-passed { --s: var(--qa-passed); }
+.s-blocked { --s: var(--qa-blocked); }
+.s-run { --s: var(--working); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 10v10M9 4l1.5 2M15 4l-1.5 2M4 10h4M16 10h4M4 15h4M16 15h4M5 20l3-2M19 20l-3-2"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-5-6-5M12 19h8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+  <!-- NEW candidates, drawn like icons.tsx: 24 viewBox, stroke 2, round caps and joins, currentColor -->
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.4A1.8 1.8 0 0 0 6.2 21h11.6a1.8 1.8 0 0 0 1.6-2.6L14 9.5V3"/><path d="M7.2 15h9.6"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m9 13.5 2 2 4-4"/></symbol>
+  <symbol id="i-tube" viewBox="0 0 24 24"><path d="M8 2h8"/><path d="M15 2v15.5a3 3 0 0 1-6 0V2"/><path d="M9 12h6"/></symbol>
+</svg>
+
+<header class="intro">
+  <h1>La recette sur le « Nouveau ticket » du Dashboard Projet · variante A retenue</h1>
+  <p><strong>Validé : variante A, la fiole, libellé « Recette », sans état sur le lanceur. La fiole remplace la coche partout où la recette se montre (tuile, puce, agent, lignes de session) et s’ajoute à l’onglet « Recette » seul, « Tableau » sans icône. B et C restent dessinées pour mémoire, non retenues.</strong></p>
+  <p>Aujourd’hui la recette n’a qu’une coche, qui se lit comme « fait » ou « validé » et ressemble aux coches de partout ailleurs. Trois variantes, chacune dessinée à côté de la version actuelle : A, une fiole (l’icône seule change) ; B, un presse-papiers coché, avec un point d’état sur la tuile et une étiquette sur la puce ; C, une éprouvette, avec le résultat écrit sur la tuile. Seule l’entrée « Recette » change : les points des tickets, « Recherche », « Session libre… » et « Nouveau ticket » gardent leur aspect. Thème clair, plus une planche en sombre.</p>
+</header>
+
+<!-- ============ Plate 1 : the icons ============ -->
+<section class="plate">
+  <h2>1 · Les icônes, agrandies puis à leur vraie taille (15 px sur la puce, 14 px sur la tuile)</h2>
+  <p>Aucune de ces icônes n’existe dans icons.tsx : la variante choisie y ajoute un export dessiné comme les autres (trait de 2, bouts arrondis), sans dépendance ni image externe. Le filet à papillons a été écarté : l’icône « Bug » est juste à côté, sur la même ligne. La loupe aussi : c’est « Recherche ».</p>
+  <div class="frame">
+    <div class="icons">
+      <div><span class="cap today"><b>Auj.</b>Coche</span><span class="big"><svg class="i"><use href="#i-check"/></svg><svg class="i s15"><use href="#i-check"/></svg><svg class="i s14"><use href="#i-check"/></svg></span></div>
+      <div><span class="cap"><b>A</b>Fiole</span><span class="big"><svg class="i"><use href="#i-flask"/></svg><svg class="i s15"><use href="#i-flask"/></svg><svg class="i s14"><use href="#i-flask"/></svg></span><span class="note">Lit « essai, test ». Peut évoquer la recherche.</span></div>
+      <div><span class="cap"><b>B</b>Presse-papiers coché</span><span class="big"><svg class="i"><use href="#i-clip"/></svg><svg class="i s15"><use href="#i-clip"/></svg><svg class="i s14"><use href="#i-clip"/></svg></span><span class="note">Lit « liste de contrôle », le plus proche de la recette.</span></div>
+      <div><span class="cap"><b>C</b>Éprouvette</span><span class="big"><svg class="i"><use href="#i-tube"/></svg><svg class="i s15"><use href="#i-tube"/></svg><svg class="i s14"><use href="#i-tube"/></svg></span><span class="note">Lit « test » ; fine à 14 px.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Plate 2 : rest line, 1280 ============ -->
+<section class="plate">
+  <h2>2 · Bureau 1280 px · l’entrée au repos, la dernière recette avec 2 KO</h2>
+  <p>Seule la deuxième tuile de session change. Survol de la tuile B ou C : « selo-ops/recette · dernière recette il y a 2 h : 5 OK · 2 KO · 0 bloqué(s) ». En A, l’infobulle reste celle d’aujourd’hui (« selo-ops/recette »).</p>
+  <div class="frame stack">
+    <span class="cap today"><b>Auj.</b>La coche</span>
+    <div class="rest">
+      <div class="restChips">
+        <span class="types">
+          <button class="typeDot" style="--chip: var(--wi-dev)" title="Dev"><svg class="i"><use href="#i-code"/></svg></button>
+          <button class="typeDot" style="--chip: var(--wi-idea)" title="Idée"><svg class="i"><use href="#i-bulb"/></svg></button>
+          <button class="typeDot" style="--chip: var(--wi-bug)" title="Bug"><svg class="i"><use href="#i-bug"/></svg></button>
+        </span>
+        <span class="dests">
+          <button class="tile researcher" title="selo-ops/recherche"><svg class="i"><use href="#i-search"/></svg></button>
+          <button class="tile qa" title="selo-ops/recette"><svg class="i"><use href="#i-check"/></svg></button>
+        </span>
+      </div>
+      <div class="fieldBox"><div class="field-mock"><span>Nouveau ticket : un dev, une idée, un bug… à créer ou à lancer tout de suite</span></div></div>
+      <button class="btn btn-quiet sm"><svg class="i"><use href="#i-terminal"/></svg>Session libre…</button>
+      <button class="btn btn-primary"><svg class="i"><use href="#i-plus"/></svg>Nouveau ticket</button>
+    </div>
+
+    <span class="cap"><b>A</b>Fiole, sans état</span>
+    <div class="rest">
+      <div class="restChips">
+        <span class="types">
+          <button class="typeDot" style="--chip: var(--wi-dev)"><svg class="i"><use href="#i-code"/></svg></button>
+          <button class="typeDot" style="--chip: var(--wi-idea)"><svg class="i"><use href="#i-bulb"/></svg></button>
+          <button class="typeDot" style="--chip: var(--wi-bug)"><svg class="i"><use href="#i-bug"/></svg></button>
+        </span>
+        <span class="dests">
+          <button class="tile researcher"><svg class="i"><use href="#i-search"/></svg></button>
+          <button class="tile qa" title="selo-ops/recette"><svg class="i"><use href="#i-flask"/></svg></button>
+        </span>
+      </div>
+      <div class="fieldBox"><div class="field-mock"><span>Nouveau ticket : un dev, une idée, un bug… à créer ou à lancer tout de suite</span></div></div>
+      <button class="btn btn-quiet sm"><svg class="i"><use href="#i-terminal"/></svg>Session libre…</button>
+      <button class="btn btn-primary"><svg class="i"><use href="#i-plus"/></svg>Nouveau ticket</button>
+    </div>
+
+    <span class="cap"><b>B</b>Presse-papiers, point d’état au coin</span>
+    <div class="rest">
+      <div class="restChips">
+        <span class="types">
+          <button class="typeDot" style="--chip: var(--wi-dev)"><svg class="i"><use href="#i-code"/></svg></button>
+          <button class="typeDot" style="--chip: var(--wi-idea)"><svg class="i"><use href="#i-bulb"/></svg></button>
+          <button class="typeDot" style="--chip: var(--wi-bug)"><svg class="i"><use href="#i-bug"/></svg></button>
+        </span>
+        <span class="dests">
+          <button class="tile researcher"><svg class="i"><use href="#i-search"/></svg></button>
+          <button class="tile qa s-failed" title="selo-ops/recette · dernière recette il y a 2 h : 5 OK · 2 KO · 0 bloqué(s)"><svg class="i"><use href="#i-clip"/></svg><span class="pip"></span></button>
+        </span>
+      </div>
+      <div class="fieldBox"><div class="field-mock"><span>Nouveau ticket : un dev, une idée, un bug… à créer ou à lancer tout de suite</span></div></div>
+      <button class="btn btn-quiet sm"><svg class="i"><use href="#i-terminal"/></svg>Session libre…</button>
+      <button class="btn btn-primary"><svg class="i"><use href="#i-plus"/></svg>Nouveau ticket</button>
+    </div>
+
+    <span class="cap"><b>C</b>Éprouvette, résultat écrit sur la tuile</span>
+    <div class="rest">
+      <div class="restChips">
+        <span class="types">
+          <button class="typeDot" style="--chip: var(--wi-dev)"><svg class="i"><use href="#i-code"/></svg></button>
+          <button class="typeDot" style="--chip: var(--wi-idea)"><svg class="i"><use href="#i-bulb"/></svg></button>
+          <button class="typeDot" style="--chip: var(--wi-bug)"><svg class="i"><use href="#i-bug"/></svg></button>
+        </span>
+        <span class="dests">
+          <button class="tile researcher"><svg class="i"><use href="#i-search"/></svg></button>
+          <button class="tile qa wide s-failed" title="selo-ops/recette · dernière recette il y a 2 h : 5 OK · 2 KO · 0 bloqué(s)"><svg class="i"><use href="#i-tube"/></svg><span class="t">2 KO</span></button>
+        </span>
+      </div>
+      <div class="fieldBox"><div class="field-mock"><span>Nouveau ticket : un dev, une idée, un bug… à créer ou à lancer tout de suite</span></div></div>
+      <button class="btn btn-quiet sm"><svg class="i"><use href="#i-terminal"/></svg>Session libre…</button>
+      <button class="btn btn-primary"><svg class="i"><use href="#i-plus"/></svg>Nouveau ticket</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Plate 3 : open, 1280 ============ -->
+<section class="plate">
+  <h2>3 · Bureau 1280 px · l’entrée ouverte, « Recette » choisie, la dernière recette avec 2 KO</h2>
+  <p>La ligne « Ticket » et « Session » ; « Recette » enfoncée, ses options dessous comme aujourd’hui (FR-39). Le reste de l’entrée ne change pas.</p>
+  <div class="frame stack">
+    <div class="open">
+      <div class="field-mock tall">Le parcours de création d’un ticket en mode Auto</div>
+    </div>
+
+    <span class="cap today"><b>Auj.</b></span>
+    <div class="chips">
+      <span class="chipsLabel">Ticket</span>
+      <div class="group">
+        <button class="chip"><svg class="i"><use href="#i-spark"/></svg>Auto</button>
+        <button class="chip" style="--chip: var(--wi-dev)"><svg class="i"><use href="#i-code"/></svg>Dev</button>
+        <button class="chip" style="--chip: var(--wi-idea)"><svg class="i"><use href="#i-bulb"/></svg>Idée</button>
+        <button class="chip" style="--chip: var(--wi-bug)"><svg class="i"><use href="#i-bug"/></svg>Bug</button>
+      </div>
+      <span class="sep"></span>
+      <span class="chipsLabel">Session</span>
+      <div class="group">
+        <button class="chip dest researcher"><svg class="i"><use href="#i-search"/></svg>Recherche</button>
+        <button class="chip dest qa" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Recette</button>
+        <button class="chip dest free"><svg class="i"><use href="#i-terminal"/></svg>Session libre…</button>
+      </div>
+    </div>
+
+    <span class="cap"><b>A</b></span>
+    <div class="chips">
+      <span class="chipsLabel">Ticket</span>
+      <div class="group">
+        <button class="chip"><svg class="i"><use href="#i-spark"/></svg>Auto</button>
+        <button class="chip" style="--chip: var(--wi-dev)"><svg class="i"><use href="#i-code"/></svg>Dev</button>
+        <button class="chip" style="--chip: var(--wi-idea)"><svg class="i"><use href="#i-bulb"/></svg>Idée</button>
+        <button class="chip" style="--chip: var(--wi-bug)"><svg class="i"><use href="#i-bug"/></svg>Bug</button>
+      </div>
+      <span class="sep"></span>
+      <span class="chipsLabel">Session</span>
+      <div class="group">
+        <button class="chip dest researcher"><svg class="i"><use href="#i-search"/></svg>Recherche</button>
+        <button class="chip dest qa" aria-pressed="true"><svg class="i"><use href="#i-flask"/></svg>Recette</button>
+        <button class="chip dest free"><svg class="i"><use href="#i-terminal"/></svg>Session libre…</button>
+      </div>
+    </div>
+
+    <span class="cap"><b>B</b></span>
+    <div class="chips">
+      <span class="chipsLabel">Ticket</span>
+      <div class="group">
+        <button class="chip"><svg class="i"><use href="#i-spark"/></svg>Auto</button>
+        <button class="chip" style="--chip: var(--wi-dev)"><svg class="i"><use href="#i-code"/></svg>Dev</button>
+        <button class="chip" style="--chip: var(--wi-idea)"><svg class="i"><use href="#i-bulb"/></svg>Idée</button>
+        <button class="chip" style="--chip: var(--wi-bug)"><svg class="i"><use href="#i-bug"/></svg>Bug</button>
+      </div>
+      <span class="sep"></span>
+      <span class="chipsLabel">Session</span>
+      <div class="group">
+        <button class="chip dest researcher"><svg class="i"><use href="#i-search"/></svg>Recherche</button>
+        <button class="chip dest qa" aria-pressed="true" title="Dernière recette il y a 2 h : 5 OK · 2 KO · 0 bloqué(s)"><svg class="i"><use href="#i-clip"/></svg>Recette<span class="stat dot s-failed">2 KO</span></button>
+        <button class="chip dest free"><svg class="i"><use href="#i-terminal"/></svg>Session libre…</button>
+      </div>
+    </div>
+
+    <span class="cap"><b>C</b></span>
+    <div class="chips">
+      <span class="chipsLabel">Ticket</span>
+      <div class="group">
+        <button class="chip"><svg class="i"><use href="#i-spark"/></svg>Auto</button>
+        <button class="chip" style="--chip: var(--wi-dev)"><svg class="i"><use href="#i-code"/></svg>Dev</button>
+        <button class="chip" style="--chip: var(--wi-idea)"><svg class="i"><use href="#i-bulb"/></svg>Idée</button>
+        <button class="chip" style="--chip: var(--wi-bug)"><svg class="i"><use href="#i-bug"/></svg>Bug</button>
+      </div>
+      <span class="sep"></span>
+      <span class="chipsLabel">Session</span>
+      <div class="group">
+        <button class="chip dest researcher"><svg class="i"><use href="#i-search"/></svg>Recherche</button>
+        <button class="chip dest qa" aria-pressed="true"><svg class="i"><use href="#i-tube"/></svg>Recette <span class="sub">· il y a 2 h</span><span class="stat s-failed">5 OK · 2 KO</span></button>
+        <button class="chip dest free"><svg class="i"><use href="#i-terminal"/></svg>Session libre…</button>
+      </div>
+    </div>
+
+    <div class="line">
+      <span class="hint">Lancée tout de suite ; le rapport arrive dans « Recette ».</span>
+      <span class="buttons"><button class="btn btn-primary sm">Lancer la recette</button></span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Plate 4 : states matrix, light ============ -->
+<section class="plate">
+  <h2>4 · Les états de la dernière recette, tuile au repos et puce non choisie (thème clair)</h2>
+  <p>L’état vient de la liste des recettes que le Dashboard Projet lit déjà (FR-29, toutes les 5 s) : la plus récente. Couleurs des verdicts de FR-31 (OK émeraude, KO corail, bloqué ardoise), « En cours » dans le bleu des sessions qui tournent. A n’affiche aucun état. « Désactivée » : mode CLI coupé, infobulle « Active le mode CLI dans Réglages » ; l’état reste lisible.</p>
+  <div class="frame">
+    <table class="matrix">
+      <thead><tr><th>Dernière recette</th><th>Auj.</th><th>A · Fiole</th><th>B · Presse-papiers</th><th>C · Éprouvette</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Aucune recette</td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-check"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-check"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-flask"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-flask"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-clip"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-clip"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-tube"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-tube"/></svg>Recette</span></div></td></tr>
+        <tr><td class="k">En cours</td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-check"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-check"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-flask"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-flask"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa s-run"><svg class="i"><use href="#i-clip"/></svg><span class="pip run"></span></span><span class="chip dest qa"><svg class="i"><use href="#i-clip"/></svg>Recette<span class="stat dot run s-run">En cours</span></span></div></td>
+          <td><div class="cell"><span class="tile qa wide s-run"><svg class="i"><use href="#i-tube"/></svg><span class="t">En cours</span></span><span class="chip dest qa"><svg class="i"><use href="#i-tube"/></svg>Recette <span class="sub">· il y a 4 min</span><span class="stat s-run">En cours</span></span></div></td></tr>
+        <tr><td class="k">Terminée, des KO</td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-check"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-check"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-flask"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-flask"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa s-failed"><svg class="i"><use href="#i-clip"/></svg><span class="pip"></span></span><span class="chip dest qa"><svg class="i"><use href="#i-clip"/></svg>Recette<span class="stat dot s-failed">2 KO</span></span></div></td>
+          <td><div class="cell"><span class="tile qa wide s-failed"><svg class="i"><use href="#i-tube"/></svg><span class="t">2 KO</span></span><span class="chip dest qa"><svg class="i"><use href="#i-tube"/></svg>Recette <span class="sub">· il y a 2 h</span><span class="stat s-failed">5 OK · 2 KO</span></span></div></td></tr>
+        <tr><td class="k">Terminée, tout OK</td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-check"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-check"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-flask"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-flask"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa s-passed"><svg class="i"><use href="#i-clip"/></svg><span class="pip"></span></span><span class="chip dest qa"><svg class="i"><use href="#i-clip"/></svg>Recette<span class="stat dot s-passed">OK</span></span></div></td>
+          <td><div class="cell"><span class="tile qa wide s-passed"><svg class="i"><use href="#i-tube"/></svg><span class="t">7 OK</span></span><span class="chip dest qa"><svg class="i"><use href="#i-tube"/></svg>Recette <span class="sub">· il y a 1 j</span><span class="stat s-passed">7 OK</span></span></div></td></tr>
+        <tr><td class="k">Terminée, bloquée sans KO</td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-check"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-check"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-flask"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-flask"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa s-blocked"><svg class="i"><use href="#i-clip"/></svg><span class="pip"></span></span><span class="chip dest qa"><svg class="i"><use href="#i-clip"/></svg>Recette<span class="stat dot s-blocked">1 bloqué</span></span></div></td>
+          <td><div class="cell"><span class="tile qa wide s-blocked"><svg class="i"><use href="#i-tube"/></svg><span class="t">1 bloqué</span></span><span class="chip dest qa"><svg class="i"><use href="#i-tube"/></svg>Recette <span class="sub">· il y a 3 j</span><span class="stat s-blocked">4 OK · 1 bloqué</span></span></div></td></tr>
+        <tr><td class="k">Sans rapport</td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-check"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-check"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-flask"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-flask"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa s-blocked"><svg class="i"><use href="#i-clip"/></svg><span class="pip"></span></span><span class="chip dest qa"><svg class="i"><use href="#i-clip"/></svg>Recette<span class="stat dot s-blocked">Sans rapport</span></span></div></td>
+          <td><div class="cell"><span class="tile qa wide s-blocked"><svg class="i"><use href="#i-tube"/></svg><span class="t">Sans rapport</span></span><span class="chip dest qa"><svg class="i"><use href="#i-tube"/></svg>Recette <span class="sub">· il y a 5 j</span><span class="stat s-blocked">Sans rapport</span></span></div></td></tr>
+        <tr><td class="k">Désactivée (2 KO)</td>
+          <td><div class="cell"><button class="tile qa" disabled><svg class="i"><use href="#i-check"/></svg></button><button class="chip dest qa" disabled><svg class="i"><use href="#i-check"/></svg>Recette</button></div></td>
+          <td><div class="cell"><button class="tile qa" disabled><svg class="i"><use href="#i-flask"/></svg></button><button class="chip dest qa" disabled><svg class="i"><use href="#i-flask"/></svg>Recette</button></div></td>
+          <td><div class="cell"><button class="tile qa s-failed" disabled><svg class="i"><use href="#i-clip"/></svg><span class="pip"></span></button><button class="chip dest qa" disabled><svg class="i"><use href="#i-clip"/></svg>Recette<span class="stat dot s-failed">2 KO</span></button></div></td>
+          <td><div class="cell"><button class="tile qa wide s-failed" disabled><svg class="i"><use href="#i-tube"/></svg><span class="t">2 KO</span></button><button class="chip dest qa" disabled><svg class="i"><use href="#i-tube"/></svg>Recette <span class="sub">· il y a 2 h</span><span class="stat s-failed">5 OK · 2 KO</span></button></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ Plate 5 : states matrix, dark ============ -->
+<section class="plate">
+  <h2>5 · Les mêmes, thème sombre (le cyan de la recette y est plus clair)</h2>
+  <div class="frame theme-dark">
+    <table class="matrix">
+      <thead><tr><th>Dernière recette</th><th>Auj.</th><th>A · Fiole</th><th>B · Presse-papiers</th><th>C · Éprouvette</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Aucune recette</td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-check"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-check"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-flask"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-flask"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-clip"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-clip"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-tube"/></svg></span><span class="chip dest qa"><svg class="i"><use href="#i-tube"/></svg>Recette</span></div></td></tr>
+        <tr><td class="k">En cours</td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-check"/></svg></span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-flask"/></svg></span></div></td>
+          <td><div class="cell"><span class="tile qa s-run"><svg class="i"><use href="#i-clip"/></svg><span class="pip run"></span></span><span class="chip dest qa"><svg class="i"><use href="#i-clip"/></svg>Recette<span class="stat dot run s-run">En cours</span></span></div></td>
+          <td><div class="cell"><span class="tile qa wide s-run"><svg class="i"><use href="#i-tube"/></svg><span class="t">En cours</span></span><span class="chip dest qa"><svg class="i"><use href="#i-tube"/></svg>Recette <span class="sub">· il y a 4 min</span><span class="stat s-run">En cours</span></span></div></td></tr>
+        <tr><td class="k">Terminée, des KO</td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-check"/></svg></span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-flask"/></svg></span></div></td>
+          <td><div class="cell"><span class="tile qa s-failed"><svg class="i"><use href="#i-clip"/></svg><span class="pip"></span></span><span class="chip dest qa" aria-pressed="true"><svg class="i"><use href="#i-clip"/></svg>Recette<span class="stat dot s-failed">2 KO</span></span></div></td>
+          <td><div class="cell"><span class="tile qa wide s-failed"><svg class="i"><use href="#i-tube"/></svg><span class="t">2 KO</span></span><span class="chip dest qa" aria-pressed="true"><svg class="i"><use href="#i-tube"/></svg>Recette <span class="sub">· il y a 2 h</span><span class="stat s-failed">5 OK · 2 KO</span></span></div></td></tr>
+        <tr><td class="k">Terminée, tout OK</td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-check"/></svg></span></div></td>
+          <td><div class="cell"><span class="tile qa"><svg class="i"><use href="#i-flask"/></svg></span><span class="chip dest qa" aria-pressed="true"><svg class="i"><use href="#i-flask"/></svg>Recette</span></div></td>
+          <td><div class="cell"><span class="tile qa s-passed"><svg class="i"><use href="#i-clip"/></svg><span class="pip"></span></span><span class="chip dest qa"><svg class="i"><use href="#i-clip"/></svg>Recette<span class="stat dot s-passed">OK</span></span></div></td>
+          <td><div class="cell"><span class="tile qa wide s-passed"><svg class="i"><use href="#i-tube"/></svg><span class="t">7 OK</span></span><span class="chip dest qa"><svg class="i"><use href="#i-tube"/></svg>Recette <span class="sub">· il y a 1 j</span><span class="stat s-passed">7 OK</span></span></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ Plate 6 : phone 360 ============ -->
+<section class="plate">
+  <h2>6 · Téléphone 360 px · au repos, puis ouverte sur « Recette »</h2>
+  <p>Sous 640 px (FR-36) : les points des tickets et « Session libre… » quittent la ligne de repos, « Nouveau ticket » devient un « + » rond ; ouverte, les puces gardent leur icône seule sauf celle choisie. L’icône porte donc seule le sens de « Recette ». C garde son texte court sur la tuile ; B son point.</p>
+  <div style="display:flex; flex-wrap:wrap; gap:20px">
+    <div class="stack"><span class="cap today"><b>Auj.</b></span>
+      <div class="frame phone stack">
+        <div class="rest"><span class="dests" style="border:0;padding:0"><span class="tile researcher"><svg class="i"><use href="#i-search"/></svg></span><span class="tile qa"><svg class="i"><use href="#i-check"/></svg></span></span><div class="fieldBox"><div class="field-mock"><span>Nouveau ticket : un dev, une idée…</span></div></div><button class="btn btn-primary round"><svg class="i"><use href="#i-plus"/></svg></button></div>
+        <div class="chips"><div class="group"><span class="chip icon-only"><svg class="i"><use href="#i-spark"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-dev)"><svg class="i"><use href="#i-code"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-idea)"><svg class="i"><use href="#i-bulb"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-bug)"><svg class="i"><use href="#i-bug"/></svg></span></div><span class="sep"></span><div class="group"><span class="chip dest researcher icon-only"><svg class="i"><use href="#i-search"/></svg></span><span class="chip dest qa" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Recette</span><span class="chip dest free icon-only"><svg class="i"><use href="#i-terminal"/></svg></span></div></div>
+      </div></div>
+    <div class="stack"><span class="cap"><b>A</b></span>
+      <div class="frame phone stack">
+        <div class="rest"><span class="dests" style="border:0;padding:0"><span class="tile researcher"><svg class="i"><use href="#i-search"/></svg></span><span class="tile qa"><svg class="i"><use href="#i-flask"/></svg></span></span><div class="fieldBox"><div class="field-mock"><span>Nouveau ticket : un dev, une idée…</span></div></div><button class="btn btn-primary round"><svg class="i"><use href="#i-plus"/></svg></button></div>
+        <div class="chips"><div class="group"><span class="chip icon-only"><svg class="i"><use href="#i-spark"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-dev)"><svg class="i"><use href="#i-code"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-idea)"><svg class="i"><use href="#i-bulb"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-bug)"><svg class="i"><use href="#i-bug"/></svg></span></div><span class="sep"></span><div class="group"><span class="chip dest researcher icon-only"><svg class="i"><use href="#i-search"/></svg></span><span class="chip dest qa" aria-pressed="true"><svg class="i"><use href="#i-flask"/></svg>Recette</span><span class="chip dest free icon-only"><svg class="i"><use href="#i-terminal"/></svg></span></div></div>
+      </div></div>
+    <div class="stack"><span class="cap"><b>B</b></span>
+      <div class="frame phone stack">
+        <div class="rest"><span class="dests" style="border:0;padding:0"><span class="tile researcher"><svg class="i"><use href="#i-search"/></svg></span><span class="tile qa s-failed"><svg class="i"><use href="#i-clip"/></svg><span class="pip"></span></span></span><div class="fieldBox"><div class="field-mock"><span>Nouveau ticket : un dev, une idée…</span></div></div><button class="btn btn-primary round"><svg class="i"><use href="#i-plus"/></svg></button></div>
+        <div class="chips"><div class="group"><span class="chip icon-only"><svg class="i"><use href="#i-spark"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-dev)"><svg class="i"><use href="#i-code"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-idea)"><svg class="i"><use href="#i-bulb"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-bug)"><svg class="i"><use href="#i-bug"/></svg></span></div><span class="sep"></span><div class="group"><span class="chip dest researcher icon-only"><svg class="i"><use href="#i-search"/></svg></span><span class="chip dest qa" aria-pressed="true"><svg class="i"><use href="#i-clip"/></svg>Recette<span class="stat dot s-failed">2 KO</span></span><span class="chip dest free icon-only"><svg class="i"><use href="#i-terminal"/></svg></span></div></div>
+      </div></div>
+    <div class="stack"><span class="cap"><b>C</b></span>
+      <div class="frame phone stack">
+        <div class="rest"><span class="dests" style="border:0;padding:0"><span class="tile researcher"><svg class="i"><use href="#i-search"/></svg></span><span class="tile qa wide s-failed"><svg class="i"><use href="#i-tube"/></svg><span class="t">2 KO</span></span></span><div class="fieldBox"><div class="field-mock"><span>Nouveau ticket : un dev…</span></div></div><button class="btn btn-primary round"><svg class="i"><use href="#i-plus"/></svg></button></div>
+        <div class="chips"><div class="group"><span class="chip icon-only"><svg class="i"><use href="#i-spark"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-dev)"><svg class="i"><use href="#i-code"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-idea)"><svg class="i"><use href="#i-bulb"/></svg></span><span class="chip icon-only" style="--chip: var(--wi-bug)"><svg class="i"><use href="#i-bug"/></svg></span></div><span class="sep"></span><div class="group"><span class="chip dest researcher icon-only"><svg class="i"><use href="#i-search"/></svg></span><span class="chip dest qa" aria-pressed="true"><svg class="i"><use href="#i-tube"/></svg>Recette<span class="stat s-failed">2 KO</span></span><span class="chip dest free icon-only"><svg class="i"><use href="#i-terminal"/></svg></span></div></div>
+      </div></div>
+  </div>
+</section>
+
+<!-- ============ Plate 7 : everywhere ============ -->
+<section class="plate">
+  <h2>7 · La même icône partout où la recette se montre (ici la fiole de A ; B ou C de la même façon)</h2>
+  <p>Une fois choisie, l’icône remplace la coche aussi dans Sessions live : la ligne « Recette » de la liste, l’agent recette d’un projet, les lignes et cartes des sessions de recette. L’onglet « Recette » du Dashboard Projet n’a aucune icône aujourd’hui : dessiné ici avec, « Tableau » restant sans icône (accepté).</p>
+  <div class="frame where">
+    <div><span class="cap">Onglet du Dashboard Projet</span>
+      <div><span class="cap today"><b>Auj.</b></span></div>
+      <span class="seg"><span class="option">Tableau · 12</span><span class="option" aria-pressed="true">Recette · 4</span></span>
+      <span class="cap"><b>A</b></span>
+      <span class="seg"><span class="option">Tableau · 12</span><span class="option" aria-pressed="true"><svg class="i"><use href="#i-flask"/></svg>Recette · 4</span></span>
+    </div>
+    <div><span class="cap">Ligne « Recette » de Sessions live</span>
+      <div class="catline"><svg class="i"><use href="#i-check"/></svg>Recette · selo-ops</div>
+      <div class="catline"><svg class="i"><use href="#i-flask"/></svg>Recette · selo-ops</div>
+    </div>
+    <div><span class="cap">Une session de recette dans la liste</span>
+      <div class="rowmock"><span class="ico"><svg class="i"><use href="#i-check"/></svg></span>Recette ciblée : le parcours Auto<span class="muted">il y a 2 h</span></div>
+      <div class="rowmock"><span class="ico"><svg class="i"><use href="#i-flask"/></svg></span>Recette ciblée : le parcours Auto<span class="muted">il y a 2 h</span></div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

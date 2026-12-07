@@ -1,6 +1,6 @@
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { BranchIcon, BugIcon, CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, RobotIcon, SearchIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, BugIcon, CheckIcon, CommitIcon, FileIcon, FlaskIcon, NoteIcon, QuestionIcon, RobotIcon, SearchIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
@@ -202,7 +202,7 @@ export function AgentMark({ session }: { session: Session }) {
   if (session.isRecette)
     return (
       <span className={`${styles.monitor} ${styles.qaTester}`}>
-        <CheckIcon />
+        <FlaskIcon />
       </span>
     );
   if (!session.isDevAgent) return null;

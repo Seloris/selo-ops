@@ -349,6 +349,16 @@ export function CheckIcon() {
   );
 }
 
+export function FlaskIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M9 3h6" />
+      <path d="M10 3v6.5L4.6 18.4A1.8 1.8 0 0 0 6.2 21h11.6a1.8 1.8 0 0 0 1.6-2.6L14 9.5V3" />
+      <path d="M7.2 15h9.6" />
+    </svg>
+  );
+}
+
 export function HourglassIcon() {
   return (
     <svg {...iconProps}>
