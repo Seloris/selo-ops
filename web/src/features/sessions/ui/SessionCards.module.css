@@ -87,12 +87,27 @@
 }
 
 .head {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
   min-width: 0;
   font-size: 0.87em;
+}
+
+/* sessions-live FR-52: the fir tree's card (SessionList's WorktreeMark) spans the card's head, under it, so that the
+   card's overflow never cuts it. */
+.head [data-worktree-tree] {
+  position: static;
+}
+
+.head [data-worktree-tip] {
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  width: auto;
+  max-width: none;
 }
 
 .meta {

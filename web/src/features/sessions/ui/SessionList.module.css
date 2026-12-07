@@ -418,6 +418,26 @@
   height: 14px;
 }
 
+/* sessions-live FR-52, FR-159: a removed worktree, its tree muted and struck through. */
+.treeRemoved {
+  color: var(--text-muted);
+}
+
+.treeRemoved .treeIcon {
+  position: relative;
+}
+
+.treeRemoved .treeIcon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -1px;
+  right: -1px;
+  height: 1.5px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
 /* sessions-live FR-97: the slot number of the worktree's live run, a small neutral pill right after the tree. */
 .slot {
   flex: none;
@@ -491,7 +511,8 @@
   font-family: var(--font-mono);
 }
 
-.main:focus-visible .tree > .treeTip,
+/* The row's .main button here, the card's (SessionCards.module.css) there. */
+button:focus-visible .tree > .treeTip,
 .treeShown > .treeTip {
   opacity: 1;
   visibility: visible;

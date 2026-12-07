@@ -12,8 +12,8 @@ import { isDevCommand, launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
-import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginWarning, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
-import type { SessionActions } from "./SessionList.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { WorktreeMark, type SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
 import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
 import { FoldButton, SubSessionList } from "./SubSessions.tsx";
@@ -93,7 +93,7 @@ export function SessionCards({
                 <span className={`${styles.meta} ${styles.mono}`}>· <span style={{ color: laneColor(s) }}>{workLabel(s)}</span><LandedVersion session={s} /><ModelTag session={s} /></span>
                 <OriginTag session={s} />
                 <BaseCheckoutTag session={s} />
-                <WorktreeStateTag session={s} />
+                <WorktreeMark session={s} />
                 <span className={styles.end}>
                   {hint && <MergeHint hint={hint} onOpen={actions.onOpen} />}
                   {works.length > 0 && <LandingProgress works={works} />}

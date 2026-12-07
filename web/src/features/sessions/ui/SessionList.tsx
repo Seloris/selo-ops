@@ -8,7 +8,7 @@ import { AGENT_ORDER, agentKeyOf, agentOf, agentRankOf, isAlwaysPinned, isLaunch
 import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
 import { agentClassOf, agentHint, canOpenAgent, agentKindClass, agentName, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
@@ -189,7 +189,6 @@ export function SessionList({
               {/* FR-155: in the fir tree's place (FR-52), the tags' column keeping its width. */}
               <BaseCheckoutTag session={s} />
               <WorktreeMark session={s} />
-              <WorktreeStateTag session={s} />
             </span>
             <span className={styles.counts}>
               <span className={styles.gauge}>{s.contextTokens !== null && <ContextGauge session={s} label={t("sessions.context.short", { tokens: formatTokens(s.contextTokens) })} />}</span>
@@ -373,27 +372,32 @@ function RowContext({ session, lead }: { session: Session; lead?: ReactNode }) {
   );
 }
 
-// sessions-live FR-52: a fir tree for a worktree's session, its card (name, branch, folder) shown on hover, on the
-// row's keyboard focus, or on a tap of the tree, which then does not open the detail.
-function WorktreeMark({ session }: { session: Session }) {
+// sessions-live FR-52, FR-159: a fir tree for a worktree's session, muted and struck once the worktree is removed, its
+// card (state, name, branch, folder) shown on hover, on the row's or card's keyboard focus, or on a tap of the tree,
+// which then does not open the detail.
+export function WorktreeMark({ session }: { session: Session }) {
   const [isShown, setShown] = useState(false);
   const name = worktreeOf(session.folder);
   if (name === null) return null;
+  const state = session.worktreeState === null ? null : t(`sessions.worktree.${session.worktreeState}`);
+  const label = session.branch ? t("sessions.worktree.label", { name, branch: session.branch }) : t("sessions.worktree.name", { name });
   const toggle = (e: MouseEvent) => {
     e.stopPropagation();
     setShown((shown) => !shown);
   };
   return (
     <>
-      <span className={`${styles.tree} ${isShown ? styles.treeShown : ""}`} onClick={toggle} onMouseLeave={() => setShown(false)}>
-        <span
-          role="img"
-          aria-label={session.branch ? t("sessions.worktree.label", { name, branch: session.branch }) : t("sessions.worktree.name", { name })}
-          className={styles.treeIcon}
-        >
+      <span
+        data-worktree-tree
+        className={`${styles.tree} ${session.worktreeState === "removed" ? styles.treeRemoved : ""} ${isShown ? styles.treeShown : ""}`}
+        onClick={toggle}
+        onMouseLeave={() => setShown(false)}
+      >
+        <span role="img" aria-label={state === null ? label : `${state}, ${label}`} className={styles.treeIcon}>
           <TreeIcon />
         </span>
-        <span className={styles.treeTip} aria-hidden="true">
+        <span className={styles.treeTip} data-worktree-tip aria-hidden="true">
+          {state !== null && <span>{state}</span>}
           <b>{t("sessions.worktree.name", { name })}</b>
           {session.branch && (
             <span>
