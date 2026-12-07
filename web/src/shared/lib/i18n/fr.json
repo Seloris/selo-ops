@@ -344,6 +344,8 @@
   "sessions.group.sessions_one": "{count} session",
   "sessions.group.sessions_other": "{count} sessions",
   "sessions.group.todo": "{count} à traiter",
+  "sessions.group.fold": "Replier {project}",
+  "sessions.group.unfold": "Déplier {project}",
   "sessions.group.changed_one": "{count} fichier non commité",
   "sessions.group.changed_other": "{count} fichiers non commités",
   "sessions.group.clean": "rien à commiter",

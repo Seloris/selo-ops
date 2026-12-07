@@ -134,6 +134,32 @@
   transition: transform 0.15s ease;
 }
 
+/* sessions-live FR-176: a project block's fold, its chevron alone at the band's start. */
+.fold {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0 -6px 0 -4px;
+  padding: 4px;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.fold:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+/* Folded, the band alone closes the block. */
+.group:not(.flat) > .head:last-child {
+  margin-bottom: -6px;
+  border-bottom: none;
+  border-radius: var(--radius-control);
+}
+
 .toggleOpen .chevron {
   transform: rotate(90deg);
 }

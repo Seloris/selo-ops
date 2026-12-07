@@ -25,10 +25,13 @@ export function SessionGroup({ header, isFlat = false, tint, isMuted = false, ch
 // FR-60: `newSessionOff`, worded, while « Lancer les sessions en CLI » is off or the API cannot be reached.
 // FR-106: `workbench` for a project Selo Ops lists, its « Prêt » entries counted, its label dropped at a phone's width.
 // FR-82: whatever the list's width, its counts and buttons going under its name when the list lacks room.
+// FR-176: the chevron first, folding the block down to this band.
 export function ProjectHeader({
   project,
   count,
   todoCount,
+  isFolded,
+  onToggleFold,
   newSessionOff,
   onNewSession,
   workbench,
@@ -37,6 +40,8 @@ export function ProjectHeader({
   project: Project;
   count: number;
   todoCount: number;
+  isFolded: boolean;
+  onToggleFold: () => void;
   newSessionOff: string | null;
   onNewSession?: () => void;
   workbench?: { readyCount: number; onOpen: () => void };
@@ -44,8 +49,14 @@ export function ProjectHeader({
   logo: ReactNode;
 }) {
   const changed = changedText(project);
+  const foldLabel = t(isFolded ? "sessions.group.unfold" : "sessions.group.fold", { project: project.name });
   return (
     <div className={styles.head}>
+      <button type="button" className={`${styles.fold} ${isFolded ? "" : styles.toggleOpen}`} aria-expanded={!isFolded} aria-label={foldLabel} title={foldLabel} onClick={onToggleFold}>
+        <span className={styles.chevron}>
+          <ChevronRightIcon />
+        </span>
+      </button>
       {logo}
       <span className={styles.name}>{project.name}</span>
       <span className={styles.meta}>

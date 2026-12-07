@@ -305,6 +305,10 @@ export const nestSessions = (
 // shortcut: ids of sessions gone stay stored (a few bytes each); prune them if the list ever grows large.
 export const SUB_SESSIONS_FOLDED_KEY = "selo-ops/sub-sessions-folded";
 
+// sessions-live FR-176: the project blocks the person folded, remembered in the browser.
+// shortcut: keys of projects gone stay stored; prune them if the list ever grows large.
+export const PROJECTS_FOLDED_KEY = "selo-ops/projects-folded";
+
 // sessions-live FR-91: the rows left once the folded parents hide their children.
 export function unfoldedSessions({ sessions, nodes }: Nested, foldedIds: ReadonlySet<string>): Session[] {
   const shown: Session[] = [];

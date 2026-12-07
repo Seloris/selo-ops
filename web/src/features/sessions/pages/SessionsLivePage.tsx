@@ -47,6 +47,7 @@ import {
   matches,
   mergedSessionsOf,
   openCountByProject,
+  PROJECTS_FOLDED_KEY,
   SUB_SESSIONS_FOLDED_KEY,
   unfoldedSessions,
   withoutArchivedChildren,
@@ -392,6 +393,8 @@ export function SessionsLivePage() {
   const [foldedAgents, setFoldedAgents] = useState<string[]>(() => parseFolded(readStored(FOLDED_KEY)));
   // sessions-live FR-139: the categories the person unfolded, as « {project}:{category} », remembered in this browser.
   const [unfoldedCategories, setUnfoldedCategories] = useState<string[]>(() => parseFolded(readStored(UNFOLDED_KEY)));
+  // sessions-live FR-176: the project blocks the person folded, remembered in this browser.
+  const [foldedProjects, setFoldedProjects] = useState<string[]>(() => parseFolded(readStored(PROJECTS_FOLDED_KEY)));
   // sessions-live FR-123: a session and the Dashboard Projet both open share the zone, one shown at a time.
   const front = frontOf(selected !== null, workbenchId !== null, params.get("front"));
   const isSwitching = selected !== null && workbenchId !== null;
@@ -1221,7 +1224,15 @@ export function SessionsLivePage() {
     return g.category === "research" ? unfoldedSessions(shown, foldedIds) : shownOf(shown);
   };
   // FR-78: the agents a folded line hides are not shown, nor the unpinned sessions of a folded category (FR-139).
+  // sessions-live FR-176: a folded project block shows its header alone.
+  const isBlockFolded = (b: Block) => b.kind === "project" && foldedProjects.includes(b.key);
+  const toggleProjectFold = (key: string) => {
+    const next = toggleFolded(foldedProjects, key);
+    setFoldedProjects(next);
+    writeStored(PROJECTS_FOLDED_KEY, next);
+  };
   const blockShown = (b: Block) => {
+    if (isBlockFolded(b)) return [];
     const strip = strips.get(b.key);
     const cats = categories.get(b.key);
     const agents = strip && !strip.isFolded ? shownOf(strip.agents) : [];
@@ -1438,6 +1449,8 @@ export function SessionsLivePage() {
           project={project}
           count={b.count}
           todoCount={b.todoCount + agentsTodoOutside(b)}
+          isFolded={isBlockFolded(b)}
+          onToggleFold={() => toggleProjectFold(b.key)}
           newSessionOff={newSessionOffText}
           onNewSession={selo ? () => openNewSessionDialog(selo.folder) : undefined}
           workbench={workbench}
@@ -1596,7 +1609,7 @@ export function SessionsLivePage() {
                 {blocks.length === 0 && <EmptyState>{emptyText}</EmptyState>}
                 {blocks.map((b) => (
                   <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))} tint={b.kind === "project" ? logoOf(projectName(b.key), logos?.[b.key]).background : undefined}>
-                    {renderBlock(b)}
+                    {!isBlockFolded(b) && renderBlock(b)}
                   </SessionGroup>
                 ))}
                 {showClosed && closed.sessions.length > 0 && (

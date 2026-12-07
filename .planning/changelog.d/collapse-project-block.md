@@ -1,0 +1,1 @@
+- Ajouté — Dans Sessions live, un chevron au début de l'en-tête d'un projet replie son bloc à son seul bandeau, sans le retirer du filtre ; le pli de chaque projet est retenu dans le navigateur.
