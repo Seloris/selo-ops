@@ -1,1 +1,0 @@
-- Corrigé — En vue Cartes, « {N} archivées » sous un agent ou une recherche affiche bien les sous-sessions archivées, grisées et en dernier, comme en vue Liste.
