@@ -16,6 +16,7 @@ What holds for Selo Ops as a Windows app of its own on the host machine, whateve
 - **BR-03** — In « Build », the app serves Selo Ops on a port reserved for it, which no dev slot, demo or test suite of the project ever takes, so that the host's own instance is never mistaken for a worktree's run; the agents it launches call it there, and a dev API of the same checkout, sharing its data, does not start while it runs.
 - **BR-04** — Whatever the mode, the app runs the project's dev front on a port reserved for it, 3901, and in « Dev » the dev API on another, 3902, both outside every dev slot, demo and test suite of the project and distinct from « Build »'s 3900 (BR-03), so that the dev front, the address the phone reaches through `tailscale serve`, never changes with the mode nor collides with a worktree's run.
 - **BR-05** — The app's window opens no other window: of the links a page opens in a new tab or a new window, only the https address of a claude.ai artifact (on `claude.ai` itself, no other host, port or account in it) leaves it, for the default browser (FR-12); every other one stays refused, so that no remote page gets a window of the app.
+- **BR-06** — The app's window grants the microphone, without asking, to the pages of Selo Ops' own local addresses alone (BR-01), so that the dictation (`app` FR-19) never waits on a prompt; any other page's microphone, and every other permission (camera included), stays WebView2's own choice.
 
 ## Functional requirements
 
@@ -31,6 +32,7 @@ What holds for Selo Ops as a Windows app of its own on the host machine, whateve
 - **FR-10** — In the app's window, « Mettre à jour » (`app` FR-28) launches the installer of `dist/` when it is newer than the app (BR-02), then the app quits, stopping what it started, so that the installer can replace it; a launch that fails shows « Impossible de lancer l'installeur : {raison} » in the panel, the app kept running; when only the interface or the API built is newer, it restarts the API as « Redémarrer l'API » does (FR-04) and reloads once the API answers again, a minute at most, as `app` FR-29 waits for it.
 - **FR-11** — In the app's window alone, « Réglages » (`app` FR-08) opens on the section « App de bureau »: « Mode » « Build · Dev », the current mode selected; a click on the other switches at once, as the tray menu's « Mode » does (FR-04), no « Enregistrer » needed; the mode stays the app's own setting, never in Claude Code's settings file (`settings` BR-01).
 - **FR-12** — In the app's window, a click on a claude.ai artifact's link (sessions-live FR-146) opens the artifact in the system's default browser, where the person is already signed in to claude.ai, never in a window of the app (BR-05).
+- **FR-13** — In the app's window, a dictation whose microphone cannot open (`app` FR-20) while Windows blocks the microphone (for the device, for the user or for desktop apps) says under the field « Windows bloque le micro pour les applications de bureau : ouvre Paramètres › Confidentialité et sécurité › Microphone. » instead of `app` FR-20's microphone message; any other failure, and any browser, keeps `app` FR-20's message.
 
 ## Non-goals
 

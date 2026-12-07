@@ -18,6 +18,10 @@ export function dictationBlock({ isSecure, canRecord, hasWhisper }: { isSecure: 
   return hasWhisper ? null : "noWhisper";
 }
 
+// app FR-20: a microphone that cannot open, missing (no audio input) or refused (denied, busy, any other reason).
+export const micFailure = (error: unknown): "micMissing" | "micDenied" =>
+  error instanceof DOMException && error.name === "NotFoundError" ? "micMissing" : "micDenied";
+
 // app FR-19: the text heard put in place of the selection, a space before it after a word, cut to the field's limit
 // (null: none); the cursor goes after it.
 export function insertDictation(value: string, start: number, end: number, text: string, maxLength: number | null): { value: string; cursor: number } {

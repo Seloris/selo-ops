@@ -3,8 +3,10 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::{AppHandle, Manager, Url, Webview};
 use tauri_winrt_notification::Toast;
+use windows::Win32::System::Registry::{RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
@@ -24,6 +26,47 @@ fn caller_origin(webview: &Webview) -> Result<String, String> {
     } else {
         Err("not Selo Ops".into())
     }
+}
+
+// `desktop` BR-06: the microphone is granted to Selo Ops' own addresses alone, so that the dictation (`app` FR-19) never
+// waits on WebView2's prompt; any other request, or any other page, is left to WebView2 as before. The top page's
+// address: a frame of another site needs its `allow="microphone"` all the same.
+pub fn permission_of(origin: &str, kind: PermissionKind) -> PermissionResponse {
+    if kind == PermissionKind::Microphone && ORIGINS.contains(&origin) {
+        PermissionResponse::Allow
+    } else {
+        PermissionResponse::Default
+    }
+}
+
+pub fn on_permission_request(webview: Webview, kind: PermissionKind) -> PermissionResponse {
+    webview.url().map_or(PermissionResponse::Default, |url| permission_of(&url.origin().ascii_serialization(), kind))
+}
+
+// Windows' privacy switches for the microphone: the device's, the user's, and « Autoriser les applications de bureau ».
+const MIC_CONSENT: &str = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+const MIC_SWITCHES: [(HKEY, &str); 3] = [(HKEY_LOCAL_MACHINE, ""), (HKEY_CURRENT_USER, ""), (HKEY_CURRENT_USER, r"\NonPackaged")];
+
+// Any switch off blocks the app's window; a value missing blocks nothing.
+pub fn is_mic_blocked(values: &[Option<String>]) -> bool {
+    values.iter().any(|value| value.as_deref() == Some("Deny"))
+}
+
+fn consent_value(root: HKEY, key: &str) -> Option<String> {
+    let key = windows::core::HSTRING::from(key);
+    let mut buffer = [0u16; 32];
+    let mut size = std::mem::size_of_val(&buffer) as u32;
+    let read = unsafe { RegGetValueW(root, &key, windows::core::w!("Value"), RRF_RT_REG_SZ, None, Some(buffer.as_mut_ptr().cast()), Some(&mut size)) };
+    // `size` counts bytes, the closing NUL included.
+    read.is_ok().then(|| String::from_utf16_lossy(&buffer[..(size as usize / 2).saturating_sub(1)]))
+}
+
+// `desktop` FR-13: whether Windows itself keeps the app from the microphone, asked by the page once a dictation's
+// microphone is refused, so that it names what to open.
+#[tauri::command]
+pub fn mic_blocked(webview: Webview) -> Result<bool, String> {
+    caller_origin(&webview)?;
+    Ok(is_mic_blocked(&MIC_SWITCHES.map(|(root, tail)| consent_value(root, &format!("{MIC_CONSENT}{tail}")))))
 }
 
 // A page of Selo Ops: a path of its origin, never another host.
@@ -337,6 +380,36 @@ mod tests {
         assert_eq!(serde_json::from_str::<Mode>("\"dev\"").ok(), Some(Mode::Dev));
         assert_eq!(serde_json::from_str::<Mode>("\"build\"").ok(), Some(Mode::Build));
         assert!(serde_json::from_str::<Mode>("\"prod\"").is_err());
+    }
+
+    #[test]
+    fn the_microphone_alone_is_granted_and_to_selo_ops_own_addresses_only() {
+        let allowed = |origin, kind| matches!(permission_of(origin, kind), PermissionResponse::Allow);
+        assert!(allowed("http://127.0.0.1:3900", PermissionKind::Microphone));
+        assert!(allowed("http://localhost:3901", PermissionKind::Microphone));
+        assert!(!allowed("http://localhost:3900", PermissionKind::Microphone));
+        assert!(!allowed("https://claude.ai", PermissionKind::Microphone));
+        assert!(!allowed("http://127.0.0.1:3900", PermissionKind::Camera));
+        assert!(matches!(permission_of("http://127.0.0.1:3900", PermissionKind::Camera), PermissionResponse::Default));
+        assert!(matches!(permission_of("https://example.com", PermissionKind::Microphone), PermissionResponse::Default));
+    }
+
+    #[test]
+    fn the_microphone_reads_blocked_when_one_of_windows_switches_is_off() {
+        let text = |value: &str| Some(value.to_string());
+        assert!(!is_mic_blocked(&[text("Allow"), text("Allow"), text("Allow")]));
+        assert!(!is_mic_blocked(&[None, None, None]));
+        assert!(is_mic_blocked(&[text("Allow"), text("Allow"), text("Deny")]));
+        assert!(is_mic_blocked(&[text("Deny"), None, text("Allow")]));
+    }
+
+    #[test]
+    fn this_machine_s_switches_read_without_error() {
+        // Read-only: whatever this machine's choice, each switch reads as Allow, Deny or missing.
+        for (root, tail) in MIC_SWITCHES {
+            let value = consent_value(root, &format!("{MIC_CONSENT}{tail}"));
+            assert!(matches!(value.as_deref(), None | Some("Allow") | Some("Deny")), "{value:?}");
+        }
     }
 
     #[test]

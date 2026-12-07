@@ -1,10 +1,11 @@
 import { useContext, useEffect, useRef, useState, type RefObject } from "react";
-import { DictationContext, dictationBlock, insertDictation, type DictationBlock } from "./dictation.ts";
+import { desktopInvoke } from "./desktopInvoke.ts";
+import { DictationContext, dictationBlock, insertDictation, micFailure, type DictationBlock } from "./dictation.ts";
 
 // app FR-19: a recording stops on its own after 10 minutes.
 const MAX_RECORDING_MS = 10 * 60 * 1000;
 
-export type DictationNote = DictationBlock | "micDenied" | "whisperMissing" | "failed";
+export type DictationNote = DictationBlock | "micDenied" | "micMissing" | "micBlocked" | "whisperMissing" | "failed";
 export type DictationPhase = "idle" | "recording" | "transcribing";
 
 const noteOf = (error: unknown): DictationNote => {
@@ -63,8 +64,11 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      setNote("micDenied");
+    } catch (error) {
+      // `desktop` FR-13: in the app's window, Windows' own switch off names what to open; elsewhere, as before.
+      const invoke = desktopInvoke();
+      const isBlocked = invoke !== null && (await invoke("mic_blocked", {}).catch(() => false)) === true;
+      setNote(isBlocked ? "micBlocked" : micFailure(error));
       return;
     } finally {
       isStarting.current = false;

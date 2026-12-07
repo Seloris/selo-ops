@@ -2,19 +2,11 @@ import { statesOf, type NotifyChoice } from "../../../shared/lib/flags.ts";
 import { isPushSupported } from "../../../shared/lib/notifications.ts";
 import { isAlwaysPinned, isOpen, isResuming, isTodo, stateOf, type Session, type ShownState } from "../../sessions/data/sessionView.ts";
 
+import { desktopInvoke } from "../../../shared/lib/desktopInvoke.ts";
+
 // `desktop` FR-05, FR-06: what the page sends the Windows app, through the bridge its window alone exposes. Pure: no React.
 
-type Invoke = (command: string, args: Record<string, unknown>) => Promise<unknown>;
-
-declare global {
-  interface Window {
-    // Set by the desktop app's window (`withGlobalTauri`); absent in a browser.
-    __TAURI__?: { core: { invoke: Invoke } };
-  }
-}
-
-// null outside the desktop app: nothing is read nor sent for it.
-export const desktopInvoke = (): Invoke | null => (typeof window === "undefined" ? null : (window.__TAURI__?.core.invoke ?? null));
+export { desktopInvoke };
 
 // `desktop` FR-11: the app's mode, read from what serves this page (« Dev »: the dev front; « Build »: the built one); null
 // outside the desktop app, where « Réglages » has no such section.

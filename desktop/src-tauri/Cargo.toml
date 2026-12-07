@@ -21,5 +21,5 @@ tauri-winrt-notification = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Already in the tree through Tauri: the taskbar button's big icon, which Tauri never sets (`desktop` FR-05), and the default
-# browser an artifact opens in (`desktop` FR-12).
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# browser an artifact opens in (`desktop` FR-12), and Windows' microphone switches (`desktop` FR-13).
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

@@ -1,10 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "selo-ops",
-  "description": "Selo Ops' own local addresses alone drive the badge, the notifications, the update and the mode, and read the app's version (`desktop` BR-01).",
+  "description": "Selo Ops' own local addresses alone drive the badge, the notifications, the update and the mode, and read the app's version and whether Windows blocks its microphone (`desktop` BR-01, FR-13).",
   "windows": ["main"],
   "remote": {
     "urls": ["http://127.0.0.1:3900/*", "http://localhost:3901/*"]
   },
-  "permissions": ["allow-set-badge", "allow-notify", "allow-install-update", "allow-set-mode", "core:app:allow-version"]
+  "permissions": ["allow-set-badge", "allow-notify", "allow-install-update", "allow-set-mode", "allow-mic-blocked", "core:app:allow-version"]
 }

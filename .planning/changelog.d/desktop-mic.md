@@ -1,0 +1,1 @@
+- Corrigé — Dans l'app de bureau, la dictée obtient le micro sans demande de la fenêtre ; quand Windows bloque le micro, le message dit d'ouvrir Paramètres › Confidentialité et sécurité › Microphone, et sans micro branché, il dit « Aucun micro détecté. Branche un micro puis réessaie. » partout.

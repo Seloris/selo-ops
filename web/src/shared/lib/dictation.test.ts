@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dictationBlock, insertDictation } from "./dictation.ts";
+import { dictationBlock, insertDictation, micFailure } from "./dictation.ts";
 
 describe("insertDictation", () => {
   it("inserts the text at the cursor, a space before it after a word", () => {
@@ -46,5 +46,17 @@ describe("dictationBlock", () => {
 
   it("says noWhisper while the program or the model is not set", () => {
     expect(dictationBlock({ isSecure: true, canRecord: true, hasWhisper: false })).toBe("noWhisper");
+  });
+});
+
+describe("micFailure", () => {
+  it("says missing when no audio input exists", () => {
+    expect(micFailure(new DOMException("Requested device not found", "NotFoundError"))).toBe("micMissing");
+  });
+
+  it("says refused for a denial, a busy device or anything else", () => {
+    expect(micFailure(new DOMException("Permission denied", "NotAllowedError"))).toBe("micDenied");
+    expect(micFailure(new DOMException("Could not start audio source", "NotReadableError"))).toBe("micDenied");
+    expect(micFailure(new Error("boom"))).toBe("micDenied");
   });
 });

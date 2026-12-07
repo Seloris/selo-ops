@@ -98,6 +98,8 @@
   "app.dictation.insecure": "La dictée demande une connexion sécurisée (HTTPS ou localhost).",
   "app.dictation.noWhisper": "Indique ton modèle Whisper dans Réglages pour dicter.",
   "app.dictation.micDenied": "Micro refusé par le navigateur.",
+  "app.dictation.micMissing": "Aucun micro détecté. Branche un micro puis réessaie.",
+  "app.dictation.micBlocked": "Windows bloque le micro pour les applications de bureau : ouvre Paramètres › Confidentialité et sécurité › Microphone.",
   "app.dictation.whisperMissing": "Whisper introuvable, vérifie Réglages.",
   "app.dictation.failed": "Transcription impossible, réessaie.",
   "settings.nav.open": "Réglages",
