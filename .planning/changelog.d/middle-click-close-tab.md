@@ -1,0 +1,1 @@
+- Ajouté — Dans la fenêtre des fichiers d'une session, un clic molette sur un onglet le referme, comme son « × ».

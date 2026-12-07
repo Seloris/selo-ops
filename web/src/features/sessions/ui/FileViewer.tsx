@@ -77,7 +77,13 @@ export function FileViewer({
           </button>
         )}
         {tabs.map((tab) => (
-          <span key={tab} className={`${styles.tab} ${tab === file ? styles.on : ""}`}>
+          // FR-56: a middle click closes the tab, no autoscroll.
+          <span
+            key={tab}
+            className={`${styles.tab} ${tab === file ? styles.on : ""}`}
+            onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+            onAuxClick={(e) => e.button === 1 && onCloseTab(tab)}
+          >
             <button type="button" role="tab" aria-selected={tab === file} className={styles.tabName} title={tab} onClick={() => onShow(tab)}>
               <FileKindIcon path={tab} />
               <span className={styles.name}>{tab.split("/").pop()}</span>
