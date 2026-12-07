@@ -19,14 +19,18 @@ export function monitorCount(data: Pick<BugsResponse, "bugs"> | undefined): Moni
 }
 
 // `bug-monitor` BR-17, sessions-live FR-107: why no fix can be handed now, sessions-live FR-60's reason first, then the
-// export holding no project for Selo Ops' checkout, then that project having no dev agent; null when one can.
+// export holding no project for Selo Ops' checkout, then that project having no dev agent, for a bug of Selo Ops' own only:
+// another project's dev agent is started by the hand-off (`dev-agent` BR-14); null when one can.
 export type FixBlock = "cliOff" | "apiDown" | "noProject" | "noDevAgent";
 
-export function fixBlockOf(seloOpsProject: BugsResponse["seloOpsProject"], newSessionBlock: "cliOff" | "apiDown" | null): FixBlock | null {
+export function fixBlockOf(seloOpsProject: BugsResponse["seloOpsProject"], newSessionBlock: "cliOff" | "apiDown" | null, bug: Pick<Bug, "fixProjectId">): FixBlock | null {
   if (newSessionBlock !== null) return newSessionBlock;
   if (seloOpsProject === null) return "noProject";
-  return seloOpsProject.devAgentId === null ? "noDevAgent" : null;
+  return seloOpsProject.devAgentId === null && fixProjectOf(bug, seloOpsProject.id) === seloOpsProject.id ? "noDevAgent" : null;
 }
+
+// `bug-monitor` BR-06, BR-17: the project whose dev agent gets a bug's fix, the one holding its defect, Selo Ops' unless named.
+export const fixProjectOf = (bug: Pick<Bug, "fixProjectId">, seloOpsProjectId: string) => bug.fixProjectId ?? seloOpsProjectId;
 
 export const fixBlockText = (block: FixBlock) =>
   block === "noProject" ? t("bugs.fix.noProject") : block === "noDevAgent" ? t("bugs.fix.noDevAgent") : t(`sessions.new.${block}`);

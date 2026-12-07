@@ -25,6 +25,7 @@ const ticket = (overrides: Partial<Ticket> = {}): Ticket => ({
   isEstimating: false,
   stall: null,
   landingWorktree: null,
+  landingProjectId: null,
   ...overrides,
 });
 const entry = (worktree: string, sessionId: string | null, readyAt = "2026-11-22T10:00:00.000Z") => ({ worktree, sessionId, subject: `feat: ${worktree}`, readyAt }) as unknown as LandingEntry;
@@ -40,6 +41,13 @@ describe("cardsOf (workbench FR-42, `ticket` BR-07, BR-08)", () => {
     expect(cards.find((c) => c.key === "1")).toMatchObject({ status: "ready", entry: { worktree: "wt1" } });
     expect(cards.find((c) => c.key === "2")).toMatchObject({ status: "done", landed: { sha: "abc1234", version: "0.80" } });
     expect(cards).toHaveLength(2);
+  });
+
+  // `ticket` BR-19: its work waits in the queue of the project it was handed on to.
+  it("reads « Prêt à merger » on an entry of another project, never taking this board's entry of the same worktree name", () => {
+    const cards = cardsOf([ticket({ id: 1, status: "in_progress", sessionId: "s1", landingWorktree: "wt1", landingProjectId: "C--WS-webapp-factory" })], [entry("wt1", "s9")], []);
+    expect(cards.find((c) => c.key === "1")).toMatchObject({ status: "ready", entry: null });
+    expect(cards.find((c) => c.key === "e:wt1")).toMatchObject({ status: "ready" });
   });
 
   it("keeps the person's status over the derived one", () => {

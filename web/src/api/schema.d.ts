@@ -2032,7 +2032,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description No such project, or no such bug */
+                /** @description No such project, no such origin project, or no such bug */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2041,7 +2041,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent (already_queued), or the bug is not open (bug_not_open) */
+                /** @description The project has no dev agent (no_dev_agent, never for a work handed on from another project: its dev agent is started), its dev agent is switched off for a work handed on (agent_disabled), a fix of that bug already waits for the dev agent (already_queued), the bug is not open (bug_not_open), or the dev agent's start was refused (cli_launch_off among others) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2050,8 +2050,17 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A bug's fix handed in another project than Selo Ops' own (bug_fix_elsewhere) */
+                /** @description A bug's fix handed in another project than the bug's own (bug_fix_elsewhere), or a work handed on to its own project (handoff_same_project) */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code failed to start the dev agent of a work handed on */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2922,7 +2931,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A bug's fix launched in another project than Selo Ops' own (bug_fix_elsewhere) */
+                /** @description A bug's fix launched in another project than the bug's own, Selo Ops' unless the bug names another (bug_fix_elsewhere) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -6736,6 +6745,7 @@ export interface components {
             description: string;
             evidence: string;
             fixPrompt: string;
+            fixProjectId?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -7360,6 +7370,7 @@ export interface components {
             ticketId?: number;
             attachments?: string[];
             launch?: components["schemas"]["DevLaunch"];
+            originProjectId?: string;
         };
         DevLaunch: {
             /** @enum {string} */
@@ -7510,6 +7521,7 @@ export interface components {
             name?: string;
             bugId?: string;
             ticketId?: number;
+            ticketProjectId?: string;
             model?: components["schemas"]["LaunchModel"];
             attachments?: string[];
             isQuotaOverride?: boolean;
@@ -8329,6 +8341,7 @@ export interface components {
             createdAt: string;
             handedAt: string | null;
             sessionId: string | null;
+            workProjectId?: string | null;
             landed: {
                 sha: string;
                 at: string | null;
@@ -8342,6 +8355,7 @@ export interface components {
             /** @enum {string|null} */
             stall: "no_session" | "session_ended" | "session_gone" | null;
             landingWorktree: string | null;
+            landingProjectId: string | null;
         };
         /** @enum {string} */
         TicketType: "dev" | "idea" | "bug";

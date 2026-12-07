@@ -789,6 +789,8 @@ export const devAgentWorkBodySchema = z
     // `ticket` BR-14: a ticket's files, their references already ending the request.
     attachments: attachmentIdsSchema.optional(),
     launch: devLaunchSchema.optional(),
+    // `dev-agent` BR-14: handed on from another project (its `/v1/projects` id), which holds the ticket when one is named.
+    originProjectId: z.string().min(1).max(200).optional(),
   })
   .meta({ id: "DevAgentWork" });
 export type DevAgentWork = z.infer<typeof devAgentWorkBodySchema>;
@@ -803,9 +805,10 @@ registry.registerPath({
   responses: {
     202: { description: "The work handed to the dev agent", content: { "application/json": { schema: handedWorkSchema } } },
     400: problem("An empty or too long request, a too long title, or an invalid origin"),
-    404: problem("No such project, or no such bug"),
-    409: problem("The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent (already_queued), or the bug is not open (bug_not_open)"),
-    422: problem("A bug's fix handed in another project than Selo Ops' own (bug_fix_elsewhere)"),
+    404: problem("No such project, no such origin project, or no such bug"),
+    409: problem("The project has no dev agent (no_dev_agent, never for a work handed on from another project: its dev agent is started), its dev agent is switched off for a work handed on (agent_disabled), a fix of that bug already waits for the dev agent (already_queued), the bug is not open (bug_not_open), or the dev agent's start was refused (cli_launch_off among others)"),
+    422: problem("A bug's fix handed in another project than the bug's own (bug_fix_elsewhere), or a work handed on to its own project (handoff_same_project)"),
+    502: problem("Claude Code failed to start the dev agent of a work handed on"),
   },
 });
 

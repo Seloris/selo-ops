@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConversationMessage } from "../../sessions/data/conversation.ts";
-import { bugsNotedIn, fixBlockOf, fixRequestOf, fixTextOf, monitorCount, openCount, type Bug } from "./bugView.ts";
+import { bugsNotedIn, fixBlockOf, fixProjectOf, fixRequestOf, fixTextOf, monitorCount, openCount, type Bug } from "./bugView.ts";
 
 const bug = (overrides: Partial<Bug> = {}): Bug => ({
   id: "20261117-101500-1",
@@ -20,14 +20,22 @@ describe("fixBlockOf", () => {
   const project = { id: "C--code-selo-ops", folder: "C:/code/selo-ops", devAgentId: "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f" };
 
   it("is null while new sessions can start and Selo Ops' project has a dev agent", () => {
-    expect(fixBlockOf(project, null)).toBeNull();
+    expect(fixBlockOf(project, null, {})).toBeNull();
   });
 
   it("gives the new session's block first, then the missing project, then the missing dev agent", () => {
-    expect(fixBlockOf(null, "cliOff")).toBe("cliOff");
-    expect(fixBlockOf(null, "apiDown")).toBe("apiDown");
-    expect(fixBlockOf(null, null)).toBe("noProject");
-    expect(fixBlockOf({ ...project, devAgentId: null }, null)).toBe("noDevAgent");
+    expect(fixBlockOf(null, "cliOff", {})).toBe("cliOff");
+    expect(fixBlockOf(null, "apiDown", {})).toBe("apiDown");
+    expect(fixBlockOf(null, null, {})).toBe("noProject");
+    expect(fixBlockOf({ ...project, devAgentId: null }, null, {})).toBe("noDevAgent");
+  });
+
+  // `dev-agent` BR-14: another project's dev agent is started by the hand-off itself.
+  it("never blocks a bug of another project on Selo Ops' missing dev agent, its fix going to that project", () => {
+    expect(fixBlockOf({ ...project, devAgentId: null }, null, { fixProjectId: "C--WS-webapp-factory" })).toBeNull();
+    expect(fixBlockOf({ ...project, devAgentId: null }, null, { fixProjectId: project.id })).toBe("noDevAgent");
+    expect(fixProjectOf({ fixProjectId: "C--WS-webapp-factory" }, project.id)).toBe("C--WS-webapp-factory");
+    expect(fixProjectOf({}, project.id)).toBe(project.id);
   });
 });
 

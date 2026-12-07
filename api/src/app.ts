@@ -259,7 +259,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `session` BR-68: the quota guard of every start and of the ticks' sends.
   const usage = createUsageService({ reader: usageReader, clock, threshold: async () => quotaThresholdOf(await appSettings.read(QUOTA_THRESHOLD_KEY)) });
   const isQuotaHeld = async () => (await usage.hold()) !== null;
-  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId) => tickets.sessionLaunched(projectId, ticketId, sessionId) }, usage, clock });
+  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId) }, usage, clock });
 
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), notifications: createNotificationRepository(db), pusher, clock });
   app.use(pushRoutes({ push }));

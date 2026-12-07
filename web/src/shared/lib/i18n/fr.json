@@ -2122,7 +2122,7 @@
   "workbench.error.agentOff": "l'agent dev est désactivé",
   "workbench.error.alreadyQueued": "une correction de ce bug attend déjà l'agent dev",
   "workbench.error.bugNotOpen": "le bug n'est plus ouvert",
-  "workbench.error.bugElsewhere": "un bug se corrige dans le projet Selo Ops",
+  "workbench.error.bugElsewhere": "un bug se corrige dans le projet qui porte son défaut",
   "workbench.error.alreadyLaunched": "l'à-faire est déjà confié à l'agent dev",
   "workbench.error.todosUnreadable": "la liste des à-faire est illisible",
   "workbench.error.ideasUnreadable": "le fichier des idées est illisible",

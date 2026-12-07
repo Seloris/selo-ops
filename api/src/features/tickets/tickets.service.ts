@@ -161,7 +161,7 @@ export function createTicketService({
   // BR-15: a ticket Selo Ops handed (a `launched` event) and still « En cours » on its own, not landed, whose session runs
   // nowhere: none started STALL_MS after the hand-off, or one ended with no landing entry waiting, or one the export no
   // longer has (a session not listed yet gets STALL_MS from its record).
-  const stallsOf = (tickets: StoredTicket[], waiting: ReadonlyMap<number, string>): Map<number, Stall> => {
+  const stallsOf = (tickets: StoredTicket[], waiting: ReadonlyMap<number, unknown>): Map<number, Stall> => {
     const stalls = new Map<number, Stall>();
     const handed = tickets.filter((t) => t.status === "in_progress" && !t.isStatusManual && t.handedAt !== null && t.landed === null && t.history.some((h) => h.kind === "launched"));
     if (handed.length === 0) return stalls;
@@ -179,23 +179,35 @@ export function createTicketService({
     }
     return stalls;
   };
-  // BR-18: the worktree of the landing entry holding each ticket's work, by the ticket's number.
-  const waitingOf = (projectId: string, tickets: StoredTicket[]): Map<number, string> => {
+  // BR-19: the other projects its tickets' sessions run in, handed on there (`dev-agent` BR-14).
+  const elsewhereOf = (projectId: string, tickets: StoredTicket[]): string[] => [...new Set(tickets.flatMap((t) => (t.workProjectId != null && t.workProjectId !== projectId && t.landed === null && t.status !== "archived" ? [t.workProjectId] : [])))];
+  // A project gone from the export holds no landing.
+  const landingsOf = (projectId: string) => {
+    try {
+      return projects.landings(projectId).entries.map((e) => ({ ...e, projectId }));
+    } catch {
+      return [];
+    }
+  };
+  // BR-18: the landing entry holding each ticket's work, by the ticket's number; BR-19: in the projects its tickets were
+  // handed on to too, that project named (null for its own).
+  type Waiting = { worktree: string; projectId: string | null };
+  const waitingOf = (projectId: string, tickets: StoredTicket[]): Map<number, Waiting> => {
     const sessions = sessionsById();
-    const waiting = new Map<number, string>();
-    for (const e of projects.landings(projectId).entries) {
+    const waiting = new Map<number, Waiting>();
+    for (const e of [...projects.landings(projectId).entries.map((e) => ({ ...e, projectId: null })), ...elsewhereOf(projectId, tickets).flatMap(landingsOf)]) {
       const ticket = ticketOfWork(tickets, sessions, { sessionId: e.sessionId, worktree: pathKey(e.path), at: e.readyAt });
-      if (ticket !== undefined && !waiting.has(ticket.id)) waiting.set(ticket.id, e.worktree);
+      if (ticket !== undefined && !waiting.has(ticket.id)) waiting.set(ticket.id, { worktree: e.worktree, projectId: e.projectId });
     }
     return waiting;
   };
-  type Facts = Pick<TicketView, "stall" | "landingWorktree">;
+  type Facts = Pick<TicketView, "stall" | "landingWorktree" | "landingProjectId">;
   const factsOf = (projectId: string, root: string, id: number): Facts => {
     const tickets = ticketsOf(readDoc(root));
     const waiting = waitingOf(projectId, tickets);
-    return { stall: stallsOf(tickets, waiting).get(id) ?? null, landingWorktree: waiting.get(id) ?? null };
+    return { stall: stallsOf(tickets, waiting).get(id) ?? null, landingWorktree: waiting.get(id)?.worktree ?? null, landingProjectId: waiting.get(id)?.projectId ?? null };
   };
-  const view = (root: string, t: StoredTicket, facts: Facts = { stall: null, landingWorktree: null }): TicketView => ({ ...t, isEstimating: estimating.has(keyOf(root, t.id)), ...facts });
+  const view = (root: string, t: StoredTicket, facts: Facts = { stall: null, landingWorktree: null, landingProjectId: null }): TicketView => ({ ...t, isEstimating: estimating.has(keyOf(root, t.id)), ...facts });
   type TicketEvent = StoredTicket["history"][number];
   const event = (kind: TicketEvent["kind"], from: string | null = null, to: string | null = null, reason?: TicketEvent["reason"]) => ({ at: now(), kind, from, to, ...(reason === undefined ? {} : { reason }) });
   // BR-17: an idea becomes a dev, its fiche kept whole, its text as the description a dev shows when it has none.
@@ -376,14 +388,15 @@ export function createTicketService({
         ideas: projects.ideas(projectId),
         todos: itemsOf(readTodos(root)),
         bugs: isSeloOps ? (bugList?.bugs ?? []) : [],
-        links: needsLinks ? await links(projectId).catch(() => null) : null,
+        // BR-19: with the changelogs of the projects its tickets were handed on to, one that fails reading as none.
+        links: needsLinks ? await links(projectId).then(async (own) => own && [...own, ...(await Promise.all(elsewhereOf(projectId, ticketsOf(before)).map((id) => links(id).catch(() => null)))).flatMap((l) => l ?? [])]).catch(() => null) : null,
       };
       const doc = update(root, (d) => synced(d, sources));
       // A landing just made whose link failed to read would show its ticket ended with nothing to land: none this read.
       const tickets = ticketsOf(doc);
       const waiting = waitingOf(projectId, tickets);
       const stalls = needsLinks && sources.links === null ? new Map<number, Stall>() : stallsOf(tickets, waiting);
-      return { tickets: tickets.map((t) => view(root, t, { stall: stalls.get(t.id) ?? null, landingWorktree: waiting.get(t.id) ?? null })), skippedCount: doc.entries.length - tickets.length };
+      return { tickets: tickets.map((t) => view(root, t, { stall: stalls.get(t.id) ?? null, landingWorktree: waiting.get(t.id)?.worktree ?? null, landingProjectId: waiting.get(t.id)?.projectId ?? null })), skippedCount: doc.entries.length - tickets.length };
     },
 
     // `workbench` FR-46: the project's next number.
@@ -458,7 +471,19 @@ export function createTicketService({
         // BR-15: a relaunch leaves the bug list's bug as its first launch set it (« lancé »), its fix no longer refused.
         const origin = ticket.source?.kind === "bug" && ticket.handedAt === null ? { origin: { kind: "bug" as const, key: ticket.source.key } } : {};
         const files = (ticket.attachments ?? []).map((a) => a.id);
-        await devAgents.handOff(projectId, { title: `#${String(id)} ${ticket.title}`.slice(0, 80), request: requestOf(ticket), ticketId: id, ...origin, ...(files.length === 0 ? {} : { attachments: files }), ...(launch === undefined ? {} : { launch }) });
+        // `bug-monitor` BR-17: a bug of the bug list goes to the dev agent of the project holding its defect, handed on from
+        // this one, which keeps the ticket (`dev-agent` BR-14).
+        const bugKey = ticket.source?.kind === "bug" ? ticket.source.key : null;
+        const target = (bugKey === null ? undefined : (await bugs.list().catch(() => null))?.bugs.find((b) => b.id === bugKey)?.fixProjectId) ?? projectId;
+        await devAgents.handOff(target, {
+          title: `#${String(id)} ${ticket.title}`.slice(0, 80),
+          request: requestOf(ticket),
+          ticketId: id,
+          ...origin,
+          ...(files.length === 0 ? {} : { attachments: files }),
+          ...(launch === undefined ? {} : { launch }),
+          ...(target === projectId ? {} : { originProjectId: projectId }),
+        });
         const becomesDev = (t: StoredTicket) => t.type === "idea" && t.handedAt === null;
         try {
           let isConverted = false;
@@ -469,6 +494,7 @@ export function createTicketService({
               ...(isConverted ? asDev(t) : {}),
               handedAt: now(),
               sessionId: null,
+              workProjectId: null,
               status: "in_progress",
               isStatusManual: false,
               history: [...t.history, ...(isConverted ? [event("type", t.type, "dev", "launched")] : []), event("launched", t.status, "in_progress")],
@@ -502,12 +528,13 @@ export function createTicketService({
       });
     },
 
-    // `ticket` BR-06: the session the dev agent started for it.
-    sessionLaunched(projectId: string, id: number, sessionId: string): void {
+    // `ticket` BR-06: the session the dev agent started for it; BR-19: in `workProjectId` when handed on there.
+    sessionLaunched(projectId: string, id: number, sessionId: string, workProjectId: string): void {
       const root = projects.rootOf(projectId);
       change(root, id, (t) => ({
         ...t,
         sessionId,
+        workProjectId: workProjectId === projectId ? null : workProjectId,
         handedAt: t.handedAt ?? now(),
         ...(t.isStatusManual || t.status === "done" ? {} : { status: "in_progress" as const }),
         history: [...t.history, event("session", null, sessionId)],

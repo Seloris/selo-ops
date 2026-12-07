@@ -77,6 +77,8 @@ const REFUSALS: Record<string, MessageKey> = {
   qa_check_not_failed: "workbench.error.qaNotFailed",
   already_handed: "workbench.error.alreadyHanded",
   agent_unnamed: "workbench.error.agentUnnamed",
+  // `dev-agent` BR-14: the dev agent a bug's fix of another project starts.
+  dev_agent_unnamed: "workbench.error.agentUnnamed",
   qa_running: "workbench.error.qaRunning",
   agent_busy: "workbench.error.agentBusy",
   tickets_unreadable: "workbench.error.ticketsUnreadable",

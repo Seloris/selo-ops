@@ -75,6 +75,9 @@ export const ticketSchema = z
     // `ticket` BR-06: handed to the dev agent, then the session that works on it.
     handedAt: z.string().nullable(),
     sessionId: z.string().nullable(),
+    // `ticket` BR-19: the `/v1/projects` id its session runs in when handed on to another project, whose landings and
+    // changelog then move it; optional so that tickets stored before it still parse.
+    workProjectId: z.string().nullable().optional(),
     // `ticket` BR-08: its landed commit, once its session's work is on the base branch.
     landed: z.object({ sha: z.string(), at: z.string().nullable() }).nullable(),
     // `ticket` BR-10: the research session of « Approfondir (recherche) ».
@@ -93,7 +96,8 @@ export type StoredTicket = z.infer<typeof ticketSchema>;
 // `ticket` BR-15: why a ticket handed to the dev agent stalls, null while it does not.
 export const TICKET_STALLS = ["no_session", "session_ended", "session_gone"] as const;
 // `ticket` BR-18: `landingWorktree`, the worktree of the landing entry that holds its work, null without one.
-export const ticketViewSchema = ticketSchema.extend({ isEstimating: z.boolean(), stall: z.enum(TICKET_STALLS).nullable(), landingWorktree: z.string().nullable() }).meta({ id: "Ticket" });
+// `ticket` BR-19: `landingProjectId`, that entry's project when it is another one the ticket was handed on to, else null.
+export const ticketViewSchema = ticketSchema.extend({ isEstimating: z.boolean(), stall: z.enum(TICKET_STALLS).nullable(), landingWorktree: z.string().nullable(), landingProjectId: z.string().nullable() }).meta({ id: "Ticket" });
 export type TicketView = z.infer<typeof ticketViewSchema>;
 export const ticketsResponseSchema = z.object({ tickets: z.array(ticketViewSchema), skippedCount: z.number().int() }).meta({ id: "TicketsResponse" });
 export type TicketsResponse = z.infer<typeof ticketsResponseSchema>;

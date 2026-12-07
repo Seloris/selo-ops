@@ -65,7 +65,7 @@ export function createLaunchService({
   // The API's own address, for an orchestrator's launches of its children (`session` BR-39).
   apiUrl: string;
   // `ticket` BR-06: the ticket a session works on records it; reached at call time, the tickets built after.
-  tickets?: { sessionLaunched(projectId: string, ticketId: number, sessionId: string): void };
+  tickets?: { sessionLaunched(projectId: string, ticketId: number, sessionId: string, workProjectId: string): void };
   // `session` BR-68: the quota guard.
   usage: Pick<UsageService, "assertBelow">;
   clock: Clock;
@@ -233,10 +233,11 @@ export function createLaunchService({
         console.error("bug fix launch not recorded:", error instanceof Error ? error.message : error);
       }
     }
-    // `ticket` BR-06: the ticket moves with its session; the session started whatever the record does.
+    // `ticket` BR-06: the ticket moves with its session, in the project it was handed on from (`dev-agent` BR-14); the
+    // session started whatever the record does.
     if (input.ticketId !== undefined && sessionId !== null) {
       try {
-        tickets?.sessionLaunched(projectId, input.ticketId, sessionId);
+        tickets?.sessionLaunched(input.ticketProjectId ?? projectId, input.ticketId, sessionId, projectId);
       } catch (error) {
         console.error("ticket session not recorded:", error instanceof Error ? error.message : error);
       }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
-import { AppError, ConflictError } from "../../shared/errors.js";
+import { AppError, BusinessRuleError, ConflictError } from "../../shared/errors.js";
 import type { BugService } from "../bugs/bugs.service.js";
 import { DEV_AGENT_REQUEST, DEV_AGENT_ROLE, devAgentNameOf } from "../launches/launches.prompt.js";
 import type { SessionLauncher } from "../launches/launches.launcher.js";
@@ -112,12 +112,27 @@ export function createDevAgents({
     // its child; a bug's fix once while its event waits unsent.
     async handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }> {
       projects.rootOf(projectId);
-      const devAgentId = (await devAgentsByProjectOf(appSettings))[projectId];
-      if (devAgentId === undefined) throw new ConflictError("no_dev_agent", "The project has no dev agent to hand the work to");
+      // BR-14: a work handed on from another project starts this one's dev agent when it has none, refused while it is off.
+      const { originProjectId } = input;
+      if (originProjectId !== undefined) {
+        projects.rootOf(originProjectId);
+        if (originProjectId === projectId) throw new BusinessRuleError("handoff_same_project", "A work is handed on to another project's dev agent");
+        if (await isAgentDisabled(appSettings, projectId, "devAgent")) throw new AppError(409, "agent_disabled", "The dev agent is switched off");
+      }
       const bugId = input.origin?.kind === "bug" ? input.origin.key : null;
       if (bugId !== null) bugs.assertFixable(bugId, projectId);
+      // A bug's fix refused below as already queued has started the dev agent all the same: kept, as one the person started.
+      const devAgentId = (await devAgentsByProjectOf(appSettings))[projectId] ?? (originProjectId === undefined ? undefined : await startOnce(projectId));
+      if (devAgentId === undefined) throw new ConflictError("no_dev_agent", "The project has no dev agent to hand the work to");
       const title = input.title?.trim() ?? "";
-      await orchestratorEvents.queueWork(devAgentId, { request: title === "" ? input.request : `${title}: ${input.request}`, bugId, ...(input.ticketId === undefined ? {} : { ticketId: input.ticketId }), ...(input.attachments === undefined ? {} : { attachments: input.attachments }), ...(input.launch === undefined ? {} : { launch: input.launch }) });
+      await orchestratorEvents.queueWork(devAgentId, {
+        request: title === "" ? input.request : `${title}: ${input.request}`,
+        bugId,
+        ...(input.ticketId === undefined ? {} : { ticketId: input.ticketId }),
+        ...(input.attachments === undefined ? {} : { attachments: input.attachments }),
+        ...(input.launch === undefined ? {} : { launch: input.launch }),
+        ...(originProjectId === undefined ? {} : { originProjectId }),
+      });
       return { devAgentId };
     },
 

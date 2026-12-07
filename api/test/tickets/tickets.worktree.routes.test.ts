@@ -132,4 +132,28 @@ describe("a ticket follows the work of its worktree", () => {
     expect(landed).toMatchObject({ status: "done", stall: null });
     expect(git("rev-parse", "HEAD").startsWith(landed?.landed?.sha ?? "none")).toBe(true);
   });
+
+  // `ticket` BR-19: a ticket of another project handed on to this one (`dev-agent` BR-14) follows its work here.
+  it("reads « Livré » on its own project's board once its work landed in the project it was handed on to", async () => {
+    // Arrange
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: "2026-11-23T09:45:00Z" } }).trim();
+    git("init", "-q", "-b", "main");
+    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as const) git("config", key, value);
+    write(".planning/changelog.md", "# Changelog\n\n## 0.2 — 2026-11-23\n\n- Corrigé — Hook.\n");
+    git("add", "--", ".planning/changelog.md");
+    git("commit", "-q", "-m", "fix(app): hook");
+    session("s-child", "ccccccc3");
+    await ctx.db.insert(sessionLandings).values({ sessionId: "s-landing", worktree: WORKTREE, worktreePath: path(), sha: "ccccccc3", landedSessionId: "s-child", developingSessionId: "s-child", changelog: "- Corrigé — Hook.", subject: "fix(app): hook", linkedAt: new Date("2026-11-23T09:40:00Z") });
+    const origin = ctx.code.repo("selo-ops").replace(/\\/g, "/");
+    ctx.seed.project(buildProjectFile({ root: origin, manifest: { name: "selo-ops" } }));
+    mkdirSync(join(origin, ".planning"), { recursive: true });
+    writeFileSync(join(origin, ".planning/tickets.json"), JSON.stringify({ next: 2, tickets: [{ ...ticket(1, "s-child"), workProjectId: id }] }));
+
+    // Act
+    const [landed] = ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${rootKeyOf(origin)}/tickets`).expect(200)).body).tickets;
+
+    // Assert
+    expect(landed).toMatchObject({ status: "done", stall: null, workProjectId: id });
+    expect(git("rev-parse", "HEAD").startsWith(landed?.landed?.sha ?? "none")).toBe(true);
+  });
 });

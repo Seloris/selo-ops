@@ -85,6 +85,15 @@ describe("eventsPromptOf", () => {
     expect(relayedOf([event(), { work: { request: "x", bugId: null } }])).toEqual([CHILD_ID]);
   });
 
+  it("gives a work handed on from another project with that project, its ticket keys for the child's body (`dev-agent` BR-14)", () => {
+    // Act
+    const { prompt } = eventsPromptOf([{ work: { request: "#3 Hook: corrige", bugId: null, ticketId: 3, originProjectId: "C--WS-selo-ops" } }], API);
+
+    // Assert
+    expect(prompt).toContain("1. Work handed on to you from project C--WS-selo-ops\n");
+    expect(prompt).toContain('"ticketId":3,"ticketProjectId":"C--WS-selo-ops" added to its body, so that Selo Ops moves ticket #3 of project C--WS-selo-ops along with its session');
+  });
+
   it("asks a ticket's work to carry its files in its child's launch (`ticket` BR-14)", () => {
     // Act
     const { prompt } = eventsPromptOf([{ work: { request: "#1 Export: En Markdown\n\n[attached: C:\\a\\x\\trace.log]", bugId: null, ticketId: 1, attachments: ["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] } }], API);

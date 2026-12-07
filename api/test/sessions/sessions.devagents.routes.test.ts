@@ -597,6 +597,61 @@ describe("dev agent", () => {
       expect(elsewhere.status).toBe(422);
     });
 
+    describe("handed on from another project's dev agent (`dev-agent` BR-14)", () => {
+      it("starts the target's dev agent when it has none, the work queued with its origin project", async () => {
+        // Arrange
+        const seloOpsId = seloOps();
+
+        // Act
+        const handed = await handOff({ request: "Corrige le hook", ticketId: 7, originProjectId: seloOpsId });
+
+        // Assert
+        expect(handed.status).toBe(202);
+        expect(handed.body).toEqual({ devAgentId: DEV_ID });
+        expect(ctx.launches).toHaveLength(1);
+        expect(ctx.launches[0]).toMatchObject({ cwd: root });
+        expect(await recorded()).toEqual({ [projectId]: { sessionId: DEV_ID, predecessors: [] } });
+        expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Corrige le hook", bugId: null, ticketId: 7, originProjectId: seloOpsId } }] });
+      });
+
+      it("refuses a target whose dev agent is switched off (409 agent_disabled), its own project (422), and an unknown origin (404)", async () => {
+        // Arrange
+        const seloOpsId = seloOps();
+        await ctx.db.insert(appSettings).values({ key: "disabledAgents", value: { [projectId]: ["devAgent"] } });
+
+        // Act
+        const off = await handOff({ request: "x", originProjectId: seloOpsId });
+        const self = await handOff({ request: "x", originProjectId: seloOpsId }, seloOpsId);
+        const unknown = await handOff({ request: "x", originProjectId: "nope" });
+
+        // Assert
+        expect([off.status, off.body.code]).toEqual([409, "agent_disabled"]);
+        expect([self.status, self.body.code]).toEqual([422, "handoff_same_project"]);
+        expect(unknown.status).toBe(404);
+        expect(ctx.launches).toEqual([]);
+      });
+
+      it("takes a bug's fix in the project its defect lies in, refused in Selo Ops' own, and its launch there marks it « lancé »", async () => {
+        // Arrange
+        const seloOpsId = seloOps();
+        const bug = buildBug({ fixProjectId: projectId });
+        ctx.bugs.write(`${bug.id}.json`, bug);
+
+        // Act
+        const inSeloOps = await handOff({ request: "Corrige", origin: { kind: "bug", key: bug.id } }, seloOpsId);
+        const handed = await handOff({ request: "Corrige", origin: { kind: "bug", key: bug.id }, originProjectId: seloOpsId });
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-5e1b", sessionId: CHILD_ID }));
+        const launched = await request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "/selo-flow:pilot Corrige", title: "Corrige", isAutoMode: true, parentSessionId: DEV_ID, bugId: bug.id });
+
+        // Assert
+        expect([inSeloOps.status, inSeloOps.body.code]).toEqual([422, "bug_fix_elsewhere"]);
+        expect(handed.status).toBe(202);
+        expect((await queued())[DEV_ID]).toEqual([{ work: { request: "Corrige", bugId: bug.id, originProjectId: seloOpsId } }]);
+        expect(launched.status).toBe(201);
+        expect((ctx.bugs.read(`${bug.id}.json`) as { status: string }).status).toBe("launched");
+      });
+    });
+
     it("starts each child the dev agent launches at once, 201, whatever runs", async () => {
       // Arrange
       await open().expect(200);

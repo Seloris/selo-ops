@@ -40,6 +40,8 @@ export const launchSessionSchema = z
     bugId: z.string().regex(BUG_ID_PATTERN).optional(),
     // `ticket` BR-06: the project's ticket this session works on; once started, the ticket records the session.
     ticketId: z.number().int().positive().optional(),
+    // `dev-agent` BR-14: the project holding that ticket when the work was handed on from it; absent, the launch's own.
+    ticketProjectId: z.string().min(1).max(200).optional(),
     // `session` BR-47: the worktree whose landing entry (`project` BR-07) this session lands; several, oldest first, for a
     // release train (BR-56).
     landing: z.union([z.string().regex(WORKTREE_NAME), trainWorktreesSchema]).optional(),
@@ -84,7 +86,7 @@ registry.registerPath({
     400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)"),
     404: problem("No such project, no such free session, or no such bug"),
     409: problem("« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`)"),
-    422: problem("A bug's fix launched in another project than Selo Ops' own (bug_fix_elsewhere)"),
+    422: problem("A bug's fix launched in another project than the bug's own, Selo Ops' unless the bug names another (bug_fix_elsewhere)"),
     502: problem("Claude Code was not found, or failed to start the session: its own words as the detail"),
     504: problem("Claude Code did not return within 30 s"),
   },

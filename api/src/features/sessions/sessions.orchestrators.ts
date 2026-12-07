@@ -20,7 +20,8 @@ const childEventSchema = z.object({
 const workEventSchema = z.object({
   // `ticket` BR-06: absent in a queue stored before tickets.
   // `ticket` BR-14: the ids of a ticket's files, whose references end the request.
-  work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional(), attachments: z.array(z.string()).optional(), launch: devLaunchSchema.optional() }),
+  // `dev-agent` BR-14: the project a work was handed on from, which holds its ticket.
+  work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional(), attachments: z.array(z.string()).optional(), launch: devLaunchSchema.optional(), originProjectId: z.string().optional() }),
 });
 // A child event stored with an old `landing` key still parses: that key is dropped.
 const eventSchema = z.union([workEventSchema, childEventSchema]);
@@ -125,9 +126,9 @@ const launchLines = (launch: DevLaunch | undefined) => {
 const eventLines = (e: OrchestratorEvent, index: number) =>
   "work" in e
     ? [
-        `${String(index + 1)}. Work the person handed you through Selo Ops${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
+        `${String(index + 1)}. Work ${e.work.originProjectId === undefined ? "the person handed you through Selo Ops" : `handed on to you from project ${cut(e.work.originProjectId, ID_MAX)}`}${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
         `   Work: ${cut(e.work.request.trim(), WORK_MAX)}`,
-        `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}${e.work.ticketId == null ? "" : `, "ticketId":${String(e.work.ticketId)} added to its body, so that Selo Ops moves ticket #${String(e.work.ticketId)} along with its session`}${e.work.attachments === undefined || e.work.attachments.length === 0 ? "" : `, "attachments":${JSON.stringify(e.work.attachments)} added to its body and each [attached: …] reference of the work kept whole right after the request in its command, before any flag, so that its session reads those files`}; then tell the person.`,
+        `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}${e.work.ticketId == null ? "" : `, "ticketId":${String(e.work.ticketId)}${e.work.originProjectId === undefined ? "" : `,"ticketProjectId":"${cut(e.work.originProjectId, ID_MAX)}"`} added to its body, so that Selo Ops moves ticket #${String(e.work.ticketId)}${e.work.originProjectId === undefined ? "" : ` of project ${cut(e.work.originProjectId, ID_MAX)}`} along with its session`}${e.work.attachments === undefined || e.work.attachments.length === 0 ? "" : `, "attachments":${JSON.stringify(e.work.attachments)} added to its body and each [attached: …] reference of the work kept whole right after the request in its command, before any flag, so that its session reads those files`}; then tell the person.`,
         ...launchLines(e.work.launch),
       ].join("\n")
     : [
@@ -306,7 +307,9 @@ export function createOrchestratorEvents({
         if (work.bugId !== null && Object.values(queue).some((events) => events.some((e) => "work" in e && e.work.bugId === work.bugId)))
           throw new ConflictError("already_queued", "A fix of this bug already waits for the dev agent");
         // `ticket` BR-15: a stalled ticket launched again replaces its work still waiting unsent, so that it starts once.
-        const kept = work.ticketId == null ? queue : Object.fromEntries(Object.entries(queue).map(([id, events]) => [id, events.filter((e) => !("work" in e) || e.work.ticketId !== work.ticketId)]));
+        // A ticket handed on (`dev-agent` BR-14) is its origin project's: the number alone names it only with that project.
+        const isSameTicket = (e: OrchestratorEvent) => "work" in e && e.work.ticketId === work.ticketId && e.work.originProjectId === work.originProjectId;
+        const kept = work.ticketId == null ? queue : Object.fromEntries(Object.entries(queue).map(([id, events]) => [id, events.filter((e) => !isSameTicket(e))]));
         return { ...kept, [devAgentId]: [...(kept[devAgentId] ?? []), { work }] };
       }),
 

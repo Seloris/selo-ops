@@ -106,6 +106,10 @@
           "fixPrompt": {
             "type": "string"
           },
+          "fixProjectId": {
+            "type": "string",
+            "minLength": 1
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -3008,6 +3012,11 @@
           },
           "launch": {
             "$ref": "#/components/schemas/DevLaunch"
+          },
+          "originProjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           }
         },
         "required": [
@@ -3693,6 +3702,11 @@
           "ticketId": {
             "type": "integer",
             "exclusiveMinimum": 0
+          },
+          "ticketProjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           },
           "model": {
             "$ref": "#/components/schemas/LaunchModel"
@@ -7754,6 +7768,12 @@
               "null"
             ]
           },
+          "workProjectId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "landed": {
             "type": [
               "object",
@@ -7825,6 +7845,12 @@
               "string",
               "null"
             ]
+          },
+          "landingProjectId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -7847,7 +7873,8 @@
           "history",
           "isEstimating",
           "stall",
-          "landingWorktree"
+          "landingWorktree",
+          "landingProjectId"
         ]
       },
       "TicketType": {
@@ -10388,7 +10415,7 @@
             }
           },
           "404": {
-            "description": "No such project, or no such bug",
+            "description": "No such project, no such origin project, or no such bug",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10398,7 +10425,7 @@
             }
           },
           "409": {
-            "description": "The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent (already_queued), or the bug is not open (bug_not_open)",
+            "description": "The project has no dev agent (no_dev_agent, never for a work handed on from another project: its dev agent is started), its dev agent is switched off for a work handed on (agent_disabled), a fix of that bug already waits for the dev agent (already_queued), the bug is not open (bug_not_open), or the dev agent's start was refused (cli_launch_off among others)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10408,7 +10435,17 @@
             }
           },
           "422": {
-            "description": "A bug's fix handed in another project than Selo Ops' own (bug_fix_elsewhere)",
+            "description": "A bug's fix handed in another project than the bug's own (bug_fix_elsewhere), or a work handed on to its own project (handoff_same_project)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code failed to start the dev agent of a work handed on",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11311,7 +11348,7 @@
             }
           },
           "422": {
-            "description": "A bug's fix launched in another project than Selo Ops' own (bug_fix_elsewhere)",
+            "description": "A bug's fix launched in another project than the bug's own, Selo Ops' unless the bug names another (bug_fix_elsewhere)",
             "content": {
               "application/problem+json": {
                 "schema": {

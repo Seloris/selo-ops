@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
 import { useCloseWorkbench, useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
-import { fixBlockOf, fixBlockText, fixTextOf, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
+import { fixBlockOf, fixBlockText, fixProjectOf, fixTextOf, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
 import { devLaunchDefaultsOf, type DevLaunch } from "../../workbench/ui/devLaunch.ts";
 import { useHandOffMutation, useLaunchQaMutation, useStartResearchMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
@@ -897,18 +897,26 @@ export function SessionsLivePage() {
   // Ops' dev agent, as `bug-monitor` BR-17 says (`dev-agent` BR-10).
   const seloOpsProject = bugs.data?.seloOpsProject ?? null;
   const handOff = useHandOffMutation(seloOpsProject?.id ?? null);
+  // `bug-monitor` BR-17: a bug of another project goes to that project's dev agent, handed on from Selo Ops' (`dev-agent` BR-14).
   const handBugFix = (bug: Bug, launch: DevLaunch | undefined) =>
     handOff.mutate(
-      { request: fixTextOf(bug), origin: { kind: "bug", key: bug.id }, ...(launch === undefined ? {} : { launch }) },
+      {
+        request: fixTextOf(bug),
+        origin: { kind: "bug", key: bug.id },
+        ...(launch === undefined ? {} : { launch }),
+        ...(seloOpsProject === null || fixProjectOf(bug, seloOpsProject.id) === seloOpsProject.id ? {} : { projectId: fixProjectOf(bug, seloOpsProject.id), originProjectId: seloOpsProject.id }),
+      },
       {
         onSuccess: () => showToast({ title: t("bugs.fix.toast"), hint: t("bugs.fix.toastHint"), tone: "done" }),
         onError: (error) => showToast({ title: t("bugs.fix.failed", { reason: handOffErrorText(error instanceof WorkbenchFailure ? error.code : null) }), tone: "danger" }),
       },
     );
-  const bugBlock = fixBlockOf(seloOpsProject, newSessionOff);
   const bugFixes: BugFixes = {
     bugs: bugs.data?.bugs ?? [],
-    blockText: bugBlock === null ? null : fixBlockText(bugBlock),
+    blockTextOf: (bug) => {
+      const block = fixBlockOf(seloOpsProject, newSessionOff, bug);
+      return block === null ? null : fixBlockText(block);
+    },
     isPending: handOff.isPending,
     onFix: handBugFix,
     launchDefaults: devLaunchDefaultsOf(cliLaunch.data),

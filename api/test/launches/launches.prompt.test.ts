@@ -97,6 +97,9 @@ describe("devAgentInstructionsOf", () => {
     expect(DEV_AGENT_REMINDER).toContain("never start a landing session");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
     expect(DEV_AGENT_REMINDER).toContain("A work Selo Ops' events say the person handed you");
+    // `dev-agent` BR-14: a work of another project goes to that project's dev agent.
+    expect(DEV_AGENT_REMINDER).toContain('POST /v1/projects/{that project\'s id}/dev-agent/work on Selo Ops, body {"request":"{the work, with its decisions}","originProjectId":"{the project its event says it was handed on from, else your project\'s id}"}');
+    expect(DEV_AGENT_REMINDER).toContain("tell the person in one line which project's dev agent has the work");
     // `dev-agent` BR-04, `session` BR-39: bug 20261121-084500-1, an unanswered question copied into each relay.
     expect(DEV_AGENT_REMINDER).toContain("you ask the person a question only through your question tool, never in your text");
     expect(DEV_AGENT_REMINDER).toContain("never repeat in a relay of Selo Ops' events a question you asked earlier and the person has not answered");

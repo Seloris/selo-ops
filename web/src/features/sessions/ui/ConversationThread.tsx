@@ -28,7 +28,7 @@ const SHOWN_TOOLS = 3;
 export interface BugFixes {
   bugs: readonly Bug[];
   // Why an « ouvert » bug's fix cannot start now (`sessions-live` FR-60, no Selo Ops project); null when it can.
-  blockText: string | null;
+  blockTextOf: (bug: Bug) => string | null;
   // A hand-off under way: every button waits.
   isPending: boolean;
   // The fix handed to Selo Ops' dev agent (`dev-agent` BR-10).
@@ -248,7 +248,7 @@ function Message({ message, now, head, children }: { message: ConversationMessag
 function BugFix({ bug, fixes }: { bug: Bug; fixes: BugFixes }) {
   const reasonId = useId();
   const isLaunched = bug.status === "launched";
-  const reason = isLaunched ? null : fixes.blockText;
+  const reason = isLaunched ? null : fixes.blockTextOf(bug);
   const isDisabled = isLaunched || reason !== null || fixes.isPending;
   const button = isLaunched ? (
     <Button variant="quiet" size="sm" disabled>

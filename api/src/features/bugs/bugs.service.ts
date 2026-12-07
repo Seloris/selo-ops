@@ -120,11 +120,11 @@ export function createBugService({
     },
 
     // `bug-monitor` BR-17: checked before the launch, so that a bug gone or no longer open never starts a session, nor one
-    // outside Selo Ops' own project (`bug-monitor` BR-06).
+    // outside the bug's project, Selo Ops' own unless it names another (`bug-monitor` BR-06).
     assertFixable(id: string, projectId: string): void {
       const entry = entryById(id);
       if (entry.bug.status !== "open") throw new ConflictError("bug_not_open", `Bug ${id} is ${entry.bug.status}, not open`);
-      if (projects.projectIdOf(root) !== projectId) throw new BusinessRuleError("bug_fix_elsewhere", "A bug's fix runs in Selo Ops' own project");
+      if ((entry.bug.fixProjectId ?? projects.projectIdOf(root)) !== projectId) throw new BusinessRuleError("bug_fix_elsewhere", "A bug's fix runs in the project that holds the defect");
     },
 
     // `bug-monitor` BR-09: once its fix session started, the bug turns « lancé » and that session is kept; a status the

@@ -53,10 +53,13 @@ const sameSha = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
 export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEntry[], landedPrs: readonly LandedPr[]): Card[] {
   const claimed = new Set<string>();
   const cards: Card[] = tickets.map((t) => {
-    const entry = t.landingWorktree === null ? undefined : entries.find((e) => e.worktree === t.landingWorktree);
+    // `ticket` BR-19: an entry of the project it was handed on to waits in that project's queue, never one of this board.
+    const isWaitingElsewhere = t.landingWorktree !== null && t.landingProjectId !== null;
+    const entry = t.landingWorktree === null || isWaitingElsewhere ? undefined : entries.find((e) => e.worktree === t.landingWorktree);
     if (entry !== undefined) claimed.add(entry.worktree);
+    // shortcut: a ticket landed in another project finds no PR here, so its card shows no version; upgrade if asked.
     const pr = t.landed === null ? undefined : landedPrs.find((p) => sameSha(p.sha, t.landed?.sha ?? ""));
-    const status: TicketStatus = t.isStatusManual ? t.status : t.landed !== null ? "done" : entry !== undefined ? "ready" : t.status;
+    const status: TicketStatus = t.isStatusManual ? t.status : t.landed !== null ? "done" : entry !== undefined || isWaitingElsewhere ? "ready" : t.status;
     return {
       key: String(t.id),
       ticket: t,

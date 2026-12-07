@@ -18,6 +18,9 @@ export const bugSchema = z
     description: z.string(),
     evidence: z.string(),
     fixPrompt: z.string(),
+    // `bug-monitor` BR-06: the `/v1/projects` id of the project whose code holds the defect, absent for Selo Ops' own; a plain
+    // string, so that a wrong one never drops the entry: its hand-off then answers 404.
+    fixProjectId: z.string().min(1).optional(),
     createdAt: z.iso.datetime({ offset: true }),
     updatedAt: z.iso.datetime({ offset: true }),
   })

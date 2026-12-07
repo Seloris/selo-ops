@@ -8,7 +8,7 @@ import { attachmentSchema } from "../../src/features/attachments/attachments.sch
 import { sessionNames } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { ticketsResponseSchema, ticketViewSchema } from "../../src/features/tickets/tickets.schema.js";
-import { buildBug, buildProjectFile, buildSessionFile, rootKeyOf } from "../factories.js";
+import { buildBug, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `ticket` BR-01 to BR-10, `workbench` FR-42 to FR-50: the board's tickets.
@@ -283,6 +283,42 @@ describe("tickets", () => {
       // Assert
       expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, name: "Recherche · #1 Thème sombre", updatedAt: ctx.clock.now() }]);
       expect(ctx.launches[0]?.name).toContain("· Recherche · #1 Thème");
+    });
+  });
+
+  describe("handed on to another project (BR-19, `dev-agent` BR-14, `bug-monitor` BR-17)", () => {
+    const CHILD = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
+
+    it("hands a bug whose defect lies in another project to that project's dev agent, started for it, and follows its session and landing there", async () => {
+      // Arrange: Selo Ops' board with its own dev agent; the bug's defect in ledger-api, which has no dev agent yet.
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
+      const ownId = rootKeyOf(seloOps);
+      await ctx.db.insert(appSettings).values({ key: "devAgents", value: { [ownId]: { sessionId: "own-dev", predecessors: [] } } });
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+      const bug = buildBug({ id: "20261117-090000-1", status: "open", fixProjectId: id });
+      ctx.bugs.write(`${bug.id}.json`, bug);
+      const board = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${ownId}/tickets`).expect(200)).body).tickets;
+      await board();
+      const worktree = `${root}/.claude/worktrees/fix`;
+
+      // Act: handed from Selo Ops' board; ledger-api's dev agent then starts its child naming the bug and Selo Ops' ticket.
+      await request(ctx.app).post(`/v1/projects/${ownId}/tickets/1/launch`).expect(200);
+      ctx.answerLaunch(() => Promise.resolve({ id: "bg-5e1b", sessionId: CHILD }));
+      await request(ctx.app)
+        .post(`/v1/projects/${id}/sessions`)
+        .send({ folder: root, command: "/selo-flow:pilot Corrige --worktree --questions none", title: "Corrige", isAutoMode: true, parentSessionId: DEV_ID, bugId: bug.id, ticketId: 1, ticketProjectId: ownId })
+        .expect(201);
+      ctx.seed.session(buildSessionFile({ sessionId: CHILD, root: worktree, status: "ended", current: buildRun({ phase: "job-done", commits: [{ sha: "ccccccc3", subject: "fix(app): y" }] }) }));
+      writeFile(".git/selo/landings/fix.json", JSON.stringify({ worktree: "fix", path: worktree, branch: "fix", baseBranch: "main", sha: "ccccccc3", subject: "fix(app): y", changelog: "- Corrigé — Y.", readyAt: "2026-11-23T10:05:00.000Z", status: "ready" }));
+      const [ticket] = await board();
+
+      // Assert
+      expect(ctx.launches[0]).toMatchObject({ cwd: root });
+      expect((await queued())[DEV_ID]).toEqual([{ work: { request: expect.stringContaining("#1 ") as unknown, bugId: bug.id, ticketId: 1, originProjectId: ownId } }]);
+      expect((ctx.bugs.read(`${bug.id}.json`) as { status: string }).status).toBe("launched");
+      expect(ticket).toMatchObject({ sessionId: CHILD, workProjectId: id, status: "in_progress", stall: null, landingWorktree: "fix", landingProjectId: id });
+      expect(existsSync(join(root, ".planning/tickets.json"))).toBe(false);
     });
   });
 

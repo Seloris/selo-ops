@@ -118,10 +118,11 @@ export function useIdeasQuery(projectId: string) {
 }
 
 // `dev-agent` BR-10, `workbench` FR-16, `bug-monitor` BR-17: a work handed to the project's dev agent; none while no project is known.
+// `projectId` beside the work: handed on to another project's dev agent (`dev-agent` BR-14), a bug's fix of another project.
 export function useHandOffMutation(projectId: string | null) {
   return useMutation({
-    mutationFn: async (work: components["schemas"]["DevAgentWork"]) => {
-      const { error } = await api.POST("/v1/projects/{id}/dev-agent/work", { params: { path: { id: projectId ?? "" } }, body: work });
+    mutationFn: async ({ projectId: target, ...work }: components["schemas"]["DevAgentWork"] & { projectId?: string }) => {
+      const { error } = await api.POST("/v1/projects/{id}/dev-agent/work", { params: { path: { id: target ?? projectId ?? "" } }, body: work });
       if (error !== undefined) throw failureOf(error);
     },
   });
