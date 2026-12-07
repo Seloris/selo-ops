@@ -2,6 +2,15 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.128 — 2026-12-07
+
+- Modifié — Dans Sessions live, le « + » d'un bloc projet ouvre la fenêtre « Nouveau ticket » de ce projet, comme dans son Dashboard Projet ; son lien « Session libre… » ouvre « Nouvelle session » avec le texte déjà tapé.
+- Ajouté — Dans Sessions live, un chevron au début de l'en-tête d'un projet replie son bloc à son seul bandeau, sans le retirer du filtre ; le pli de chaque projet est retenu dans le navigateur.
+- Ajouté — Dans la fenêtre des fichiers d'une session, un clic molette sur un onglet le referme, comme son « × ».
+- Modifié — La recette se reconnaît à une fiole au lieu d’une coche, partout où elle se montre : sur le lanceur du Dashboard Projet, l’agent recette, les sessions de recette et l’onglet « Recette ».
+- Ajouté — La page « Serveurs » filtre ses projets avec la même liste « Projets » que Sessions live (décocher un projet le masque sur les deux pages) et chaque projet se replie sur son en-tête d'un clic sur son chevron.
+- Modifié — Dans la liste et les cartes de Sessions live, l'étiquette « worktree présent · {nom} » laisse place au seul sapin : normal quand le worktree est présent, grisé et barré quand il est supprimé ; son infobulle donne l'état, le nom, la branche et le dossier.
+
 ## 0.127 — 2026-12-07
 
 - Ajouté — Un agent dev confie à l'agent dev d'un autre projet le travail dont le code vit là-bas, et « Lancer la correction » envoie un bug de selo à l'agent dev de webapp-factory : le ticket garde son numéro et suit le travail jusqu'à sa File de merge.

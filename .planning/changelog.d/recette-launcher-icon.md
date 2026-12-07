@@ -1,1 +1,0 @@
-- Modifié — La recette se reconnaît à une fiole au lieu d’une coche, partout où elle se montre : sur le lanceur du Dashboard Projet, l’agent recette, les sessions de recette et l’onglet « Recette ».

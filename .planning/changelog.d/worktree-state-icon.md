@@ -1,1 +1,0 @@
-- Modifié — Dans la liste et les cartes de Sessions live, l'étiquette « worktree présent · {nom} » laisse place au seul sapin : normal quand le worktree est présent, grisé et barré quand il est supprimé ; son infobulle donne l'état, le nom, la branche et le dossier.
