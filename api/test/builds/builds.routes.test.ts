@@ -71,6 +71,14 @@ describe("GET /v1/builds/pending", () => {
     expect(await read()).toEqual({ pending: [{ target: "web", reason: "failed", since: "2026-11-21T12:11:06.790Z", failure }] });
   });
 
+  it("keeps a failed target whose failure it cannot read, without its failure", async () => {
+    // Arrange
+    ctx.seed.buildState(JSON.stringify({ pending: { web: { reason: "failed", since: "2026-11-21T12:11:06.790Z", failure: { at: "nope", exitCode: "x" } } } }));
+
+    // Act, Assert
+    expect(await read()).toEqual({ pending: [{ target: "web", reason: "failed", since: "2026-11-21T12:11:06.790Z" }] });
+  });
+
   it("skips an entry it cannot read and keeps the others", async () => {
     // Arrange
     ctx.seed.buildState(JSON.stringify({ pending: { api: { reason: "broken" }, web: { reason: "failed", since: "2026-11-17T11:00:00.000Z" }, other: { reason: "failed", since: "2026-11-17T11:00:00.000Z" } } }));
