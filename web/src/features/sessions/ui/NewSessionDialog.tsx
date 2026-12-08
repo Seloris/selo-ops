@@ -337,7 +337,7 @@ export function NewSessionDialog({
 
   // FR-95: « Nouveau worktree », in « Simple » under the three pilot cards and in the options of « Avancé ».
   const worktreeOption = () =>
-    offersNewWorktree(form) && option(t("sessions.new.worktree"), "— worktree", t("sessions.new.worktreeHint"), form.newWorktree, (on) => update({ newWorktree: on }));
+    offersNewWorktree(form) && option(t("sessions.new.worktree"), "--worktree", t("sessions.new.worktreeHint"), form.newWorktree, (on) => update({ newWorktree: on }));
 
   // ---- « Simple » (FR-45) ----
 
@@ -617,7 +617,7 @@ export function NewSessionDialog({
     form.skill === "autonomous" && !form.fromBlueprint && (
       <div key="lane" className={styles.option}>
         <span className={styles.optionName}>{t("sessions.new.lane")}</span>
-        <code className={styles.flag}>— fastlane · — blueprint</code>
+        <code className={styles.flag}>--fastlane · --blueprint</code>
         <span className={styles.hint}>{t("sessions.new.laneHint")}</span>
         <span className={styles.wide}>
           <Segmented
@@ -631,7 +631,7 @@ export function NewSessionDialog({
     ),
     form.skill === "autonomous" &&
       !form.fromBlueprint &&
-      option(t("sessions.new.untilBlueprint"), "— until blueprint", t("sessions.new.untilBlueprintHint"), form.untilBlueprint && form.lane !== "fastlane", (on) => update({ untilBlueprint: on }), form.lane === "fastlane"),
+      option(t("sessions.new.untilBlueprint"), "--until-blueprint", t("sessions.new.untilBlueprintHint"), form.untilBlueprint && form.lane !== "fastlane", (on) => update({ untilBlueprint: on }), form.lane === "fastlane"),
     hasMockupOption(form.skill) && (
       <div key="mockup" className={styles.option}>
         <Switch
@@ -640,7 +640,7 @@ export function NewSessionDialog({
           disabled={mockups.length === 0}
           onChange={(on) => update(mockupChoice(on ? (mockups[0]?.file ?? null) : null))}
         />
-        <code className={styles.flag}>— mockup</code>
+        <code className={styles.flag}>--mockup</code>
         <span className={styles.hint}>{t(mockups.length === 0 ? "sessions.new.mockupNone" : "sessions.new.mockupHint")}</span>
         {form.mockupFile !== null && (
           <span className={styles.wide}>
@@ -655,11 +655,11 @@ export function NewSessionDialog({
         )}
       </div>
     ),
-    form.skill === "fastlane" && option(t("sessions.new.iterate"), "— iterate", t("sessions.new.iterateHint"), form.iterate, (on) => update({ iterate: on })),
+    form.skill === "fastlane" && option(t("sessions.new.iterate"), "--iterate", t("sessions.new.iterateHint"), form.iterate, (on) => update({ iterate: on })),
     form.skill === "build" && (
       <div key="stage" className={styles.option}>
         <Switch label={t("sessions.new.stage")} checked={form.stage !== null} onChange={(on) => update({ stage: on ? 1 : null })} />
-        <code className={styles.flag}>— stage N</code>
+        <code className={styles.flag}>--stage N</code>
         <span className={styles.hint}>{t("sessions.new.stageHint")}</span>
         <span className={styles.stage}>
           <TextInput
@@ -673,7 +673,7 @@ export function NewSessionDialog({
         </span>
       </div>
     ),
-    hasNoBrowser(form.skill) && option(t("sessions.new.noBrowser"), "— no browser", t("sessions.new.noBrowserHint"), form.noBrowser, (on) => update({ noBrowser: on })),
+    hasNoBrowser(form.skill) && option(t("sessions.new.noBrowser"), "--no-browser", t("sessions.new.noBrowserHint"), form.noBrowser, (on) => update({ noBrowser: on })),
     worktreeOption(),
   ].filter(Boolean);
 

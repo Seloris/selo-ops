@@ -83,19 +83,19 @@ const project = (id: string, root: string, worktrees: string[] = [], blueprints:
 
 describe("commandOf in « Simple » (sessions-live FR-45, FR-47, FR-95)", () => {
   it("opens on « Rapide » and « Nouveau worktree » on, the questions last: the pilot's fastlane on the request", () => {
-    expect(commandOf({ ...EMPTY_FORM, request: "  Archiver en lot  " })).toBe("/selo-flow:pilot Archiver en lot — fastlane — worktree --questions all");
+    expect(commandOf({ ...EMPTY_FORM, request: "  Archiver en lot  " })).toBe("/selo-flow:pilot Archiver en lot --fastlane --worktree --questions all");
   });
 
-  it("drops `— worktree` with « Nouveau worktree » off, and writes each « Questions » choice", () => {
-    expect(commandOf(simple({ request: "x" }))).toBe("/selo-flow:pilot x — fastlane --questions all");
-    expect(commandOf(simple({ request: "x", questions: "none" }))).toBe("/selo-flow:pilot x — fastlane --questions none");
-    expect(commandOf(simple({ request: "x", questions: "business", newWorktree: true }))).toBe("/selo-flow:pilot x — fastlane — worktree --questions business");
-    expect(commandOf(simple({ request: "x", questions: "unforeseen" }))).toBe("/selo-flow:pilot x — fastlane --questions unforeseen");
+  it("drops `--worktree` with « Nouveau worktree » off, and writes each « Questions » choice", () => {
+    expect(commandOf(simple({ request: "x" }))).toBe("/selo-flow:pilot x --fastlane --questions all");
+    expect(commandOf(simple({ request: "x", questions: "none" }))).toBe("/selo-flow:pilot x --fastlane --questions none");
+    expect(commandOf(simple({ request: "x", questions: "business", newWorktree: true }))).toBe("/selo-flow:pilot x --fastlane --worktree --questions business");
+    expect(commandOf(simple({ request: "x", questions: "unforeseen" }))).toBe("/selo-flow:pilot x --fastlane --questions unforeseen");
   });
 
   it("forces the blueprint lane on « Prendre le temps », draws a mockup first on « Maquetter d'abord »", () => {
-    expect(commandOf(simple({ request: "x", card: "deliberate", questions: "none" }))).toBe("/selo-flow:pilot x — blueprint --questions none");
-    expect(commandOf(simple({ request: "x", card: "mockup", newWorktree: true, questions: "none" }))).toBe("/selo-flow:pilot x — mockup — worktree --questions none");
+    expect(commandOf(simple({ request: "x", card: "deliberate", questions: "none" }))).toBe("/selo-flow:pilot x --blueprint --questions none");
+    expect(commandOf(simple({ request: "x", card: "mockup", newWorktree: true, questions: "none" }))).toBe("/selo-flow:pilot x --mockup --worktree --questions none");
   });
 
   it("hands a chosen blueprint to the pilot with the questions chosen, never in a new worktree", () => {
@@ -105,15 +105,15 @@ describe("commandOf in « Simple » (sessions-live FR-45, FR-47, FR-95)", () => 
     expect(isNewWorktree(simple({ resume, newWorktree: true }))).toBe(false);
   });
 
-  it("gives the pilot a base checkout's mockup before the lane, then `— worktree`, then the questions", () => {
+  it("gives the pilot a base checkout's mockup before the lane, then `--worktree`, then the questions", () => {
     const resume = { kind: "mockup", file: ".planning/mockups/m.html", isWorktreeOnly: false } as const;
-    expect(commandOf(simple({ resume, request: "x" }))).toBe("/selo-flow:pilot x — mockup .planning/mockups/m.html — fastlane --questions all");
-    expect(commandOf(simple({ resume, request: "x", card: "mockup", newWorktree: true, questions: "none" }))).toBe("/selo-flow:pilot x — mockup .planning/mockups/m.html — worktree --questions none");
+    expect(commandOf(simple({ resume, request: "x" }))).toBe("/selo-flow:pilot x --mockup .planning/mockups/m.html --fastlane --questions all");
+    expect(commandOf(simple({ resume, request: "x", card: "mockup", newWorktree: true, questions: "none" }))).toBe("/selo-flow:pilot x --mockup .planning/mockups/m.html --worktree --questions none");
   });
 
-  it("leaves out `— worktree` for a mockup only a worktree holds", () => {
+  it("leaves out `--worktree` for a mockup only a worktree holds", () => {
     const resume = { kind: "mockup", file: ".planning/mockups/w.html", isWorktreeOnly: true } as const;
-    expect(commandOf(simple({ resume, request: "x", card: "deliberate", newWorktree: true }))).toBe("/selo-flow:pilot x — mockup .planning/mockups/w.html — blueprint --questions all");
+    expect(commandOf(simple({ resume, request: "x", card: "deliberate", newWorktree: true }))).toBe("/selo-flow:pilot x --mockup .planning/mockups/w.html --blueprint --questions all");
     expect(isNewWorktree(simple({ resume, request: "x", newWorktree: true }))).toBe(false);
   });
 
@@ -125,7 +125,7 @@ describe("commandOf in « Simple » (sessions-live FR-45, FR-47, FR-95)", () => 
 
 
   it("ignores what only « Avancé » sets", () => {
-    expect(commandOf(simple({ skill: "fastlane", request: "x", iterate: true, noBrowser: true, touches: ["a.md"], mockupFile: "m.html" }))).toBe("/selo-flow:pilot x — fastlane --questions all");
+    expect(commandOf(simple({ skill: "fastlane", request: "x", iterate: true, noBrowser: true, touches: ["a.md"], mockupFile: "m.html" }))).toBe("/selo-flow:pilot x --fastlane --questions all");
   });
 });
 
@@ -136,31 +136,31 @@ describe("commandOf in « Avancé » (sessions-live FR-46, FR-47)", () => {
 
   it("adds the autonomous pilot's forced lane, its stop at the blueprint and no browser, then `--questions none`", () => {
     expect(commandOf(form({ request: "x", lane: "blueprint", untilBlueprint: true, noBrowser: true }))).toBe(
-      "/selo-flow:pilot x — blueprint — until blueprint — no browser --questions none",
+      "/selo-flow:pilot x --blueprint --until-blueprint --no-browser --questions none",
     );
   });
 
   it("drops the stop at the blueprint when the lane is fastlane", () => {
-    expect(commandOf(form({ request: "x", lane: "fastlane", untilBlueprint: true }))).toBe("/selo-flow:pilot x — fastlane --questions none");
+    expect(commandOf(form({ request: "x", lane: "fastlane", untilBlueprint: true }))).toBe("/selo-flow:pilot x --fastlane --questions none");
   });
 
   it("starts the autonomous pilot from a blueprint's file, without lane options", () => {
     expect(commandOf(form({ fromBlueprint: true, blueprintFile: ".planning/blueprints/b.md", lane: "fastlane", noBrowser: true }))).toBe(
-      "/selo-flow:pilot .planning/blueprints/b.md — no browser --questions none",
+      "/selo-flow:pilot .planning/blueprints/b.md --no-browser --questions none",
     );
   });
 
   it("lets selo pick the lane from a request, with no browser only", () => {
-    expect(commandOf(form({ skill: "pilot", request: "x", lane: "blueprint", untilBlueprint: true, noBrowser: true }))).toBe("/selo-flow:pilot x — no browser");
+    expect(commandOf(form({ skill: "pilot", request: "x", lane: "blueprint", untilBlueprint: true, noBrowser: true }))).toBe("/selo-flow:pilot x --no-browser");
     expect(commandOf(form({ skill: "pilot", request: "x", fromBlueprint: true, blueprintFile: "b.md" }))).toBe("/selo-flow:pilot x");
   });
 
   it("gives fastlane its iterate mode", () => {
-    expect(commandOf(form({ skill: "fastlane", request: "x", iterate: true, noBrowser: true }))).toBe("/selo-flow:fastlane x — iterate — no browser");
+    expect(commandOf(form({ skill: "fastlane", request: "x", iterate: true, noBrowser: true }))).toBe("/selo-flow:fastlane x --iterate --no-browser");
   });
 
   it("builds a blueprint, one stage when asked", () => {
-    expect(commandOf(form({ skill: "build", blueprintFile: ".planning/blueprints/b.md", stage: 2 }))).toBe("/selo-flow:build .planning/blueprints/b.md — stage 2");
+    expect(commandOf(form({ skill: "build", blueprintFile: ".planning/blueprints/b.md", stage: 2 }))).toBe("/selo-flow:build .planning/blueprints/b.md --stage 2");
   });
 
   it("ignores options a skill does not take", () => {
@@ -182,7 +182,7 @@ describe("commandOf in « Avancé » (sessions-live FR-46, FR-47)", () => {
 
   it("mentions each file the request touches after it, before the flags", () => {
     const touches = [".planning/pages/projects.md", ".planning/domain/project.md"];
-    expect(commandOf(form({ skill: "fastlane", request: "x", touches, iterate: true }))).toBe("/selo-flow:fastlane x @.planning/pages/projects.md @.planning/domain/project.md — iterate");
+    expect(commandOf(form({ skill: "fastlane", request: "x", touches, iterate: true }))).toBe("/selo-flow:fastlane x @.planning/pages/projects.md @.planning/domain/project.md --iterate");
     expect(commandOf(form({ skill: "free", request: "x", touches }))).toBe("x @.planning/pages/projects.md @.planning/domain/project.md");
     expect(commandOf(form({ skill: "review", touches }))).toBe("/selo-flow:review @.planning/pages/projects.md @.planning/domain/project.md");
   });
@@ -191,16 +191,16 @@ describe("commandOf in « Avancé » (sessions-live FR-46, FR-47)", () => {
     expect(commandOf(form({ skill: "build", blueprintFile: "b.md", touches: ["a.md"] }))).toBe("/selo-flow:build b.md");
   });
 
-  it("adds `— worktree` after `— no browser`, before `--questions none`, for both pilot choices from a request (FR-95)", () => {
-    expect(commandOf(form({ request: "x", noBrowser: true, newWorktree: true }))).toBe("/selo-flow:pilot x — no browser — worktree --questions none");
-    expect(commandOf(form({ skill: "pilot", request: "x", newWorktree: true }))).toBe("/selo-flow:pilot x — worktree");
+  it("adds `--worktree` after `--no-browser`, before `--questions none`, for both pilot choices from a request (FR-95)", () => {
+    expect(commandOf(form({ request: "x", noBrowser: true, newWorktree: true }))).toBe("/selo-flow:pilot x --no-browser --worktree --questions none");
+    expect(commandOf(form({ skill: "pilot", request: "x", newWorktree: true }))).toBe("/selo-flow:pilot x --worktree");
   });
 
-  it("offers « Nouveau worktree » to fastlane too, its `— worktree` after the other flags (FR-46, FR-95)", () => {
+  it("offers « Nouveau worktree » to fastlane too, its `--worktree` after the other flags (FR-46, FR-95)", () => {
     expect(offersNewWorktree(form({ skill: "fastlane", request: "x" }))).toBe(true);
-    expect(commandOf(form({ skill: "fastlane", request: "x", newWorktree: true }))).toBe("/selo-flow:fastlane x — worktree");
+    expect(commandOf(form({ skill: "fastlane", request: "x", newWorktree: true }))).toBe("/selo-flow:fastlane x --worktree");
     expect(commandOf(form({ skill: "fastlane", request: "x", mockupFile: "m.html", iterate: true, noBrowser: true, newWorktree: true }))).toBe(
-      "/selo-flow:fastlane x — mockup m.html — iterate — no browser — worktree",
+      "/selo-flow:fastlane x --mockup m.html --iterate --no-browser --worktree",
     );
     expect(commandOf(form({ skill: "fastlane", request: "x", newWorktree: false }))).toBe("/selo-flow:fastlane x");
   });
@@ -208,7 +208,7 @@ describe("commandOf in « Avancé » (sessions-live FR-46, FR-47)", () => {
   it("leaves out « Nouveau worktree » for fastlane on a mockup only a worktree holds (FR-95)", () => {
     const f = form({ skill: "fastlane", request: "x", mockupFile: "w.html", isMockupWorktreeOnly: true, newWorktree: true });
     expect(offersNewWorktree(f)).toBe(false);
-    expect(commandOf(f)).toBe("/selo-flow:fastlane x — mockup w.html");
+    expect(commandOf(f)).toBe("/selo-flow:fastlane x --mockup w.html");
   });
 
   it("knows a chosen mockup only a worktree holds from the project's mockups (FR-95)", () => {
@@ -218,15 +218,15 @@ describe("commandOf in « Avancé » (sessions-live FR-46, FR-47)", () => {
     expect(mockupChoiceOf(mockups, null)).toEqual({ mockupFile: null, isMockupWorktreeOnly: false });
   });
 
-  it("leaves out `— worktree` for a blueprint and for the other skills", () => {
+  it("leaves out `--worktree` for a blueprint and for the other skills", () => {
     expect(commandOf(form({ fromBlueprint: true, blueprintFile: "b.md", newWorktree: true }))).toBe("/selo-flow:pilot b.md --questions none");
     expect(commandOf(form({ skill: "blueprint", request: "x", newWorktree: true }))).toBe("/selo-flow:blueprint x");
     expect(commandOf(form({ skill: "build", blueprintFile: "b.md", newWorktree: true }))).toBe("/selo-flow:build b.md");
   });
 
   it("gives fastlane and blueprint the chosen mockup as their first flag", () => {
-    expect(commandOf(form({ skill: "fastlane", request: "x", mockupFile: "m.html", iterate: true }))).toBe("/selo-flow:fastlane x — mockup m.html — iterate");
-    expect(commandOf(form({ skill: "blueprint", request: "x", mockupFile: "m.html" }))).toBe("/selo-flow:blueprint x — mockup m.html");
+    expect(commandOf(form({ skill: "fastlane", request: "x", mockupFile: "m.html", iterate: true }))).toBe("/selo-flow:fastlane x --mockup m.html --iterate");
+    expect(commandOf(form({ skill: "blueprint", request: "x", mockupFile: "m.html" }))).toBe("/selo-flow:blueprint x --mockup m.html");
     expect(commandOf(form({ skill: "pilot", request: "x", mockupFile: "m.html" }))).toBe("/selo-flow:pilot x");
   });
 });
@@ -236,13 +236,13 @@ describe("attached files in the command (sessions-live FR-47, FR-133, `session` 
   const refs = "[attached: C:\\data\\a\\shot.png] [attached: C:\\data\\b\\spec.pdf]";
 
   it("puts each file's reference right after the request, before every flag and the questions", () => {
-    expect(commandOf(simple({ request: "x", attachments }))).toBe(`/selo-flow:pilot x ${refs} — fastlane --questions all`);
+    expect(commandOf(simple({ request: "x", attachments }))).toBe(`/selo-flow:pilot x ${refs} --fastlane --questions all`);
     expect(commandOf(simple({ card: "grill", request: "x", attachments }))).toBe(`/selo-flow:grill x ${refs}`);
     expect(commandOf(simple({ card: "question", request: "x", attachments }))).toBe(`x ${refs}`);
   });
 
   it("puts them after the request's files in « Avancé »", () => {
-    expect(commandOf(form({ skill: "fastlane", request: "x", touches: ["a.md"], iterate: true, attachments }))).toBe(`/selo-flow:fastlane x @a.md ${refs} — iterate`);
+    expect(commandOf(form({ skill: "fastlane", request: "x", touches: ["a.md"], iterate: true, attachments }))).toBe(`/selo-flow:fastlane x @a.md ${refs} --iterate`);
   });
 
   it("leaves them out when a blueprint takes the request's place", () => {
@@ -483,7 +483,7 @@ describe("« Ajouter une sous-session » (sessions-live FR-102, `session` BR-38)
     const f = { ...EMPTY_FORM, ...subSessionPresetOf(orchestrator()) };
     expect(f.mode).toBe("simple");
     expect(f.parent).toEqual({ sessionId: "0b5c7e1a-2f44-4c1e-9a55-3c8d2e6f7a10", label: "dev" });
-    expect(commandOf({ ...f, request: "x" })).toBe("/selo-flow:pilot x — fastlane — worktree --questions all");
+    expect(commandOf({ ...f, request: "x" })).toBe("/selo-flow:pilot x --fastlane --worktree --questions all");
   });
 
   it("opens on the agent itself for a dev agent, never offered on the bug monitor", () => {
@@ -538,8 +538,8 @@ describe("« Agent » (sessions-live FR-108)", () => {
 describe("« Commencer par un grill » (sessions-live FR-134)", () => {
   it("runs the grill on the request first, then the card's pilot command with its answers", () => {
     const f = simple({ request: "Trier la file", questions: "unforeseen", grill: true });
-    expect(commandOf(f)).toBe("/selo-flow:grill Trier la file — once settled, run with its answers: /selo-flow:pilot Trier la file — fastlane --questions unforeseen");
-    expect(shownCommandOf(f)).toBe("/selo-flow:grill Trier la file puis /selo-flow:pilot Trier la file — fastlane --questions unforeseen");
+    expect(commandOf(f)).toBe("/selo-flow:grill Trier la file — once settled, run with its answers: /selo-flow:pilot Trier la file --fastlane --questions unforeseen");
+    expect(shownCommandOf(f)).toBe("/selo-flow:grill Trier la file puis /selo-flow:pilot Trier la file --fastlane --questions unforeseen");
   });
 
   it("is left out of the other cards and of a blueprint resumed", () => {
@@ -582,7 +582,7 @@ describe("« Orchestrer la suite » (sessions-live FR-90, FR-96)", () => {
     expect(shownCommandOf({ ...f, card: "question" })).toBe("Mets en œuvre ce que l’échange a conclu + échange de la session libre");
     const pilot = { ...f, card: "quick" as const };
     expect(attachedExchange(pilot)?.sessionId).toBe("free-1");
-    expect(shownCommandOf(pilot)).toBe("/selo-flow:pilot Mets en œuvre ce que l’échange a conclu — fastlane — worktree --questions all + échange de la session libre");
+    expect(shownCommandOf(pilot)).toBe("/selo-flow:pilot Mets en œuvre ce que l’échange a conclu --fastlane --worktree --questions all + échange de la session libre");
     expect(attachedExchange({ ...f, mode: "advanced", skill: "pilot" })?.sessionId).toBe("free-1");
   });
 

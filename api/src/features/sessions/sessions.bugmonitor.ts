@@ -2,7 +2,6 @@ import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { SessionLauncher } from "../launches/launches.launcher.js";
-import { BRIEF_REPLIES } from "../launches/launches.prompt.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
@@ -116,9 +115,7 @@ const rulesOf = (place: Place): string => `You are Selo Ops' bug monitor (« ${B
 
 ${stepsOf(place)}
 
-${apiUrlLineOf(place.apiUrl)}
-
-${BRIEF_REPLIES}`;
+${apiUrlLineOf(place.apiUrl)}`;
 
 // `bug-monitor` BR-01: its first prompt.
 export const bugMonitorInstructionsOf = (place: Place): string => `${rulesOf(place)}

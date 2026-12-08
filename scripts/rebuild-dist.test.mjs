@@ -45,28 +45,6 @@ test('a hold older than 2 hours is ignored: the build runs', async () => {
   } finally { s.done() }
 })
 
-// `session` BR-65: --check runs each target's own tsc, a failure exits 1, a target not installed is no failure.
-test('--check exits 1 on a failed typecheck and skips a target not installed', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'rebuild-'))
-  try {
-    mkdirSync(join(dir, 'scripts'))
-    copyFileSync(fileURLToPath(new URL('rebuild-dist.mjs', import.meta.url)), join(dir, 'scripts/rebuild-dist.mjs'))
-    const tsc = join(dir, 'api/node_modules/typescript/bin')
-    mkdirSync(tsc, { recursive: true })
-    writeFileSync(join(tsc, 'tsc'), 'process.exit(process.argv.includes("--noEmit") ? 1 : 0)\n')
-    const run = () => spawnSync('node', ['scripts/rebuild-dist.mjs', '--check'], { cwd: dir, encoding: 'utf8' })
-    let r = run()
-    assert.equal(r.status, 1)
-    assert.match(r.stdout, /api: FAILED/)
-    assert.match(r.stdout, /web: not checked/)
-    writeFileSync(join(tsc, 'tsc'), 'process.exit(0)\n')
-    r = run()
-    assert.equal(r.status, 0)
-    assert.match(r.stdout, /api: ok/)
-    assert.equal(existsSync(join(dir, '.claude')), false, 'nothing written')
-  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) }
-})
-
 // `app` FR-22: a scratch repository whose web build fails, then succeeds; api and desktop skipped (no node_modules).
 function failingWeb() {
   const dir = mkdtempSync(join(tmpdir(), 'rebuild-'))

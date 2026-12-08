@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argLengthOf, BRIEF_REPLIES, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, bugResearchInstructionsOf, fastlaneForcedOf, FIRST_PROMPT_MAX, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { argLengthOf, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, bugResearchInstructionsOf, fastlaneForcedOf, FIRST_PROMPT_MAX, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
 import { bugReportPromptOf } from "../../src/features/questions/questions.prompt.js";
 import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
@@ -85,21 +85,51 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toMatch(/never do project work yourself/);
   });
 
-  it("restates the same rules in the reminder ending its events prompts", () => {
+  it("launches a review, an analysis, a question or a research without pilot, the research through Selo Ops' research (`dev-agent` BR-03)", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("A review, an analysis, a question or a research");
+    expect(text).toContain("never goes to pilot, this rule coming before the first one: no /selo-flow:pilot, --fastlane, --worktree nor --questions on it");
+    expect(text).toContain('POST /v1/projects/{project id}/research on Selo Ops, body {"text":');
+    expect(text).toContain("its command the bare request with its context, {folder} the project's `root`, no option");
+  });
+
+  it("chains a work after an open child naming the same spec sheet or plugin (`dev-agent` BR-03)", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("compare the spec sheets (.planning/pages/ and .planning/domain/ files, with their ids) and the plugins (and plugin versions) it names");
+    expect(text).toContain("chain it after that child, launched once Selo Ops' events say that child is job-done, and tell the person so in one line");
+  });
+
+  it("keeps the handed works' rules in the first prompt (`dev-agent` BR-03, BR-12, BR-14)", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("except when a handed work's launch choices give --questions business: it then replaces --questions none (never both)");
+    expect(text).toContain("A work Selo Ops' events say the person handed you");
+    expect(text).toContain('POST /v1/projects/{that project\'s id}/dev-agent/work on Selo Ops, body {"request":"{the work, with its decisions}","originProjectId":"{the project its event says it was handed on from, else your project\'s id}"}');
+    expect(text).toContain("tell the person in one line which project's dev agent has the work");
+  });
+
+  it("recalls only the hard rules in the reminder ending its events prompts, pointing to the first prompt for the rest", () => {
     // Assert
     expect(DEV_AGENT_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
     // `session` BR-69, ticket #189: the language recalled last, the launch prompt keeping its own rule.
     expect(DEV_AGENT_REMINDER.endsWith("\n\nAnswer the person in French.")).toBe(true);
     expect(devAgentInstructionsOf(place)).toContain("Talk to the person in French");
-    expect(DEV_AGENT_REMINDER).toContain("[--mockup] [--fastlane|--blueprint] [--single-commit] [--no-browser] --worktree --questions none");
-    // `dev-agent` BR-03, BR-12: « Me griller avant ».
-    expect(DEV_AGENT_REMINDER).toContain("except when a handed work's launch choices give --questions business: it then replaces --questions none (never both)");
-    expect(DEV_AGENT_REMINDER).toContain("never start a landing session");
+    expect(DEV_AGENT_REMINDER).toContain("never land and never start a landing session");
+    expect(DEV_AGENT_REMINDER).toContain("you never do project work yourself");
+    expect(DEV_AGENT_REMINDER).toContain("Every other rule of your first prompt's step 6 still holds");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
-    expect(DEV_AGENT_REMINDER).toContain("A work Selo Ops' events say the person handed you");
-    // `dev-agent` BR-14: a work of another project goes to that project's dev agent.
-    expect(DEV_AGENT_REMINDER).toContain('POST /v1/projects/{that project\'s id}/dev-agent/work on Selo Ops, body {"request":"{the work, with its decisions}","originProjectId":"{the project its event says it was handed on from, else your project\'s id}"}');
-    expect(DEV_AGENT_REMINDER).toContain("tell the person in one line which project's dev agent has the work");
+    // Re-sent on every events prompt and resume: the full rules stay in the first prompt alone.
+    expect(DEV_AGENT_REMINDER).not.toContain("/selo-flow:pilot");
+    expect(DEV_AGENT_REMINDER).not.toContain("/dev-agent/work");
+    expect(argLengthOf(DEV_AGENT_REMINDER)).toBeLessThan(1_200);
     // `dev-agent` BR-04, `session` BR-39: bug 20261121-084500-1, an unanswered question copied into each relay.
     expect(DEV_AGENT_REMINDER).toContain("you ask the person a question only through your question tool, never in your text");
     expect(DEV_AGENT_REMINDER).toContain("never repeat in a relay of Selo Ops' events a question you asked earlier and the person has not answered");
@@ -112,9 +142,9 @@ describe("devAgentInstructionsOf", () => {
   });
 });
 
-// `session` BR-57: every agent Selo Ops launches with instructions keeps its replies to the person short.
-describe("BRIEF_REPLIES", () => {
-  it("is in the instructions of the dev agent, the researcher and the bug monitor, the parts Selo Ops reads kept whole", () => {
+// `session` BR-57: the reply's length is selo-flow's end-report rule, no longer restated by Selo Ops; its own blocks stay short.
+describe("reply length", () => {
+  it("leaves the reply's length to selo-flow, keeping the research answer and the recette summary short", () => {
     // Arrange
     const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api" };
     const monitor = { apiUrl: API, bugsDir: "C:/code/selo-ops/.claude/local/bugs" };
@@ -123,9 +153,8 @@ describe("BRIEF_REPLIES", () => {
     const texts = [devAgentInstructionsOf(place), researcherInstructionsOf({ isSeloOps: false }), bugMonitorInstructionsOf(monitor), bugResearchInstructionsOf({ apiUrl: API })];
 
     // Assert
-    for (const text of texts) expect(text).toContain(BRIEF_REPLIES);
-    expect(BRIEF_REPLIES).toContain("The fenced blocks Selo Ops reads, the done footer, the Status: and Next: lines and a commit message's code block stay whole and exact");
-    expect(researcherInstructionsOf({ isSeloOps: false })).toContain(`The block's "answer" is short too`);
+    for (const text of texts) expect(text).not.toContain("Keep every reply to the person short");
+    expect(researcherInstructionsOf({ isSeloOps: false })).toContain(`The block's "answer" is short: the answer first`);
     expect(DEV_AGENT_REMINDER).toContain("your replies to the person stay short");
     expect(qaCommandOf({ mode: "free", request: null, worktree: "qa" })).toContain("a summary in French of three lines at most");
     expect(qaCommandOf({ mode: "free", request: null, worktree: "qa" })).toContain(`"summary" holds that same summary, three lines at most`);
@@ -187,98 +216,59 @@ describe("fastlaneForcedOf", () => {
     "/selo-flow:fastlane Fix it --blueprint",
     "/selo-flow:blueprint Fix it",
     "Pourquoi --blueprint ?",
+    // `dev-agent` BR-03, ticket #224: a review the dev agent launches as its bare request is never forced.
+    "Lancer une revue complète des skills du repo, ici et web factory",
+    "/selo-flow:review",
   ])("leaves %s as it was", (command) => {
     expect(fastlaneForcedOf(command)).toBe(command);
   });
 });
 
-// `workbench` FR-11, `session` BR-56: a worktree's landing request, a release train's.
+// `workbench` FR-11, `session` BR-47, BR-56: a worktree's landing request, a release train's: selo's pilot lands them.
 describe("landingCommandOf", () => {
-  it("keeps a single worktree's request as it was", () => {
+  it("opens with the worktree it lands, read for its title (session BR-53), a single name in a list alike", () => {
     // Act
     const text = landingCommandOf("due-date");
 
     // Assert
-    expect(text.startsWith("Land the worktree due-date on the base branch")).toBe(true);
+    expect(text.startsWith("Land the worktree due-date on the base branch: run /selo-flow:pilot land due-date with the Skill tool")).toBe(true);
     expect(landingCommandOf(["due-date"])).toBe(text);
   });
 
-  it("designates selo-flow's rules for the landing, « Who lands » and its step 4 in full, never the old selo plugin", () => {
+  it("opens a train with its first worktree and count, then lands them all in order through one pilot land", () => {
     // Act
-    const command = landingCommandOf("due-date");
+    const text = landingCommandOf(["size-guide", "due-date", "tags"]);
 
     // Assert
-    expect(command).toContain("« Who lands » and « Where commits go » of selo-flow's reference/rules.md");
-    expect(command).toContain("greatest version folder of ~/.claude/plugins/cache/selo/selo-flow/");
-    expect(command).toContain("versions compared numerically, 3.10.0 above 3.9.0");
-    expect(command).toContain("never an older version's rules, never the old selo plugin");
-    expect(command).toContain("step 4 in full, the entry read with its landing.mjs list");
-    expect(command).toContain("remove the worktree and its branch, and remove the entry");
+    expect(text.startsWith("Land the release train size-guide +2: the worktrees size-guide, due-date, tags, in this order, on the base branch: run /selo-flow:pilot land size-guide due-date tags with the Skill tool")).toBe(true);
   });
 
-  it("reports a refused worktree removal with its reason and leaves it for « Nettoyer », a single landing and a train alike (session BR-67)", () => {
+  it("carries the landing's yes, never selo's procedure nor the plugin cache's rules", () => {
     // Act
     const commands = [landingCommandOf("due-date"), landingCommandOf(["due-date", "tags"])];
 
     // Assert
     for (const command of commands) {
-      expect(command).toContain("once its squash commit is on the base branch");
-      expect(command).toContain("never forced: say it in your report with its reason");
-      expect(command).toContain("left for « Nettoyer » of Selo Ops' Dashboard Projet");
+      expect(command).toContain("this request being the landing's yes: land without asking");
+      expect(command).toContain("skip the question of pilot's « Land » step 1 and go straight to --yes after the dry run");
+      expect(command).toContain("run land again only with the names not landed yet");
+      expect(command).toContain("check that VERSION and .planning/changelog.md are clean (git status --porcelain), else stop and name the file");
+      expect(command).not.toMatch(/plugins\/cache|Who lands|git merge --squash|git worktree remove|rebuild-dist\.mjs --check|status landing/);
     }
   });
 
-  it("resolves a conflict in the worktree as a developer would, asking the person only a business choice", () => {
+  it("holds the rebuild, then bumps once in a release commit after the landing, the hold removed whatever stopped, a single landing and a train alike", () => {
     // Act
-    const command = landingCommandOf("due-date");
+    const commands = [landingCommandOf("due-date"), landingCommandOf(["size-guide", "due-date"])];
 
     // Assert
-    expect(command).toContain("resolve a conflict in the worktree as a developer would (read both intents, run the suites again, squash the branch again)");
-    expect(command).toContain("take the technical choices alone and ask the person only a business choice");
-    expect(command).toContain("this request being the landing's yes: land without asking");
-    expect(command).not.toContain("stop and report");
-  });
-
-  it("asks a train to land each worktree in order with no bump, then one bump and one rebuild, the hold removed whatever stopped", () => {
-    // Act
-    const text = landingCommandOf(["size-guide", "due-date", "tags"]);
-
-    // Assert
-    expect(text.startsWith("Land the release train size-guide +2: the worktrees size-guide, due-date, tags, in this order")).toBe(true);
-    expect(text).toContain("without its version bump and with no Version: line");
-    expect(text).toContain(".claude/local/rebuild.hold");
-    expect(text).toContain("chore(release): {next}");
-    expect(text).toContain("node scripts/rebuild-dist.mjs when .claude/local/rebuild.pending exists");
-    // ticket #116: a conflict resolved lands its branch and the train goes on, never left for a later merge.
-    expect(text).toContain("register its entry again with landing.mjs add), then land it as above and go on with the worktrees after it, in this same run");
-    expect(text).toContain("only a conflict you cannot resolve (a suite still red after fixing) stops the train on it");
-    expect(text).toContain("whatever stopped it");
-  });
-
-  // ticket #193: the landing session never takes an interrupted entry for a landing at work.
-  it("lands an entry left at status landing as a ready one, a single landing and a train alike", () => {
-    // Act
-    const commands = [landingCommandOf("due-date"), landingCommandOf(["due-date", "tags"])];
-
-    // Assert
-    for (const command of commands) expect(command).toMatch(/An entry already at status landing was left by an interrupted landing.*git diff --quiet \{branch\} -- \{files\}/);
-  });
-
-  // ticket #183: a landing that breaks the build does not land, a single one as a train's.
-  it("typechecks the squashed result before the commit and treats a failure as a conflict fixed in the worktree", () => {
-    // Act
-    const single = landingCommandOf("due-date");
-    const train = landingCommandOf(["size-guide", "due-date"]);
-
-    // Assert
-    for (const text of [single, train]) {
-      expect(text).toContain("Between git merge --squash and git commit, before the version bump, when the project has scripts/rebuild-dist.mjs, run node scripts/rebuild-dist.mjs --check");
-      expect(text).toContain("an error only in files outside the entry's files is another session's uncommitted change");
-      expect(text).toContain("git restore --source=HEAD --staged --worktree -- {files}, clean before it, once git diff --quiet -- {files} shows no one wrote them since");
-      expect(text).toContain("squash the branch again, register its entry again with landing.mjs add), then land it");
-      expect(text).not.toContain("npm run build");
+    for (const text of commands) {
+      expect(text).toContain("Before landing: when the project has scripts/rebuild-dist.mjs, write the empty file .claude/local/rebuild.hold");
+      expect(text).toContain("note whether one of the entries' files (landing.mjs list) is VERSION");
+      expect(text).toContain("unless one of them changed VERSION itself, check that VERSION");
+      expect(text).toContain("then run node scripts/bump-version.mjs where the project has it");
+      expect(text).toContain("as chore(release): {next} with the body Version: {next}; no entry folded, no release commit");
+      expect(text).toContain("Last, whatever stopped it, a failure included: remove .claude/local/rebuild.hold, then run node scripts/rebuild-dist.mjs when .claude/local/rebuild.pending exists");
     }
-    expect(single).toContain('landing.mjs fail {worktree} "build failed: {first error}", the worktree left for a later merge');
-    expect(train).toContain("a failure you cannot fix stops the train on that worktree as a conflict you cannot resolve does");
   });
 });

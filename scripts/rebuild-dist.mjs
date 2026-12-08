@@ -3,10 +3,8 @@
 // and the MSI (copied to `dist/`) when `desktop/` changed. Runs detached; one build at a time, a commit arriving
 // during a build queues one more. Log: `.claude/local/rebuild.log`.
 // `node scripts/rebuild-dist.mjs --force` rebuilds all three, whatever changed.
-// `node scripts/rebuild-dist.mjs --check` typechecks the api and the web of this checkout, in the foreground, nothing
-// written: a landing runs it on its squashed result before its commit (`session` BR-65).
-// While `.claude/local/rebuild.hold` exists (a release train, `session` BR-56), a call only records `rebuild.pending`;
-// the train removes the hold and runs this script once at its end.
+// While `.claude/local/rebuild.hold` exists (a landing, `session` BR-56), a call only records `rebuild.pending`;
+// the landing removes the hold and runs this script once at its end.
 // shortcut: builds the main checkout's working tree, other sessions' uncommitted edits included; a clean worktree of main once that bites.
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, closeSync } from "node:fs";
@@ -32,27 +30,6 @@ const targets = [
 ];
 
 const args = process.argv.slice(2);
-
-// `session` BR-65: what the builds type-check, never their output (`api/dist`, `web/dist`: what the desktop app serves).
-// A target with no TypeScript installed is not checked, never a failure: its install is the rebuild's own blocker.
-if (args.includes("--check")) {
-  const checks = [
-    { name: "api", args: ["-p", "tsconfig.build.json", "--noEmit"] },
-    { name: "web", args: ["-b"] },
-  ];
-  let failed = false;
-  for (const { name, args: tscArgs } of checks) {
-    const tsc = join(root, name, "node_modules", "typescript", "bin", "tsc");
-    if (!existsSync(tsc)) {
-      console.log(`${name}: not checked, run \`npm ci\` in ${name}/ first`);
-      continue;
-    }
-    const ok = spawnSync(process.execPath, [tsc, ...tscArgs], { cwd: join(root, name), stdio: "inherit", windowsHide: true }).status === 0;
-    console.log(`${name}: ${ok ? "ok" : "FAILED"}`);
-    failed ||= !ok;
-  }
-  process.exit(failed ? 1 : 0);
-}
 
 mkdirSync(local, { recursive: true });
 

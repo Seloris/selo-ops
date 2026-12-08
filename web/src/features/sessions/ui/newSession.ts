@@ -176,11 +176,11 @@ function flagsOf(f: NewSessionForm): string[] {
   if (hasMockupOption(f.skill) && f.mockupFile !== null) flags.push(`mockup ${f.mockupFile}`);
   if (f.skill === "autonomous" && !f.fromBlueprint) {
     if (f.lane !== "agent") flags.push(f.lane);
-    if (f.untilBlueprint && f.lane !== "fastlane") flags.push("until blueprint");
+    if (f.untilBlueprint && f.lane !== "fastlane") flags.push("until-blueprint");
   }
   if (f.skill === "fastlane" && f.iterate) flags.push("iterate");
   if (f.skill === "build" && f.stage !== null) flags.push(`stage ${f.stage}`);
-  if (hasNoBrowser(f.skill) && f.noBrowser) flags.push("no browser");
+  if (hasNoBrowser(f.skill) && f.noBrowser) flags.push("no-browser");
   if (isNewWorktree(f)) flags.push("worktree");
   return flags;
 }
@@ -201,9 +201,9 @@ function pilotCommand(f: NewSessionForm): string {
   if (f.resume?.kind === "blueprint") return joined(["/selo-flow:pilot", f.resume.file, questions]);
   const mockupFile = f.resume?.kind === "mockup" ? f.resume.file : null;
   // A chosen mockup is drawn already: « Maquetter d'abord » then builds it, the other cards keep their lane after it.
-  const mockup = mockupFile === null ? [] : [`— mockup ${mockupFile}`];
-  const flags = lane === "mockup" ? (mockupFile === null ? ["— mockup"] : mockup) : [...mockup, `— ${lane}`];
-  const worktree = isNewWorktree(f) ? ["— worktree"] : [];
+  const mockup = mockupFile === null ? [] : [`--mockup ${mockupFile}`];
+  const flags = lane === "mockup" ? (mockupFile === null ? ["--mockup"] : mockup) : [...mockup, `--${lane}`];
+  const worktree = isNewWorktree(f) ? ["--worktree"] : [];
   return joined(["/selo-flow:pilot", request, ...flags, ...worktree, questions]);
 }
 
@@ -300,7 +300,7 @@ export function commandOf(f: NewSessionForm): string {
   if (f.skill === "free" || f.skill === "orchestrate" || f.skill === "raw") return subject;
   // FR-47: « Confier à l'agent » goes to the end with no question.
   const questions = f.skill === "autonomous" ? ["--questions none"] : [];
-  return joined([`/selo-flow:${seloSkillOf(f.skill)}`, subject, ...flagsOf(f).map((flag) => `— ${flag}`), ...questions]);
+  return joined([`/selo-flow:${seloSkillOf(f.skill)}`, subject, ...flagsOf(f).map((flag) => `--${flag}`), ...questions]);
 }
 
 export function canOpen(f: NewSessionForm): boolean {
