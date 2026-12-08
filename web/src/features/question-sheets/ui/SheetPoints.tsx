@@ -4,7 +4,7 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
-import { ChatIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, PenIcon, RefreshIcon, ReplyIcon } from "../../../shared/ui/icons.tsx";
+import { ChatIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, PenIcon, QuestionMarkIcon, RefreshIcon, ReplyIcon, ScaleIcon } from "../../../shared/ui/icons.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
 import { answerText, discussionStateOf, groupsOf, isTreated, statusText, unsavedText, type PointGroup, type QuestionSheet, type SheetPoint } from "./sheetView.ts";
 import styles from "./SheetPoints.module.css";
@@ -51,10 +51,12 @@ export function SheetPoints({
               p.number === openNumber ? (
                 <PointCard key={p.number} sheet={sheet} point={p} now={now} discuss={discuss} onFold={() => onOpen(null)} onAnswer={(answer) => onAnswer(p.number, answer)} />
               ) : (
-                <button key={p.number} type="button" className={styles.row} onClick={() => onOpen(p.number)}>
-                  <span className={styles.num}>{p.number}</span>
-                  <span className={styles.sub}>{p.title}</span>
-                  <SourceTag sheet={sheet} point={p} />
+                <button key={p.number} type="button" className={`${styles.row} ${kindClass(p)}`} onClick={() => onOpen(p.number)}>
+                  <KindChip point={p} />
+                  <span className={styles.main}>
+                    <span className={styles.sub}>{p.title}</span>
+                    <SourceTag sheet={sheet} point={p} />
+                  </span>
                   <span className={styles.end}>
                     <PointMarks sheet={sheet} point={p} now={now} />
                   </span>
@@ -69,10 +71,32 @@ export function SheetPoints({
   );
 }
 
+// A point's kind sets its colour: a decision indigo, a question deep cyan.
+function kindClass(point: SheetPoint) {
+  return point.kind === "decision" ? styles.decision : styles.question;
+}
+
+// « Décision » or « Question ».
+function kindText(point: SheetPoint) {
+  return t(point.kind === "decision" ? "questionSheets.point.decision" : "questionSheets.point.question");
+}
+
+// A point's number in a chip of its kind's colour, with its kind's icon; filled on the point open, whose head writes
+// the kind out, so that only a folded row's chip names it to screen readers.
+function KindChip({ point, isFilled = false }: { point: SheetPoint; isFilled?: boolean }) {
+  return (
+    <span className={isFilled ? `${styles.chip} ${styles.filled}` : styles.chip} title={kindText(point)}>
+      {point.kind === "decision" ? <ScaleIcon /> : <QuestionMarkIcon />}
+      {!isFilled && <span className={styles.srOnly}>{`${kindText(point)} `}</span>}
+      {point.number}
+    </span>
+  );
+}
+
 // On a sheet that gathers sub-sessions, the session a point comes from (« l'agent » for the agent's own).
 function SourceTag({ sheet, point }: { sheet: QuestionSheet; point: SheetPoint }) {
   if (!sheet.isWithSubSessions) return null;
-  return <span className={styles.kind}>{point.source?.name ?? t("questionSheets.point.agent")}</span>;
+  return <span className={styles.source}>{point.source?.name ?? t("questionSheets.point.agent")}</span>;
 }
 
 // A point's marks: « Nouveau », « Modifié », « Retiré par la session », its send mark (`question-sheet` BR-09), its
@@ -171,7 +195,7 @@ function PointCard({
   );
   return (
     <div
-      className={styles.card}
+      className={`${styles.card} ${kindClass(p)}`}
       // `question-sheet` BR-06: saved once the point is left, never replaced by a read while typed; a move to « D'accord »
       // stays inside, so that its click carries the text with it.
       onBlur={(event) => {
@@ -179,10 +203,10 @@ function PointCard({
       }}
     >
       <div className={styles.cardHead}>
-        <span className={styles.num}>{p.number}</span>
+        <KindChip point={p} isFilled />
         <b className={styles.sub}>{p.title}</b>
-        <span className={styles.kind}>
-          {t(isDecision ? "questionSheets.point.decision" : "questionSheets.point.question")}
+        <span className={styles.kindName}>
+          {kindText(p)}
           {sheet.isWithSubSessions && ` · ${p.source?.name ?? t("questionSheets.point.agent")}`}
         </span>
         <IconButton label={t("questionSheets.point.fold", { number: p.number })} onClick={onFold}>

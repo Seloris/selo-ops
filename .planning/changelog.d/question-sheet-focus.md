@@ -1,0 +1,1 @@
+- Modifié — Dans la fiche de questions, chaque point porte la marque de son type (décision en indigo avec une balance, question en cyan avec un point d’interrogation), et le point en cours se détache en carte relevée de sa couleur, titre en gras.

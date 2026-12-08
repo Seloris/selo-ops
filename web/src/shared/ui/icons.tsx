@@ -778,3 +778,25 @@ export function LayersIcon() {
     </svg>
   );
 }
+
+// A question sheet's decision (sessions-live FR-170).
+export function ScaleIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M12 3v18M8 21h8M5 7h14" />
+      <path d="m5 7-3 6a3 3 0 0 0 6 0z" />
+      <path d="m19 7-3 6a3 3 0 0 0 6 0z" />
+    </svg>
+  );
+}
+
+// A question sheet's question (sessions-live FR-170); QuestionIcon is the help's bubble, beside « Discuter »'s.
+export function QuestionMarkIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.2a2.5 2.5 0 0 1 4.9.6c0 1.7-2.5 2.1-2.5 3.6" />
+      <path d="M12 17h.01" />
+    </svg>
+  );
+}
