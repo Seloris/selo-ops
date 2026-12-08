@@ -1,0 +1,1 @@
+- Ajouté — La cloche du header règle directement « Ne pas déranger » et le volume des sons, enregistrés aussitôt ; une petite lune sur la cloche signale que les sons sont coupés.

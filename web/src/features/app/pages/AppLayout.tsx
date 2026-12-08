@@ -8,6 +8,7 @@ import { useTheme } from "../../../shared/lib/theme.ts";
 import { Toast } from "../../../shared/ui/Toast.tsx";
 import { useNotifyChoice } from "../../settings/data/useNotifyChoice.ts";
 import { useSaveSettingsMutation } from "../../settings/data/useSaveSettingsMutation.ts";
+import { useSaveSoundsMutation } from "../../settings/data/useSaveSoundsMutation.ts";
 import { useSettingsQuery } from "../../settings/data/useSettingsQuery.ts";
 import { SettingsDialog } from "../../settings/ui/SettingsDialog.tsx";
 import { refusedPaths } from "../../settings/ui/settingsForm.ts";
@@ -56,6 +57,8 @@ export function AppLayout() {
   const sessionsList = useSessionsQuery({ inBackground: true }).data;
   const sessionIds = useMemo(() => (sessionsList === undefined ? undefined : new Set(sessionsList.sessions.map((s) => s.id))), [sessionsList]);
   const navigate = useNavigate();
+  const seloOps = useCliLaunchQuery().data?.seloOps;
+  const saveSounds = useSaveSoundsMutation();
   const notify = {
     choice,
     onChange: update,
@@ -68,6 +71,10 @@ export function AppLayout() {
     sessionIds,
     logos: useProjectLogosQuery().data,
     now: useNow(30_000),
+    // app FR-05, FR-32: « Ne pas déranger » and « Volume » from the bell, saved at once.
+    sounds: seloOps?.sounds,
+    onSounds: saveSounds.mutate,
+    soundsError: saveSounds.isError ? saveSounds.error.message || t("settings.dialog.errorUnknown") : null,
   };
   // app FR-37: the window holding Selo Ops' own starts, as the usage gives it (`session` BR-68).
   const hold = useUsageQuotasQuery().data?.hold ?? null;
@@ -106,7 +113,6 @@ export function AppLayout() {
   useEffect(() => {
     if (atelierId !== null) writeStored(LAST_WORKBENCH_KEY, atelierId);
   }, [atelierId]);
-  const seloOps = useCliLaunchQuery().data?.seloOps;
   const dashboardShortcut = shortcutOf(seloOps?.dashboardShortcut, DEFAULT_DASHBOARD_SHORTCUT);
   // A swap stored as Ctrl+D before `settings` BR-16 equals this default: the swap (sessions-live FR-124) keeps it.
   const isDashboardShortcutFree = dashboardShortcut !== shortcutOf(seloOps?.switchShortcut);

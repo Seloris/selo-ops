@@ -46,6 +46,7 @@
   "app.notify.empty": "Aucune notification pour l’instant",
   "app.notify.emptyHint": "Elles arrivent ici selon tes choix de l’onglet « Par projet ».",
   "app.notify.readFailed": "Impossible de lire les notifications : {error}",
+  "app.notify.soundsFailed": "Réglage des sons non enregistré : {error}",
   "app.notify.retry": "Réessayer",
   "app.notify.recentFoot": "Les 50 dernières, les mêmes sur tous tes appareils.",
   "app.notify.default": "Par défaut",

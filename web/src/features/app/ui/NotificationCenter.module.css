@@ -93,6 +93,53 @@
   }
 }
 
+/* app FR-05: « Ne pas déranger » on the bell, a small moon at its lower right corner. */
+.bell {
+  position: relative;
+  display: inline-flex;
+}
+
+.quietMark {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  display: inline-flex;
+  padding: 1px;
+  background: var(--surface);
+  border-radius: var(--radius-pill);
+}
+
+.quietMark svg {
+  width: 10px;
+  height: 10px;
+}
+
+/* app FR-05: « Ne pas déranger » and « Volume » on one compact line; the slider fills the rest (full width on a phone). */
+.quiet {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 2px 14px 10px;
+  font-size: 0.85em;
+}
+
+.volumeLabel {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+.volume {
+  flex: 0 1 140px;
+  min-width: 80px;
+  accent-color: var(--accent);
+}
+
+@media (max-width: 600px) {
+  .volume {
+    flex: 1 1 auto;
+  }
+}
+
 .tabs {
   display: flex;
   gap: 4px;

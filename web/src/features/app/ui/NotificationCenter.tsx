@@ -1,13 +1,15 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { isNothingNotified, projectModeOf, setProjectMode, statesOf, toggleProjectState, toggleState, type NotifyChoice, type ProjectMode } from "../../../shared/lib/flags.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownCheck, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
-import { BellIcon, BellOffIcon, CheckIcon, ChevronDownIcon, RefreshIcon } from "../../../shared/ui/icons.tsx";
+import { BellIcon, BellOffIcon, CheckIcon, ChevronDownIcon, MoonIcon, RefreshIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
+import { Switch } from "../../../shared/ui/Switch.tsx";
+import type { SoundSettings } from "../../../shared/lib/sounds.ts";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { LogoTile } from "../../sessions/ui/ProjectLogo.tsx";
 import { logoOf, type SavedLogo } from "../../sessions/ui/projectLogo.ts";
@@ -51,6 +53,9 @@ export function NotificationCenter({
   sessionIds,
   logos,
   now,
+  sounds,
+  onSounds,
+  soundsError,
 }: {
   choice: NotifyChoice;
   onChange: (change: (choice: NotifyChoice) => NotifyChoice) => void;
@@ -65,19 +70,33 @@ export function NotificationCenter({
   sessionIds: ReadonlySet<string> | undefined;
   logos: Record<string, SavedLogo> | undefined;
   now: number;
+  // app FR-32's sounds (`settings` BR-17), undefined while unread: the line waits for them, so that a save never sends defaults.
+  sounds: SoundSettings | undefined;
+  onSounds: (sounds: SoundSettings) => void;
+  // The last save refused, null otherwise.
+  soundsError: string | null;
 }) {
   const [isOpen, setOpen] = useState(false);
   const [tab, setTab] = useState<"recent" | "projects">("recent");
   const unread = unreadCount(list.notifications ?? []);
   const close = () => setOpen(false);
   const isMuted = isNothingNotified(choice);
-  const label = unread > 0 ? `${t("app.notify.label")} · ${unread}` : t("app.notify.label");
+  const isQuiet = sounds?.quiet === true;
+  const label = [t("app.notify.label"), unread > 0 && String(unread), isQuiet && t("settings.sounds.quiet")].filter(Boolean).join(" · ");
   return (
     <Dropdown
       trigger={
         // FR-07's pinned sessions still notify while nothing else does: their count shows beside the struck bell.
         <>
-          {isMuted ? <BellOffIcon /> : <BellIcon />}
+          <span className={styles.bell}>
+            {isMuted ? <BellOffIcon /> : <BellIcon />}
+            {/* « Ne pas déranger » seen without opening the panel; the struck bell stays « nothing notifies ». */}
+            {isQuiet && (
+              <span className={styles.quietMark}>
+                <MoonIcon />
+              </span>
+            )}
+          </span>
           {unread > 0 && <span className={styles.count}>{unread}</span>}
         </>
       }
@@ -100,6 +119,8 @@ export function NotificationCenter({
             <span className={styles.short}>{t("app.notify.markAllShort")}</span>
           </button>
         </div>
+        {sounds !== undefined && <QuietLine sounds={sounds} onSounds={onSounds} />}
+        {soundsError !== null && <ErrorMessage>{t("app.notify.soundsFailed", { error: soundsError })}</ErrorMessage>}
         <div className={styles.tabs} role="group" aria-label={t("app.notify.tabs")}>
           {(["recent", "projects"] as const).map((key) => (
             <button key={key} type="button" className={styles.tab} aria-pressed={tab === key} onClick={() => setTab(key)}>
@@ -127,6 +148,41 @@ export function NotificationCenter({
         <p className={styles.foot}>{t(tab === "recent" ? "app.notify.recentFoot" : "app.notify.projectsFoot")}</p>
       </div>
     </Dropdown>
+  );
+}
+
+// app FR-05: « Ne pas déranger » and « Volume », the same as « Sons » (FR-32), each saved at once; the slider once released.
+function QuietLine({ sounds, onSounds }: { sounds: SoundSettings; onSounds: (sounds: SoundSettings) => void }) {
+  const volumeId = useId();
+  // The value dragged, not saved yet; null shows the saved one.
+  const [draft, setDraft] = useState<number | null>(null);
+  const release = () => {
+    if (draft !== null && draft !== sounds.volume) onSounds({ ...sounds, volume: draft });
+    setDraft(null);
+  };
+  const volume = draft ?? sounds.volume;
+  return (
+    <div className={styles.quiet}>
+      <Switch label={t("settings.sounds.quiet")} size="sm" checked={sounds.quiet} onChange={(quiet) => onSounds({ ...sounds, quiet })} />
+      <label className={styles.volumeLabel} htmlFor={volumeId}>
+        {t("settings.sounds.volume")}
+      </label>
+      <input
+        id={volumeId}
+        className={styles.volume}
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={volume}
+        aria-valuetext={`${volume} %`}
+        onChange={(e) => setDraft(Number(e.target.value))}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onKeyUp={release}
+        onBlur={release}
+      />
+    </div>
   );
 }
 
