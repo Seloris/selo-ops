@@ -48,6 +48,10 @@ function useTicketMutation<V, R>(projectId: string, call: (variables: V) => Prom
 export const useCreateTicketMutation = (projectId: string) =>
   useTicketMutation(projectId, (body: TicketInput) => api.POST("/v1/projects/{id}/tickets", { params: { path: { id: projectId } }, body }));
 
+// FR-61, `ticket` BR-20: « Générer les tickets », in one write; the answer holds only those created.
+export const useCreateTicketsMutation = (projectId: string) =>
+  useTicketMutation(projectId, (body: components["schemas"]["TicketBatchInput"]) => api.POST("/v1/projects/{id}/tickets/batch", { params: { path: { id: projectId } }, body }));
+
 export const useUpdateTicketMutation = (projectId: string) =>
   useTicketMutation(projectId, ({ ticketId, patch }: { ticketId: number; patch: TicketPatch }) => api.PATCH("/v1/projects/{id}/tickets/{ticketId}", { ...ticketPath(projectId, ticketId), body: patch }));
 

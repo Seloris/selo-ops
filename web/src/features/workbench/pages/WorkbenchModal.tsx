@@ -52,7 +52,7 @@ import {
   useRemoveLandingMutation,
   useStartResearchMutation,
 } from "../data/useWorkbench.ts";
-import { useDeleteTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
+import { useCreateTicketsMutation, useDeleteTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
 import { codeOf, useTicketCreation } from "./useTicketCreation.ts";
 import { useAgentMutation } from "../../sessions/data/useAgentMutation.ts";
 import { mergeArchiveBatchesOf, mergedSessionsOf, withOlderArchived, type AgentKind } from "../../sessions/data/sessionView.ts";
@@ -66,7 +66,8 @@ import { ProjectLauncher } from "../ui/ProjectLauncher.tsx";
 import { devLaunchDefaultsOf, type DevLaunch } from "../ui/devLaunch.ts";
 import { freePresetOf, researchPresetOf, TICKET_CHOICE_KEY, ticketChoiceOf } from "../ui/launcher.ts";
 import { QaDetail, QaList } from "../ui/QaParts.tsx";
-import { bugDraftOf, freeQaBlock } from "../ui/qaView.ts";
+import { batchOf, bugDraftOf, checkSourceOf, freeQaBlock, generationOf } from "../ui/qaView.ts";
+import { QaTicketsDialog } from "../ui/QaTicketsDialog.tsx";
 import { explorerDiff, explorerSummary } from "../ui/prFiles.ts";
 import { RecapCard } from "../ui/RecapCard.tsx";
 import { factsOfWork, recapCardOf, workOfSession, type RecapFacts, type Work } from "../ui/recapCard.ts";
@@ -107,10 +108,14 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const tickets = useTicketsQuery(projectId);
   const updateTicket = useUpdateTicketMutation(projectId);
   const deleteTicket = useDeleteTicketMutation(projectId);
+  // FR-61: « Générer les tickets » of the recette shown.
+  const createTickets = useCreateTicketsMutation(projectId);
+  const [isGenerating, setGenerating] = useState(false);
   // `workbench` FR-29 to FR-32: the recettes, the one picked with its report.
   const qaRuns = useQaRunsQuery(projectId);
   const qaParam = params.get("qa");
   const qaRun = useQaRunQuery(projectId, tab === "qa" ? qaParam : null);
+  const reportedRun = qaRun.data?.report != null ? qaRun.data : null;
   const launchQa = useLaunchQaMutation();
   const handQa = useHandOffQaCheckMutation(projectId);
   const projects = useProjectsQuery();
@@ -148,7 +153,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `workbench` FR-37, FR-38: the « Nouvelle session » window on its preset; `onStarted` clears the launcher.
   const [launching, setLaunching] = useState<{ preset: Partial<NewSessionForm>; onStarted?: () => void } | null>(null);
   // FR-46: « Nouveau ticket », in the column it was opened from, the launcher's text or a check's fiche in it.
-  const [newTicket, setNewTicket] = useState<{ status: "new" | "accepted"; text: string; draft: TicketDraft | null; onCreated?: () => void } | null>(null);
+  // `extra`: what « Créer un bug » records of its check (`ticket` BR-20).
+  const [newTicket, setNewTicket] = useState<{ status: "new" | "accepted"; text: string; draft: TicketDraft | null; onCreated?: () => void; extra?: Pick<NewTicket, "source" | "reportedSessionId"> } | null>(null);
   const [filter, setFilter] = useState<TicketType | "all">("all");
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -580,10 +586,18 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             pendingIndex={handQa.isPending ? (handQa.variables?.index ?? null) : null}
             launchDefaults={launchDefaults}
             onHandOff={(index, choices) => handCheck(qaRun.data.id, index, choices)}
-            onCreateBug={(check) => {
+            onCreateBug={(check, index) => {
               createTicket.reset();
-              setNewTicket({ status: "new", text: "", draft: bugDraftOf(check) });
+              setNewTicket({ status: "new", text: "", draft: bugDraftOf(check), extra: { source: checkSourceOf(qaRun.data.id, index), reportedSessionId: qaRun.data.sessionId } });
             }}
+            onGenerate={
+              tickets.data === undefined
+                ? undefined
+                : () => {
+                    createTickets.reset();
+                    setGenerating(true);
+                  }
+            }
             onBack={back}
           />
         );
@@ -740,7 +754,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           checkoutBranch={checkoutBranch}
           agent={devAgentName}
           onSuggest={suggest}
-          onCreate={(input, then) => create(input, then, newTicket.onCreated)}
+          onCreate={(input, then) => create({ ...input, ...newTicket.extra }, then, newTicket.onCreated)}
           onUpload={uploadTicketFile}
           freeSession={{
             block,
@@ -830,6 +844,25 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             saveBaseBranch.reset();
             setSettingsOpen(false);
           }}
+        />
+      )}
+      {isGenerating && reportedRun !== null && (
+        <QaTicketsDialog
+          initial={generationOf(reportedRun, tickets.data?.tickets ?? [])}
+          isPending={createTickets.isPending}
+          error={createTickets.isError ? errorText(codeOf(createTickets.error)) : null}
+          onCreate={(lines) => {
+            createTickets.mutate(
+              { tickets: batchOf(lines, reportedRun.sessionId) },
+              {
+                onSuccess: (result) => {
+                  setGenerating(false);
+                  showToast(tn("workbench.qa.gen.done", result.tickets.length), "done");
+                },
+              },
+            );
+          }}
+          onClose={() => setGenerating(false)}
         />
       )}
       {isCleanupOpen && (

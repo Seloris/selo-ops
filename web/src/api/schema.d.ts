@@ -6013,6 +6013,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/tickets/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create tickets from a recette's checks in « À trier », in one write, skipping a check a ticket already records */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TicketBatchInput"];
+                };
+            };
+            responses: {
+                /** @description The tickets created, without the checks skipped */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TicketBatch"];
+                    };
+                };
+                /** @description An invalid ticket: none is created */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The file could not be written (tickets_write_failed) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The tickets file cannot be read (tickets_unreadable) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/tickets/{ticketId}": {
         parameters: {
             query?: never;
@@ -8389,7 +8467,7 @@ export interface components {
         } | null;
         TicketSource: {
             /** @enum {string} */
-            kind: "idea" | "todo" | "bug" | "report";
+            kind: "idea" | "todo" | "bug" | "report" | "recette";
             key: string;
         } | null;
         AttachedFile: {
@@ -8424,6 +8502,29 @@ export interface components {
                 output: number;
             };
             attachments?: string[];
+            source?: {
+                /** @enum {string} */
+                kind: "recette";
+                key: string;
+            };
+            reportedSessionId?: string;
+        };
+        TicketBatch: {
+            tickets: components["schemas"]["Ticket"][];
+        };
+        TicketBatchInput: {
+            tickets: {
+                /** @enum {string} */
+                type: "bug" | "dev";
+                title: string;
+                fields?: components["schemas"]["TicketFields"];
+                source: {
+                    /** @enum {string} */
+                    kind: "recette";
+                    key: string;
+                };
+                reportedSessionId?: string;
+            }[];
         };
         TicketPatch: {
             title?: string;

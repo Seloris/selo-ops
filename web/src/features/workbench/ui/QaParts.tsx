@@ -54,6 +54,7 @@ export function QaDetail({
   pendingIndex,
   onHandOff,
   onCreateBug,
+  onGenerate,
   onBack,
 }: {
   run: QaRunDetail;
@@ -65,8 +66,10 @@ export function QaDetail({
   launchDefaults: DevLaunchDefaults | undefined;
   // `launch`: the person's choices, undefined for the defaults.
   onHandOff(index: number, launch: DevLaunch | undefined): void;
-  // `workbench` FR-32: « Créer un bug », the check as a Bug ticket.
-  onCreateBug(check: QaCheck): void;
+  // `workbench` FR-32: « Créer un bug », the check (its index in the report) as a Bug ticket.
+  onCreateBug(check: QaCheck, index: number): void;
+  // `workbench` FR-61: « Générer les tickets »; undefined while the tickets are not read.
+  onGenerate: (() => void) | undefined;
   onBack(): void;
 }) {
   return (
@@ -94,6 +97,11 @@ export function QaDetail({
         <Link className={styles.link} to={sessionLink(run.sessionId)}>
           {t("workbench.detail.session")}
         </Link>
+        {run.report !== null && (
+          <Button size="sm" disabled={onGenerate === undefined} onClick={onGenerate}>
+            {t("workbench.qa.gen.open")}
+          </Button>
+        )}
       </div>
       {run.report === null ? (
         <EmptyState>{t(run.isMalformed ? "workbench.qa.malformed" : run.state === "running" ? "workbench.qa.noReportYet" : "workbench.qa.noReport")}</EmptyState>
@@ -104,7 +112,7 @@ export function QaDetail({
             <MessageMarkdown text={run.report.summary} />
           </section>
           {sortedChecks(run.report.checks).map(({ check, index }) => (
-            <QaCheckCard key={index} check={check} handOff={qaHandOff(check, devAgentId)} project={project} launchDefaults={launchDefaults} isPending={pendingIndex === index} onHandOff={(launch) => onHandOff(index, launch)} onCreateBug={() => onCreateBug(check)} />
+            <QaCheckCard key={index} check={check} handOff={qaHandOff(check, devAgentId)} project={project} launchDefaults={launchDefaults} isPending={pendingIndex === index} onHandOff={(launch) => onHandOff(index, launch)} onCreateBug={() => onCreateBug(check, index)} />
           ))}
         </>
       )}

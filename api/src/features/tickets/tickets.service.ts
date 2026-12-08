@@ -14,7 +14,7 @@ import { TICKET_MODEL_KEY, ticketModelOf } from "../settings/settings.models.js"
 import { ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "../todos/todos.estimate.js";
 import { itemsOf, readTodos, writeAtomically, type TodoItem } from "../todos/todos.file.js";
 import { INTAKE_IMAGES_TIMEOUT_MS, INTAKE_TIMEOUT_MS, intakePromptOf, parseSuggestion } from "./tickets.intake.js";
-import { ticketSchema, type StoredTicket, type TICKET_STALLS, type TicketInput, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
+import { ticketSchema, type StoredTicket, type TICKET_STALLS, type TicketBatch, type TicketInput, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
 
 // `ticket` BR-01: the project's tickets, beside its to-do list, never committed by Selo Ops.
 export const TICKETS_FILE = ".planning/tickets.json";
@@ -417,6 +417,9 @@ export function createTicketService({
           // BR-03: only a ticket created from a suggestion keeps its tokens.
           ...(input.intakeTokens !== undefined && input.intake === "auto" && input.suggestedType !== undefined ? { intakeTokens: input.intakeTokens } : {}),
           ...(files.length === 0 ? {} : { attachments: files }),
+          // BR-20: the recette's check of « Créer un bug ».
+          ...(input.source === undefined ? {} : { source: input.source }),
+          ...(input.reportedSessionId === undefined ? {} : { reportedSessionId: input.reportedSessionId }),
           history: [event("created", null, status)],
         });
         return { ...doc, next: doc.next + 1, entries: [...doc.entries, ticket] };
@@ -424,6 +427,34 @@ export function createTicketService({
       const created = ticket as unknown as StoredTicket;
       if (created.type === "dev") void estimate(root, created);
       return view(root, created);
+    },
+
+    // `workbench` FR-61, `ticket` BR-20: « Générer les tickets », in « À trier », in one write; a check a ticket of the
+    // project records, or one given twice, is skipped.
+    createMany(projectId: string, inputs: TicketBatch["tickets"]): TicketView[] {
+      const root = projects.rootOf(projectId);
+      const created: StoredTicket[] = [];
+      update(root, (doc) => {
+        const held = new Set(ticketsOf(doc).flatMap((t) => (t.source?.kind === "recette" ? [t.source.key] : [])));
+        let next = doc.next;
+        for (const input of inputs) {
+          if (held.has(input.source.key)) continue;
+          held.add(input.source.key);
+          created.push(
+            blank(next++, {
+              type: input.type,
+              title: input.title,
+              fields: cleaned(input.fields ?? {}),
+              source: input.source,
+              ...(input.reportedSessionId === undefined ? {} : { reportedSessionId: input.reportedSessionId }),
+              history: [event("created", null, "new")],
+            }),
+          );
+        }
+        return created.length === 0 ? null : { ...doc, next, entries: [...doc.entries, ...created] };
+      });
+      for (const t of created) if (t.type === "dev") void estimate(root, t);
+      return created.map((t) => view(root, t));
     },
 
     // `workbench` FR-44, FR-45, `ticket` BR-07; BR-16: `researchSessionId`, the research that made the edit, kept on its

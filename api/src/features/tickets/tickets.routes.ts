@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
-import { ticketInputSchema, ticketLaunchSchema, ticketParamsSchema, ticketPatchSchema, ticketSuggestBodySchema } from "./tickets.schema.js";
+import { ticketBatchSchema, ticketInputSchema, ticketLaunchSchema, ticketParamsSchema, ticketPatchSchema, ticketSuggestBodySchema } from "./tickets.schema.js";
 import type { TicketService } from "./tickets.service.js";
 
 const project = { params: projectParamsSchema };
 const create = { params: projectParamsSchema, body: ticketInputSchema };
+const batch = { params: projectParamsSchema, body: ticketBatchSchema };
 const suggest = { params: projectParamsSchema, body: ticketSuggestBodySchema };
 const ticket = { params: ticketParamsSchema };
 const launch = { params: ticketParamsSchema, body: ticketLaunchSchema };
@@ -20,6 +21,10 @@ export function ticketsRoutes({ tickets }: { tickets: TicketService }): Router {
   router.post("/v1/projects/:id/tickets", validate(create), (_req, res) => {
     const { params, body } = inputOf<typeof create>(res);
     res.status(201).json(tickets.create(params.id, body));
+  });
+  router.post("/v1/projects/:id/tickets/batch", validate(batch), (_req, res) => {
+    const { params, body } = inputOf<typeof batch>(res);
+    res.status(201).json({ tickets: tickets.createMany(params.id, body.tickets) });
   });
   router.post("/v1/projects/:id/tickets/suggest", validate(suggest), async (_req, res) => {
     const { params, body } = inputOf<typeof suggest>(res);

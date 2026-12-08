@@ -553,6 +553,51 @@ describe("tickets", () => {
     });
   });
 
+  describe("generated from a recette (BR-20, `workbench` FR-61)", () => {
+    const generate = (tickets: object[]) => request(ctx.app).post(`/v1/projects/${id}/tickets/batch`).send({ tickets });
+    const fromCheck = (index: number, extra: object = {}) => ({ type: "bug", title: `Check ${String(index)}`, fields: { observed: "KO" }, source: { kind: "recette", key: `run-1:${String(index)}` }, reportedSessionId: "qa-session", ...extra });
+
+    it("creates the tickets in « À trier » in one write, each recording its check and the recette's session, a dev estimated", async () => {
+      // Act
+      const res = await generate([fromCheck(0), fromCheck(2, { type: "dev", fields: { description: "Corriger" } })]);
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect((res.body as { tickets: unknown[] }).tickets.map((t) => ticketViewSchema.parse(t)).map((t) => [t.id, t.type, t.status, t.source, t.reportedSessionId])).toEqual([
+        [1, "bug", "new", { kind: "recette", key: "run-1:0" }, "qa-session"],
+        [2, "dev", "new", { kind: "recette", key: "run-1:2" }, "qa-session"],
+      ]);
+      expect(stored().next).toBe(3);
+      expect(ctx.todoRuns).toHaveLength(1);
+    });
+
+    it("skips a check a ticket already records, « Créer un bug »'s included, and a check twice in the same batch", async () => {
+      // Arrange
+      await create(fromCheck(0)).expect(201);
+
+      // Act
+      const res = await generate([fromCheck(0), fromCheck(1), fromCheck(1, { title: "Again" })]);
+
+      // Assert
+      expect((res.body as { tickets: { id: number; title: string }[] }).tickets.map((t) => [t.id, t.title])).toEqual([[2, "Check 1"]]);
+      expect((await list()).map((t) => t.source?.key)).toEqual(["run-1:0", "run-1:1"]);
+    });
+
+    it("refuses a batch with an invalid ticket, writing none, and an unreadable file with 503, never overwriting it", async () => {
+      // Act
+      const invalid = await generate([fromCheck(0), fromCheck(1, { title: "" })]);
+      const afterInvalid = await list();
+      writeFile(".planning/tickets.json", "{ not json");
+      const unreadable = await generate([fromCheck(0)]);
+
+      // Assert
+      expect(invalid.status).toBe(400);
+      expect(afterInvalid).toEqual([]);
+      expect([unreadable.status, unreadable.body.code]).toEqual([503, "tickets_unreadable"]);
+      expect(readFileSync(join(root, ".planning/tickets.json"), "utf8")).toBe("{ not json");
+    });
+  });
+
   describe("suggest (BR-03)", () => {
     const TOKENS = { input: 1200, cacheRead: 0, cacheWrite: 4800, output: 150 };
     const suggest = (text: string) => request(ctx.app).post(`/v1/projects/${id}/tickets/suggest`).send({ text }).then((r) => r);

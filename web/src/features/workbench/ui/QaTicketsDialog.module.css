@@ -1,0 +1,49 @@
+/* `workbench` FR-61: one line per check, its type's colour at its left edge. */
+.bulk {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: var(--border-width) solid var(--border);
+  border-left: 3px solid var(--t);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.taken {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.fiche summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+
+.label {
+  margin: 8px 0 2px;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}

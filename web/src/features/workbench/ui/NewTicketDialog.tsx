@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
@@ -51,7 +52,11 @@ export interface NewTicket {
   suggestedType?: TicketType;
   intakeTokens?: TicketTokens;
   attachments?: string[];
+  // `ticket` BR-20: « Créer un bug » of a recette's check.
+  source?: TicketInput["source"];
+  reportedSessionId?: TicketInput["reportedSessionId"];
 }
+type TicketInput = components["schemas"]["TicketInput"];
 
 // A text kept for a manual entry: its first words as the title, the whole text in the type's first field.
 const draftOf = (text: string, type: TicketType | null): TicketDraft => {

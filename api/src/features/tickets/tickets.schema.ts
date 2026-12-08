@@ -51,8 +51,11 @@ export const ticketEventSchema = z
   .meta({ id: "TicketEvent" });
 
 // `ticket` BR-04: the file, the bug or the to-do item a ticket was read from, so that it is read once; BR-12: the bug
-// research (`report`, its question's id) that created it, so that it creates one.
-export const ticketSourceSchema = z.object({ kind: z.enum(["idea", "todo", "bug", "report"]), key: z.string() }).meta({ id: "TicketSource" });
+// research (`report`, its question's id) that created it, so that it creates one; BR-20: the recette's check (`recette`,
+// `{recette id}:{check index}`) it was created from, so that a generation skips it.
+export const ticketSourceSchema = z.object({ kind: z.enum(["idea", "todo", "bug", "report", "recette"]), key: z.string() }).meta({ id: "TicketSource" });
+const recetteSourceSchema = z.strictObject({ kind: z.literal("recette"), key: z.string().trim().min(1).max(300) });
+const reportedSessionSchema = z.string().trim().min(1).max(200);
 
 export const ticketSchema = z
   .object({
@@ -125,9 +128,25 @@ export const ticketInputSchema = z
     intakeTokens: z.strictObject({ input: count, cacheRead: count, cacheWrite: count, output: count }).optional(),
     // `ticket` BR-14: the files stored for it, by the ids their upload gave.
     attachments: attachmentIdsSchema.optional(),
+    // `ticket` BR-20: the recette's check of « Créer un bug » (`workbench` FR-32) and the recette's session.
+    source: recetteSourceSchema.optional(),
+    reportedSessionId: reportedSessionSchema.optional(),
   })
   .meta({ id: "TicketInput" });
 export type TicketInput = z.infer<typeof ticketInputSchema>;
+
+// `workbench` FR-61, `ticket` BR-20: « Générer les tickets », each from a recette's check, created in « À trier » in one write.
+export const ticketBatchSchema = z
+  .strictObject({
+    tickets: z
+      .array(z.strictObject({ type: z.enum(["bug", "dev"]), title: titleSchema, fields: ticketFieldsSchema.optional(), source: recetteSourceSchema, reportedSessionId: reportedSessionSchema.optional() }))
+      .min(1)
+      // A recette rarely holds more checks; each dev starts its estimate at once.
+      .max(100),
+  })
+  .meta({ id: "TicketBatchInput" });
+export type TicketBatch = z.infer<typeof ticketBatchSchema>;
+export const ticketBatchResponseSchema = z.object({ tickets: z.array(ticketViewSchema) }).meta({ id: "TicketBatch" });
 
 // `workbench` FR-44, FR-45: an edit, a type switched, a status moved (a drag between « À trier », « Accepté » and
 // « Archivé », or the detail's menu), a size chosen.
@@ -173,6 +192,19 @@ registry.registerPath({
   summary: "Create a ticket with the project's next number",
   request: { params, body: { content: { "application/json": { schema: ticketInputSchema } } } },
   responses: { 201: json(ticketViewSchema, "The ticket"), 400: problem("An invalid ticket, more than 5 files or one Selo Ops does not hold (attachment_unknown)"), 404: problem("No such project"), 503: problem("The tickets file cannot be read") },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/tickets/batch",
+  summary: "Create tickets from a recette's checks in « À trier », in one write, skipping a check a ticket already records",
+  request: { params, body: { content: { "application/json": { schema: ticketBatchSchema } } } },
+  responses: {
+    201: json(ticketBatchResponseSchema, "The tickets created, without the checks skipped"),
+    400: problem("An invalid ticket: none is created"),
+    404: problem("No such project"),
+    500: problem("The file could not be written (tickets_write_failed)"),
+    503: problem("The tickets file cannot be read (tickets_unreadable)"),
+  },
 });
 registry.registerPath({
   method: "patch",

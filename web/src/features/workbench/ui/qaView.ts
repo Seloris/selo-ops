@@ -1,6 +1,9 @@
 import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { localDay } from "../../projects/ui/changelog.ts";
+import type { TicketFields } from "./board.ts";
+
+type Ticket = components["schemas"]["Ticket"];
 
 export type QaRun = components["schemas"]["QaRun"];
 export type QaRunDetail = components["schemas"]["QaRunDetail"];
@@ -47,6 +50,57 @@ export function qaHandOff(check: Pick<QaCheck, "verdict" | "handedAt">, devAgent
 
 // `workbench` FR-30, `sessions-live` FR-60: why « Recette libre (30 min) » cannot start.
 export const freeQaBlock = (block: "cliOff" | "apiDown" | null) => (block === null ? null : t(block === "cliOff" ? "sessions.new.cliOff" : "sessions.new.apiDown"));
+
+// `ticket` BR-20: the source a ticket created from a recette's check records, its index in the report standing for its id.
+export const checkSourceOf = (runId: string, index: number) => ({ kind: "recette" as const, key: `${runId}:${String(index)}` });
+
+type GenType = "bug" | "dev";
+// `workbench` FR-61: one line of « Générer les tickets »; `taken`, the check already a ticket, or its fix already handed.
+export interface GenLine {
+  key: string;
+  verdict: QaVerdict;
+  type: GenType;
+  title: string;
+  fields: Record<GenType, TicketFields>;
+  isChecked: boolean;
+  taken: { kind: "ticket"; id: number } | { kind: "handed"; date: string } | null;
+}
+
+// A dev's description: the check's texts under their labels, then the recette's session.
+const devTextOf = (check: QaCheck, sessionId: string) =>
+  [
+    [t("workbench.qa.steps"), check.steps.map((step, i) => `${String(i + 1)}. ${step}`).join("\n")],
+    [t("workbench.qa.expected"), check.expected],
+    [t("workbench.qa.observed"), check.observed],
+    [t("workbench.qa.evidence"), check.evidence],
+  ]
+    .flatMap(([label, text]) => (text?.trim() ? [`${label ?? ""} :\n${text.trim()}`] : []))
+    .concat(t("workbench.qa.gen.session", { id: sessionId }))
+    .join("\n\n")
+    .slice(0, 4000);
+
+// `workbench` FR-61: the report alone, no AI: each « KO » a Bug checked, each « Bloqué » a Bug unchecked, « OK » nothing
+// (the report holds no improvement, so no Dev but by switching a line); a check a ticket records, or handed, is taken.
+export function generationOf(run: Pick<QaRunDetail, "id" | "sessionId" | "report">, tickets: readonly Pick<Ticket, "id" | "source">[]): GenLine[] {
+  const byKey = new Map(tickets.flatMap((tk) => (tk.source?.kind === "recette" ? [[tk.source.key, tk.id] as const] : [])));
+  return sortedChecks(run.report?.checks ?? []).flatMap(({ check, index }) => {
+    if (check.verdict === "passed") return [];
+    const { key } = checkSourceOf(run.id, index);
+    const ticketId = byKey.get(key);
+    const taken = ticketId !== undefined ? { kind: "ticket" as const, id: ticketId } : check.handedAt !== null ? { kind: "handed" as const, date: localDay(Date.parse(check.handedAt)) } : null;
+    const draft = bugDraftOf(check);
+    return [{ key, verdict: check.verdict, type: "bug" as const, title: draft.title, fields: { bug: draft.fields, dev: { description: devTextOf(check, run.sessionId) } }, isChecked: taken === null && check.verdict === "failed", taken }];
+  });
+}
+
+const isPicked = (line: GenLine) => line.isChecked && line.taken === null;
+export const pickedCount = (lines: readonly GenLine[]) => lines.filter(isPicked).length;
+// « Créer » waits for a title on every line picked, so that one bad title never refuses the whole batch.
+export const isGenerationValid = (lines: readonly GenLine[]) => pickedCount(lines) > 0 && lines.filter(isPicked).every((l) => l.title.trim() !== "" && l.title.trim().length <= 200);
+
+// `ticket` BR-20: the lines picked as tickets, each with its type's fiche, its check and the recette's session.
+export const batchOf = (lines: readonly GenLine[], sessionId: string) =>
+  lines.filter(isPicked).map((l) => ({ type: l.type, title: l.title.trim(), fields: l.fields[l.type], source: { kind: "recette" as const, key: l.key }, reportedSessionId: sessionId }));
 
 // `workbench` FR-32: a « KO » check as a Bug ticket's fiche, its title cut to one line.
 export const bugDraftOf = (check: QaCheck) => ({
