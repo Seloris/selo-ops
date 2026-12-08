@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.131 — 2026-12-08
+
+- Corrigé — Les sessions lancées par un orchestrateur ou un agent dev portent un nom court en français, numéro de ticket en tête, au lieu de leur demande technique tronquée ; les sous-agents affichent leur vrai type.
+- Corrigé — Une PR marquée « Merging… » alors qu'aucun merge ne tourne affiche aussitôt « Merge interrompu » et revient dans « File de merge », où « Lancer le merge » la relance, au lieu de rester bloquée dix minutes hors de la file.
+
 ## 0.130 — 2026-12-08
 
 - Corrigé — Les questions posées en parallèle par une session forment une seule série d'onglets, envoyée d'un coup, et une question dont le délai de Selo Ops est passé reste lisible au lieu d'un bloc vide.

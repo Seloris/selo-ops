@@ -1,1 +1,0 @@
-- Corrigé — Les sessions lancées par un orchestrateur ou un agent dev portent un nom court en français, numéro de ticket en tête, au lieu de leur demande technique tronquée ; les sous-agents affichent leur vrai type.
