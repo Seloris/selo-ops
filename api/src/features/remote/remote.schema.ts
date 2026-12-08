@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { registry } from "../../shared/openapi.js";
 
-// `settings` BR-06: no limit of Selo Ops' own, so remote.json asks for the longest wait the selo-feed hook accepts (30 to 570 s).
-export const WAIT_SECONDS = 570;
+// `settings` BR-06: no limit of Selo Ops' own, so remote.json asks for the longest wait the selo-feed hook accepts (30 to 86370 s with selo-feed 3.8; an older plugin reads it as 570).
+export const WAIT_SECONDS = 86370;
 
 // `session` BR-32: the phone mode, one setting for the machine; `at` when it was turned on, null while off.
 export const remoteSchema = z.object({ phone: z.boolean(), at: z.iso.datetime().nullable() }).meta({ id: "Remote" });

@@ -26,13 +26,13 @@ describe("createRemoteService().prepare", () => {
     createRemoteService({ opsDir, clock }).prepare();
 
     // Assert
-    expect(JSON.parse(readFileSync(file(), "utf8"))).toEqual({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z", waitSeconds: 570 });
+    expect(JSON.parse(readFileSync(file(), "utf8"))).toEqual({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z", waitSeconds: 86370 });
     expect(readdirSync(opsDir)).toEqual(["remote.json"]);
   });
 
-  it("leaves a phone mode turned off with the wait of 570 s as it is", () => {
+  it("leaves a phone mode turned off with the wait of 86370 s as it is", () => {
     // Arrange
-    const off = JSON.stringify({ schemaVersion: 1, phone: false, at: "2025-12-31T00:00:00.000Z", waitSeconds: 570 });
+    const off = JSON.stringify({ schemaVersion: 1, phone: false, at: "2025-12-31T00:00:00.000Z", waitSeconds: 86370 });
     createRemoteService({ opsDir, clock }).save({ phone: false });
     writeFileSync(file(), off);
 
@@ -45,8 +45,9 @@ describe("createRemoteService().prepare", () => {
 
   it.each([
     ["a delay saved before", { waitSeconds: 60 }],
+    ["the former longest wait of selo-feed 3.7", { waitSeconds: 570 }],
     ["no delay", {}],
-  ])("rewrites a file with %s to the wait of 570 s, its phone mode and when it was set kept", (_case, delay) => {
+  ])("rewrites a file with %s to the wait of 86370 s, its phone mode and when it was set kept", (_case, delay) => {
     // Arrange
     createRemoteService({ opsDir, clock }).save({ phone: false });
     writeFileSync(file(), JSON.stringify({ schemaVersion: 1, phone: false, at: "2025-12-31T00:00:00.000Z", ...delay }));
@@ -55,7 +56,7 @@ describe("createRemoteService().prepare", () => {
     createRemoteService({ opsDir, clock }).prepare();
 
     // Assert
-    expect(JSON.parse(readFileSync(file(), "utf8"))).toEqual({ schemaVersion: 1, phone: false, at: "2025-12-31T00:00:00.000Z", waitSeconds: 570 });
+    expect(JSON.parse(readFileSync(file(), "utf8"))).toEqual({ schemaVersion: 1, phone: false, at: "2025-12-31T00:00:00.000Z", waitSeconds: 86370 });
   });
 
   it("leaves an unreadable file as it is", () => {

@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { WAIT_SECONDS } from "../features/remote/remote.schema.js";
 import type { PendingFile } from "../features/sessions/sessions.export.js";
 import type { RunningStatusFile } from "../features/sessions/sessions.outside.js";
 
@@ -73,7 +74,7 @@ function writeJson(dir: string, name: string, data: unknown) {
 }
 
 export function seedWaits(opsDir: string, claudeSessionsDir: string, cwdOf: (sessionId: string) => string, now: number): void {
-  writeJson(opsDir, "remote.json", { schemaVersion: 1, phone: true, at: new Date(now - 3_600_000).toISOString(), waitSeconds: 570 });
+  writeJson(opsDir, "remote.json", { schemaVersion: 1, phone: true, at: new Date(now - 3_600_000).toISOString(), waitSeconds: WAIT_SECONDS });
   for (const { age, until, ...wait } of WAITS) {
     const file: PendingFile = {
       schemaVersion: 1,

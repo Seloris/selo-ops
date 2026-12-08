@@ -774,7 +774,7 @@ describe("settings routes", () => {
       expect(seloOps).not.toHaveProperty("waitSeconds");
     });
 
-    it("writes the phone mode off with the wait of 570 s, over a delay saved before", async () => {
+    it("writes the phone mode off with the wait of 86370 s, over a delay saved before", async () => {
       // Arrange
       ctx.seed.remote(JSON.stringify({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z", waitSeconds: 60 }));
       ctx.clock.set("2026-11-17T10:00:00.000Z");
@@ -784,7 +784,7 @@ describe("settings routes", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: false, at: "2026-11-17T10:00:00.000Z", waitSeconds: 570 });
+      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: false, at: "2026-11-17T10:00:00.000Z", waitSeconds: 86370 });
       expect(ctx.written.names()).toEqual(["remote.json"]);
       expect((await read()).seloOps.phone).toBe(false);
     });
@@ -798,7 +798,7 @@ describe("settings routes", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: true, at: "2026-11-17T10:00:00.000Z", waitSeconds: 570 });
+      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: true, at: "2026-11-17T10:00:00.000Z", waitSeconds: 86370 });
     });
 
     it("returns 400 for a delay and writes nothing", async () => {
@@ -825,7 +825,7 @@ describe("settings routes", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: true, at: "2026-11-17T10:00:00.000Z", waitSeconds: 570 });
+      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: true, at: "2026-11-17T10:00:00.000Z", waitSeconds: 86370 });
     });
 
     it("saves it beside an unreadable settings file", async () => {
@@ -838,7 +838,7 @@ describe("settings routes", () => {
       // Assert
       expect(res.status).toBe(200);
       expect(settingsSchema.parse(res.body)).toMatchObject({ state: "unreadable", seloOps: { phone: false } });
-      expect(ctx.written.remote()).toMatchObject({ phone: false, waitSeconds: 570 });
+      expect(ctx.written.remote()).toMatchObject({ phone: false, waitSeconds: 86370 });
       expect(ctx.settings.read()).toBe("{ broken");
     });
 
