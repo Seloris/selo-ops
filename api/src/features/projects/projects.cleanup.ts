@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import { isPidAlive } from "../sessions/sessions.outside.js";
 import { pathKey } from "./projects.landings.js";
-import type { CleanupResult, CleanupWorktree } from "./projects.schema.js";
+import type { Clock } from "../../shared/clock.js";
+import type { AutoCleanup, CleanupResult, CleanupWorktree } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 type Skip = NonNullable<CleanupWorktree["skip"]>;
@@ -16,7 +17,8 @@ interface GitResult {
   err: string;
 }
 
-// No shell; no fsmonitor hook. Removing a worktree writes the repository: never on the refresh, only on demand.
+// No shell; no fsmonitor hook. Removing a worktree writes the repository: never on the refresh, only on demand or on the
+// server's own pass (`project` BR-18), at most every 10 minutes per project.
 const git = (cwd: string, args: string[]): Promise<GitResult> =>
   new Promise((resolve) => {
     execFile("git", ["-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "--no-pager", ...args], { cwd, timeout: 120_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true, encoding: "utf8" }, (error, stdout, stderr) =>
@@ -171,7 +173,7 @@ export function createCleanupService({
     return { root, worktrees: found.filter((w) => w !== null).sort((a, b) => a.worktree.localeCompare(b.worktree)) };
   };
 
-  return {
+  const service = {
     async preview(projectId: string): Promise<{ worktrees: CleanupWorktree[] }> {
       const { worktrees } = await read(projectId, true);
       return { worktrees: worktrees.map(({ worktree, path, branch, sizeBytes, skip }) => ({ worktree, path, branch, sizeBytes, skip })) };
@@ -217,7 +219,65 @@ export function createCleanupService({
         freedBytes: removed.reduce((sum, w) => sum + w.sizeBytes, 0),
       };
     },
+
+    // `project` BR-18: every worktree « Nettoyer » would offer to remove, removed through the same checks; null when none.
+    async sweep(projectId: string): Promise<CleanupResult | null> {
+      const names = (await read(projectId, false)).worktrees.filter((w) => w.skip === null).map((w) => w.worktree);
+      return names.length === 0 ? null : service.clean(projectId, names);
+    },
   };
+  return service;
 }
 
 export type CleanupService = ReturnType<typeof createCleanupService>;
+
+const SWEEP_EVERY_MS = 10 * 60 * 1000;
+// A landing's process is gone a few seconds after its session ended: the worktree it held is free then.
+const AFTER_LANDING_MS = 5000;
+
+// `project` BR-18: Selo Ops' own cleanup, whose tick the server runs on a timer and the tests by hand. Fresh state per
+// call: each project due at once, then every 10 minutes, and a few seconds after a landing session of it ended.
+export function createWorktreeSweep({
+  cleanup,
+  projectIds,
+  isOn,
+  isLandingRunning,
+  record,
+  clock,
+}: {
+  cleanup: Pick<CleanupService, "sweep">;
+  projectIds: () => string[];
+  isOn: () => Promise<boolean>;
+  isLandingRunning: (projectId: string) => Promise<boolean>;
+  record: (projectId: string, last: AutoCleanup) => void;
+  clock: Clock;
+}) {
+  const dueAt = new Map<string, number>();
+  const landing = new Set<string>();
+  return {
+    async tick(): Promise<void> {
+      if (!(await isOn())) return;
+      for (const id of projectIds()) {
+        // A failure is logged and the project retried at its next pass, never blocking the others.
+        try {
+          const now = clock.now().getTime();
+          if (await isLandingRunning(id)) {
+            landing.add(id);
+            continue;
+          }
+          if (landing.delete(id)) dueAt.set(id, now + AFTER_LANDING_MS);
+          if (now < (dueAt.get(id) ?? 0)) continue;
+          dueAt.set(id, now + SWEEP_EVERY_MS);
+          const result = await cleanup.sweep(id);
+          if (result === null) continue;
+          if (result.removed.length > 0) record(id, { at: clock.now().toISOString(), removedCount: result.removed.length, freedBytes: result.freedBytes });
+          for (const f of result.failed) console.warn(`worktree cleanup: ${f.worktree} kept (${f.reason})${f.message === null ? "" : `: ${f.message}`}`);
+        } catch (error) {
+          // A landing started meanwhile: the next tick sees it and passes once it ended.
+          if (error instanceof ConflictError) continue;
+          console.warn(`worktree cleanup of ${id} failed:`, error instanceof Error ? error.message : error);
+        }
+      }
+    },
+  };
+}

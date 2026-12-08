@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { createApp } from "./app.js";
 import { readConfig } from "./config.js";
 import { migrateDatabase, openDatabase } from "./db/client.js";
@@ -114,3 +115,20 @@ const keeperLoop = async () => {
   setTimeout(() => void keeperLoop(), KEEPER_MS);
 };
 void keeperLoop();
+
+// `project` BR-18: the merged worktrees removed on their own, apart from the watch since a removal may take minutes; the
+// next tick waits for this one, and a failed one never stops it. Only the API of Selo Ops' base checkout (`.git` a folder):
+// its data holds the switch and the landings, while a worktree's dev API has its own.
+const SWEEP_MS = 10_000;
+if (statSync(join(config.bugMonitor.root, ".git"), { throwIfNoEntry: false })?.isDirectory() === true) {
+  const sweep = app.worktreeSweep();
+  const sweepLoop = async () => {
+    try {
+      await sweep.tick();
+    } catch (error) {
+      console.error("worktree cleanup failed:", error instanceof Error ? error.message : error);
+    }
+    setTimeout(() => void sweepLoop(), SWEEP_MS);
+  };
+  void sweepLoop();
+}

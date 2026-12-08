@@ -7554,6 +7554,7 @@ export interface components {
             landingReadyCount: number;
             sessionIds: string[];
             slots: components["schemas"]["ProjectSlot"][];
+            autoCleanup: components["schemas"]["AutoCleanup"];
         };
         SpecSheet: {
             /** @enum {string} */
@@ -7623,6 +7624,11 @@ export interface components {
                 url: string;
             }[];
         };
+        AutoCleanup: {
+            at: string;
+            removedCount: number;
+            freedBytes: number;
+        } | null;
         ProjectFile: {
             path: string;
             text: string;
@@ -8157,6 +8163,7 @@ export interface components {
             dashboardShortcut: string | null;
             ticketModel: components["schemas"]["TicketModel"];
             forceFastlane: boolean;
+            autoCleanup: boolean;
             sounds: components["schemas"]["SoundSettings"];
             archivedDays: number;
             quotaThreshold: number;
@@ -8250,6 +8257,7 @@ export interface components {
                 dashboardShortcut?: string | null;
                 ticketModel?: components["schemas"]["TicketModel"];
                 forceFastlane?: boolean;
+                autoCleanup?: boolean;
                 sounds?: components["schemas"]["SoundSettings"];
                 archivedDays?: number;
                 quotaThreshold?: number;

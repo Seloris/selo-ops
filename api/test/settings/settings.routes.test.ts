@@ -378,7 +378,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", forceFastlane: false, sounds: DEFAULT_SOUNDS, archivedDays: 3, quotaThreshold: 90 });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", forceFastlane: false, autoCleanup: true, sounds: DEFAULT_SOUNDS, archivedDays: 3, quotaThreshold: 90 });
     });
 
     // `settings` BR-18: « Archivées récentes ».
@@ -444,6 +444,23 @@ describe("settings routes", () => {
       // Assert
       expect(settingsSchema.parse(on.body).seloOps.forceFastlane).toBe(true);
       expect(settingsSchema.parse(off.body).seloOps.forceFastlane).toBe(false);
+      expect(ctx.settings.read()).toBe('{"env":{}}');
+    });
+
+    // `settings` BR-20: « Nettoyer les worktrees mergés automatiquement ».
+    it("reads « Nettoyer les worktrees mergés automatiquement » on while never set, and saves it off then on in Selo Ops' data", async () => {
+      // Arrange
+      ctx.settings.write('{"env":{}}');
+
+      // Act
+      const initial = await read();
+      const off = await save({ seloOps: { autoCleanup: false } });
+      const on = await save({ seloOps: { autoCleanup: true } });
+
+      // Assert
+      expect(initial.seloOps.autoCleanup).toBe(true);
+      expect(settingsSchema.parse(off.body).seloOps.autoCleanup).toBe(false);
+      expect(settingsSchema.parse(on.body).seloOps.autoCleanup).toBe(true);
       expect(ctx.settings.read()).toBe('{"env":{}}');
     });
 

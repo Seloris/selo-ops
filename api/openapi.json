@@ -3869,6 +3869,9 @@
             "items": {
               "$ref": "#/components/schemas/ProjectSlot"
             }
+          },
+          "autoCleanup": {
+            "$ref": "#/components/schemas/AutoCleanup"
           }
         },
         "required": [
@@ -3890,7 +3893,8 @@
           "landingCount",
           "landingReadyCount",
           "sessionIds",
-          "slots"
+          "slots",
+          "autoCleanup"
         ]
       },
       "SpecSheet": {
@@ -4218,6 +4222,30 @@
           "startedAt",
           "isRunning",
           "components"
+        ]
+      },
+      "AutoCleanup": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "removedCount": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "freedBytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "at",
+          "removedCount",
+          "freedBytes"
         ]
       },
       "ProjectFile": {
@@ -6886,6 +6914,9 @@
           "forceFastlane": {
             "type": "boolean"
           },
+          "autoCleanup": {
+            "type": "boolean"
+          },
           "sounds": {
             "$ref": "#/components/schemas/SoundSettings"
           },
@@ -6912,6 +6943,7 @@
           "dashboardShortcut",
           "ticketModel",
           "forceFastlane",
+          "autoCleanup",
           "sounds",
           "archivedDays",
           "quotaThreshold"
@@ -7364,6 +7396,9 @@
                 "$ref": "#/components/schemas/TicketModel"
               },
               "forceFastlane": {
+                "type": "boolean"
+              },
+              "autoCleanup": {
                 "type": "boolean"
               },
               "sounds": {

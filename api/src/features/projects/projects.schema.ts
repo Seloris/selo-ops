@@ -81,6 +81,12 @@ export const projectSlotSchema = z
   })
   .meta({ id: "ProjectSlot" });
 
+// `project` BR-18, `workbench` FR-59: the last pass of Selo Ops' own cleanup that removed worktrees, since the API started.
+export const autoCleanupSchema = z
+  .object({ at: z.string(), removedCount: z.number().int().positive(), freedBytes: z.number().int().nonnegative() })
+  .meta({ id: "AutoCleanup" });
+export type AutoCleanup = z.infer<typeof autoCleanupSchema>;
+
 export const projectSchema = z
   .object({
     // The export key of its base checkout.
@@ -108,6 +114,7 @@ export const projectSchema = z
     sessionIds: z.array(z.string()),
     // By slot number.
     slots: z.array(projectSlotSchema),
+    autoCleanup: autoCleanupSchema.nullable(),
   })
   .meta({ id: "ProjectOverview" });
 

@@ -18,6 +18,9 @@ export const TICKET_MODEL_KEY = "ticketModel";
 export const ticketModelOf = (stored: unknown): TicketModel => (stored === "sonnet" ? "sonnet" : "haiku");
 // `settings` BR-15: « Forcer pilot en fastlane », off while never set.
 export const FORCE_FASTLANE_KEY = "forceFastlane";
+// `settings` BR-20: « Nettoyer les worktrees mergés automatiquement », on while never set.
+export const AUTO_CLEANUP_KEY = "autoCleanup";
+export const isAutoCleanupOf = (stored: unknown): boolean => stored !== false;
 // `settings` BR-17: « Sons », the sound of each of the three events, their switches, the shared volume and « Ne pas
 // déranger », kept whole in one row; a row that no longer parses reads as the defaults.
 export const SOUNDS_KEY = "sounds";

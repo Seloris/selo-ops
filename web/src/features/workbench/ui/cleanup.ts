@@ -17,6 +17,10 @@ export function sizeText(bytes: number): string {
   return `${value.toLocaleString("fr-FR", { maximumFractionDigits: digits, minimumFractionDigits: digits })} ${units[unit] ?? "o"}`;
 }
 
+// `workbench` FR-59: the last pass of Selo Ops' own cleanup that removed worktrees (`project` BR-18), null when none.
+export const autoCleanupText = (last: components["schemas"]["AutoCleanup"] | null): string | null =>
+  last === null ? null : tn("workbench.cleanup.auto", last.removedCount, { size: sizeText(last.freedBytes) });
+
 export const reasonText = (reason: CleanupReason): string => t(`workbench.cleanup.reason.${reason}`);
 
 // `workbench` FR-59: « {n} worktree(s) supprimé(s) · {taille} libérés », those not removed named with their reason.

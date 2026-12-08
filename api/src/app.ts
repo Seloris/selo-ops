@@ -21,7 +21,8 @@ import { qaRoutes } from "./features/qa/qa.routes.js";
 import { createQaService } from "./features/qa/qa.service.js";
 import { createPlanningReader } from "./features/projects/projects.planning.js";
 import { createBaseBranchService } from "./features/projects/projects.basebranch.js";
-import { createCleanupService } from "./features/projects/projects.cleanup.js";
+import { createCleanupService, createWorktreeSweep } from "./features/projects/projects.cleanup.js";
+import type { AutoCleanup } from "./features/projects/projects.schema.js";
 import { createLandService } from "./features/projects/projects.land.js";
 import { createJournalService } from "./features/projects/projects.journal.js";
 import { createLandingReader } from "./features/projects/projects.landings.js";
@@ -74,7 +75,7 @@ import { createSettingsFile, isIgnoredByGit } from "./features/settings/settings
 import { createAppSettingsRepository } from "./features/settings/settings.repository.js";
 import { settingsRoutes } from "./features/settings/settings.routes.js";
 import { createSettingsService } from "./features/settings/settings.service.js";
-import { QUOTA_THRESHOLD_KEY, quotaThresholdOf } from "./features/settings/settings.models.js";
+import { AUTO_CLEANUP_KEY, isAutoCleanupOf, QUOTA_THRESHOLD_KEY, quotaThresholdOf } from "./features/settings/settings.models.js";
 import { statsRoutes } from "./features/stats/stats.routes.js";
 import { createStatsService } from "./features/stats/stats.service.js";
 import type { UsageReader } from "./features/usage/usage.reader.js";
@@ -215,7 +216,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   const remote = createRemoteService({ opsDir, clock });
   app.use(remoteRoutes({ remote }));
-  const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots, landings: landingReader, folderOpener });
+  // `project` BR-18: the last pass of each project's own cleanup that removed worktrees, in memory, since the API started.
+  const autoCleanups = new Map<string, AutoCleanup>();
+  const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots, landings: landingReader, folderOpener, lastAutoCleanup: (id) => autoCleanups.get(id) ?? null });
   const journal = createJournalService({ projects, opsExport, git: createGitDiffReader(), landings: sessionLandings });
   app.use(projectsRoutes({ projects, journal }));
   // `server` BR-01 to BR-11: the dev servers of each project's checkouts; the keeper's tick runs in the server alone.
@@ -268,19 +271,27 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
   const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths), clock });
+  // `session` BR-49: a landing session of the project running or starting.
+  const isLandingRunning = async (id: string) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id)) !== null;
   // `workbench` FR-58: refused while a landing runs or starts, as the queue says (`session` BR-49).
-  const baseBranch = createBaseBranchService({
-    projects,
-    git: createGitDiffReader(),
-    isLandingRunning: async (id) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id)) !== null,
-  });
+  const baseBranch = createBaseBranchService({ projects, git: createGitDiffReader(), isLandingRunning });
   // `workbench` FR-59: refused while a landing runs or starts, as the base branch's save.
   const cleanup = createCleanupService({
     projects,
     // A question sheet's discussion holds its folder too.
     liveFolders: async () => (await sessions.all()).sessions.filter((s) => !s.isArchived && !s.isClosed).map((s) => s.folder),
-    isLandingRunning: async (id) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id)) !== null,
+    isLandingRunning,
   });
+  // `project` BR-18: a fresh pass of the cleanup on its own, whose tick the server runs on a timer and the tests by hand.
+  const worktreeSweep = () =>
+    createWorktreeSweep({
+      cleanup,
+      projectIds: () => projects.list().projects.map((p) => p.id),
+      isOn: async () => isAutoCleanupOf(await appSettings.read(AUTO_CLEANUP_KEY)),
+      isLandingRunning,
+      record: (id, last) => autoCleanups.set(id, last),
+      clock,
+    });
   app.use(landRoutes({ land, baseBranch, cleanup }));
   app.use(launchesRoutes({ launches }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
@@ -370,5 +381,5 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
       },
     };
   };
-  return Object.assign(app, { pushWatch: watch, serverKeeper: servers });
+  return Object.assign(app, { pushWatch: watch, serverKeeper: servers, worktreeSweep });
 }

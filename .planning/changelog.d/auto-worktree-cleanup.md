@@ -1,0 +1,1 @@
+- Ajouté — Les worktrees mergés sont nettoyés automatiquement toutes les 10 minutes et quelques secondes après chaque merge ; le Dashboard Projet affiche discrètement combien ont été supprimés et la place libérée, et un réglage permet de couper ce nettoyage.

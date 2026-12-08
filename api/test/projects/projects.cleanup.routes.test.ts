@@ -183,6 +183,61 @@ describe("worktree cleanup routes", () => {
     expect(existsSync(held)).toBe(true);
   });
 
+  // `project` BR-18: Selo Ops' own pass, its tick run by hand.
+  describe("own pass", () => {
+    const save = (autoCleanup: boolean) => request(ctx.app).patch("/v1/settings").send({ seloOps: { autoCleanup } }).expect(200);
+
+    it("removes the worktrees « Nettoyer » would, with their branches, keeps the others, and shows its result on the project", async () => {
+      // Arrange
+      const repo = newRepo("ledger");
+      const merged = repo.worktree("merged");
+      const dirty = repo.worktree("dirty");
+      writeFileSync(join(dirty, "new.txt"), "draft\n");
+      const busy = repo.worktree("busy");
+      ctx.seed.session(buildSessionFile({ root: busy, status: "live" }));
+      const open = repo.worktree("open");
+      repo.commit(open, "feat(home): due dates", "c.txt", "due\n");
+
+      // Act
+      await ctx.app.worktreeSweep().tick();
+
+      // Assert
+      expect(existsSync(merged)).toBe(false);
+      expect(repo.git("branch", "--list", "wt-merged")).toBe("");
+      expect([dirty, busy, open].map(existsSync)).toEqual([true, true, true]);
+      expect(repo.git("branch", "--list", "wt-open")).not.toBe("");
+      const projects = await request(ctx.app).get("/v1/projects");
+      const project = (projects.body as { projects: { id: string; autoCleanup: unknown }[] }).projects.find((p) => p.id === repo.id);
+      expect(project?.autoCleanup).toMatchObject({ removedCount: 1, at: "2026-01-01T00:00:00.000Z" });
+    });
+
+    it("removes nothing while its switch is off, and waits 10 minutes before the project's next pass", async () => {
+      // Arrange
+      const repo = newRepo("ledger");
+      const first = repo.worktree("first");
+      await save(false);
+      const sweep = ctx.app.worktreeSweep();
+
+      // Act
+      await sweep.tick();
+      const keptWhileOff = existsSync(first);
+      await save(true);
+      await sweep.tick();
+      const second = repo.worktree("second");
+      ctx.clock.set("2026-01-01T00:09:00.000Z");
+      await sweep.tick();
+      const keptBefore = existsSync(second);
+      ctx.clock.set("2026-01-01T00:10:00.000Z");
+      await sweep.tick();
+
+      // Assert
+      expect(keptWhileOff).toBe(true);
+      expect(existsSync(first)).toBe(false);
+      expect(keptBefore).toBe(true);
+      expect(existsSync(second)).toBe(false);
+    });
+  });
+
   it("refuses a list that is not worktree names", async () => {
     // Arrange
     const repo = newRepo("ledger");

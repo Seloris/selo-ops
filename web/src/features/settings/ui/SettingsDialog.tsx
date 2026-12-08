@@ -219,6 +219,11 @@ export function SettingsDialog({
             <span className={styles.flag}>{t("settings.forceFastlane.where")}</span>
             <span className={styles.desc}>{t("settings.forceFastlane.desc")}</span>
           </div>
+          <div className={styles.option}>
+            <Switch label={t("settings.autoCleanup.label")} checked={choices.isAutoCleanup} onChange={(isAutoCleanup) => setChoices((c) => ({ ...c, isAutoCleanup }))} />
+            <span className={styles.flag}>{t("settings.autoCleanup.where")}</span>
+            <span className={styles.desc}>{t("settings.autoCleanup.desc")}</span>
+          </div>
           {/* `settings` BR-19: « Seuil de quota », `session` BR-68. */}
           <div className={styles.dictation}>
             <Field label={t("settings.quotaThreshold.label")} error={quotaThresholdOf(choices.quotaThreshold) === null ? t("settings.quotaThreshold.invalid") : null}>

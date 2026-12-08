@@ -78,6 +78,7 @@ const project = (id: string, root: string, worktrees: string[] = [], blueprints:
   landingReadyCount: 0,
   sessionIds: [],
   slots: [],
+  autoCleanup: null,
 });
 
 describe("commandOf in « Simple » (sessions-live FR-45, FR-47, FR-95)", () => {

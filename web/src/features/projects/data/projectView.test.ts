@@ -57,6 +57,7 @@ const project = (name: string, blueprints: Blueprint[] = []): ProjectOverview =>
   landingReadyCount: 0,
   sessionIds: [],
   slots: [],
+  autoCleanup: null,
 });
 
 const sheet = (overrides: Partial<SpecSheet> = {}): SpecSheet => ({

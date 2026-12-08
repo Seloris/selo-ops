@@ -32,6 +32,7 @@ export interface SettingsChoices {
   isBugMonitor: boolean;
   // app FR-13: « Forcer pilot en fastlane » (`settings` BR-15).
   isFastlaneForced: boolean;
+  isAutoCleanup: boolean;
   // app FR-13: « Modèle des sessions » and « Modèle des orchestrateurs » (`settings` BR-11, BR-12).
   sessionModel: LaunchModel;
   orchestratorModel: AgentModel;
@@ -90,6 +91,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     isCliLaunch: seloOps.cliLaunch,
     isBugMonitor: seloOps.bugMonitor,
     isFastlaneForced: seloOps.forceFastlane,
+    isAutoCleanup: seloOps.autoCleanup,
     sessionModel: seloOps.sessionModel,
     orchestratorModel: seloOps.orchestratorModel,
     ticketModel: seloOps.ticketModel,
@@ -158,6 +160,7 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   if (current.isCliLaunch !== initial.isCliLaunch) seloOps.cliLaunch = current.isCliLaunch;
   if (current.isBugMonitor !== initial.isBugMonitor) seloOps.bugMonitor = current.isBugMonitor;
   if (current.isFastlaneForced !== initial.isFastlaneForced) seloOps.forceFastlane = current.isFastlaneForced;
+  if (current.isAutoCleanup !== initial.isAutoCleanup) seloOps.autoCleanup = current.isAutoCleanup;
   if (current.sessionModel !== initial.sessionModel) seloOps.sessionModel = current.sessionModel;
   if (current.orchestratorModel !== initial.orchestratorModel) seloOps.orchestratorModel = current.orchestratorModel;
   if (current.ticketModel !== initial.ticketModel) seloOps.ticketModel = current.ticketModel;

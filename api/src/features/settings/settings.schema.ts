@@ -76,6 +76,8 @@ export const seloOpsSettingsSchema = z
     ticketModel: ticketModelSchema,
     // `settings` BR-15: « Forcer pilot en fastlane », off while never set.
     forceFastlane: z.boolean(),
+    // `settings` BR-20: « Nettoyer les worktrees mergés automatiquement », on while never set.
+    autoCleanup: z.boolean(),
     // `settings` BR-17: « Sons », the defaults while never set.
     sounds: soundsSchema,
     // `settings` BR-18: « Archivées récentes », 3 while never set.
@@ -132,7 +134,7 @@ export const settingChangesSchema = z
     SELO_SINGLE_COMMIT: change(z.literal("on")),
     SELO_MODE: change(z.enum(MODES).exclude(["manual"])),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange("Ctrl+Tab"), dashboardShortcut: shortcutChange("Ctrl+D"), ticketModel: ticketModelSchema.optional(), forceFastlane: z.boolean().optional(), sounds: soundsSchema.optional(), archivedDays: archivedDaysSchema.optional(), quotaThreshold: quotaThresholdSchema.optional() }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange("Ctrl+Tab"), dashboardShortcut: shortcutChange("Ctrl+D"), ticketModel: ticketModelSchema.optional(), forceFastlane: z.boolean().optional(), autoCleanup: z.boolean().optional(), sounds: soundsSchema.optional(), archivedDays: archivedDaysSchema.optional(), quotaThreshold: quotaThresholdSchema.optional() }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 

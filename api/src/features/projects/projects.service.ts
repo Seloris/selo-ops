@@ -7,7 +7,7 @@ import type { ExportBlueprint, ExportSheet, OpsExportReader, ProjectFile, Sessio
 import { baseBranchOf, MANIFEST_FILE } from "./projects.manifest.js";
 import type { PlanningReader } from "./projects.planning.js";
 import type { SlotReader } from "./projects.slots.js";
-import type { Blueprint, Idea, LandingEntry, Mockup, Project, ProjectSlot, ProjectFileResponse, ProjectsResponse, SpecSheet } from "./projects.schema.js";
+import type { AutoCleanup, Blueprint, Idea, LandingEntry, Mockup, Project, ProjectSlot, ProjectFileResponse, ProjectsResponse, SpecSheet } from "./projects.schema.js";
 
 export const IDEAS_FILE = ".planning/ideas.md";
 export const DEBT_FILE = ".planning/technical-debt.md";
@@ -158,7 +158,7 @@ function landingsOf({ base }: Checkouts, landings: LandingReader, files: Session
   };
 }
 
-function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: PlanningReader, slots: SlotReader, landings: ReadEntry[]): Project {
+function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: PlanningReader, slots: SlotReader, landings: ReadEntry[], autoCleanup: AutoCleanup | null): Project {
   const { base, worktrees } = checkouts;
   const roots = new Set([base, ...worktrees].map((f) => norm(f.root)));
   const sessions = liveSessions.filter((s) => roots.has(norm(s.root)));
@@ -192,6 +192,7 @@ function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: 
     landingReadyCount: landings.filter((e) => e.status === "ready" && !e.isOrphan).length,
     sessionIds: sessions.map((s) => s.sessionId),
     slots: slotsOf(checkouts, slots),
+    autoCleanup,
   };
 }
 
@@ -214,6 +215,7 @@ export function createProjectService({
   slots,
   landings,
   folderOpener,
+  lastAutoCleanup,
 }: {
   opsExport: OpsExportReader;
   planning: PlanningReader;
@@ -221,6 +223,8 @@ export function createProjectService({
   landings: LandingReader;
   // `workbench` FR-06: the system's file explorer in the server, a fake in the tests and the demo.
   folderOpener: FolderOpener;
+  // `project` BR-18: the last pass of the cleanup that removed worktrees, run by the server alone.
+  lastAutoCleanup: (id: string) => AutoCleanup | null;
 }) {
   const checkoutsOf = () => {
     const { projects, sessions } = opsExport.read();
@@ -261,7 +265,7 @@ export function createProjectService({
   return {
     list: (): ProjectsResponse => {
       const { groups, live, sessions } = checkoutsOf();
-      const projects = groups.map((g) => toProject(g, live, planning, slots, landingsOf(g, landings, sessions).entries));
+      const projects = groups.map((g) => toProject(g, live, planning, slots, landingsOf(g, landings, sessions).entries, lastAutoCleanup(keyOf(g.base.root))));
       return { projects: projects.sort((a, b) => a.name.localeCompare(b.name)) };
     },
     // Only a file the export lists for the project, or its ideas, debt or changelog: never any path of the disk.

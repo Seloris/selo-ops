@@ -79,7 +79,7 @@ import { EntryDetail, Gone, LandedDetail, LandingQueue, LaunchButton } from "../
 import { errorText, launchAvailability, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
 import { ProjectSettingsDialog } from "../ui/ProjectSettingsDialog.tsx";
 import { CleanupDialog } from "../ui/CleanupDialog.tsx";
-import { cleanupToastOf } from "../ui/cleanup.ts";
+import { autoCleanupText, cleanupToastOf } from "../ui/cleanup.ts";
 import styles from "./WorkbenchModal.module.css";
 
 interface ToastState {
@@ -597,7 +597,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   return (
     <Modal
       title={t("workbench.page.title", { project: project?.name ?? "…" })}
-      subtitle={mode !== null ? t("workbench.page.mode", { mode: t(`settings.mode.${mode}`) }) : undefined}
+      subtitle={[mode === null ? null : t("workbench.page.mode", { mode: t(`settings.mode.${mode}`) }), autoCleanupText(project?.autoCleanup ?? null)].filter((s) => s !== null).join(" · ") || undefined}
       aside={
         <>
           <Button size="sm" onClick={() => setCleanupOpen(true)}>
