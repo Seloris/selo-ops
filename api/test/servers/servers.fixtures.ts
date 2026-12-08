@@ -28,6 +28,7 @@ export function seedProject(ctx: Ctx, name: string, { worktrees = [] as string[]
   const worktreeRoots = worktrees.map((w) => {
     const wt = fwd(join(root, ".claude", "worktrees", w));
     mkdirSync(wt, { recursive: true });
+    writeFileSync(join(wt, ".git"), `gitdir: ${root}/.git/worktrees/${w}\n`);
     ctx.seed.project(buildProjectFile({ root: wt, repo: `${root}/.git`, branch: `claude/${w}`, manifest: { name } }));
     ctx.servers.manifest(wt, manifest);
     return wt;

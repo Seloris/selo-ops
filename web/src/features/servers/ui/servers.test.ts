@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foreignOf, launcherOf, logRows, openSessionOf, projectFilterOf, sinceText, stateText, summaryOf, toneOf, type ProjectService, type Server, type ServersProject } from "./servers.ts";
+import { cellText, checkoutGroupsOf, columnsOf, foreignOf, isActiveCheckout, isNothingToRun, launcherOf, logRows, openSessionOf, parseOpenRows, projectFilterOf, sinceText, stateText, summaryOf, toneOf, type ProjectService, type Server, type ServerCheckout, type ServersProject } from "./servers.ts";
 
 const server = (overrides: Partial<Server> = {}): Server => ({
   name: "api",
@@ -184,5 +184,76 @@ describe("launcherOf and openSessionOf", () => {
     expect(openSessionOf([server(), server({ startedBy: session(true) })])?.sessionId).toBe("s1");
     expect(openSessionOf([server({ startedBy: session(false) })])).toBeNull();
     expect(openSessionOf([server({ state: "crashed", startedBy: session(true) })])).toBeNull();
+  });
+});
+
+const GIVEN_UP = { at: "2026-12-03T10:00:00Z", failures: 5, durationMs: 240_000, line: null };
+
+const checkout = (root: string, servers: Server[], isBase = false): ServerCheckout => ({
+  root,
+  branch: root,
+  isBase,
+  worktree: isBase ? null : root,
+  slot: null,
+  holdsPorts: false,
+  heldBy: null,
+  desktopPorts: [],
+  servers,
+  error: null,
+});
+
+describe("columnsOf", () => {
+  it("lists each component once, the base's order first", () => {
+    const p = { ...project("app", []), checkouts: [checkout("base", [server({ name: "web" }), server({ name: "api" })], true), checkout("wt", [server({ name: "api" }), server({ name: "worker" })])] };
+    expect(columnsOf(p)).toEqual(["web", "api", "worker"]);
+  });
+});
+
+describe("checkoutGroupsOf", () => {
+  it("puts the base first even idle, then the active worktrees and those seen active since the page opened, then the idle ones", () => {
+    const base = checkout("base", [server({ state: "stopped" })], true);
+    const running = checkout("running", [server()]);
+    const crashed = checkout("crashed", [server({ state: "crashed" })]);
+    const stoppedSince = checkout("stopped-since", [server({ state: "stopped" })]);
+    const idle = checkout("idle", [server({ state: "stopped" })]);
+    const groups = checkoutGroupsOf([base, idle, running, stoppedSince, crashed], new Set(["stopped-since"]));
+    expect(groups.base?.root).toBe("base");
+    expect(groups.active.map((c) => c.root)).toEqual(["running", "stopped-since", "crashed"]);
+    expect(groups.idle.map((c) => c.root)).toEqual(["idle"]);
+  });
+
+  it("takes a starting server or a « Garder lancé » given up as active", () => {
+    expect(isActiveCheckout(checkout("a", [server({ state: "starting" })]))).toBe(true);
+    expect(isActiveCheckout(checkout("b", [server({ state: "stopped", givenUp: GIVEN_UP })]))).toBe(true);
+    expect(isActiveCheckout(checkout("c", [server({ state: "stopped" })]))).toBe(false);
+  });
+});
+
+describe("isNothingToRun", () => {
+  it("holds for a project without selo.yaml or without any server or service, never for an unreadable one", () => {
+    expect(isNothingToRun({ ...project("a", []), manifest: "missing", checkouts: [] })).toBe(true);
+    expect(isNothingToRun({ ...project("b", []), checkouts: [checkout("base", [], true), checkout("wt", [])] })).toBe(true);
+    expect(isNothingToRun(project("c", [server()]))).toBe(false);
+    expect(isNothingToRun(project("d", [], [service()]))).toBe(false);
+    expect(isNothingToRun({ ...project("e", []), manifest: "error", checkouts: [] })).toBe(false);
+  });
+});
+
+describe("cellText", () => {
+  it("reads the launcher for a foreign or demo server, the age while it runs, nothing once stopped", () => {
+    const now = Date.parse("2026-01-01T10:12:00.000Z");
+    expect(cellText(server({ foreign }), now)).toBe("Terminal");
+    expect(cellText(server({ isDemo: true }), now)).toBe("démo");
+    expect(cellText(server({ startedAt: "2026-01-01T10:00:00.000Z" }), now)).toBe("12 min");
+    expect(cellText(server({ state: "crashed" }), now)).toBe("planté");
+    expect(cellText(server({ state: "stopped" }), now)).toBe("");
+  });
+});
+
+describe("parseOpenRows", () => {
+  it("keeps only the boolean choices of a stored object", () => {
+    expect(parseOpenRows({ a: true, b: false, c: "x" })).toEqual({ a: true, b: false });
+    expect(parseOpenRows(null)).toEqual({});
+    expect(parseOpenRows(["a"])).toEqual({});
   });
 });

@@ -7,13 +7,15 @@ import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { Drawer } from "../../../shared/ui/Drawer.tsx";
 import { Dropdown } from "../../../shared/ui/Dropdown.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
-import { RefreshIcon, SlidersIcon, TerminalIcon } from "../../../shared/ui/icons.tsx";
+import { ChevronRightIcon, RefreshIcon, SlidersIcon, TerminalIcon } from "../../../shared/ui/icons.tsx";
+import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { PageTitle } from "../../../shared/ui/PageTitle.tsx";
 import { useProjectLogosQuery } from "../../sessions/data/useProjectLogosQuery.ts";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { parseFolded, toggleFolded } from "../../sessions/ui/agentsStrip.ts";
 import { ProjectChecklist } from "../../sessions/ui/ProjectChecklist.tsx";
+import { LogoTile } from "../../sessions/ui/ProjectLogo.tsx";
 import { logoOf } from "../../sessions/ui/projectLogo.ts";
 import { hiddenProjectsOf, projectOrderOf, SESSIONS_SETTINGS_KEY } from "../../sessions/ui/projectOrder.ts";
 import {
@@ -30,10 +32,25 @@ import { ServerLogPanel } from "../ui/ServerLogPanel.tsx";
 import { ServerProject } from "../ui/ServerProject.tsx";
 import { Note } from "../ui/ServerRows.tsx";
 import { ServerSettingsPanel } from "../ui/ServerSettingsPanel.tsx";
-import { foreignOf, isForeign, openSessionOf, projectFilterOf, rowKey, summaryOf, summaryText, type ServerLike, type ServersProject } from "../ui/servers.ts";
+import {
+  foreignOf,
+  isActiveCheckout,
+  isForeign,
+  isNothingToRun,
+  openSessionOf,
+  parseOpenRows,
+  projectFilterOf,
+  rowKey,
+  summaryOf,
+  summaryText,
+  type ServerLike,
+  type ServersProject,
+} from "../ui/servers.ts";
 import styles from "./ServersPage.module.css";
 
 const SERVERS_FOLDED_KEY = "selo-ops/servers/folded";
+const SERVERS_IDLE_OPEN_KEY = "selo-ops/servers/idle-open";
+const SERVERS_ROWS_KEY = "selo-ops/servers/rows";
 
 type Target = { project: ServersProject; checkout: string | null; servers: ServerLike[] };
 type Confirm = Target & { kind: "stop" | "restart" | "take-over"; session: string };
@@ -53,6 +70,15 @@ export function ServersPage() {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const projects = query.data?.projects ?? [];
+  // `servers` FR-18, FR-19: a checkout seen active stays open and a worktree seen active stays among the active ones until the page reloads (no live jump).
+  const [seenActive, setSeenActive] = useState<ReadonlySet<string>>(new Set());
+  const activeRoots = projects.flatMap((p) => p.checkouts.filter(isActiveCheckout).map((c) => c.root));
+  if (activeRoots.some((r) => !seenActive.has(r))) setSeenActive(new Set([...seenActive, ...activeRoots]));
+  // `servers` FR-18: the projects whose idle checkouts are unfolded (folded by default); FR-19: each checkout's rows opened or folded.
+  const [idleOpen, setIdleOpen] = useState(() => parseFolded(readStored(SERVERS_IDLE_OPEN_KEY)));
+  // shortcut: the rows' choices are never pruned of removed worktrees, one small key each; prune them if it ever grows.
+  const [openRows, setOpenRows] = useState(() => parseOpenRows(readStored(SERVERS_ROWS_KEY)));
+  const [isRestOpen, setRestOpen] = useState(false);
   // `servers` FR-16: Sessions live's « Projets », the same value in this browser: its unchecked projects and its order.
   const [hidden, setHidden] = useState(() => hiddenProjectsOf(readStored(SESSIONS_SETTINGS_KEY)));
   const [projectOrder] = useState(() => projectOrderOf(readStored(SESSIONS_SETTINGS_KEY)));
@@ -129,6 +155,16 @@ export function ServersPage() {
       setRowErrors([key], null);
       saveServer.mutate({ projectId: project.id, checkout, name: server.name, ...change }, { onError: (e) => setRowErrors([key], e.message || t("servers.error.unknown")) });
     },
+    onIdleFold: () => {
+      const next = toggleFolded(idleOpen, project.id);
+      setIdleOpen(next);
+      writeStored(SERVERS_IDLE_OPEN_KEY, next);
+    },
+    onRows: (checkout: string, isOpen: boolean) => {
+      const next = { ...openRows, [checkout]: isOpen };
+      setOpenRows(next);
+      writeStored(SERVERS_ROWS_KEY, next);
+    },
     onProjectSettings: () => {
       saveSettings.reset();
       setPanel({ kind: "settings", projectId: project.id });
@@ -142,6 +178,23 @@ export function ServersPage() {
   // Until Sessions live's projects are read, no project's id there is known: nothing filtered, no « Projets ».
   const items = projectFilterOf(projects, sessionProjects ?? [], sessionProjects === undefined ? [] : hidden, projectOrder);
   const shown = items.filter((i) => i.isShown).map((i) => i.project);
+  // `servers` FR-13: the projects with nothing to run share one line at the bottom.
+  const runnable = items.filter((i) => i.isShown && !isNothingToRun(i.project));
+  const rest = items.filter((i) => i.isShown && isNothingToRun(i.project));
+  const projectBlock = ({ project: p, id }: (typeof items)[number]) => (
+    <ServerProject
+      key={p.id}
+      project={p}
+      logo={logoOf(p.name, logos?.[id])}
+      now={now}
+      busy={busy}
+      errors={errors}
+      isFolded={folded.includes(p.id)}
+      onFold={() => toggleFold(p.id)}
+      folds={{ isIdleOpen: idleOpen.includes(p.id), openRows, seenActive }}
+      handlers={projectHandlers(p)}
+    />
+  );
   // Sessions live's other settings kept: only the unchecked projects change.
   const writeHidden = (next: string[]) => {
     const current = readStored(SESSIONS_SETTINGS_KEY);
@@ -237,22 +290,31 @@ export function ServersPage() {
                 </div>
               )}
               {shown.length === 0 && <p className={styles.empty}>{t("servers.page.noProject")}</p>}
-              {items.flatMap(({ project: p, id, isShown }) =>
-                isShown
-                  ? [
-                      <ServerProject
-                        key={p.id}
-                        project={p}
-                        logo={logoOf(p.name, logos?.[id])}
-                        now={now}
-                        busy={busy}
-                        errors={errors}
-                        isFolded={folded.includes(p.id)}
-                        onFold={() => toggleFold(p.id)}
-                        handlers={projectHandlers(p)}
-                      />,
-                    ]
-                  : [],
+              {runnable.map(projectBlock)}
+              {rest.length > 0 && (
+                <>
+                  <div className={styles.rest}>
+                    <b>{t("servers.rest.title")}</b>
+                    {rest.map(({ project: p, id }) => (
+                      <span key={p.id} className={styles.restItem}>
+                        <LogoTile logo={logoOf(p.name, logos?.[id])} size="xs" />
+                        {p.manifest === "missing" ? (
+                          <>
+                            {t("servers.rest.noManifest", { project: p.name })} <span className={styles.mono}>/selo-flow:setup</span>
+                          </>
+                        ) : (
+                          tn("servers.rest.noComponent", p.checkouts.length, { project: p.name })
+                        )}
+                      </span>
+                    ))}
+                    <span className={`${styles.restToggle} ${isRestOpen ? styles.open : ""}`}>
+                      <IconButton label={t(isRestOpen ? "servers.rest.close" : "servers.rest.open")} aria-expanded={isRestOpen} onClick={() => setRestOpen((o) => !o)}>
+                        <ChevronRightIcon />
+                      </IconButton>
+                    </span>
+                  </div>
+                  {isRestOpen && rest.map(projectBlock)}
+                </>
               )}
             </>
           )}

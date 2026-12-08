@@ -105,6 +105,38 @@ export function launcherOf(s: ServerLike): Launcher | null {
 // `servers` FR-08: a « Garder lancé » given up.
 export const givenUpText = (g: NonNullable<ServerLike["givenUp"]>) => t("servers.givenUp.text", { failures: g.failures, duration: ageText(g.durationMs) });
 
+// `servers` FR-02: a project's table, one column per component of its checkouts, the base's order first.
+export const columnsOf = (p: ServersProject) => [...new Set(p.checkouts.flatMap((c) => c.servers.map((s) => s.name)))];
+
+// `servers` FR-02, FR-18: a checkout runs, starts or crashed.
+export const isActiveCheckout = (c: ServerCheckout) => c.servers.some((s) => isActive(s) || isCrashed(s));
+
+// `servers` FR-18: the base first, then the active worktrees (and those seen active since the page opened: back in the fold
+// only on reload), then the idle ones, each group in the API's order.
+export function checkoutGroupsOf(checkouts: ServerCheckout[], seenActive: ReadonlySet<string>) {
+  const worktrees = checkouts.filter((c) => !c.isBase);
+  const isUp = (c: ServerCheckout) => isActiveCheckout(c) || seenActive.has(c.root);
+  return { base: checkouts.find((c) => c.isBase), active: worktrees.filter(isUp), idle: worktrees.filter((c) => !isUp(c)) };
+}
+
+// `servers` FR-13: no selo.yaml, or no server, service nor reserved port in any checkout; an unreadable one keeps its block.
+export const isNothingToRun = (p: ServersProject) =>
+  p.manifest === "missing" ||
+  (p.manifest === "ok" && p.services.length + p.seenServices.length === 0 && p.checkouts.every((c) => c.servers.length === 0 && c.desktopPorts.length === 0 && c.error === null));
+
+// `servers` FR-02: what a compact row's cell reads after the port.
+export function cellText(s: ServerLike, now: number): string {
+  if (isForeign(s)) return t("servers.by.terminal");
+  if (isLocked(s)) return t("servers.by.demo");
+  if (s.state === "running") return s.startedAt === null ? "" : ageText(now - Date.parse(s.startedAt));
+  if (s.state === "starting") return t("servers.state.starting");
+  return isCrashed(s) ? t("servers.cell.crashed") : "";
+}
+
+// `servers` FR-19: each checkout's rows opened or folded by the person, by its folder.
+export const parseOpenRows = (value: unknown): Record<string, boolean> =>
+  typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).filter((e): e is [string, boolean] => typeof e[1] === "boolean")) : {};
+
 // `servers` FR-02: the checkout's name.
 export const checkoutKind = (c: ServerCheckout) => (c.isBase ? t("servers.checkout.base") : t("servers.checkout.worktree", { name: c.worktree ?? "" }));
 

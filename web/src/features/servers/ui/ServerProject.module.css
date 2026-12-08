@@ -18,9 +18,12 @@
   font-weight: 600;
 }
 
-/* `servers` FR-17: the fold's chevron points down while the project is unfolded. */
+/* `servers` FR-17 to FR-19: a fold's chevron points down while it is open. */
 .chevron {
   display: inline-flex;
+}
+
+.headChevron {
   margin-left: -6px;
 }
 
@@ -40,6 +43,138 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* `servers` FR-02: one row per checkout, one cell per component. */
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88em;
+}
+
+.tbl th {
+  padding: 4px 8px;
+  text-align: left;
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.tbl td {
+  padding: 3px 8px;
+  border-top: var(--border-width) solid color-mix(in srgb, var(--border) 70%, transparent);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.row:hover > td {
+  background: var(--item-bg);
+}
+
+.coCell {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coCell > * + * {
+  margin-left: 6px;
+}
+
+.c,
+.ra {
+  width: 1%;
+}
+
+.ra {
+  text-align: right;
+}
+
+.ra > * {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.absent {
+  color: var(--text-muted);
+}
+
+.cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+
+.on {
+  color: var(--accent);
+}
+
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dot.stop {
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+
+.dot.run {
+  background: var(--done);
+}
+
+.dot.start {
+  background: var(--working);
+}
+
+.dot.crash {
+  background: var(--danger);
+}
+
+.dot.else {
+  background: var(--done);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-muted) 40%, transparent);
+}
+
+.cname {
+  display: none;
+}
+
+.exp > td {
+  padding: 2px 6px 8px;
+  white-space: normal;
+  background: var(--item-bg);
+}
+
+.expHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 4px 4px 2px;
+}
+
+.foldRow > td {
+  padding: 4px 2px;
+  font-size: 0.95em;
+}
+
+.foldRow > td > * + * {
+  margin-left: 8px;
+}
+
+.foldRow b {
+  font-weight: 600;
+}
+
+.names {
+  font-size: 0.92em;
+  color: var(--text-muted);
+}
+
 .co {
   display: flex;
   flex-direction: column;
@@ -48,20 +183,13 @@
   border-top: var(--border-width) solid var(--border);
 }
 
-.coHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  padding: 2px 4px 6px;
-}
-
 .branch {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  vertical-align: middle;
   font-family: var(--font-mono);
-  font-size: 0.85em;
+  font-size: 0.95em;
   font-weight: 600;
 }
 
@@ -77,12 +205,17 @@
   gap: 5px;
   height: 20px;
   padding: 0 8px;
-  font-size: 0.76em;
+  vertical-align: middle;
+  font-size: 0.85em;
   font-weight: 600;
   white-space: nowrap;
   color: var(--text-muted);
   background: var(--surface-2);
   border-radius: var(--radius-pill);
+}
+
+.head .chip {
+  font-size: 0.76em;
 }
 
 .base {
@@ -101,15 +234,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 0.75em;
+  font-size: 0.85em;
   color: var(--text-muted);
-}
-
-.coActs {
-  margin-left: auto;
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px;
 }
 
 .svcHead {
@@ -149,13 +275,75 @@
   font-size: 0.92em;
 }
 
+/* `servers` FR-02: below 640 px, each checkout a compact line: its branch and actions, then its components' dots. */
 @media (max-width: 640px) {
   .project {
     padding: 10px;
   }
 
-  .coActs {
-    margin-left: 0;
+  .tbl,
+  .tbl tbody,
+  .exp,
+  .exp > td,
+  .foldRow,
+  .foldRow > td {
+    display: block;
+  }
+
+  .tbl thead {
+    display: none;
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 6px 2px 6px 6px;
+    border-top: var(--border-width) solid color-mix(in srgb, var(--border) 70%, transparent);
+  }
+
+  .row::after {
+    content: "";
+    order: 2;
     flex-basis: 100%;
+  }
+
+  .tbl .row > td {
+    padding: 0;
+    border: 0;
+  }
+
+  .tbl .coCell {
+    flex: 1 1 0;
+    max-width: none;
+    white-space: normal;
+  }
+
+  .ra {
+    order: 2;
+    width: auto;
+  }
+
+  .c {
+    order: 3;
+    width: auto;
+    font-size: 0.92em;
+  }
+
+  .absent {
+    display: none;
+  }
+
+  .cname {
+    display: inline;
+  }
+
+  .port {
+    display: none;
+  }
+
+  .cell {
+    font-family: inherit;
   }
 }

@@ -147,7 +147,12 @@ export function createServerService({
   portFreeWait?: { intervalMs: number; attempts: number };
 }) {
   const now = () => clock.now().getTime();
-  const checkoutsOf = (p: Project): CheckoutRef[] => [{ root: p.root, branch: p.branch, isBase: true }, ...p.worktrees.map((w) => ({ root: w.root, branch: w.branch, isBase: false }))];
+  // `server` BR-01: a worktree still listed whose checkout is gone from disk (no folder, or a leftover with no `.git`) is no checkout,
+  // unless a live run still holds it (a removal that failed while its server ran): that server stays stoppable.
+  const checkoutsOf = (p: Project): CheckoutRef[] => [
+    { root: p.root, branch: p.branch, isBase: true },
+    ...p.worktrees.filter((w) => existsSync(join(w.root, ".git")) || slots.runs(join(p.root, ".git")).some((r) => r.isLive && same(r.root, w.root))).map((w) => ({ root: w.root, branch: w.branch, isBase: false })),
+  ];
   const manifestOf = async (root: string): Promise<{ manifest: RunManifest | null; error: string | null }> => {
     try {
       return { manifest: await runner.manifest(root), error: null };

@@ -46,6 +46,12 @@ export async function seedDemoServers(root: string, now: number, appSettings: Ap
     [key(worktree(harbor, "driver-signature")), harborManifest],
     [key(worktree(harbor, "stop-notes")), harborManifest],
   ]);
+  // `server` BR-01: harbor-mobile's worktrees a checkout on disk, as seedDemo writes atelier-web's (landed-prs, a real one, kept).
+  for (const path of [worktree(seloOps, "landed-prs"), worktree(harbor, "driver-signature"), worktree(harbor, "stop-notes")]) {
+    if (existsSync(join(path, ".git"))) continue;
+    mkdirSync(path, { recursive: true });
+    writeFileSync(join(path, ".git"), "gitdir: demo\n");
+  }
   for (const [project, text] of [
     [atelier, "selo: 3.13.0\nname: atelier-web\n"],
     [harbor, "selo: 3.13.0\nname: harbor-mobile\nfixed_ports: true\n"],

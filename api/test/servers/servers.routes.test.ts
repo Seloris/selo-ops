@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -26,6 +26,24 @@ describe("servers routes", () => {
   });
 
   describe("GET /v1/servers", () => {
+    it("leaves out a worktree whose checkout is no longer on disk (no folder, or a leftover with no .git) unless a live run holds it", async () => {
+      // Arrange
+      const { root, worktrees } = seedProject(ctx, "atelier-web", { worktrees: ["kept", "ghost", "leftover", "held"] });
+      rmSync(worktrees[1] ?? "", { recursive: true, force: true });
+      // A removal that failed half-way leaves files but no `.git`.
+      rmSync(join(worktrees[2] ?? "", ".git"));
+      // One whose server still runs stays, so that it can be stopped.
+      rmSync(join(worktrees[3] ?? "", ".git"));
+      writeRecord(root, "slots", "1", liveSlot(worktrees[3] ?? "", 1, [entry("api", 3010)]));
+
+      // Act
+      const res = await request(ctx.app).get("/v1/servers");
+
+      // Assert
+      const body = serversResponseSchema.parse(res.body);
+      expect(body.projects[0]?.checkouts.map((c) => c.worktree)).toEqual([null, "held", "kept"]);
+    });
+
     it("reads each component's state and launcher from the run records, its url on the checkout's slot", async () => {
       // Arrange
       const { root, worktrees } = seedProject(ctx, "atelier-web", { worktrees: ["export-pdf"] });
