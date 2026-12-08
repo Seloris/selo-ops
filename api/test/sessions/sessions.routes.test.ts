@@ -332,6 +332,22 @@ describe("sessions routes", () => {
       ]);
     });
 
+    // Ticket #227: a subagent that runs a selo skill gets the skill's request as its run's request.
+    it("gives a subagent its type from the export's agent type, its request read only when an older export has none and no skill overwrote it", async () => {
+      // Arrange
+      const main = buildRun({ since: "2026-01-01T10:00:00.000Z" });
+      const implementer = buildRun({ agentId: "a-1", agentType: "general-purpose", request: "Stockpile (tools/stockpile), ticket: rescan", since: "2026-01-01T10:05:00.000Z" });
+      const older = buildRun({ agentId: "a-2", request: "selo-flow:runner", since: "2026-01-01T10:06:00.000Z" });
+      const olderSkill = buildRun({ agentId: "a-3", skill: "fastlane", request: "Stockpile (tools/stockpile), ticket: rescan", since: "2026-01-01T10:07:00.000Z" });
+      ctx.seed.session(buildSessionFile({ current: main, runs: [olderSkill, older, implementer, main] }));
+
+      // Act
+      const session = await whole();
+
+      // Assert
+      expect(session.subagents.map((a) => a.type)).toEqual(["", "selo-flow:runner", "general-purpose"]);
+    });
+
     it.each(["turn-ended", "job-done"] as const)("shows a session as working while a subagent of its current run works after %s", async (phase) => {
       // Arrange
       const main = buildRun({ since: "2026-01-01T10:00:00.000Z", phase });

@@ -188,7 +188,8 @@ const isEventsRun = (r: ExportRun) => {
 };
 
 const toSubagent = (r: ExportRun) => ({
-  type: r.request ?? "",
+  // An older export without `agentType`: a request a selo skill overwrote is no type.
+  type: r.agentType ?? (r.skill ? "" : r.request) ?? "",
   task: r.task ?? null,
   state: r.phase,
   since: r.since,

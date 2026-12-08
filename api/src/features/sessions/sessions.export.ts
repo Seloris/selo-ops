@@ -55,6 +55,9 @@ const nextStepSchema = z.object({ text: z.string(), prompt: z.string() });
 const runSchema = z.object({
   id: z.string(),
   agentId: z.string().nullish(),
+  // A subagent's type (`general-purpose`, `selo-flow:runner`); its `request` turns into a selo skill's request once it runs
+  // one. Absent from older exports, which held the type in `request` alone.
+  agentType: z.string().nullish(),
   flow: z.string().nullish(),
   skill: z.string().nullish(),
   // `session` BR-22: the prompt's option, `iterate` (a fastlane's iterate mode) or `autonomous` (a pilot's), else null.

@@ -48,9 +48,34 @@ describe("exchangeOf", () => {
   });
 });
 
+// `session` BR-37, BR-39, ticket #227: each child launched with a short name of its own, the title still its work.
+describe("orchestratorInstructionsOf", () => {
+  const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api" };
+
+  it("names each child in the launch body: short, French, ticket first, no preamble, distinct from its siblings", () => {
+    // Act
+    const text = orchestratorInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain('"title":"{work}","name":"{session name}"');
+    expect(text).toContain("{session name}: a short French name of the subject, 80 characters at most");
+    expect(text).toContain("without the technical preamble");
+    expect(text).toContain("its ticket number first when it has one (« #227 Nom des sessions enfants »)");
+    expect(text).toContain("distinct from the names of your other children");
+  });
+});
+
 // `dev-agent` BR-03, BR-04: the orchestrator instructions, then the dev agent's rules, restated in its events prompts.
 describe("devAgentInstructionsOf", () => {
   const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api" };
+
+  it("names each child it launches as step 1 says (`dev-agent` BR-03, ticket #227)", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("its launch named as step 1 says");
+  });
 
   it("starts with the orchestrator instructions, its rules after them", () => {
     // Act
