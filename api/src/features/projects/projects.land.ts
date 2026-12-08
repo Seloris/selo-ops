@@ -47,7 +47,7 @@ export function createLandService({
   // `project` BR-17: the one rule, for the entries served and the launches, which ask git again (`isLaunch`).
   const stallOf = async (projectId: string, e: ReadEntry, rows: { worktreePath: string }[], isLaunch = false): Promise<LandingEntry["stall"]> => {
     const isHeld = rows.some((l) => l.worktreePath === e.path) || isLandingStarting(projectId, e.worktree);
-    if (e.isOrphan || !isLandingStalled(e, isHeld, clock.now().getTime())) return null;
+    if (e.isOrphan || !isLandingStalled(e, isHeld)) return null;
     const { root, baseBranch } = projects.baseOf(projectId);
     const base = baseBranch ?? e.baseBranch;
     const key = `${root} ${base} ${e.sha}`;
@@ -90,7 +90,6 @@ export function createLandService({
           entries.map(async (e) => {
             const stall = await stallOf(projectId, e, running);
             // `session` BR-49: the landing launched for an interrupted entry's commit ended before landing it.
-            // Parsed, so that `writtenAt` is not served.
             return landingEntrySchema.parse({ ...e, stall, isLaunched: stall === null && launched.has(`${e.path}@${e.sha}`) });
           }),
         ),

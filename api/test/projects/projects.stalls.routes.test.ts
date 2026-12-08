@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,12 +38,10 @@ describe("stalled landing entries", () => {
   };
   const pathOf = (worktree: string) => `${root}/.claude/worktrees/${worktree}`;
   const fileOf = (worktree: string) => join(root, ".git", "selo", "landings", `${worktree}.json`);
-  // The entry's file, written `minutes` before the clock's now.
-  const entry = (worktree: string, minutes: number, rec: Record<string, unknown> = {}) => {
+  // The entry's file, written now: its time no longer matters (#228).
+  const entry = (worktree: string, rec: Record<string, unknown> = {}) => {
     const e = { worktree, path: pathOf(worktree), branch: worktree, baseBranch: "main", sha: "a1b2c3d", subject: "feat(home): tags", body: "", files: [], changelog: null, blueprint: null, readyAt: "2026-11-20T10:00:00.000Z", status: "landing", reason: null, ...rec };
     write(fileOf(worktree), JSON.stringify(e));
-    const at = new Date(ctx.clock.now().getTime() - minutes * 60_000);
-    utimesSync(fileOf(worktree), at, at);
   };
   const gitRecord = (worktree: string) => write(join(root, ".git", "worktrees", worktree, "gitdir"), `${pathOf(worktree)}/.git\n`);
   const landings = async () => landingsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/landings`).expect(200)).body).entries;
@@ -52,10 +50,10 @@ describe("stalled landing entries", () => {
   const answer = (sessionId: string) => ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: `bg-${sessionId.slice(0, 4)}`, sessionId }));
   const landingSession = (phase: "working" | "job-done") => ctx.seed.session(buildSessionFile({ sessionId: LANDING_ID, root, writtenAt: "2026-11-23T10:00:00.000Z", current: buildRun({ phase }) }));
 
-  it("reads an entry whose file is older than 10 minutes with no landing session as interrupted, and launches it as a « Prêt » one, its file left as it is", async () => {
+  it("reads an entry « landing » with no landing session as interrupted, and launches it as a « Prêt » one, its file left as it is", async () => {
     // Arrange
     gitRecord("tags");
-    entry("tags", 11);
+    entry("tags");
     answer(LANDING_ID);
     const before = readFileSync(fileOf("tags"), "utf8");
 
@@ -70,27 +68,30 @@ describe("stalled landing entries", () => {
     expect(readFileSync(fileOf("tags"), "utf8")).toBe(before);
   });
 
-  it("reads an entry whose file is fresh as under way, its launch refused with 409 landing_not_ready", async () => {
+  // #228: tools-factory's resizable-window, set « landing » by its own worktree session 23 s after its registration, no
+  // landing session ever started: « Merging… » on the board, out of « File de merge ».
+  it("reads an entry « landing » just written with no landing session as interrupted, its file time ignored, and launches it", async () => {
     // Arrange
-    gitRecord("tags");
-    entry("tags", 9);
+    gitRecord("resizable-window");
+    entry("resizable-window", { readyAt: new Date(ctx.clock.now().getTime() - 6 * 60_000 - 23_000).toISOString() });
+    answer(LANDING_ID);
 
     // Act
     const stall = await stalls();
-    const res = await launch("tags");
+    const res = await launch("resizable-window");
 
     // Assert
-    expect(stall).toEqual({ tags: null });
-    expect([res.status, res.body.code]).toEqual([409, "landing_not_ready"]);
+    expect(stall).toEqual({ "resizable-window": "interrupted" });
+    expect(res.status).toBe(201);
   });
 
   it("reads « Prêt », « Échec » and orphan entries as never stalled", async () => {
     // Arrange
     for (const name of ["ready", "failed"]) {
       gitRecord(name);
-      entry(name, 60, { status: name });
+      entry(name, { status: name });
     }
-    entry("gone", 60);
+    entry("gone");
 
     // Act, Assert
     expect(await stalls()).toEqual({ ready: null, failed: null, gone: null });
@@ -99,11 +100,11 @@ describe("stalled landing entries", () => {
   it("is under way while the landing session holding its worktree runs, and launched again once that one ended, whatever its commit", async () => {
     // Arrange
     gitRecord("tags");
-    entry("tags", 0, { status: "ready" });
+    entry("tags", { status: "ready" });
     answer(LANDING_ID);
     await launch("tags").expect(201);
     landingSession("working");
-    entry("tags", 60);
+    entry("tags");
 
     // Act
     const running = await stalls();
@@ -123,12 +124,12 @@ describe("stalled landing entries", () => {
   it("is interrupted, and launched again, once the process of its landing session died without its end hook (session BR-23)", async () => {
     // Arrange
     gitRecord("tags");
-    entry("tags", 0, { status: "ready" });
+    entry("tags", { status: "ready" });
     answer(LANDING_ID);
     await launch("tags").expect(201);
     const at = "2026-11-23T09:45:00.000Z";
     ctx.seed.session(buildSessionFile({ sessionId: LANDING_ID, root, status: "live", writtenAt: at, current: buildRun({ phase: "working", updatedAt: at }) }));
-    entry("tags", 15);
+    entry("tags");
 
     // Act
     const stall = await stalls();
@@ -143,8 +144,8 @@ describe("stalled landing entries", () => {
   it("is under way while its landing session starts, another worktree's entry interrupted meanwhile, its launch refused with 409 landing_running", async () => {
     // Arrange
     for (const name of ["tags", "sizes"]) gitRecord(name);
-    entry("tags", 11);
-    entry("sizes", 11, { sha: "e5f6a7b" });
+    entry("tags");
+    entry("sizes", { sha: "e5f6a7b" });
     let started: ((job: BackgroundJob) => void) | null = null;
     ctx.answerLaunch(() => new Promise<BackgroundJob>((resolve) => (started = resolve)));
     const starting = launch("tags").then((res) => res.status);
@@ -164,8 +165,8 @@ describe("stalled landing entries", () => {
   it("lands with a release train", async () => {
     // Arrange
     for (const name of ["tags", "sizes"]) gitRecord(name);
-    entry("tags", 11);
-    entry("sizes", 0, { sha: "e5f6a7b", status: "ready" });
+    entry("tags");
+    entry("sizes", { sha: "e5f6a7b", status: "ready" });
     answer(LANDING_ID);
 
     // Act
@@ -190,7 +191,7 @@ describe("stalled landing entries", () => {
     add(pathOf("tags"), "b.txt", "tags\n");
     add(pathOf("tags"), ".planning/changelog.d/tags.md", "- Ajouté — Filtre par tag.\n");
     git(pathOf("tags"), "commit", "-q", "-m", "feat(home): tags");
-    entry("tags", 11, { sha: git(pathOf("tags"), "rev-parse", "--short", "HEAD") });
+    entry("tags", { sha: git(pathOf("tags"), "rev-parse", "--short", "HEAD") });
     const before = await stalls();
     // The landing's squash: the same file, the fragment folded into the changelog.
     add(root, "b.txt", "tags\n");

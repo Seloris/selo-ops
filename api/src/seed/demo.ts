@@ -670,13 +670,11 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     sha: "a81d3f4", subject: "feat(dark-mode): dark theme", readyAt: at(2400), status: "ready", body: "", files: ["web/src/app/theme.css"],
     changelog: "- Ajouté — Le site suit le thème sombre de l’appareil.",
   });
-  // `project` BR-17: a landing interrupted an hour ago, « Merge interrompu ».
+  // `project` BR-17: a landing no landing session holds, « Merge interrompu ».
   landing("stock-alerts", {
     sha: "c93f0a7", subject: "feat(stock-alerts): alert when a product is back", readyAt: at(7200), status: "landing", body: "", files: ["web/src/features/catalog/ui/StockAlert.tsx"],
     changelog: "- Ajouté — Une alerte prévient du retour d’un produit en stock.",
   });
-  const interruptedAt = new Date(at(3600));
-  utimesSync(join(landingsDir, "stock-alerts.json"), interruptedAt, interruptedAt);
   mkdirSync(landingsDir, { recursive: true });
   writeFileSync(join(landingsDir, "broken.json"), "{ \"worktree\": ");
   // git records the worktrees still there; wishlist-v1's is gone, so its entry reads « Orphelin ».

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { SessionFile } from "../sessions/sessions.export.js";
@@ -44,17 +44,12 @@ export interface LandingEntryFile {
   readyAt: string;
   status: "ready" | "landing" | "failed";
   reason: string | null;
-  // `project` BR-17: when its file was written, in ms (its `readyAt` stays its registration's).
-  writtenAt: number;
 }
 
-// `project` BR-17: how long a « landing » entry counts as under way with no landing session of Selo Ops, from its file's
-// last write: a landing started outside Selo Ops is not seen otherwise.
-export const LANDING_FRESH_MS = 10 * 60_000;
 // `project` BR-17: whether a « landing » entry's landing is no longer at work; `isHeld`: a landing session of Selo Ops
-// holding its worktree runs or starts.
-export const isLandingStalled = (entry: Pick<LandingEntryFile, "status" | "writtenAt">, isHeld: boolean, now: number): boolean =>
-  entry.status === "landing" && !isHeld && now - entry.writtenAt >= LANDING_FRESH_MS;
+// holding its worktree runs or starts. No grace from the file's write: an entry set « landing » outside a landing (#228)
+// would read « Merging… » with nothing at work.
+export const isLandingStalled = (entry: Pick<LandingEntryFile, "status">, isHeld: boolean): boolean => entry.status === "landing" && !isHeld;
 
 export interface LandingReader {
   // The entries of a repository, from its git common dir, and the files that could not be read; never written.
@@ -96,7 +91,7 @@ export function createLandingReader(): LandingReader {
         try {
           const file = join(dirOf(gitDir), f);
           const e = entryFileSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-          entries.push({ ...e, body: e.body ?? "", files: e.files ?? [], changelog: e.changelog ?? fragmentOf(e.path, e.worktree), blueprint: e.blueprint ?? null, reason: e.reason ?? null, writtenAt: statSync(file).mtimeMs });
+          entries.push({ ...e, body: e.body ?? "", files: e.files ?? [], changelog: e.changelog ?? fragmentOf(e.path, e.worktree), blueprint: e.blueprint ?? null, reason: e.reason ?? null });
         } catch {
           skippedFiles.push(f);
         }

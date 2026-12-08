@@ -137,8 +137,8 @@ function slotsOf({ base, worktrees }: Checkouts, slots: SlotReader): ProjectSlot
 }
 
 // An entry as the projects read it; the land service adds whether its landing was launched (`session` BR-49) and whether it
-// stalled (`project` BR-17, from its file's `writtenAt`, not served).
-export type ReadEntry = Omit<LandingEntry, "isLaunched" | "stall"> & { writtenAt: number };
+// stalled (`project` BR-17).
+export type ReadEntry = Omit<LandingEntry, "isLaunched" | "stall">;
 export interface ReadLandings {
   entries: ReadEntry[];
   skippedFiles: string[];

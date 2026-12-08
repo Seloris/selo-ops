@@ -114,7 +114,8 @@ export function createLaunchService({
     const landed = (input.landing === undefined ? [] : typeof input.landing === "string" ? [input.landing] : input.landing).map((w) => projects.landingEntry(projectId, w));
     // `session` BR-49: one landing session per worktree and commit, whoever asks.
     // shortcut: one that ended before landing keeps its commit refused until a re-squash (a train's aside, BR-56), and one
-    // launched with no session id known is not recorded, so not refused; upgrade if seen.
+    // launched with no session id known is not recorded, so not refused, and its entry reads interrupted while it lands
+    // (`project` BR-17); upgrade if seen.
     const launched = landed.length === 0 ? [] : await launchedLandings();
     // An entry « landing » gets here only once interrupted (the land service's check, `project` BR-17): its landing ended.
     const taken = landed.find((e) => e.status !== "landing" && launched.some((l) => l.worktreePath === e.path && l.sha === e.sha));

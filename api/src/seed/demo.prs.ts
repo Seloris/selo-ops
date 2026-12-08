@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 // `workbench` FR-26 to FR-28: selo-ops' demo repository, once its changelog is committed, gets landed PRs past one page of
@@ -95,7 +95,6 @@ export function seedLandedWorktrees(root: string, interruptedAt: Date): void {
     const entry = join(root, ".git", "selo", "landings", "landed-fix.json");
     mkdirSync(dirname(entry), { recursive: true });
     writeFileSync(entry, JSON.stringify({ worktree: "landed-fix", path: landed, branch: "claude/landed-fix", baseBranch: "main", sha: git(landed, "rev-parse", "--short", "HEAD"), subject: "fix(demo): landed fix", files: ["landed.txt"], readyAt: interruptedAt.toISOString(), status: "landing" }, null, 2));
-    utimesSync(entry, interruptedAt, interruptedAt);
   } catch {
     // Without git « Nettoyer » finds none.
   }

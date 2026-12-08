@@ -1010,7 +1010,7 @@ describe("dev agent", () => {
         });
 
         it.each([
-          ["an entry not « Prêt »", "landing_not_ready", WORKTREE, (e: typeof entry) => e({ status: "landing" })],
+          ["an entry not « Prêt »", "landing_not_ready", WORKTREE, (e: typeof entry) => e({ status: "failed" })],
           ["an orphan entry", "landing_orphan", "gone", (e: typeof entry) => e({ worktree: "gone", path: `${root}/.claude/worktrees/gone` })],
         ])("answers 409 for %s, starting nothing", async (_label, code, name, given) => {
           // Arrange
@@ -1058,7 +1058,7 @@ describe("dev agent", () => {
         it("stops nothing when the landing is refused", async () => {
           // Arrange
           seedWorktree();
-          entry({ status: "landing" });
+          entry({ status: "failed" });
           ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-9b3e", sessionId: FREE_ID }));
           await request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "/selo-flow:pilot Ajoute un tag --worktree", title: "Ajoute un tag", isAutoMode: true }).expect(201);
           file(FREE_ID, "job-done", { root: worktree() });

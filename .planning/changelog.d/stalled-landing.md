@@ -1,0 +1,1 @@
+- Corrigé — Une PR marquée « Merging… » alors qu'aucun merge ne tourne affiche aussitôt « Merge interrompu » et revient dans « File de merge », où « Lancer le merge » la relance, au lieu de rester bloquée dix minutes hors de la file.
