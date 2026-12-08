@@ -2,6 +2,14 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.129 — 2026-12-08
+
+- Ajouté — Les worktrees mergés sont nettoyés automatiquement toutes les 10 minutes et quelques secondes après chaque merge ; le Dashboard Projet affiche discrètement combien ont été supprimés et la place libérée, et un réglage permet de couper ce nettoyage.
+- Corrigé — Sessions live : replier la ligne « Recherche » ou « Recette » d’un projet cache désormais toutes ses sessions, épinglées comprises ; son compte et ses badges restent affichés.
+- Ajouté — Une recette terminée propose « Générer les tickets » : chaque contrôle KO ou bloqué devient un bug (ou un dev) à cocher, renommer puis créer d'un coup dans « À trier », sans doublon avec les tickets déjà créés.
+- Modifié — La page « Serveurs » se lit d'un coup d'œil : une ligne compacte par checkout avec l'état et le port de chaque composant, le checkout principal et ceux qui tournent en tête, les checkouts au repos repliés et les projets sans rien à lancer regroupés sur une ligne en bas.
+- Ajouté — Un ticket peut porter une échéance, posée dans « Nouveau ticket » ou dans son détail : sa carte l’affiche (« aujourd’hui », « demain », « 12 déc. »), « En retard » en rouge une fois passée, et le filtre « En retard » du tableau montre d’un coup les tickets en retard.
+
 ## 0.128 — 2026-12-07
 
 - Modifié — Dans Sessions live, le « + » d'un bloc projet ouvre la fenêtre « Nouveau ticket » de ce projet, comme dans son Dashboard Projet ; son lien « Session libre… » ouvre « Nouvelle session » avec le texte déjà tapé.

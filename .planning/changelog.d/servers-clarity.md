@@ -1,1 +1,0 @@
-- Modifié — La page « Serveurs » se lit d'un coup d'œil : une ligne compacte par checkout avec l'état et le port de chaque composant, le checkout principal et ceux qui tournent en tête, les checkouts au repos repliés et les projets sans rien à lancer regroupés sur une ligne en bas.

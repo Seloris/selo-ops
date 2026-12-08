@@ -1,1 +1,0 @@
-- Ajouté — Une recette terminée propose « Générer les tickets » : chaque contrôle KO ou bloqué devient un bug (ou un dev) à cocher, renommer puis créer d'un coup dans « À trier », sans doublon avec les tickets déjà créés.
