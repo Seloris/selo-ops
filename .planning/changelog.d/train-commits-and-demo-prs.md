@@ -1,1 +1,0 @@
-- Corrigé — Une session de merge, un train surtout, affiche chacun des commits qu'elle a mergés et son commit de version, chaque worktree avec son commit ; la démo lit les PR validées de chaque projet au lieu d'un message d'erreur.

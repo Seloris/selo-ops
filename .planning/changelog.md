@@ -2,6 +2,15 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.130 — 2026-12-08
+
+- Corrigé — Les questions posées en parallèle par une session forment une seule série d'onglets, envoyée d'un coup, et une question dont le délai de Selo Ops est passé reste lisible au lieu d'un bloc vide.
+- Ajouté — La cloche du header règle directement « Ne pas déranger » et le volume des sons, enregistrés aussitôt ; une petite lune sur la cloche signale que les sons sont coupés.
+- Modifié — L’agent dev lance une revue, une analyse ou une question sans pilot ni fastlane forcé (une recherche part dans « Recherches »), attend la fin d’un travail ouvert qui touche la même fiche de spec ou la même version de plugin avant d’en lancer un autre, et ne reçoit plus que ses règles essentielles à chaque événement ; un merge passe par le merge de selo, la nouvelle version suivant dans un commit à part, et la commande de « Nouvelle session » écrit ses options sous la forme --option.
+- Modifié — Dans la fiche de questions, chaque point porte la marque de son type (décision en indigo avec une balance, question en cyan avec un point d’interrogation), et le point en cours se détache en carte relevée de sa couleur, titre en gras.
+- Modifié — En mode téléphone, une question ou une permission attend désormais votre réponse dans Selo Ops jusqu'à près de 24 h au lieu de 9 min 30 avant de revenir à Claude Code (avec selo-feed 3.8 ou plus récent).
+- Corrigé — Une session de merge, un train surtout, affiche chacun des commits qu'elle a mergés et son commit de version, chaque worktree avec son commit ; la démo lit les PR validées de chaque projet au lieu d'un message d'erreur.
+
 ## 0.129 — 2026-12-08
 
 - Ajouté — Les worktrees mergés sont nettoyés automatiquement toutes les 10 minutes et quelques secondes après chaque merge ; le Dashboard Projet affiche discrètement combien ont été supprimés et la place libérée, et un réglage permet de couper ce nettoyage.

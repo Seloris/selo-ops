@@ -1,1 +1,0 @@
-- Modifié — En mode téléphone, une question ou une permission attend désormais votre réponse dans Selo Ops jusqu'à près de 24 h au lieu de 9 min 30 avant de revenir à Claude Code (avec selo-feed 3.8 ou plus récent).

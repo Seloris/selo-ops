@@ -1,1 +1,0 @@
-- Corrigé — Les questions posées en parallèle par une session forment une seule série d'onglets, envoyée d'un coup, et une question dont le délai de Selo Ops est passé reste lisible au lieu d'un bloc vide.
