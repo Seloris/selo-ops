@@ -420,6 +420,7 @@ export function createTicketService({
           // BR-20: the recette's check of « Créer un bug ».
           ...(input.source === undefined ? {} : { source: input.source }),
           ...(input.reportedSessionId === undefined ? {} : { reportedSessionId: input.reportedSessionId }),
+          ...(input.dueDate === undefined ? {} : { dueDate: input.dueDate }),
           history: [event("created", null, status)],
         });
         return { ...doc, next: doc.next + 1, entries: [...doc.entries, ticket] };
@@ -472,7 +473,9 @@ export function createTicketService({
         if (isAccepted) history.push(event("type", t.type, "dev", "accepted"));
         else if (patch.type !== undefined && patch.type !== t.type) history.push(event("type", t.type, patch.type));
         if (patch.status !== undefined && patch.status !== t.status) history.push(event("status", t.status, patch.status));
-        if (patch.title !== undefined || patch.fields !== undefined || isFilesChanged) history.push(researchSessionId === undefined ? event("edited") : event("edited", "research", researchSessionId));
+        // BR-21: a due date changed is an edit.
+        const isDueChanged = patch.dueDate !== undefined && patch.dueDate !== (t.dueDate ?? null);
+        if (patch.title !== undefined || patch.fields !== undefined || isFilesChanged || isDueChanged) history.push(researchSessionId === undefined ? event("edited") : event("edited", "research", researchSessionId));
         const edited: StoredTicket = {
           ...t,
           ...(patch.title === undefined ? {} : { title: patch.title }),
@@ -480,6 +483,7 @@ export function createTicketService({
           ...(patch.fields === undefined ? {} : { fields: cleaned({ ...t.fields, ...patch.fields }) }),
           ...(patch.status === undefined ? {} : { status: patch.status, isStatusManual: true }),
           ...(files === undefined ? {} : { attachments: files }),
+          ...(patch.dueDate === undefined ? {} : { dueDate: patch.dueDate }),
           ...(patch.size === undefined ? {} : { estimate: { size: patch.size, weeklyPercent: t.estimate?.weeklyPercent ?? null, fiveHourPercent: t.estimate?.fiveHourPercent ?? null, duration: t.estimate?.duration ?? null, isSizeChosen: true } }),
           history,
         };

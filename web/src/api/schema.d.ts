@@ -8436,6 +8436,8 @@ export interface components {
             reportedSessionId?: string | null;
             reportedProject?: string | null;
             attachments?: components["schemas"]["AttachedFile"][];
+            /** Format: date */
+            dueDate?: string | null;
             history: components["schemas"]["TicketEvent"][];
             isEstimating: boolean;
             /** @enum {string|null} */
@@ -8508,6 +8510,8 @@ export interface components {
                 key: string;
             };
             reportedSessionId?: string;
+            /** Format: date */
+            dueDate?: string;
         };
         TicketBatch: {
             tickets: components["schemas"]["Ticket"][];
@@ -8534,6 +8538,8 @@ export interface components {
             /** @enum {string} */
             size?: "S" | "M" | "L" | "XL";
             attachments?: string[];
+            /** Format: date */
+            dueDate?: string | null;
         };
         TicketSuggestion: {
             type: components["schemas"]["TicketType"];

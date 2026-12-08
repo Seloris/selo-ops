@@ -6,7 +6,7 @@ import { BugIcon, BulbIcon, CodeIcon } from "../../../shared/ui/icons.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { StateLabel } from "../../sessions/ui/SessionBits.tsx";
 import { titleText } from "../../sessions/ui/sessionText.ts";
-import type { Ticket, TicketType } from "./board.ts";
+import type { Due, Ticket, TicketType } from "./board.ts";
 import type { TicketSessionLink } from "./ticketSessions.ts";
 import { sizeParts, type EffortTint } from "./todoView.ts";
 import styles from "./Tickets.module.css";
@@ -32,6 +32,22 @@ export function EffortPill({ tint, isStrong = false, children }: { tint: EffortT
   return (
     <span className={styles.effort} data-tint={tint} data-strong={isStrong || undefined}>
       {children}
+    </span>
+  );
+}
+
+// FR-62, `ticket` BR-21: a due date short (« 12 déc. »), a day with no time read as written.
+export const dueDateText = (date: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+const DUE_COLOR: Partial<Record<Due["kind"], string>> = { overdue: "var(--danger)", today: "var(--warn)" };
+
+// FR-62: « En retard » in rose, today's in amber, any other day neutral; the date always on hover.
+export function DueTag({ due }: { due: Due }) {
+  const date = dueDateText(due.date);
+  const label = due.kind === "date" ? date : t(`workbench.ticket.due.${due.kind}`);
+  const color = DUE_COLOR[due.kind];
+  return (
+    <span className={color === undefined ? undefined : styles.tag} style={color === undefined ? undefined : ({ "--c": color } as CSSProperties)} title={t("workbench.ticket.due.title", { date })}>
+      {label}
     </span>
   );
 }

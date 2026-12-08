@@ -14,7 +14,7 @@ import type { TicketFields, TicketTokens, TicketType } from "./board.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { columnLabel } from "./TicketBoard.tsx";
-import { fieldsOf, isDraftValid, proposedKeys, TicketForm, type TicketDraft } from "./TicketForm.tsx";
+import { dueDateOf, fieldsOf, isDraftValid, proposedKeys, TicketForm, type TicketDraft } from "./TicketForm.tsx";
 import { MULTI_MAX } from "./multiAction.ts";
 import { AttachButton, AttachmentDrop } from "../../sessions/ui/Attachments.tsx";
 import { useAttachments, type UploadAttachment } from "../../sessions/ui/useAttachments.ts";
@@ -55,6 +55,8 @@ export interface NewTicket {
   // `ticket` BR-20: « Créer un bug » of a recette's check.
   source?: TicketInput["source"];
   reportedSessionId?: TicketInput["reportedSessionId"];
+  // `ticket` BR-21: its due date.
+  dueDate?: string;
 }
 type TicketInput = components["schemas"]["TicketInput"];
 
@@ -134,7 +136,7 @@ export function NewTicketDialog({
       (s) => {
         if (run.current !== id) return;
         setSuggestion(s);
-        setDraft({ type: s.type, title: s.title, fields: s.fields });
+        setDraft({ type: s.type, title: s.title, fields: s.fields, dueDate: draft.dueDate });
         setPhase("proposed");
       },
       (reason: unknown) => {
@@ -151,6 +153,7 @@ export function NewTicketDialog({
         type: draft.type,
         title: draft.title.trim(),
         fields: fieldsOf(draft),
+        ...dueDateOf(draft),
         status,
         intake: isAuto ? "auto" : "manual",
         ...(text.trim() === "" ? {} : { rawText: text.trim() }),

@@ -13,6 +13,8 @@ export const ticketTypeSchema = z.enum(TICKET_TYPES).meta({ id: "TicketType" });
 export const ticketStatusSchema = z.enum(TICKET_STATUSES).meta({ id: "TicketStatus" });
 
 const text = (max: number) => z.string().trim().max(max);
+// `ticket` BR-21: a due date, a day with no time (YYYY-MM-DD, a real calendar day).
+const dueDateSchema = z.iso.date();
 // The fiche of each type (`ticket` BR-02); a field of another type is kept, so that a type switched back finds it.
 export const ticketFieldsSchema = z
   .strictObject({
@@ -91,6 +93,8 @@ export const ticketSchema = z
     reportedProject: z.string().nullable().optional(),
     // `ticket` BR-14: its attached files; optional so that tickets stored before it still parse.
     attachments: z.array(attachedFileSchema).optional(),
+    // `ticket` BR-21: its due date, null once cleared; optional so that tickets stored before it still parse.
+    dueDate: dueDateSchema.nullable().optional(),
     history: z.array(ticketEventSchema),
   })
   .meta({ id: "StoredTicket" });
@@ -131,6 +135,8 @@ export const ticketInputSchema = z
     // `ticket` BR-20: the recette's check of « Créer un bug » (`workbench` FR-32) and the recette's session.
     source: recetteSourceSchema.optional(),
     reportedSessionId: reportedSessionSchema.optional(),
+    // `ticket` BR-21: its due date.
+    dueDate: dueDateSchema.optional(),
   })
   .meta({ id: "TicketInput" });
 export type TicketInput = z.infer<typeof ticketInputSchema>;
@@ -159,6 +165,8 @@ export const ticketPatchSchema = z
     size: z.enum(SIZES).optional(),
     // `ticket` BR-14: the whole list of its files, one added or removed.
     attachments: attachmentIdsSchema.optional(),
+    // `ticket` BR-21: a due date set or changed, null clearing it.
+    dueDate: dueDateSchema.nullable().optional(),
   })
   .meta({ id: "TicketPatch" });
 export type TicketPatch = z.infer<typeof ticketPatchSchema>;

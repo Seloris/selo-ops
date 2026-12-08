@@ -7854,6 +7854,13 @@
               "$ref": "#/components/schemas/AttachedFile"
             }
           },
+          "dueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
           "history": {
             "type": "array",
             "items": {
@@ -8207,6 +8214,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
           }
         },
         "required": [
@@ -8330,6 +8341,13 @@
               "format": "uuid"
             },
             "maxItems": 5
+          },
+          "dueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
           }
         },
         "additionalProperties": false

@@ -6,7 +6,7 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
 import { ArchiveIcon, CheckIcon, CloseIcon, PlayIcon, RenameIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
-import { actionsOf, isStalled, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
+import { actionsOf, dueOf, isStalled, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { columnLabel } from "./TicketBoard.tsx";
@@ -14,7 +14,8 @@ import { editedFieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./Ti
 import type { UploadAttachment } from "../../sessions/ui/useAttachments.ts";
 import { TicketFiles } from "./TicketFiles.tsx";
 import { intakeTokensText } from "./ticketTokens.ts";
-import { EffortPill, SizeBadge, TicketSessions, TypeChip, typeLabel } from "./TicketParts.tsx";
+import { DueTag, dueDateText, EffortPill, SizeBadge, TicketSessions, TypeChip, typeLabel } from "./TicketParts.tsx";
+import { localDay } from "../../projects/ui/changelog.ts";
 import { linksOf } from "./ticketSessions.ts";
 import { SIZES, sizeTint, type TodoSize } from "./todoView.ts";
 import styles from "./Tickets.module.css";
@@ -85,6 +86,7 @@ export function TicketDetail({
   const age = (iso: string) => formatAge(now - new Date(iso).getTime(), AGE_UNITS);
   const isLaunch = (a: TicketAction) => a === "launchDev" || a === "launchFix";
   const intakeTokens = intakeTokensText(ticket?.intakeTokens);
+  const due = dueOf(card, localDay(now));
 
   return (
     <article className={styles.detail}>
@@ -95,7 +97,7 @@ export function TicketDetail({
         </Button>
         {ticket !== null && draft === null && (
           <span className={styles.detailTools}>
-            <Button size="sm" variant="quiet" onClick={() => setDraft({ type: ticket.type, title: ticket.title, fields: ticket.fields })}>
+            <Button size="sm" variant="quiet" onClick={() => setDraft({ type: ticket.type, title: ticket.title, fields: ticket.fields, dueDate: ticket.dueDate ?? "" })}>
               <RenameIcon />
               {t("workbench.ticket.edit")}
             </Button>
@@ -217,6 +219,17 @@ export function TicketDetail({
               )}
             </div>
           ))}
+          {/* FR-62: the due date, « En retard » or today's beside it. */}
+          <div className={styles.fact}>
+            <span className={styles.label}>{t("workbench.ticket.field.dueDate")}</span>
+            {due === null ? (
+              <p className={styles.muted}>{t("workbench.ticket.none")}</p>
+            ) : (
+              <p className={styles.factValue}>
+                {dueDateText(due.date)} {(due.kind === "overdue" || due.kind === "today") && <DueTag due={due} />}
+              </p>
+            )}
+          </div>
           {ticket.type === "dev" && (
             <div className={styles.fact}>
               <span className={styles.label}>{t("workbench.ticket.size")}</span>

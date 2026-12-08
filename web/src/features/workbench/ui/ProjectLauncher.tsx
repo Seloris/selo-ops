@@ -19,7 +19,7 @@ import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { ticketOfText, type TicketChoice } from "./launcher.ts";
 import { MULTI_MAX } from "./multiAction.ts";
 import { launchSummaryOf, type CreateThen, type NewTicket, type Suggestion } from "./NewTicketDialog.tsx";
-import { fieldsOf, isDraftValid, proposedKeys, TicketForm, type TicketDraft } from "./TicketForm.tsx";
+import { dueDateOf, fieldsOf, isDraftValid, proposedKeys, TicketForm, type TicketDraft } from "./TicketForm.tsx";
 import { intakeTokensText } from "./ticketTokens.ts";
 import { TYPE_COLOR, TYPE_ICON, typeLabel } from "./TicketParts.tsx";
 import styles from "./ProjectLauncher.module.css";
@@ -156,7 +156,7 @@ export function ProjectLauncher({
       (s) => {
         if (run.current !== id) return;
         setSuggestion(s);
-        setDraft({ type: s.type, title: s.title, fields: s.fields });
+        setDraft({ type: s.type, title: s.title, fields: s.fields, dueDate: draft.dueDate });
         setPhase("proposed");
       },
       (reason: unknown) => {
@@ -185,6 +185,7 @@ export function ProjectLauncher({
           type: draft.type,
           title: draft.title.trim(),
           fields: fieldsOf(draft),
+          ...dueDateOf(draft),
           status: "new",
           intake: "auto",
           rawText: trimmed,

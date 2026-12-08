@@ -142,6 +142,29 @@ describe("tickets", () => {
         ["status", "new", "accepted"],
       ]);
     });
+
+    it("keeps a due date set at creation, changes and clears it as an edit, and refuses a day that does not exist (BR-21)", async () => {
+      // Arrange
+      const created = await create({ type: "bug", title: "Kookiez", dueDate: "2026-11-24" });
+      const patch = (body: object) => request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send(body);
+
+      // Act
+      const changed = await patch({ dueDate: "2026-12-01" });
+      const unchanged = await patch({ dueDate: "2026-12-01" });
+      const cleared = await patch({ dueDate: null });
+      const invalid = await Promise.all([create({ type: "dev", title: "X", dueDate: "2026-02-30" }), patch({ dueDate: "demain" }), create({ type: "dev", title: "X", dueDate: null })]);
+
+      // Assert
+      expect(created.status).toBe(201);
+      expect(ticketViewSchema.parse(created.body).dueDate).toBe("2026-11-24");
+      expect(ticketViewSchema.parse(changed.body).dueDate).toBe("2026-12-01");
+      expect(ticketViewSchema.parse(cleared.body).dueDate).toBeNull();
+      expect(stored().tickets[0]).toMatchObject({ id: 1, dueDate: null });
+      expect(historyOf(cleared.body).map(([kind]) => kind)).toEqual(["created", "edited", "edited"]);
+      expect(historyOf(unchanged.body)).toHaveLength(2);
+      expect(invalid.map((r) => r.status)).toEqual([400, 400, 400]);
+      expect((await create({ type: "idea", title: "Sans date" })).body).not.toHaveProperty("dueDate");
+    });
   });
 
   describe("an idea accepted (BR-17)", () => {

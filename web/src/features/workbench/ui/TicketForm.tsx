@@ -11,6 +11,8 @@ export interface TicketDraft {
   type: TicketType | null;
   title: string;
   fields: TicketFields;
+  // `ticket` BR-21: « Échéance », `YYYY-MM-DD`, empty or absent for none.
+  dueDate?: string;
 }
 export const TITLE_MAX = 200;
 const MAX: Record<keyof TicketFields, number> = { description: 4000, text: 4000, scope: 100, steps: 4000, expected: 2000, observed: 2000, where: 200, evidence: 8000 };
@@ -22,6 +24,8 @@ export const fieldsOf = (d: TicketDraft): TicketFields =>
 // FR-47: the title and fields still as Claude proposed them, marked « proposé ».
 export const proposedKeys = (s: { title: string; fields: TicketFields }, d: TicketDraft): ReadonlySet<string> =>
   new Set(["title", ...Object.keys(s.fields)].filter((k) => (k === "title" ? d.title === s.title : d.fields[k as keyof TicketFields] === s.fields[k as keyof TicketFields])));
+// BR-21: a due date sent on create only when set.
+export const dueDateOf = (d: TicketDraft): { dueDate?: string } => (d.dueDate ? { dueDate: d.dueDate } : {});
 // An edit sends every field of its type, an emptied one as "" so that the API clears it (it merges the others).
 export const editedFieldsOf = (d: TicketDraft): TicketFields => Object.fromEntries((d.type === null ? [] : FIELDS_OF[d.type]).map((k) => [k, d.fields[k]?.trim() ?? ""]));
 
@@ -108,6 +112,13 @@ export function TicketForm({
             />
           </label>
           {FIELDS_OF[draft.type].map(field)}
+          <label className={styles.formField}>
+            <span className={styles.label}>
+              {t("workbench.ticket.field.dueDate")}
+              <span className={styles.optional}>{t("workbench.ticket.optional")}</span>
+            </span>
+            <TextInput type="date" aria-label={t("workbench.ticket.field.dueDate")} value={draft.dueDate ?? ""} disabled={disabled} onChange={(event) => onChange({ ...draft, dueDate: event.target.value })} />
+          </label>
         </>
       )}
     </div>

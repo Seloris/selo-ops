@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, boardTemplate, cardsOf, columnOf, filterCards, parseFoldedColumns, selectedKeyOf, toggleColumn, typeCounts, type Ticket } from "./board.ts";
+import { actionsOf, boardTemplate, cardsOf, columnOf, dueOf, filterCards, parseFoldedColumns, selectedKeyOf, toggleColumn, typeCounts, type Ticket } from "./board.ts";
 import type { LandingEntry } from "./workbenchView.ts";
 import type { components } from "../../../api/schema.d.ts";
 
@@ -67,15 +67,58 @@ describe("cardsOf (workbench FR-42, `ticket` BR-07, BR-08)", () => {
 describe("filters and counts (workbench FR-43)", () => {
   const cards = cardsOf([ticket({ id: 58, title: "Export" }), ticket({ id: 2, type: "bug", title: "Crash" }), ticket({ id: 3, type: "idea", status: "archived", title: "Thème" })], [], []);
 
+  const today = "2026-12-07";
+
   it("filters by type and by title or number", () => {
-    expect(filterCards(cards, "bug", "").map((c) => c.number)).toEqual([2]);
-    expect(filterCards(cards, "all", "#58").map((c) => c.number)).toEqual([58]);
-    expect(filterCards(cards, "all", "crash").map((c) => c.number)).toEqual([2]);
+    expect(filterCards(cards, "bug", "", today).map((c) => c.number)).toEqual([2]);
+    expect(filterCards(cards, "all", "#58", today).map((c) => c.number)).toEqual([58]);
+    expect(filterCards(cards, "all", "crash", today).map((c) => c.number)).toEqual([2]);
   });
 
   it("counts the open cards only", () => {
-    expect(typeCounts(cards)).toEqual({ all: 2, dev: 1, idea: 0, bug: 1 });
+    expect(typeCounts(cards, today)).toEqual({ all: 2, dev: 1, idea: 0, bug: 1, overdue: 0 });
     expect(columnOf(cards, "archived")).toHaveLength(1);
+  });
+
+  it("keeps the overdue tickets of every column under « En retard », with their count, never a delivered or archived one (`ticket` BR-21)", () => {
+    const dated = cardsOf(
+      [
+        ticket({ id: 1, dueDate: "2026-12-06" }),
+        ticket({ id: 2, status: "in_progress", dueDate: "2026-11-30" }),
+        ticket({ id: 3, dueDate: "2026-12-07" }),
+        ticket({ id: 4, status: "archived", dueDate: "2026-12-01" }),
+        ticket({ id: 5, landed: { sha: "abc", at: null }, dueDate: "2026-12-01" }),
+        ticket({ id: 6 }),
+      ],
+      [],
+      [],
+    );
+
+    expect(filterCards(dated, "overdue", "", today).map((c) => c.number).sort()).toEqual([1, 2]);
+    expect(typeCounts(dated, today).overdue).toBe(2);
+  });
+});
+
+describe("dueOf (workbench FR-62, `ticket` BR-21)", () => {
+  const today = "2026-12-07";
+  const card = (dueDate: string | null | undefined, status: Ticket["status"] = "accepted") => cardsOf([ticket({ status, isStatusManual: true, dueDate })], [], [])[0]!;
+
+  it("reads a past day as overdue, today and tomorrow by name, a later day as its date, none without one", () => {
+    expect(dueOf(card("2026-12-06"), today)).toEqual({ kind: "overdue", date: "2026-12-06" });
+    expect(dueOf(card("2026-12-07"), today)).toEqual({ kind: "today", date: "2026-12-07" });
+    expect(dueOf(card("2026-12-08"), today)).toEqual({ kind: "tomorrow", date: "2026-12-08" });
+    expect(dueOf(card("2026-12-12"), today)).toEqual({ kind: "date", date: "2026-12-12" });
+    expect(dueOf(card(null), today)).toBeNull();
+    expect(dueOf(card(undefined), today)).toBeNull();
+  });
+
+  it("gives a delivered or archived ticket its plain date, never late nor today", () => {
+    expect(dueOf(card("2026-12-01", "done"), today)?.kind).toBe("date");
+    expect(dueOf(card("2026-12-07", "archived"), today)?.kind).toBe("date");
+  });
+
+  it("finds tomorrow across a month's end and a year's", () => {
+    expect(dueOf(card("2027-01-01"), "2026-12-31")?.kind).toBe("tomorrow");
   });
 });
 

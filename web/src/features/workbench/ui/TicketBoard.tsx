@@ -11,20 +11,22 @@ import {
   COLUMNS,
   DONE_SHOWN,
   DRAG_COLUMNS,
+  dueOf,
   FOLDED_COLUMNS_KEY,
   isStalled,
   parseFoldedColumns,
   TICKET_TYPES,
   toggleColumn,
   typeCounts,
+  type BoardFilter,
   type Card,
   type TicketStatus,
-  type TicketType,
 } from "./board.ts";
+import { localDay } from "../../projects/ui/changelog.ts";
 import { statusColor, statusLabel, statusOf } from "./workbenchView.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
-import { SizeBadge, TypeChip, TYPE_COLOR, TYPE_ICON } from "./TicketParts.tsx";
+import { DueTag, SizeBadge, TypeChip, TYPE_COLOR, TYPE_ICON } from "./TicketParts.tsx";
 import styles from "./Tickets.module.css";
 
 const AGE_UNITS = { s: "s", min: "min", h: "h", d: "j" };
@@ -59,8 +61,8 @@ export function TicketBoard({
   // All the cards (for the counts), and those the filter and search keep.
   cards: readonly Card[];
   shown: readonly Card[];
-  filter: TicketType | "all";
-  onFilter(filter: TicketType | "all"): void;
+  filter: BoardFilter;
+  onFilter(filter: BoardFilter): void;
   search: string;
   onSearch(search: string): void;
   selected: string | null;
@@ -96,7 +98,8 @@ export function TicketBoard({
   const [isDoneOpen, setDoneOpen] = useState(false);
   const [phoneColumn, setPhoneColumn] = useState<TicketStatus>("new");
   const [dragOver, setDragOver] = useState<TicketStatus | null>(null);
-  const counts = typeCounts(cards);
+  const today = localDay(now);
+  const counts = typeCounts(cards, today);
 
   const drop = (status: TicketStatus) => (event: DragEvent) => {
     event.preventDefault();
@@ -122,6 +125,7 @@ export function TicketBoard({
     const isDraggable = c.ticket !== null && DRAG_COLUMNS.has(c.status);
     const entryStatus = c.entry === null ? null : statusOf(c.entry);
     const isCardStalled = isStalled(c);
+    const due = dueOf(c, today);
     const launch = isCardStalled || (c.ticket !== null && c.ticket.handedAt === null && c.status === "accepted" && c.type !== "idea");
     return (
       <div key={c.key} className={styles.cardBox}>
@@ -168,6 +172,7 @@ export function TicketBoard({
                 {c.landed.date !== null && <span>{formatAge(now - new Date(c.landed.date).getTime(), AGE_UNITS)}</span>}
               </>
             )}
+            {due !== null && <DueTag due={due} />}
             {c.type === "dev" && c.ticket?.estimate && c.status !== "done" && c.status !== "ready" && <SizeBadge {...c.ticket.estimate} isEstimating={c.ticket.isEstimating} />}
             {c.ticket?.fields.scope !== undefined && <span>{c.ticket.fields.scope}</span>}
             {c.ticket?.fields.where !== undefined && <span>{c.ticket.fields.where}</span>}
@@ -280,6 +285,11 @@ export function TicketBoard({
               <span className={styles.count}>{counts[type]}</span>
             </button>
           ))}
+          {/* FR-62: the overdue tickets of every column, beside the types. */}
+          <button type="button" className={styles.filter} style={{ "--t": "var(--danger)" } as CSSProperties} aria-pressed={filter === "overdue"} onClick={() => onFilter("overdue")}>
+            {t("workbench.ticket.filter.overdue")}
+            <span className={styles.count}>{counts.overdue}</span>
+          </button>
         </div>
         <label className={styles.search}>
           <SearchIcon />

@@ -1,0 +1,1 @@
+- Ajouté — Un ticket peut porter une échéance, posée dans « Nouveau ticket » ou dans son détail : sa carte l’affiche (« aujourd’hui », « demain », « 12 déc. »), « En retard » en rouge une fois passée, et le filtre « En retard » du tableau montre d’un coup les tickets en retard.

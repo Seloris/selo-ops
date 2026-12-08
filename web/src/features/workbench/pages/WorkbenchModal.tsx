@@ -71,7 +71,7 @@ import { QaTicketsDialog } from "../ui/QaTicketsDialog.tsx";
 import { explorerDiff, explorerSummary } from "../ui/prFiles.ts";
 import { RecapCard } from "../ui/RecapCard.tsx";
 import { factsOfWork, recapCardOf, workOfSession, type RecapFacts, type Work } from "../ui/recapCard.ts";
-import { cardsOf, filterCards, selectedKeyOf, type Card, type TicketAction, type TicketStatus, type TicketType } from "../ui/board.ts";
+import { cardsOf, filterCards, selectedKeyOf, type BoardFilter, type Card, type TicketAction, type TicketStatus } from "../ui/board.ts";
 import { NewTicketDialog, type CreateThen, type NewTicket } from "../ui/NewTicketDialog.tsx";
 import { TicketBoard } from "../ui/TicketBoard.tsx";
 import { TicketDetail } from "../ui/TicketDetail.tsx";
@@ -155,7 +155,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // FR-46: « Nouveau ticket », in the column it was opened from, the launcher's text or a check's fiche in it.
   // `extra`: what « Créer un bug » records of its check (`ticket` BR-20).
   const [newTicket, setNewTicket] = useState<{ status: "new" | "accepted"; text: string; draft: TicketDraft | null; onCreated?: () => void; extra?: Pick<NewTicket, "source" | "reportedSessionId"> } | null>(null);
-  const [filter, setFilter] = useState<TicketType | "all">("all");
+  const [filter, setFilter] = useState<BoardFilter>("all");
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
   const shownQuestions = useShownProjectQuestions(launching !== null);
@@ -170,7 +170,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const landed = useLandedPrsQuery(projectId, tab === "board", undefined);
   const landedPrs = landed.data?.pages.flatMap((page) => page.prs) ?? [];
   const cards = cardsOf(tickets.data?.tickets ?? [], entries, landedPrs);
-  const shownCards = filterCards(cards, filter, search);
+  const shownCards = filterCards(cards, filter, search, localDay(now));
   const selectedKey = tab === "board" ? selectedKeyOf({ ticket: params.get("ticket"), entry: params.get("entry"), pr: params.get("pr") }, cards) : null;
   // FR-27: a landed PR opened from the journal shows whether or not its row is loaded.
   const selectedCard: Card | null =
@@ -547,7 +547,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         onClose={back}
         onAction={(action, choices) => act(card, action, choices)}
         onStatus={(status) => moveTo(card, status)}
-        onSave={(draft, onDone) => card.ticket !== null && draft.type !== null && patchTicket(card.ticket.id, { title: draft.title.trim(), type: draft.type, fields: draft.fields }, onDone)}
+        onSave={(draft, onDone) => card.ticket !== null && draft.type !== null && patchTicket(card.ticket.id, { title: draft.title.trim(), type: draft.type, fields: draft.fields, dueDate: draft.dueDate || null }, onDone)}
         onSize={(size) => card.ticket !== null && patchTicket(card.ticket.id, { size })}
         onDelete={() => askDelete(card)}
         onUpload={uploadTicketFile}

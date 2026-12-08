@@ -1,4 +1,5 @@
 import type { components } from "../../../api/schema.d.ts";
+import { localDay } from "../../projects/ui/changelog.ts";
 import type { LandingEntry } from "./workbenchView.ts";
 
 // `workbench` FR-42 to FR-45, `ticket` BR-07, BR-08: the board's cards, from the tickets, the landing entries and the
@@ -83,16 +84,45 @@ export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEnt
   return cards.sort((a, b) => b.at.localeCompare(a.at));
 }
 
-// FR-43: a type filter and a search on the title or the number (« 58 », « #58 »).
-export function filterCards(cards: readonly Card[], type: TicketType | "all", search: string): Card[] {
+// `ticket` BR-21: days as a due date is written, `YYYY-MM-DD`, in the person's local time.
+const nextDay = (day: string): string => {
+  const [y, m, d] = day.split("-").map(Number);
+  return localDay(new Date(y ?? 0, (m ?? 1) - 1, (d ?? 1) + 1).getTime());
+};
+
+// FR-62, `ticket` BR-21: a card's due date, overdue or today only while neither « Livré » nor « Archivé ».
+export interface Due {
+  kind: "overdue" | "today" | "tomorrow" | "date";
+  date: string;
+}
+export function dueOf(card: Pick<Card, "status" | "ticket">, today: string): Due | null {
+  const date = card.ticket?.dueDate;
+  if (date == null) return null;
+  const isOpen = card.status !== "done" && card.status !== "archived";
+  if (isOpen && date < today) return { kind: "overdue", date };
+  if (isOpen && date === today) return { kind: "today", date };
+  return { kind: date === nextDay(today) ? "tomorrow" : "date", date };
+}
+const isOverdue = (card: Card, today: string) => dueOf(card, today)?.kind === "overdue";
+
+// FR-43: a type filter, or « En retard » (FR-62), and a search on the title or the number (« 58 », « #58 »).
+export type BoardFilter = TicketType | "all" | "overdue";
+export function filterCards(cards: readonly Card[], filter: BoardFilter, search: string, today: string): Card[] {
   const q = search.trim().toLowerCase().replace(/^#/, "");
-  return cards.filter((c) => (type === "all" || c.type === type) && (q === "" || c.title.toLowerCase().includes(q) || String(c.number ?? "") === q));
+  const isKept = (c: Card) => (filter === "all" ? true : filter === "overdue" ? isOverdue(c, today) : c.type === filter);
+  return cards.filter((c) => isKept(c) && (q === "" || c.title.toLowerCase().includes(q) || String(c.number ?? "") === q));
 }
 
-// FR-43: the counts of the filters, the cards still to do (neither « Livré » nor « Archivé »).
-export function typeCounts(cards: readonly Card[]): Record<TicketType | "all", number> {
+// FR-43: the counts of the filters, the cards still to do (neither « Livré » nor « Archivé »); FR-62: the overdue ones.
+export function typeCounts(cards: readonly Card[], today: string): Record<BoardFilter, number> {
   const open = cards.filter((c) => c.status !== "done" && c.status !== "archived");
-  return { all: open.length, dev: open.filter((c) => c.type === "dev").length, idea: open.filter((c) => c.type === "idea").length, bug: open.filter((c) => c.type === "bug").length };
+  return {
+    all: open.length,
+    dev: open.filter((c) => c.type === "dev").length,
+    idea: open.filter((c) => c.type === "idea").length,
+    bug: open.filter((c) => c.type === "bug").length,
+    overdue: open.filter((c) => isOverdue(c, today)).length,
+  };
 }
 
 export const columnOf = (cards: readonly Card[], status: TicketStatus) => cards.filter((c) => c.status === status);
