@@ -52,7 +52,9 @@ export function WaitAnswerForm({
   const [message, setMessage] = useState("");
   const [pressed, setPressed] = useState<string | null>(null);
   // The slide shown when there are several questions, and the questions whose « Autre réponse » is unfolded.
-  const [slide, setSlide] = useState(0);
+  const [chosenSlide, setSlide] = useState(0);
+  // A set of questions shrinks when its first wait goes before the next (FR-75): the slide stays on one of its questions.
+  const slide = Math.min(chosenSlide, Math.max(0, (wait.questions ?? []).length - 1));
   const [opened, setOpened] = useState<readonly string[]>([]);
   // What takes the focus once mounted: the new slide after a pick moved on, or the text field just unfolded.
   const focusNext = useRef<string | null>(null);

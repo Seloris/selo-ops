@@ -1,5 +1,6 @@
 import { t } from "../../../shared/lib/i18n/index.ts";
 import type { SessionWait } from "../data/sessionView.ts";
+import type { WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
 
 type Question = NonNullable<SessionWait["questions"]>[number];
 
@@ -13,6 +14,34 @@ export function isOpenWait(wait: SessionWait, now: number): boolean {
 export function readOnlyReason(wait: SessionWait, now: number): string | null {
   if (isOpenWait(wait, now)) return null;
   return wait.waitUntil === null ? t("sessions.wait.phoneOff") : t("sessions.wait.deadline");
+}
+
+// sessions-live FR-75: the waits as the detail shows them, oldest first: the question waits « en attente » of one asker
+// (the main run, or one subagent) form one group, placed at the first one, their questions in order; any other is its own.
+export function waitGroupsOf(waits: readonly SessionWait[], now: number): SessionWait[][] {
+  const groups: SessionWait[][] = [];
+  const open = new Map<string, SessionWait[]>();
+  for (const wait of waits) {
+    const key = wait.agentId ?? "";
+    const group = wait.kind === "question" && isOpenWait(wait, now) ? open.get(key) : undefined;
+    if (group) group.push(wait);
+    else {
+      groups.push([wait]);
+      if (wait.kind === "question" && isOpenWait(wait, now)) open.set(key, groups[groups.length - 1]!);
+    }
+  }
+  return groups;
+}
+
+// One wait holding a group's questions, the first wait's then the next's: the form answers the group as one set.
+// shortcut: two waits asking the same question text share one answer, the form keying by text; upgrade if that happens.
+export const mergedWaitOf = (group: readonly SessionWait[]): SessionWait =>
+  group.length === 1 ? group[0]! : { ...group[0]!, questions: group.flatMap((w) => w.questions ?? []) };
+
+// Each wait of a group takes the answers to its own questions, to its own answer file; a release goes to each.
+export function answersByWaitOf(group: readonly SessionWait[], body: WaitAnswerBody): { stamp: string; body: WaitAnswerBody }[] {
+  if (!("answers" in body)) return group.map((w) => ({ stamp: w.stamp, body }));
+  return group.map((w) => ({ stamp: w.stamp, body: { answers: Object.fromEntries((w.questions ?? []).filter((q) => q.question in body.answers).map((q) => [q.question, body.answers[q.question]!])) } }));
 }
 
 // Each question's options picked and its text typed, by its text.

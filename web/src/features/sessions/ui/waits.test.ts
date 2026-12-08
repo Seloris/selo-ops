@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionWait } from "../data/sessionView.ts";
-import { answersOf, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, isOpenWait, isResolvedCode, permissionAnswerOf, readOnlyReason, sentOutcomeOf, type AnswerDraft } from "./waits.ts";
+import { answersByWaitOf, answersOf, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, isOpenWait, isResolvedCode, mergedWaitOf, permissionAnswerOf, readOnlyReason, sentOutcomeOf, waitGroupsOf, type AnswerDraft } from "./waits.ts";
 
 const NOW = Date.parse("2026-11-16T10:00:00.000Z");
 
@@ -37,10 +37,10 @@ describe("waits (sessions-live FR-74, FR-75)", () => {
       expect(isOpenWait(buildWait(), NOW)).toBe(true);
     });
 
-    it("turns read-only once the hook stopped holding it, with « Délai dépassé »", () => {
+    it("turns read-only once the hook stopped holding it, with « Le délai de Selo Ops est passé »", () => {
       const wait = buildWait({ waitUntil: "2026-11-16T10:00:00.000Z" });
       expect(isOpenWait(wait, NOW)).toBe(false);
-      expect(readOnlyReason(wait, NOW)).toBe("Délai dépassé : réponds dans Claude Code");
+      expect(readOnlyReason(wait, NOW)).toBe("Le délai de Selo Ops est passé : réponds dans Claude Code");
     });
 
     it("says the phone mode was off when the hook did not wait", () => {
@@ -100,6 +100,39 @@ describe("waits (sessions-live FR-74, FR-75)", () => {
       expect(isResolvedCode("wait_resolved")).toBe(true);
       expect(isResolvedCode("validation_failed")).toBe(false);
       expect(isResolvedCode(null)).toBe(false);
+    });
+  });
+
+  // Ticket #225: two AskUserQuestion calls of one message, pending at the same time.
+  describe("one set of questions (sessions-live FR-75)", () => {
+    const first = buildWait({ stamp: "a", at: "2026-11-16T09:55:00.000Z", questions: [question()] });
+    const second = buildWait({ stamp: "b", at: "2026-11-16T09:55:01.000Z", questions: [sizes] });
+    const allow = buildWait({ stamp: "p", kind: "permission", questions: null, toolName: "Bash" });
+
+    it("puts the open question waits of one asker in one group, in order; a permission stays its own", () => {
+      expect(waitGroupsOf([first, allow, second], NOW).map((g) => g.map((w) => w.stamp))).toEqual([["a", "b"], ["p"]]);
+    });
+
+    it("keeps apart a read-only wait and a subagent's", () => {
+      const late = buildWait({ stamp: "r", waitUntil: "2026-11-16T09:59:00.000Z" });
+      const agent = buildWait({ stamp: "s", agentId: "agent-1" });
+      expect(waitGroupsOf([first, late, agent, second], NOW).map((g) => g.map((w) => w.stamp))).toEqual([["a", "b"], ["r"], ["s"]]);
+    });
+
+    it("merges a group's questions, the first wait's then the next's", () => {
+      expect(mergedWaitOf([first, second]).questions?.map((q) => q.question)).toEqual(["Which colour?", "Which sizes?"]);
+      expect(mergedWaitOf([first])).toBe(first);
+    });
+
+    it("gives each wait the answers to its own questions, or the release", () => {
+      expect(answersByWaitOf([first, second], { answers: { "Which colour?": "Red", "Which sizes?": ["S"] } })).toEqual([
+        { stamp: "a", body: { answers: { "Which colour?": "Red" } } },
+        { stamp: "b", body: { answers: { "Which sizes?": ["S"] } } },
+      ]);
+      expect(answersByWaitOf([first, second], { release: true })).toEqual([
+        { stamp: "a", body: { release: true } },
+        { stamp: "b", body: { release: true } },
+      ]);
     });
   });
 

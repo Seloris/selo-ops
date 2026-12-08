@@ -768,25 +768,27 @@ export function SessionsLivePage() {
             : errorText(failure)
           : null,
       outcomeOf: (stamp) => waitOutcomes.get(stamp) ?? null,
-      onSend: (stamp: string, body: WaitAnswerBody) => {
-        const settle = (outcome: WaitOutcome) => setWaitOutcomes((outcomes) => new Map(outcomes).set(stamp, outcome));
-        answerWait.mutate(
-          { id: s.id, stamp, body },
-          {
-            onSuccess: () => {
-              const outcome = sentOutcomeOf(body);
-              settle(outcome);
-              showToast(
-                outcome === "released"
-                  ? { title: t("sessions.toast.released"), hint: t("sessions.toast.releasedHint") }
-                  : { title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") },
-              );
-            },
-            onError: (error) => {
-              if (error instanceof ActionFailure && isResolvedCode(error.code)) settle("resolved");
-            },
-          },
-        );
+      // A set of questions (FR-75) sends each wait its answers in turn: one answer at a time, the toast once all went.
+      onSend: (sends: readonly { stamp: string; body: WaitAnswerBody }[]) => {
+        const settle = (stamp: string, outcome: WaitOutcome) => setWaitOutcomes((outcomes) => new Map(outcomes).set(stamp, outcome));
+        void (async () => {
+          for (const { stamp, body } of sends) {
+            try {
+              await answerWait.mutateAsync({ id: s.id, stamp, body });
+            } catch (error) {
+              if (error instanceof ActionFailure && isResolvedCode(error.code)) settle(stamp, "resolved");
+              return;
+            }
+            settle(stamp, sentOutcomeOf(body));
+          }
+          const first = sends[0];
+          if (first === undefined) return;
+          showToast(
+            sentOutcomeOf(first.body) === "released"
+              ? { title: t("sessions.toast.released"), hint: t("sessions.toast.releasedHint") }
+              : { title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") },
+          );
+        })();
       },
       // sessions-live FR-153: « J'ai lu » on what the session asks, a failure shown as a toast.
       isReadingAttention: readAttention.isPending && readAttention.variables.id === s.id,

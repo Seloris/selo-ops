@@ -50,6 +50,8 @@ function createOpsDir() {
     project: (file: ProjectFileInput) => write("projects", `${rootKeyOf(file.root)}.json`, JSON.stringify(file)),
     // `session` BR-30: a wait the selo-feed hook writes; BR-32: the phone mode Selo Ops writes, here as raw text.
     pending: (file: PendingFile) => write("pending", `${file.stamp}.json`, JSON.stringify(file)),
+    // The hook's own removal of its wait: answered, released or past its deadline.
+    unpending: (stamp: string) => rmSync(join(dir, "pending", `${stamp}.json`), { force: true }),
     remote: (content: string) => write(".", "remote.json", content),
     answer: (stamp: string, content: string) => write("answers", `${stamp}.json`, content),
     raw: (sub: "sessions" | "projects" | "pending", name: string, content: string) => write(sub, name, content),

@@ -4,7 +4,7 @@ import type { SessionWait } from "../data/sessionView.ts";
 import type { WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
 import { WaitAnswerForm } from "./WaitAnswerForm.tsx";
 import { WaitView } from "./WaitView.tsx";
-import { isOpenWait, type WaitOutcome } from "./waits.ts";
+import { answersByWaitOf, isOpenWait, mergedWaitOf, waitGroupsOf, type WaitOutcome } from "./waits.ts";
 import styles from "./WaitList.module.css";
 
 // sessions-live FR-75: the answers of the page, one at a time; what became of each wait answered here, by its stamp.
@@ -13,7 +13,8 @@ export interface WaitAnswers {
   isBusy: boolean;
   errorOf: (stamp: string) => string | null;
   outcomeOf: (stamp: string) => WaitOutcome | null;
-  onSend: (stamp: string, body: WaitAnswerBody) => void;
+  // Sent in order, each to its own wait, stopping at the first failure.
+  onSend: (sends: readonly { stamp: string; body: WaitAnswerBody }[]) => void;
   // sessions-live FR-153: « J'ai lu » on what the session asks, shown once by the detail (AttentionRead).
   isReadingAttention: boolean;
   onReadAttention: () => void;
@@ -21,19 +22,27 @@ export interface WaitAnswers {
 
 const OUTCOME_TEXT = { sent: "sessions.wait.sent", released: "sessions.wait.released", resolved: "sessions.wait.resolved" } as const;
 
-// sessions-live FR-73 to FR-75: the session's waits in the detail, oldest first; one « en attente » takes its answer,
-// « Réponse envoyée », « Relâchée » or « Déjà résolue » in place of its controls once it is sent, released or refused,
-// until it goes. Alone, its parts share the dock's height and the dock's band names a permission's tool (FR-19); `end`: what
-// scrolls with its options on a phone.
+// sessions-live FR-73 to FR-75: the session's waits in the detail, oldest first, the question waits « en attente » of one
+// asker as one set (waitGroupsOf); one « en attente » takes its answer, « Réponse envoyée », « Relâchée » or « Déjà
+// résolue » in place of its controls once every wait of its set is sent, released or refused, until it goes. Alone, its
+// parts share the dock's height and the dock's band names a permission's tool (FR-19); `end`: what scrolls with its
+// options on a phone.
 export function WaitList({ waits, now, answers, isPhone, end }: { waits: readonly SessionWait[]; now: number; answers: WaitAnswers; isPhone: boolean; end?: ReactNode }) {
-  const isAlone = waits.length === 1;
+  const groups = waitGroupsOf(waits, now);
+  const isAlone = groups.length === 1;
   return (
     <div className={styles.list}>
-      {waits.map((wait) => {
-        const outcome = answers.outcomeOf(wait.stamp);
+      {groups.map((group) => {
+        const wait = mergedWaitOf(group);
+        const outcomes = group.map((w) => answers.outcomeOf(w.stamp));
+        const outcome = outcomes.includes(null) ? null : (outcomes.find((o) => o === "resolved") ?? outcomes[0] ?? null);
+        // A set partly sent sends only the waits still without an answer.
+        const unsent = group.filter((_, i) => outcomes[i] === null);
         const isOpen = isOpenWait(wait, now);
+        // An open set keeps its key, and so its answers, while its first wait goes before the next (sent, or past its deadline).
+        const key = isOpen && wait.kind === "question" ? `questions:${wait.agentId ?? ""}` : wait.stamp;
         return (
-          <div key={wait.stamp} className={styles.item}>
+          <div key={key} className={styles.item}>
             {isOpen && outcome === null ? (
               <WaitAnswerForm
                 wait={wait}
@@ -41,10 +50,10 @@ export function WaitList({ waits, now, answers, isPhone, end }: { waits: readonl
                 isAlone={isAlone}
                 isPhone={isPhone}
                 end={end}
-                isPending={answers.pendingStamp === wait.stamp}
+                isPending={group.some((w) => answers.pendingStamp === w.stamp)}
                 isDisabled={answers.isBusy}
-                error={answers.errorOf(wait.stamp)}
-                onSend={(body) => answers.onSend(wait.stamp, body)}
+                error={group.map((w) => answers.errorOf(w.stamp)).find((e) => e !== null) ?? null}
+                onSend={(body) => answers.onSend(answersByWaitOf(unsent, body))}
               />
             ) : (
               <>

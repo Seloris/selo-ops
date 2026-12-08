@@ -836,7 +836,7 @@
   "sessions.attach.unknown": "Un fichier joint n’est plus dans Selo Ops : retire-le et joins-le de nouveau.",
   "sessions.attach.notInCommand": "La commande ne cite plus un fichier joint : retire-le et joins-le de nouveau.",
   "sessions.wait.phoneOff": "Réponds dans Claude Code : réponses dans Selo Ops désactivées",
-  "sessions.wait.deadline": "Délai dépassé : réponds dans Claude Code",
+  "sessions.wait.deadline": "Le délai de Selo Ops est passé : réponds dans Claude Code",
   "sessions.wait.subagent": "Sous-agent",
   "sessions.wait.multi": "Plusieurs choix possibles",
   "sessions.wait.other": "Autre réponse",

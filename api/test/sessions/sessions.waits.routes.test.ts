@@ -230,6 +230,121 @@ describe("waits of the export", () => {
       expect(session.waits).toMatchObject([{ isWaiting: false, waitUntil: at(570_000) }]);
     });
 
+    // Ticket #225: the hook gives up at its deadline and removes its file, then Claude Code's dialog asks the question.
+    describe("a question its hook released at its deadline", () => {
+      const released = async () => {
+        const wait = buildPendingFile();
+        const file = exported("working", wait);
+        const status = buildRunningStatusFile({ sessionId: file.sessionId, cwd: file.root, status: "busy" });
+        ctx.seed.running(status);
+        expect((await only()).waits).toMatchObject([{ stamp: wait.stamp, isWaiting: true }]);
+        ctx.clock.set(at(570_000));
+        ctx.seed.unpending(wait.stamp);
+        ctx.seed.running({ ...status, status: "waiting", waitingFor: "input needed" });
+        return { wait, status };
+      };
+
+      it("shows it as last read, read-only, while Claude Code's dialog asks it", async () => {
+        // Arrange
+        const { wait } = await released();
+
+        // Act
+        const session = await only();
+
+        // Assert
+        expect(session).toMatchObject({ state: "awaiting-answer", question: "Which colour?" });
+        expect(session.waits).toMatchObject([{ stamp: wait.stamp, isWaiting: false, waitUntil: wait.waitUntil, questions: [{ question: "Which colour?" }] }]);
+      });
+
+      it("drops it once the session moved on", async () => {
+        // Arrange
+        const { status } = await released();
+        expect((await only()).waits).toHaveLength(1);
+        ctx.seed.running({ ...status, status: "busy" });
+        expect((await only()).waits).toEqual([]);
+        ctx.seed.running({ ...status, status: "waiting", waitingFor: "input needed" });
+
+        // Act
+        const session = await only();
+
+        // Assert
+        expect(session).toMatchObject({ state: "awaiting-answer", waits: [] });
+      });
+
+      it("keeps both of two parallel calls whose hooks gave up apart", async () => {
+        // Arrange
+        const first = buildPendingFile({ at: at(0), waitUntil: at(570_000) });
+        const second = buildPendingFile({ at: at(1_000), waitUntil: at(571_000) });
+        const file = exported("working", first, second);
+        const status = buildRunningStatusFile({ sessionId: file.sessionId, cwd: file.root, status: "busy" });
+        ctx.seed.running(status);
+        expect((await only()).waits).toHaveLength(2);
+        ctx.clock.set(at(570_500));
+        ctx.seed.unpending(first.stamp);
+        ctx.seed.running({ ...status, status: "waiting", waitingFor: "input needed" });
+        expect((await only()).waits.map((w) => w.stamp)).toEqual([first.stamp, second.stamp]);
+        ctx.clock.set(at(571_500));
+        ctx.seed.unpending(second.stamp);
+
+        // Act
+        const session = await only();
+
+        // Assert
+        expect(session.waits).toMatchObject([{ stamp: first.stamp, isWaiting: false }, { stamp: second.stamp, isWaiting: false }]);
+      });
+
+      it("never keeps a wait its hook did not hold (phone mode off)", async () => {
+        // Arrange
+        const wait = buildPendingFile({ waiting: false, waitUntil: null });
+        const file = exported("working", wait);
+        const status = buildRunningStatusFile({ sessionId: file.sessionId, cwd: file.root, status: "waiting", waitingFor: "input needed" });
+        ctx.seed.running(status);
+        expect((await only()).waits).toHaveLength(1);
+        ctx.seed.unpending(wait.stamp);
+
+        // Act
+        const session = await only();
+
+        // Assert
+        expect(session).toMatchObject({ state: "awaiting-answer", waits: [] });
+      });
+
+      it("drops it once a new run starts", async () => {
+        // Arrange
+        const wait = buildPendingFile();
+        const file = exported("working", wait);
+        const status = buildRunningStatusFile({ sessionId: file.sessionId, cwd: file.root, status: "busy" });
+        ctx.seed.running(status);
+        expect((await only()).waits).toHaveLength(1);
+        ctx.clock.set(at(570_000));
+        ctx.seed.unpending(wait.stamp);
+        ctx.seed.session({ ...file, current: buildRun({ phase: "working", since: at(569_000) }) });
+        ctx.seed.running({ ...status, status: "waiting", waitingFor: "input needed" });
+
+        // Act
+        const session = await only();
+
+        // Assert
+        expect(session.waits).toEqual([]);
+      });
+
+      it("never keeps one Selo Ops released to Claude Code's dialog", async () => {
+        // Arrange
+        const wait = buildPendingFile();
+        const file = exported("working", wait);
+        expect((await only()).waits).toHaveLength(1);
+        await request(ctx.app).post(`/v1/sessions/${file.sessionId}/waits/${wait.stamp}/answer`).send({ release: true }).expect(204);
+        ctx.seed.unpending(wait.stamp);
+        ctx.seed.running(buildRunningStatusFile({ sessionId: file.sessionId, cwd: file.root, status: "waiting", waitingFor: "input needed" }));
+
+        // Act
+        const session = await only();
+
+        // Assert
+        expect(session.waits).toEqual([]);
+      });
+    });
+
     // Ticket #145: the question answered by a prompt typed in Claude Code instead of the dialog, then the turn ended with
     // its footer; the hook's pending file still says it waits, before its deadline.
     const passedRun = (overrides: Partial<ExportRun> = {}) =>

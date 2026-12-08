@@ -42,6 +42,12 @@ const WAITS: DemoWait[] = [
         { label: "Plus tard", description: null },
       ] },
     ] },
+  // A second AskUserQuestion of the same message, pending at the same time: one set with the call above (sessions-live FR-75).
+  { stamp: "b8f0e9d1-c2d5-4e17-9b68-c9daebfc0d08", sessionId: "c2d94f10-37a8-4e5b-a1c6-90e4b7d3f285", kind: "question", agentId: null, waiting: true, age: 20,
+    questions: [{ question: "Je mets à jour le changelog ?", header: "Changelog", multiSelect: false, options: [
+      { label: "Oui", description: null },
+      { label: "Non", description: null },
+    ] }] },
   // A subagent's Bash permission, with its description.
   { stamp: "c3f5e4d6-7d80-4b92-8c13-d4e5f6a7b803", sessionId: "7c3a9e51-0f2b-4d84-a6e7-b19d4c2f8a03", kind: "permission", agentId: "agent-0", waiting: true, age: 4,
     toolName: "Bash", summary: "npm run build && npx eslint src/features/sessions", description: "Construire le front et linter la feature sessions" },

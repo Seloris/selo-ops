@@ -840,6 +840,10 @@ export function createSessionService({
   const resuming = new Map<string, RepliedRuns[string]>();
   // `session` BR-70: the sessions outside selo last listed: one a reply stops has no status file until its resume writes one.
   let outsideSeen: OutsideSession[] = [];
+  // `session` BR-30: each session's question waits as last read in its current run, so that one whose file its hook removed
+  // at its deadline still shows, read-only, while Claude Code's dialog asks it (BR-17); `isShown` once shown so, dropped
+  // when the session no longer shows it. In memory: a restart forgets them.
+  let lastQuestions = new Map<string, { runId: string; waits: PendingFile[]; isShown: boolean }>();
   const readRepliedRuns = async (): Promise<RepliedRuns> => repliedRunsSchema.safeParse(await appSettings.read(REPLIED_RUNS_KEY)).data ?? {};
   // A guard whose hold lapsed is dropped at each write; a copy's stays, it holds its run for good.
   const updateRepliedRuns = storeOf<RepliedRuns>(appSettings, REPLIED_RUNS_KEY, repliedRunsSchema, {});
@@ -1076,6 +1080,21 @@ export function createSessionService({
       const exportIds = withRun.map(({ file }) => projectIdOf(file, projects));
       const exportProjects = new Set(exportIds);
       const outsideGit = new Map(outside.filter((o) => !exportProjects.has(projectIdOfOutside(o))).map((o) => [projectIdOfOutside(o), o.git]));
+      // `session` BR-30, BR-33: a wait Selo Ops answered no longer waits, though its hook has not swept it yet.
+      const liveOf = new Map(withRun.map(({ file }) => [file.sessionId, (pendingOf.get(file.sessionId) ?? []).filter((w) => !isPassed(w, file) && !waitFiles.hasAnswer(w.stamp))]));
+      const isQuestion = (w: PendingFile) => w.kind === "question";
+      // A question wait last read in this run whose file is gone, its deadline passed, Selo Ops never answering it: its hook gave up.
+      const isGivenUp = (w: PendingFile, file: SessionFile, onFile: Set<string>) =>
+        !onFile.has(w.stamp) && w.waiting && w.waitUntil != null && Date.parse(w.waitUntil) <= now && !isPassed(w, file) && !waitFiles.hasAnswer(w.stamp);
+      // Beside the waits on file, those their hook gave up on, read-only.
+      const waitsOf = (file: SessionFile, current: ExportRun) => {
+        const live = liveOf.get(file.sessionId) ?? [];
+        const kept = lastQuestions.get(file.sessionId);
+        if (kept?.runId !== current.id) return live;
+        const onFile = new Set(live.map((w) => w.stamp));
+        const givenUp = kept.waits.filter((w) => isGivenUp(w, file, onFile)).map((w) => ({ ...w, waiting: false }));
+        return [...givenUp, ...live].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+      };
       const exportSession = ({ file, current }: (typeof withRun)[number], isRelayAnswered = false) =>
         withNote(shownResuming(toSession(
             file,
@@ -1095,8 +1114,7 @@ export function createSessionService({
               // A reply kept as the run's « Action suivante » holds the run too (sessions-live FR-89).
               isReplied: isRepliedTo(repliedRuns[file.sessionId], current.id, current.usage?.prompts) || (launchedNextOf.get(file.sessionId) ?? []).some((l) => l.runId === current.id && l.place === "here"),
             },
-            // `session` BR-30, BR-33: a wait Selo Ops answered no longer waits, though its hook has not swept it yet.
-            (pendingOf.get(file.sessionId) ?? []).filter((w) => !isPassed(w, file) && !waitFiles.hasAnswer(w.stamp)),
+            waitsOf(file, current),
             now,
             inBackground.has(file.sessionId),
             launchedNextOf.get(file.sessionId) ?? [],
@@ -1117,6 +1135,23 @@ export function createSessionService({
         return children.length > 0 && !children.some((child) => waitingIds.has(child));
       };
       const listed = firstListed.map((s, i) => (i < withRun.length && s.state === "awaiting-answer" && isAnswered(s.id) ? exportSession(withRun[i]!, true) : s));
+      // `session` BR-30: the question waits on file join those kept in the run (two parallel calls' hooks give up apart);
+      // with none on file, the kept ones go once shown and then no longer shown. Read again after the awaits above, so that
+      // a stamp answered meanwhile (answerWait) is not written back.
+      const nextQuestions: typeof lastQuestions = new Map();
+      withRun.forEach(({ file, current }, i) => {
+        const live = (liveOf.get(file.sessionId) ?? []).filter(isQuestion);
+        const kept = lastQuestions.get(file.sessionId);
+        const keptWaits = kept?.runId === current.id ? kept.waits.filter((w) => !waitFiles.hasAnswer(w.stamp)) : [];
+        if (live.length > 0) {
+          const byStamp = new Map([...keptWaits, ...live].map((w) => [w.stamp, w]));
+          nextQuestions.set(file.sessionId, { runId: current.id, waits: [...byStamp.values()], isShown: false });
+        } else if (kept !== undefined && keptWaits.length > 0) {
+          const isShown = listed[i]!.waits.some((w) => w.kind === "question");
+          if (isShown || !kept.isShown) nextQuestions.set(file.sessionId, { runId: current.id, waits: keptWaits, isShown: kept.isShown || isShown });
+        }
+      });
+      lastQuestions = nextQuestions;
       // `session` BR-44: a parent whose named child still works reads « En cours »; only its state, `canReply` keeps its
       // own run's (BR-28) so that its children's events still reach it.
       const namedChildren = new Set(parentLinks.filter((p) => p.how === "named").map((p) => p.sessionId));
@@ -1283,6 +1318,9 @@ export function createSessionService({
         throw new ConflictError("wait_resolved", "The wait is answered, gone, not held by its hook or past its deadline");
       }
       waitFiles.write(answerOf(wait, body));
+      // Answered or released here: never shown again as a question its hook gave up on (`session` BR-30).
+      const kept = lastQuestions.get(id);
+      if (kept) lastQuestions.set(id, { ...kept, waits: kept.waits.filter((w) => w.stamp !== stamp) });
     },
 
     // sessions-live FR-153, `session` BR-61: « J'ai lu » on what the session asks of the person, kept by the keys it holds
