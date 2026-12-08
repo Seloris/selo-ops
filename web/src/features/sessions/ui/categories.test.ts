@@ -34,7 +34,7 @@ describe("splitCategories (sessions-live FR-137)", () => {
     const research = session({ id: "r1", isResearch: true });
     const child = session({ id: "r1-child", parentId: "r1" });
     const recette = session({ id: "q1", isRecette: true });
-    const { rest, groups } = splitCategories(nestSessions([free, research, child, recette]), new Set());
+    const { rest, groups } = splitCategories(nestSessions([free, research, child, recette]));
     expect(rest.sessions.map((s) => s.id)).toEqual(["free"]);
     expect(groups.map((g) => [g.category, g.nested.sessions.map((s) => s.id)])).toEqual([
       ["research", ["r1", "r1-child"]],
@@ -42,24 +42,17 @@ describe("splitCategories (sessions-live FR-137)", () => {
     ]);
   });
 
-  it("keeps a pinned research in its category, its tree in `pinned` too, shown folded", () => {
-    const pinned = session({ id: "r1", isResearch: true });
-    const child = session({ id: "r1-child", parentId: "r1" });
-    const other = session({ id: "r2", isResearch: true });
-    const { rest, groups } = splitCategories(nestSessions([pinned, child, other]), new Set(["r1"]));
-    expect(rest.sessions).toEqual([]);
-    expect(groups.map((g) => [g.category, g.nested.sessions.map((s) => s.id), g.pinned.sessions.map((s) => s.id)])).toEqual([["research", ["r1", "r1-child", "r2"], ["r1", "r1-child"]]]);
-  });
-
-  it("counts a research tree as pinned when a sub-session not archived is", () => {
+  it("keeps every research tree in its category, pinned or not (FR-139)", () => {
     const research = session({ id: "r1", isResearch: true });
     const child = session({ id: "r1-child", parentId: "r1" });
-    const { groups } = splitCategories(nestSessions([research, child]), new Set(["r1-child"]));
-    expect(groups[0]?.pinned.sessions.map((s) => s.id)).toEqual(["r1", "r1-child"]);
+    const other = session({ id: "r2", isResearch: true });
+    const { rest, groups } = splitCategories(nestSessions([research, child, other]));
+    expect(rest.sessions).toEqual([]);
+    expect(groups.map((g) => [g.category, g.nested.sessions.map((s) => s.id)])).toEqual([["research", ["r1", "r1-child", "r2"]]]);
   });
 
   it("leaves an empty category out", () => {
-    const { rest, groups } = splitCategories(nestSessions([session({ id: "free" })]), new Set());
+    const { rest, groups } = splitCategories(nestSessions([session({ id: "free" })]));
     expect(rest.sessions.map((s) => s.id)).toEqual(["free"]);
     expect(groups).toEqual([]);
   });

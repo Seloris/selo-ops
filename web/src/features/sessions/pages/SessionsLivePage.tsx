@@ -1193,7 +1193,7 @@ export function SessionsLivePage() {
     const strip = strips.get(b.key);
     const rest = strip ? strip.rest : b;
     if (!areCategoriesOn || b.kind !== "project") return { rest, groups: [] as (CategoryGroup & { key: string; isFolded: boolean; autoText: string | null })[] };
-    const split = splitCategories(rest, pinnedIds);
+    const split = splitCategories(rest);
     return {
       rest: split.rest,
       groups: split.groups.map((g) => {
@@ -1224,10 +1224,10 @@ export function SessionsLivePage() {
   const archivedTotal = archived.length + (olderShown === undefined ? olderArchivedCount(query.data?.olderArchived ?? [], filters) : 0);
   // FR-137: the researches show as list rows in Cards too, so all their rows count.
   const categoryShown = (g: CategoryGroup & { isFolded: boolean }) => {
-    const shown = g.isFolded ? g.pinned : g.nested;
-    return g.category === "research" ? unfoldedSessions(shown, foldedIds) : shownOf(shown);
+    if (g.isFolded) return [];
+    return g.category === "research" ? unfoldedSessions(g.nested, foldedIds) : shownOf(g.nested);
   };
-  // FR-78: the agents a folded line hides are not shown, nor the unpinned sessions of a folded category (FR-139).
+  // FR-78: the agents a folded line hides are not shown, nor any session of a folded category (FR-139).
   // sessions-live FR-176: a folded project block shows its header alone.
   const isBlockFolded = (b: Block) => b.kind === "project" && foldedProjects.includes(b.key);
   const toggleProjectFold = (key: string) => {
@@ -1323,7 +1323,6 @@ export function SessionsLivePage() {
         )}
         {cats?.groups.map((g) => {
           const badges = categoryBadges(g.nested.sessions);
-          const shown = g.isFolded ? g.pinned : g.nested;
           const agent = agentList.find((a) => a.projectId === b.key && a.kind === CATEGORY_AGENT[g.category]);
           return (
             <Fragment key={g.key}>
@@ -1339,8 +1338,8 @@ export function SessionsLivePage() {
                 actions={agentActions}
                 recetteOff={isRecetteFull(projectSessions) ? t("sessions.category.recetteFull") : null}
               />
-              {/* FR-139: folded, its pinned sessions stay shown. */}
-              {shown.sessions.length > 0 && (g.category === "research" ? renderSessions(underLine(shown), false, false, true) : renderSessions(shown, false))}
+              {/* FR-139: folded, it shows none of its sessions, pinned ones included. */}
+              {!g.isFolded && (g.category === "research" ? renderSessions(underLine(g.nested), false, false, true) : renderSessions(g.nested, false))}
             </Fragment>
           );
         })}

@@ -1,0 +1,1 @@
+- Corrigé — Sessions live : replier la ligne « Recherche » ou « Recette » d’un projet cache désormais toutes ses sessions, épinglées comprises ; son compte et ses badges restent affichés.
