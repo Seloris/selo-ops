@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionArchives, sessionConsultations, sessionLandings, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
-import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID, API_URL } from "../setup.js";
 
@@ -126,7 +126,7 @@ describe("sub-sessions", () => {
       await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
 
       // Assert
-      const [started] = ctx.launches;
+      const [started] = ctx.launches as [(typeof ctx.launches)[number]];
       expect(started.command.startsWith("Prépare la version 2.4\n\nSelo Ops' orchestrator instructions:")).toBe(true);
       expect(started.command).toContain(`POST ${API_URL}/v1/projects/{project id}/sessions`);
       expect(started.command).toContain('"parentSessionId":"$CLAUDE_CODE_SESSION_ID"');
@@ -140,7 +140,7 @@ describe("sub-sessions", () => {
       await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
 
       // Assert
-      const [started] = ctx.launches;
+      const [started] = ctx.launches as [(typeof ctx.launches)[number]];
       expect(started.command).toContain("printf '%s' \"{body}\" | curl -s -X POST {url} -H 'Content-Type: application/json' --data-binary @-");
       expect(started.command).toContain("never -d");
     });
@@ -150,7 +150,7 @@ describe("sub-sessions", () => {
       await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
 
       // Assert
-      const [started] = ctx.launches;
+      const [started] = ctx.launches as [(typeof ctx.launches)[number]];
       expect(started.command).toContain("goes through the AskUserQuestion tool, never in your text alone");
     });
 
@@ -159,7 +159,7 @@ describe("sub-sessions", () => {
       await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
 
       // Assert
-      const [started] = ctx.launches;
+      const [started] = ctx.launches as [(typeof ctx.launches)[number]];
       expect(started.command).toContain("{folder}: the project's checkout, its `root`");
       expect(started.command).toContain("a follow-up launched on that subject's worktree: --worktree {name} in place of --worktree, {name} the last segment of the child's `folder`");
       expect(started.command).toContain("A piece the person asks to run elsewhere drops --worktree and starts in the checkout or worktree they name");
@@ -170,7 +170,7 @@ describe("sub-sessions", () => {
       await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
 
       // Assert
-      const [started] = ctx.launches;
+      const [started] = ctx.launches as [(typeof ctx.launches)[number]];
       expect(started.command).toContain("A request about a subject one of your own children already carries goes back to that child first, before any new child");
       expect(started.command).toContain("its `canReply` true: a reply to it (step 3)");
       expect(started.command).toContain("still at work (`working` or `starting`): tell the person and wait for its event (step 5), never a second session on its worktree");
@@ -183,7 +183,7 @@ describe("sub-sessions", () => {
       await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
 
       // Assert
-      const [started] = ctx.launches;
+      const [started] = ctx.launches as [(typeof ctx.launches)[number]];
       expect(started.command).toContain(`POST ${API_URL}/v1/sessions/{child id}/reply`);
       expect(started.command).toContain('{"prompt":"{the person\'s answer}","runId":"{its runId}"}');
       expect(started.command).toContain("`canReply`");

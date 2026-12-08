@@ -47,3 +47,17 @@ export function landingWorksOf(
   const release = newest.find((c) => RELEASE.test(c.subject));
   return { works, release: release === undefined ? null : { sha: release.sha, version: RELEASE.exec(release.subject)?.[1] ?? "", at: isoOf(release.at) } };
 }
+
+// `session` BR-56: the base branch's commits a landing made, whatever the export recorded: each commit of `log` (newest
+// first) committed between the landing's first link and the session's last write whose subject is one of its works' or a
+// release's, oldest first. The window keeps out another session's commits and an older commit of the same subject; one
+// landing session per project at a time (BR-49) keeps out another's release.
+export function landedCommitsOf(subjects: readonly (string | null)[], log: readonly { sha: string; subject: string; at: string }[], from: Date, to: Date) {
+  const wanted = new Set(subjects.filter((s) => s !== null));
+  // A commit's time is to the second, the link to the millisecond.
+  const start = Math.floor(from.getTime() / 1000) * 1000;
+  return log.filter((c) => {
+    const at = Date.parse(c.at);
+    return at >= start && at <= to.getTime() && (wanted.has(c.subject) || RELEASE.test(c.subject));
+  }).reverse();
+}

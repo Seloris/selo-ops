@@ -54,7 +54,7 @@ export async function seedDemoServers(root: string, now: number, appSettings: Ap
   }
   for (const [project, text] of [
     [atelier, "selo: 3.13.0\nname: atelier-web\n"],
-    [harbor, "selo: 3.13.0\nname: harbor-mobile\nfixed_ports: true\n"],
+    [harbor, "selo: 3.13.0\nname: harbor-mobile\nbase_branch: develop\nfixed_ports: true\n"],
   ] as const) writeFileSync(join(project, "selo.yaml"), text);
 
   const writeLog = (project: string, file: string, lines: string[]) => {

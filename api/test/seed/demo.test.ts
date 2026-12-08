@@ -381,6 +381,18 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(changelogs.some((r) => r.status === 404)).toBe(true);
   });
 
+  it("reads every demo project's landed PRs, a project with none of its own included (workbench FR-42)", async () => {
+    // Arrange
+    const app = await demoApp();
+    const { projects } = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body);
+
+    // Act
+    const statuses = await Promise.all(projects.map(async (p) => [p.name, (await request(app).get(`/v1/projects/${p.id}/landed`)).status] as const));
+
+    // Assert
+    expect(statuses).toEqual(projects.map((p) => [p.name, 200]));
+  });
+
   it("gives selo-ops landed PRs past one page, a folded-at-start file among them, and an open PR with its diff (workbench FR-26 to FR-28)", async () => {
     // Arrange
     const app = await demoApp();

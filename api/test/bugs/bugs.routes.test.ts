@@ -133,7 +133,7 @@ describe("bugs", () => {
       await switches(false, true);
       const bug = buildBug();
       seed(bug);
-      ctx.clock.set(new Date("2026-11-17T12:00:00.000Z"));
+      ctx.clock.set(new Date("2026-11-17T12:00:00.000Z").toISOString());
 
       // Act
       await launchFix(bug.id).expect(201);

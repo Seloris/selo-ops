@@ -3,7 +3,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";

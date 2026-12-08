@@ -1,7 +1,7 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sessionLaunches, sessionStops } from "../../src/features/sessions/sessions.table.js";
-import { sessionScreenSchema, sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionScreenSchema, sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRunningStatusFile, buildSessionFile, rootKeyOf, transcriptFolderOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";

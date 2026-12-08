@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { AGENT_RESUME_TITLE, apiUrlLineOf, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
-import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildPendingFile, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";

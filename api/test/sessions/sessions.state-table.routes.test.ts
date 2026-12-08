@@ -64,7 +64,7 @@ describe("the session state machine", () => {
 
   beforeEach(async () => {
     await ctx.reset();
-    ctx.clock.set(new Date(NOW));
+    ctx.clock.set(new Date(NOW).toISOString());
     await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
   });
 
@@ -210,7 +210,7 @@ describe("the session state machine", () => {
     {
       name: "no live process and no write for 10 minutes",
       rule: "BR-23",
-      arrange: () => ctx.clock.set(new Date(EPOCH + 10 * MINUTE)),
+      arrange: () => ctx.clock.set(new Date(EPOCH + 10 * MINUTE).toISOString()),
       expected: base((b, p) => (p === "working" ? { state: "turn-ended", replyBlock: null } : {})),
     },
     {
@@ -242,7 +242,7 @@ describe("the session state machine", () => {
       rule: "BR-28",
       arrange: async (s) => {
         await s.reply();
-        ctx.clock.set(new Date(NOW + MINUTE));
+        ctx.clock.set(new Date(NOW + MINUTE).toISOString());
       },
       expected: base((b, p) => (p === "working" ? {} : { state: "working", replyBlock: "replied", question: null })),
     },
@@ -252,7 +252,7 @@ describe("the session state machine", () => {
       arrange: async (s) => {
         s.rewrite({ status: "ended", close: { ok: true, blockers: [] }, root: ctx.code.folder("ledger-api") });
         await s.reply();
-        ctx.clock.set(new Date(NOW + MINUTE));
+        ctx.clock.set(new Date(NOW + MINUTE).toISOString());
       },
       // A run « En cours » takes no reply: it stays closed.
       expected: base((b, p) => (p === "working" ? { isClosed: true } : { state: "working", replyBlock: "replied", question: null, hasQuestionBlocker: false })),
@@ -263,7 +263,7 @@ describe("the session state machine", () => {
       arrange: async (s) => {
         s.rewrite({ status: "ended", close: { ok: true, blockers: [] }, root: ctx.code.folder("ledger-api") });
         await s.reply();
-        ctx.clock.set(new Date(NOW + 2 * MINUTE));
+        ctx.clock.set(new Date(NOW + 2 * MINUTE).toISOString());
       },
       expected: base(() => ({ isClosed: true })),
     },
@@ -274,7 +274,7 @@ describe("the session state machine", () => {
         s.rewrite({ status: "ended", close: { ok: true, blockers: [] }, root: ctx.code.folder("ledger-api") });
         ctx.answerResume(() => Promise.resolve({ id: "copy0001", sessionId: "9e8d7c6b-1a2b-4c3d-8e9f-0a1b2c3d4e5f" }));
         await s.reply();
-        ctx.clock.set(new Date(NOW + MINUTE));
+        ctx.clock.set(new Date(NOW + MINUTE).toISOString());
       },
       expected: base((b, p) => ({ isClosed: true, ...(p === "working" ? {} : { replyBlock: "replied" }) })),
     },
@@ -283,7 +283,7 @@ describe("the session state machine", () => {
       rule: "BR-28",
       arrange: async (s) => {
         await s.reply();
-        ctx.clock.set(new Date(NOW + 2 * MINUTE));
+        ctx.clock.set(new Date(NOW + 2 * MINUTE).toISOString());
       },
       expected: base(),
     },
@@ -292,7 +292,7 @@ describe("the session state machine", () => {
       rule: "BR-28",
       arrange: async (s) => {
         await s.reply();
-        ctx.clock.set(new Date(NOW + 1_000));
+        ctx.clock.set(new Date(NOW + 1_000).toISOString());
         s.rewrite({}, { usage: buildRunUsage({ prompts: [{ at: iso(NOW + 1_000), calls: 1, tokens: buildTokens() }] }) });
       },
       expected: base(),
@@ -303,7 +303,7 @@ describe("the session state machine", () => {
       arrange: async (s) => {
         ctx.answerResume(() => Promise.resolve({ id: "copy0001", sessionId: "9e8d7c6b-1a2b-4c3d-8e9f-0a1b2c3d4e5f" }));
         await s.reply();
-        ctx.clock.set(new Date(NOW + 10 * MINUTE));
+        ctx.clock.set(new Date(NOW + 10 * MINUTE).toISOString());
         s.rewrite({ writtenAt: iso(NOW + 10 * MINUTE) });
       },
       expected: base((b, p) => (p === "working" ? {} : { replyBlock: "replied" })),
@@ -343,14 +343,14 @@ describe("the session state machine", () => {
       rule: "BR-03, BR-23",
       arrange: (s) => {
         s.rewrite({ status: "ended", close: { ok: false, blockers: ["not-done"] }, root: ctx.code.folder("ledger-api") });
-        ctx.clock.set(new Date(EPOCH + 10 * MINUTE));
+        ctx.clock.set(new Date(EPOCH + 10 * MINUTE).toISOString());
       },
       expected: base((b, p) => (p === "working" ? { state: "turn-ended", replyBlock: null } : {})),
     },
     {
       name: "no live process and no write for 8 days",
       rule: "BR-03",
-      arrange: () => ctx.clock.set(new Date(EPOCH + 8 * 24 * 60 * MINUTE)),
+      arrange: () => ctx.clock.set(new Date(EPOCH + 8 * 24 * 60 * MINUTE).toISOString()),
       expected: base((b, p) => (p === "working" ? { state: "turn-ended", replyBlock: null } : {})),
     },
     {
@@ -358,7 +358,7 @@ describe("the session state machine", () => {
       rule: "BR-03",
       arrange: (s) => {
         s.rewrite({ status: "ended", close: { ok: false, blockers: ["not-done"] } });
-        ctx.clock.set(new Date(EPOCH + 8 * 24 * 60 * MINUTE));
+        ctx.clock.set(new Date(EPOCH + 8 * 24 * 60 * MINUTE).toISOString());
       },
       expected: base((b, p) => ({ isClosed: true, replyBlock: p === "working" ? "working" : "gone" })),
     },
@@ -536,7 +536,7 @@ describe("the session state machine", () => {
       });
       await request(ctx.app).post(`/v1/sessions/${status.sessionId}/reply`).send({ prompt: "Continue", runId }).expect(204);
       ctx.seed.running(status);
-      ctx.clock.set(new Date(NOW + minutes * MINUTE));
+      ctx.clock.set(new Date(NOW + minutes * MINUTE).toISOString());
 
       // Act / Assert
       expect(await only()).toMatchObject({ state: replyBlock === null ? "turn-ended" : "working", replyBlock });

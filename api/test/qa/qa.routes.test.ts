@@ -40,7 +40,7 @@ describe("qa routes", () => {
     await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
   });
 
-  const launch = (body: unknown, id = projectId) => request(ctx.app).post(`/v1/projects/${id}/qa-runs`).send(body);
+  const launch = (body: string | object, id = projectId) => request(ctx.app).post(`/v1/projects/${id}/qa-runs`).send(body);
   const list = async () => qaRunsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${projectId}/qa-runs`).expect(200)).body).runs;
   const detail = (sessionId: string) => request(ctx.app).get(`/v1/projects/${projectId}/qa-runs/${sessionId}`);
   const handOff = (sessionId: string, index: number) => request(ctx.app).post(`/v1/projects/${projectId}/qa-runs/${sessionId}/checks/${String(index)}/hand-off`);

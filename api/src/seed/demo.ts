@@ -483,6 +483,19 @@ function writeRepository(root: string, branch: string) {
   writeFileSync(join(root, ".git", "HEAD"), `ref: refs/heads/${branch}\n`);
 }
 
+// A project's repository with one empty commit on its branch, so its « Livré » reads an empty history (workbench FR-42)
+// rather than git failing; without git, the `.git` folder alone.
+function writeProjectRepository(root: string, branch: string) {
+  try {
+    mkdirSync(root, { recursive: true });
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "ignore" });
+    git("init", "-q", "-b", branch);
+    git("-c", "user.name=Demo", "-c", "user.email=demo@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "chore(tooling): start");
+  } catch {
+    writeRepository(root, branch);
+  }
+}
+
 function writeWorktree(repository: string, root: string, name: string) {
   const gitDir = join(repository, ".git", "worktrees", name);
   mkdirSync(gitDir, { recursive: true });
@@ -571,7 +584,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   const ROOT = normRoot(folders.codeDir);
   const repoOf = (project: string) => `${ROOT}/${project}/.git`;
   const rootOf = (s: DemoSession) => (s.worktree ? `${ROOT}/${s.project}/.claude/worktrees/${s.worktree}` : `${ROOT}/${s.project}`);
-  for (const [name, p] of Object.entries(PROJECTS)) if (name !== "selo-ops") writeRepository(`${ROOT}/${name}`, p.branch);
+  for (const [name, p] of Object.entries(PROJECTS)) if (name !== "selo-ops") writeProjectRepository(`${ROOT}/${name}`, p.branch);
   const realShas = writeDiffRepository(`${ROOT}/selo-ops`, PROJECTS["selo-ops"]?.branch ?? "main");
 
   // `project` BR-01: each project's planning, its worktrees' own blueprints in their folder.

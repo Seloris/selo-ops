@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionArchives, sessionLinks, sessionStops } from "../../src/features/sessions/sessions.table.js";
-import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildRun, buildRunningStatusFile, buildSessionFile, buildStatusFile, transcriptFolderOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -35,7 +35,7 @@ describe("CLI sessions", () => {
   const only = async (): Promise<Session> => {
     const { sessions } = await list();
     expect(sessions).toHaveLength(1);
-    return sessions[0];
+    return sessions[0]!;
   };
   // A background session of the export, its process running: its status file names its job and its Remote Control session.
   const seedCli = (overrides: Parameters<typeof buildSessionFile>[0] = {}, status: Parameters<typeof buildStatusFile>[0] = {}) => {

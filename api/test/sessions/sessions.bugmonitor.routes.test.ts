@@ -8,7 +8,7 @@ import type { BackgroundJob } from "../../src/features/launches/launches.launche
 import { BUG_EVENTS_TITLE, BUG_MONITOR_NAME } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { API_URL_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLinks, sessionNames, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";

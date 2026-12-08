@@ -125,7 +125,7 @@ describe("/v1/sessions/:id/queue", () => {
     // Act
     await watch.tick();
     const early = ctx.resumes.length;
-    ctx.clock.set(new Date(ctx.clock.now().getTime() + 60_000));
+    ctx.clock.set(new Date(ctx.clock.now().getTime() + 60_000).toISOString());
     await watch.tick();
 
     // Assert

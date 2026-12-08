@@ -426,7 +426,7 @@ describe("projects", () => {
   describe("landing entries and ideas (workbench)", () => {
     const entry = (root: string, rec: Record<string, unknown>) => {
       const e = { path: `${root}-wt`, branch: "claude/tags", baseBranch: "main", sha: "a1b2c3d", subject: "feat(tags): tags", body: "Stages", files: ["a.ts"], changelog: "- Added — Tags.", blueprint: null, readyAt: "2026-01-01T10:00:00.000Z", status: "ready", reason: null, ...rec };
-      writeFile(root, `.git/selo/landings/${String(e.worktree)}.json`, JSON.stringify(e));
+      writeFile(root, `.git/selo/landings/${String(rec.worktree)}.json`, JSON.stringify(e));
     };
     const landings = (id: string) => request(ctx.app).get(`/v1/projects/${id}/landings`);
     // `project` BR-07: git's own record of a worktree at `folder`.

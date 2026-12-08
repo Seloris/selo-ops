@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, PendingFile } from "../../src/features/sessions/sessions.export.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
-import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type SessionRow } from "../../src/features/sessions/sessions.schema.js";
 import { buildPendingFile, buildRun, buildRunningStatusFile, buildRunUsage, buildSessionFile, buildTokens } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
@@ -37,12 +37,14 @@ describe("waits of the export", () => {
     await ctx.reset();
   });
 
-  const only = async (): Promise<Session> => {
+  const only = async (): Promise<SessionRow> => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
     const { sessions } = sessionsListSchema.parse(res.body);
+    const [session] = sessions;
     expect(sessions).toHaveLength(1);
-    return sessions[0];
+    if (session === undefined) throw new Error("no session listed");
+    return session;
   };
 
   // A session of the export in the given phase, with the waits given tied to it.
@@ -443,7 +445,7 @@ describe("waits of the export", () => {
   });
 
   describe("POST /v1/sessions/:id/waits/:stamp/answer", () => {
-    const answer = (sessionId: string, stamp: string, body: unknown) => request(ctx.app).post(`/v1/sessions/${sessionId}/waits/${stamp}/answer`).send(body);
+    const answer = (sessionId: string, stamp: string, body: string | object) => request(ctx.app).post(`/v1/sessions/${sessionId}/waits/${stamp}/answer`).send(body);
 
     it("writes a question's answer, a label, and leaves no temp file", async () => {
       // Arrange
@@ -628,7 +630,7 @@ describe("waits of the export", () => {
     });
 
     describe("400", () => {
-      const invalid = async (stamp: string, body: unknown, wait?: PendingFile) => {
+      const invalid = async (stamp: string, body: string | object, wait?: PendingFile) => {
         const file = exported("working", ...(wait ? [wait] : []));
         const res = await answer(file.sessionId, stamp, body);
         expect(res.status).toBe(400);

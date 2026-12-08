@@ -5,7 +5,7 @@ import { createSessionLinkRepository, createSessionParentRepository, createSessi
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionLinks, sessionStops } from "../../src/features/sessions/sessions.table.js";
-import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
@@ -39,7 +39,7 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(res.status).toBe(200);
     const { sessions } = sessionsListSchema.parse(res.body);
     expect(sessions).toHaveLength(1);
-    return sessions[0];
+    return sessions[0]!;
   };
   // An open CLI session of the export whose process Claude Code already ended: its link kept, no status file.
   const seedIdle = async (phase: ExportRun["phase"] = "awaiting-commit", overrides: Parameters<typeof buildSessionFile>[0] = {}) => {
@@ -761,7 +761,7 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(await ctx.db.select().from(sessionStops)).toEqual([]);
     expect(await only()).toMatchObject({ isClosed: true, canReply: false, replyBlock: "replied" });
     expect(codeOf(await reply(file.sessionId, { prompt: "Continue", runId: run.id }))).toBe("reply_in_progress");
-    ctx.clock.set(new Date(ctx.clock.now().getTime() + 10 * 60_000));
+    ctx.clock.set(new Date(ctx.clock.now().getTime() + 10 * 60_000).toISOString());
     expect(await only()).toMatchObject({ replyBlock: "replied" });
     expect(ctx.resumes).toHaveLength(1);
   });
@@ -772,9 +772,9 @@ describe("POST /v1/sessions/:id/reply", () => {
     await turnCliOn();
     const { file, run } = await seedIdle("stopped");
     await reply(file.sessionId, { prompt: "Continue", runId: run.id }).expect(204);
-    ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000 - 1));
+    ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000 - 1).toISOString());
     const before = await only();
-    ctx.clock.set(new Date(ctx.clock.now().getTime() + 1));
+    ctx.clock.set(new Date(ctx.clock.now().getTime() + 1).toISOString());
 
     // Act
     const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });

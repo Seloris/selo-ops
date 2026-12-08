@@ -34,7 +34,7 @@ describe("sessions writer and plugin versions", () => {
       const { sessions } = await list();
 
       // Assert
-      expect(sessions[0].writtenBy).toBe("2.2.1");
+      expect(sessions[0]!.writtenBy).toBe("2.2.1");
     });
 
     it("returns no writer version for a file written before the field existed", async () => {
@@ -45,7 +45,7 @@ describe("sessions writer and plugin versions", () => {
       const { sessions } = await list();
 
       // Assert
-      expect(sessions[0].writtenBy).toBeNull();
+      expect(sessions[0]!.writtenBy).toBeNull();
     });
 
     it("returns no writer version for a session outside selo", async () => {
@@ -60,7 +60,7 @@ describe("sessions writer and plugin versions", () => {
 
       // Assert
       expect(sessions).toHaveLength(1);
-      expect(sessions[0].writtenBy).toBeNull();
+      expect(sessions[0]!.writtenBy).toBeNull();
     });
 
     it("returns the installed versions of selo-flow and selo-feed only, highest first", async () => {

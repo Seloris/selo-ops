@@ -59,7 +59,7 @@ describe("web push", () => {
       expect(first.publicKey).toMatch(/^[A-Za-z0-9_-]{80,}$/);
       expect(second.publicKey).toBe(first.publicKey);
       const [stored] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "vapidKeys"));
-      expect(stored.value).toMatchObject({ publicKey: first.publicKey, privateKey: expect.any(String) });
+      expect(stored!.value).toMatchObject({ publicKey: first.publicKey, privateKey: expect.any(String) });
     });
   });
 
@@ -109,7 +109,7 @@ describe("web push", () => {
       expect(res.body).toEqual(expected);
       expect(read.body).toEqual(expected);
       const [stored] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "notifyChoice"));
-      expect(stored.value).toEqual(expected);
+      expect(stored!.value).toEqual(expected);
     });
 
     it("keeps each project's own choice, and keeps the stored ones on a save without them (an older interface)", async () => {
@@ -173,7 +173,7 @@ describe("web push", () => {
 
       // Assert
       expect(ctx.pushes.map((p) => p.endpoint).sort()).toEqual([LAPTOP, PHONE]);
-      expect(ctx.pushes[0].payload).toEqual({ title: "Attend ta réponse · ledger-api", body: "Add the due date", tag: file.sessionId, url: `/?session=${file.sessionId}` });
+      expect(ctx.pushes[0]!.payload).toEqual({ title: "Attend ta réponse · ledger-api", body: "Add the due date", tag: file.sessionId, url: `/?session=${file.sessionId}` });
     });
 
     it("names a landing session « Merge {worktree} » in its body (`session` BR-53)", async () => {
@@ -184,7 +184,7 @@ describe("web push", () => {
       const file = buildSessionFile({ current: buildRun({ phase: "working", request: "Land the worktree due-date on the base branch, following the sections" }) });
       ctx.seed.session(file);
       await createSessionLandingRepository(ctx.db).save({
-        sessionId: file.sessionId, worktree: "due-date", worktreePath: "/w/due-date", sha: "abc1234", landedSessionId: null, developingSessionId: null, changelog: null, linkedAt: new Date(),
+        sessionId: file.sessionId, worktree: "due-date", worktreePath: "/w/due-date", sha: "abc1234", landedSessionId: null, developingSessionId: null, changelog: null, subject: null, linkedAt: new Date(),
       });
       const watch = ctx.watch();
       await watch.tick();
@@ -205,7 +205,7 @@ describe("web push", () => {
       const file = buildSessionFile({ current: buildRun({ phase: "working", request: "Land the release train size-guide +2: the worktrees size-guide, due-date, tags, in this order" }) });
       ctx.seed.session(file);
       await createSessionLandingRepository(ctx.db).save({
-        sessionId: file.sessionId, worktree: "size-guide", worktreePath: "/w/size-guide", sha: "abc1234", landedSessionId: null, developingSessionId: null, changelog: null, linkedAt: new Date(),
+        sessionId: file.sessionId, worktree: "size-guide", worktreePath: "/w/size-guide", sha: "abc1234", landedSessionId: null, developingSessionId: null, changelog: null, subject: null, linkedAt: new Date(),
       });
       const watch = ctx.watch();
       await watch.tick();
@@ -250,7 +250,7 @@ describe("web push", () => {
       // Act
       await reply();
       await watch.tick();
-      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000));
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000).toISOString());
       await watch.tick();
       const onceBack = ctx.pushes.length;
       await reply();
@@ -277,7 +277,7 @@ describe("web push", () => {
       await watch.tick();
 
       // Act
-      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000));
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000).toISOString());
       await watch.tick();
 
       // Assert
@@ -300,12 +300,12 @@ describe("web push", () => {
     it("raises nothing for a session sitting in a state when that state gets checked", async () => {
       // Arrange
       await register(PHONE);
-      seedSession("awaiting-permission");
+      seedSession("awaiting-answer");
       const watch = ctx.watch();
       await watch.tick();
 
       // Act
-      await choose({ states: ["awaiting-permission"] });
+      await choose({ states: ["awaiting-answer"] });
       await watch.tick();
 
       // Assert
@@ -507,7 +507,7 @@ describe("web push", () => {
       await watch.tick();
 
       // Assert
-      expect(ctx.pushes[0].publicKey).toBe(publicKey);
+      expect(ctx.pushes[0]!.publicKey).toBe(publicKey);
     });
   });
   describe("the notification centre (app FR-35)", () => {
@@ -527,7 +527,7 @@ describe("web push", () => {
 
     it("records what is raised, newest first, even with no device registered, a question the session moved on from read", async () => {
       // Arrange
-      ctx.clock.set(new Date("2026-11-30T10:00:00Z"));
+      ctx.clock.set(new Date("2026-11-30T10:00:00Z").toISOString());
 
       // Act
       const file = await raise(["awaiting-answer", "awaiting-commit"]);
@@ -551,7 +551,7 @@ describe("web push", () => {
 
       // Assert
       expect(rows).toHaveLength(50);
-      expect((await list())[0].state).toBe("awaiting-commit");
+      expect((await list())[0]!.state).toBe("awaiting-commit");
     });
 
     it("marks one read, then all read, the read state read back", async () => {
@@ -560,13 +560,13 @@ describe("web push", () => {
       const [newest, oldest] = await list();
 
       // Act
-      const one = await request(ctx.app).post(`/v1/notifications/${oldest.id}/read`);
+      const one = await request(ctx.app).post(`/v1/notifications/${oldest!.id}/read`);
       const afterOne = await list();
       const all = await request(ctx.app).post("/v1/notifications/read");
 
       // Assert
       expect(one.status).toBe(204);
-      expect(afterOne.map((n) => [n.id, n.isRead])).toEqual([[newest.id, false], [oldest.id, true]]);
+      expect(afterOne.map((n) => [n.id, n.isRead])).toEqual([[newest!.id, false], [oldest!.id, true]]);
       expect(all.status).toBe(204);
       const rows = await ctx.db.select({ readAt: notifications.readAt }).from(notifications);
       expect(rows.every((r) => r.readAt !== null)).toBe(true);

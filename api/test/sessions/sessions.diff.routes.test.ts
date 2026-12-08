@@ -68,10 +68,10 @@ describe("session file diff routes", () => {
     expect(diff.file).toBe("src/balance.ts");
     expect(diff.isAvailable).toBe(true);
     expect(diff.commits.map((c) => c.sha)).toEqual([first, second]);
-    expect(diff.commits[0].diff).toContain("+export const a = 1;");
-    expect(diff.commits[1].subject).toBe("fix: balance");
-    expect(diff.commits[1].diff).toContain("-export const a = 1;");
-    expect(diff.commits[1].diff).toContain("+export const a = 2;");
+    expect(diff.commits[0]!.diff).toContain("+export const a = 1;");
+    expect(diff.commits[1]!.subject).toBe("fix: balance");
+    expect(diff.commits[1]!.diff).toContain("-export const a = 1;");
+    expect(diff.commits[1]!.diff).toContain("+export const a = 2;");
     expect(diff.uncommitted).toBeNull();
   });
 

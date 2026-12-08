@@ -1,4 +1,6 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { baseBranchOf, MANIFEST_FILE } from "../projects/projects.manifest.js";
 import { z } from "zod";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
@@ -21,12 +23,13 @@ import { autoCompactWindowsOf } from "./sessions.compact.js";
 import type { SettingsFile } from "../settings/settings.file.js";
 import { isPidAlive, resumeFolderOf, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
-import { landingWorksOf } from "./sessions.landings.js";
+import { landedCommitsOf, landingWorksOf } from "./sessions.landings.js";
+import { BRANCH } from "../projects/projects.journal.js";
 import { landedSessionOf, landingVersionOf, pathKey, readLandingBase, sameCommit, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
 import type { SessionArchiveRepository, SessionConsultationRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
-import type { SessionArchive, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
+import type { SessionArchive, SessionLanding, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
 import { attentionKeysOf, attentionOf, type AttentionReads, type AttentionStore } from "./sessions.attention.js";
 import { closeBlockerSchema, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
@@ -61,6 +64,15 @@ const norm = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLo
 const lastSegment = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() ?? path;
 // A repository is named by its git common dir (`{main checkout}/.git`).
 const mainRootOf = (repo: string) => repo.replace(/\/\.git\/?$/i, "");
+
+// `project` BR-15: the base branch the base checkout's manifest names; null when it cannot be read.
+const manifestBranchOf = (root: string) => {
+  try {
+    return baseBranchOf(readFileSync(join(root, MANIFEST_FILE), "utf8"));
+  } catch {
+    return null;
+  }
+};
 
 // A session file may lack its repository (its first hook was not a SessionStart, or git timed out): its
 // folder's project file names it then, so a worktree never shows as a project of its own (`session` BR-05).
@@ -793,6 +805,19 @@ export function createSessionService({
     return moved.size === 0 ? commits : commits.map((c) => ({ ...c, sha: moved.get(c.sha) ?? c.sha }));
   };
 
+  // `session` BR-56: a project's base branch log, read for its landings' commits, git failing reading as none. shortcut:
+  // cached 30 s per checkout and branch, the latest 500 commits; a landing older than that keeps the commits recorded.
+  const baseLogs = new Map<string, { at: number; log: Promise<{ sha: string; subject: string; at: string }[]> }>();
+  const baseLogOf = (root: string, ref: string) => {
+    const key = `${root}\n${ref}`;
+    const now = clock.now().getTime();
+    const hit = baseLogs.get(key);
+    if (hit !== undefined && now - hit.at <= FOLLOW_MS) return hit.log;
+    const log = git.firstParentLog(root, ref).catch(() => []);
+    baseLogs.set(key, { at: now, log });
+    return log;
+  };
+
   const currentOf = (file: SessionFile) => file.current ?? file.runs.find((r) => !r.agentId) ?? null;
 
   // A session deleted in Claude Code is still the export's: never shown as outside selo (`session` BR-12, BR-14); nor is
@@ -1008,14 +1033,44 @@ export function createSessionService({
         const f = id === null ? undefined : fileOf.get(id);
         return f === undefined ? [] : [...f.runs, ...(f.current ? [f.current] : [])].flatMap((r) => r.commits ?? []);
       };
-      const landingOf = (session: Pick<Session, "id" | "projectId" | "isClosed" | "state">): Pick<Session, "landingWorks" | "landingRelease"> => {
-        const rows = landingLinksNow.filter((l) => l.sessionId === session.id).sort((a, b) => a.linkedAt.getTime() - b.linkedAt.getTime());
-        if (rows.length === 0) return { landingWorks: [], landingRelease: null };
+      const rowsBySession = new Map<string, SessionLanding[]>();
+      for (const l of [...landingLinksNow].sort((a, b) => a.linkedAt.getTime() - b.linkedAt.getTime())) rowsBySession.set(l.sessionId, [...(rowsBySession.get(l.sessionId) ?? []), l]);
+      const rowsOfLanding = (id: string) => rowsBySession.get(id) ?? [];
+      const subjectOf = (row: SessionLanding) => commitsOfFile(row.landedSessionId).find((c) => sameCommit(c.sha, row.sha))?.subject ?? null;
+      // `session` BR-56: each landing session's commits on its project's base branch, read from git, the export recording
+      // only some of a train's.
+      const landedCommits = new Map<string, { sha: string; subject: string; at: string }[]>();
+      const landings = [...rowsBySession].flatMap(([id, rows]) => {
+        const file = fileOf.get(id);
+        const first = rows[0];
+        return file === undefined || first === undefined ? [] : [{ id, rows, file, projectId: projectIdOf(file, projects), start: first.linkedAt }];
+      });
+      await Promise.all(
+        landings.map(async ({ id, rows, file, projectId, start }) => {
+          const root = mainRootOf(projectId);
+          // `project` BR-15: the manifest's base branch, the export's copy when it cannot be read.
+          const baseBranch = manifestBranchOf(root) ?? projects.find((p) => norm(p.root) === norm(root))?.baseBranch ?? null;
+          const ref = baseBranch !== null && BRANCH.test(baseBranch) ? `refs/heads/${baseBranch}` : "HEAD";
+          const { entries } = readOf(projectId);
+          const subjects = rows.map((row) => entries.find((e) => e.worktree === row.worktree)?.subject ?? row.subject ?? subjectOf(row));
+          // The window ends at the session's last write, or at the project's next landing (a landing resumed later).
+          const next = landings.filter((l) => l.projectId === projectId && l.start > start).reduce<number>((min, l) => Math.min(min, l.start.getTime()), Infinity);
+          const end = new Date(Math.min(Date.parse(file.writtenAt), next - 1));
+          landedCommits.set(id, landedCommitsOf(subjects, await baseLogOf(root, ref), start, end));
+        }),
+      );
+      // The landed commits, oldest first, then the recorded ones they do not hold, nor stand for (a squash reset and redone).
+      const withLanded = <C extends { sha: string; subject: string }>(id: string, recorded: C[]) => {
+        const landed = landedCommits.get(id) ?? [];
+        return [...landed, ...recorded.filter((r) => !landed.some((c) => sameCommit(r.sha, c.sha) || c.subject === r.subject))];
+      };
+      const landingOf = (session: Pick<Session, "id" | "projectId" | "isClosed" | "state" | "commits">): Pick<Session, "landingWorks" | "landingRelease" | "commits"> => {
+        const rows = rowsOfLanding(session.id);
+        if (rows.length === 0) return { landingWorks: [], landingRelease: null, commits: session.commits };
         const isRunning = !session.isClosed && session.state !== "job-done" && session.state !== "stopped" && session.state !== "turn-ended";
-        const subjectOf = (row: (typeof rows)[number]) => commitsOfFile(row.landedSessionId).find((c) => sameCommit(c.sha, row.sha))?.subject ?? null;
         const { entries, skippedFiles } = readOf(session.projectId);
-        const { works, release } = landingWorksOf(rows, entries, commitsOfFile(session.id), { isRunning, isAwaitingAnswer: session.state === "awaiting-answer" }, subjectOf, skippedFiles);
-        return { landingWorks: works, landingRelease: release };
+        const { works, release } = landingWorksOf(rows, entries, withLanded(session.id, commitsOfFile(session.id)), { isRunning, isAwaitingAnswer: session.state === "awaiting-answer" }, subjectOf, skippedFiles);
+        return { landingWorks: works, landingRelease: release, commits: withLanded(session.id, session.commits).map(({ sha, subject }) => ({ sha, subject })) };
       };
       const isCliOn = await appSettings.isCliLaunch();
       // `dev-agent` BR-13: an agent's `claude --bg` process ends between turns; its session stays open until archived.

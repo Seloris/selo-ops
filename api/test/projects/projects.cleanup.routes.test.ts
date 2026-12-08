@@ -29,7 +29,7 @@ describe("worktree cleanup routes", () => {
     const root = slash(ctx.code.folder(name));
     const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
     git("init", "-q", "-b", "main");
-    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]]) git("config", key, value);
+    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as [string, string][]) git("config", key, value);
     const commit = (cwd: string, subject: string, file: string, content: string) => {
       writeFileSync(join(cwd, file), content);
       execFileSync("git", ["add", "--", file], { cwd });

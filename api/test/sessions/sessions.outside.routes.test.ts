@@ -2,7 +2,7 @@ import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sessionArchives, sessionLinks } from "../../src/features/sessions/sessions.table.js";
-import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildProjectFile, buildRunningStatusFile, buildSessionFile, transcriptFolderOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
@@ -42,7 +42,7 @@ describe("sessions outside selo", () => {
   const only = async (): Promise<Session> => {
     const { sessions } = await list();
     expect(sessions).toHaveLength(1);
-    return sessions[0];
+    return sessions[0]!;
   };
   // A running session in a folder of its own, with its transcript.
   const running = (overrides: Parameters<typeof buildRunningStatusFile>[0] = {}, lines: unknown[] = [prompt("Fix the build")]) => {

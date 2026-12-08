@@ -9,7 +9,7 @@ import type { BackgroundJob } from "../../src/features/launches/launches.launche
 import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches/launches.prompt.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { API_URL_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
-import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLandings, sessionNames, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildBug, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
@@ -146,7 +146,7 @@ describe("dev agent", () => {
       const third = await open().expect(200);
 
       // Assert
-      expect([first.body, second.body, third.body]).toEqual([{ sessionId: DEV_ID }, { sessionId: DEV_ID }, { sessionId: DEV_ID }]);
+      expect([first!.body, second!.body, third.body]).toEqual([{ sessionId: DEV_ID }, { sessionId: DEV_ID }, { sessionId: DEV_ID }]);
       expect(ctx.launches).toHaveLength(1);
     });
 
@@ -365,7 +365,7 @@ describe("dev agent", () => {
       const send = () => request(ctx.app).post(`/v1/sessions/${successor}/reply`).send({ prompt: "Continue", runId: "no-run-yet" });
       await send().expect(204);
       const second = await send();
-      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000));
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000).toISOString());
 
       // Act
       const res = await send();

@@ -167,7 +167,7 @@ describe("agents", () => {
       await toggle(ledgerId, "devAgent", true).expect(204);
       await toggle(ledgerId, "devAgent", true).expect(204);
       const whileReplied = ctx.resumes.length;
-      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000));
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000).toISOString());
 
       // Act
       await toggle(ledgerId, "devAgent", true).expect(204);
@@ -185,7 +185,7 @@ describe("agents", () => {
       file(AGENT_ID, seloOps, "stopped");
       await toggle(seloOpsId, "bugMonitor", true).expect(204);
       const sent = ctx.resumes.length;
-      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000));
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000).toISOString());
 
       // Act
       await toggle(seloOpsId, "bugMonitor", true).expect(204);

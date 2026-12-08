@@ -29,7 +29,7 @@ describe("base branch", () => {
     const root = slash(ctx.code.folder("ledger"));
     const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
     git("init", "-q", "-b", "main");
-    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]]) git("config", key, value);
+    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as [string, string][]) git("config", key, value);
     writeFileSync(join(root, withManifest ? "selo.yaml" : "a.txt"), MANIFEST);
     git("add", "--", withManifest ? "selo.yaml" : "a.txt");
     git("commit", "-q", "-m", "chore: start");
