@@ -128,23 +128,20 @@ export const DEV_AGENT_REQUEST = "Agent dev";
 export const DEV_AGENT_ROLE = "dev";
 export const devAgentNameOf = (project: string): string => `${project}/${DEV_AGENT_ROLE}`;
 
-// `session` BR-47, BR-56: this project's own steps around selo's landing (root CLAUDE.md « Versioning », « Rebuild on
-// landing »), each only where the project has its script: a landing session lands any project's worktrees. VERSION is
-// read from the entries before landing, since the landing deletes each branch.
-const VERSIONING = "Around it, the project's own steps (its CLAUDE.md « Versioning »), each only where the project has its script. Before landing: when the project has scripts/rebuild-dist.mjs, write the empty file .claude/local/rebuild.hold; note whether one of the entries' files (landing.mjs list) is VERSION. Once the landing ended, whatever stopped it, for the worktrees it landed: unless one of them changed VERSION itself, check that VERSION and .planning/changelog.md are clean (git status --porcelain), else stop and name the file, then run node scripts/bump-version.mjs where the project has it and, when it folded an entry, commit VERSION, .planning/changelog.md and every fragment it folded, named on git commit --only though deleted, as chore(release): {next} with the body Version: {next}; no entry folded, no release commit. Last, whatever stopped it, a failure included: remove .claude/local/rebuild.hold, then run node scripts/rebuild-dist.mjs when .claude/local/rebuild.pending exists.";
-
 // `session` BR-56: a release train's launch title, read as « Merge {first} +{n−1} » (BR-53).
 export const trainTitleOf = (worktrees: readonly string[]): string => `Land ${worktrees[0] ?? ""} +${String(worktrees.length - 1)}`;
 
 // `workbench` FR-11, FR-35: the request of a worktree's landing session (`session` BR-47); several worktrees, a release
-// train's (BR-56), oldest first. Its first words name the worktrees, read for its title (BR-53); selo's pilot lands them.
+// train's (BR-56), oldest first. Its first words name the worktrees, read for its title (BR-53); selo's pilot lands them,
+// between the project's own steps (root CLAUDE.md « Versioning »), only where it has scripts/land.mjs: a landing session
+// lands any project's worktrees. `before` comes first, before the skill's own instructions take over.
 export const landingCommandOf = (worktrees: string | readonly string[]): string => {
   const names = typeof worktrees === "string" ? [worktrees] : worktrees;
   const head =
     names.length > 1
       ? `Land the release train ${names[0] ?? ""} +${String(names.length - 1)}: the worktrees ${names.join(", ")}, in this order, on the base branch`
       : `Land the worktree ${names[0] ?? ""} on the base branch`;
-  return `${head}: run /selo-flow:pilot land ${names.join(" ")} with the Skill tool, this request being the landing's yes: land without asking. The person's yes is given: skip the question of pilot's « Land » step 1 and go straight to --yes after the dry run. After a conflict resolved, run land again only with the names not landed yet (a landed one has no entry left). ${VERSIONING}`;
+  return `${head}: when the project has scripts/land.mjs, run node scripts/land.mjs before first. Then run /selo-flow:pilot land ${names.join(" ")} --yes with the Skill tool. Once pilot land is over (never while it waits on the person's answer to a conflict), whatever stopped it, a failure included, run node scripts/land.mjs after where the project has it, its Changelog: lines giving the footer's.`;
 };
 
 // `dev-agent` BR-03: the rules that make an orchestrator the project's dev agent, in its first prompt; its events prompts

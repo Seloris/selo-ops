@@ -1,6 +1,7 @@
 selo: 3.10.0
 name: selo-ops
 base_branch: main
+changelog: fragments-keep
 language:
   chat: fr
   repo: en

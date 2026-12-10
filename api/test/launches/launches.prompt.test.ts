@@ -274,7 +274,7 @@ describe("landingCommandOf", () => {
     const text = landingCommandOf("due-date");
 
     // Assert
-    expect(text.startsWith("Land the worktree due-date on the base branch: run /selo-flow:pilot land due-date with the Skill tool")).toBe(true);
+    expect(text.startsWith("Land the worktree due-date on the base branch: when the project has scripts/land.mjs, run node scripts/land.mjs before first. Then run /selo-flow:pilot land due-date --yes with the Skill tool.")).toBe(true);
     expect(landingCommandOf(["due-date"])).toBe(text);
   });
 
@@ -283,35 +283,27 @@ describe("landingCommandOf", () => {
     const text = landingCommandOf(["size-guide", "due-date", "tags"]);
 
     // Assert
-    expect(text.startsWith("Land the release train size-guide +2: the worktrees size-guide, due-date, tags, in this order, on the base branch: run /selo-flow:pilot land size-guide due-date tags with the Skill tool")).toBe(true);
+    expect(text.startsWith("Land the release train size-guide +2: the worktrees size-guide, due-date, tags, in this order, on the base branch: when the project has scripts/land.mjs, run node scripts/land.mjs before first. Then run /selo-flow:pilot land size-guide due-date tags --yes with the Skill tool.")).toBe(true);
   });
 
-  it("carries the landing's yes, never selo's procedure nor the plugin cache's rules", () => {
+  it("carries the landing's yes as selo's --yes alone, never selo's procedure, the project's steps inline nor the plugin cache's rules", () => {
     // Act
     const commands = [landingCommandOf("due-date"), landingCommandOf(["due-date", "tags"])];
 
     // Assert
     for (const command of commands) {
-      expect(command).toContain("this request being the landing's yes: land without asking");
-      expect(command).toContain("skip the question of pilot's « Land » step 1 and go straight to --yes after the dry run");
-      expect(command).toContain("run land again only with the names not landed yet");
-      expect(command).toContain("check that VERSION and .planning/changelog.md are clean (git status --porcelain), else stop and name the file");
-      expect(command).not.toMatch(/plugins\/cache|Who lands|git merge --squash|git worktree remove|rebuild-dist\.mjs --check|status landing/);
+      expect(command).not.toMatch(/plugins\/cache|Who lands|git merge --squash|git worktree remove|rebuild-dist\.mjs|rebuild\.hold|bump-version|status landing|skip the question|run land again/);
     }
   });
 
-  it("holds the rebuild, then bumps once in a release commit after the landing, the hold removed whatever stopped, a single landing and a train alike", () => {
+  it("runs the project's land.mjs before the landing and after it whatever stopped it, a single landing and a train alike", () => {
     // Act
     const commands = [landingCommandOf("due-date"), landingCommandOf(["size-guide", "due-date"])];
 
     // Assert
     for (const text of commands) {
-      expect(text).toContain("Before landing: when the project has scripts/rebuild-dist.mjs, write the empty file .claude/local/rebuild.hold");
-      expect(text).toContain("note whether one of the entries' files (landing.mjs list) is VERSION");
-      expect(text).toContain("unless one of them changed VERSION itself, check that VERSION");
-      expect(text).toContain("then run node scripts/bump-version.mjs where the project has it");
-      expect(text).toContain("as chore(release): {next} with the body Version: {next}; no entry folded, no release commit");
-      expect(text).toContain("Last, whatever stopped it, a failure included: remove .claude/local/rebuild.hold, then run node scripts/rebuild-dist.mjs when .claude/local/rebuild.pending exists");
+      expect(text).toContain("when the project has scripts/land.mjs, run node scripts/land.mjs before first. Then run /selo-flow:pilot land");
+      expect(text.endsWith("--yes with the Skill tool. Once pilot land is over (never while it waits on the person's answer to a conflict), whatever stopped it, a failure included, run node scripts/land.mjs after where the project has it, its Changelog: lines giving the footer's.")).toBe(true);
     }
   });
 });

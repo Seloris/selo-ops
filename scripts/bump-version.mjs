@@ -1,4 +1,4 @@
-// Landing version bump (CLAUDE.md, « Versioning »): node scripts/bump-version.mjs [major] [--base main] [--date YYYY-MM-DD]
+// Landing version bump (CLAUDE.md, « Versioning »): node scripts/bump-version.mjs [major] [--base main] [--date YYYY-MM-DD] [--entry]
 // Reads VERSION on refs/heads/{base}, writes the next one (minor by default), folds the worktree changelog fragments
 // (.planning/changelog.d/*.md) under a `## {next} — {date}` heading and deletes them, dates a leftover `## Unreleased`.
 // No fragment, no `## Unreleased` and no `## {next} — ` heading: no changelog entry, nothing written, exit 0.
@@ -44,30 +44,39 @@ export function foldChangelog(crlf, next, date, fragments) {
   return at < 0 ? `${out.replace(/\n*$/, '\n\n')}${section}` : `${out.slice(0, at)}${section}\n${out.slice(at)}`
 }
 
+// The bump itself, from the checkout `root` (with its trailing slash): null when there is no changelog entry, nothing
+// written; else VERSION and changelog.md written, the fragments deleted, and { current, next, names, entries }.
+export function bump(root, { kind = 'minor', base = 'main', date = localDate() } = {}) {
+  const current = execFileSync('git', ['show', `refs/heads/${base}:VERSION`], { cwd: root, encoding: 'utf8' }).trim()
+  const next = nextVersion(current, kind)
+  const dir = `${root}.planning/changelog.d/`
+  const names = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : []
+  const fragments = names.map((name) => ({ name, entries: parseFragment(name, readFileSync(dir + name, 'utf8')) }))
+  const file = `${root}.planning/changelog.md`
+  const changelog = foldChangelog(readFileSync(file, 'utf8'), next, date, fragments)
+  if (changelog === null) return null
+  writeFileSync(file, changelog)
+  writeFileSync(`${root}VERSION`, `${next}\n`)
+  for (const name of names) unlinkSync(dir + name)
+  return { current, next, names, entries: fragments.flatMap((f) => f.entries) }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const args = process.argv.slice(2)
     const opt = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d)
-    const flag = args.find((a) => a.startsWith('--') && a !== '--base' && a !== '--date')
+    const flag = args.find((a) => a.startsWith('--') && !['--base', '--date', '--entry'].includes(a))
     if (flag) throw new Error(`unknown option "${flag}"`)
     const kinds = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--base' && args[i - 1] !== '--date')
     if (kinds.some((k) => k !== 'minor' && k !== 'major')) throw new Error(`unknown argument "${kinds.join(' ')}"`)
-    const kind = kinds.includes('major') ? 'major' : 'minor'
     const root = fileURLToPath(new URL('..', import.meta.url))
-    const current = execFileSync('git', ['show', `refs/heads/${opt('--base', 'main')}:VERSION`], { cwd: root, encoding: 'utf8' })
-    const next = nextVersion(current, kind)
-    const dir = `${root}.planning/changelog.d/`
-    const names = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : []
-    const fragments = names.map((name) => ({ name, entries: parseFragment(name, readFileSync(dir + name, 'utf8')) }))
-    const file = `${root}.planning/changelog.md`
-    const changelog = foldChangelog(readFileSync(file, 'utf8'), next, opt('--date', localDate()), fragments)
-    if (changelog === null) {
+    const done = bump(root, { kind: kinds.includes('major') ? 'major' : 'minor', base: opt('--base', 'main'), date: opt('--date', localDate()) })
+    if (done === null) {
       console.log('no changelog entry: no bump')
     } else {
-      writeFileSync(file, changelog)
-      writeFileSync(`${root}VERSION`, `${next}\n`)
-      for (const name of names) unlinkSync(dir + name)
-      console.log(`${current.trim()} -> ${next}${names.length ? ` (folded ${names.join(', ')})` : ''}`)
+      console.log(`${done.current} -> ${done.next}${done.names.length ? ` (folded ${done.names.join(', ')})` : ''}`)
+      // --entry: the entries folded, for the done footer's Changelog: line.
+      if (args.includes('--entry')) for (const e of done.entries) console.log(e)
     }
   } catch (e) {
     console.error(`bump-version: ${e.message}`)

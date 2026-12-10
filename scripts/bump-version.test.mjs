@@ -95,6 +95,15 @@ test('cli: minor by default, fragment removed, VERSION written', () => {
   } finally { r.done() }
 })
 
+test('cli: --entry prints the entries folded after the summary', () => {
+  const r = repo('- Ajouté — un.\n\n- Corrigé — deux.\n')
+  try {
+    const res = r.run('--entry')
+    assert.equal(res.status, 0)
+    assert.equal(res.stdout, '0.5 -> 0.6 (folded w.md)\n- Ajouté — un.\n- Corrigé — deux.\n')
+  } finally { r.done() }
+})
+
 test('cli: major only when asked', () => {
   const r = repo('- Added — new.\n')
   try {
