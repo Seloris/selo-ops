@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionWait } from "../data/sessionView.ts";
-import { answersByWaitOf, answersOf, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, isOpenWait, isResolvedCode, mergedWaitOf, permissionAnswerOf, readOnlyReason, sentOutcomeOf, waitGroupsOf, type AnswerDraft } from "./waits.ts";
+import { answerSetOf, answersByWaitOf, answersOf, composerAnswersOf, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, isOpenWait, isResolvedCode, mergedWaitOf, permissionAnswerOf, readOnlyReason, sentOutcomeOf, waitGroupsOf, type AnswerDraft } from "./waits.ts";
 
 const NOW = Date.parse("2026-11-16T10:00:00.000Z");
 
@@ -141,6 +141,52 @@ describe("waits (sessions-live FR-74, FR-75)", () => {
       expect(sentOutcomeOf({ release: true })).toBe("released");
       expect(sentOutcomeOf({ behavior: "allow" })).toBe("sent");
       expect(sentOutcomeOf({ answers: { "Which colour?": "Blue" } })).toBe("sent");
+    });
+  });
+  describe("« Répondre » answering the set (sessions-live FR-177)", () => {
+    const unsent = () => false;
+
+    it("takes the composer as the answer while the session's only wait is an open question set", () => {
+      const first = buildWait();
+      const second = buildWait({ stamp: "second", questions: [sizes] });
+      expect(answerSetOf([first, second], NOW, unsent)).toEqual([first, second]);
+    });
+
+    it("keeps the composer disabled for a permission, a read-only wait or several waits", () => {
+      expect(answerSetOf([buildWait({ kind: "permission", questions: null })], NOW, unsent)).toBeNull();
+      expect(answerSetOf([buildWait({ waitUntil: "2026-11-16T10:00:00.000Z" })], NOW, unsent)).toBeNull();
+      expect(answerSetOf([buildWait(), buildWait({ stamp: "sub", agentId: "agent-1" })], NOW, unsent)).toBeNull();
+      expect(answerSetOf([buildWait({ questions: [] })], NOW, unsent)).toBeNull();
+      expect(answerSetOf([], NOW, unsent)).toBeNull();
+    });
+
+    it("answers only the waits of a set partly sent, none once all went", () => {
+      const first = buildWait();
+      const second = buildWait({ stamp: "second", questions: [sizes] });
+      expect(answerSetOf([first, second], NOW, (stamp) => stamp === first.stamp)).toEqual([second]);
+      expect(answerSetOf([first, second], NOW, () => true)).toBeNull();
+    });
+
+    it("gives the text to every question left unanswered, the choices picked kept", () => {
+      const draft: AnswerDraft = { "Which colour?": { picked: ["Red"], text: "" } };
+      expect(composerAnswersOf([question(), sizes], draft, "  Medium please ")).toEqual({ "Which colour?": "Red", "Which sizes?": "Medium please" });
+      expect(composerAnswersOf([question()], {}, "Green")).toEqual({ "Which colour?": "Green" });
+    });
+
+    it("leaves no question for the text once the carousel answered them all, so « Envoyer » waits", () => {
+      const draft: AnswerDraft = { "Which colour?": { picked: ["Red"], text: "" }, "Which sizes?": { picked: [], text: "XL" } };
+      expect(isAnswerComplete([question(), sizes], draft)).toBe(true);
+      expect(composerAnswersOf([question(), sizes], draft, "dropped")).toEqual({ "Which colour?": "Red", "Which sizes?": "XL" });
+    });
+
+    it("ignores the draft of a question already sent, answering only the waits left", () => {
+      const first = buildWait();
+      const second = buildWait({ stamp: "second", questions: [sizes] });
+      const left = answerSetOf([first, second], NOW, (stamp) => stamp === first.stamp)!;
+      const draft: AnswerDraft = { "Which colour?": { picked: [], text: "sent before" } };
+      const questions = left.flatMap((w) => w.questions ?? []);
+      expect(isAnswerComplete(questions, draft)).toBe(false);
+      expect(composerAnswersOf(questions, draft, "M")).toEqual({ "Which sizes?": "M" });
     });
   });
 });

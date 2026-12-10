@@ -1,0 +1,1 @@
+- Ajouté — Quand une session attend la réponse à une question, le champ « Répondre » reste utilisable : le texte envoyé répond aux questions encore sans réponse, les choix déjà cochés gardés.

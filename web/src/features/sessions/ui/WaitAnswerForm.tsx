@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Checkbox } from "../../../shared/ui/Checkbox.tsx";
@@ -33,6 +33,7 @@ export function WaitAnswerForm({
   isDisabled,
   error,
   onSend,
+  onDraft,
 }: {
   wait: SessionWait;
   now: number;
@@ -47,8 +48,11 @@ export function WaitAnswerForm({
   isDisabled: boolean;
   error: string | null;
   onSend: (body: WaitAnswerBody) => void;
+  // sessions-live FR-177: the options picked and texts typed, for « Répondre » to answer the rest of the set.
+  onDraft?: (draft: AnswerDraft) => void;
 }) {
   const [draft, setDraft] = useState<AnswerDraft>({});
+  useEffect(() => onDraft?.(draft), [draft, onDraft]);
   const [message, setMessage] = useState("");
   const [pressed, setPressed] = useState<string | null>(null);
   // The slide shown when there are several questions, and the questions whose « Autre réponse » is unfolded.

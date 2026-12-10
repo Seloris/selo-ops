@@ -72,6 +72,20 @@ export function answersOf(questions: readonly Question[], draft: AnswerDraft): R
   );
 }
 
+// sessions-live FR-177: the waits « Répondre » answers, those of the set not sent yet, while the session's only wait is one
+// open question set; null otherwise (a permission, a read-only wait, several waits), « Répondre » then keeping its reason.
+export function answerSetOf(waits: readonly SessionWait[], now: number, isSent: (stamp: string) => boolean): SessionWait[] | null {
+  const groups = waitGroupsOf(waits, now);
+  const group = groups.length === 1 ? groups[0]! : [];
+  const unsent = group.filter((w) => !isSent(w.stamp));
+  const isSet = group[0]?.kind === "question" && isOpenWait(group[0], now) && unsent.some((w) => (w.questions ?? []).length > 0);
+  return isSet ? unsent : null;
+}
+
+// sessions-live FR-177: « Répondre »'s text is the free answer of each question the carousel left unanswered, its picks kept.
+export const composerAnswersOf = (questions: readonly Question[], draft: AnswerDraft, text: string) =>
+  answersOf(questions, Object.fromEntries(questions.map((q) => [q.question, isAnswered(q, draft) ? draft[q.question]! : { picked: [], text }])));
+
 // A deny's message, trimmed, only when there is one: the hook then sends its own.
 export const permissionAnswerOf = (behavior: "allow" | "deny", message: string) => {
   const text = message.trim();

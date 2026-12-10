@@ -34,6 +34,7 @@ import { hasFeedback } from "./feedback.ts";
 import { AttentionRead } from "./AttentionRead.tsx";
 import { Dock } from "./Dock.tsx";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
+import { answerSetOf, answersByWaitOf, composerAnswersOf, isAnswerComplete, type AnswerDraft } from "./waits.ts";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, resumeCommand, stageText, titleText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -154,7 +155,8 @@ export function SessionDetail({
   // sessions-live FR-76: the session's screen, undefined until its first read while its « Écran » tab shows.
   screen: { text: string | undefined; isFailed: boolean };
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
-  reply: Omit<ComponentProps<typeof ReplyForm>, "onUse" | "onIdle"> | null;
+  // `canAnswerWait`: FR-177's answer to a hook-held question set may take it (no switched-off dev agent).
+  reply: (Omit<ComponentProps<typeof ReplyForm>, "onUse" | "onIdle"> & { canAnswerWait?: boolean }) | null;
   // sessions-live FR-75: the answers to the session's waits « en attente ».
   waitAnswers: WaitAnswers;
   onClose: () => void;
@@ -954,7 +956,28 @@ export function SessionDetail({
     next: { icon: <PromptIcon />, hue: styles.dockNext, title: t("sessions.actions.next"), aside: undefined },
     reply: { icon: <ChatIcon />, hue: styles.dockCalm, title: calmText(s), aside: undefined },
   }[dockKind];
-  const waitReason = s.waits.length > 0 ? (reply?.reason ?? null) : null;
+  // sessions-live FR-177: while the session's only wait is an open question set, « Répondre » answers what the carousel
+  // left unanswered with its text, the options picked kept, through the carousel's own sends.
+  const [answerDraft, setAnswerDraft] = useState<AnswerDraft>({});
+  // The hook's set takes it whatever the CLI mode, a dev agent switched off aside (FR-71).
+  const answerSet =
+    reply?.canAnswerWait === true && (s.replyBlock === "waiting" || s.replyBlock === "cli_off") ? answerSetOf(s.waits, now, (stamp) => waitAnswers.outcomeOf(stamp) !== null) : null;
+  const setQuestions = answerSet?.flatMap((w) => w.questions ?? []) ?? [];
+  // Every question already answered in the carousel: the text would go nowhere, so « Envoyer » waits with its reason.
+  const isSetAnswered = answerSet !== null && isAnswerComplete(setQuestions, answerDraft);
+  const shownReply: typeof reply =
+    reply === null || answerSet === null
+      ? reply
+      : {
+          ...reply,
+          reason: isSetAnswered ? t("sessions.reply.answerComplete") : null,
+          isQueue: false,
+          isAnswer: !isSetAnswered,
+          isPending: waitAnswers.isBusy,
+          error: null,
+          onSend: (text, _attachments, onSent) => waitAnswers.onSend(answersByWaitOf(answerSet, { answers: composerAnswersOf(setQuestions, answerDraft, text) }), onSent),
+        };
+  const waitReason = s.waits.length > 0 ? (shownReply?.reason ?? null) : null;
   const isReplyFolded = reply !== null && (dockKind === "next" || dockKind === "mergeDone" || waitReason !== null) && replyHeld === null;
   const replyLineText = waitReason === null ? t("sessions.dock.replyLine") : t("sessions.reply.inlineOff", { reason: waitReason });
   const replyLine = isReplyFolded && (
@@ -968,7 +991,9 @@ export function SessionDetail({
   const dockBody = (
     <>
       <div className={styles.dockMain} data-give={48}>
-        {dockKind === "awaited" && s.waits.length > 0 && <WaitList waits={s.waits} now={now} answers={waitAnswers} isPhone={isSmall} end={isLineInWait && replyLine} />}
+        {dockKind === "awaited" && s.waits.length > 0 && (
+          <WaitList waits={s.waits} now={now} answers={waitAnswers} isPhone={isSmall} end={isLineInWait && replyLine} onDraft={setAnswerDraft} />
+        )}
         {dockKind === "awaited" && commitBody && <pre className={styles.commitBody}>{commitBody}</pre>}
         {dockKind === "next" && nextBody}
         {dockKind === "mergeDone" && archiveMerge !== null && (
@@ -982,13 +1007,13 @@ export function SessionDetail({
         {/* sessions-live FR-151: a launch has no conversation yet, so its queued messages show above « Répondre ». */}
         {queued && isLaunch(s) && <QueuedList queued={queued} />}
       </div>
-      {reply &&
+      {shownReply &&
         (isReplyFolded ? (
           !isLineInWait && replyLine
         ) : (
           <div className={styles.reply}>
             <ReplyForm
-              {...reply}
+              {...shownReply}
               onUse={() => setReplyHeld((held) => held ?? "used")}
               onIdle={(isSent) => setReplyHeld((held) => (isSent || held === "used" ? null : held))}
             />

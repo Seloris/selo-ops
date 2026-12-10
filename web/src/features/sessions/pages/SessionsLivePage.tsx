@@ -679,6 +679,8 @@ export function SessionsLivePage() {
       isPending: reply.isPending,
       reason: agentOff ?? replyBlockText(s.replyBlock),
       isQueue: false,
+      // sessions-live FR-177: a question set held by the hook may take « Répondre » as its answer, a switched-off dev agent aside.
+      canAnswerWait: agentOff === null,
       error: replyErrorOf(s.id),
       onSend: (prompt: string, attachments: string[], onSent: () => void) => sendReply(s, prompt, attachments, onSent),
       onUpload: uploadAttachment,
@@ -769,7 +771,7 @@ export function SessionsLivePage() {
           : null,
       outcomeOf: (stamp) => waitOutcomes.get(stamp) ?? null,
       // A set of questions (FR-75) sends each wait its answers in turn: one answer at a time, the toast once all went.
-      onSend: (sends: readonly { stamp: string; body: WaitAnswerBody }[]) => {
+      onSend: (sends: readonly { stamp: string; body: WaitAnswerBody }[], onSent?: () => void) => {
         const settle = (stamp: string, outcome: WaitOutcome) => setWaitOutcomes((outcomes) => new Map(outcomes).set(stamp, outcome));
         void (async () => {
           for (const { stamp, body } of sends) {
@@ -781,6 +783,7 @@ export function SessionsLivePage() {
             }
             settle(stamp, sentOutcomeOf(body));
           }
+          onSent?.();
           const first = sends[0];
           if (first === undefined) return;
           showToast(

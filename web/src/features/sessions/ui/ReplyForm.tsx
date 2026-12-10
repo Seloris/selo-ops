@@ -15,6 +15,7 @@ export function ReplyForm({
   isPending,
   reason,
   isQueue,
+  isAnswer = false,
   error,
   onSend,
   onUse,
@@ -27,6 +28,8 @@ export function ReplyForm({
   reason: string | null;
   // sessions-live FR-151: the session works in the background: « Envoyer » queues the text, the usual replies wait.
   isQueue: boolean;
+  // sessions-live FR-177: « Envoyer » answers the question set the session waits on: the usual replies wait, no file goes.
+  isAnswer?: boolean;
   // Why the last reply was refused or failed, in the page's words; the text stays.
   error: string | null;
   // `attachments`: the ids of the files stored; `onSent`: called once the reply is sent, to clear the text and the files.
@@ -39,7 +42,8 @@ export function ReplyForm({
   const [text, setText] = useState("");
   const errorId = useId();
   const attachments = useAttachments(onUpload);
-  const isSendable = canSendReply(text) && !isPending && reason === null && !attachments.isStoring;
+  const isAttachRefused = isAnswer && attachments.files.length > 0;
+  const isSendable = canSendReply(text) && !isPending && reason === null && !attachments.isStoring && !isAttachRefused;
   const send = () => {
     if (isSendable)
       onSend(text.trim(), attachments.ids, () => {
@@ -71,12 +75,17 @@ export function ReplyForm({
         </p>
       )}
       {reason !== null && <p className={styles.reason}>{reason}</p>}
+      {isAttachRefused && (
+        <p className={styles.error} role="alert">
+          {t("sessions.reply.answerNoFiles")}
+        </p>
+      )}
       {/* FR-133: the whole line is the drop target, the attached files in a row under it. */}
       <AttachmentDrop attachments={attachments}>
         <div className={styles.line}>
           <div className={styles.options} role="group" aria-label={t("sessions.reply.options")}>
             {options.map((label) => (
-              <Button key={label} size="sm" disabled={isPending || reason !== null || isQueue} onClick={() => onSend(label, [], () => undefined)}>
+              <Button key={label} size="sm" disabled={isPending || reason !== null || isQueue || isAnswer} onClick={() => onSend(label, [], () => undefined)}>
                 {label}
               </Button>
             ))}
@@ -111,6 +120,7 @@ export function ReplyForm({
         </div>
       </AttachmentDrop>
       {isQueue && <p className={styles.reason}>{t("sessions.reply.queueHint")}</p>}
+      {isAnswer && <p className={styles.reason}>{t("sessions.reply.answerHint")}</p>}
     </form>
   );
 }
