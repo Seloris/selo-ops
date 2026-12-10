@@ -1,1 +1,0 @@
-- Corrigé — Le moniteur de bugs n'analyse plus les sessions de Selo Ops lui-même (agent dev, orchestrateurs, recherches, recettes, merges) et reçoit des événements plus courts ; « Forcer pilot en fastlane » ne touche plus un merge, et une version publiée après minuit porte la date du jour.
