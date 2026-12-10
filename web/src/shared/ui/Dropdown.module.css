@@ -76,6 +76,7 @@
   background: transparent;
   border: 0;
   cursor: default;
+  pointer-events: auto;
 }
 
 .panel {
@@ -100,12 +101,14 @@
   right: 0;
 }
 
-/* `isFloating`: a popover in the top layer, placed by its trigger's box (the inline style). */
+/* `isFloating`: a popover in the top layer, placed by its trigger's box (the inline style). The top layer still inherits
+   from its DOM ancestors: a toolbar shown on hover alone (`pointer-events: none`) must not make it click-through. */
 .floating {
   position: fixed;
   inset: auto;
   margin: 0;
   color: var(--text);
+  pointer-events: auto;
 }
 
 /* `ContextMenu`: the top layer's sheet, the whole screen, and its panel at the pointer (the inline style). */
@@ -120,6 +123,7 @@
   color: var(--text);
   background: transparent;
   border: 0;
+  pointer-events: auto;
 }
 
 .atPointer {

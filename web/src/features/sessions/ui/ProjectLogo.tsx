@@ -1,4 +1,7 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { floatingPlace } from "../../../shared/lib/floatingPlace.ts";
+import { useCloseOnMove } from "../../../shared/lib/useCloseOnMove.ts";
+import { useCloseOnOutsidePress } from "../../../shared/lib/useCloseOnOutsidePress.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
@@ -50,23 +53,32 @@ function LogoPopover({ name, saved, isSaving, label, onSave, onClose }: { name: 
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const initialsId = useId();
+  const [place, setPlace] = useState<CSSProperties | undefined>(undefined);
 
-  // The group's backdrop-filter traps a fixed overlay inside it: a press anywhere outside closes instead; Échap too.
+  // In the top layer, under the tile (above it when the room below is short), whole in the window: neither the list's
+  // scrolling column nor a later block clips or covers it.
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    const rect = panel?.parentElement?.getBoundingClientRect();
+    if (!panel || rect === undefined) return;
+    panel.showPopover();
+    setPlace(floatingPlace(rect, { width: panel.offsetWidth, height: panel.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }, "start", 8));
+    // Not `autoFocus`: it would scroll the list to the field before the panel is placed, and the scroll closes it.
+    panel.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
+  }, []);
+  useCloseOnMove(true, ref, onClose);
+  // The group's backdrop-filter traps a fixed overlay inside it: a press anywhere outside closes instead.
+  useCloseOnOutsidePress(true, (target) => ref.current?.parentElement?.contains(target) ?? true, onClose);
+
+  // Échap closes it too.
   useEffect(() => {
-    const onPress = (e: PointerEvent) => {
-      if (ref.current && !ref.current.parentElement?.contains(e.target as Node)) onClose();
-    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
       onClose();
     };
-    document.addEventListener("pointerdown", onPress);
     window.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPress);
-      window.removeEventListener("keydown", onKey, true);
-    };
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
   const draft: Logo = { initials, background, foreground: foreground ?? textOf(background) };
@@ -81,7 +93,7 @@ function LogoPopover({ name, saved, isSaving, label, onSave, onClose }: { name: 
   };
 
   return (
-    <div ref={ref} className={styles.popover} role="dialog" aria-label={label}>
+    <div ref={ref} className={styles.popover} style={place} popover="manual" role="dialog" aria-label={label}>
       <div className={styles.head}>
         <b>{label}</b>
         <IconButton label={t("sessions.logo.close")} onClick={onClose}>
@@ -107,7 +119,6 @@ function LogoPopover({ name, saved, isSaving, label, onSave, onClose }: { name: 
           className={styles.initials}
           value={initials}
           maxLength={2}
-          autoFocus
           aria-invalid={!isValid}
           onChange={(e) => setInitials(e.target.value.replace(/\s/g, "").toUpperCase())}
         />

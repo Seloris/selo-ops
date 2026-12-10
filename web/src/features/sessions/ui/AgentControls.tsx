@@ -1,4 +1,6 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { floatingPlace } from "../../../shared/lib/floatingPlace.ts";
+import { useCloseOnMove } from "../../../shared/lib/useCloseOnMove.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownCheck, DropdownItem, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
@@ -160,6 +162,7 @@ export function AgentButtons({ agent, actions, recetteOff = null }: { agent: Age
           size="sm"
           align="end"
           hasChevron={false}
+          isFloating
           disabled={isBusy}
           isOpen={isMenuOpen}
           onToggle={() => setMenuOpen((open) => !open)}
@@ -167,15 +170,17 @@ export function AgentButtons({ agent, actions, recetteOff = null }: { agent: Age
           closeLabel={t("sessions.agent.moreClose")}
           panelLabel={t("sessions.agent.more")}
         >
-          <AgentMenuItems
-            agent={agent}
-            actions={actions}
-            onDone={() => setMenuOpen(false)}
-            onAskReset={() => {
-              setMenuOpen(false);
-              setConfirm("reset");
-            }}
-          />
+          <div className={styles.menu}>
+            <AgentMenuItems
+              agent={agent}
+              actions={actions}
+              onDone={() => setMenuOpen(false)}
+              onAskReset={() => {
+                setMenuOpen(false);
+                setConfirm("reset");
+              }}
+            />
+          </div>
         </Dropdown>
         {confirm === "reset" && <AgentResetConfirm agent={agent} actions={actions} returnTo={moreRef} onDone={() => setConfirm(null)} />}
       </span>
@@ -184,7 +189,8 @@ export function AgentButtons({ agent, actions, recetteOff = null }: { agent: Age
 }
 
 // FR-103: the confirmation anchored under the control clicked, « Annuler » focused; Échap or a click outside cancels,
-// the focus going back to that control. In the top layer (a popover), so that a dimmed row (`.dim`) nor a later row covers it.
+// the focus going back to that control. In the top layer (a popover), so that a dimmed row (`.dim`), a later row nor a
+// later block covers it, whole in the window.
 function AgentConfirm({
   title,
   message,
@@ -203,19 +209,24 @@ function AgentConfirm({
   const id = useId();
   const cancel = () => {
     onCancel();
-    returnTo.current?.querySelector<HTMLElement>("input, button")?.focus();
+    returnTo.current?.querySelector<HTMLElement>("input, button")?.focus({ preventScroll: true });
   };
   const layerRef = useRef<HTMLDivElement>(null);
+  const confirmRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [place, setPlace] = useState<CSSProperties | undefined>(undefined);
   useLayoutEffect(() => {
     const rect = returnTo.current?.getBoundingClientRect();
-    if (layerRef.current === null || rect === undefined) return;
+    const confirm = confirmRef.current;
+    if (layerRef.current === null || confirm === null || rect === undefined) return;
     layerRef.current.showPopover();
-    // Right-aligned under the control; on a phone it spans the screen, as the Dropdown's.
-    setPlace({ top: rect.bottom + 6, ...(window.innerWidth <= 600 ? { left: 16, right: 16 } : { right: Math.max(16, window.innerWidth - rect.right) }) });
-    cancelRef.current?.focus();
+    // Right-aligned under the control, above it when the room below is short, whole in the window; on a phone it spans
+    // the screen, as the Dropdown's.
+    const { left, ...room } = floatingPlace(rect, { width: confirm.offsetWidth, height: confirm.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }, "end");
+    setPlace({ ...room, ...(window.innerWidth <= 600 ? { left: 16, right: 16 } : { left }) });
+    cancelRef.current?.focus({ preventScroll: true });
   }, [returnTo]);
+  useCloseOnMove(true, confirmRef, cancel);
   const onEscape = useEffectEvent(cancel);
   useEffect(() => {
     // Captured first, as the Dropdown's, so the page's own Échap (closing a detail) never sees it.
@@ -231,7 +242,7 @@ function AgentConfirm({
   return (
     <div ref={layerRef} className={styles.layer} popover="manual">
       <button type="button" className={styles.away} aria-label={t("sessions.agent.confirmCancel")} tabIndex={-1} onClick={cancel} />
-      <div className={styles.confirm} style={place} role="alertdialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-text`}>
+      <div ref={confirmRef} className={styles.confirm} style={place} role="alertdialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-text`}>
         <h3 id={`${id}-title`}>{title}</h3>
         <p id={`${id}-text`}>{message}</p>
         <div className={styles.buttons}>

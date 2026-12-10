@@ -48,12 +48,12 @@
   box-shadow: 0 0 0 3px var(--focus);
 }
 
-/* sessions-live FR-119: anchored under the tile. */
+/* sessions-live FR-119: a popover in the top layer, placed by the tile's box (the inline style). */
 .popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: -6px;
-  z-index: 30;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;

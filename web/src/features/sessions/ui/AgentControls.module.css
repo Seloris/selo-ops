@@ -4,7 +4,13 @@
   align-items: center;
 }
 
-/* The top layer's sheet: the whole screen, transparent, a click outside the confirmation landing on `.away`. */
+/* The « ⋯ » menu's width, its items' lines wrapping: a floating panel would otherwise take their whole length. */
+.menu {
+  max-width: 280px;
+}
+
+/* The top layer's sheet: the whole screen, transparent, a click outside the confirmation landing on `.away`. It inherits
+   from the row's toolbar, shown on hover alone (`pointer-events: none`): it takes the clicks itself, whatever the hover. */
 .layer {
   position: fixed;
   inset: 0;
@@ -16,6 +22,7 @@
   color: var(--text);
   background: transparent;
   border: 0;
+  pointer-events: auto;
 }
 
 .away {
@@ -42,6 +49,7 @@
   box-shadow: var(--shadow-pop);
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
+  overflow: auto;
 }
 
 .confirm h3 {
