@@ -1,1 +1,0 @@
-- Corrigé — Dans Sessions live, le menu « ⋯ » d’un agent, sa confirmation « Réinitialiser » ou « Désactiver » et l’éditeur de logo d’un projet s’affichent au-dessus de tout, entiers dans la fenêtre, et restent cliquables même quand la souris quitte la ligne.
