@@ -143,7 +143,7 @@ import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
 import { SESSIONS_SETTINGS_KEY, hiddenProjectsOf, movedTo, orderedBy, projectOrderOf } from "../ui/projectOrder.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
-import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, titleText, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
+import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { DetailSwitch } from "../ui/DetailSwitch.tsx";
 import { frontOf, type Front } from "../ui/detailSwitch.ts";
 import { comboOf, shortcutOf, shortcutParts } from "../../settings/ui/shortcut.ts";
@@ -491,7 +491,7 @@ export function SessionsLivePage() {
   const lookedUp = useSessionLookupsQuery(lookupIds);
   const openRef = useRef<(id: string) => void>(() => {});
   const sessionRefs = useMemo<SessionRefs>(() => {
-    const byId = new Map([...sessions, ...(wholeSelected.data ? [wholeSelected.data] : []), ...lookedUp].map((s) => [s.id, { id: s.id, title: titleText(s) }]));
+    const byId = new Map([...sessions, ...(wholeSelected.data ? [wholeSelected.data] : []), ...lookedUp].map((s) => [s.id, { id: s.id, title: s.title }]));
     const refs = [...byId.values()];
     return { resolve: (ref) => resolveRef(ref, refs), onOpen: (id) => openRef.current(id) };
   }, [sessions, wholeSelected.data, lookedUp]);
@@ -1677,7 +1677,7 @@ export function SessionsLivePage() {
               kind={workbenchId !== null ? "workbench" : "server"}
               project={workbenchProject?.name ?? zoneId}
               readyCount={workbenchId !== null ? (workbenchProject?.landingReadyCount ?? 0) : 0}
-              sessionTitle={titleText(selected)}
+              sessionTitle={selected.title}
               sessionTone={toneOf(selected)}
               front={front}
               comboParts={shortcutParts(switchShortcut)}
@@ -1928,7 +1928,7 @@ export function SessionsLivePage() {
         <FeedbackDialog
           key={`${feedbackFor.kind}-${feedbackFor.session.id}`}
           kind={feedbackFor.kind}
-          sessionTitle={titleText(feedbackFor.session)}
+          sessionTitle={feedbackFor.session.title}
           isPending={feedbackSend?.sessionId === feedbackFor.session.id && feedbackSend.isPending}
           error={feedbackSend?.sessionId === feedbackFor.session.id ? feedbackSend.error : null}
           models={launchModels}

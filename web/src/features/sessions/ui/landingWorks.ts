@@ -1,5 +1,4 @@
 import { isFinished, isOpen, type FullSession, type Session } from "../data/sessionView.ts";
-import { titleText } from "./sessionText.ts";
 
 export type LandingWork = Session["landingWorks"][number];
 export type LandingStep = LandingWork["step"];
@@ -24,7 +23,7 @@ export function workViewsOf(landing: Session, sessions: readonly Session[], tick
     const ticket = w.sessionId === null ? null : ticketOf(w.sessionId);
     const before = landing.landingWorks[i - 1];
     const startedAt = w.step === "waiting" ? null : i === 0 ? landing.createdAt : (before?.commit?.at ?? null);
-    return { ...w, title: ticket?.title ?? (session === null ? w.worktree : titleText(session)), ticket: ticket?.id ?? null, session, startedAt };
+    return { ...w, title: ticket?.title ?? (session === null ? w.worktree : session.title), ticket: ticket?.id ?? null, session, startedAt };
   });
 }
 

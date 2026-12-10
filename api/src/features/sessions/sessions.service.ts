@@ -28,6 +28,8 @@ import { BRANCH } from "../projects/projects.journal.js";
 import { landedSessionOf, landingVersionOf, pathKey, readLandingBase, sameCommit, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
 import type { SessionArchiveRepository, SessionConsultationRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
+import { landingTitleOf, titleOf } from "./sessions.title.js";
+import type { TicketLinkReader } from "../tickets/tickets.service.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLanding, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
@@ -187,6 +189,12 @@ const isEventsRun = (r: ExportRun) => {
   return isSeloOpsPrompt(text) || isSheetPrompt(text);
 };
 
+// `session` BR-75: the first main run the export keeps whose request is not one of Selo Ops' own prompts, else its first.
+const firstRequestRunOf = (file: SessionFile, current: ExportRun) => {
+  const mains = mainRunsOf(file, current);
+  return mains.find((r) => !isEventsRun(r)) ?? mains[0] ?? current;
+};
+
 const toSubagent = (r: ExportRun) => ({
   // An older export without `agentType`: a request a selo skill overwrote is no type.
   type: r.agentType ?? (r.skill ? "" : r.request) ?? "",
@@ -321,7 +329,7 @@ export const DEAD_RUN_MS = 10 * 60_000;
 const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 
 // What the export, a status file or a launch gives of a session; the list adds the rest.
-type ListedSession = Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields>;
+type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields>;
 
 function toSession(
   file: SessionFile,
@@ -704,6 +712,7 @@ export function createSessionService({
   slots,
   landingReader,
   landingLinks,
+  ticketLinks,
   tasks = () => Promise.resolve({ research: new Set<string>(), recette: new Set<string>(), proposals: new Map<string, string[]>() }),
   discussionFilter = () => Promise.resolve(() => false),
   replyStopPoll = REPLY_STOP_POLL,
@@ -750,6 +759,8 @@ export function createSessionService({
   // sessions-live FR-159: git's record of the repositories' worktrees, read by plain fs.
   landingReader: Pick<LandingReader, "read" | "worktrees">;
   landingLinks: Pick<SessionLandingRepository, "list" | "setLanded">;
+  // `session` BR-75, `ticket` BR-11: each session's ticket, read from the given base checkouts' tickets files.
+  ticketLinks: TicketLinkReader;
   // `session` BR-22: the research and recette sessions, and each research's proposals waiting (`researcher` BR-05), keyed
   // `{question id}:{index}`.
   // `ticket` BR-10: each research started as a gone one's successor, mapped to it.
@@ -1073,6 +1084,27 @@ export function createSessionService({
         const { works, release } = landingWorksOf(rows, entries, withLanded(session.id, commitsOfFile(session.id)), { isRunning, isAwaitingAnswer: session.state === "awaiting-answer" }, subjectOf, skippedFiles);
         return { landingWorks: works, landingRelease: release, commits: withLanded(session.id, session.commits).map(({ sha, subject }) => ({ sha, subject })) };
       };
+      // `session` BR-75: the tickets of every base checkout, read once per list.
+      const ticketOf = ticketLinks(projects.map((p) => mainRootOf(p.repo ?? p.root)));
+      const titleOfSession = (session: ListedSession): string => {
+        const file = fileOf.get(session.id);
+        const current = file === undefined ? null : currentOf(file);
+        const firstRun = file === undefined || current === null ? undefined : firstRequestRunOf(file, current);
+        const launchRequest = orchestratorRequestOf.get(session.id) ?? null;
+        const request =
+          launchRequest !== null ? { text: launchRequest, isImage: false }
+          : firstRun !== undefined ? { text: cleanRequest(firstRun.request ?? "").text, isImage: imageRequestRunIds.has(firstRun.id) }
+          : { text: session.request, isImage: session.isRequestImage };
+        const blueprintName = file === undefined || current === null ? undefined : mainRunsOf(file, current).find((r) => r.blueprint)?.blueprint;
+        const blueprint = blueprintName == null ? null : (projects.filter((p) => (p.repo ?? p.root) === session.projectId).flatMap((p) => p.blueprints).find((b) => b.name === blueprintName)?.title ?? null);
+        return titleOf({
+          name: nameOf.get(session.id) ?? null,
+          ticket: ticketOf.get(session.id) ?? null,
+          landing: landingOfId.has(session.id) ? (landingTitleOf(request.text) ?? landingTitleOf(session.request)) : null,
+          blueprint,
+          request,
+        });
+      };
       const isCliOn = await appSettings.isCliLaunch();
       // `dev-agent` BR-13: an agent's `claude --bg` process ends between turns; its session stays open until archived.
       const isClosedOf = (session: Pick<Session, "id" | "isClosed" | "isArchived">) => session.isClosed && (session.isArchived || (session.id !== bugMonitorId && !devAgentIds.has(session.id)));
@@ -1102,6 +1134,7 @@ export function createSessionService({
         worktreeState: worktreeStateOf(session.folder, worktreesOf(session.projectId)),
         note: noteOf.get(session.id) ?? null,
         name: nameOf.get(session.id) ?? null,
+        title: titleOfSession(session),
         // `session` BR-38: a monitor, past or current, has no parent, a link recorded before `dev-agent` BR-08's fix (under the dev agent) ignored.
         // sessions-live FR-156: a landing shows under its parent only when that is a dev agent, else a root of the list, its
         // launcher's link (`session_parents`) still routing its events (BR-41).

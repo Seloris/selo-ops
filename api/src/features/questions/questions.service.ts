@@ -402,7 +402,7 @@ export function createQuestionService({
       if (own === null) throw new BusinessRuleError("selo_ops_unknown", "The export lists no project for Selo Ops' own checkout");
       const id = randomUUID();
       const command = `${bugResearchInstructionsOf({ apiUrl })}\n\n${bugReportPromptOf({ id, text, session, project })}`;
-      const name = cutTitle(`Retour de bug · ${session.name ?? session.request}`);
+      const name = cutTitle(`Retour de bug · ${session.title}`);
       const launched = await launches.launch(own.id, { folder: projects.rootOf(own.id), command, title: name, name, isAutoMode: true }, { agent: "researcher", disallowedTools: READ_ONLY });
       if (launched.sessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the bug research without naming its session");
       const question: Question = {

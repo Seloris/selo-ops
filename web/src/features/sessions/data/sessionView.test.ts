@@ -54,6 +54,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     mode: null,
     isIterating: false,
     request: "Fix the build",
+    title: "Fix the build",
     isRequestCut: false,
     isRequestImage: false,
     blueprint: null,
@@ -211,9 +212,9 @@ describe("openCountByProject", () => {
 });
 
 describe("matches", () => {
-  it("finds a landing session by the title it shows, « Merge {worktree} » (`session` BR-53)", () => {
+  it("finds a session by the title it shows, a landing's « Merge {worktree} » (sessions-live FR-86, `session` BR-75)", () => {
     // Arrange
-    const landing = buildSession({ isLanding: true, request: "Land the worktree stats on the base branch" });
+    const landing = buildSession({ isLanding: true, request: "Land the worktree stats on the base branch", title: "Merge stats" });
 
     // Act, Assert
     expect(matches(landing, { projectIds: null, search: "merge stats" }, byId)).toBe(true);
@@ -751,7 +752,7 @@ describe("sub-sessions (sessions-live FR-91)", () => {
       buildSession({ id: "child", parentId: "closed-parent", state: "awaiting-answer" }),
       buildSession({ id: "orphan", parentId: "gone", state: "working" }),
     ];
-    const searchable = [buildSession({ id: "p", request: "Orchestrer" }), buildSession({ id: "c", parentId: "p", request: "Fix the build" })];
+    const searchable = [buildSession({ id: "p", request: "Orchestrer", title: "Orchestrer" }), buildSession({ id: "c", parentId: "p", request: "Fix the build" })];
 
     // Act
     const [block] = groupSessions(sessions, "none", all, byId);

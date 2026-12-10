@@ -35,7 +35,7 @@ import { AttentionRead } from "./AttentionRead.tsx";
 import { Dock } from "./Dock.tsx";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { answerSetOf, answersByWaitOf, composerAnswersOf, isAnswerComplete, type AnswerDraft } from "./waits.ts";
-import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, resumeCommand, stageText, titleText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
+import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, fullTitleOf, laneColor, nextCommands, requestLineOf, resumeCommand, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
 
@@ -833,7 +833,7 @@ export function SessionDetail({
       {mergeHint && <MergeHint hint={mergeHint} onOpen={actions.onOpen} />}
       {landing.line !== null && landing.line.kind !== "entry" && (
         <button type="button" className={styles.launchedBy} onClick={() => landingSession && actions.onOpen(landingSession.id)}>
-          {t(`sessions.detail.landing.${landing.line.kind}`, { title: titleText(landing.line.session) })}
+          {t(`sessions.detail.landing.${landing.line.kind}`, { title: landing.line.session.title })}
         </button>
       )}
       {s.landingVersion !== null && (
@@ -851,20 +851,21 @@ export function SessionDetail({
       </span>
       {parent && (
         <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(parent.id)}>
-          {t(s.researchFollows === parent.id ? "sessions.detail.follows" : "sessions.detail.launchedBy", { title: titleText(parent) })}
+          {t(s.researchFollows === parent.id ? "sessions.detail.follows" : "sessions.detail.launchedBy", { title: parent.title })}
         </button>
       )}
       {follower && (
         <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(follower.id)}>
-          {t("sessions.detail.followedBy", { title: titleText(follower) })}
+          {t("sessions.detail.followedBy", { title: follower.title })}
         </button>
       )}
     </div>
   );
-  // FR-86: a named session keeps its request under its name; `session` BR-21: a note written before stays shown.
-  const underTitle = (s.name !== null || s.note) && (
+  // FR-86: the request under the title when the two differ; `session` BR-21: a note written before stays shown.
+  const requestLine = requestLineOf(s);
+  const underTitle = (requestLine !== null || s.note) && (
     <div className={styles.under}>
-      {s.name !== null && <p className={styles.muted}>{t("sessions.rename.request", { request: requestText(s) })}</p>}
+      {requestLine !== null && <p className={styles.muted}>{t("sessions.rename.request", { request: requestLine })}</p>}
       {s.note && <NoteText note={s.note} />}
     </div>
   );
@@ -873,8 +874,8 @@ export function SessionDetail({
     <div className={styles.head}>
       <div className={styles.row}>
         <span className={styles.state}>{stateTags}</span>
-        <h2 className={styles.title} title={titleText(s)}>
-          {titleText(s)}
+        <h2 className={styles.title} title={fullTitleOf(s) ?? s.title}>
+          {s.title}
         </h2>
         {headButtons}
       </div>
@@ -895,8 +896,8 @@ export function SessionDetail({
         <IconButton label={t("sessions.detail.back")} onClick={onClose}>
           <BackIcon />
         </IconButton>
-        <h2 className={styles.title} title={titleText(s)}>
-          {titleText(s)}
+        <h2 className={styles.title} title={fullTitleOf(s) ?? s.title}>
+          {s.title}
         </h2>
         {!isLaunch(s) && <PinButton session={s} flags={actions.flags} />}
         {moreMenu}

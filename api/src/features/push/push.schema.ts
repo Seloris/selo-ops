@@ -47,7 +47,7 @@ export const notifyChoiceSchema = z
   .meta({ id: "NotifyChoice" });
 
 // app FR-35: a notification raised, as raised: its state (a dev agent's « En attente » included, `dev-agent` BR-09),
-// its project's name and its request then.
+// its project's name and its title then (`session` BR-75).
 export const notificationSchema = z
   .object({
     id: z.number().int(),
@@ -55,7 +55,7 @@ export const notificationSchema = z
     projectId: z.string(),
     projectName: z.string(),
     state: z.union([sessionStateSchema, z.enum(["to-validate", "waiting", "paused"])]),
-    request: z.string(),
+    title: z.string(),
     createdAt: z.iso.datetime(),
     isRead: z.boolean(),
   })

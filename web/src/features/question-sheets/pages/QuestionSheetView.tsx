@@ -11,7 +11,6 @@ import { ActionFailure } from "../../sessions/data/actionFailure.ts";
 import type { Session } from "../../sessions/data/sessionView.ts";
 import { useReplyQueue } from "../../sessions/data/useReplyQueue.ts";
 import { StateLabel } from "../../sessions/ui/SessionBits.tsx";
-import { titleText } from "../../sessions/ui/sessionText.ts";
 import type { WaitAnswers } from "../../sessions/ui/WaitList.tsx";
 import { useAskSheetMutation, useQuestionSheetQuery, useSheetActions } from "../data/useQuestionSheet.ts";
 import { activeOf, columnsOf, discussTargetOf, MAIN, tabsOf, type DiscussionTab } from "../ui/discussionView.ts";
@@ -75,7 +74,7 @@ export function QuestionSheetView({
   const [phoneTab, setPhoneTab] = useState<"points" | "discussion">("points");
   const [widths, setWidths] = useState({ discussion: DISCUSSION_W.initial, points: POINTS_W.initial });
   const sessionId = session.id;
-  const title = titleText(session);
+  const title = session.title;
   const failed = (title: string) => (error: Error) => onFailed(title, reasonOf(error));
   const askAgain = (isWithSubSessions: boolean) => ask.mutate({ sessionId, isWithSubSessions }, { onError: failed(t("questionSheets.toast.askFailed")) });
   const isWide = wide.isOn && !isPhone;

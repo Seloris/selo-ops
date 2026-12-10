@@ -71,7 +71,8 @@ const toDto = (sheet: QuestionSheet, points: SheetPoint[], discussions: SheetDis
           title: p.title,
           context: p.context,
           proposal: p.proposal,
-          source: p.sourceSessionId === null ? null : { sessionId: p.sourceSessionId, name: p.sourceSessionName ?? p.sourceSessionId },
+          // `session` BR-75: the source's title read now; the text stored with the point only once its session is gone.
+          source: p.sourceSessionId === null ? null : { sessionId: p.sourceSessionId, name: list.find((s) => s.id === p.sourceSessionId)?.title ?? p.sourceSessionName ?? p.sourceSessionId },
           status: statusOf(p),
           discussionId: p.discussionId,
           text: p.text,
@@ -131,9 +132,11 @@ export function createQuestionSheetService({
   const read = async (id: string) => {
     const sheet = await found(id);
     const discussions = await sheets.discussions(id);
-    // The sessions are read only for a discussion's state.
-    const all = discussions.some((d) => d.endedAt === null) ? (await sessions.both()).all.sessions : [];
-    return toDto(sheet, await sheets.points(id), discussions, all);
+    const points = await sheets.points(id);
+    // The sessions are read only for a discussion's state or a point's source.
+    const isListNeeded = discussions.some((d) => d.endedAt === null) || points.some((p) => p.sourceSessionId !== null && p.presence !== "removed");
+    const all = isListNeeded ? (await sessions.both()).all.sessions : [];
+    return toDto(sheet, points, discussions, all);
   };
 
   const runOf = (id: string): ExportRun | null => {
@@ -156,8 +159,9 @@ export function createQuestionSheetService({
     else await replyQueue.queue(session.id, { prompt }, queueItem);
   };
 
+  // `session` BR-75: a point's source named by its session's title.
   const namesOf = (list: SessionsResponse, id: string, isWanted: (s: Session) => boolean) =>
-    new Map(list.sessions.filter((s) => s.parentId === id && isWanted(s)).map((s) => [s.id, s.name ?? (s.request || s.id)]));
+    new Map(list.sessions.filter((s) => s.parentId === id && isWanted(s)).map((s) => [s.id, s.title]));
 
   // What was read of the transcript so far: only what comes after it counts.
   const endOffsetOf = async (id: string) => (await sessions.lastExchange(id)).page?.messages.at(-1)?.offset ?? 0;

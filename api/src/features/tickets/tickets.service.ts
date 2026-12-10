@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
@@ -115,6 +115,55 @@ export function ticketOfWork(tickets: StoredTicket[], sessions: ReadonlyMap<stri
     .filter((t) => (recording.length === 0 || recording.includes(t)) && t.status !== "done" && t.status !== "archived" && t.handedAt !== null && Date.parse(t.handedAt) <= at && sessions.get(t.sessionId ?? "")?.worktree === work.worktree)
     .sort((a, b) => (b.handedAt ?? "").localeCompare(a.handedAt ?? ""))[0];
 }
+
+// `ticket` BR-11: a ticket a session is linked to, by its number and title.
+export type TicketLink = { id: number; title: string };
+
+// `ticket` BR-11: each session's ticket over the given base checkouts' files, the one that recorded it last (its history's
+// `session` and `research` events, its dev session at its hand-off, its research at its creation); a deleted ticket
+// (BR-13) is gone from its file, a ticket handed on (BR-19) read in its own project's. Each file read again only when it
+// changes; one that cannot be read links nothing.
+export function createTicketLinkReader() {
+  const cache = new Map<string, { stamp: string; tickets: StoredTicket[] }>();
+  const ticketsAt = (root: string): StoredTicket[] => {
+    let stamp: string;
+    try {
+      const stat = statSync(join(root, TICKETS_FILE));
+      stamp = `${String(stat.mtimeMs)}:${String(stat.size)}`;
+    } catch {
+      cache.delete(root);
+      return [];
+    }
+    const kept = cache.get(root);
+    if (kept?.stamp === stamp) return kept.tickets;
+    let tickets: StoredTicket[] = [];
+    try {
+      tickets = ticketsOf(readDoc(root));
+    } catch {
+      // Read as no ticket: the board names the unreadable file (BR-01).
+    }
+    cache.set(root, { stamp, tickets });
+    return tickets;
+  };
+  return (roots: readonly string[]): Map<string, TicketLink> => {
+    const newest = new Map<string, { link: TicketLink; at: string }>();
+    for (const root of new Set(roots)) {
+      for (const t of ticketsAt(root)) {
+        const recorded = [
+          ...t.history.flatMap((h) => ((h.kind === "session" || h.kind === "research") && h.to !== null ? [{ sessionId: h.to, at: h.at }] : [])),
+          ...(t.sessionId === null ? [] : [{ sessionId: t.sessionId, at: t.handedAt ?? t.createdAt }]),
+          ...(t.researchSessionId === null ? [] : [{ sessionId: t.researchSessionId, at: t.createdAt }]),
+        ];
+        for (const { sessionId, at } of recorded) {
+          const known = newest.get(sessionId);
+          if (known === undefined || at > known.at) newest.set(sessionId, { link: { id: t.id, title: t.title }, at });
+        }
+      }
+    }
+    return new Map([...newest].map(([sessionId, { link }]) => [sessionId, link]));
+  };
+}
+export type TicketLinkReader = ReturnType<typeof createTicketLinkReader>;
 
 export function createTicketService({
   projects,

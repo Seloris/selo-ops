@@ -471,7 +471,7 @@ describe("« Claude Code brut » (sessions-live FR-143)", () => {
 
 describe("« Ajouter une sous-session » (sessions-live FR-102, `session` BR-38)", () => {
   const orchestrator = (overrides: Partial<Session> = {}) =>
-    ({ id: "0b5c7e1a-2f44-4c1e-9a55-3c8d2e6f7a10", isOrchestrator: true, isBugMonitor: false, isDevAgent: false, isArchived: false, name: "dev", request: "x", isRequestCut: false, isRequestImage: false, folder: "C:/code/ledger-api", ...overrides }) as Session;
+    ({ id: "0b5c7e1a-2f44-4c1e-9a55-3c8d2e6f7a10", isOrchestrator: true, isBugMonitor: false, isDevAgent: false, isArchived: false, name: "dev", title: "dev", request: "x", isRequestCut: false, isRequestImage: false, folder: "C:/code/ledger-api", ...overrides }) as Session;
 
   it("is offered on an orchestrator not archived", () => {
     expect(canAddSubSession(orchestrator())).toBe(true);
@@ -551,7 +551,7 @@ describe("« Commencer par un grill » (sessions-live FR-134)", () => {
 
 describe("« Orchestrer la suite » (sessions-live FR-90, FR-96)", () => {
   const session = (overrides: Partial<Session> = {}) =>
-    ({ id: "free-1", flow: "free", skill: null, isOrchestrator: false, isOutsideSelo: false, name: null, request: "Pourquoi le build casse ?", isRequestCut: false, isRequestImage: false, folder: "C:/code/ledger-api", ...overrides }) as Session;
+    ({ id: "free-1", flow: "free", skill: null, isOrchestrator: false, isOutsideSelo: false, name: null, title: "Pourquoi le build casse ?", request: "Pourquoi le build casse ?", isRequestCut: false, isRequestImage: false, folder: "C:/code/ledger-api", ...overrides }) as Session;
   const projects = [project("ledger-api", "C:/code/ledger-api")];
 
   it("opens « Simple » on « Orchestrer » with the exchange attached and the request filled", () => {

@@ -238,9 +238,23 @@ describe("GET /v1/stats", () => {
 
     // Assert
     expect(body.topSessions).toHaveLength(10);
-    expect(body.topSessions.map((s) => s.request)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map((i) => `Request ${i}`));
+    expect(body.topSessions.map((s) => s.title)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map((i) => `Request ${i}`));
     expect(body.topSessions[0]).toMatchObject({ projectId: LEDGER, projectName: "ledger-api", flow: "blueprint", model: OPUS, calls: 1 });
     expect(body.totals.sessions).toBe(12);
+  });
+
+  // `session` BR-75, stats FR-09.
+  it("gives each top session its title, as the sessions list does", async () => {
+    // Arrange
+    const named = seedRun("2026-03-10T08:00:00.000Z", 20, { current: buildRun({ request: "Fix the build", since: "2026-03-10T08:00:00.000Z", usage: usage(20) }) });
+    seedRun("2026-03-10T08:00:00.000Z", 10, { current: buildRun({ request: "/selo-flow:pilot Ajoute un filtre --questions none", since: "2026-03-10T08:00:00.000Z", usage: usage(10) }) });
+    await request(ctx.app).put(`/v1/sessions/${named.sessionId}/name`).send({ text: "Réparer la CI" }).expect(204);
+
+    // Act
+    const body = await stats();
+
+    // Assert
+    expect(body.topSessions.map((s) => s.title)).toEqual(["Réparer la CI", "Ajoute un filtre"]);
   });
 
   it("gives one bar per week starting on Monday under all beyond 90 days", async () => {

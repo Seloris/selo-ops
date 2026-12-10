@@ -66,9 +66,8 @@ export const statsResponseSchema = z
     topSessions: z.array(
       z.object({
         id: z.string(),
-        request: z.string(),
-        isRequestCut: z.boolean(),
-        isRequestImage: z.boolean(),
+        // `session` BR-75: its title (stats FR-09).
+        title: z.string(),
         projectId: z.string(),
         projectName: z.string(),
         // `session` BR-22: the current run's flow, skill and mode.

@@ -190,6 +190,26 @@ describe("question sheets", () => {
       expect(point(await get(file.sessionId), "D1")?.source).toEqual({ sessionId: child.sessionId, name: "Catalogue des produits" });
     });
 
+    it("names a point's source by its session's title as read now (`session` BR-75)", async () => {
+      // Arrange
+      const file = idle();
+      const child = buildSessionFile({ current: buildRun({ phase: "turn-ended", request: "Catalogue des produits" }) });
+      ctx.seed.session(child);
+      await createSessionOrchestratorRepository(ctx.db).save({ sessionId: file.sessionId, request: "Boulangerie", launchedAt: ctx.clock.now() });
+      await createSessionParentRepository(ctx.db).save({ sessionId: child.sessionId, parentId: file.sessionId, how: "named", linkedAt: ctx.clock.now() });
+      const { id } = questionSheetSchema.parse((await post(file.sessionId, "/ask", { isWithSubSessions: true }).expect(202)).body);
+      says("user", lastPrompt());
+      says("assistant", block(id, [{ ...D1, sessionId: child.sessionId }]));
+      write(file, { id: "next", phase: "turn-ended" });
+      await tick();
+
+      // Act
+      await request(ctx.app).put(`/v1/sessions/${child.sessionId}/name`).send({ text: "Codes produits" }).expect(204);
+
+      // Assert
+      expect(point(await get(file.sessionId), "D1")?.source).toEqual({ sessionId: child.sessionId, name: "Codes produits" });
+    });
+
     it("refuses to gather the sub-sessions of a session that is no orchestrator", async () => {
       expect(codeOf(await post(idle().sessionId, "/ask", { isWithSubSessions: true }))).toBe("sheet_no_sub_sessions");
     });

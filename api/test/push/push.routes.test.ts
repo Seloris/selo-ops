@@ -218,6 +218,25 @@ describe("web push", () => {
       expect(ctx.pushes.map((p) => p.payload.body)).toEqual(["Merge size-guide +2"]);
     });
 
+    // `session` BR-75: the session's title, in the push and in the centre.
+    it("names a session by its title, its name first", async () => {
+      // Arrange
+      await register(PHONE);
+      await choose({ states: ["awaiting-answer"] });
+      const file = seedSession("working");
+      await request(ctx.app).put(`/v1/sessions/${file.sessionId}/name`).send({ text: "Échéances" }).expect(204);
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(file, "awaiting-answer");
+      await watch.tick();
+
+      // Assert
+      expect(ctx.pushes.map((p) => p.payload.body)).toEqual(["Échéances"]);
+      expect(notificationsSchema.parse((await request(ctx.app).get("/v1/notifications")).body).notifications.map((n) => n.title)).toEqual(["Échéances"]);
+    });
+
     it("pushes again when a session moves from a checked state to another", async () => {
       // Arrange
       await register(PHONE);
@@ -535,7 +554,7 @@ describe("web push", () => {
       // Assert
       expect(ctx.pushes).toEqual([]);
       const projectId = await projectIdOf(file);
-      const row = { sessionId: file.sessionId, projectId, projectName: "ledger-api", request: "Add the due date", createdAt: "2026-11-30T10:00:00.000Z", isRead: false };
+      const row = { sessionId: file.sessionId, projectId, projectName: "ledger-api", title: "Add the due date", createdAt: "2026-11-30T10:00:00.000Z", isRead: false };
       expect(await list()).toEqual([
         { id: expect.any(Number), ...row, state: "awaiting-commit" },
         { id: expect.any(Number), ...row, state: "awaiting-answer", isRead: true },

@@ -1118,6 +1118,9 @@
               "null"
             ]
           },
+          "title": {
+            "type": "string"
+          },
           "parentId": {
             "type": [
               "string",
@@ -1469,6 +1472,7 @@
           "canArchive",
           "note",
           "name",
+          "title",
           "parentId",
           "isOrchestrator",
           "isBugMonitor",
@@ -2194,6 +2198,9 @@
               "null"
             ]
           },
+          "title": {
+            "type": "string"
+          },
           "parentId": {
             "type": [
               "string",
@@ -2630,6 +2637,7 @@
           "canArchive",
           "note",
           "name",
+          "title",
           "parentId",
           "isOrchestrator",
           "isBugMonitor",
@@ -5147,7 +5155,7 @@
               }
             ]
           },
-          "request": {
+          "title": {
             "type": "string"
           },
           "createdAt": {
@@ -5164,7 +5172,7 @@
           "projectId",
           "projectName",
           "state",
-          "request",
+          "title",
           "createdAt",
           "isRead"
         ]
@@ -7604,14 +7612,8 @@
                 "id": {
                   "type": "string"
                 },
-                "request": {
+                "title": {
                   "type": "string"
-                },
-                "isRequestCut": {
-                  "type": "boolean"
-                },
-                "isRequestImage": {
-                  "type": "boolean"
                 },
                 "projectId": {
                   "type": "string"
@@ -7652,9 +7654,7 @@
               },
               "required": [
                 "id",
-                "request",
-                "isRequestCut",
-                "isRequestImage",
+                "title",
                 "projectId",
                 "projectName",
                 "flow",

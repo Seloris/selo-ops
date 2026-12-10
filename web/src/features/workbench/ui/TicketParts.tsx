@@ -5,7 +5,6 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { BugIcon, BulbIcon, CodeIcon } from "../../../shared/ui/icons.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { StateLabel } from "../../sessions/ui/SessionBits.tsx";
-import { titleText } from "../../sessions/ui/sessionText.ts";
 import type { Due, Ticket, TicketType } from "./board.ts";
 import type { TicketSessionLink } from "./ticketSessions.ts";
 import { sizeParts, type EffortTint } from "./todoView.ts";
@@ -114,7 +113,7 @@ export function TicketSessions({ links, sessions, linkOf }: { links: readonly Ti
                   <span className={styles.sessionState}>
                     <StateLabel session={session} />
                   </span>
-                  <span className={styles.oneLine}>{titleText(session)}</span>
+                  <span className={styles.oneLine}>{session.title}</span>
                   {research}
                 </Link>
               )}

@@ -26,7 +26,7 @@ What the developer's sessions and questions consumed, read from the ops export, 
 
 ## Top sessions
 
-- **FR-09** — « Sessions les plus gourmandes » lists the 10 sessions with the most tokens in the period, closed and archived ones included: request (`session` BR-10), project, type of work, model (`session` BR-20), tokens, calls and last activity; a click opens the session's detail on Sessions live (`sessions-live` FR-18).
+- **FR-09** — « Sessions les plus gourmandes » lists the 10 sessions with the most tokens in the period, closed and archived ones included: title (`session` BR-75), project, type of work, model (`session` BR-20), tokens, calls and last activity; a click opens the session's detail on Sessions live (`sessions-live` FR-18).
 
 ## Whole page
 

@@ -16,7 +16,8 @@ export const notifications = pgTable("notifications", {
   projectName: text().notNull(),
   // The state it shows (`researcher` BR-05's « Proposition à valider », `dev-agent` BR-09's included).
   state: text().notNull(),
-  request: text().notNull(),
+  // `session` BR-75: its title as read when raised; the column keeps its first name.
+  title: text("request").notNull(),
   createdAt: timestamp({ withTimezone: true }).notNull(),
   // Null while unread.
   readAt: timestamp({ withTimezone: true }),

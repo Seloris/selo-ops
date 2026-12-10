@@ -48,7 +48,7 @@ describe("servers routes", () => {
       // Arrange
       const { root, worktrees } = seedProject(ctx, "atelier-web", { worktrees: ["export-pdf"] });
       const wt = worktrees[0] ?? "";
-      const session = buildSessionFile({ root: wt, status: "live", runs: [buildRun({ request: "Export PDF des factures" })] });
+      const session = buildSessionFile({ root: wt, status: "live", runs: [buildRun({ request: "/selo-flow:fastlane Export PDF des factures --questions none" })] });
       ctx.seed.session(session);
       writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("api", 3000), entry("web", 5173, { readyAt: null })]));
       const log = writeLog(root, "1/api.dev.log", ["listening", "Error: Cannot find module './pdf/render.js'"]);

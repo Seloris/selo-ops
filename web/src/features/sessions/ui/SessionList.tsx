@@ -13,7 +13,7 @@ import type { LaunchPlace } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
 import type { mergeHintOf, WorkView } from "./landingWorks.ts";
-import { endingText, laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
+import { endingText, fullTitleOf, laneColor, requestText, rowContext, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
 import { FoldButton } from "./SubSessions.tsx";
 import { NextButton } from "./NextAction.tsx";
@@ -164,9 +164,9 @@ export function SessionList({
               {isPickable && <PickMark isPicked={isPicked} />}
               <StateLabel session={s} />
             </span>
-            <span className={styles.request} title={requestText(s)}>
+            <span className={styles.request} title={[...new Set([fullTitleOf(s) ?? "", requestText(s)])].filter(Boolean).join("\n")}>
               <AgentMark session={s} />
-              {titleText(s)}
+              {s.title}
             </span>
             <RowContext session={s} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} />
             <span className={styles.meta}>

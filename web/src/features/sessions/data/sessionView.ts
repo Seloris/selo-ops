@@ -102,23 +102,12 @@ export interface Filters {
   search: string;
 }
 
-// `session` BR-53: a landing's command (« Land the worktree {worktree} … ») or launch title (« Land {worktree} »); a release
-// train's (BR-56: « Land the release train {worktree} +{n}: … », « Land {worktree} +{n} ») gives « {worktree} +{n} », as the API's push.
-const LANDING_REQUEST = /^Land (?:the worktree (\S+) |the release train (\S+ \+\d+):|(\S+(?: \+\d+)?)$)/;
-
-// `session` BR-53: the worktree a landing's request names, else null.
-export function landingWorktreeOf(request: string | null): string | null {
-  const match = request === null ? null : LANDING_REQUEST.exec(request);
-  return match?.[1] ?? match?.[2] ?? match?.[3] ?? null;
-}
-
 export function matches(s: Session, filters: Filters, projects: Map<string, Project>): boolean {
   if (filters.projectIds && !filters.projectIds.has(s.projectId)) return false;
   const q = filters.search.trim().toLowerCase();
   if (!q) return true;
-  // `session` BR-53: a landing found by the title it shows.
-  const landed = s.isLanding ? landingWorktreeOf(s.request) : null;
-  const hay = [s.name ?? "", s.request, landed === null ? "" : `merge ${landed}`, s.blueprint ?? "", s.branch ?? "", worktreeOf(s.folder) ?? "", projects.get(s.projectId)?.name ?? ""].join(" ").toLowerCase();
+  // sessions-live FR-86: the title (`session` BR-75), the name and the request alike.
+  const hay = [s.title, s.name ?? "", s.request, s.blueprint ?? "", s.branch ?? "", worktreeOf(s.folder) ?? "", projects.get(s.projectId)?.name ?? ""].join(" ").toLowerCase();
   return hay.includes(q);
 }
 

@@ -2,7 +2,6 @@ import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { Agent, Session } from "../data/sessionView.ts";
 import { agentName, isTaskKind } from "./agentsStrip.ts";
-import { titleText } from "./sessionText.ts";
 import type { Questions } from "../../settings/ui/settingsForm.ts";
 import type { LaunchModel } from "../../settings/ui/launchModels.ts";
 
@@ -244,7 +243,7 @@ export const orchestratePresetOf = (s: Session): Partial<NewSessionForm> => ({
   mode: "simple",
   card: "orchestrate",
   request: t("sessions.new.exchangeRequest"),
-  exchange: { sessionId: s.id, label: titleText(s) },
+  exchange: { sessionId: s.id, label: s.title },
 });
 
 // FR-102: « Ajouter une sous-session » on an orchestrator (`session` BR-39), a dev agent included, not archived.
@@ -252,7 +251,7 @@ export const canAddSubSession = (s: Session) => s.isOrchestrator && !s.isArchive
 // FR-102, FR-108: the window opens in « Simple », a dev agent chosen in « Agent », any other orchestrator named as the
 // parent; nothing of it is remembered (FR-49).
 export const subSessionPresetOf = (s: Session): Partial<NewSessionForm> =>
-  s.isDevAgent ? { mode: "simple", agent: "devAgent" } : { mode: "simple", parent: { sessionId: s.id, label: titleText(s) } };
+  s.isDevAgent ? { mode: "simple", agent: "devAgent" } : { mode: "simple", parent: { sessionId: s.id, label: s.title } };
 
 export type AgentKind = Agent["kind"];
 // FR-108: one choice of « Agent »; `isReady` once its session is recorded and it is switched on, else greyed.

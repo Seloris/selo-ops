@@ -14,7 +14,7 @@ import { InlineReplyButton, InlineReplyField } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
 import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import { WorktreeMark, type SessionActions } from "./SessionList.tsx";
-import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
+import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, fullTitleOf, requestLineOf, workLabel } from "./sessionText.ts";
 import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
 import { FoldButton, SubSessionList } from "./SubSessions.tsx";
 import { WaitView } from "./WaitView.tsx";
@@ -67,6 +67,7 @@ export function SessionCards({
         const works = s.isLanding ? actions.landingWorksOf(s) : [];
         const hint = actions.mergeHintOf(s);
         const awaited = awaitedOf(s);
+        const requestLine = requestLineOf(s);
         const tint = isTodo(s) ? (s.state === "stopped" ? styles.danger : styles.warn) : "";
         const next = nextCommand(s);
         const launched = next === null ? null : launchedNextOf(s, next);
@@ -103,11 +104,11 @@ export function SessionCards({
                   {outdatedIds.has(s.id) && <PluginWarning session={s} />}
                 </span>
               </span>
-              <span className={styles.request}>
+              <span className={styles.request} title={fullTitleOf(s) ?? undefined}>
                 <AgentMark session={s} />
-                {titleText(s)}
+                {s.title}
               </span>
-              {s.name !== null && <span className={styles.calm}>{t("sessions.rename.request", { request: requestText(s) })}</span>}
+              {requestLine !== null && <span className={styles.calm}>{t("sessions.rename.request", { request: requestLine })}</span>}
               {s.note && <NoteText note={s.note} onClear={() => actions.onClearNote(s)} />}
               {awaited ? (
                 <span className={styles.awaited}>

@@ -3,7 +3,7 @@ import { ageText, byDay, unreadCount, type Notification } from "./notificationVi
 
 const NOW = new Date(2026, 10, 30, 15, 0).getTime();
 const notice = (id: number, at: Date, isRead = false): Notification => ({
-  id, sessionId: `s${id}`, projectId: "p", projectName: "selo-ops", state: "job-done", request: "r", createdAt: at.toISOString(), isRead,
+  id, sessionId: `s${id}`, projectId: "p", projectName: "selo-ops", state: "job-done", title: "r", createdAt: at.toISOString(), isRead,
 });
 
 describe("the notification centre's list (app FR-35)", () => {

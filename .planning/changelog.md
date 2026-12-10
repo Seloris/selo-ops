@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.135 — 2026-12-10
+
+- Modifié — Chaque session porte un titre stable partout où Selo Ops la nomme (Sessions live, Projets, Stats, notifications, tickets) : son nom, numéro de ticket en tête, sinon son ticket, son blueprint ou sa première demande sans commande ni options ; une nouvelle demande ou réponse ne la renomme plus. ([blueprint](blueprints/2026-12-10-session-title.md))
+
 ## 0.134 — 2026-12-10
 
 - Ajouté — Sur Sessions live, l'en-tête de chaque projet passe sur deux lignes, avec à droite les accès rapides « Dashboard » et « Serveur » : ce dernier montre l'état des serveurs du projet par un point de couleur et ouvre ses seuls serveurs dans une fenêtre, à la place du Dashboard Projet.

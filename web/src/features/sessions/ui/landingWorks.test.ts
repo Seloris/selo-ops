@@ -18,7 +18,7 @@ describe("workViewsOf", () => {
   it("titles each work by its ticket, else its session, else its worktree, and starts each one at the merge before it", () => {
     // Arrange
     const landing = session({ id: "train", isLanding: true, landingWorks: [merged("a", 2), work("b", "conflict"), work("c", "waiting", { sessionId: null })] });
-    const devB = session({ id: "dev-b", request: "Launch the dev on the base checkout" });
+    const devB = session({ id: "dev-b", title: "Launch the dev on the base checkout" });
     // Act
     const views = workViewsOf(landing, [landing, devB], (id) => (id === "dev-a" ? { id: 159, title: "Envoyer maintenant" } : null));
     // Assert

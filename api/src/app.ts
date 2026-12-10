@@ -40,7 +40,7 @@ import { questionsRoutes } from "./features/questions/questions.routes.js";
 import type { QuestionRunner } from "./features/questions/questions.runner.js";
 import { createQuestionService } from "./features/questions/questions.service.js";
 import { ticketsRoutes } from "./features/tickets/tickets.routes.js";
-import { createTicketService } from "./features/tickets/tickets.service.js";
+import { createTicketLinkReader, createTicketService } from "./features/tickets/tickets.service.js";
 import { todosRoutes } from "./features/todos/todos.routes.js";
 import { createTodoService } from "./features/todos/todos.service.js";
 import { createSlotReader } from "./features/projects/projects.slots.js";
@@ -65,7 +65,7 @@ import { createReplyQueue } from "./features/sessions/sessions.queue.js";
 import { DEV_AGENT_EVENTS_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
-import { cleanRequest, createSessionService, worktreeKeyOf } from "./features/sessions/sessions.service.js";
+import { createSessionService, worktreeKeyOf } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
 import { remoteRoutes } from "./features/remote/remote.routes.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
@@ -206,6 +206,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     slots,
     landingReader,
     landingLinks: sessionLandings,
+    ticketLinks: createTicketLinkReader(),
     // `session` BR-22, `researcher` BR-05: the questions are reached at call time, once built.
     tasks: async () => ({ research: await questionRepository.agentSessionIds(), follows: await questionRepository.successions(), recette: await qaRunRepository.agentSessionIds(), proposals: await questions.pendingBySession() }),
     // Reached at call time, the sheets built after.
@@ -228,17 +229,16 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     runner: serverRunner,
     system: serverSystem,
     settings: createServerSettingsStore(appSettings),
-    // `servers` FR-03: a session's name, else its first request; open while neither ended nor archived, linked while not archived.
-    sessions: async () => {
-      const names = new Map((await sessionNames.list()).map((n) => [n.sessionId, n.name]));
+    // `servers` FR-03: a session's title (`session` BR-75), the list's; open while neither ended nor archived, linked while not archived.
+    sessions: async (withTitles) => {
+      const titles = withTitles ? new Map((await sessions.all()).sessions.map((s) => [s.id, s.title])) : new Map<string, string>();
       // An archive covers the run it was made on (`session` BR-09).
       const archivedRuns = new Map((await createSessionArchiveRepository(db).list()).map((a) => [a.sessionId, a.runId]));
       return new Map(
         opsExport.read().sessions.map((s) => {
-          const request = s.runs.find((r) => r.agentId == null && r.request != null)?.request ?? s.current?.request ?? null;
           const currentRun = (s.current ?? s.runs.find((r) => !r.agentId))?.id;
           const isArchived = currentRun !== undefined && archivedRuns.get(s.sessionId) === currentRun;
-          return [s.sessionId, { title: names.get(s.sessionId) ?? (request === null ? null : cleanRequest(request).text.slice(0, 80) || null), isOpen: s.status !== "ended" && !isArchived, isLinkable: !isArchived }];
+          return [s.sessionId, { title: titles.get(s.sessionId) ?? null, isOpen: s.status !== "ended" && !isArchived, isLinkable: !isArchived }];
         }),
       );
     },
@@ -247,7 +247,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     clock,
   });
   app.use(serversRoutes({ servers }));
-  app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
+  app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, titles: async () => new Map((await sessions.all()).sessions.map((s) => [s.id, s.title])), clock }) }));
   const settings = createSettingsService({
     file: claudeSettings,
     // `settings` BR-08: the project's own file, personal and never versioned, in its base checkout.

@@ -73,17 +73,13 @@ const toNotification = (row: NotificationRow): Notification => ({
   projectId: row.projectId,
   projectName: row.projectName,
   state: row.state as Notification["state"],
-  request: row.request,
+  title: row.title,
   createdAt: row.createdAt.toISOString(),
   isRead: row.readAt !== null,
 });
 
 const isVapidKeys = (value: unknown): value is VapidKeys =>
   typeof value === "object" && value !== null && typeof (value as VapidKeys).publicKey === "string" && typeof (value as VapidKeys).privateKey === "string";
-
-// `session` BR-53: a landing's command (« Land the worktree {worktree} … ») or launch title (« Land {worktree} »), as web's;
-// a release train's (BR-56: « Land the release train {worktree} +{n} … », « Land {worktree} +{n} ») gives « {worktree} +{n} ».
-const LANDING_REQUEST = /^Land (?:the worktree (\S+) |the release train (\S+ \+\d+):|(\S+(?: \+\d+)?)$)/;
 
 // `session` BR-41, app FR-35: an orchestrator's child's « Job done » reads its end in place of its request: its recap's first
 // line, its last commit and « en file de merge » once its work waits for its landing; null without a recap. Same rule as
@@ -97,20 +93,11 @@ export function endingOf(s: Pick<Session, "state" | "recap" | "commits" | "landi
   return text.length > BODY_MAX ? `${text.slice(0, BODY_MAX)}…` : text;
 }
 
-function requestOf(s: Session): string {
-  const match = s.isLanding ? LANDING_REQUEST.exec(s.request) : null;
-  const worktree = match?.[1] ?? match?.[2] ?? match?.[3];
-  if (worktree !== undefined) return `Merge ${worktree}`.slice(0, BODY_MAX);
-  if (!s.request) return s.isRequestImage ? "Image seule, sans texte" : "Demande non lisible dans l’export";
-  const text = s.isRequestCut ? `${s.request}…` : s.request;
-  return text.length > BODY_MAX ? `${text.slice(0, BODY_MAX)}…` : text;
-}
-
-// app FR-05: its state and its project, with its request; `tag` gives one notification per session on a device.
+// app FR-05: its state and its project, with its title (`session` BR-75); `tag` gives one notification per session on a device.
 const payloadOf = (n: NewNotification) =>
   JSON.stringify({
     title: `${STATE_LABELS[n.state as ShownState]} · ${n.projectName}`,
-    body: n.request,
+    body: n.title,
     tag: n.sessionId,
     url: `/?session=${encodeURIComponent(n.sessionId)}`,
   });
@@ -249,7 +236,7 @@ export function createPushService({
             projectId: s.projectId,
             projectName: projectNames.get(s.projectId) ?? s.projectId,
             state: shownOf.get(s.id) ?? s.state,
-            request: (s.parentId !== null && orchestratorIds.has(s.parentId) ? endingOf(s) : null) ?? requestOf(s),
+            title: (s.parentId !== null && orchestratorIds.has(s.parentId) ? endingOf(s) : null) ?? s.title,
             createdAt,
           }));
           // app FR-35: recorded whether a device gets it or not; a failed write never costs the push.

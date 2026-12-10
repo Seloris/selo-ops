@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { NotifyChoice } from "../../../shared/lib/flags.ts";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
-import { requestText, stateLabel } from "../../sessions/ui/sessionText.ts";
+import { stateLabel } from "../../sessions/ui/sessionText.ts";
 import { desktopInvoke, noticesOf, todoCount, type Look, type SeenStates } from "./desktop.ts";
 
 const invoke = desktopInvoke();
@@ -29,7 +29,7 @@ export function useDesktopBridge(choice: NotifyChoice, look: Look) {
     if (raised.length === 0 || document.hasFocus()) return;
     const projects = new Map(data.projects.map((p) => [p.id, p.name]));
     for (const s of raised) {
-      send("notify", { title: `${stateLabel(s)} · ${projects.get(s.projectId) ?? s.projectId}`, body: requestText(s), url: `/?session=${encodeURIComponent(s.id)}` });
+      send("notify", { title: `${stateLabel(s)} · ${projects.get(s.projectId) ?? s.projectId}`, body: s.title, url: `/?session=${encodeURIComponent(s.id)}` });
     }
   }, [data, choice]);
 }

@@ -41,15 +41,9 @@ describe("bugReportToast", () => {
 });
 
 describe("feedbackCommand (sessions-live FR-147)", () => {
-  it("names the session first, then the person's text, so a text starting with a dash still starts no option", () => {
-    expect(feedbackCommand({ id: "s-1", name: "Accueil", request: "Change the home", isRequestCut: false, isRequestImage: false } as Session, "- le bouton est trop petit")).toBe(
+  it("names the session by its title first, then the person's text, so a text starting with a dash still starts no option", () => {
+    expect(feedbackCommand({ id: "s-1", title: "Accueil" } as Session, "- le bouton est trop petit")).toBe(
       "Retour sur la session s-1 (« Accueil ») :\n\n- le bouton est trop petit",
-    );
-  });
-
-  it("falls back on the session's request when it has no name", () => {
-    expect(feedbackCommand({ id: "s-2", name: null, request: "Add a filter", isRequestCut: true, isRequestImage: false } as Session, "Ajoute un tri")).toBe(
-      "Retour sur la session s-2 (« Add a filter… ») :\n\nAjoute un tri",
     );
   });
 });

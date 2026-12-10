@@ -7121,6 +7121,7 @@ export interface components {
             canArchive: boolean;
             note: string | null;
             name: string | null;
+            title: string;
             parentId: string | null;
             isOrchestrator: boolean;
             isBugMonitor: boolean;
@@ -7340,6 +7341,7 @@ export interface components {
             canArchive: boolean;
             note: string | null;
             name: string | null;
+            title: string;
             parentId: string | null;
             isOrchestrator: boolean;
             isBugMonitor: boolean;
@@ -7945,7 +7947,7 @@ export interface components {
             projectId: string;
             projectName: string;
             state: components["schemas"]["SessionState"] | ("to-validate" | "waiting" | "paused");
-            request: string;
+            title: string;
             /** Format: date-time */
             createdAt: string;
             isRead: boolean;
@@ -8446,9 +8448,7 @@ export interface components {
             }[];
             topSessions: {
                 id: string;
-                request: string;
-                isRequestCut: boolean;
-                isRequestImage: boolean;
+                title: string;
                 projectId: string;
                 projectName: string;
                 flow: string;

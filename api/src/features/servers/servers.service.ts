@@ -137,8 +137,8 @@ export function createServerService({
   runner: ServerRunner;
   system: ServerSystem;
   settings: ServerSettingsStore;
-  // The export's sessions, by id: their title and whether they are open.
-  sessions: () => Promise<Map<string, SessionInfo>>;
+  // The export's sessions, by id: their title (`session` BR-75; null without `withTitles`, the keeper's) and whether they are open.
+  sessions: (withTitles: boolean) => Promise<Map<string, SessionInfo>>;
   changedFiles: ChangedFiles;
   // `server` BR-10: Selo Ops' own checkout, where its reserved ports show.
   ownRoot: string;
@@ -326,7 +326,7 @@ export function createServerService({
     const stored = await dropGone(list, await settings.read());
     const kept = new Set(Object.keys(stored.servers).map((key) => keyParts(key).projectId));
     if (isKeeper && kept.size === 0) return { views: [], stored };
-    const sessionInfo = await sessions();
+    const sessionInfo = await sessions(!isKeeper);
     const views = await Promise.all(list.filter((p) => !isKeeper || kept.has(p.id)).map((p) => view(p, stored, sessionInfo, { withSystem: !isKeeper })));
     return { views, stored };
   };
@@ -338,7 +338,7 @@ export function createServerService({
   };
   const viewOf = async (id: string, withSystem = true) => {
     const project = projectOf(id);
-    return view(project, await settings.read(), await sessions(), { withSystem });
+    return view(project, await settings.read(), await sessions(withSystem), { withSystem });
   };
   // Only a checkout the project lists and names its manifest gives: never a path nor a command of the request.
   const targetOf = (v: ProjectView, checkout: string | null, names: string[]) => {
@@ -485,7 +485,7 @@ export function createServerService({
       const target = targetOf(current, checkout, [name]);
       const row = target.rows[0];
       if (row === undefined) throw new NotFoundError("Server", name);
-      const sessionInfo = await sessions();
+      const sessionInfo = await sessions(true);
       let rec: { log?: string | null | undefined; startedAt?: string | null | undefined; exitedAt?: string | null | undefined; exitCode?: number | string | null | undefined; asked?: boolean | null | undefined; startedBy?: RunEntry["startedBy"] } | undefined;
       if (checkout === null) rec = current.serviceRecords.find((r) => r.name === name);
       else {

@@ -2,7 +2,7 @@ import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
-import { ageMs, bucketOf, isAttentionRead, isFinished, isLaunch, isOpen, isTodo, landingWorktreeOf, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
+import { ageMs, bucketOf, isAttentionRead, isFinished, isLaunch, isOpen, isTodo, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import type { BulkArchiveResult } from "../data/useArchiveSessionsMutation.ts";
@@ -253,24 +253,22 @@ export function ageDisplay(s: Session, now: number): AgeDisplay {
   return { text, isTag: false };
 }
 
-// `session` BR-53: « Merge {worktree} » for a landing's request, else null; alone where the landing is unknown (stats FR-09).
-export function mergeTitleOf(request: string | null): string | null {
-  const worktree = landingWorktreeOf(request);
-  return worktree === null ? null : t("sessions.landing.title", { worktree });
-}
-
-// `session` BR-10: « … » when the export cut the request; an image with no text says so; BR-53: a landing's title.
+// `session` BR-10: « … » when the export cut the request; an image with no text says so.
 export function requestText(s: Session): string {
-  const merge = s.isLanding ? mergeTitleOf(s.request) : null;
-  if (merge !== null) return merge;
   if (!s.request) return t(s.isRequestImage ? "sessions.request.image" : "sessions.request.empty");
   // sessions-live FR-24, `session` BR-55: an attached file's reference never shows, one cut by the export included.
   const request = s.request.replace(/\s*\[attached: [^\]]*(\]|$)/g, "");
   return s.isRequestCut ? `${request}…` : request;
 }
 
-// sessions-live FR-86: the name the person gave the session, else its request; on Sessions live only.
-export const titleText = (s: Session): string => s.name ?? requestText(s);
+// sessions-live FR-86: the request under the title in the card and the centre, only when the two differ.
+export function requestLineOf(s: Session): string | null {
+  const request = requestText(s);
+  return request === s.title ? null : request;
+}
+
+// sessions-live FR-86, `session` BR-75: a cut title gives on hover its name whole (BR-37 allows 80 characters), else its request.
+export const fullTitleOf = (s: Session): string | null => (s.title.endsWith("…") ? (s.name ?? requestText(s)) : null);
 
 export const resumeCommand = (s: Session) => `claude --resume ${s.id}`;
 

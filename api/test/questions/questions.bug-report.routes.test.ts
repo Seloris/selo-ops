@@ -107,7 +107,7 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     expect(await ctx.db.select().from(sessionNames).where(eq(sessionNames.sessionId, RESEARCH))).toMatchObject([{ name: "Retour de bug · Remises" }]);
   });
 
-  it("names its session « Retour de bug · {reported session's request} », and its Remote Control name after it (researcher BR-10)", async () => {
+  it("names its session « Retour de bug · {reported session's title} », and its Remote Control name after it (researcher BR-10)", async () => {
     // Act
     await reported();
 

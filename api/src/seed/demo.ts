@@ -6,6 +6,7 @@ import type { Database } from "../db/client.js";
 import type { ExportRun, ExportRunUsage, ExportUsage, ProjectFileInput, SessionFile } from "../features/sessions/sessions.export.js";
 import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.outside.js";
 import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
+import { titleOf } from "../features/sessions/sessions.title.js";
 import { seedBugs } from "./demo.bugs.js";
 import { seedConversation, seedFreeExchange, seedMonitorExchange } from "./demo.conversation.js";
 import { seedPlanning } from "./demo.planning.js";
@@ -702,11 +703,16 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // default choice and one project on « Aucune ».
   const notified = SESSIONS.filter((s) => ["awaiting-answer", "awaiting-commit", "stopped", "job-done"].includes(s.phase)).slice(0, 5);
   const notifications = createNotificationRepository(db);
-  const notice = (sessionId: string, project: string, state: string, request: string, secondsAgo: number) =>
-    ({ sessionId, projectId: repoOf(project), projectName: project, state, request, createdAt: new Date(now - secondsAgo * 1000) });
+  const notice = (sessionId: string, project: string, state: string, title: string, secondsAgo: number) =>
+    ({ sessionId, projectId: repoOf(project), projectName: project, state, title, createdAt: new Date(now - secondsAgo * 1000) });
+  // `session` BR-75: the title the list reads for them (none of them a landing nor a ticket's session).
+  const titleOfDemo = (s: DemoSession) => titleOf({
+    name: s.name ?? null, ticket: null, landing: null, request: { text: s.request, isImage: false },
+    blueprint: planning.get(s.project)?.blueprints.find((b) => b.name === s.blueprint)?.title ?? null,
+  });
   await notifications.add([
     notice("0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a", "atelier-web", "job-done", "Nettoyer les vieux worktrees", 86_400 + 3600),
-    ...notified.map((s, i) => notice(s.id, s.project, s.phase, s.request, (notified.length - i) * 1500)),
+    ...notified.map((s, i) => notice(s.id, s.project, s.phase, titleOfDemo(s), (notified.length - i) * 1500)),
   ]);
   for (const { id } of (await notifications.list()).slice(3)) await notifications.markRead(id, new Date(now));
   await appSettings.write("notifyChoice", { states: ["awaiting-answer", "awaiting-permission", "awaiting-commit"], flagged: [], notify: [], projects: { [repoOf("harbor-mobile")]: { mode: "none", states: [] } } });

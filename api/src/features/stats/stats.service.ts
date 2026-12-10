@@ -2,6 +2,7 @@ import type { Clock } from "../../shared/clock.js";
 import type { QuestionTokens } from "../questions/questions.repository.js";
 import type { ExportRun, ExportUsage, OpsExportReader, ProjectFile, SessionFile } from "../sessions/sessions.export.js";
 import { cleanRequest, modelOf, projectIdOf } from "../sessions/sessions.service.js";
+import { landingTitleOf, titleOf } from "../sessions/sessions.title.js";
 import type { StatsQuery, StatsResponse } from "./stats.schema.js";
 
 type Tokens = ExportUsage["tokens"];
@@ -91,7 +92,8 @@ const addTo = (sum: Sum, calls: number, tokens: Tokens) => {
 };
 const byTokens = <T extends Sum>(a: T, b: T) => totalOf(b.tokens) - totalOf(a.tokens);
 
-export function createStatsService({ opsExport, questions, clock }: { opsExport: OpsExportReader; questions: { listWithTokens(): Promise<QuestionTokens[]> }; clock: Clock }) {
+// `titles`: each listed session's title (`session` BR-75), as the sessions list gives it.
+export function createStatsService({ opsExport, questions, titles, clock }: { opsExport: OpsExportReader; questions: { listWithTokens(): Promise<QuestionTokens[]> }; titles: () => Promise<ReadonlyMap<string, string>>; clock: Clock }) {
   return {
     async read({ period, project, tz }: StatsQuery): Promise<StatsResponse> {
       const { sessions, projects: projectFiles, goneProjects, imageRequestRunIds } = opsExport.read();
@@ -175,6 +177,7 @@ export function createStatsService({ opsExport, questions, clock }: { opsExport:
       }
 
       const nameFor = (id: string) => names.get(id) ?? id;
+      const titleOfId = await titles();
       const optionIds = [...new Set(inPeriod.map((p) => p.projectId))];
       const topSessions = [...bySession.entries()]
         .map(([id, sum]) => ({ id, ...sum }))
@@ -189,9 +192,8 @@ export function createStatsService({ opsExport, questions, clock }: { opsExport:
           return [
             {
               id,
-              request: request.text,
-              isRequestCut: request.isCut,
-              isRequestImage: current !== null && imageRequestRunIds.has(current.id),
+              // A session the list does not hold: its title from its request alone, a landing's read from either form (BR-53).
+              title: titleOfId.get(id) ?? titleOf({ name: null, ticket: null, landing: landingTitleOf(request.text), blueprint: null, request: { text: request.text, isImage: current !== null && imageRequestRunIds.has(current.id) } }),
               projectId,
               projectName: nameFor(projectId),
               flow: current?.flow ?? "free",

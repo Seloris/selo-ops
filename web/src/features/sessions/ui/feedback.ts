@@ -1,7 +1,6 @@
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { isLaunch, type Session } from "../data/sessionView.ts";
 import { launchErrorKey } from "./newSession.ts";
-import { titleText } from "./sessionText.ts";
 
 // sessions-live FR-99, FR-147: what the person's text holds at most.
 export const FEEDBACK_MAX = 2000;
@@ -24,7 +23,7 @@ export const bugReportToast = () => t("sessions.feedback.bug.sent");
 
 // sessions-live FR-147, `session` BR-24: « Faire un autre retour »'s first prompt, the origin session named first so that a
 // text starting with a dash never reads as an option of Claude Code.
-export const feedbackCommand = (s: Session, text: string) => `${t("sessions.feedback.reference", { id: s.id, title: titleText(s) })}\n\n${text}`;
+export const feedbackCommand = (s: Session, text: string) => `${t("sessions.feedback.reference", { id: s.id, title: s.title })}\n\n${text}`;
 
 // The codes a bug report answers with (`researcher` BR-07).
 const ERRORS: Record<string, MessageKey> = {

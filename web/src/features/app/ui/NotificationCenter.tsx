@@ -224,7 +224,7 @@ function Recent({ list, sessionIds, logos, now, onPick }: { list: CentreList; se
             </span>
             <span className={styles.request}>
               {isGone && <span className={styles.goneTag}>{t("app.notify.gone")} · </span>}
-              {n.request}
+              {n.title}
             </span>
             {!n.isRead && <span className={styles.dot} role="img" aria-label={t("app.notify.unreadMark")} />}
           </>

@@ -7,7 +7,7 @@ import { AgeLabel, CommitYesButton, StateLabel } from "./SessionBits.tsx";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, WorkRows } from "./LandingWorks.tsx";
 import type { WorkView } from "./landingWorks.ts";
-import { endingText, requestText, stateLabel, titleText, toneOf } from "./sessionText.ts";
+import { endingText, requestText, stateLabel, toneOf } from "./sessionText.ts";
 import styles from "./SubSessions.module.css";
 
 // sessions-live FR-91, FR-92: sub-sessions one line each — the state (its dot, or its badge with `isBadge`), the title and
@@ -51,7 +51,7 @@ export function SubSessionList({
                 </span>
               )}
               <span className={styles.title} title={requestText(s)}>
-                {titleText(s)}
+                {s.title}
               </span>
               {works.length > 0 && <LandingProgress works={works} />}
               <span className={styles.age}>

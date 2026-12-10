@@ -188,6 +188,8 @@ export const sessionSchema = z
     note: z.string().nullable(),
     // `session` BR-37: the name the person gave the session, null when none.
     name: z.string().nullable(),
+    // `session` BR-75: its title wherever Selo Ops names it, computed on each read.
+    title: z.string(),
     // `session` BR-38: the session whose launch started this one, null when none.
     parentId: z.string().nullable(),
     // `session` BR-41: Selo Ops launched the session as an orchestrator.

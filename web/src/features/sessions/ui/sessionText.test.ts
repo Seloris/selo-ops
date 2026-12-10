@@ -20,9 +20,9 @@ import {
   isPluginOutdated,
   modelText,
   pluginsText,
-  mergeTitleOf,
+  requestLineOf,
+  fullTitleOf,
   requestText,
-  titleText,
   rowContext,
   laneColor,
   nextCommand, nextCommands,
@@ -52,6 +52,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     mode: null,
     isIterating: false,
     request: "Fix the build",
+    title: "Fix the build",
     isRequestCut: false,
     isRequestImage: false,
     blueprint: null,
@@ -311,43 +312,45 @@ describe("requestText", () => {
   });
 });
 
-describe("a landing session's title (`session` BR-53)", () => {
-  const command = "Land the worktree landing-merge-title on the base branch, following the sections « Who lands »";
-
-  it("reads « Merge {worktree} » for a landing session, from its command or its launch title", () => {
+describe("requestText of a landing (`session` BR-53)", () => {
+  it("keeps the command, its « Merge {worktree} » title coming from the API (`session` BR-75)", () => {
     // Act, Assert
-    expect(requestText(buildSession({ isLanding: true, request: command, isRequestCut: true }))).toBe("Merge landing-merge-title");
-    expect(requestText(buildSession({ isLanding: true, request: "Land stats" }))).toBe("Merge stats");
-    expect(titleText(buildSession({ isLanding: true, request: "Land stats", name: "Mon merge" }))).toBe("Mon merge");
-  });
-
-  it("keeps the request of a session that is no landing, or of a landing whose request names no worktree", () => {
-    // Act, Assert
-    expect(requestText(buildSession({ isLanding: false, request: command }))).toBe(command);
-    expect(requestText(buildSession({ isLanding: true, request: "Merger le worktree stats" }))).toBe("Merger le worktree stats");
-  });
-
-  it("reads the title alone where the landing is unknown", () => {
-    // Act, Assert
-    expect(mergeTitleOf(command)).toBe("Merge landing-merge-title");
-    expect(mergeTitleOf("Land stats")).toBe("Merge stats");
-    expect(mergeTitleOf("Land the header on mobile")).toBeNull();
-    expect(mergeTitleOf(null)).toBeNull();
-  });
-
-  it("reads « Merge {first} +{n} » for a release train, from its command or its launch title (`session` BR-56)", () => {
-    // Act, Assert
-    expect(mergeTitleOf("Land the release train gift-cards +2: land each worktree oldest first")).toBe("Merge gift-cards +2");
-    expect(mergeTitleOf("Land gift-cards +2")).toBe("Merge gift-cards +2");
-    expect(requestText(buildSession({ isLanding: true, request: "Land gift-cards +1" }))).toBe("Merge gift-cards +1");
+    expect(requestText(buildSession({ isLanding: true, request: "Land stats", title: "Merge stats" }))).toBe("Land stats");
   });
 });
 
-describe("titleText", () => {
-  it("gives a named session's name, else its request (sessions-live FR-86)", () => {
+describe("requestLineOf (sessions-live FR-86)", () => {
+  it("hides the request when it reads as the title", () => {
     // Act, Assert
-    expect(titleText(buildSession({ request: "Refais le header", name: "Header" }))).toBe("Header");
-    expect(titleText(buildSession({ request: "Refais le header", isRequestCut: true, name: null }))).toBe("Refais le header…");
+    expect(requestLineOf(buildSession({ request: "Corrige le tri", title: "Corrige le tri" }))).toBeNull();
+  });
+
+  it("gives the request when it differs from the title", () => {
+    // Act, Assert
+    expect(requestLineOf(buildSession({ request: "/selo-flow:fastlane Corrige le tri --questions none", title: "Corrige le tri" }))).toBe("/selo-flow:fastlane Corrige le tri --questions none");
+  });
+});
+
+describe("fullTitleOf (sessions-live FR-86, `session` BR-75)", () => {
+  it("gives the name whole when the title cut it", () => {
+    // Arrange
+    const name = "Refonte complète du header et de la navigation principale du site web";
+
+    // Act, Assert
+    expect(fullTitleOf(buildSession({ name, title: "Refonte complète du header et de la navigation principale…" }))).toBe(name);
+  });
+
+  it("gives the request whole when the title cut it and the session has no name", () => {
+    // Arrange
+    const request = "Une demande assez longue pour être coupée au mot près, avec sa suite";
+
+    // Act, Assert
+    expect(fullTitleOf(buildSession({ name: null, request, title: "Une demande assez longue pour être coupée au mot près…" }))).toBe(request);
+  });
+
+  it("gives nothing for a title not cut", () => {
+    // Act, Assert
+    expect(fullTitleOf(buildSession({ name: "Refonte du filtre", title: "#12 Refonte du filtre" }))).toBeNull();
   });
 });
 
