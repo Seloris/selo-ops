@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { BUG_EVENTS_TITLE, bugEventsPromptOf, bugMonitorInstructionsOf, FRESH_START_HOUR, FRESH_START_TOKENS, isFreshStartDue, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
+import { BUG_EVENTS_TITLE, bugEventsPromptOf, bugMonitorInstructionsOf, FRESH_START_HOUR, FRESH_START_TOKENS, isBugEventSession, isFreshStartDue, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { apiUrlLineOf, EVENTS_PROMPT_MAX } from "../../src/features/sessions/sessions.orchestrators.js";
 
-// `bug-monitor` BR-01, BR-04 to BR-06: the monitor's first prompt and the prompt of its events, both restating the bug
-// list's folder, an entry's keys, the rules and where to read a session.
+// `bug-monitor` BR-01, BR-04 to BR-06: the monitor's first prompt and the prompt of its events while its context may not
+// hold them, both restating the bug list's folder, an entry's keys, the rules and where to read a session.
 
 const place = { bugsDir: "C:/code/selo-ops/.claude/local/bugs", apiUrl: "http://127.0.0.1:3000" };
 const SESSION_ID = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
@@ -61,7 +61,7 @@ describe("bugMonitorInstructionsOf", () => {
 describe("bugEventsPromptOf", () => {
   it("opens with its French line, restates the rules, then each event oldest first", () => {
     // Act
-    const { prompt, sent } = bugEventsPromptOf(place, [event(), event({ sessionId: "other", recap: null })]);
+    const { prompt, sent } = bugEventsPromptOf(place, [event(), event({ sessionId: "other", recap: null })], true);
 
     // Assert
     expect(sent).toBe(2);
@@ -73,10 +73,28 @@ describe("bugEventsPromptOf", () => {
     expect(prompt.endsWith("\n\nAnswer the person in French.")).toBe(true);
   });
 
+  // Review 2026-12-10 S9: a monitor whose context holds the rules gets its intro in short, the steps still whole.
+  it("shortens only the intro when the monitor's context holds the rules, the steps, bug list and address kept", () => {
+    // Act
+    const short = bugEventsPromptOf(place, [event()], false).prompt;
+    const full = bugEventsPromptOf(place, [event()], true).prompt;
+
+    // Assert
+    expect(short.startsWith(`${BUG_EVENTS_TITLE}\n\nReminder: you are Selo Ops' bug monitor`)).toBe(true);
+    expect(short).toContain("as the rules of your first prompt say");
+    expect(short).toContain(place.bugsDir);
+    expect(short).toContain(apiUrlLineOf(place.apiUrl));
+    expect(short).toContain(`1. Session ${SESSION_ID}`);
+    expect(short).not.toContain("Selo Ops sends you the sessions");
+    expect(short.endsWith("\n\nAnswer the person in French.")).toBe(true);
+    expect(short).toContain("`fixPrompt`");
+    expect(full).toContain("Selo Ops sends you the sessions");
+  });
+
   // Ticket #147: the URL of the API that sends the events, in place of the launch's.
   it("gives the URL of the API that sends it, in place of any earlier one", () => {
     // Act
-    const { prompt } = bugEventsPromptOf({ ...place, apiUrl: "http://127.0.0.1:3900" }, [event()]);
+    const { prompt } = bugEventsPromptOf({ ...place, apiUrl: "http://127.0.0.1:3900" }, [event()], false);
 
     // Assert
     expect(prompt.startsWith(`${BUG_EVENTS_TITLE}\n`)).toBe(true);
@@ -88,13 +106,13 @@ describe("bugEventsPromptOf", () => {
     const events = Array.from({ length: 30 }, () => event({ request: huge("r"), recap: huge("c") }));
 
     // Act
-    const { prompt, sent } = bugEventsPromptOf(place, events);
+    const { prompt, sent } = bugEventsPromptOf(place, events, true);
 
     // Assert
     expect(sent).toBeGreaterThan(0);
     expect(sent).toBeLessThan(30);
     expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
-    expect(bugEventsPromptOf(place, events.slice(0, sent + 1)).sent).toBe(sent);
+    expect(bugEventsPromptOf(place, events.slice(0, sent + 1), true).sent).toBe(sent);
   });
 });
 
@@ -102,7 +120,7 @@ describe("bugEventsPromptOf", () => {
 describe("a monitor that takes no request", () => {
   it("names no fix request, no hand-off and no analysis, in its first prompt and in its events'", () => {
     // Act
-    const prompts = [bugMonitorInstructionsOf(place), bugEventsPromptOf(place, [event()]).prompt];
+    const prompts = [bugMonitorInstructionsOf(place), bugEventsPromptOf(place, [event()], true).prompt, bugEventsPromptOf(place, [event()], false).prompt];
 
     // Assert
     for (const prompt of prompts) {
@@ -112,6 +130,19 @@ describe("a monitor that takes no request", () => {
       expect(prompt).not.toContain("analysis requests");
       expect(prompt).not.toContain("AskUserQuestion");
     }
+  });
+});
+
+// `bug-monitor` BR-03: Selo Ops' own machinery gives no event.
+describe("isBugEventSession", () => {
+  const plain = { isDevAgent: false, isOrchestrator: false, isResearch: false, isRecette: false, isLanding: false };
+
+  it("takes a plain session", () => {
+    expect(isBugEventSession(plain)).toBe(true);
+  });
+
+  it.each(["isDevAgent", "isOrchestrator", "isResearch", "isRecette", "isLanding"] as const)("leaves out a session with %s", (flag) => {
+    expect(isBugEventSession({ ...plain, [flag]: true })).toBe(false);
   });
 });
 

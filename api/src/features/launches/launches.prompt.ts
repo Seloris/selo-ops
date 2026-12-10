@@ -10,9 +10,9 @@ export const EXCHANGE_MIN = 1_000;
 // What a text costs on Windows' command line: Node escapes each quote and backslash with one more backslash.
 export const argLengthOf = (text: string) => text.length + (text.match(/["\\]/g)?.length ?? 0);
 
-// The options a selo command ends with, as the « Nouvelle session » window writes them (sessions-live FR-46, FR-47), or
-// in their `--` form.
-const OPTION = String.raw` (?:— |--)(?:mockup(?: \S+)?|fastlane|blueprint|until[ -]blueprint|iterate|stage \d+|no[ -]browser|single[ -]commit|worktree(?: \S+)?|questions (?:none|unforeseen|business|all)|autonomous)`;
+// The options a selo command ends with, as the « Nouvelle session » window writes them (sessions-live FR-46, FR-47): the
+// `--` forms selo still reads, a launch's `--model` among them.
+const OPTION = String.raw` --(?:mockup(?: \S+)?|fastlane|blueprint|until-blueprint|iterate|stage \d+|no-browser|single-commit|model \S+|worktree(?: \S+)?|questions (?:none|unforeseen|business|all))`;
 const WITH_OPTIONS = new RegExp(String.raw`^(/selo-flow:\S+[\s\S]*?)((?:${OPTION})+)$`);
 
 // `session` BR-43: a selo command's request and its trailing options apart, so that the exchange goes between them and
@@ -22,10 +22,10 @@ export function optionsApart(command: string): { request: string; options: strin
   return match?.[1] !== undefined && match[2] !== undefined ? { request: match[1], options: match[2].trimStart() } : { request: command, options: null };
 }
 
-// `settings` BR-15: a pilot command on a request, a grill's hand-off to one included; never a blueprint resumed.
-const PILOT_ON_REQUEST = /^\s*(?:\/selo-flow:grill\b[\s\S]*? — once settled, run with its answers: )?\/selo-flow:pilot\s+(?!\.planning\/blueprints\/)\S/;
-const LANE_OPTION = / (?:— |--)(fastlane|blueprint)(?= |$)/;
-const MOCKUP_OPTION = / (?:— |--)mockup(?: (?!— |--)\S+)?/;
+// `settings` BR-15: a pilot command on a request, a grill's hand-off to one included; never a blueprint resumed nor a landing.
+const PILOT_ON_REQUEST = /^\s*(?:\/selo-flow:grill\b[\s\S]*? — once settled, run with its answers: )?\/selo-flow:pilot\s+(?!\.planning\/blueprints\/|land(?:\s|$))\S/;
+const LANE_OPTION = / --(fastlane|blueprint)(?= |$)/;
+const MOCKUP_OPTION = / --mockup(?: (?!--)\S+)?/;
 
 // `settings` BR-15: the pilot command forced onto the fastlane: its --blueprint replaced by --fastlane, else --fastlane put
 // after its --mockup, where pilot reads the lane; any other command, or one already on the fastlane, as it was.
@@ -164,10 +164,13 @@ export const devAgentInstructionsOf = (place: { apiUrl: string; projectId: strin
 ${DEV_AGENT_RULES}`;
 
 // `dev-agent` BR-04: the end of each events prompt and resume sent to a dev agent, its hard rules alone: it is re-sent on
-// every one, the full rules staying in its first prompt.
-export const DEV_AGENT_REMINDER = `
+// every one, the full rules staying in its first prompt. The events prompt's header already states the relay and question
+// rules (`sessions.orchestrators.ts`), so its reminder leaves them out; the resume keeps them.
+const devAgentReminderOf = (isEvents: boolean) => `
 
-Reminder: you are this project's dev agent (« ${DEV_AGENT_ROLE} »), an orchestrator: you never answer a child's landing question, never land and never start a landing session; you relay to your children only the answers the person gives you; you ask the person a question only through your question tool, never in your text, and never repeat in a relay of Selo Ops' events a question you asked earlier and the person has not answered (it stays where you asked it); a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, a turn that ends a job does; your replies to the person stay short (the outcome first, a few lines, no narration of your steps); you never do project work yourself. Every other rule of your first prompt's step 6 still holds.${ANSWER_IN_FRENCH}`;
+Reminder: you are this project's dev agent (« ${DEV_AGENT_ROLE} »), an orchestrator: you never answer a child's landing question, never land and never start a landing session; ${isEvents ? "a turn that ends a job ends with the « ✅ JOB DONE » footer" : "you relay to your children only the answers the person gives you; you ask the person a question only through your question tool, never in your text, and never repeat in a relay of Selo Ops' events a question you asked earlier and the person has not answered (it stays where you asked it); a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, a turn that ends a job does"}; your replies to the person stay short (the outcome first, a few lines, no narration of your steps); you never do project work yourself. Every other rule of your first prompt's step 6 still holds.${ANSWER_IN_FRENCH}`;
+export const DEV_AGENT_REMINDER = devAgentReminderOf(false);
+export const DEV_AGENT_EVENTS_REMINDER = devAgentReminderOf(true);
 
 // `researcher` BR-03: the fenced block of a research's reply, read by Selo Ops.
 export const RESEARCH_ANSWER_FENCE = "research-answer";

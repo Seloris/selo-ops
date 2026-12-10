@@ -228,14 +228,14 @@ describe("POST /v1/projects/:id/sessions — from a free session's exchange", ()
     const id = freeSession([person("On garde le cache ?"), claude({ type: "text", text: "Oui — invalidé au landing." })]);
 
     // Act
-    const res = await launch({ freeSessionId: id, isOrchestrator: false, command: "/selo-flow:pilot Mets en œuvre ce que l'échange a conclu — fastlane — worktree — autonomous" });
+    const res = await launch({ freeSessionId: id, isOrchestrator: false, command: "/selo-flow:pilot Mets en œuvre ce que l'échange a conclu --fastlane --worktree --questions none" });
 
     // Assert
     expect(res.status).toBe(201);
     const prompt = firstPrompt();
     expect(prompt.startsWith(`/selo-flow:pilot Mets en œuvre ce que l'échange a conclu\n\nThe exchange of the free session ${id}`)).toBe(true);
     expect(prompt).toContain("Claude: Oui — invalidé au landing.");
-    expect(prompt.endsWith("\n\n— fastlane — worktree — autonomous")).toBe(true);
+    expect(prompt.endsWith("\n\n--fastlane --worktree --questions none")).toBe(true);
     expect(prompt).not.toContain("Selo Ops' orchestrator instructions");
     expect(await ctx.db.select().from(sessionParents)).toEqual([{ sessionId: id, parentId: LAUNCHED_SESSION_ID, how: "embedded", linkedAt: ctx.clock.now() }]);
     expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([]);

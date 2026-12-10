@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argLengthOf, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, bugResearchInstructionsOf, fastlaneForcedOf, FIRST_PROMPT_MAX, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { argLengthOf, DEV_AGENT_EVENTS_REMINDER, DEV_AGENT_REMINDER,devAgentInstructionsOf, exchangeOf, bugResearchInstructionsOf, fastlaneForcedOf, FIRST_PROMPT_MAX, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
 import { bugReportPromptOf } from "../../src/features/questions/questions.prompt.js";
 import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
@@ -141,7 +141,7 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("tell the person in one line which project's dev agent has the work");
   });
 
-  it("recalls only the hard rules in the reminder ending its events prompts, pointing to the first prompt for the rest", () => {
+  it("recalls only the hard rules in the reminder ending its resume prompt, pointing to the first prompt for the rest", () => {
     // Assert
     expect(DEV_AGENT_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
     // `session` BR-69, ticket #189: the language recalled last, the launch prompt keeping its own rule.
@@ -159,8 +159,21 @@ describe("devAgentInstructionsOf", () => {
     expect(DEV_AGENT_REMINDER).toContain("you ask the person a question only through your question tool, never in your text");
     expect(DEV_AGENT_REMINDER).toContain("never repeat in a relay of Selo Ops' events a question you asked earlier and the person has not answered");
     expect(DEV_AGENT_REMINDER).toContain("a turn that asks the person a question never ends with the « ✅ JOB DONE » footer");
+  });
+
+  // Review 2026-12-10 S10: the events prompt's header already states the relay and question rules.
+  it("leaves out of the events prompt's reminder the rules its header states, keeping the hard ones", () => {
+    // Assert
+    expect(DEV_AGENT_EVENTS_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
+    expect(DEV_AGENT_EVENTS_REMINDER.endsWith("\n\nAnswer the person in French.")).toBe(true);
+    expect(DEV_AGENT_EVENTS_REMINDER).toContain("never land and never start a landing session");
+    expect(DEV_AGENT_EVENTS_REMINDER).toContain("a turn that ends a job ends with the « ✅ JOB DONE » footer");
+    expect(DEV_AGENT_EVENTS_REMINDER).toContain("you never do project work yourself");
+    expect(DEV_AGENT_EVENTS_REMINDER).toContain("Every other rule of your first prompt's step 6 still holds");
+    for (const rule of ["question tool", "never repeat", "relay to your children only", "asks the person a question"]) expect(DEV_AGENT_EVENTS_REMINDER).not.toContain(rule);
+    expect(DEV_AGENT_EVENTS_REMINDER.length).toBeLessThan(DEV_AGENT_REMINDER.length);
     // No task queue: every child starts at once, so neither a 202 nor a queue is named.
-    for (const text of [DEV_AGENT_REMINDER, devAgentInstructionsOf(place)]) {
+    for (const text of [DEV_AGENT_REMINDER, DEV_AGENT_EVENTS_REMINDER, devAgentInstructionsOf(place)]) {
       expect(text).not.toContain("HTTP 202");
       expect(text).not.toMatch(/queue|En file/);
     }
@@ -202,14 +215,17 @@ describe("bugReportPromptOf", () => {
 
 describe("optionsApart", () => {
   it.each([
-    ["/selo-flow:pilot Fix it — fastlane — worktree — autonomous", "/selo-flow:pilot Fix it", "— fastlane — worktree — autonomous"],
-    ["/selo-flow:fastlane Fix it — mockup .planning/mockups/a.html — no browser — worktree due-date", "/selo-flow:fastlane Fix it", "— mockup .planning/mockups/a.html — no browser — worktree due-date"],
-    ["/selo-flow:build .planning/blueprints/b.md — stage 2", "/selo-flow:build .planning/blueprints/b.md", "— stage 2"],
-    ["/selo-flow:pilot A — B — blueprint — until blueprint — autonomous", "/selo-flow:pilot A — B", "— blueprint — until blueprint — autonomous"],
-    ["/selo-flow:pilot Fix it --fastlane --worktree --autonomous", "/selo-flow:pilot Fix it", "--fastlane --worktree --autonomous"],
+    ["/selo-flow:fastlane Fix it --mockup .planning/mockups/a.html --no-browser --worktree due-date", "/selo-flow:fastlane Fix it", "--mockup .planning/mockups/a.html --no-browser --worktree due-date"],
+    ["/selo-flow:build .planning/blueprints/b.md --stage 2", "/selo-flow:build .planning/blueprints/b.md", "--stage 2"],
+    ["/selo-flow:pilot A — B --blueprint --until-blueprint --single-commit --worktree", "/selo-flow:pilot A — B", "--blueprint --until-blueprint --single-commit --worktree"],
     ["/selo-flow:pilot Fix it --worktree --questions none", "/selo-flow:pilot Fix it", "--worktree --questions none"],
-    ["/selo-flow:pilot Fix it — worktree — questions business", "/selo-flow:pilot Fix it", "— worktree — questions business"],
     ["/selo-flow:pilot Fix it --worktree --questions unforeseen", "/selo-flow:pilot Fix it", "--worktree --questions unforeseen"],
+    // The model a launch's choices give stays with the options.
+    ["/selo-flow:fastlane Fix it --single-commit --model opus --worktree --questions none", "/selo-flow:fastlane Fix it", "--single-commit --model opus --worktree --questions none"],
+    // Forms the plugin no longer reads are the request's words.
+    ["/selo-flow:pilot Fix it — fastlane — worktree — autonomous", "/selo-flow:pilot Fix it — fastlane — worktree — autonomous", null],
+    ["/selo-flow:pilot Fix it --fastlane --autonomous", "/selo-flow:pilot Fix it --fastlane --autonomous", null],
+    ["/selo-flow:pilot Fix it --no browser", "/selo-flow:pilot Fix it --no browser", null],
     ["/selo-flow:pilot Ask some questions", "/selo-flow:pilot Ask some questions", null],
     ["/selo-flow:grill Should we?", "/selo-flow:grill Should we?", null],
     ["Why — in short — autonomous", "Why — in short — autonomous", null],
@@ -224,20 +240,22 @@ describe("fastlaneForcedOf", () => {
     ["/selo-flow:pilot Fix it", "/selo-flow:pilot Fix it --fastlane"],
     ["/selo-flow:pilot Fix it --worktree --questions none", "/selo-flow:pilot Fix it --fastlane --worktree --questions none"],
     ["/selo-flow:pilot Fix it --blueprint --no-browser --worktree --questions none", "/selo-flow:pilot Fix it --fastlane --no-browser --worktree --questions none"],
-    ["/selo-flow:pilot Fix it — blueprint — worktree — autonomous", "/selo-flow:pilot Fix it --fastlane — worktree — autonomous"],
-    ["/selo-flow:pilot Fix it — mockup .planning/mockups/a.html — worktree — questions none", "/selo-flow:pilot Fix it — mockup .planning/mockups/a.html --fastlane — worktree — questions none"],
+    ["/selo-flow:pilot Fix it --mockup .planning/mockups/a.html --worktree --questions none", "/selo-flow:pilot Fix it --mockup .planning/mockups/a.html --fastlane --worktree --questions none"],
     ["/selo-flow:pilot Fix it --mockup --worktree", "/selo-flow:pilot Fix it --mockup --fastlane --worktree"],
     ["/selo-flow:pilot Fix it --worktree --mockup .planning/mockups/a.html", "/selo-flow:pilot Fix it --worktree --mockup .planning/mockups/a.html --fastlane"],
     ["/selo-flow:pilot Fix it --until-blueprint --single-commit --worktree", "/selo-flow:pilot Fix it --fastlane --until-blueprint --single-commit --worktree"],
-    ["/selo-flow:grill Fix it — once settled, run with its answers: /selo-flow:pilot Fix it — blueprint --questions none", "/selo-flow:grill Fix it — once settled, run with its answers: /selo-flow:pilot Fix it --fastlane --questions none"],
+    ["/selo-flow:pilot Fix it --blueprint --model opus --worktree", "/selo-flow:pilot Fix it --fastlane --model opus --worktree"],
+    ["/selo-flow:grill Fix it — once settled, run with its answers: /selo-flow:pilot Fix it --blueprint --questions none", "/selo-flow:grill Fix it — once settled, run with its answers: /selo-flow:pilot Fix it --fastlane --questions none"],
   ])("forces %s onto the fastlane", (command, forced) => {
     expect(fastlaneForcedOf(command)).toBe(forced);
   });
 
   it.each([
     "/selo-flow:pilot Fix it --fastlane --worktree --questions none",
-    "/selo-flow:pilot Fix it — fastlane — autonomous",
     "/selo-flow:pilot .planning/blueprints/2026-10-21-due-date.md --questions none",
+    // A landing is no request: its command never gets --fastlane.
+    "/selo-flow:pilot land review-lot0-ops",
+    "/selo-flow:pilot land a b c --yes",
     "/selo-flow:fastlane Fix it --blueprint",
     "/selo-flow:blueprint Fix it",
     "Pourquoi --blueprint ?",

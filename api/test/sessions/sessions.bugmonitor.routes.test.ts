@@ -9,7 +9,7 @@ import { BUG_EVENTS_TITLE, BUG_MONITOR_NAME } from "../../src/features/sessions/
 import { API_URL_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
-import { sessionArchives, sessionLinks, sessionNames, sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionLinks, sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { API_URL, BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -231,7 +231,7 @@ describe("bug monitor", () => {
       await watch.tick();
 
       // Assert
-      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], delivered: [], startedAt: ctx.clock.now().toISOString(), failedAt: null, apiUrlGiven: { sessionId: MONITOR_ID, apiUrl: API_URL } });
+      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], delivered: [], startedAt: ctx.clock.now().toISOString(), failedAt: null, apiUrlGiven: { sessionId: MONITOR_ID, apiUrl: API_URL }, rulesGiven: MONITOR_ID });
       expect(ctx.stops).toEqual([]);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
       expect(ctx.launches).toHaveLength(1);
@@ -364,6 +364,49 @@ describe("bug monitor", () => {
       expect(sent!.prompt).toContain(ctx.bugs.dir);
       expect(sent!.prompt.indexOf(`1. Session ${OTHER_ID}`)).toBeLessThan(sent!.prompt.indexOf(`2. Session ${SECOND_ID}`));
       expect(sent!.prompt.length).toBeLessThanOrEqual(20_000);
+      // Review 2026-12-10 S9: its launch gave it the full rules, its events recall them in short.
+      expect(sent!.prompt).toContain("as the rules of your first prompt say");
+      expect(sent!.prompt).not.toContain("Selo Ops sends you the sessions");
+    });
+
+    it("gives the full rules with the first events of a monitor whose context is unknown, then the reminder", async () => {
+      // Arrange: a monitor recorded before Selo Ops kept which one holds the rules.
+      const { monitor, other, watch } = await start("turn-ended");
+      await ctx.db.update(appSettings).set({ value: sql`${appSettings.value} - 'rulesGiven'` }).where(eq(appSettings.key, "bugMonitorState"));
+      const second = file(SECOND_ID, ledger, "working");
+      await watch.tick();
+
+      // Act
+      move(other, "job-done");
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      await vi.waitFor(async () => expect((await state()).events).toEqual([]));
+      move(monitor, "turn-ended", { id: "monitor-run-2" });
+      move(second, "job-done");
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(2));
+
+      // Assert
+      expect(ctx.resumes[0]!.prompt).toContain("Selo Ops sends you the sessions");
+      expect(ctx.resumes[1]!.prompt).toContain("as the rules of your first prompt say");
+      expect(ctx.resumes[1]!.prompt).not.toContain("Selo Ops sends you the sessions");
+    });
+
+    // Review 2026-12-10 S9: Selo Ops' own machinery is no event.
+    it("queues no « Job done » of an orchestrator", async () => {
+      // Arrange
+      const { other, watch } = await start("working");
+      const second = file(SECOND_ID, ledger, "working");
+      await watch.tick();
+      await ctx.db.insert(sessionOrchestrators).values([{ sessionId: OTHER_ID, request: "Orchestrer", launchedAt: ctx.clock.now() }]);
+
+      // Act
+      move(other, "job-done");
+      move(second, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect((await state()).events.map((e) => e.sessionId)).toEqual([SECOND_ID]);
     });
 
     it("leaves another closed session resumable while its folder is there, as any session (`session` BR-28)", async () => {
@@ -793,6 +836,8 @@ describe("bug monitor", () => {
       expect(ctx.resumes[0]!.sessionId).toBe(SUCCESSOR_ID);
       expect(slash(ctx.resumes[0]!.cwd)).toBe(seloOps);
       expect(ctx.resumes[0]!.prompt).toContain(`1. Session ${OTHER_ID}`);
+      // `bug-monitor` BR-04: its context cleared, the successor gets the full rules again.
+      expect(ctx.resumes[0]!.prompt).toContain("Selo Ops sends you the sessions");
       await vi.waitFor(async () => expect((await state()).events).toEqual([]));
     });
 

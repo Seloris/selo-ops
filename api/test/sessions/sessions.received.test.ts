@@ -187,7 +187,7 @@ describe("messages the person did not type", () => {
 
     it("gives the bug monitor's events, its numbered rules in the frame", () => {
       // Arrange
-      const { prompt } = bugEventsPromptOf({ bugsDir: "/bugs", apiUrl: "http://127.0.0.1:3101" }, [{ sessionId: CHILD, runId: "r1", project: "atelier-web", folder: "/atelier", request: "Trier", recap: null }]);
+      const { prompt } = bugEventsPromptOf({ bugsDir: "/bugs", apiUrl: "http://127.0.0.1:3101" }, [{ sessionId: CHILD, runId: "r1", project: "atelier-web", folder: "/atelier", request: "Trier", recap: null }], false);
 
       // Act
       const [message] = messagesOf([user(prompt, typed)]);

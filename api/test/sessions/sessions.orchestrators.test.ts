@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEV_AGENT_REMINDER } from "../../src/features/launches/launches.prompt.js";
+import { DEV_AGENT_EVENTS_REMINDER } from "../../src/features/launches/launches.prompt.js";
 import { apiUrlLineOf, apiUrlPromptOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, relayedOf, waitingDescendantsOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { Session } from "../../src/features/sessions/sessions.schema.js";
 import { createTestClock } from "../setup.js";
@@ -52,7 +52,7 @@ describe("eventsPromptOf", () => {
   // Ticket #147: an agent kept the URL of its launch's API, stopped since, and called it on a « work » event.
   it("gives the current API address to children's states and works alike, dev agent or not", () => {
     // Act
-    const prompts = [eventsPromptOf([event()], API).prompt, eventsPromptOf([{ work: { request: "Ajoute un filtre", bugId: null } }], API, DEV_AGENT_REMINDER).prompt];
+    const prompts = [eventsPromptOf([event()], API).prompt, eventsPromptOf([{ work: { request: "Ajoute un filtre", bugId: null } }], API, DEV_AGENT_EVENTS_REMINDER).prompt];
 
     // Assert
     for (const prompt of prompts) {
@@ -67,7 +67,7 @@ describe("eventsPromptOf", () => {
     // Act
     const prompts = [
       eventsPromptOf([event()], API).prompt,
-      eventsPromptOf([{ work: { request: "Ajoute un filtre", bugId: null } }], API, DEV_AGENT_REMINDER).prompt,
+      eventsPromptOf([{ work: { request: "Ajoute un filtre", bugId: null } }], API, DEV_AGENT_EVENTS_REMINDER).prompt,
       apiUrlPromptOf(API),
     ];
 
@@ -171,14 +171,14 @@ describe("eventsPromptOf", () => {
     const events = Array.from({ length: 30 }, () => event({ request: huge("r"), question: huge("q"), recap: huge("c") }));
 
     // Act
-    const { prompt, sent } = eventsPromptOf(events, API, DEV_AGENT_REMINDER);
+    const { prompt, sent } = eventsPromptOf(events, API, DEV_AGENT_EVENTS_REMINDER);
 
     // Assert
-    expect(prompt.endsWith(DEV_AGENT_REMINDER)).toBe(true);
+    expect(prompt.endsWith(DEV_AGENT_EVENTS_REMINDER)).toBe(true);
     expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
     expect(sent).toBeGreaterThan(0);
     expect(sent).toBeLessThanOrEqual(eventsPromptOf(events, API).sent);
-    expect(eventsPromptOf(events.slice(0, sent + 1), API, DEV_AGENT_REMINDER).sent).toBe(sent);
+    expect(eventsPromptOf(events.slice(0, sent + 1), API, DEV_AGENT_EVENTS_REMINDER).sent).toBe(sent);
   });
 });
 

@@ -14,6 +14,9 @@ export function nextVersion(current, kind) {
   throw new Error('kind must be minor or major')
 }
 
+// The landing's day where it runs: toISOString's UTC day is the day before between midnight and 1 or 2 am in Paris.
+export const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
 // French kinds since the changelog turned French; English ones still read (project BR-12).
 const ENTRY = /^- (Ajouté|Modifié|Corrigé|Added|Changed|Fixed) — \S/
 
@@ -57,7 +60,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const names = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : []
     const fragments = names.map((name) => ({ name, entries: parseFragment(name, readFileSync(dir + name, 'utf8')) }))
     const file = `${root}.planning/changelog.md`
-    const changelog = foldChangelog(readFileSync(file, 'utf8'), next, opt('--date', new Date().toISOString().slice(0, 10)), fragments)
+    const changelog = foldChangelog(readFileSync(file, 'utf8'), next, opt('--date', localDate()), fragments)
     if (changelog === null) {
       console.log('no changelog entry: no bump')
     } else {

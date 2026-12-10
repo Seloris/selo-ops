@@ -5,11 +5,17 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { nextVersion, foldChangelog, parseFragment } from './bump-version.mjs'
+import { nextVersion, foldChangelog, parseFragment, localDate } from './bump-version.mjs'
 
 const log = (h) => `# Changelog\n\nIntro.\n\n## 0.5 — 2026-11-18\n\n- a\n\n${h}\n\n- b\n\n## 0.3 — 2026-11-18\n`
 const plain = '# Changelog\n\nIntro.\n\n## 0.5 — 2026-11-18\n\n- Fixed — old.\n'
 const frag = (name, text) => ({ name, entries: parseFragment(name, text) })
+
+test('the default date is the local day, not the UTC one', () => {
+  // 00:30 local on Dec 11: toISOString gives Dec 10 east of UTC.
+  assert.equal(localDate(new Date(2026, 11, 11, 0, 30)), '2026-12-11')
+  assert.equal(localDate(new Date(2026, 0, 5, 23, 59)), '2026-01-05')
+})
 
 test('minor, major, 0.9 -> 0.10', () => {
   assert.equal(nextVersion('0.4\n', 'minor'), '0.5')

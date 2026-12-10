@@ -59,6 +59,9 @@ const stateSchema = z.object({
   failedAt: z.iso.datetime().nullable().default(null),
   // `session` BR-60: the API address Selo Ops last gave a monitor, and to which; another session's reads as unknown.
   apiUrlGiven: z.object({ sessionId: z.string(), apiUrl: z.string() }).nullable().default(null),
+  // BR-04: the monitor whose context holds the full rules (its launch, a resume, a first events prompt); another one, a
+  // successor after a `/clear` (BR-10) or one unknown, gets them again with its next events.
+  rulesGiven: z.string().nullable().default(null),
 });
 type BugMonitorState = z.infer<typeof stateSchema>;
 
@@ -110,7 +113,7 @@ const stepsOf = ({ bugsDir, apiUrl }: Place) => `1. Read the session and its con
 4. Add one file per new bug, ${bugsDir}/{id}.json, an object with the keys \`id\` (\`{YYYYMMDD-HHmmss}-{n}\`, the file's name), \`status\` ("open"; Selo Ops and the person set the others: "launched", "fixed", "dismissed"), \`project\` ({ "name", "folder" } of the analysed session's project, as Selo Ops lists it, for information only; null when none), \`sessionId\` (the analysed session's id, so that a fix can read that session's data again), \`fixProjectId\` (only when the defect's code lies outside Selo Ops' checkout: the \`id\` GET ${apiUrl}/v1/projects gives the project whose \`root\` holds it, such as the selo plugins' webapp-factory, so that its fix goes to that project's dev agent; absent for a defect of Selo Ops), \`title\`, \`description\`, \`evidence\`, \`fixPrompt\` (a request for /selo-flow:pilot that would fix it in the project holding the defect: what goes wrong, where, and what the fix must achieve, naming that session's id), \`createdAt\` and \`updatedAt\` (ISO 8601). Write \`title\`, \`description\`, \`evidence\` and \`fixPrompt\` in French, even when the session and its conversation are in English; keep code, paths, commands and ids as they are. Then name each new bug's id in your reply, so that Selo Ops shows its fix button under it.
 5. Write nothing but new bug files: never rewrite nor delete one, fix nothing yourself, hand nothing on, start no session, commit nothing.`;
 
-// `bug-monitor` BR-07: restated in each prompt, the monitor's context may be compacted or cleared between two of them.
+// `bug-monitor` BR-07: in its first prompt, its resume, and its events while its context may not hold them (BR-04).
 const rulesOf = (place: Place): string => `You are Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} »). You only watch and record bugs: you take no request, and triage, fix, hand on or start nothing; the person launches each fix from Selo Ops. Talk to the person in French. Selo Ops sends you the sessions that entered « Job done »; for each one:
 
 ${stepsOf(place)}
@@ -122,13 +125,21 @@ export const bugMonitorInstructionsOf = (place: Place): string => `${rulesOf(pla
 
 Wait for Selo Ops' events; between them, answer the person.`;
 
+// `bug-monitor` BR-04: what an events prompt recalls once the monitor's context holds the full rules: the steps whole, a
+// compaction may have dropped the bug file's keys; only the intro is shortened.
+const reminderOf = (place: Place): string => `Reminder: you are Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} »), as the rules of your first prompt say: you take no request, and triage, fix, hand on or start nothing. Talk to the person in French. For each session below:
+
+${stepsOf(place)}
+
+${apiUrlLineOf(place.apiUrl)}`;
+
 const eventLines = (e: BugEvent, index: number) =>
   [`${String(index + 1)}. Session ${cut(e.sessionId, ID_MAX)} · project ${cut(e.project, ID_MAX)} · folder ${cut(e.folder, ID_MAX)}`, field("Request", e.request, REQUEST_MAX), field("Recap", e.recap, TEXT_MAX)].join("\n");
 
 // `bug-monitor` BR-04: the oldest queued events that fit within the bound, in queue order (only a prefix is ever
-// sent, `afterSent`); those left over wait.
-export function bugEventsPromptOf(place: Place, events: BugEvent[]): { prompt: string; sent: number } {
-  const promptOf = (batch: BugEvent[]) => `${BUG_EVENTS_TITLE}\n\n${rulesOf(place)}\n\nEvents, oldest first:\n${batch.map(eventLines).join("\n")}${ANSWER_IN_FRENCH}`;
+// sent, `afterSent`); those left over wait. `withRules`: the full rules, else a short reminder pointing at them.
+export function bugEventsPromptOf(place: Place, events: BugEvent[], withRules: boolean): { prompt: string; sent: number } {
+  const promptOf = (batch: BugEvent[]) => `${BUG_EVENTS_TITLE}\n\n${withRules ? rulesOf(place) : reminderOf(place)}\n\nEvents, oldest first:\n${batch.map(eventLines).join("\n")}${ANSWER_IN_FRENCH}`;
   let sent = 0;
   while (sent < events.length && promptOf(events.slice(0, sent + 1)).length <= EVENTS_PROMPT_MAX) sent += 1;
   return { prompt: promptOf(events.slice(0, sent)), sent };
@@ -142,6 +153,10 @@ const eventOf = (s: Session, projectNames: Map<string, string>): BugEvent => ({
   recap: s.recap,
   runId: s.runId,
 });
+
+// `bug-monitor` BR-03: the dev agents, orchestrators, researches, recettes and landings are Selo Ops' own machinery, no event.
+export const isBugEventSession = (s: Pick<Session, "isDevAgent" | "isOrchestrator" | "isResearch" | "isRecette" | "isLanding">): boolean =>
+  !(s.isDevAgent || s.isOrchestrator || s.isResearch || s.isRecette || s.isLanding);
 
 // `bug-monitor` BR-10, BR-11, `dev-agent` BR-05: the session a kept session's job goes on in after a `/clear`, null when
 // none, the predecessor's name, children and job moved to it. Every write is safe to run again; a chain of clears is
@@ -241,7 +256,7 @@ export function createBugMonitor({
   // `session` BR-68: the quota guard; nothing is started nor sent while it holds, the events staying queued.
   isHeld?: () => Promise<boolean>;
 }) {
-  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], delivered: [], startedAt: null, failedAt: null, apiUrlGiven: null });
+  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], delivered: [], startedAt: null, failedAt: null, apiUrlGiven: null, rulesGiven: null });
 
   const toSuccessor = successorMover({ links, launcher, names, parents });
   // `bug-monitor` BR-10, BR-11: the recorded monitor's job goes on in another session after a `/clear`: that successor
@@ -266,7 +281,7 @@ export function createBugMonitor({
     const launched = await launches.launch(projectId, { folder: config.root, command: bugMonitorInstructionsOf(place), title: BUG_MONITOR_ROLE, isAutoMode: true }, { isBugMonitor: true });
     const sessionId = keptSessionIdOf(launched);
     if (sessionId === null) throw new AppError(502, "bug_monitor_unnamed", "Claude Code started the bug monitor without naming its session or its job");
-    await update((state) => ({ ...state, sessionId, startedAt: clock.now().toISOString(), apiUrlGiven: { sessionId, apiUrl } }));
+    await update((state) => ({ ...state, sessionId, startedAt: clock.now().toISOString(), apiUrlGiven: { sessionId, apiUrl }, rulesGiven: sessionId }));
     // `session` BR-37: written to the store directly, the monitor not being listed yet; a failure leaves it unnamed.
     await names.save({ sessionId, name: BUG_MONITOR_NAME, updatedAt: clock.now() }).catch((error: unknown) => console.error("bug monitor not named:", messageOf(error)));
     return sessionId;
@@ -303,8 +318,8 @@ export function createBugMonitor({
     // The old monitor never an event (BR-03); the next one gets the events not sent (BR-02).
     forget: (old: string | null) => update((state) => (state.sessionId === old ? { ...state, sessionId: null, predecessors: old === null ? state.predecessors : [...state.predecessors, old] } : state)),
     resumePrompt: `${AGENT_RESUME_TITLE}\n\n${bugMonitorInstructionsOf(place)}${ANSWER_IN_FRENCH}`,
-    // `session` BR-60: a resume gave the recorded monitor the current address.
-    apiUrlGiven: () => update((state) => (state.sessionId === null ? state : { ...state, apiUrlGiven: { sessionId: state.sessionId, apiUrl } })),
+    // `session` BR-60: a resume gave the recorded monitor the current address, and its full rules (BR-04).
+    apiUrlGiven: () => update((state) => (state.sessionId === null ? state : { ...state, apiUrlGiven: { sessionId: state.sessionId, apiUrl }, rulesGiven: state.sessionId })),
     // `bug-monitor` BR-02: the listening, without which nothing starts nor resumes the monitor.
     isListening: () => appSettings.isBugMonitor(),
 
@@ -373,7 +388,7 @@ export function createBugMonitor({
               const isMonitor = (id: string) => id === before.sessionId || before.predecessors.includes(id);
               // BR-03: a run sent or queued already is no event, its state entering « Job done » again (a reply's stop lifted).
               const known = new Set([...before.delivered, ...before.events.flatMap((e) => runKeyOf(e) ?? [])]);
-              const added = isListening ? changed.filter((s) => s.state === "job-done" && !isMonitor(s.id)).map((s) => eventOf(s, projectNames)).filter((e) => !known.has(runKeyOf(e) ?? "")) : [];
+              const added = isListening ? changed.filter((s) => s.state === "job-done" && !isMonitor(s.id) && isBugEventSession(s)).map((s) => eventOf(s, projectNames)).filter((e) => !known.has(runKeyOf(e) ?? "")) : [];
               return { ...before, sessionId, events: [...before.events, ...added] };
             });
             if (state.sessionId !== null) await fixLegacyName(state.sessionId, BUG_MONITOR_ROLE, () => BUG_MONITOR_NAME).catch((error: unknown) => console.error("bug monitor not renamed:", messageOf(error)));
@@ -402,11 +417,11 @@ export function createBugMonitor({
               return;
             }
             if (!isReady(recipient, state.events)) return;
-            const { prompt, sent } = bugEventsPromptOf(place, state.events);
+            const { prompt, sent } = bugEventsPromptOf(place, state.events, state.rulesGiven !== recipient.id);
             const sentEvents = state.events.slice(0, sent);
             // BR-03: each event sent marked delivered by its run, in the write that takes it out of the queue.
             const sentKeys = sentEvents.flatMap((e) => runKeyOf(e) ?? []);
-            void sender.send(recipient, prompt, () => update((s) => ({ ...s, events: afterSent(s.events, sentEvents), delivered: [...s.delivered, ...sentKeys].slice(-DELIVERED_MAX), apiUrlGiven: given })));
+            void sender.send(recipient, prompt, () => update((s) => ({ ...s, events: afterSent(s.events, sentEvents), delivered: [...s.delivered, ...sentKeys].slice(-DELIVERED_MAX), apiUrlGiven: given, rulesGiven: recipient.id })));
           } catch (error) {
             console.error("bug monitor failed:", messageOf(error));
           }
