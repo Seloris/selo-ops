@@ -63,6 +63,39 @@ describe("orchestratorInstructionsOf", () => {
     expect(text).toContain("its ticket number first when it has one (« #227 Nom des sessions enfants »)");
     expect(text).toContain("distinct from the names of your other children");
   });
+
+  // `session` BR-76: Selo Ops' tools in place of the curl recipes, every rule kept.
+  it("drives the children through Selo Ops' tools, named once with their prefix, with no curl recipe nor address", () => {
+    // Act
+    const text = orchestratorInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("Selo Ops' tools, mcp__plugin_selo-flow_selo-ops__{tool}, named below by their short name: list_children, list_projects, launch_child, reply_child, answer_wait, chain_after, hand_off, ask_research");
+    expect(text).toContain('launch_child, arguments {"projectId":"{project id}","folder":"{folder}","command":"/selo-flow:pilot {work} --worktree --questions none"');
+    expect(text).toContain('reply_child, arguments {"childId":"{child id}","runId":"{run id}","prompt":"{the person\'s answer}"}, {run id} its `runId` as list_children just gave it');
+    expect(text).toContain('answer_wait, once, on the wait the person answered, {stamp} its `stamp` as list_children just gave it; for a `question` wait, arguments {"childId":"{child id}","stamp":"{stamp}","answers":');
+    expect(text).toContain('{"childId":"{child id}","stamp":"{stamp}","behavior":"deny","message":"{why}"}');
+    expect(text).toContain("refused with wait_changed");
+    expect(text).toContain("refused with run_changed");
+    expect(text).toContain("read your children with list_children");
+    expect(text).toContain("from list_projects (each project's `id`, its `root` and its `worktrees`");
+    expect(text).toContain("a child list_children no longer lists (archived a while ago): its worktree found among list_projects' `worktrees`");
+    for (const gone of ["curl", "/v1/", "$CLAUDE_CODE_SESSION_ID", "parentSessionId", API]) expect(text).not.toContain(gone);
+    // The rules kept: relay only the person's answers, quota, follow-up on a child's worktree, the events prompt.
+    expect(text).toContain("never an answer the person did not give");
+    expect(text).toContain("never \"isQuotaOverride\" unless the person asks it");
+    expect(text).toContain("--worktree {name} in place of --worktree");
+    expect(text).toContain("goes through the AskUserQuestion tool");
+  });
+
+  // `session` BR-77: a session whose selo plugin gives it no tool does nothing.
+  it("tells the person in one line that the tools are missing, launching and relaying nothing", () => {
+    // Act
+    const text = orchestratorInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("Without these tools (your selo plugin not updated yet), tell the person in one line that Selo Ops' tools are missing and the selo plugin needs updating, and launch and relay nothing.");
+  });
 });
 
 // `dev-agent` BR-03, BR-04: the orchestrator instructions, then the dev agent's rules, restated in its events prompts.
@@ -110,6 +143,16 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toMatch(/never do project work yourself/);
   });
 
+  it("holds no curl recipe nor Selo Ops route, its rules naming the tools (`session` BR-76)", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    for (const gone of ["curl", "/v1/", "$CLAUDE_CODE_SESSION_ID", "on Selo Ops,"]) expect(text).not.toContain(gone);
+    expect(text).toContain("children still open (not archived, from list_children)");
+    expect(text).toContain("(list_projects: the project whose `root` holds that code");
+  });
+
   it("launches a review, an analysis, a question or a research without pilot, the research through Selo Ops' research (`dev-agent` BR-03)", () => {
     // Act
     const text = devAgentInstructionsOf(place);
@@ -117,7 +160,7 @@ describe("devAgentInstructionsOf", () => {
     // Assert
     expect(text).toContain("A review, an analysis, a question or a research");
     expect(text).toContain("never goes to pilot, this rule coming before the first one: no /selo-flow:pilot, --fastlane, --worktree nor --questions on it");
-    expect(text).toContain('POST /v1/projects/{project id}/research on Selo Ops, body {"text":');
+    expect(text).toContain('Selo Ops\' research with ask_research, arguments {"projectId":"{project id}","text":');
     expect(text).toContain("its command the bare request with its context, {folder} the project's `root`, no option");
   });
 
@@ -127,9 +170,9 @@ describe("devAgentInstructionsOf", () => {
 
     // Assert
     expect(text).toContain("compare the spec sheets (.planning/pages/ and .planning/domain/ files, with their ids) and the plugins (and plugin versions) it names");
-    expect(text).toContain("chain it after that child as step 1 says (POST /v1/sessions/{your session id}/chained on Selo Ops), launched once Selo Ops' events give it back with that child's end, and tell the person so in one line");
+    expect(text).toContain("chain it after that child with chain_after as step 1 says, launched once Selo Ops' events give it back with that child's end, and tell the person so in one line");
     // `session` BR-71: the chain is held by Selo Ops, not in the agent's context.
-    expect(text).toContain(`POST ${place.apiUrl}/v1/sessions/$CLAUDE_CODE_SESSION_ID/chained, body {"afterSessionId":"{child id}"`);
+    expect(text).toContain('with chain_after, arguments {"afterSessionId":"{child id}","work":"{the piece, with its decisions}"}');
   });
 
   it("keeps the handed works' rules in the first prompt (`dev-agent` BR-03, BR-12, BR-14)", () => {
@@ -139,7 +182,7 @@ describe("devAgentInstructionsOf", () => {
     // Assert
     expect(text).toContain("except when a handed work's launch choices give --questions business: it then replaces --questions none (never both)");
     expect(text).toContain("A work Selo Ops' events say the person handed you");
-    expect(text).toContain('POST /v1/projects/{that project\'s id}/dev-agent/work on Selo Ops, body {"request":"{the work, with its decisions}","originProjectId":"{the project its event says it was handed on from, else your project\'s id}"}');
+    expect(text).toContain('hand_off, arguments {"projectId":"{that project\'s id}","request":"{the work, with its decisions}","originProjectId":"{the project its event says it was handed on from, else your project\'s id}"}');
     expect(text).toContain("tell the person in one line which project's dev agent has the work");
   });
 

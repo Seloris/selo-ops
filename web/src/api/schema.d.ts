@@ -6857,6 +6857,709 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent-tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tools Selo Ops gives the calling session: all of them to an orchestrator, none to any other session */
+        get: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The catalogue, empty for a caller that gets no tool */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentTools"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/list_children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your child sessions, open ones and those archived lately: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap, waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The caller's children */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            children: components["schemas"]["AgentToolChild"][];
+                        };
+                    };
+                };
+                /** @description The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/list_projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The projects Selo Ops lists: id, root (the project's checkout) and worktrees (root, branch). */
+        get: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The projects */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            projects: {
+                                id: string;
+                                root: string;
+                                worktrees: {
+                                    root: string;
+                                    branch: string | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/launch_child": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options; you are its parent. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        folder: string;
+                        command: string;
+                        title: string;
+                        isAutoMode: boolean;
+                        isRaw?: boolean;
+                        name?: string;
+                        bugId?: string;
+                        ticketId?: number;
+                        ticketProjectId?: string;
+                        model?: components["schemas"]["LaunchModel"];
+                        attachments?: string[];
+                        isQuotaOverride?: boolean;
+                        projectId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The child started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LaunchedSession"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/sessions, a parentSessionId, isOrchestrator, source, freeSessionId or any other key it does not take included */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/sessions */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/sessions */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/sessions */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/sessions */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/sessions */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/reply_child": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a prompt to one of your children whose turn ended (canReply true), on the run list_children just gave (its runId); refused run_changed once the child moved to another run. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        childId: string;
+                        runId: string;
+                        prompt: string;
+                        attachments?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description The prompt sent */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            isDone: true;
+                        };
+                    };
+                };
+                /** @description The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/sessions/{id}/reply */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/answer_wait": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer a wait of one of your children, named by the stamp list_children just gave (refused wait_changed once that wait no longer waits): answers for a question wait (each question's text to an option's label or a free text, a list of labels for a multiSelect one), behavior allow or deny (with an optional message) for a permission wait. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        childId: string;
+                        /** Format: uuid */
+                        stamp: string;
+                        answers?: {
+                            [key: string]: string | string[];
+                        };
+                        /** @enum {string} */
+                        behavior?: "allow" | "deny";
+                        message?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The wait answered */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            isDone: true;
+                        };
+                    };
+                };
+                /** @description An answer whose shape does not match its wait's kind (answer_kind_mismatch) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The wait named no longer waits (wait_changed), or as POST /v1/sessions/{id}/waits/{stamp}/answer */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/chain_after": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hold a work until one of your open children ends: Selo Ops gives it back with that child's « Job done » or failure, and you launch it then. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        afterSessionId: string;
+                        work: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The work chained */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            isDone: true;
+                        };
+                    };
+                };
+                /** @description The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/sessions/{id}/chained */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/hand_off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand a work to another project's dev agent (projectId from list_projects), started when that project has none. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        title?: string;
+                        request: string;
+                        origin?: {
+                            /** @enum {string} */
+                            kind: "idea";
+                            key: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "bug";
+                            key: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "todo";
+                            key: string;
+                        };
+                        ticketId?: number;
+                        attachments?: string[];
+                        launch?: components["schemas"]["DevLaunch"];
+                        originProjectId?: string;
+                        projectId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The work handed */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HandedWork"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/dev-agent/work */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/dev-agent/work */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/dev-agent/work */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/dev-agent/work */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/dev-agent/work */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/ask_research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Selo Ops' research a question on a project (projectId from list_projects); its answer comes in the project's « Recherches ». */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        text: string;
+                        projectId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The research asked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Question"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/research */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/research */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/research */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/research */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/research */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8663,6 +9366,31 @@ export interface components {
             /** Format: date-time */
             resetsAt: string | null;
         } | null;
+        AgentTools: {
+            tools: {
+                name: string;
+                description: string;
+                inputSchema: {
+                    [key: string]: unknown;
+                };
+                /** @enum {string} */
+                method: "GET" | "POST";
+                path: string;
+            }[];
+        };
+        AgentToolChild: {
+            id: string;
+            name: string | null;
+            request: string;
+            folder: string;
+            state: components["schemas"]["SessionState"];
+            runId: string;
+            isArchived: boolean;
+            question: string | null;
+            recap: string | null;
+            waits: components["schemas"]["SessionWait"][];
+            canReply: boolean;
+        };
     };
     responses: never;
     parameters: never;

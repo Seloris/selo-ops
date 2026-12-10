@@ -68,7 +68,7 @@ const app = createApp({
   claudePluginsFile: config.claudePluginsFile,
   claudeSettingsFile: config.claudeSettingsFile,
   todoEstimator: createClaudeRunner({ bin: config.CLAUDE_BIN, options: { model: ESTIMATE_MODEL, tools: "" } }),
-  sessionLauncher: createClaudeLauncher({ bin: config.CLAUDE_BIN, jobsDir: config.claudeJobsDir }),
+  sessionLauncher: createClaudeLauncher({ bin: config.CLAUDE_BIN, jobsDir: config.claudeJobsDir, apiUrl: config.apiUrl }),
   sessionStopper: createClaudeStopper({ bin: config.CLAUDE_BIN }),
   sessionScreenReader: createClaudeScreenReader({ bin: config.CLAUDE_BIN }),
   pusher: createWebPusher(),

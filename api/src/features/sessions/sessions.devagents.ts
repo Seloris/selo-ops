@@ -30,6 +30,10 @@ export const devAgentIdsOf = async (appSettings: Pick<AppSettingsRepository, "re
 export const devAgentsByProjectOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Record<string, string>> =>
   Object.fromEntries(Object.entries(stateSchema.safeParse(await appSettings.read(STATE)).data ?? {}).map(([projectId, a]) => [projectId, a.sessionId]));
 
+// `session` BR-76: the recorded dev agent that went on from this session after a `/clear` (BR-05), null when none.
+export const devAgentAfterOf = async (appSettings: Pick<AppSettingsRepository, "read">, predecessorId: string): Promise<string | null> =>
+  Object.values(stateSchema.safeParse(await appSettings.read(STATE)).data ?? {}).find((a) => a.predecessors.includes(predecessorId))?.sessionId ?? null;
+
 // `dev-agent` BR-06: the recorded dev agents whose row's switch is off.
 export const disabledDevAgentIdsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Set<string>> => {
   const disabled = await disabledAgentsOf(appSettings);

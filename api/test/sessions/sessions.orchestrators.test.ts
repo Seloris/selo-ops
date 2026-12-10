@@ -28,6 +28,9 @@ describe("eventsPromptOf", () => {
     expect(prompt.startsWith(`${EVENTS_TITLE}\n`)).toBe(true);
     expect(prompt).toContain(`1. Child ${CHILD_ID} · state awaiting-answer\n   Request: Ajoute un tag\n   Question: Quel nom pour le tag ?\n   Recap: (none)`);
     expect(prompt).toContain(`2. Child ${CHILD_ID} · state job-done\n   Request: Ajoute un tag\n   Question: (none)\n   Recap: Tag ajouté`);
+    // `session` BR-76: the states named as Selo Ops' tool gives them.
+    expect(prompt).toContain("(`state` as list_children gives it)");
+    expect(prompt).not.toContain("GET /v1/sessions");
   });
 
   it("states Selo Ops' current API address, in place of any other its launch prompt or earlier turns gave (`session` BR-60)", () => {
@@ -81,7 +84,7 @@ describe("eventsPromptOf", () => {
 
     // Assert
     expect(prompt).toContain("1. Work the person handed you through Selo Ops\n   Work: Ajoute un filtre\n   Start it as a new subject, as your first rule says; then tell the person.");
-    expect(prompt).toContain('2. Work the person handed you through Selo Ops · bug 20261117-101500-1\n   Work: Corrige le bouton\n   Start it as a new subject, as your first rule says, "bugId":"20261117-101500-1" added to its body');
+    expect(prompt).toContain('2. Work the person handed you through Selo Ops · bug 20261117-101500-1\n   Work: Corrige le bouton\n   Start it as a new subject, as your first rule says, "bugId":"20261117-101500-1" added to launch_child\'s arguments');
     expect(relayedOf([event(), { work: { request: "x", bugId: null } }])).toEqual([CHILD_ID]);
   });
 
@@ -91,7 +94,7 @@ describe("eventsPromptOf", () => {
 
     // Assert
     expect(prompt).toContain("1. Work handed on to you from project C--WS-selo-ops\n");
-    expect(prompt).toContain('"ticketId":3,"ticketProjectId":"C--WS-selo-ops" added to its body, so that Selo Ops moves ticket #3 of project C--WS-selo-ops along with its session');
+    expect(prompt).toContain('"ticketId":3,"ticketProjectId":"C--WS-selo-ops" added to launch_child\'s arguments, so that Selo Ops moves ticket #3 of project C--WS-selo-ops along with its session');
   });
 
   it("asks a ticket's work to carry its files in its child's launch (`ticket` BR-14)", () => {
@@ -99,7 +102,7 @@ describe("eventsPromptOf", () => {
     const { prompt } = eventsPromptOf([{ work: { request: "#1 Export: En Markdown\n\n[attached: C:\\a\\x\\trace.log]", bugId: null, ticketId: 1, attachments: ["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] } }], API);
 
     // Assert
-    expect(prompt).toContain('"attachments":["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] added to its body and each [attached: …] reference of the work kept whole right after the request in its command, before any flag');
+    expect(prompt).toContain('"attachments":["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] added to launch_child\'s arguments and each [attached: …] reference of the work kept whole right after the request in its command, before any flag');
   });
 
   it("gives a work's launch choices as the options and the model of its child, in pilot's order (`dev-agent` BR-12)", () => {
@@ -110,8 +113,8 @@ describe("eventsPromptOf", () => {
     ], API);
 
     // Assert
-    expect(prompt).toContain("   Launch choices the person made, in place of your own: the options --mockup --blueprint --single-commit --no-browser, in that order before --worktree; \"model\":\"sonnet\" added to its body. Choose the rest as your first rule says.");
-    expect(prompt).toContain('   Launch choices the person made, in place of your own: "model":null added to its body. Choose the rest as your first rule says.');
+    expect(prompt).toContain("   Launch choices the person made, in place of your own: the options --mockup --blueprint --single-commit --no-browser, in that order before --worktree; \"model\":\"sonnet\" added to launch_child's arguments. Choose the rest as your first rule says.");
+    expect(prompt).toContain('   Launch choices the person made, in place of your own: "model":null added to launch_child\'s arguments. Choose the rest as your first rule says.');
   });
 
   it("tells the dev agent to drop --worktree and start in the project's checkout when the person chose it (`dev-agent` BR-12)", () => {

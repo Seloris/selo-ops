@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.137 — 2026-12-10
+
+- Ajouté — Les orchestrateurs et les agents dev pilotent leurs sessions enfants par des outils Selo Ops dédiés (lister, lancer, répondre, enchaîner, confier, rechercher), limités à leurs propres enfants ; sans le plugin selo à jour, ils le signalent en une ligne et ne lancent rien. ([blueprint](blueprints/2026-12-10-orchestrator-tools.md))
+
 ## 0.136 — 2026-12-10
 
 - Corrigé — Dans Sessions live, le menu « ⋯ » d’un agent, sa confirmation « Réinitialiser » ou « Désactiver » et l’éditeur de logo d’un projet s’affichent au-dessus de tout, entiers dans la fenêtre, et restent cliquables même quand la souris quitte la ligne.

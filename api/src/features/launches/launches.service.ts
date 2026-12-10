@@ -125,7 +125,7 @@ export function createLaunchService({
     // `settings` BR-15: what Claude Code runs; the command as asked stays for the records and checks.
     const launchCommand = (await appSettings.read(FORCE_FASTLANE_KEY)) === true ? fastlaneForcedOf(input.command) : input.command;
     const instructionsOf = isDevAgent ? devAgentInstructionsOf : orchestratorInstructionsOf;
-    const instructions = input.isOrchestrator === true ? instructionsOf({ apiUrl, projectId, folder: target.root }) : null;
+    const instructions = input.isOrchestrator === true ? instructionsOf({ projectId, folder: target.root }) : null;
     // `session` BR-43: the free session's exchange after the request (before a selo command's options), then the
     // orchestrator's instructions when there are any, within the first prompt's size; whatever the session started.
     let exchange: string | null = null;
@@ -246,7 +246,23 @@ export function createLaunchService({
     return { id, sessionId, name, folder: target.root };
   }
 
+  // `session` BR-76: the launches under way, so that a session asking for its tools as it starts waits for its record.
+  const inFlight = new Set<Promise<unknown>>();
+  const tracked = <T>(launching: Promise<T>): Promise<T> => {
+    inFlight.add(launching);
+    void launching.catch(() => undefined).finally(() => inFlight.delete(launching));
+    return launching;
+  };
+
   return {
+    // `session` BR-76: resolves once the launches under way at the call have settled, or after `maxMs`.
+    async settled(maxMs: number): Promise<void> {
+      if (inFlight.size === 0) return;
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([Promise.allSettled([...inFlight]), new Promise((resolve) => (timer = setTimeout(resolve, maxMs)))]);
+      clearTimeout(timer);
+    },
+
     // `workbench` FR-11: a landing starting counts as running, its session not known yet.
     // `project` BR-17: of that worktree, when named.
     isLandingStarting: (projectId: string, worktree?: string) => (worktree === undefined ? startingLandings.has(projectId) : (startingLandings.get(projectId)?.includes(worktree) ?? false)),
@@ -254,7 +270,7 @@ export function createLaunchService({
     launchedLandings,
 
     async launch(projectId: string, input: LaunchSession, flags: LaunchFlags = {}): Promise<LaunchedSession> {
-      if (input.landing === undefined) return launchSession(projectId, input, flags);
+      if (input.landing === undefined) return tracked(launchSession(projectId, input, flags));
       if (startingLandings.has(projectId)) throw new ConflictError("landing_running", "Another landing session of this project is starting");
       startingLandings.set(projectId, [input.landing].flat());
       try {

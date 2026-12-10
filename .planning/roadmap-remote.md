@@ -23,7 +23,8 @@ The analysis started from the architecture notes of "Claude Fleet", a personal t
 - **A live terminal (`claude attach` in node-pty, piped to xterm.js) is out of the plan.** It comes back only if step 0 says a hook cannot carry an answer. Decided 2026-11-16: the person wants to look at a session's terminal; the screen of `claude logs`, refreshed, covers it (work 8), a live terminal only if that proves not enough.
 - **Access through a VPN with HTTPS (Tailscale assumed), never a public exposure.** Once Selo Ops answers sessions and starts them (auto mode included), it is a remote shell. The API keeps listening on `127.0.0.1`.
 - **The desktop-only zones are frozen, not removed**: diff explorer, zen mode, usage detail. No new work on them for this goal.
-- **Not taken from Fleet:** hosted pty sessions, the menu parser and digit typing, the orchestrator MCP and skills (pilot autonomous covers the need), the tray app, context recycling, usage-limit meters.
+- **Not taken from Fleet:** hosted pty sessions, the menu parser and digit typing, Fleet's orchestrator skills (pilot autonomous covers the need), the tray app, context recycling, usage-limit meters.
+- **Taken from Fleet: the orchestrator MCP, as a thin proxy.** The selo plugin's MCP server knows no tool: it relays the catalogue Selo Ops' API serves to orchestrators and dev agents (`session` BR-76), in place of the curl recipes of their instructions (decided 2026-12-10, blueprint `2026-12-10-orchestrator-tools`).
 
 ## Where Selo Ops stands today
 

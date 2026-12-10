@@ -121,7 +121,8 @@ export function createClaudeLauncher({
   bin,
   jobsDir,
   spawn,
-  env,
+  env = process.env,
+  apiUrl,
   timeoutMs = LAUNCH_TIMEOUT_MS,
 }: {
   bin: string;
@@ -129,12 +130,16 @@ export function createClaudeLauncher({
   jobsDir: string;
   spawn?: Spawn;
   env?: NodeJS.ProcessEnv;
+  // `session` BR-76: the API's own address, given to every session it starts or resumes as SELO_OPS_URL, which the selo
+  // plugin's tools proxy reads; never PORT, inherited from unrelated parents.
+  apiUrl?: string;
   timeoutMs?: number;
 }): SessionLauncher {
+  const runEnv = apiUrl === undefined ? env : { ...env, SELO_OPS_URL: apiUrl };
   const runInBackground = async (args: string[], cwd: string): Promise<BackgroundJob> => {
     let run;
     try {
-      run = await runClaude({ bin, args, cwd, env, spawn, timeoutMs });
+      run = await runClaude({ bin, args, cwd, env: runEnv, spawn, timeoutMs });
     } catch (error) {
       if (error instanceof ClaudeProcessError) throw new LaunchError(error.code === "spawn-failed" ? "launch-failed" : error.code, error.detail);
       throw error;

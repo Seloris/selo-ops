@@ -8645,6 +8645,112 @@
           "utilization",
           "resetsAt"
         ]
+      },
+      "AgentTools": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "inputSchema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "GET",
+                    "POST"
+                  ]
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "description",
+                "inputSchema",
+                "method",
+                "path"
+              ]
+            }
+          }
+        },
+        "required": [
+          "tools"
+        ]
+      },
+      "AgentToolChild": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SessionState"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "isArchived": {
+            "type": "boolean"
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recap": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionWait"
+            }
+          },
+          "canReply": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "request",
+          "folder",
+          "state",
+          "runId",
+          "isArchived",
+          "question",
+          "recap",
+          "waits",
+          "canReply"
+        ]
       }
     },
     "parameters": {}
@@ -15449,6 +15555,974 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UsageAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools": {
+      "get": {
+        "summary": "The tools Selo Ops gives the calling session: all of them to an orchestrator, none to any other session",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The catalogue, empty for a caller that gets no tool",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTools"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/list_children": {
+      "get": {
+        "summary": "Your child sessions, open ones and those archived lately: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap, waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's children",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "children": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AgentToolChild"
+                      }
+                    }
+                  },
+                  "required": [
+                    "children"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/list_projects": {
+      "get": {
+        "summary": "The projects Selo Ops lists: id, root (the project's checkout) and worktrees (root, branch).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The projects",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "root": {
+                            "type": "string"
+                          },
+                          "worktrees": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "root": {
+                                  "type": "string"
+                                },
+                                "branch": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "root",
+                                "branch"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "root",
+                          "worktrees"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "projects"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/launch_child": {
+      "post": {
+        "summary": "Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options; you are its parent.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "folder": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "command": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "isAutoMode": {
+                    "type": "boolean"
+                  },
+                  "isRaw": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "bugId": {
+                    "type": "string",
+                    "pattern": "^\\d{8}-\\d{6}-\\d+$"
+                  },
+                  "ticketId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  "ticketProjectId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "model": {
+                    "$ref": "#/components/schemas/LaunchModel"
+                  },
+                  "attachments": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 5
+                  },
+                  "isQuotaOverride": {
+                    "type": "boolean"
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "folder",
+                  "command",
+                  "title",
+                  "isAutoMode",
+                  "projectId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The child started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchedSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "As POST /v1/projects/{id}/sessions, a parentSessionId, isOrchestrator, source, freeSessionId or any other key it does not take included",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As POST /v1/projects/{id}/sessions",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "As POST /v1/projects/{id}/sessions",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "As POST /v1/projects/{id}/sessions",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "As POST /v1/projects/{id}/sessions",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "As POST /v1/projects/{id}/sessions",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/reply_child": {
+      "post": {
+        "summary": "Send a prompt to one of your children whose turn ended (canReply true), on the run list_children just gave (its runId); refused run_changed once the child moved to another run.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "childId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "attachments": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 5
+                  }
+                },
+                "required": [
+                  "childId",
+                  "runId",
+                  "prompt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The prompt sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "isDone": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "isDone"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "As POST /v1/sessions/{id}/reply",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/answer_wait": {
+      "post": {
+        "summary": "Answer a wait of one of your children, named by the stamp list_children just gave (refused wait_changed once that wait no longer waits): answers for a question wait (each question's text to an option's label or a free text, a list of labels for a multiSelect one), behavior allow or deny (with an optional message) for a permission wait.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "childId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "stamp": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "answers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2000
+                          },
+                          "minItems": 1
+                        }
+                      ]
+                    }
+                  },
+                  "behavior": {
+                    "type": "string",
+                    "enum": [
+                      "allow",
+                      "deny"
+                    ]
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "childId",
+                  "stamp"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The wait answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "isDone": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "isDone"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An answer whose shape does not match its wait's kind (answer_kind_mismatch)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The wait named no longer waits (wait_changed), or as POST /v1/sessions/{id}/waits/{stamp}/answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/chain_after": {
+      "post": {
+        "summary": "Hold a work until one of your open children ends: Selo Ops gives it back with that child's « Job done » or failure, and you launch it then.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "afterSessionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "work": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  }
+                },
+                "required": [
+                  "afterSessionId",
+                  "work"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The work chained",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "isDone": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "isDone"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "As POST /v1/sessions/{id}/chained",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/hand_off": {
+      "post": {
+        "summary": "Hand a work to another project's dev agent (projectId from list_projects), started when that project has none.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "request": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 9900
+                  },
+                  "origin": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "idea"
+                            ]
+                          },
+                          "key": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9-]{1,100}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "key"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "bug"
+                            ]
+                          },
+                          "key": {
+                            "type": "string",
+                            "pattern": "^\\d{8}-\\d{6}-\\d+$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "key"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "todo"
+                            ]
+                          },
+                          "key": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9]{1,32}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "key"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "ticketId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  "attachments": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 5
+                  },
+                  "launch": {
+                    "$ref": "#/components/schemas/DevLaunch"
+                  },
+                  "originProjectId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "request",
+                  "projectId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The work handed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandedWork"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "As POST /v1/projects/{id}/dev-agent/work",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As POST /v1/projects/{id}/dev-agent/work",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "As POST /v1/projects/{id}/dev-agent/work",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "As POST /v1/projects/{id}/dev-agent/work",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "As POST /v1/projects/{id}/dev-agent/work",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/ask_research": {
+      "post": {
+        "summary": "Ask Selo Ops' research a question on a project (projectId from list_projects); its answer comes in the project's « Recherches ».",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "text",
+                  "projectId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The research asked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "As POST /v1/projects/{id}/research",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As POST /v1/projects/{id}/research",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "As POST /v1/projects/{id}/research",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "As POST /v1/projects/{id}/research",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "As POST /v1/projects/{id}/research",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }

@@ -34,9 +34,10 @@ function launcherWith(spawnImpl: Spawn, timeoutMs?: number, jobsDir = jobsDirWit
     return spawnImpl(...args);
   };
   const env = { CLAUDECODE: "1", PATH: "x" };
-  return { launcher: createClaudeLauncher({ bin: "claude", jobsDir, spawn, env, ...(timeoutMs === undefined ? {} : { timeoutMs }) }), calls };
+  return { launcher: createClaudeLauncher({ bin: "claude", jobsDir, spawn, env, apiUrl: API_URL, ...(timeoutMs === undefined ? {} : { timeoutMs }) }), calls };
 }
 
+const API_URL = "http://127.0.0.1:3900";
 const SESSION_ID = "7aabf2db-6d2a-4c58-9a1b-2e4f6d8c0a13";
 const input = { cwd: "C:/code/ledger-api", name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", isAutoMode: false, model: null };
 // What `claude --bg` prints on stdout, as measured on Claude Code 2.1.325: the job id, then hints.
@@ -143,6 +144,8 @@ describe("createClaudeLauncher", () => {
     expect(args).toEqual(launchArgsOf(input));
     expect(options).toMatchObject({ cwd: "C:/code/ledger-api", shell: false });
     expect(options?.env).not.toHaveProperty("CLAUDECODE");
+    // `session` BR-76: the selo plugin's tools proxy reaches this API.
+    expect(options?.env).toMatchObject({ SELO_OPS_URL: API_URL, PATH: "x" });
   });
 
   it("reads the id printed after the exit", async () => {
@@ -273,6 +276,7 @@ describe("resume", () => {
     expect(command).toBe("claude");
     expect(args).toEqual(["--bg", "--resume", SESSION_ID, "Continue; rm -rf / && echo \"$HOME\""]);
     expect(options).toMatchObject({ cwd: "C:/code/ledger-api", shell: false });
+    expect(options?.env).toMatchObject({ SELO_OPS_URL: API_URL });
   });
 
   it("returns the copy's session id when Claude Code started the job under another id", async () => {

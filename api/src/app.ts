@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import express from "express";
 import type { Database } from "./db/client.js";
+import { agentToolsRoutes } from "./features/agent-tools/agent-tools.routes.js";
+import { createAgentToolService } from "./features/agent-tools/agent-tools.service.js";
 import { attachmentsRoutes } from "./features/attachments/attachments.routes.js";
 import { createAttachmentService } from "./features/attachments/attachments.service.js";
 import { bugsRoutes } from "./features/bugs/bugs.routes.js";
@@ -343,6 +345,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const questionSheets = createQuestionSheetService({ sheets: createQuestionSheetRepository(db), sessions, opsExport, replyQueue, launches, projects, apiUrl, clock });
   app.use(questionSheetsRoutes({ questionSheets }));
   app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }) }));
+  // `session` BR-76: the tools of the orchestrators and dev agents, relayed by the selo plugin's proxy.
+  app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions }) }));
   app.use(todosRoutes({ todos }));
   app.use(bugsRoutes({ bugs }));
   app.use(qaRoutes({ qa }));

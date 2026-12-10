@@ -121,28 +121,18 @@ describe("sub-sessions", () => {
       expect(ctx.launches).toEqual([]);
     });
 
-    it("starts an orchestrator with the request first, then its instructions naming the API and its own project", async () => {
+    it("starts an orchestrator with the request first, then its instructions naming Selo Ops' tools and its own project", async () => {
       // Act
       await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
 
       // Assert
       const [started] = ctx.launches as [(typeof ctx.launches)[number]];
       expect(started.command.startsWith("Prépare la version 2.4\n\nSelo Ops' orchestrator instructions:")).toBe(true);
-      expect(started.command).toContain(`POST ${API_URL}/v1/projects/{project id}/sessions`);
-      expect(started.command).toContain('"parentSessionId":"$CLAUDE_CODE_SESSION_ID"');
-      expect(started.command).toContain('"command":"/selo-flow:pilot {work} --worktree --questions none"');
-      expect(started.command).toContain(`GET ${API_URL}/v1/sessions`);
+      expect(started.command).toContain("Selo Ops' tools, mcp__plugin_selo-flow_selo-ops__{tool}");
+      expect(started.command).toContain('launch_child, arguments {"projectId":"{project id}","folder":"{folder}","command":"/selo-flow:pilot {work} --worktree --questions none"');
+      expect(started.command).toContain("read your children with list_children");
       expect(started.command).toContain(`You run in project ${rootKeyOf(root)}, folder ${root}.`);
-    });
-
-    it("tells an orchestrator to send a launch's body through curl's stdin, never as an argument Windows re-encodes", async () => {
-      // Act
-      await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
-
-      // Assert
-      const [started] = ctx.launches as [(typeof ctx.launches)[number]];
-      expect(started.command).toContain("printf '%s' \"{body}\" | curl -s -X POST {url} -H 'Content-Type: application/json' --data-binary @-");
-      expect(started.command).toContain("never -d");
+      for (const gone of ["curl", "/v1/", "$CLAUDE_CODE_SESSION_ID", API_URL]) expect(started.command).not.toContain(gone);
     });
 
     it("tells an orchestrator to ask the person through the question tool, so that its wait shows", async () => {
@@ -184,17 +174,14 @@ describe("sub-sessions", () => {
 
       // Assert
       const [started] = ctx.launches as [(typeof ctx.launches)[number]];
-      expect(started.command).toContain(`POST ${API_URL}/v1/sessions/{child id}/reply`);
-      expect(started.command).toContain('{"prompt":"{the person\'s answer}","runId":"{its runId}"}');
+      expect(started.command).toContain('reply_child, arguments {"childId":"{child id}","runId":"{run id}","prompt":"{the person\'s answer}"}, {run id} its `runId` as list_children just gave it');
       expect(started.command).toContain("`canReply`");
-      expect(started.command).toContain(`POST ${API_URL}/v1/sessions/{child id}/waits/{stamp}/answer`);
+      expect(started.command).toContain("answer_wait, once, on the wait the person answered, {stamp} its `stamp` as list_children just gave it");
       expect(started.command).toContain("`isWaiting`");
-      expect(started.command).toContain('{"answers":{"{question}":"{option label or free text}"}}');
-      expect(started.command).toContain('{"behavior":"allow"}');
+      expect(started.command).toContain('"answers":{"{question}":"{option label or free text}"}');
+      expect(started.command).toContain('{"childId":"{child id}","stamp":"{stamp}","behavior":"allow"}');
       expect(started.command).toContain("never an answer the person did not give");
       expect(started.command).toContain("only to one of your own children");
-      expect(started.command).toContain("--data-binary @- <<'EOF'");
-      expect(started.command).toContain('JSON-escaped, \\" \\\\ and \\n');
     });
 
     it("sends a plain launch's command unchanged", async () => {
