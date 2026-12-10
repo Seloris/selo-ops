@@ -1,1 +1,0 @@
-- Modifié — Les agents dev et orchestrateurs ne sont plus réveillés pour une fin d'enfant sans suite : Selo Ops l'affiche lui-même sous la carte (récap, commit, « en file de merge ») et dans les notifications ; un agent dev dont le contexte dépasse 120k passe la main à un successeur qui reprend ses enfants et ses travaux enchaînés.

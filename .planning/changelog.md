@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.133 — 2026-12-10
+
+- Modifié — Les agents dev et orchestrateurs ne sont plus réveillés pour une fin d'enfant sans suite : Selo Ops l'affiche lui-même sous la carte (récap, commit, « en file de merge ») et dans les notifications ; un agent dev dont le contexte dépasse 120k passe la main à un successeur qui reprend ses enfants et ses travaux enchaînés.
+- Ajouté — Quand une session attend la réponse à une question, le champ « Répondre » reste utilisable : le texte envoyé répond aux questions encore sans réponse, les choix déjà cochés gardés.
+
 ## 0.132 — 2026-12-10
 
 - Corrigé — Le moniteur de bugs n'analyse plus les sessions de Selo Ops lui-même (agent dev, orchestrateurs, recherches, recettes, merges) et reçoit des événements plus courts ; « Forcer pilot en fastlane » ne touche plus un merge, et une version publiée après minuit porte la date du jour.
