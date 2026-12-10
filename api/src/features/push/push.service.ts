@@ -85,6 +85,18 @@ const isVapidKeys = (value: unknown): value is VapidKeys =>
 // a release train's (BR-56: « Land the release train {worktree} +{n} … », « Land {worktree} +{n} ») gives « {worktree} +{n} ».
 const LANDING_REQUEST = /^Land (?:the worktree (\S+) |the release train (\S+ \+\d+):|(\S+(?: \+\d+)?)$)/;
 
+// `session` BR-41, app FR-35: an orchestrator's child's « Job done » reads its end in place of its request: its recap's first
+// line, its last commit and « en file de merge » once its work waits for its landing; null without a recap. Same rule as
+// web's `endingText` parts (sessions-live FR-178): kept here since the notification stores its text; change both together.
+export function endingOf(s: Pick<Session, "state" | "recap" | "commits" | "landingEntry">): string | null {
+  const recap = s.recap?.split("\n")[0]?.trim();
+  if (s.state !== "job-done" || !recap) return null;
+  const commit = s.commits.at(-1);
+  const parts = [recap, ...(commit === undefined ? [] : [`${commit.sha.slice(0, 8)} ${commit.subject}`]), ...(s.landingEntry?.status === "ready" ? ["en file de merge"] : [])];
+  const text = parts.join(" · ");
+  return text.length > BODY_MAX ? `${text.slice(0, BODY_MAX)}…` : text;
+}
+
 function requestOf(s: Session): string {
   const match = s.isLanding ? LANDING_REQUEST.exec(s.request) : null;
   const worktree = match?.[1] ?? match?.[2] ?? match?.[3];
@@ -230,13 +242,14 @@ export function createPushService({
           if (raised.length === 0) return changed;
           for (const s of raised) raisedIds.add(s.id);
           const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
+          const orchestratorIds = new Set(list.sessions.filter((o) => o.isOrchestrator || o.isDevAgent).map((o) => o.id));
           const createdAt = clock.now();
           const rows = raised.map((s): NewNotification => ({
             sessionId: s.id,
             projectId: s.projectId,
             projectName: projectNames.get(s.projectId) ?? s.projectId,
             state: shownOf.get(s.id) ?? s.state,
-            request: requestOf(s),
+            request: (s.parentId !== null && orchestratorIds.has(s.parentId) ? endingOf(s) : null) ?? requestOf(s),
             createdAt,
           }));
           // app FR-35: recorded whether a device gets it or not; a failed write never costs the push.

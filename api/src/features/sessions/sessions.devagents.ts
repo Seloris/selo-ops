@@ -60,11 +60,11 @@ export function createDevAgents({
   names: Pick<SessionNameRepository, "list" | "save" | "remove">;
   parents: Pick<SessionParentRepository, "moveChildren">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
-  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "apiUrlGiven" | "moveApiUrl">;
+  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "apiUrlGiven" | "moveApiUrl" | "chainsOf" | "queueHandover">;
   bugs: Pick<BugService, "assertFixable">;
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
   notify: Pick<PushService, "moveNotify">;
-  sessions: Pick<SessionService, "runlessRootOf">;
+  sessions: Pick<SessionService, "runlessRootOf" | "list">;
   clock: Clock;
 }) {
   const update = storeOf<DevAgentsState>(appSettings, STATE, stateSchema, {});
@@ -140,13 +140,19 @@ export function createDevAgents({
     recorded: async (): Promise<Record<string, string>> => Object.fromEntries(Object.entries(await update((state) => state)).map(([projectId, a]) => [projectId, a.sessionId])),
 
     // BR-06: a new dev agent recorded in place of `old` (archived by the caller after), with its children, events and
-    // « Me notifier ».
-    async replace(projectId: string, old: string | null): Promise<void> {
+    // « Me notifier »; BR-15: handed the old one's open children and chained works as an event of its own.
+    async replace(projectId: string, old: string | null): Promise<string> {
       const next = await startOnce(projectId);
-      if (old === null) return;
+      if (old === null) return next;
+      const children = (await sessions.list()).sessions
+        .filter((s) => s.parentId === old && !s.isArchived && !s.isClosed)
+        .map((s) => ({ sessionId: s.id, name: s.name, state: s.state, request: s.request || null }));
       await parents.moveChildren(old, next);
       await orchestratorEvents.moveEvents(old, next);
       await notify.moveNotify(old, next);
+      const chained = await orchestratorEvents.chainsOf(next);
+      if (children.length > 0 || chained.length > 0) await orchestratorEvents.queueHandover(next, { from: old, children, chained });
+      return next;
     },
 
     // On the watch's tick, before the orchestrators' events, so that these go to a successor and stay while it is closed.

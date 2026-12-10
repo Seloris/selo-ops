@@ -236,7 +236,7 @@ describe("demo", { timeout: 30_000 }, () => {
     ]);
   });
 
-  it("holds an orchestrator with two children waiting on the person or at work (`session` BR-38), and the free session embedded in it (BR-43)", async () => {
+  it("holds an orchestrator with children waiting on the person, at work or done with a « Prêt » landing (`session` BR-38, sessions-live FR-178), and the free session embedded in it (BR-43)", async () => {
     // Arrange
     const app = await demoApp();
 
@@ -247,11 +247,12 @@ describe("demo", { timeout: 30_000 }, () => {
     const { sessions } = sessionsListSchema.parse(res.body);
     // A landing session's parent is the session that developed its work (BR-47), no orchestrator.
     const children = sessions.filter((s) => s.parentId !== null && !s.isLanding);
-    expect(children).toHaveLength(3);
+    expect(children).toHaveLength(4);
     expect(children.find((c) => c.id === "5a6e3d92-81bf-4c07-9e2a-d4f1b0c87e36")?.request).toBe("Pourquoi le build du front casse depuis ce matin ?");
     expect(new Set(children.map((c) => c.parentId)).size).toBe(1);
     expect(sessions.find((s) => s.id === children[0]?.parentId)?.isOrchestrator).toBe(true);
     expect(children.some((c) => c.state === "awaiting-answer")).toBe(true);
+    expect(children.find((c) => c.id === "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845")).toMatchObject({ state: "job-done", landingEntry: { status: "ready" } });
   });
 
   it("holds a release train launched by harbor-mobile's dev agent, under its dev agent, landing three worktrees (`session` BR-56, sessions-live FR-156)", async () => {

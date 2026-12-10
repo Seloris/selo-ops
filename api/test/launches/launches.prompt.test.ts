@@ -127,7 +127,9 @@ describe("devAgentInstructionsOf", () => {
 
     // Assert
     expect(text).toContain("compare the spec sheets (.planning/pages/ and .planning/domain/ files, with their ids) and the plugins (and plugin versions) it names");
-    expect(text).toContain("chain it after that child, launched once Selo Ops' events say that child is job-done, and tell the person so in one line");
+    expect(text).toContain("chain it after that child as step 1 says (POST /v1/sessions/{your session id}/chained on Selo Ops), launched once Selo Ops' events give it back with that child's end, and tell the person so in one line");
+    // `session` BR-71: the chain is held by Selo Ops, not in the agent's context.
+    expect(text).toContain(`POST ${place.apiUrl}/v1/sessions/$CLAUDE_CODE_SESSION_ID/chained, body {"afterSessionId":"{child id}"`);
   });
 
   it("keeps the handed works' rules in the first prompt (`dev-agent` BR-03, BR-12, BR-14)", () => {

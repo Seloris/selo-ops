@@ -61,18 +61,21 @@ export function createAgents({
   devAgentResume,
   pendingProposals,
   lastRecettes,
+  replies,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   projects: Pick<ProjectService, "projectIdsHolding" | "projectIdOf" | "rootOf">;
   sessions: Pick<SessionService, "list" | "stop" | "reply" | "archive">;
   bugMonitor: { root: string; recordedId: () => Promise<string | null>; forget: (old: string | null) => Promise<unknown>; wake: () => Promise<string>; resumePrompt: string; isListening: () => Promise<boolean>; apiUrlGiven: () => Promise<unknown> };
-  devAgents: { recorded: () => Promise<Record<string, string>>; open: (projectId: string) => Promise<unknown>; replace: (projectId: string, old: string | null) => Promise<unknown> };
+  devAgents: { recorded: () => Promise<Record<string, string>>; open: (projectId: string) => Promise<unknown>; replace: (projectId: string, old: string | null) => Promise<string> };
   // `session` BR-60: the dev agent's resume prompt, and the record of the address it gave.
   devAgentResume: { prompt: string; given: (sessionId: string) => Promise<unknown> };
   // `researcher` BR-05: the proposals waiting, by project id.
   pendingProposals: () => Promise<Map<string, number>>;
   // sessions-live FR-132: each project's latest recette.
   lastRecettes: () => Promise<Map<string, NonNullable<Agent["lastRecette"]>>>;
+  // `dev-agent` BR-15: the messages queued for the old dev agent, moved to its successor.
+  replies?: { move: (from: string, to: string) => Promise<unknown> };
 }) {
   const update = storeOf<DisabledAgents>(appSettings, STATE, stateSchema, {});
   const updateModels = storeOf<AgentModels>(appSettings, MODELS_STATE, modelsSchema, {});
@@ -193,8 +196,10 @@ export function createAgents({
       if (await isAgentDisabled(appSettings, projectId, kind)) throw new AppError(409, "agent_disabled", "The agent is disabled");
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       const old = await recordedOf(projectId, kind);
-      if (kind === "devAgent") await devAgents.replace(projectId, old);
+      const next = kind === "devAgent" ? await devAgents.replace(projectId, old) : null;
       if (old !== null) await quietly(sessions.archive(old));
+      // `dev-agent` BR-15: after the archive, so that a reply held meanwhile goes too.
+      if (old !== null && next !== null) await replies?.move(old, next);
       if (kind === "bugMonitor") {
         await bugMonitor.forget(old);
         if (await bugMonitor.isListening()) await bugMonitor.wake();

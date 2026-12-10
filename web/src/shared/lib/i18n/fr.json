@@ -613,6 +613,7 @@
   "sessions.detail.launchedBy": "Sous-session de {title}",
   "sessions.detail.follows": "Suite de {title}",
   "sessions.detail.followedBy": "Suite : {title}",
+  "sessions.tree.ending.queued": "en file de merge",
   "sessions.tree.children_one": "{count} sous-session",
   "sessions.tree.children_other": "{count} sous-sessions",
   "sessions.tree.works_one": "{count} worktree",

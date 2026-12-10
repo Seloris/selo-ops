@@ -15,6 +15,7 @@ import {
   changedText,
   closeText,
   createdText,
+  endingText,
   desktopLinkOf,
   isPluginOutdated,
   modelText,
@@ -886,5 +887,20 @@ describe("mergeArchiveToastOf (sessions-live FR-144, workbench FR-51)", () => {
   it("counts the failures, the first one's reason as hint", () => {
     const toast = mergeArchiveToastOf({ done: ["a"], failed: [{ id: "b", error: new ActionFailure(null, "Disque plein") }, { id: "c", error: new Error("x") }] });
     expect(toast).toEqual({ title: "Archivées : 1 · en échec : 2", hint: "Disque plein", isFailed: true });
+  });
+});
+
+// sessions-live FR-178: a sub-session's end, shown on its parent's card.
+describe("endingText", () => {
+  const done = buildSession({ state: "job-done", recap: "Tag ajouté\nDétails", commits: [{ sha: "a1b2c3d4e5f6", subject: "feat(home): tag" }], landingEntry: null });
+
+  it("gives the recap's first line and the last commit, then « en file de merge » once registered", () => {
+    expect(endingText(done)).toBe("a1b2c3d4 · Tag ajouté · feat(home): tag");
+    expect(endingText({ ...done, landingEntry: { worktree: "tags", status: "ready" } })).toBe("en file de merge · a1b2c3d4 · Tag ajouté · feat(home): tag");
+  });
+
+  it("gives nothing with no recap, or in another state", () => {
+    expect(endingText({ ...done, recap: null })).toBeNull();
+    expect(endingText({ ...done, state: "turn-ended" })).toBeNull();
   });
 });

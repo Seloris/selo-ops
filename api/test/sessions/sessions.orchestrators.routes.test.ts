@@ -139,7 +139,7 @@ describe("orchestrator events", () => {
       const { child, watch } = await start("turn-ended");
 
       // Act
-      move(child, phase, { question: "Quel nom ?", recap: { text: "Où j'en suis" }, error });
+      move(child, phase, { question: "Quel nom ?", recap: { text: "Où j'en suis" }, error, next: [{ text: "Corriger les findings", prompt: "/selo-flow:pilot fix findings" }] });
       await watch.tick();
       await resumed();
       await drained();
@@ -197,7 +197,7 @@ describe("orchestrator events", () => {
       const { orchestrator, child, watch } = await start("awaiting-answer");
 
       // Act
-      move(child, "job-done");
+      move(child, "job-done", { next: [{ text: "Corriger les findings", prompt: "/selo-flow:pilot fix findings" }] });
       await watch.tick();
       await watch.tick();
       const keptWhileAsking = ctx.resumes.length;
@@ -292,7 +292,7 @@ describe("orchestrator events", () => {
       const { child, watch } = await start("working");
 
       // Act
-      move(child, "job-done");
+      move(child, "job-done", { next: [{ text: "Corriger les findings", prompt: "/selo-flow:pilot fix findings" }] });
       await watch.tick();
       const before = await ctx.db.select().from(sessionArchives);
       await request(ctx.app).put(`/v1/sessions/${CHILD_ID}/consulted`).send({ runId: child.current!.id }).expect(204);
@@ -317,7 +317,7 @@ describe("orchestrator events", () => {
       await request(ctx.app).put(`/v1/sessions/${OTHER_ID}/consulted`).send({ runId: orchestrator.current!.id }).expect(204);
 
       // Act
-      const done = move(child, "job-done");
+      const done = move(child, "job-done", { next: [{ text: "Corriger les findings", prompt: "/selo-flow:pilot fix findings" }] });
       await watch.tick();
       await vi.waitFor(() => expect(ctx.resumes.some((r) => r.sessionId === OTHER_ID)).toBe(true));
       const whileChildOpen = await ctx.db.select().from(sessionArchives);
@@ -406,7 +406,7 @@ describe("orchestrator events", () => {
       const asked = move(child, "awaiting-answer");
       await watch.tick();
       await resumed();
-      move(asked, "turn-ended");
+      move(asked, "turn-ended", { recap: { text: "Tag ajouté" } });
       await watch.tick();
       land({ id: "bg-5678", sessionId: ORCHESTRATOR_ID });
 
@@ -586,6 +586,154 @@ describe("orchestrator events", () => {
       // Assert
       expect(queuedWhileEnded[ORCHESTRATOR_ID]).toHaveLength(1);
       expect(ctx.resumes[0]!.prompt).toContain(`1. Child ${CHILD_ID} · state awaiting-answer`);
+    });
+
+    // `session` BR-41: an event that asks nothing of the orchestrator never wakes it.
+    it("queues nothing for a turn ended with no question nor recap, nor a « Job done » with no question, next step nor chained work", async () => {
+      // Arrange
+      const { child, watch } = await start("turn-ended");
+
+      // Act
+      const ended = move(child, "turn-ended", { question: null, recap: null });
+      await watch.tick();
+      move(ended, "job-done", { question: null, recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+
+      // Assert
+      expect(await queued()).toEqual({});
+      expect(ctx.resumes).toHaveLength(0);
+    });
+
+    it("queues an end once per run, a state left and entered again in the same run giving no second event", async () => {
+      // Arrange
+      const { child, watch } = await start("working");
+      const next = [{ text: "Corriger", prompt: "/selo-flow:pilot fix" }];
+
+      // Act
+      const done = move(child, "job-done", { next });
+      await watch.tick();
+      const back = move(done, "working");
+      await watch.tick();
+      const again = move(back, "job-done", { next });
+      await watch.tick();
+      const sameRun = await queued();
+      const resumedRun = move(again, "working", { id: "run-2" });
+      await watch.tick();
+      move(resumedRun, "job-done", { next });
+      await watch.tick();
+
+      // Assert
+      expect(sameRun[ORCHESTRATOR_ID]).toHaveLength(1);
+      expect((await queued())[ORCHESTRATOR_ID]).toHaveLength(2);
+    });
+
+    it("gives each event the child's commits and next step, so that the orchestrator reads no conversation", async () => {
+      // Arrange
+      const { child, watch } = await start("turn-ended");
+
+      // Act
+      move(child, "job-done", { commits: [{ sha: "a1b2c3d4e5f6", subject: "feat(home): tag" }], next: [{ text: "Corriger", prompt: "/selo-flow:pilot fix findings" }] });
+      await watch.tick();
+      await resumed();
+
+      // Assert
+      const prompt = ctx.resumes[0]!.prompt;
+      expect(prompt).toContain("never read the child's conversation for it");
+      expect(prompt).toContain("   Commits: a1b2c3d4 feat(home): tag");
+      expect(prompt).toContain("   Next step: /selo-flow:pilot fix findings");
+    });
+  });
+
+  // `session` BR-71: a work chained after a child, held by Selo Ops and sent with that child's end.
+  describe("POST /v1/sessions/:id/chained", () => {
+    const chain = (body: object, id = ORCHESTRATOR_ID) => request(ctx.app).post(`/v1/sessions/${id}/chained`).send(body);
+    const chains = async () => {
+      const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorChains"));
+      return (row?.value ?? {}) as Record<string, { afterSessionId: string; work: string }[]>;
+    };
+
+    it("sends the chained work with the child's « Job done », which wakes the orchestrator for it alone, then forgets it", async () => {
+      // Arrange
+      const { child, watch } = await start("turn-ended");
+      await chain({ afterSessionId: CHILD_ID, work: "Ajoute le filtre par tag" }).expect(202);
+
+      // Act
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+      await resumed();
+      await drained();
+
+      // Assert
+      expect(ctx.resumes[0]!.prompt).toContain(`1. Child ${CHILD_ID} · state job-done`);
+      expect(ctx.resumes[0]!.prompt).toContain("   Chained after this child, launch it now as your first rule says: Ajoute le filtre par tag");
+      expect(await chains()).toEqual({});
+    });
+
+    it("gives the chained work back with the child's failure, sent once for that run", async () => {
+      // Arrange
+      const { child, watch } = await start("working");
+      await chain({ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }).expect(202);
+
+      // Act
+      const failed = move(child, "stopped", { error: "API Error: overloaded" });
+      await watch.tick();
+      const back = move(failed, "working", { error: null });
+      await watch.tick();
+      move(back, "stopped", { error: "API Error: overloaded" });
+      await watch.tick();
+
+      // Assert
+      const events = (await queued())[ORCHESTRATOR_ID] ?? [];
+      expect(events).toEqual([expect.objectContaining({ sessionId: CHILD_ID, state: "stopped", chained: ["Ajoute le filtre"] })]);
+      expect(await chains()).toEqual({});
+    });
+
+    it("gives the work back at once when the child already ended, its end gone by", async () => {
+      // Arrange
+      const { child, watch } = await start("working");
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+
+      // Act
+      await chain({ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }).expect(202);
+
+      // Assert
+      expect((await queued())[ORCHESTRATOR_ID]).toEqual([expect.objectContaining({ sessionId: CHILD_ID, state: "job-done", chained: ["Ajoute le filtre"] })]);
+      expect(await chains()).toEqual({});
+    });
+
+    it("gives the work back once the child is stopped by Selo Ops or the person, no end following", async () => {
+      // Arrange
+      const { watch } = await start("working");
+      await chain({ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }).expect(202);
+
+      // Act
+      await request(ctx.app).post(`/v1/sessions/${CHILD_ID}/stop`).expect(204);
+      await watch.tick();
+
+      // Assert
+      expect((await queued())[ORCHESTRATOR_ID]).toEqual([expect.objectContaining({ sessionId: CHILD_ID, state: "stopped", chained: ["Ajoute le filtre"] })]);
+      expect(await chains()).toEqual({});
+    });
+
+    it("refuses a session that is no orchestrator, and a session that is not its child", async () => {
+      // Arrange
+      await start("turn-ended");
+      await launchAs(OTHER_ID, {});
+      file(OTHER_ID, "working");
+
+      // Act
+      const notOrchestrator = await chain({ afterSessionId: CHILD_ID, work: "Suite" }, CHILD_ID);
+      const notChild = await chain({ afterSessionId: OTHER_ID, work: "Suite" });
+      const blank = await chain({ afterSessionId: CHILD_ID, work: "  " });
+
+      // Assert
+      expect(notOrchestrator.status).toBe(409);
+      expect(notOrchestrator.body.code).toBe("not_an_orchestrator");
+      expect(notChild.status).toBe(409);
+      expect(notChild.body.code).toBe("not_a_child");
+      expect(blank.status).toBe(400);
+      expect(await chains()).toEqual({});
     });
   });
 

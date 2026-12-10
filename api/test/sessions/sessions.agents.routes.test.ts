@@ -133,12 +133,12 @@ describe("agents", () => {
       await toggle(ledgerId, "devAgent", false).expect(204);
 
       // Act
-      file(CHILD_ID, ledger, "job-done");
+      file(CHILD_ID, ledger, "awaiting-commit");
       await watch.tick();
 
       // Assert
       expect(ctx.resumes).toEqual([]);
-      expect(await read("orchestratorEvents")).toMatchObject({ [AGENT_ID]: [{ sessionId: CHILD_ID, state: "job-done" }] });
+      expect(await read("orchestratorEvents")).toMatchObject({ [AGENT_ID]: [{ sessionId: CHILD_ID, state: "awaiting-commit" }] });
     });
 
     it("switched on again, resumes the stopped dev agent with a prompt that is never its request, the current API address in it (`session` BR-60)", async () => {
@@ -414,9 +414,11 @@ describe("agents", () => {
   });
 
   describe("POST /v1/projects/:id/agents/:kind/reset", () => {
-    it("archives the dev agent's session and starts a new one, its children moved to it", async () => {
+    it("archives the dev agent's session and starts a new one, its children and its queued messages moved to it", async () => {
       // Arrange
       await devAgent();
+      // `dev-agent` BR-15: a message the person queued while it worked.
+      await ctx.db.insert(appSettings).values({ key: "queuedReplies", value: { [AGENT_ID]: [{ id: "0b9d6f2e-3c1a-4e57-8a0f-6d2b9c4e1a73", prompt: "Et le filtre ?", attachments: [], queuedAt: ctx.clock.now().toISOString() }] } });
       ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-5e1b", sessionId: CHILD_ID }));
       await request(ctx.app).post(`/v1/projects/${ledgerId}/sessions`).send({ folder: ledger, command: "Ajoute un tag", title: "Ajoute un tag", isAutoMode: true, parentSessionId: AGENT_ID }).expect(201);
       ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-3a7c", sessionId: NEXT_ID }));
@@ -429,6 +431,7 @@ describe("agents", () => {
       expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([AGENT_ID]);
       expect(await read("devAgents")).toEqual({ [ledgerId]: { sessionId: NEXT_ID, predecessors: [] } });
       expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, CHILD_ID))).toMatchObject([{ parentId: NEXT_ID }]);
+      expect(await read("queuedReplies")).toEqual({ [NEXT_ID]: [expect.objectContaining({ prompt: "Et le filtre ?" })] });
       expect(ctx.resumes).toEqual([]);
     });
 

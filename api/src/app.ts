@@ -59,7 +59,7 @@ import { createOutsideSessionReader } from "./features/sessions/sessions.outside
 import { createSessionArchiveRepository, createSessionConsultationRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
 import { createAgents, devAgentResumePromptOf } from "./features/sessions/sessions.agents.js";
-import { createDevAgents, devAgentIdsOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
+import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
 import { createReplyQueue } from "./features/sessions/sessions.queue.js";
 import { DEV_AGENT_EVENTS_REMINDER } from "./features/launches/launches.prompt.js";
@@ -336,13 +336,13 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   app.use(ticketsRoutes({ tickets }));
   const qa = createQaService({ projects, sessions, launches, runs: qaRunRepository, handoffs: createQaHandoffRepository(db), devAgents, clock });
-  // After the monitor, whose row they serve (sessions-live FR-103).
-  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
   // `session` BR-59: the messages typed while a session works, sent on the watch's tick.
-  const replyQueue = createReplyQueue({ appSettings, sessions: { list: sessions.all, reply: sessions.reply }, stops: sessionStops, attachments, clock, isHeld: isQuotaHeld, onSettled: (id, itemIds, isSent) => questionSheets.queueSettled(id, itemIds, isSent) });
+  const replyQueue = createReplyQueue({ appSettings, sessions: { list: sessions.all, reply: sessions.reply }, stops: sessionStops, attachments, clock, isHeld: isQuotaHeld, onSettled: (id, itemIds, isSent) => questionSheets.queueSettled(id, itemIds, isSent), isRotating: (id) => orchestratorEvents.isRotating(id) });
+  // After the monitor, whose row they serve (sessions-live FR-103).
+  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes(), replies: replyQueue });
   const questionSheets = createQuestionSheetService({ sheets: createQuestionSheetRepository(db), sessions, opsExport, replyQueue, launches, projects, apiUrl, clock });
   app.use(questionSheetsRoutes({ questionSheets }));
-  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, questionSheets, logos: createProjectLogoService({ appSettings }) }));
+  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }) }));
   app.use(todosRoutes({ todos }));
   app.use(bugsRoutes({ bugs }));
   app.use(qaRoutes({ qa }));
@@ -353,7 +353,15 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // BR-03) and the children done (BR-40).
   const watch = () => {
     const pushes = push.watch();
-    const events = orchestratorEvents.watch();
+    // `dev-agent` BR-15: its rotation is the person's reset (BR-06).
+    // Messages queued while it worked go to it on this tick's queue send: not idle, never rotated under them.
+    const events = orchestratorEvents.watch(
+      async (devAgentId) => {
+        const projectId = Object.entries(await devAgentsByProjectOf(appSettings)).find(([, id]) => id === devAgentId)?.[0];
+        if (projectId !== undefined) await agents.reset(projectId, "devAgent");
+      },
+      async (devAgentId) => (await replyQueue.list(devAgentId)).length > 0,
+    );
     // `bug-monitor` BR-14: its fresh start is the person's reset (BR-12).
     const monitor = bugMonitors.watch(async () => {
       const projectId = projects.projectIdOf(bugMonitor.root);

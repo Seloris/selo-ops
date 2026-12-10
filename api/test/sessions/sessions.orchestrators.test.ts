@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEV_AGENT_EVENTS_REMINDER } from "../../src/features/launches/launches.prompt.js";
-import { apiUrlLineOf, apiUrlPromptOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, relayedOf, waitingDescendantsOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
+import { apiUrlLineOf, apiUrlPromptOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, isWakeEvent, relayedOf, waitingDescendantsOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { Session } from "../../src/features/sessions/sessions.schema.js";
 import { createTestClock } from "../setup.js";
 
@@ -233,6 +233,59 @@ describe("isEvent", () => {
   it("is an event in « Arrêtée » on an error, but never once Selo Ops stopped it", () => {
     expect(isEvent({ state: "stopped", isStopped: false, error: "API Error: overloaded" })).toBe(true);
     expect(isEvent({ state: "stopped", isStopped: true, error: "API Error: overloaded" })).toBe(false);
+  });
+});
+
+// `session` BR-41: an event that asks nothing of the orchestrator never wakes it.
+describe("isWakeEvent", () => {
+  const child = { state: "job-done" as Session["state"], isStopped: false, error: null, question: null, recap: "Tag ajouté", nextAction: null };
+
+  it("drops a « Job done » with no question, no next step and no chained work", () => {
+    expect(isWakeEvent(child, false)).toBe(false);
+  });
+
+  it("wakes on a « Job done » with a question, a next step or a chained work", () => {
+    expect(isWakeEvent({ ...child, question: "On garde le tag ?" }, false)).toBe(true);
+    expect(isWakeEvent({ ...child, nextAction: "/selo-flow:pilot fix" }, false)).toBe(true);
+    expect(isWakeEvent(child, true)).toBe(true);
+  });
+
+  it("drops a turn ended with no question nor recap, and wakes on one with either", () => {
+    expect(isWakeEvent({ ...child, state: "turn-ended", recap: null }, false)).toBe(false);
+    expect(isWakeEvent({ ...child, state: "turn-ended" }, false)).toBe(true);
+    expect(isWakeEvent({ ...child, state: "turn-ended", recap: null, question: "Quel nom ?" }, false)).toBe(true);
+  });
+
+  it("still wakes on a failure and on a question, and never on a state that is no event", () => {
+    expect(isWakeEvent({ ...child, state: "stopped", error: "API Error: overloaded", recap: null }, false)).toBe(true);
+    expect(isWakeEvent({ ...child, state: "awaiting-permission", recap: null }, false)).toBe(true);
+    expect(isWakeEvent({ ...child, state: "working" }, true)).toBe(false);
+  });
+});
+
+// `session` BR-41, `dev-agent` BR-15: what an event carries so that the orchestrator reads no conversation.
+describe("eventsPromptOf's extras", () => {
+  it("gives a child's landing in « File de merge » with the queue's count, a failed landing, and its chained works", () => {
+    // Act
+    const { prompt } = eventsPromptOf(
+      [event({ state: "job-done", question: null, landing: "ready", mergeQueue: 3, chained: ["Ajoute le filtre"] }), event({ state: "stopped", question: null, landing: "failed" })],
+      API,
+    );
+
+    // Assert
+    expect(prompt).toContain("   Landing: registered in « File de merge », 3 work(s) waiting there for « Tout merger »");
+    expect(prompt).toContain("   Chained after this child, launch it now as your first rule says: Ajoute le filtre");
+    expect(prompt).toContain("   Landing: its landing failed");
+  });
+
+  it("gives a successor its predecessor's open children and chained works", () => {
+    // Act
+    const { prompt } = eventsPromptOf([{ handover: { from: "old-dev", children: [{ sessionId: CHILD_ID, name: "#231 Agents moins chers", state: "working", request: "Ajoute un tag" }], chained: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }] } }], API);
+
+    // Assert
+    expect(prompt).toContain("1. Handed over from your predecessor old-dev");
+    expect(prompt).toContain(`   Open child ${CHILD_ID} · state working · #231 Agents moins chers`);
+    expect(prompt).toContain(`   Chained after ${CHILD_ID} (Selo Ops sends it with that child's end): Ajoute le filtre`);
   });
 });
 

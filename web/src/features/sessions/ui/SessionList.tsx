@@ -13,7 +13,7 @@ import type { LaunchPlace } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
 import type { mergeHintOf, WorkView } from "./landingWorks.ts";
-import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
+import { endingText, laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
 import { FoldButton } from "./SubSessions.tsx";
 import { NextButton } from "./NextAction.tsx";
@@ -342,6 +342,18 @@ function CompactDot({ session: s }: { session: Session }) {
 // else nothing (its area kept, so that the row's layout holds);
 // FR-157: `lead`, the merge hint of a work's row, first.
 function RowContext({ session, lead }: { session: Session; lead?: ReactNode }) {
+  // FR-178: a sub-session's « Job done » in place of its orchestrator's turn.
+  const ending = session.parentId === null ? null : endingText(session);
+  if (ending !== null) {
+    return (
+      <span className={`${styles.context} ${styles.calm}`}>
+        {lead}
+        <span className={styles.text} title={ending}>
+          {ending}
+        </span>
+      </span>
+    );
+  }
   const context = rowContext(session);
   if (context.kind === "awaited") {
     const { kind, text } = context.awaited;

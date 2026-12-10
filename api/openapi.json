@@ -10618,6 +10618,72 @@
         }
       }
     },
+    "/v1/sessions/{id}/chained": {
+      "post": {
+        "summary": "Chain a work after one of the orchestrator's children: Selo Ops holds it and sends it with that child's « Job done » or failure, so that the orchestrator launches it then",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "afterSessionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "work": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  }
+                },
+                "required": [
+                  "afterSessionId",
+                  "work"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The work is chained"
+          },
+          "400": {
+            "description": "A blank or too long work, or no child named",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session is no orchestrator (not_an_orchestrator), the named session is not its open child (not_a_child), or it already holds 20 chained works (chain_full)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{id}/agents/{kind}": {
       "put": {
         "summary": "Switch a project's agent off (its session stopped, nothing sent nor started) or on (its stopped session resumed, else a new one started), and/or save its model for its next start",

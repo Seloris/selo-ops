@@ -15,7 +15,24 @@ const childEventSchema = z.object({
   request: z.string().nullable(),
   question: z.string().nullable(),
   recap: z.string().nullable(),
+  // BR-41: what the orchestrator would otherwise read itself; absent in a queue stored before.
+  runId: z.string().optional(),
+  commits: z.array(z.string()).optional(),
+  nextAction: z.string().nullable().optional(),
+  landing: z.enum(["ready", "failed"]).nullable().optional(),
+  mergeQueue: z.number().int().optional(),
+  // BR-71: the works it chained after this child, sent with its end.
+  chained: z.array(z.string()).optional(),
 });
+// `dev-agent` BR-15: what a dev agent's successor takes from the one it replaces.
+const handoverEventSchema = z.object({
+  handover: z.object({
+    from: z.string(),
+    children: z.array(z.object({ sessionId: z.string(), name: z.string().nullable(), state: sessionStateSchema, request: z.string().nullable() })),
+    chained: z.array(z.object({ afterSessionId: z.string(), work: z.string() })),
+  }),
+});
+export type Handover = z.infer<typeof handoverEventSchema>["handover"];
 // `dev-agent` BR-10: a work the person handed it (an idea, a bug's fix), to start as a new child.
 const workEventSchema = z.object({
   // `ticket` BR-06: absent in a queue stored before tickets.
@@ -24,7 +41,7 @@ const workEventSchema = z.object({
   work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional(), attachments: z.array(z.string()).optional(), launch: devLaunchSchema.optional(), originProjectId: z.string().optional() }),
 });
 // A child event stored with an old `landing` key still parses: that key is dropped.
-const eventSchema = z.union([workEventSchema, childEventSchema]);
+const eventSchema = z.union([workEventSchema, handoverEventSchema, childEventSchema]);
 export type ChildEvent = z.infer<typeof childEventSchema>;
 export type WorkEvent = z.infer<typeof workEventSchema>;
 export type OrchestratorEvent = z.infer<typeof eventSchema>;
@@ -34,6 +51,19 @@ const isLandEvent = (e: unknown) => typeof e === "object" && e !== null && ("lan
 // never sent, the others kept.
 const queueSchema = z.record(z.string(), z.preprocess((events) => (Array.isArray(events) ? events.filter((e) => !isLandEvent(e)) : events), z.array(eventSchema)));
 type Queue = z.infer<typeof queueSchema>;
+
+// `session` BR-71: per orchestrator, the works it chained after a child, oldest first.
+const CHAINS = "orchestratorChains";
+const chainSchema = z.object({ afterSessionId: z.string(), work: z.string() });
+const chainsSchema = z.record(z.string(), z.array(chainSchema));
+const CHAINS_MAX = 20;
+// `session` BR-41: the children's runs and states already queued once (`sessionId runId state`), the latest 500.
+const DELIVERED = "orchestratorEventsDelivered";
+const deliveredSchema = z.array(z.string());
+const DELIVERED_MAX = 500;
+const ONCE_STATES = new Set<Session["state"]>(["job-done", "turn-ended", "stopped"]);
+// `dev-agent` BR-15: the context past which an idle dev agent hands over to a successor (`session` BR-45's size).
+export const ROTATION_TOKENS = 120_000;
 
 // `session` BR-48: per orchestrator, the children its last events prompt gave as waiting on the person.
 export const RELAYS_KEY = "orchestratorRelays";
@@ -59,6 +89,14 @@ export function waitingDescendantsOf(id: string, sessions: Pick<Session, "id" | 
 // `session` BR-41: only the states that ask for an action; « Arrêtée » only on an error, never by Selo Ops' stop (BR-26).
 const EVENT_STATES = new Set<Session["state"]>(["job-done", "awaiting-answer", "awaiting-permission", "awaiting-commit", "turn-ended"]);
 export const isEvent = (s: Pick<Session, "state" | "isStopped" | "error">) => EVENT_STATES.has(s.state) || (s.state === "stopped" && !s.isStopped && s.error !== null);
+// `session` BR-41: a child's end that the orchestrator acts on: its « Job done » or a failure, which carry its chained works.
+const isEnd = (s: Pick<Session, "state" | "isStopped" | "error">) => s.state === "job-done" || (s.state === "stopped" && !s.isStopped && s.error !== null);
+// `session` BR-71: a child stopped by Selo Ops or the person, which no end follows.
+const isStoppedBySeloOps = (s: Pick<Session, "state" | "isStopped">) => s.state === "stopped" && s.isStopped;
+// `session` BR-41: an event that asks nothing of the orchestrator wakes it not: a turn ended with no question nor recap, and
+// a « Job done » with no question, no next step and no work chained after it, which Selo Ops shows the person itself.
+export const isWakeEvent = (s: Pick<Session, "state" | "isStopped" | "error" | "question" | "recap" | "nextAction">, hasChain: boolean) =>
+  isEvent(s) && !(s.state === "turn-ended" && !s.question && !s.recap) && !(s.state === "job-done" && !s.question && !s.nextAction && !hasChain);
 // `session` BR-42: a recipient's events go once none was queued for 30 s, at most 2 min after the first: one wake per burst.
 export interface EventDebounce {
   quietMs: number;
@@ -94,7 +132,7 @@ const REQUEST_MAX = 300;
 const TEXT_MAX = 1_500;
 const HEADER = `${EVENTS_TITLE}
 
-Selo Ops' events: the states your child sessions entered, oldest first (\`state\` as GET /v1/sessions gives it). This prompt comes from Selo Ops, not from the person, and answers no child: tell the person briefly what is done and what waits on them, and relay nothing the person did not say. A question you must ask the person goes through your question tool, never in this reply's text; a question you asked earlier that the person has not answered yet stays where you asked it: never repeat it in this reply; a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, whatever the project's instructions say about it.`;
+Selo Ops' events: the states your child sessions entered, oldest first (\`state\` as GET /v1/sessions gives it), each with what Selo Ops knows of the child (its question, recap, commits, next step, landing): never read the child's conversation for it. A child's « Job done » that asks nothing of you is shown to the person by Selo Ops and never sent to you. This prompt comes from Selo Ops, not from the person, and answers no child: tell the person briefly what is done and what waits on them, and relay nothing the person did not say. A question you must ask the person goes through your question tool, never in this reply's text; a question you asked earlier that the person has not answered yet stays where you asked it: never repeat it in this reply; a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, whatever the project's instructions say about it.`;
 
 export const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 export const field = (label: string, text: string | null, max: number) => {
@@ -123,8 +161,23 @@ const launchLines = (launch: DevLaunch | undefined) => {
   const line = launchLineOf(launch);
   return line === null ? [] : [`   ${line}`];
 };
+// BR-41: the child's extras, each only when known.
+const extraLines = (e: ChildEvent) => [
+  ...(e.commits === undefined || e.commits.length === 0 ? [] : [field("Commits", e.commits.join(" · "), TEXT_MAX)]),
+  ...(e.nextAction ? [field("Next step", e.nextAction, TEXT_MAX)] : []),
+  ...(e.landing === "ready" ? [`   Landing: registered in « File de merge », ${String(e.mergeQueue ?? 1)} work(s) waiting there for « Tout merger »`] : e.landing === "failed" ? ["   Landing: its landing failed"] : []),
+  ...(e.chained ?? []).map((w) => `   Chained after this child, launch it now as your first rule says: ${cut(w.replace(/\s+/g, " ").trim(), TEXT_MAX)}`),
+];
+const handoverLines = (h: Handover, index: number) =>
+  [
+    `${String(index + 1)}. Handed over from your predecessor ${cut(h.from, ID_MAX)}: Selo Ops started you in its place as this project's dev agent, its context grown too large; its children, its pending works (their own events) and its chained works are now yours. Tell the person in one line that you took over.`,
+    ...h.children.map((c) => `   Open child ${cut(c.sessionId, ID_MAX)} · state ${c.state} · ${cut((c.name ?? c.request ?? "").replace(/\s+/g, " ").trim(), REQUEST_MAX)}`),
+    ...h.chained.map((c) => `   Chained after ${cut(c.afterSessionId, ID_MAX)} (Selo Ops sends it with that child's end): ${cut(c.work.replace(/\s+/g, " ").trim(), REQUEST_MAX)}`),
+  ].join("\n");
 const eventLines = (e: OrchestratorEvent, index: number) =>
-  "work" in e
+  "handover" in e
+    ? handoverLines(e.handover, index)
+    : "work" in e
     ? [
         `${String(index + 1)}. Work ${e.work.originProjectId === undefined ? "the person handed you through Selo Ops" : `handed on to you from project ${cut(e.work.originProjectId, ID_MAX)}`}${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
         `   Work: ${cut(e.work.request.trim(), WORK_MAX)}`,
@@ -136,6 +189,7 @@ const eventLines = (e: OrchestratorEvent, index: number) =>
         field("Request", e.request, REQUEST_MAX),
         field("Question", e.question, TEXT_MAX),
         field("Recap", e.recap, TEXT_MAX),
+        ...extraLines(e),
       ].join("\n");
 
 // The header, then the oldest events that fit within the bound; those left over wait for the next prompt. Shared with
@@ -162,7 +216,20 @@ export interface DevAgentEvents {
   footer: string;
 }
 
-const eventOf = (s: Session): ChildEvent => ({ sessionId: s.id, state: s.state, request: s.request || null, question: s.question, recap: s.recap });
+// BR-41: the merge queue's count is the project's listed sessions whose worktree's entry is « Prêt ».
+const eventOf = (s: Session, list: Session[], chained: string[]): ChildEvent => ({
+  sessionId: s.id,
+  state: s.state,
+  request: s.request || null,
+  question: s.question,
+  recap: s.recap,
+  runId: s.runId,
+  commits: s.commits.slice(-5).map((c) => `${c.sha.slice(0, 8)} ${c.subject}`),
+  nextAction: s.nextAction,
+  landing: s.landingEntry?.status ?? null,
+  ...(s.landingEntry?.status === "ready" ? { mergeQueue: new Set(list.filter((o) => o.projectId === s.projectId && o.landingEntry?.status === "ready").map((o) => o.landingEntry!.worktree)).size } : {}),
+  ...(chained.length === 0 ? {} : { chained }),
+});
 export const messageOf = (error: unknown) => (error instanceof AppError ? `${error.code} ${error.message}` : error instanceof Error ? error.message : String(error));
 
 // A value of Selo Ops' own data whose every change runs after the previous one: a tick's new events and a resume's
@@ -287,6 +354,12 @@ export function createOrchestratorEvents({
   const store = storeOf(appSettings, QUEUE, queueSchema, {});
   const relays = storeOf(appSettings, RELAYS_KEY, relaysSchema, {});
   const apiUrls = storeOf(appSettings, API_URLS, apiUrlsSchema, {});
+  const chains = storeOf(appSettings, CHAINS, chainsSchema, {});
+  const delivered = storeOf(appSettings, DELIVERED, deliveredSchema, []);
+  // `dev-agent` BR-15: the dev agent handing over now, at most one; the reply path holds its replies meanwhile.
+  const rotatingIds = new Set<string>();
+  // An orchestrator with no chain left leaves the store.
+  const updateChains = (change: (all: z.infer<typeof chainsSchema>) => z.infer<typeof chainsSchema>) => chains((all) => Object.fromEntries(Object.entries(change(all)).filter(([, list]) => list.length > 0)));
   // `session` BR-60: a launch, an events prompt or a resume gave this dev agent the current address.
   const apiUrlGiven = (id: string) => apiUrls((urls) => ({ ...urls, [id]: apiUrl }));
 
@@ -313,18 +386,69 @@ export function createOrchestratorEvents({
         return { ...kept, [devAgentId]: [...(kept[devAgentId] ?? []), { work }] };
       }),
 
-    // `dev-agent` BR-05: a dev agent's successor takes its events not sent yet, through the tick's own store.
-    moveEvents: (from: string, to: string) =>
-      update((queue) => {
+    // `dev-agent` BR-05, BR-06, BR-15: a dev agent's successor takes its events not sent yet, through the tick's own store,
+    // its chained works (`session` BR-71) and the children its last prompt relayed (BR-48).
+    moveEvents: async (from: string, to: string) => {
+      await update((queue) => {
         const { [from]: moved = [], ...rest } = queue;
         return { ...rest, [to]: [...moved, ...(rest[to] ?? [])] };
-      }),
+      });
+      await updateChains(({ [from]: moved = [], ...rest }) => ({ ...rest, [to]: [...moved, ...(rest[to] ?? [])] }));
+      await relays(({ [from]: moved, ...rest }) => (moved === undefined ? rest : { ...rest, [to]: moved }));
+    },
+
+    isRotating: (id: string) => rotatingIds.has(id),
+
+    // `session` BR-71: a work chained after one of the orchestrator's open children, checked and added in one change; a child
+    // already ended gives it back at once, its end gone by.
+    async chain(orchestratorId: string, afterSessionId: string, work: string): Promise<void> {
+      if (!(await orchestrators.list()).some((o) => o.sessionId === orchestratorId)) throw new ConflictError("not_an_orchestrator", "The session is no orchestrator");
+      const parentId = (await parents.list()).find((p) => p.sessionId === afterSessionId)?.parentId;
+      const list = (await sessions.list()).sessions;
+      const child = list.find((s) => s.id === afterSessionId);
+      if (child === undefined || (parentId ?? child.parentId) !== orchestratorId || child.isArchived) throw new ConflictError("not_a_child", "The session named is not an open child of the orchestrator");
+      if (isEnd(child) || isStoppedBySeloOps(child)) {
+        await update((queue) => ({ ...queue, [orchestratorId]: [...(queue[orchestratorId] ?? []), eventOf(child, list, [work])] }));
+        return;
+      }
+      await updateChains((all) => {
+        const list = all[orchestratorId] ?? [];
+        if (list.length >= CHAINS_MAX) throw new ConflictError("chain_full", "The orchestrator already holds 20 chained works");
+        return { ...all, [orchestratorId]: [...list, { afterSessionId, work }] };
+      });
+    },
+
+    // `dev-agent` BR-15: the works an orchestrator chained, for its successor's hand-over.
+    chainsOf: async (orchestratorId: string) => (await chains((all) => all))[orchestratorId] ?? [],
+
+    // `dev-agent` BR-15: the state a successor takes, as an event of its own, sent as its other events.
+    // Once per predecessor: a reset and a rotation at once share the successor's start.
+    queueHandover: (to: string, handover: Handover) =>
+      update((queue) => ((queue[to] ?? []).some((e) => "handover" in e && e.handover.from === handover.from) ? queue : { ...queue, [to]: [{ handover }, ...(queue[to] ?? [])] })),
 
     // On the watch's tick: `changed` are the sessions whose state the watch saw change, none at its baseline, so that a
     // state entered while Selo Ops was not running is no event; the queue is sent from the first tick on.
-    watch() {
+    // `rotate`: the agents' reset of a dev agent (`dev-agent` BR-15), reached at call time.
+    // `hasQueuedReplies`: messages queued while it worked, which go to it first.
+    watch(rotate?: (devAgentId: string) => Promise<unknown>, hasQueuedReplies: (devAgentId: string) => Promise<boolean> = () => Promise.resolve(false)) {
       const missing = new Map<string, number>();
       const sender = eventSender({ sessions, stops, clock, inFlight, label: "orchestrator", debounce, ...(isHeld === undefined ? {} : { isHeld }) });
+      // `session` BR-71: a chained child missing from the list, gone after two reads in a row.
+      const childMissing = new Map<string, number>();
+      // `dev-agent` BR-15: one rotation at a time; a failed one tried again a minute later, never on every tick.
+      let rotateAt = 0;
+      const rotateOnce = async (id: string) => {
+        if (rotate === undefined || rotatingIds.size > 0 || clock.now().getTime() < rotateAt) return;
+        rotatingIds.add(id);
+        try {
+          await rotate(id);
+        } catch (error) {
+          rotateAt = clock.now().getTime() + RETRY_MS;
+          console.error(`dev agent ${id} not rotated:`, messageOf(error));
+        } finally {
+          rotatingIds.delete(id);
+        }
+      };
 
       return {
         async tick(list: SessionsResponse, changed: Session[]): Promise<void> {
@@ -341,11 +465,39 @@ export function createOrchestratorEvents({
             // list was read, queues under its successor.
             const parentNow = new Map(links.map((p) => [p.sessionId, p.parentId]));
             // `session` BR-38, BR-41: a link recorded for the monitor before `dev-agent` BR-08's fix gives no event: the dev agent's « Job done » would go back to the monitor, a loop.
+            const chained = await chains((all) => all);
+            const known = new Set(await delivered((keys) => keys));
+            const keyOf = (sessionId: string, runId: string | undefined, state: string) => `${sessionId} ${runId ?? ""} ${state}`;
+            // BR-71: the chained works given back on this tick, removed once their events are queued.
+            const taken: { parentId: string; chain: z.infer<typeof chainSchema> }[] = [];
+            const take = (parentId: string, sessionId: string) => {
+              const found = (chained[parentId] ?? []).filter((c) => c.afterSessionId === sessionId);
+              taken.push(...found.map((chain) => ({ parentId, chain })));
+              return found.map((c) => c.work);
+            };
             const added: { parentId: string; event: OrchestratorEvent }[] = changed.flatMap((s) => {
               // `session` BR-41, BR-47: a landing's events go to its recorded parent (`session_parents`) alone, never to the session whose work it lands.
               const parentId = parentNow.get(s.id) ?? (s.isLanding ? null : s.parentId);
-              return parentId !== null && ids.has(parentId) && !embedded.has(s.id) && !s.isBugMonitor && isEvent(s) ? [{ parentId, event: eventOf(s) }] : [];
+              if (parentId === null || !ids.has(parentId) || embedded.has(s.id) || s.isBugMonitor) return [];
+              // BR-41: an end already queued once for that run and state is none; a run may ask several questions.
+              if (ONCE_STATES.has(s.state) && known.has(keyOf(s.id, s.runId, s.state))) return [];
+              const hasChain = isEnd(s) && (chained[parentId] ?? []).some((c) => c.afterSessionId === s.id);
+              if (!isWakeEvent(s, hasChain)) return [];
+              // BR-71: an end takes the works chained after that child.
+              return [{ parentId, event: eventOf(s, list.sessions, hasChain ? take(parentId, s.id) : []) }];
             });
+            // BR-71: a chained child that ended otherwise (archived, stopped by Selo Ops or the person, gone) gives its works back.
+            for (const [parentId, chainList] of Object.entries(chained)) {
+              for (const sessionId of new Set(chainList.map((c) => c.afterSessionId))) {
+                if (taken.some((t) => t.parentId === parentId && t.chain.afterSessionId === sessionId)) continue;
+                const child = byId.get(sessionId);
+                childMissing.set(sessionId, child === undefined ? (childMissing.get(sessionId) ?? 0) + 1 : 0);
+                const isGone = child === undefined && childMissing.get(sessionId)! >= MISSING_TICKS;
+                if (!isGone && !(child !== undefined && (child.isArchived || isStoppedBySeloOps(child)))) continue;
+                const works = take(parentId, sessionId);
+                added.push({ parentId, event: child === undefined ? { sessionId, state: "stopped", request: null, question: null, recap: null, chained: works } : eventOf(child, list.sessions, works) });
+              }
+            }
             const queue = await update((before) => {
               const next: Queue = { ...before };
               for (const { parentId, event } of added) next[parentId] = [...(next[parentId] ?? []), event];
@@ -359,6 +511,24 @@ export function createOrchestratorEvents({
               }
               return next;
             });
+            // After the queue, so that a failed write loses no end nor chained work.
+            const once = added.flatMap(({ event }) => ("sessionId" in event && ONCE_STATES.has(event.state) ? [keyOf(event.sessionId, event.runId, event.state)] : []));
+            if (once.length > 0) await delivered((keys) => [...keys, ...once].slice(-DELIVERED_MAX));
+            // Only the items given back: one chained meanwhile stays.
+            if (taken.length > 0)
+              await updateChains((all) =>
+                Object.fromEntries(
+                  Object.entries(all).map(([id, chainList]) => {
+                    const left = taken.filter((t) => t.parentId === id).map((t) => t.chain);
+                    return [id, chainList.filter((c) => {
+                      const index = left.findIndex((l) => l.afterSessionId === c.afterSessionId && l.work === c.work);
+                      if (index < 0) return true;
+                      left.splice(index, 1);
+                      return false;
+                    })];
+                  }),
+                ),
+              );
             // The CLI mode off keeps them, quietly: a reply would refuse.
             if (!(await appSettings.isCliLaunch())) return;
             const isReady = await sender.readiness();
@@ -369,7 +539,8 @@ export function createOrchestratorEvents({
             for (const [id, events] of Object.entries(queue)) {
               const isDevAgent = devAgentIds.has(id);
               const orchestrator = recipientOf(id);
-              if (orchestrator === undefined || disabledIds.has(id) || !isReady(orchestrator, events)) continue;
+              // `dev-agent` BR-15: a dev agent handing over sends nothing; its events go to its successor.
+              if (orchestrator === undefined || disabledIds.has(id) || rotatingIds.has(id) || !isReady(orchestrator, events)) continue;
               const { prompt, sent } = eventsPromptOf(events, apiUrl, isDevAgent ? devAgents.footer : ANSWER_IN_FRENCH);
               const sentEvents = events.slice(0, sent);
               void sender.send(orchestrator, prompt, () => Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: [...new Set([...relayedOf(sentEvents), ...waitingDescendantsOf(id, list.sessions, descendantParentOf)])] })), ...(isDevAgent ? [apiUrlGiven(id)] : [])]));
@@ -382,6 +553,14 @@ export function createOrchestratorEvents({
               const agent = recipientOf(id);
               if (agent === undefined || !isReady(agent, [{ apiUrl }])) continue;
               void sender.send(agent, apiUrlPromptOf(apiUrl), () => apiUrlGiven(id));
+            }
+            // `dev-agent` BR-15: an idle dev agent past its context, nothing pending nor on its way, hands over to a successor.
+            if (!(await isHeld?.())) {
+              for (const id of devAgentIds) {
+                const agent = byId.get(id);
+                if (agent === undefined || disabledIds.has(id) || (queue[id]?.length ?? 0) > 0 || inFlight.has(id)) continue;
+                if (agent.canReply && agent.state !== "awaiting-answer" && agent.contextTokens !== null && agent.contextTokens > ROTATION_TOKENS && !(await hasQueuedReplies(id))) void rotateOnce(id);
+              }
             }
           } catch (error) {
             console.error("orchestrator events failed:", messageOf(error));

@@ -99,7 +99,8 @@ const HARBOR_QA_TESTER = "9b4e6a28-3d0f-4c71-b2e5-7f8a1c3d0b46";
 const HARBOR_REPORTED = "48e0a6d1-7b2c-4f39-a5e8-0c9d3f7b2e16";
 const HARBOR_BUG_RESEARCH = "a1c7e5f3-2b8d-4e69-9f04-5d3b7a1e8c62";
 const HARBOR_BUG_RESEARCH_RUNNING = "f3b9d7c5-4e1a-4c82-8b26-7e5d9c3a1f04";
-const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18"];
+// `sessions-live` FR-178: the size guide's session, Job done with a « Prêt » landing, shows its end under the orchestrator.
+const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18", "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845"];
 
 // Three sessions of the « Vérificateur » worker of before, ordinary sessions now: the newest at work, the two before it archived.
 const PAST_WORKER_SESSIONS = ["5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "9e3f7b21-4a6c-4d08-b5e2-8c1a0f7d3b64", "d2a6c9e8-7b1f-4e53-9a04-6f2e8b5c1d97"];

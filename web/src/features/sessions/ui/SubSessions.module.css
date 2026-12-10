@@ -112,6 +112,18 @@
   width: auto;
 }
 
+/* FR-178: a child's « Job done », on its own line under its title, cut to one line. */
+.ending {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 0 8px 2px calc(22px + var(--depth, 0) * 12px);
+  overflow: hidden;
+  font-size: 0.82em;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* A long press opens the session's menu (FR-165), not the browser's text selection. */
 @media (pointer: coarse) {
   .line {

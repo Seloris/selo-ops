@@ -812,6 +812,22 @@ registry.registerPath({
   },
 });
 
+// `session` BR-71: a work an orchestrator chains after one of its children, held by Selo Ops and sent with that child's end.
+export const chainedWorkBodySchema = z.object({ afterSessionId: z.string().min(1).max(200), work: z.string().trim().min(1).max(10_000) });
+export type ChainedWorkBody = z.infer<typeof chainedWorkBodySchema>;
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/chained",
+  summary: "Chain a work after one of the orchestrator's children: Selo Ops holds it and sends it with that child's « Job done » or failure, so that the orchestrator launches it then",
+  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: chainedWorkBodySchema } } } },
+  responses: {
+    202: { description: "The work is chained" },
+    400: problem("A blank or too long work, or no child named"),
+    409: problem("The session is no orchestrator (not_an_orchestrator), the named session is not its open child (not_a_child), or it already holds 20 chained works (chain_full)"),
+  },
+});
+
 registry.registerPath({
   method: "put",
   path: "/v1/projects/{id}/agents/{kind}",

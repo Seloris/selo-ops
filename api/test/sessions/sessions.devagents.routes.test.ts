@@ -679,6 +679,160 @@ describe("dev agent", () => {
     });
   });
 
+  // `dev-agent` BR-15: an idle dev agent past 120k of context hands over to a successor, as its reset does.
+  const transcriptOf = (tokens: number) =>
+    ctx.seed.transcript("C--code-ledger-api", DEV_ID, [{ type: "assistant", message: { model: "claude-sonnet-4-5", role: "assistant", content: [], usage: { input_tokens: 1, cache_read_input_tokens: tokens - 1, cache_creation_input_tokens: 0, output_tokens: 10 } } }]);
+  const arrange = async (tokens: number, phase: ExportRun["phase"] = "turn-ended") => {
+    await open().expect(200);
+    await launchChild(DEV_ID);
+    file(DEV_ID, phase, { transcriptPath: transcriptOf(tokens) });
+    file(CHILD_ID, "working");
+    ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-3a7c", sessionId: NEXT_DEV_ID }));
+    return ctx.watch();
+  };
+
+  describe("its rotation", () => {
+    it("starts its successor, archives it, and hands the successor its open children", async () => {
+      // Arrange
+      const watch = await arrange(130_000);
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      await vi.waitFor(async () => expect((await recorded())[projectId]?.sessionId).toBe(NEXT_DEV_ID));
+      await vi.waitFor(async () => expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toContain(DEV_ID));
+      expect((await queued())[NEXT_DEV_ID]).toEqual([{ handover: { from: DEV_ID, children: [expect.objectContaining({ sessionId: CHILD_ID, state: "working" })], chained: [] } }]);
+      expect(await ctx.db.select({ parentId: sessionParents.parentId }).from(sessionParents).where(eq(sessionParents.sessionId, CHILD_ID))).toEqual([{ parentId: NEXT_DEV_ID }]);
+    });
+
+    it("leaves an idle dev agent past 120k with queued messages as it is on that tick, so that they go to it first", async () => {
+      // Arrange
+      const watch = await arrange(130_000);
+      await ctx.db.insert(appSettings).values({ key: "queuedReplies", value: { [DEV_ID]: [{ id: "0b9d6f2e-3c1a-4e57-8a0f-6d2b9c4e1a73", prompt: "Et le filtre ?", attachments: [], queuedAt: ctx.clock.now().toISOString() }] } });
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect((await recorded())[projectId]?.sessionId).toBe(DEV_ID);
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+    });
+
+    it("hands the successor the works its predecessor chained, held by Selo Ops for it", async () => {
+      // Arrange
+      const watch = await arrange(130_000);
+      await ctx.db.insert(appSettings).values({ key: "orchestratorChains", value: { [DEV_ID]: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }] } });
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      await vi.waitFor(async () => expect((await queued())[NEXT_DEV_ID]).toEqual([{ handover: expect.objectContaining({ from: DEV_ID, chained: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }] }) }]));
+      const [chains] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorChains"));
+      expect(chains?.value).toEqual({ [NEXT_DEV_ID]: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }] });
+    });
+
+    it("holds a reply the person sends the old one while its successor starts, and gives it to the successor", async () => {
+      // Arrange
+      const watch = await arrange(130_000);
+      let started: (job: BackgroundJob) => void = () => undefined;
+      ctx.answerLaunch(() => new Promise<BackgroundJob>((resolve) => (started = resolve)));
+      const runId = (await list()).find((s) => s.id === DEV_ID)!.runId;
+
+      // Act
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.launches).toHaveLength(3));
+      await request(ctx.app).post(`/v1/sessions/${DEV_ID}/reply`).send({ prompt: "Et le filtre ?", runId }).expect(204);
+      started({ id: "bg-3a7c", sessionId: NEXT_DEV_ID });
+      await vi.waitFor(async () => expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toContain(DEV_ID));
+      await watch.tick();
+
+      // Assert
+      expect(ctx.resumes).toEqual([]);
+      const [held] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "queuedReplies"));
+      expect(held?.value).toEqual({ [NEXT_DEV_ID]: [expect.objectContaining({ prompt: "Et le filtre ?" })] });
+    });
+
+    it.each<[string, ExportRun["phase"]]>([
+      ["waiting on the person", "awaiting-answer"],
+      ["at work", "working"],
+    ])("leaves a dev agent past 120k %s as it is", async (_, phase) => {
+      // Arrange
+      const watch = await arrange(130_000, phase);
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect((await recorded())[projectId]?.sessionId).toBe(DEV_ID);
+      expect(ctx.launches).toHaveLength(2);
+    });
+
+    it("leaves a dev agent past 120k as it is while an event is on its way to it", async () => {
+      // Arrange
+      const watch = await arrange(130_000);
+      let sent: () => void = () => undefined;
+      ctx.answerResume(() => new Promise<BackgroundJob>((resolve) => (sent = () => resolve({ id: "bg-9d2e", sessionId: DEV_ID }))));
+      await ctx.db.insert(appSettings).values({ key: "orchestratorEvents", value: { [DEV_ID]: [{ work: { request: "Ajoute le filtre", bugId: null } }] } });
+
+      // Act
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      await watch.tick();
+      sent();
+
+      // Assert
+      expect((await recorded())[projectId]?.sessionId).toBe(DEV_ID);
+      expect(ctx.launches).toHaveLength(2);
+    });
+
+    it("leaves a dev agent past 120k switched off as it is", async () => {
+      // Arrange
+      const watch = await arrange(130_000);
+      await request(ctx.app).put(`/v1/projects/${projectId}/agents/devAgent`).send({ isEnabled: false }).expect(204);
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect((await recorded())[projectId]?.sessionId).toBe(DEV_ID);
+      expect(ctx.launches).toHaveLength(2);
+    });
+
+    it("tries a failed rotation again a minute later, never on every tick", async () => {
+      // Arrange
+      const watch = await arrange(130_000);
+      ctx.answerLaunch(() => Promise.reject(new Error("claude not found")));
+
+      // Act
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.launches).toHaveLength(3));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await watch.tick();
+      const beforeMinute = ctx.launches.length;
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-3a7c", sessionId: NEXT_DEV_ID }));
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 61_000).toISOString());
+      await watch.tick();
+
+      // Assert
+      expect(beforeMinute).toBe(3);
+      await vi.waitFor(async () => expect((await recorded())[projectId]?.sessionId).toBe(NEXT_DEV_ID));
+    });
+
+    it("leaves a dev agent under 120k of context as it is", async () => {
+      // Arrange
+      const watch = await arrange(110_000);
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect((await recorded())[projectId]?.sessionId).toBe(DEV_ID);
+      expect(ctx.launches).toHaveLength(2);
+    });
+  });
+
   describe("its landing events", () => {
     // A « Prêt » landing entry selo wrote for one of the project's worktrees (`project` BR-07).
     const FREE_ID = "9b3e5a10-4d7c-4e28-b6f1-2a8c0d9e7f53";
@@ -1318,7 +1472,7 @@ describe("dev agent", () => {
         });
 
         // `session` BR-56: a train naming no parent goes under the project's dev agent, which it sends its events to.
-        it("records the project's dev agent as the train's named parent, its « Job done » queued for the dev agent", async () => {
+        it("records the project's dev agent as the train's named parent, its « Job done » asking nothing never queued for it (`session` BR-41)", async () => {
           // Arrange
           await arrange();
           twoEntries();
@@ -1337,7 +1491,7 @@ describe("dev agent", () => {
           expect(await ctx.db.select({ parentId: sessionParents.parentId, how: sessionParents.how }).from(sessionParents).where(eq(sessionParents.sessionId, TRAIN_ID))).toEqual([{ parentId: DEV_ID, how: "named" }]);
           // sessions-live FR-156: listed under the dev agent.
           expect(during.find((s) => s.id === TRAIN_ID)).toMatchObject({ isLanding: true, parentId: DEV_ID });
-          expect((await queued())[DEV_ID]?.filter((e) => e.sessionId === TRAIN_ID)).toEqual([expect.objectContaining({ state: "job-done" })]);
+          expect((await queued())[DEV_ID]?.filter((e) => e.sessionId === TRAIN_ID) ?? []).toEqual([]);
         });
 
         it("records no parent for a train while the dev agent is switched off", async () => {
@@ -1384,6 +1538,27 @@ describe("dev agent", () => {
         expect(ctx.resumes.map((r) => r.prompt).filter((p) => /Land: worktree|Release train of/.test(p))).toEqual([]);
         expect(ctx.launches.filter((l) => l.name.includes("Land"))).toEqual([]);
       });
+    });
+  });
+
+  // Last: the context keeps the quota it read held until its reset (`session` BR-68).
+  describe("its rotation under the quota", () => {
+    it("leaves a dev agent past 120k as it is while the quota holds Selo Ops' starts", async () => {
+      // Arrange
+      const watch = await arrange(130_000);
+      const resetsAt = ctx.clock.now().getTime() + 600_000;
+      ctx.answerUsage(() => Promise.resolve({ fiveHour: { utilization: 95, resetsAt: new Date(resetsAt).toISOString() }, sevenDay: null }));
+      // The launches above read the quota below the threshold: kept 5 minutes (`USAGE_CACHE_MS`).
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 301_000).toISOString());
+      const reads = ctx.usageReads();
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect(ctx.usageReads()).toBeGreaterThan(reads);
+      expect((await recorded())[projectId]?.sessionId).toBe(DEV_ID);
+      expect(ctx.launches).toHaveLength(2);
     });
   });
 });

@@ -4,8 +4,9 @@ import type { Agents } from "./sessions.agents.js";
 import type { DevAgents } from "./sessions.devagents.js";
 import type { QuestionSheetService } from "../question-sheets/question-sheets.service.js";
 import type { ProjectLogoService } from "./sessions.logos.js";
+import type { OrchestratorEvents } from "./sessions.orchestrators.js";
 import type { ReplyQueue } from "./sessions.queue.js";
-import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
@@ -19,6 +20,7 @@ const attentionRead = { params: sessionParamsSchema, body: attentionReadBodySche
 const reply = { params: sessionParamsSchema, body: replyBodySchema };
 const queued = { params: sessionParamsSchema, body: queuedReplyBodySchema };
 const queuedItem = { params: queuedReplyParamsSchema };
+const chained = { params: sessionParamsSchema, body: chainedWorkBodySchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
 const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
@@ -30,6 +32,7 @@ export function sessionsRoutes({
   devAgents,
   agents,
   replyQueue,
+  orchestratorEvents,
   questionSheets,
   logos,
 }: {
@@ -37,6 +40,7 @@ export function sessionsRoutes({
   devAgents: Pick<DevAgents, "open" | "handOff">;
   agents: Pick<Agents, "listFor" | "setEnabled" | "setModel" | "reset" | "openBugMonitor">;
   replyQueue: ReplyQueue;
+  orchestratorEvents: Pick<OrchestratorEvents, "chain">;
   questionSheets: Pick<QuestionSheetService, "summaries">;
   logos: ProjectLogoService;
 }): Router {
@@ -96,7 +100,7 @@ export function sessionsRoutes({
   });
   router.post("/v1/sessions/:id/reply", validate(reply), async (_req, res) => {
     const { params, body } = inputOf<typeof reply>(res);
-    await sessions.reply(params.id, body);
+    await replyQueue.reply(params.id, body);
     res.status(204).end();
   });
   router.get("/v1/sessions/:id/queue", validate(byId), async (_req, res) => {
@@ -105,6 +109,12 @@ export function sessionsRoutes({
   router.post("/v1/sessions/:id/queue", validate(queued), async (_req, res) => {
     const { params, body } = inputOf<typeof queued>(res);
     res.status(201).json(await replyQueue.queue(params.id, body));
+  });
+  // `session` BR-71: a work the orchestrator chains after one of its children.
+  router.post("/v1/sessions/:id/chained", validate(chained), async (_req, res) => {
+    const { params, body } = inputOf<typeof chained>(res);
+    await orchestratorEvents.chain(params.id, body.afterSessionId, body.work);
+    res.status(202).end();
   });
   router.post("/v1/sessions/:id/queue/send", validate(byId), async (_req, res) => {
     await replyQueue.sendNow(inputOf<typeof byId>(res).params.id);

@@ -7,7 +7,7 @@ import { MAX_ATTACHMENTS } from "../attachments/attachments.schema.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { messageOf, storeOf } from "./sessions.orchestrators.js";
 import type { SessionStopRepository } from "./sessions.repository.js";
-import { QUEUED_MAX, queuedReplySchema, type QueuedReply, type QueuedReplyBody, type SessionsResponse } from "./sessions.schema.js";
+import { QUEUED_MAX, queuedReplySchema, type QueuedReply, type QueuedReplyBody, type ReplyBody, type SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 // `session` BR-59: the messages the person typed while a session works, kept across restarts, sent together as its
@@ -19,6 +19,11 @@ const storeSchema = z.record(z.string(), z.array(queuedReplySchema));
 const RETRY_MS = 60_000;
 // `session` BR-29: one reply's bound.
 const JOINED_MAX = 20_000;
+
+const moveItems = (queue: Record<string, QueuedReply[]>, from: string, to: string) => {
+  const { [from]: moved = [], ...rest } = queue;
+  return { ...rest, [to]: [...(rest[to] ?? []), ...moved] };
+};
 
 // The oldest messages that fit one reply, joined; the others wait for the next turn's end.
 function batchOf(items: QueuedReply[]): QueuedReply[] {
@@ -38,6 +43,7 @@ export function createReplyQueue({
   clock,
   isHeld = () => Promise.resolve(false),
   onSettled = () => Promise.resolve(),
+  isRotating = () => false,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   sessions: Pick<SessionService, "list" | "reply">;
@@ -48,6 +54,8 @@ export function createReplyQueue({
   isHeld?: () => Promise<boolean>;
   // `question-sheet` BR-09: told of the messages sent, before they leave the store, or cancelled.
   onSettled?: (id: string, itemIds: ReadonlySet<string>, isSent: boolean) => Promise<void>;
+  // `dev-agent` BR-15: a dev agent handing over to its successor holds the person's replies, moved to the successor.
+  isRotating?: (id: string) => boolean;
 }) {
   const store = storeOf(appSettings, KEY, storeSchema, {});
   // A session with no message left leaves the store.
@@ -55,8 +63,25 @@ export function createReplyQueue({
     store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, items]) => items.length > 0)));
   const inFlight = new Set<string>();
   const retryAt = new Map<string, number>();
+  // `dev-agent` BR-15: each dev agent that handed over, and its successor.
+  const movedTo = new Map<string, string>();
 
   return {
+    // `dev-agent` BR-15: the messages typed to a dev agent that hands over go to its successor, after those it holds.
+    // Remembered, so that a reply held for `from` after the move follows on the next tick.
+    move: (from: string, to: string) => {
+      movedTo.set(from, to);
+      return update((queue) => moveItems(queue, from, to));
+    },
+
+    // `session` BR-28, `dev-agent` BR-15: the person's reply, held for the successor while the dev agent hands over, so that it
+    // never resumes the session about to be archived.
+    async reply(id: string, body: ReplyBody): Promise<void> {
+      if (!isRotating(id)) return sessions.reply(id, body);
+      const item: QueuedReply = { id: randomUUID(), prompt: body.prompt, attachments: body.attachments ?? [], queuedAt: clock.now().toISOString() };
+      await update((queue) => ({ ...queue, [id]: [...(queue[id] ?? []), item] }));
+    },
+
     async list(id: string): Promise<QueuedReply[]> {
       return (await store((queue) => queue))[id] ?? [];
     },
@@ -121,13 +146,16 @@ export function createReplyQueue({
       try {
         const byId = new Map(list.sessions.map((s) => [s.id, s]));
         const isLost = (id: string) => byId.get(id)?.isArchived === true || byId.get(id)?.replyBlock === "gone";
-        const queue = await update((before) => Object.fromEntries(Object.entries(before).filter(([id]) => inFlight.has(id) || !isLost(id))));
+        const queue = await update((before) => {
+          const moved = [...movedTo].reduce((q, [from, to]) => (q[from] === undefined ? q : moveItems(q, from, to)), before);
+          return Object.fromEntries(Object.entries(moved).filter(([id]) => inFlight.has(id) || !isLost(id)));
+        });
         if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch()) || (await isHeld())) return;
         const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply && s.reason !== "landing").map((s) => [s.sessionId, s.runId]));
         const now = clock.now().getTime();
         for (const [id, items] of Object.entries(queue)) {
           const session = byId.get(id);
-          if (session === undefined || session.replyBlock !== null || personStops.get(id) === session.runId || inFlight.has(id) || now < (retryAt.get(id) ?? 0)) continue;
+          if (session === undefined || isRotating(id) || session.replyBlock !== null || personStops.get(id) === session.runId || inFlight.has(id) || now < (retryAt.get(id) ?? 0)) continue;
           void send(id, session.runId, items).catch((error: unknown) => console.error(`session ${id} not sent its queued messages:`, messageOf(error)));
         }
       } catch (error) {

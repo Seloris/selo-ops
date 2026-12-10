@@ -7,7 +7,7 @@ import { AgeLabel, CommitYesButton, StateLabel } from "./SessionBits.tsx";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, WorkRows } from "./LandingWorks.tsx";
 import type { WorkView } from "./landingWorks.ts";
-import { requestText, stateLabel, titleText, toneOf } from "./sessionText.ts";
+import { endingText, requestText, stateLabel, titleText, toneOf } from "./sessionText.ts";
 import styles from "./SubSessions.module.css";
 
 // sessions-live FR-91, FR-92: sub-sessions one line each — the state (its dot, or its badge with `isBadge`), the title and
@@ -39,6 +39,7 @@ export function SubSessionList({
     <ul className={styles.list}>
       {sessions.map((s) => {
         const works = s.isLanding && worksOf ? worksOf(s) : [];
+        const ending = endingText(s);
         return (
           <li key={s.id} className={`${styles.item} ${isOpen(s) ? "" : styles.dim}`} data-menu={s.id} data-menu-place="sub" style={{ "--depth": Math.min(depths?.get(s.id) ?? 0, 3) } as CSSProperties}>
             <button type="button" className={styles.line} onClick={() => onOpen(s.id)}>
@@ -63,6 +64,12 @@ export function SubSessionList({
                 <InlineReplyButton session={s} place="sub" reply={reply} />
                 <InlineReplyField session={s} place="sub" reply={reply} />
               </>
+            )}
+            {/* FR-178: its « Job done » shown here, in place of its orchestrator's turn. */}
+            {ending !== null && (
+              <span className={styles.ending} title={ending}>
+                {ending}
+              </span>
             )}
             {works.length > 0 && <WorkRows works={works} now={now} onOpen={onOpen} depth={(depths?.get(s.id) ?? 0) + 1} reply={reply && { landingId: s.id, inline: reply }} />}
           </li>
