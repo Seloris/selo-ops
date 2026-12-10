@@ -18,6 +18,7 @@ export function Modal({
   fullscreen,
   footer,
   inline = false,
+  isTitleWrapped = false,
   onClose,
   children,
 }: {
@@ -29,6 +30,8 @@ export function Modal({
   fullscreen?: { enter: string; exit: string };
   footer?: ReactNode;
   inline?: boolean;
+  // At phone width, the title on a line of its own, the buttons under it.
+  isTitleWrapped?: boolean;
   onClose(): void;
   children: ReactNode;
 }) {
@@ -111,7 +114,7 @@ export function Modal({
       }}
     >
       <div className={[styles.box, size === "wide" ? styles.wide : "", isFull ? styles.full : ""].filter(Boolean).join(" ")}>
-        <div className={styles.head}>
+        <div className={isTitleWrapped ? `${styles.head} ${styles.titleWrapped}` : styles.head}>
           <div className={styles.titles}>
             <h2 id={titleId} className={styles.title}>
               {title}

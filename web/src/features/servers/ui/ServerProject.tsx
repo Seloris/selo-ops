@@ -15,9 +15,8 @@ import {
   isActiveCheckout,
   isForeign,
   isLocked,
+  projectSummaryText,
   rowKey,
-  summaryOf,
-  summaryText,
   toneOf,
   type ServerCheckout,
   type ServerLike,
@@ -179,8 +178,6 @@ export function ServerProject({
   onFold: () => void;
   folds: ProjectFolds;
 }) {
-  const counts = summaryOf([project]).map((c) => summaryText(c.kind, c.count));
-  const header = [counts.length > 0 ? counts.join(" · ") : t("servers.project.nothingRunning"), tn("servers.project.checkouts", project.checkouts.length)].join(" · ");
   return (
     <section className={styles.project}>
       <h2 className={styles.head}>
@@ -192,7 +189,7 @@ export function ServerProject({
         <LogoTile logo={logo} />
         {project.name}
         {project.fixedPorts && <span className={`${styles.chip} ${styles.fixed}`}>{t("servers.project.fixedPorts")}</span>}
-        <span className={styles.count}>{project.manifest === "missing" ? t("servers.project.noManifest") : header}</span>
+        <span className={styles.count}>{project.manifest === "missing" ? t("servers.project.noManifest") : projectSummaryText(project)}</span>
         {project.manifest === "ok" && (
           <Button size="sm" variant="ghost" onClick={shared.handlers.onProjectSettings}>
             <GearIcon />
@@ -200,12 +197,13 @@ export function ServerProject({
           </Button>
         )}
       </h2>
-      {!isFolded && <Body project={project} folds={folds} {...shared} />}
+      {!isFolded && <ServerProjectBody project={project} folds={folds} {...shared} />}
     </section>
   );
 }
 
-function Body({ project, folds, ...shared }: Shared & { project: ServersProject; folds: ProjectFolds }) {
+// `sessions-live` FR-179: also the « Serveur » window's content, the window's title standing for the block's header.
+export function ServerProjectBody({ project, folds, ...shared }: Shared & { project: ServersProject; folds: ProjectFolds }) {
   const { handlers, now, busy, errors } = shared;
   const hasServices = project.services.length + project.seenServices.length > 0;
   const columns = columnsOf(project);

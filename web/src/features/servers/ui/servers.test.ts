@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellText, checkoutGroupsOf, columnsOf, foreignOf, isActiveCheckout, isNothingToRun, launcherOf, logRows, openSessionOf, parseOpenRows, projectFilterOf, sinceText, stateText, summaryOf, toneOf, type ProjectService, type Server, type ServerCheckout, type ServersProject } from "./servers.ts";
+import { cellText, checkoutGroupsOf, columnsOf, foreignOf, isActiveCheckout, isNothingToRun, launcherOf, logRows, openSessionOf, parseOpenRows, projectFilterOf, projectSummaryText, projectToneOf, sinceText, stateText, summaryOf, toneOf, type ProjectService, type Server, type ServerCheckout, type ServersProject } from "./servers.ts";
 
 const server = (overrides: Partial<Server> = {}): Server => ({
   name: "api",
@@ -89,6 +89,43 @@ describe("summaryOf", () => {
 
     // Assert
     expect(summary).toEqual([{ kind: "crashed", count: 1 }]);
+  });
+});
+
+describe("projectToneOf", () => {
+  it("reads crashed first, then starting, then running, else stopped", () => {
+    // Arrange
+    const givenUp = { at: "2026-12-03T10:00:00Z", failures: 5, durationMs: 240_000, line: null };
+    const cases: [ServersProject, string][] = [
+      [project("a", [server(), server({ name: "web", state: "starting" }), server({ name: "x", state: "crashed" })]), "crash"],
+      [project("a", [server({ state: "stopped", givenUp })]), "crash"],
+      [project("a", [server(), server({ name: "web", state: "starting" })]), "start"],
+      [project("a", [server({ state: "stopped" })], [service({ state: "running" })]), "run"],
+      [project("a", [server({ state: "stopped", foreign })]), "stop"],
+      [project("a", [server({ state: "running", foreign })]), "run"],
+      [project("a", [server({ state: "stopped" })]), "stop"],
+      [project("a", []), "stop"],
+    ];
+
+    // Act
+    const tones = cases.map(([p]) => projectToneOf(p));
+
+    // Assert
+    expect(tones).toEqual(cases.map(([, tone]) => tone));
+  });
+});
+
+describe("projectSummaryText", () => {
+  it("joins the project's counts and its checkouts, « rien en marche » with nothing counted", () => {
+    // Arrange
+    const running = project("a", [server()]);
+    const idle = project("b", [server({ state: "stopped" })]);
+
+    // Act
+    const texts = [projectSummaryText(running), projectSummaryText(idle)];
+
+    // Assert
+    expect(texts).toEqual(["1 en marche · 1 checkout", "rien en marche · 1 checkout"]);
   });
 });
 

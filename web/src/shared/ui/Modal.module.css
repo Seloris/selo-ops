@@ -167,6 +167,15 @@
     padding-left: 16px;
     padding-right: 16px;
   }
+
+  .titleWrapped {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .titleWrapped > .titles {
+    flex-basis: 100%;
+  }
 }
 
 /* « Fermer » is a 44 px touch target on a touch screen. */

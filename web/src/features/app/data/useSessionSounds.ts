@@ -22,8 +22,8 @@ export function useSessionSounds(sounds: SoundSettings | undefined) {
   const seen = useRef<SeenEvents | null>(null);
   const { pathname } = useLocation();
   const [params] = useSearchParams();
-  // sessions-live FR-123: beside the Dashboard Projet, the detail is in front only while `front` names it.
-  const watchedId = pathname === "/" && frontOf(params.has("session"), params.has("atelier"), params.get("front")) === "session" ? params.get("session") : null;
+  // sessions-live FR-123: beside the Dashboard Projet (or the « Serveur » window, FR-179), the detail is in front only while `front` names it.
+  const watchedId = pathname === "/" && frontOf(params.has("session"), params.has("atelier") || params.has("serveur"), params.get("front")) === "session" ? params.get("session") : null;
 
   useEffect(() => {
     unlockSoundsOnGesture();

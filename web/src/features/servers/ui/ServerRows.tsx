@@ -103,7 +103,7 @@ export function ServerRow({
   return (
     <div className={styles.srv}>
       <StatePill tone={toneOf(server)}>{stateText(server)}</StatePill>
-      <span className={styles.name}>{server.name}</span>
+      <span className={styles.name} title={server.name}>{server.name}</span>
       <Url url={server.url} isLive={active} />
       <span className={styles.since}>
         {since || "—"}
@@ -242,7 +242,7 @@ export function SeenServiceRow({ service }: { service: SeenServiceState }) {
   return (
     <div className={styles.srv}>
       <StatePill tone={service.isRunning ? "run" : "stop"}>{t(service.isRunning ? "servers.state.running" : "servers.state.stopped")}</StatePill>
-      <span className={styles.name}>{service.name}</span>
+      <span className={styles.name} title={service.name}>{service.name}</span>
       <span className={`${styles.url} ${styles.off}`}>{where}</span>
       <span className={styles.since}>—</span>
       <span className={styles.opts}>
@@ -258,7 +258,7 @@ export function DesktopRow({ ports }: { ports: number[] }) {
   return (
     <div className={styles.srv}>
       <StatePill tone="run">{t("servers.state.running")}</StatePill>
-      <span className={styles.name}>{t("servers.desktop.name")}</span>
+      <span className={styles.name} title={t("servers.desktop.name")}>{t("servers.desktop.name")}</span>
       <span className={`${styles.url} ${styles.off}`}>127.0.0.1:{ports[0]}</span>
       <span className={styles.since}>
         <span className={styles.by}>

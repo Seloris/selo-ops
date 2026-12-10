@@ -19,8 +19,9 @@ export function useOpenWorkbench() {
       next.delete("todo");
       next.delete("ticket");
       if (ticket !== undefined) next.set("ticket", String(ticket));
-      // sessions-live FR-123: opened beside a session, the Dashboard Projet comes to the front.
+      // sessions-live FR-123: opened beside a session, the Dashboard Projet comes to the front; FR-179: in the « Serveur » window's place.
       next.delete("front");
+      next.delete("serveur");
       return next;
     });
 }

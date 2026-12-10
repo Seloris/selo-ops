@@ -48,6 +48,18 @@ export function summaryOf(projects: ServersProject[]): { kind: SummaryKind; coun
 
 export const summaryText = (kind: SummaryKind, count: number) => tn(`servers.summary.${kind}`, count);
 
+// `servers` FR-02: a project block's counts and checkouts; `sessions-live` FR-179: the « Serveur » window's subtitle.
+export function projectSummaryText(p: ServersProject): string {
+  const counts = summaryOf([p]).map((c) => summaryText(c.kind, c.count));
+  return [counts.length > 0 ? counts.join(" · ") : t("servers.project.nothingRunning"), tn("servers.project.checkouts", p.checkouts.length)].join(" · ");
+}
+
+// `sessions-live` FR-179: one dot for a project's servers and services, a crash first, then a start, then a run.
+export function projectToneOf(p: ServersProject): "crash" | "start" | "run" | "stop" {
+  const all: ServerLike[] = [...p.checkouts.flatMap((c) => c.servers), ...p.services];
+  return all.some(isCrashed) ? "crash" : all.some((s) => s.state === "starting") ? "start" : all.some((s) => s.state === "running") ? "run" : "stop";
+}
+
 // `servers` FR-16: each project with its id in Sessions live's « Projets » (the project of the same name there, else its
 // own), its running servers and whether it is checked, in the order set there.
 export interface FilterItem {

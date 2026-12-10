@@ -701,6 +701,17 @@ export function WorkbenchIcon() {
   );
 }
 
+// A project's dev servers (sessions-live FR-179).
+export function ServerIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="3" y="4" width="18" height="7" rx="2" />
+      <rect x="3" y="13" width="18" height="7" rx="2" />
+      <path d="M7 7.5h.01M7 16.5h.01" />
+    </svg>
+  );
+}
+
 // An idea: a ticket of type « Idée » (workbench FR-43).
 export function BulbIcon() {
   return (

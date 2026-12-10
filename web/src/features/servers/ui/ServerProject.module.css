@@ -48,6 +48,16 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.88em;
+  /* `sessions-live` FR-179: fixed in the « Serveur » window, so that it never overflows its box. */
+  table-layout: var(--srv-table-layout, auto);
+}
+
+.tbl th:not(:first-child):not(:last-child) {
+  width: var(--srv-cell-width, auto);
+}
+
+.tbl th:last-child {
+  width: var(--srv-actions-width, auto);
 }
 
 .tbl th {
@@ -83,6 +93,21 @@
 .c,
 .ra {
   width: 1%;
+}
+
+/* A fixed column (the « Serveur » window, `sessions-live` FR-179) clips its cell, never over the next one. */
+.c {
+  overflow: hidden;
+}
+
+.cell {
+  max-width: 100%;
+}
+
+.port {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ra {

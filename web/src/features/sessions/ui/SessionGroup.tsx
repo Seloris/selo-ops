@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { BranchIcon, ChevronRightIcon, PlusIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, ChevronRightIcon, PlusIcon, ServerIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import type { Bucket, Project } from "../data/sessionView.ts";
 import { changedText } from "./sessionText.ts";
@@ -22,8 +22,8 @@ export function SessionGroup({ header, isFlat = false, tint, isMuted = false, ch
 }
 
 // sessions-live FR-12: `onNewTicket`, the « + » of a project Selo Ops lists, its « Nouveau ticket » window.
-// FR-106: `workbench` for a project Selo Ops lists, its « Prêt » entries counted, its label dropped at a phone's width.
-// FR-82: whatever the list's width, its counts and buttons going under its name when the list lacks room.
+// FR-106, FR-179: `workbench` and `server` for a project Selo Ops lists, on the band's second line, on its right.
+// FR-82: whatever the list's width, its counts going under its name when the list lacks room.
 // FR-176: the chevron first, folding the block down to this band.
 export function ProjectHeader({
   project,
@@ -33,6 +33,7 @@ export function ProjectHeader({
   isFolded,
   onToggleFold,
   workbench,
+  server,
   logo,
 }: {
   project: Project;
@@ -42,6 +43,8 @@ export function ProjectHeader({
   isFolded: boolean;
   onToggleFold: () => void;
   workbench?: { readyCount: number; onOpen: () => void };
+  // FR-179: the project's servers, their dot and state once read.
+  server?: { tone: "run" | "start" | "crash" | "stop" | null; state: string | null; onOpen: () => void };
   // sessions-live FR-118: the project's logo tile, its editor behind a click.
   logo: ReactNode;
 }) {
@@ -69,25 +72,41 @@ export function ProjectHeader({
             <PlusIcon />
           </IconButton>
         )}
-        {workbench && (
-          <span className={styles.badged}>
+      </span>
+      {(workbench || server) && (
+        <div className={styles.actions} role="group" aria-label={t("sessions.group.quick", { project: project.name })}>
+          {workbench && (
+            <span className={styles.badged}>
+              <Button
+                size="sm"
+                aria-label={workbench.readyCount > 0 ? tn("sessions.workbench.openReady", workbench.readyCount, { project: project.name }) : t("sessions.workbench.open", { project: project.name })}
+                title={t("sessions.workbench.open", { project: project.name })}
+                onClick={workbench.onOpen}
+              >
+                <WorkbenchIcon />
+                <span className={styles.actionLabel}>{t("sessions.workbench.label")}</span>
+              </Button>
+              {workbench.readyCount > 0 && (
+                <span className={styles.badge} aria-hidden="true">
+                  {workbench.readyCount}
+                </span>
+              )}
+            </span>
+          )}
+          {server && (
             <Button
               size="sm"
-              aria-label={workbench.readyCount > 0 ? tn("sessions.workbench.openReady", workbench.readyCount, { project: project.name }) : t("sessions.workbench.open", { project: project.name })}
-              title={t("sessions.workbench.open", { project: project.name })}
-              onClick={workbench.onOpen}
+              aria-label={server.state === null ? t("sessions.server.open", { project: project.name }) : t("sessions.server.openState", { project: project.name, state: server.state })}
+              title={server.state === null ? t("sessions.server.open", { project: project.name }) : t("sessions.server.openState", { project: project.name, state: server.state })}
+              onClick={server.onOpen}
             >
-              <WorkbenchIcon />
-              <span className={styles.workbenchLabel}>{t("sessions.workbench.label")}</span>
+              <ServerIcon />
+              <span className={styles.actionLabel}>{t("sessions.server.label")}</span>
+              {server.tone !== null && <i className={`${styles.serverDot} ${styles[server.tone]}`} aria-hidden="true" />}
             </Button>
-            {workbench.readyCount > 0 && (
-              <span className={styles.badge} aria-hidden="true">
-                {workbench.readyCount}
-              </span>
-            )}
-          </span>
-        )}
-      </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

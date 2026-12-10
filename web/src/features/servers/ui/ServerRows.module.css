@@ -1,9 +1,10 @@
 /* `servers` FR-03: one row per server, a card below 640 px. */
 .srv {
   display: grid;
-  grid-template-columns: 136px 120px 170px 200px minmax(0, 1fr) auto;
+  /* `sessions-live` FR-179: the « Serveur » window tightens them. */
+  grid-template-columns: var(--srv-columns, 136px 120px 170px 200px minmax(0, 1fr) auto);
   align-items: center;
-  column-gap: 14px;
+  column-gap: var(--srv-gap, 14px);
   row-gap: 6px;
   padding: 7px 8px;
   border-radius: calc(var(--radius-control) - 4px);

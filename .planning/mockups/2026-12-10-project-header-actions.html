@@ -1,0 +1,2237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette · Header des projets sur deux lignes, Dashboard et Serveur</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count (sessions-live FR-100): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status colours, reused by the landing entries, the ticket types and the recette's verdicts (workbench FR-31, FR-42, FR-43): coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --qa-agent   a researcher's and a qa-tester's stripe, icon and category line (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
+   --effort, --effort-text   a ticket's size and quota shares (workbench FR-60): olive, its fill the stronger the bigger the effort, and the text on a full fill; no state, ticket type, lane nor agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   --qs-treated, --qs-discuss, --qs-changed   a question sheet's treated points, points in discussion and changed points (sessions-live FR-167, FR-170): emerald, fuchsia, yellow, from the bugs', the mockup lane's and the delta's tokens
+   --qs-decision, --qs-question, --qs-on-kind   a question sheet's point kind (sessions-live FR-170), its chip, icon and the open card's edge and tint: indigo for a decision, deep cyan for a question, and the text on a filled chip; no state colour
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --qa-agent: #0e6e80;
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
+    --effort: #5f6b12;
+    --effort-text: #ffffff;
+    --qs-decision: #4f46e5;
+    --qs-question: #0e7490;
+    --qs-on-kind: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --qa-agent: #3fb3c4;
+    --base-checkout: #d6a46c;
+    --base-checkout-soft: rgba(214,164,108,.16);
+    --effort: #c3cf6a;
+    --effort-text: #1b1f04;
+    --qs-decision: #a5b4fc;
+    --qs-question: #67e8f9;
+    --qs-on-kind: #0b1020;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --qa-agent: #0e6e80;
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
+  --effort: #5f6b12;
+  --effort-text: #ffffff;
+  --qs-decision: #4f46e5;
+  --qs-question: #0e7490;
+  --qs-on-kind: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --qa-agent: #3fb3c4;
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  --effort: #c3cf6a;
+  --effort-text: #1b1f04;
+  --qs-decision: #a5b4fc;
+  --qs-question: #67e8f9;
+  --qs-on-kind: #0b1020;
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » and « Merge interrompu » coral, « Orphelin » and « Déjà mergé » slate; no state
+   colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+  --land-interrupted: var(--land-failed);
+  --land-on-base: var(--land-orphan);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-167, FR-170: a question sheet's treated points (emerald), its points in discussion (fuchsia, the mockup
+   lane's) and a point the session changed (yellow, a delta's change), in their chips and its bar, both themes following them;
+   no state colour. */
+:root {
+  --qs-treated: var(--bug-fixed);
+  --qs-discuss: var(--lane-mockup);
+  --qs-changed: var(--delta-change);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+.b-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+.b-btn:focus-visible {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.b-btn:active {
+  transform: translate(1px, 1px);
+}
+.b-btn:disabled,
+.b-btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+.b-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.b-danger {
+  background: var(--danger);
+  color: var(--danger-text);
+}
+.b-primary:hover:not(:disabled, [aria-disabled="true"]),
+.b-danger:hover:not(:disabled, [aria-disabled="true"]) {
+  filter: brightness(1.07);
+}
+.b-quiet {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.b-quiet:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--surface-2), var(--text) 8%);
+}
+.b-ghost {
+  height: auto;
+  padding: 6px 10px;
+  font-size: 0.86em;
+  font-weight: 500;
+  background: transparent;
+  color: var(--text-muted);
+  border-color: transparent;
+  box-shadow: none;
+}
+.b-ghost:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.b-ghost svg {
+  width: 15px;
+  height: 15px;
+}
+.b-sm {
+  height: calc(var(--control-h) - 10px);
+  padding: 0 12px;
+  gap: 7px;
+  font-size: 0.87em;
+}
+.b-sm svg {
+  width: 15px;
+  height: 15px;
+}
+.ib-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--control-h) - 8px);
+  height: calc(var(--control-h) - 8px);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 3px);
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+.ib-muted {
+  color: var(--text-muted);
+}
+.ib-icon:disabled,
+.ib-icon[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ib-muted:hover:not(:disabled, [aria-disabled="true"]) {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.ib-accent {
+  color: var(--accent);
+}
+.ib-accent:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.ib-mark {
+  color: var(--mark);
+}
+.ib-mark:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.ib-flag {
+  color: var(--flag);
+  background: var(--flag-soft);
+  box-shadow: inset 0 0 0 var(--border-width) color-mix(in srgb, var(--flag) 50%, transparent);
+}
+.ib-flag:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--flag) 28%, transparent);
+}
+.ib-wrap {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+}
+.ib-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: -6px;
+  z-index: 30;
+  width: max-content;
+  max-width: min(320px, 70vw);
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px) scale(0.98);
+  transform-origin: top right;
+  transition: opacity 0.14s ease-out, transform 0.14s ease-out, visibility 0s linear 0.14s;
+}
+.ib-tip::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: calc(6px + (var(--control-h) - 8px) / 2 - 5px);
+  width: 10px;
+  height: 10px;
+  background: var(--pop-bg);
+  border-top: var(--border-width) solid var(--border);
+  border-left: var(--border-width) solid var(--border);
+  transform: rotate(45deg);
+}
+.ib-wrap:hover > .ib-tip,
+.ib-wrap:has(> :focus-visible) > .ib-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.ib-wrap:hover > .ib-tip {
+  transition: opacity 0.14s ease-out 0.25s, transform 0.14s ease-out 0.25s, visibility 0s linear 0.25s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ib-tip,
+  .ib-wrap:hover > .ib-tip {
+    transform: none;
+    transition: none;
+  }
+}
+.sw-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--control-h);
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.92em;
+}
+.sw-switch input {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.sw-switch input::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.sw-switch input:checked {
+  background: var(--accent);
+  border-color: var(--control-border-on);
+}
+.sw-switch input:checked::before {
+  transform: translateX(16px);
+  background: var(--accent-text);
+}
+.sw-switch input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sw-sm input {
+  width: 30px;
+  height: 16px;
+}
+.sw-sm input::before {
+  width: calc(12px - 2 * var(--border-width));
+  height: calc(12px - 2 * var(--border-width));
+}
+.sw-sm input:checked::before {
+  transform: translateX(14px);
+}
+.md-modal {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+}
+.md-modal::backdrop {
+  background: var(--scrim);
+}
+.md-modal[open] {
+  display: grid;
+  
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  animation: md-fade 0.15s ease-out;
+}
+.md-box {
+  width: min(880px, calc(100% - 32px));
+  
+  max-height: calc(100dvh - 64px);
+  display: flex;
+  flex-direction: column;
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.md-wide {
+  width: min(1280px, calc(100% - 32px));
+  height: calc(100dvh - 64px);
+}
+.md-wide > .md-body {
+  flex: 1;
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.md-full {
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  border: 0;
+}
+.md-full > .md-body {
+  flex: 1;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+.md-wide.full > .md-body {
+  max-width: none;
+}
+.md-inline {
+  position: absolute;
+  inset: 0;
+}
+.md-inline[open] {
+  grid-template-rows: minmax(0, 1fr);
+}
+.md-inline > .md-box {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+.md-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 24px;
+  border-bottom: var(--border-width) solid var(--border);
+}
+.md-titles {
+  flex: 1;
+  min-width: 0;
+}
+.md-subtitle {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+.md-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.3em;
+  font-weight: var(--title-weight);
+  line-height: 1.2;
+  text-transform: var(--title-transform);
+}
+.md-body {
+  min-height: 0;
+  overflow: auto;
+  
+  overscroll-behavior: contain;
+  padding: 20px 24px 28px;
+}
+.md-foot {
+  padding: 14px 24px;
+  border-top: var(--border-width) solid var(--border);
+}
+.narrow .md-fullscreen {
+    display: none;
+  }
+.narrow .md-modal[open] {
+    align-items: start;
+  }
+.narrow .md-box {
+    width: 100%;
+    max-height: var(--vvh, 100dvh);
+    height: var(--vvh, 100dvh);
+    
+    margin-top: var(--vvt, 0px);
+    border-radius: 0;
+    border: 0;
+  }
+.narrow .md-body {
+    flex: 1;
+  }
+.narrow .md-wide > .md-body {
+    padding: 0;
+  }
+.narrow .md-head, .narrow .md-body, .narrow .md-foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+.narrow .md-head > button {
+    min-height: 44px;
+  }
+@keyframes md-fade {
+  from {
+    opacity: 0;
+  }
+}
+.sd-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.sd-warn {
+  background: var(--warn);
+}
+.sd-danger {
+  background: var(--danger);
+}
+.sd-pulse {
+  background: var(--working);
+  
+  animation: sd-pulse 1.6s steps(1, end) infinite;
+}
+.sd-turn {
+  box-shadow: inset 0 0 0 1.5px var(--done);
+}
+.sd-idle {
+  background: var(--text-muted);
+}
+.sd-done {
+  background: var(--done);
+}
+.sd-off {
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+@keyframes sd-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  25%, 75% { opacity: 0.65; transform: scale(0.85); }
+  50% { opacity: 0.3; transform: scale(0.7); }
+}
+.lg-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--logo-fg);
+  background: var(--logo-bg);
+  border-radius: var(--radius-logo);
+}
+.lg-xs {
+  width: 16px;
+  height: 16px;
+  font-size: 0.56em;
+  vertical-align: -3px;
+}
+.lg-xl {
+  width: 52px;
+  height: 52px;
+  font-size: 1.15em;
+}
+.lg-anchor {
+  position: relative;
+  display: inline-flex;
+  margin-right: -4px;
+}
+.lg-trigger {
+  display: inline-grid;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-logo);
+  cursor: pointer;
+}
+.lg-trigger:focus-visible,
+.lg-trigger[aria-expanded="true"] {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.lg-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -6px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 16px;
+  font-size: 0.92em;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.lg-head,
+.lg-foot,
+.lg-mini,
+.lg-textRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lg-head {
+  justify-content: space-between;
+}
+.lg-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lg-previewText,
+.lg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lg-label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  color: var(--text-muted);
+}
+.lg-hint,
+.lg-hex,
+.lg-warning {
+  font-size: 0.86em;
+  color: var(--text-muted);
+}
+.lg-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+.lg-warning svg {
+  width: 14px;
+  height: 14px;
+}
+.lg-initials {
+  width: 90px;
+  height: var(--control-h);
+  padding: 0 12px;
+  font: inherit;
+  font-family: var(--font-mono);
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+}
+.lg-initials:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.lg-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lg-swatch {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: var(--swatch);
+  border: 0;
+  border-radius: var(--radius-logo);
+  cursor: pointer;
+}
+.lg-swatch[aria-pressed="true"],
+.lg-swatch:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--pop-bg), 0 0 0 4px var(--accent);
+}
+.lg-custom {
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: var(--border-width) dashed var(--text-muted);
+}
+.lg-custom:focus-within {
+  box-shadow: 0 0 0 2px var(--pop-bg), 0 0 0 4px var(--accent);
+}
+.lg-colour {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.lg-textColour {
+  width: 34px;
+  height: 30px;
+  padding: 2px;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.lg-hex {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lg-hexDot {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-logo);
+}
+.lg-mono {
+  font-family: var(--font-mono);
+}
+.lg-spacer {
+  flex: 1;
+}
+.sg-group {
+  padding: 0 6px 6px;
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.sg-group {
+  position: relative;
+}
+.sg-group:hover,
+.sg-group:focus-within,
+.sg-group:has([aria-expanded="true"]) {
+  z-index: 1;
+}
+.sg-flat {
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.sg-group:not(.sg-flat) > .sg-head,
+.sg-group:not(.sg-flat) > .sg-toggle {
+  min-height: 42px;
+  margin: 0 -6px 6px;
+  padding: 6px 12px;
+  background: var(--surface-2);
+  border-bottom: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+.sg-group:not(.sg-flat) > .sg-head > .sg-name {
+  font-size: 1.05em;
+}
+.sg-tinted {
+  border-color: color-mix(in srgb, var(--group-tint) 30%, var(--border));
+}
+.sg-tinted > .sg-head {
+  background: color-mix(in srgb, var(--group-tint) 16%, var(--surface-2));
+  border-bottom-color: color-mix(in srgb, var(--group-tint) 28%, var(--border));
+}
+.sg-muted {
+  --card-bg: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  --card-shadow: none;
+}
+.sg-muted > .sg-head > .sg-name,
+.sg-muted > .sg-toggle > .sg-name {
+  color: var(--text-muted);
+}
+.sg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 32px;
+  padding: 2px 8px;
+}
+.sg-name {
+  font-weight: 600;
+}
+.sg-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.83em;
+  color: var(--text-muted);
+}
+.sg-meta svg {
+  width: 13px;
+  height: 13px;
+}
+.sg-mono {
+  font-family: var(--font-mono);
+}
+.sg-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+  font-size: 0.83em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.sg-count b {
+  font-weight: 600;
+  color: var(--text);
+}
+.sg-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: calc(var(--control-h) - 8px);
+  padding: 2px 8px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.sg-toggle:hover {
+  background: var(--surface-2);
+}
+.sg-chevron {
+  display: grid;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+.sg-fold {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0 -6px 0 -4px;
+  padding: 4px;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.sg-fold:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.sg-group:not(.sg-flat) > .sg-head:last-child {
+  margin-bottom: -6px;
+  border-bottom: none;
+  border-radius: var(--radius-control);
+}
+.sg-toggleOpen .sg-chevron {
+  transform: rotate(90deg);
+}
+.sg-badged {
+  position: relative;
+  display: inline-flex;
+}
+.narrow .sg-workbenchLabel {
+    display: none;
+  }
+.sg-badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: 0.7em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+  color: var(--text);
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--land-ready);
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+}
+.sp-project {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+.sp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+.sp-chevron {
+  display: inline-flex;
+}
+.sp-headChevron {
+  margin-left: -6px;
+}
+.sp-chevron svg {
+  transition: transform 0.15s ease;
+}
+.sp-open svg {
+  transform: rotate(90deg);
+}
+.sp-count {
+  margin-left: auto;
+  font-size: 0.82em;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sp-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88em;
+}
+.sp-tbl th {
+  padding: 4px 8px;
+  text-align: left;
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.sp-tbl td {
+  padding: 3px 8px;
+  border-top: var(--border-width) solid color-mix(in srgb, var(--border) 70%, transparent);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.sp-row:hover > td {
+  background: var(--item-bg);
+}
+.sp-coCell {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-coCell > * + * {
+  margin-left: 6px;
+}
+.sp-c,
+.sp-ra {
+  width: 1%;
+}
+.sp-ra {
+  text-align: right;
+}
+.sp-ra > * {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.sp-absent {
+  color: var(--text-muted);
+}
+.sp-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+.sp-on {
+  color: var(--accent);
+}
+.sp-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.sp-dot.stop {
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+.sp-dot.run {
+  background: var(--done);
+}
+.sp-dot.start {
+  background: var(--working);
+}
+.sp-dot.crash {
+  background: var(--danger);
+}
+.sp-dot.else {
+  background: var(--done);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-muted) 40%, transparent);
+}
+.sp-cname {
+  display: none;
+}
+.sp-exp > td {
+  padding: 2px 6px 8px;
+  white-space: normal;
+  background: var(--item-bg);
+}
+.sp-expHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 4px 4px 2px;
+}
+.sp-foldRow > td {
+  padding: 4px 2px;
+  font-size: 0.95em;
+}
+.sp-foldRow > td > * + * {
+  margin-left: 8px;
+}
+.sp-foldRow b {
+  font-weight: 600;
+}
+.sp-names {
+  font-size: 0.92em;
+  color: var(--text-muted);
+}
+.sp-co {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0 2px;
+  border-top: var(--border-width) solid var(--border);
+}
+.sp-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  font-weight: 600;
+}
+.sp-branch svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+.sp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  vertical-align: middle;
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+.sp-head .sp-chip {
+  font-size: 0.76em;
+}
+.sp-base {
+  color: var(--base-checkout);
+  background: var(--base-checkout-soft);
+}
+.sp-fixed {
+  color: var(--text);
+  box-shadow: inset 0 0 0 var(--border-width) var(--border);
+}
+.sp-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+.sp-svcHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px 2px;
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  color: var(--text-muted);
+}
+.sp-hint {
+  margin-left: auto;
+  font-size: 0.95em;
+}
+.sp-empty {
+  margin: 2px 4px 6px;
+  padding: 10px 14px;
+  font-size: 0.9em;
+  color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+.sp-empty b {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 600;
+  color: var(--text);
+}
+.sp-mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.narrow .sp-project {
+    padding: 10px;
+  }
+.narrow .sp-tbl, .narrow .sp-tbl tbody, .narrow .sp-exp, .narrow .sp-exp > td, .narrow .sp-foldRow, .narrow .sp-foldRow > td {
+    display: block;
+  }
+.narrow .sp-tbl thead {
+    display: none;
+  }
+.narrow .sp-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 6px 2px 6px 6px;
+    border-top: var(--border-width) solid color-mix(in srgb, var(--border) 70%, transparent);
+  }
+.narrow .sp-row::after {
+    content: "";
+    order: 2;
+    flex-basis: 100%;
+  }
+.narrow .sp-tbl .sp-row > td {
+    padding: 0;
+    border: 0;
+  }
+.narrow .sp-tbl .sp-coCell {
+    flex: 1 1 0;
+    max-width: none;
+    white-space: normal;
+  }
+.narrow .sp-ra {
+    order: 2;
+    width: auto;
+  }
+.narrow .sp-c {
+    order: 3;
+    width: auto;
+    font-size: 0.92em;
+  }
+.narrow .sp-absent {
+    display: none;
+  }
+.narrow .sp-cname {
+    display: inline;
+  }
+.narrow .sp-port {
+    display: none;
+  }
+.narrow .sp-cell {
+    font-family: inherit;
+  }
+.sr-srv {
+  display: grid;
+  grid-template-columns: 136px 120px 170px 200px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 6px;
+  padding: 7px 8px;
+  border-radius: calc(var(--radius-control) - 4px);
+}
+.sr-srv:hover {
+  background: var(--item-bg);
+}
+.sr-state {
+  --tone: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  height: 22px;
+  padding: 0 9px 0 7px;
+  font-size: 0.8em;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  border-radius: var(--radius-pill);
+}
+.sr-state::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.sr-run {
+  --tone: var(--done);
+}
+.sr-start {
+  --tone: var(--working);
+}
+.sr-start::before {
+  animation: sr-pulse 1.2s ease-in-out infinite;
+}
+.sr-stop::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--tone);
+}
+.sr-crash {
+  --tone: var(--danger);
+}
+.sr-else {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--border-width) var(--border);
+}
+.sr-else::before {
+  background: var(--done);
+}
+@keyframes sr-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.sr-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.93em;
+  font-weight: 600;
+}
+.sr-url {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  white-space: nowrap;
+  color: var(--accent);
+  text-decoration: none;
+}
+a.url:hover {
+  text-decoration: underline;
+}
+.sr-off {
+  color: var(--text-muted);
+}
+.sr-since {
+  min-width: 0;
+  font-size: 0.83em;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sr-by {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sr-by b {
+  font-weight: 600;
+  color: var(--text);
+}
+.sr-by a {
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+.sr-by a:hover {
+  text-decoration: underline;
+}
+.sr-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  min-width: 0;
+}
+.sr-self {
+  font-size: 0.8em;
+  font-style: italic;
+  color: var(--text-muted);
+}
+.sr-acts {
+  display: inline-flex;
+  gap: 2px;
+  justify-self: end;
+}
+.sr-wide {
+  grid-column: 5 / -1;
+  font-size: 0.83em;
+  color: var(--text-muted);
+}
+.sr-need {
+  grid-column: 2 / -1;
+  font-size: 0.8em;
+  font-style: italic;
+  color: var(--text-muted);
+}
+.sr-note {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 10px;
+  font-size: 0.83em;
+  background: var(--item-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: calc(var(--radius-control) - 4px);
+}
+.sr-note code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+.sr-note.warn {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+}
+.sr-note.crash {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.sr-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.sr-lead svg {
+  width: 14px;
+  height: 14px;
+}
+.sr-warn .sr-lead {
+  color: var(--warn);
+}
+.sr-crash .sr-lead {
+  color: var(--danger);
+}
+.sr-muted {
+  color: var(--text-muted);
+}
+.sr-push {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 4px;
+}
+.narrow .sr-srv {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 8px;
+    padding: 9px 6px;
+    border-top: var(--border-width) solid var(--border);
+    border-radius: 0;
+  }
+.narrow .sr-acts {
+    grid-column: 3;
+    grid-row: 1;
+  }
+.narrow .sr-url, .narrow .sr-since, .narrow .sr-opts, .narrow .sr-note, .narrow .sr-need, .narrow .sr-wide {
+    grid-column: 1 / -1;
+  }
+@media (prefers-reduced-motion: reduce) {
+  .sr-start::before {
+    animation: sr-none;
+  }
+}
+
+/* ---------- mockup frame ---------- */
+body { margin: 0; padding: 32px; background-color: var(--bg); background-image: var(--bg-image); background-attachment: fixed; color: var(--text); font-family: var(--font-sans); font-size: var(--font-size); line-height: 1.5; }
+.intro { max-width: 900px; margin: 0 0 28px; }
+.intro h1 { margin: 0 0 6px; font-size: 1.6em; font-weight: 500; }
+.intro p { margin: 0; color: var(--text-muted); }
+.plate { margin: 0 0 48px; }
+.plate > h2 { margin: 0 0 4px; font-size: 1.1em; font-weight: 600; }
+.pnote { margin: 0 0 12px; max-width: 900px; font-size: 0.9em; color: var(--text-muted); }
+.frame { position: relative; padding: 16px; border: 1px dashed var(--border); border-radius: var(--radius); overflow: hidden; }
+.frame.narrow { padding: 0; border-width: 1px; box-sizing: content-box; }
+.frame.narrow .x-list { padding: 8px; }
+.x-list { display: flex; flex-direction: column; gap: 12px; }
+.x-sub { min-height: 30px; }
+.x-sub .sg-chevron { transform: rotate(90deg); }
+.x-card { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 9px 12px; font-size: 0.9em; background: var(--surface-2); box-shadow: var(--shadow-raised); border-radius: var(--item-radius); }
+.x-ctitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.x-cmeta { font-size: 0.85em; color: var(--text-muted); white-space: nowrap; }
+.narrow .x-cmeta { display: none; }
+/* The modal drawn open in its frame: the [open] rules of Modal.module.css, without the dialog element. */
+.md-modal.x-open { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
+.md-modal.md-inline.x-open { grid-template-rows: minmax(0, 1fr); }
+.x-split { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; height: 640px; }
+.x-zone { position: relative; }
+.x-phone { position: relative; height: 720px; }
+.x-phone .md-modal { position: absolute; inset: 0; background: var(--scrim); }
+.x-phone .md-box { height: 100%; max-height: none; }
+
+/* NEW: in the pop-up's narrower box, the server rows' columns tightened (servers page: 136 120 170 200). */
+.x-zone .sr-srv { grid-template-columns: 112px 44px 128px 168px minmax(0, 1fr) auto; column-gap: 10px; }
+
+.x-zone .sp-tbl { table-layout: fixed; }
+.x-zone .sp-tbl th:nth-child(2), .x-zone .sp-tbl th:nth-child(3) { width: 72px; }
+.x-zone .sp-tbl th:last-child { width: 112px; }
+
+/* NEW: on a phone, the window's title on its own line, its buttons under it. */
+.x-phone .md-head { flex-wrap: wrap; gap: 8px 12px; }
+.x-phone .md-titles { flex-basis: 100%; }
+
+/* ---------- NEW: the header's second line ---------- */
+/* Line 2 of the band: the quick-access buttons, always on the right. */
+.x-actions { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding: 2px 0 4px; }
+/* Labels whenever the band has room; icons alone only when it lacks it (a container query on the band in the code). */
+.x-actions .sg-badged { display: inline-flex; }
+/* The server's state on its button: the servers page's dot tones. */
+.x-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.x-run { background: var(--done); }
+.x-start { background: var(--working); }
+.x-crash { background: var(--danger); }
+.x-stop { box-shadow: inset 0 0 0 1.5px var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>#237 · Header des projets sur deux lignes</h1>
+  <p>Ligne 1 : l'identité du projet, comme aujourd'hui. Ligne 2 : les accès rapides « Dashboard » et « Serveur ». « Serveur » ouvre le serveur du seul projet, dans la même fenêtre que le Dashboard Projet.</p>
+</div>
+<section class="plate">
+  <h2>Aujourd'hui · le header sur une ligne (1280 px, pour comparer)</h2><p class="pnote">La capture : « Dashboard » au bout de la ligne, à droite des compteurs.</p>
+  <div class="frame " style="width:1280px"><div class="x-list"><section class="sg-group sg-tinted" style="--group-tint:var(--logo-6)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier selo-ops"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-6);--logo-fg:#fff" aria-hidden="true">SO</span>
+  <span class="sg-name">selo-ops</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/main</span></span>
+  <span class="sg-meta">· 3 fichiers non commités</span>
+  <span class="sg-count"><b>1 à traiter</b><span>6 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans selo-ops" title="Nouveau ticket dans selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm" title="Dashboard Projet de selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button><span class="sg-badge" aria-hidden="true">2</span></span></span></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-warn"></span><span class="x-ctitle">Header des projets sur deux lignes</span><span class="x-cmeta">mockup · attend ta réponse</span></div></div></section></div></div></section>
+<section class="plate">
+  <h2>Header sur deux lignes · 1280 px</h2><p class="pnote">Ligne 2, toujours à droite : « Dashboard » (badge des entrées prêtes à merger, comme aujourd'hui) puis « Serveur », son point d'état aux couleurs de la page Serveurs (vert en marche, bleu en démarrage, rose planté, anneau gris arrêté). « + Nouveau ticket » reste sur la ligne 1.</p>
+  <div class="frame " style="width:1280px"><div class="x-list"><section class="sg-group sg-tinted" style="--group-tint:var(--logo-6)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier selo-ops"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-6);--logo-fg:#fff" aria-hidden="true">SO</span>
+  <span class="sg-name">selo-ops</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/main</span></span>
+  <span class="sg-meta">· 3 fichiers non commités</span>
+  <span class="sg-count"><b>1 à traiter</b><span>6 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans selo-ops" title="Nouveau ticket dans selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+  <div class="x-actions" role="group" aria-label="Accès rapides de selo-ops"><span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm" title="Dashboard Projet de selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button><span class="sg-badge" aria-hidden="true">2</span></span><button type="button" class="b-btn b-quiet b-sm" title="Serveur de selo-ops · 4 serveurs en marche"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="x-label">Serveur</span><i class="x-dot x-run" aria-hidden="true"></i></button></div></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-warn"></span><span class="x-ctitle">Header des projets sur deux lignes</span><span class="x-cmeta">mockup · attend ta réponse</span></div><div class="x-card"><span class="sd-dot sd-pulse"></span><span class="x-ctitle">Tickets : date d'échéance</span><span class="x-cmeta">fastlane · en cours · 12 min</span></div><div class="x-card"><span class="sd-dot sd-turn"></span><span class="x-ctitle">Journal des changements groupé par jour</span><span class="x-cmeta">blueprint · tour fini</span></div></div></section><section class="sg-group sg-tinted" style="--group-tint:var(--logo-2)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier webapp-factory"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-2);--logo-fg:#fff" aria-hidden="true">WF</span>
+  <span class="sg-name">webapp-factory</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/main</span></span>
+  <span class="sg-meta">· rien à commiter</span>
+  <span class="sg-count"><span>3 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans webapp-factory" title="Nouveau ticket dans webapp-factory"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+  <div class="x-actions" role="group" aria-label="Accès rapides de webapp-factory"><span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm" title="Dashboard Projet de webapp-factory"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button></span><button type="button" class="b-btn b-quiet b-sm" title="Serveur de webapp-factory · 1 serveur planté"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="x-label">Serveur</span><i class="x-dot x-crash" aria-hidden="true"></i></button></div></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-pulse"></span><span class="x-ctitle">Skin aurora : contraste des tags</span><span class="x-cmeta">fastlane · en cours · 4 min</span></div><div class="x-card"><span class="sd-dot sd-done"></span><span class="x-ctitle">Règles de landing : resync</span><span class="x-cmeta">pilot · terminé</span></div></div></section></div></div></section>
+<section class="plate">
+  <h2>Header sur deux lignes · 360 px</h2><p class="pnote">Boutons à droite, libellés affichés dès qu'il y a la place (ici oui) ; icônes seules seulement quand la largeur manque.</p>
+  <div class="frame narrow" style="width:360px"><div class="x-list"><section class="sg-group sg-tinted" style="--group-tint:var(--logo-6)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier selo-ops"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-6);--logo-fg:#fff" aria-hidden="true">SO</span>
+  <span class="sg-name">selo-ops</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/main</span></span>
+  <span class="sg-meta">· 3 fichiers non commités</span>
+  <span class="sg-count"><b>1 à traiter</b><span>6 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans selo-ops" title="Nouveau ticket dans selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+  <div class="x-actions" role="group" aria-label="Accès rapides de selo-ops"><span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm" title="Dashboard Projet de selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button><span class="sg-badge" aria-hidden="true">2</span></span><button type="button" class="b-btn b-quiet b-sm" title="Serveur de selo-ops · 4 serveurs en marche"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="x-label">Serveur</span><i class="x-dot x-run" aria-hidden="true"></i></button></div></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-warn"></span><span class="x-ctitle">Header des projets sur deux lignes</span><span class="x-cmeta">mockup · attend ta réponse</span></div><div class="x-card"><span class="sd-dot sd-pulse"></span><span class="x-ctitle">Tickets : date d'échéance</span><span class="x-cmeta">fastlane · en cours · 12 min</span></div></div></section><section class="sg-group sg-tinted" style="--group-tint:var(--logo-2)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier webapp-factory"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-2);--logo-fg:#fff" aria-hidden="true">WF</span>
+  <span class="sg-name">webapp-factory</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/main</span></span>
+  <span class="sg-meta">· rien à commiter</span>
+  <span class="sg-count"><span>3 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans webapp-factory" title="Nouveau ticket dans webapp-factory"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+  <div class="x-actions" role="group" aria-label="Accès rapides de webapp-factory"><span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm" title="Dashboard Projet de webapp-factory"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button></span><button type="button" class="b-btn b-quiet b-sm" title="Serveur de webapp-factory · 1 serveur planté"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="x-label">Serveur</span><i class="x-dot x-crash" aria-hidden="true"></i></button></div></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-pulse"></span><span class="x-ctitle">Skin aurora : contraste des tags</span><span class="x-cmeta">fastlane · en cours · 4 min</span></div><div class="x-card"><span class="sd-dot sd-done"></span><span class="x-ctitle">Règles de landing : resync</span><span class="x-cmeta">pilot · terminé</span></div></div></section></div></div></section>
+<section class="plate">
+  <h2>Pop-up Serveur ouverte · 1280 px</h2><p class="pnote">Comme le Dashboard Projet : dans la zone de détail, la liste compacte à gauche. Le contenu est celui du bloc selo-ops de l'onglet Serveurs (checkouts, lignes dépliées, checkouts sans serveur, Réglages), le header du bloc remplacé par le titre de la fenêtre.</p>
+  <div class="frame " style="width:1280px"><div class="x-split"><div class="x-list"><section class="sg-group sg-tinted" style="--group-tint:var(--logo-6)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier selo-ops"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-6);--logo-fg:#fff" aria-hidden="true">SO</span>
+  <span class="sg-name">selo-ops</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/main</span></span>
+  <span class="sg-meta">· 3 fichiers non commités</span>
+  <span class="sg-count"><b>1 à traiter</b><span>6 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans selo-ops" title="Nouveau ticket dans selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+  <div class="x-actions" role="group" aria-label="Accès rapides de selo-ops"><span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm" title="Dashboard Projet de selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button><span class="sg-badge" aria-hidden="true">2</span></span><button type="button" class="b-btn b-quiet b-sm" title="Serveur de selo-ops · 4 serveurs en marche"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="x-label">Serveur</span><i class="x-dot x-run" aria-hidden="true"></i></button></div></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-warn"></span><span class="x-ctitle">Header des projets sur deux lignes</span><span class="x-cmeta">mockup · attend ta réponse</span></div><div class="x-card"><span class="sd-dot sd-pulse"></span><span class="x-ctitle">Tickets : date d'échéance</span><span class="x-cmeta">fastlane · en cours · 12 min</span></div></div></section><section class="sg-group sg-tinted" style="--group-tint:var(--logo-2)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier webapp-factory"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-2);--logo-fg:#fff" aria-hidden="true">WF</span>
+  <span class="sg-name">webapp-factory</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/main</span></span>
+  <span class="sg-meta">· rien à commiter</span>
+  <span class="sg-count"><span>3 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans webapp-factory" title="Nouveau ticket dans webapp-factory"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+  <div class="x-actions" role="group" aria-label="Accès rapides de webapp-factory"><span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm" title="Dashboard Projet de webapp-factory"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button></span><button type="button" class="b-btn b-quiet b-sm" title="Serveur de webapp-factory · 1 serveur planté"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="x-label">Serveur</span><i class="x-dot x-crash" aria-hidden="true"></i></button></div></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-pulse"></span><span class="x-ctitle">Skin aurora : contraste des tags</span><span class="x-cmeta">fastlane · en cours · 4 min</span></div></div></section></div><div class="x-zone"><div class="md-modal md-inline x-open"><div class="md-box">
+  <div class="md-head"><div class="md-titles"><h2 class="md-title">Serveur · selo-ops</h2><div class="md-subtitle">4 en marche · 1 en démarrage · 4 checkouts</div></div>
+    <button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.830 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.650 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Réglages</button>
+    <span class="md-fullscreen"><button type="button" class="ib-icon ib-muted" aria-label="Plein écran" title="Plein écran"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg></button></span>
+    <button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Fermer</button></div>
+  <div class="md-body"><table class="sp-tbl"><thead><tr><th>Checkout</th><th>api</th><th>web</th><th></th></tr></thead><tbody>
+  <tr class="sp-row"><td class="sp-coCell"><span class="sp-branch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg>main</span><span class="sp-chip sp-base">checkout principal</span></td><td class="sp-c"><span class="sp-cell sp-on"><i class="sp-dot sp-run"></i><span class="sp-cname">api</span><span class="sp-port">3000</span></span></td><td class="sp-c"><span class="sp-cell sp-on"><i class="sp-dot sp-run"></i><span class="sp-cname">web</span><span class="sp-port">5173</span></span></td><td class="sp-ra"><button type="button" class="ib-icon ib-muted" aria-label="Tout relancer" title="Tout relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Tout arrêter" title="Tout arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button><span class="sp-chevron sp-open"><button type="button" class="ib-icon ib-muted" aria-label="Replier main" title="Replier main"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></span></td></tr>
+  <tr class="sp-exp"><td colspan="4"><div class="sp-expHead"><span class="sp-path">checkout principal · C:\WS\ia-projects\selo-ops</span></div>
+    <div class="sr-srv">
+  <span class="sr-state sr-run">En marche</span><span class="sr-name">api</span>
+  <a class="sr-url" href="#">localhost:3000</a>
+  <span class="sr-since">depuis 2 h 14<span class="sr-by">par <b>Selo Ops</b></span></span>
+  <span class="sr-opts"><label class="sw-switch sw-sm"><input type="checkbox" role="switch" checked><span>Garder lancé</span></label><label class="sw-switch sw-sm"><input type="checkbox" role="switch" ><span>Relancer sur changement</span></label></span>
+  <span class="sr-acts"><button type="button" class="ib-icon ib-muted" aria-label="Journal" title="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Relancer" title="Relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Arrêter" title="Arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button></span></div>
+    <div class="sr-srv">
+  <span class="sr-state sr-run">En marche</span><span class="sr-name">web</span>
+  <a class="sr-url" href="#">localhost:5173</a>
+  <span class="sr-since">depuis 2 h 14<span class="sr-by">par <b>Selo Ops</b></span></span>
+  <span class="sr-opts"><label class="sw-switch sw-sm"><input type="checkbox" role="switch" ><span>Garder lancé</span></label><span class="sr-self">Se recompile seul</span></span>
+  <span class="sr-acts"><button type="button" class="ib-icon ib-muted" aria-label="Journal" title="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Relancer" title="Relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Arrêter" title="Arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button></span></div>
+  </td></tr>
+  <tr class="sp-row"><td class="sp-coCell"><span class="sp-branch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg>worktree-project-header-actions</span><span class="sp-chip">slot 3</span></td><td class="sp-c"><span class="sp-cell sp-on"><i class="sp-dot sp-run"></i><span class="sp-cname">api</span><span class="sp-port">3030</span></span></td><td class="sp-c"><span class="sp-cell sp-on"><i class="sp-dot sp-start"></i><span class="sp-cname">web</span><span class="sp-port">5203</span></span></td><td class="sp-ra"><button type="button" class="ib-icon ib-muted" aria-label="Tout relancer" title="Tout relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Tout arrêter" title="Tout arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button><span class="sp-chevron sp-open"><button type="button" class="ib-icon ib-muted" aria-label="Replier worktree-project-header-actions" title="Replier worktree-project-header-actions"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></span></td></tr>
+  <tr class="sp-exp"><td colspan="4"><div class="sp-expHead"><span class="sp-path">worktree project-header-actions · C:\WS\ia-projects\selo-ops\.claude\worktrees\project-header-actions</span></div>
+    <div class="sr-srv">
+  <span class="sr-state sr-run">En marche</span><span class="sr-name">api</span>
+  <a class="sr-url" href="#">localhost:3030</a>
+  <span class="sr-since">depuis 3 min<span class="sr-by">par <a href="#">Session · Header des projets</a></span></span>
+  <span class="sr-opts"><label class="sw-switch sw-sm"><input type="checkbox" role="switch" ><span>Garder lancé</span></label><label class="sw-switch sw-sm"><input type="checkbox" role="switch" ><span>Relancer sur changement</span></label></span>
+  <span class="sr-acts"><button type="button" class="ib-icon ib-muted" aria-label="Journal" title="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Relancer" title="Relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Arrêter" title="Arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button></span></div>
+    <div class="sr-srv">
+  <span class="sr-state sr-start">Démarrage…</span><span class="sr-name">web</span>
+  <a class="sr-url" href="#">localhost:5203</a>
+  <span class="sr-since">depuis 12 s<span class="sr-by">par <a href="#">Session · Header des projets</a></span></span>
+  <span class="sr-opts"><label class="sw-switch sw-sm"><input type="checkbox" role="switch" ><span>Garder lancé</span></label><span class="sr-self">Se recompile seul</span></span>
+  <span class="sr-acts"><button type="button" class="ib-icon ib-muted" aria-label="Journal" title="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Relancer" title="Relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Arrêter" title="Arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button></span></div>
+  </td></tr>
+  <tr class="sp-foldRow"><td colspan="4"><span class="sp-chevron "><button type="button" class="ib-icon ib-muted" aria-label="Déplier les checkouts sans serveur" title="Déplier les checkouts sans serveur"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></span><b>2 checkouts sans serveur</b><span class="sp-names">ticket-due-date, changelog-days</span></td></tr>
+</tbody></table></div></div></div></div></div></div></section>
+<section class="plate">
+  <h2>Pop-up Serveur ouverte · 360 px</h2><p class="pnote">En plein écran sur le téléphone, comme le Dashboard Projet : chaque checkout en ligne compacte, chaque serveur en carte.</p>
+  <div class="frame narrow" style="width:360px"><div class="x-phone"><div class="md-modal  x-open"><div class="md-box">
+  <div class="md-head"><div class="md-titles"><h2 class="md-title">Serveur · selo-ops</h2><div class="md-subtitle">4 en marche · 1 en démarrage · 4 checkouts</div></div>
+    <button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.830 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.650 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Réglages</button>
+    <span class="md-fullscreen"><button type="button" class="ib-icon ib-muted" aria-label="Plein écran" title="Plein écran"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg></button></span>
+    <button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Fermer</button></div>
+  <div class="md-body"><table class="sp-tbl"><thead><tr><th>Checkout</th><th>api</th><th>web</th><th></th></tr></thead><tbody>
+  <tr class="sp-row"><td class="sp-coCell"><span class="sp-branch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg>main</span><span class="sp-chip sp-base">checkout principal</span></td><td class="sp-c"><span class="sp-cell sp-on"><i class="sp-dot sp-run"></i><span class="sp-cname">api</span><span class="sp-port">3000</span></span></td><td class="sp-c"><span class="sp-cell sp-on"><i class="sp-dot sp-run"></i><span class="sp-cname">web</span><span class="sp-port">5173</span></span></td><td class="sp-ra"><button type="button" class="ib-icon ib-muted" aria-label="Tout relancer" title="Tout relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Tout arrêter" title="Tout arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button><span class="sp-chevron sp-open"><button type="button" class="ib-icon ib-muted" aria-label="Replier main" title="Replier main"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></span></td></tr>
+  <tr class="sp-exp"><td colspan="4"><div class="sp-expHead"><span class="sp-path">checkout principal · C:\WS\ia-projects\selo-ops</span></div>
+    <div class="sr-srv">
+  <span class="sr-state sr-run">En marche</span><span class="sr-name">api</span>
+  <a class="sr-url" href="#">localhost:3000</a>
+  <span class="sr-since">depuis 2 h 14<span class="sr-by">par <b>Selo Ops</b></span></span>
+  <span class="sr-opts"><label class="sw-switch sw-sm"><input type="checkbox" role="switch" checked><span>Garder lancé</span></label><label class="sw-switch sw-sm"><input type="checkbox" role="switch" ><span>Relancer sur changement</span></label></span>
+  <span class="sr-acts"><button type="button" class="ib-icon ib-muted" aria-label="Journal" title="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Relancer" title="Relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Arrêter" title="Arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button></span></div>
+    <div class="sr-srv">
+  <span class="sr-state sr-run">En marche</span><span class="sr-name">web</span>
+  <a class="sr-url" href="#">localhost:5173</a>
+  <span class="sr-since">depuis 2 h 14<span class="sr-by">par <b>Selo Ops</b></span></span>
+  <span class="sr-opts"><label class="sw-switch sw-sm"><input type="checkbox" role="switch" ><span>Garder lancé</span></label><span class="sr-self">Se recompile seul</span></span>
+  <span class="sr-acts"><button type="button" class="ib-icon ib-muted" aria-label="Journal" title="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Relancer" title="Relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Arrêter" title="Arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button></span></div>
+  </td></tr>
+  <tr class="sp-row"><td class="sp-coCell"><span class="sp-branch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg>worktree-project-header-actions</span><span class="sp-chip">slot 3</span></td><td class="sp-c"><span class="sp-cell sp-on"><i class="sp-dot sp-run"></i><span class="sp-cname">api</span><span class="sp-port">3030</span></span></td><td class="sp-c"><span class="sp-cell sp-on"><i class="sp-dot sp-start"></i><span class="sp-cname">web</span><span class="sp-port">5203</span></span></td><td class="sp-ra"><button type="button" class="ib-icon ib-muted" aria-label="Tout relancer" title="Tout relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Tout arrêter" title="Tout arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button><span class="sp-chevron sp-open"><button type="button" class="ib-icon ib-muted" aria-label="Replier worktree-project-header-actions" title="Replier worktree-project-header-actions"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></span></td></tr>
+  <tr class="sp-exp"><td colspan="4"><div class="sp-expHead"><span class="sp-path">worktree project-header-actions · C:\WS\ia-projects\selo-ops\.claude\worktrees\project-header-actions</span></div>
+    <div class="sr-srv">
+  <span class="sr-state sr-run">En marche</span><span class="sr-name">api</span>
+  <a class="sr-url" href="#">localhost:3030</a>
+  <span class="sr-since">depuis 3 min<span class="sr-by">par <a href="#">Session · Header des projets</a></span></span>
+  <span class="sr-opts"><label class="sw-switch sw-sm"><input type="checkbox" role="switch" ><span>Garder lancé</span></label><label class="sw-switch sw-sm"><input type="checkbox" role="switch" ><span>Relancer sur changement</span></label></span>
+  <span class="sr-acts"><button type="button" class="ib-icon ib-muted" aria-label="Journal" title="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Relancer" title="Relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Arrêter" title="Arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button></span></div>
+    <div class="sr-srv">
+  <span class="sr-state sr-start">Démarrage…</span><span class="sr-name">web</span>
+  <a class="sr-url" href="#">localhost:5203</a>
+  <span class="sr-since">depuis 12 s<span class="sr-by">par <a href="#">Session · Header des projets</a></span></span>
+  <span class="sr-opts"><label class="sw-switch sw-sm"><input type="checkbox" role="switch" ><span>Garder lancé</span></label><span class="sr-self">Se recompile seul</span></span>
+  <span class="sr-acts"><button type="button" class="ib-icon ib-muted" aria-label="Journal" title="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Relancer" title="Relancer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4"/><path d="M4 3v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4"/><path d="M20 21v-4h-4"/></svg></button><button type="button" class="ib-icon ib-muted" aria-label="Arrêter" title="Arrêter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button></span></div>
+  </td></tr>
+  <tr class="sp-foldRow"><td colspan="4"><span class="sp-chevron "><button type="button" class="ib-icon ib-muted" aria-label="Déplier les checkouts sans serveur" title="Déplier les checkouts sans serveur"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></span><b>2 checkouts sans serveur</b><span class="sp-names">ticket-due-date, changelog-days</span></td></tr>
+</tbody></table></div></div></div></div></div></section>
+</body>
+</html>

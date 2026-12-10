@@ -170,9 +170,46 @@
   display: inline-flex;
 }
 
-/* sessions-live FR-106: the button's « Dashboard » left out at a phone's width, its icon alone. */
-@media (max-width: 479.98px) {
-  .workbenchLabel {
+/* sessions-live FR-106, FR-179: the band's second line, its quick accesses always on its right. */
+.actions {
+  /* The band's width, its labels queried on it (a container on the band itself would trap the logo editor's popover). */
+  container: project-band / inline-size;
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 4px;
+}
+
+/* sessions-live FR-179: the server's state, in the servers page's dot tones. */
+.serverDot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.run {
+  background: var(--done);
+}
+
+.start {
+  background: var(--working);
+}
+
+.crash {
+  background: var(--danger);
+}
+
+.stop {
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+
+/* The labels whenever the band has room for them, the icons alone only when it lacks it. */
+@container project-band (max-width: 239.98px) {
+  .actionLabel {
     display: none;
   }
 }
