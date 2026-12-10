@@ -1,1 +1,0 @@
-- Ajouté — Sur Sessions live, l'en-tête de chaque projet passe sur deux lignes, avec à droite les accès rapides « Dashboard » et « Serveur » : ce dernier montre l'état des serveurs du projet par un point de couleur et ouvre ses seuls serveurs dans une fenêtre, à la place du Dashboard Projet.
