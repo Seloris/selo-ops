@@ -3,7 +3,7 @@ import { AppError, ConflictError } from "../../shared/errors.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { QuestionService } from "../questions/questions.service.js";
-import { devAgentAfterOf } from "../sessions/sessions.devagents.js";
+import { devAgentAfterOf, devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import type { DevAgents } from "../sessions/sessions.devagents.js";
 import type { OrchestratorEvents } from "../sessions/sessions.orchestrators.js";
 import type { ReplyQueue } from "../sessions/sessions.queue.js";
@@ -11,7 +11,8 @@ import type { SessionOrchestratorRepository } from "../sessions/sessions.reposit
 import type { Session } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import { AGENT_TOOLS, type AgentTool, type AnswerWait, type HandOff, type LaunchChild, type ReplyChild } from "./agent-tools.schema.js";
+import { FICHE_OF, type TicketService } from "../tickets/tickets.service.js";
+import { AGENT_TOOLS, TICKET_TOOLS, type AgentTool, type AnswerWait, type CreateTicket, type HandOff, type LaunchChild, type LaunchTicket, type ReplyChild, type UpdateTicket } from "./agent-tools.schema.js";
 
 // `session` BR-41, BR-76: a session that asks for its tools as it starts may be ahead of its launch's record.
 export const CATALOGUE_WAIT_MS = 10_000;
@@ -23,6 +24,8 @@ const CATALOGUE: AgentTool[] = AGENT_TOOLS.map(({ name, description, method, inp
   method,
   path: `/v1/agent-tools/${name}`,
 }));
+// `ticket` BR-22: the ticket tools to a project's dev agent alone.
+const ORCHESTRATOR_CATALOGUE = CATALOGUE.filter((t) => !(TICKET_TOOLS as readonly string[]).includes(t.name));
 
 const DONE = { isDone: true } as const;
 
@@ -36,6 +39,7 @@ export function createAgentToolService({
   orchestratorEvents,
   devAgents,
   questions,
+  tickets,
 }: {
   appSettings: Pick<AppSettingsRepository, "read">;
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
@@ -46,6 +50,7 @@ export function createAgentToolService({
   orchestratorEvents: Pick<OrchestratorEvents, "chain">;
   devAgents: Pick<DevAgents, "handOff">;
   questions: Pick<QuestionService, "research">;
+  tickets: Pick<TicketService, "list" | "create" | "update" | "launch">;
 }) {
   // BR-76: the recorded orchestrator the caller is, a dev agent's predecessor standing for it (`dev-agent` BR-05), else null.
   // Predecessors first: a predecessor's own record stays after a /clear, and its children moved to the current dev agent.
@@ -58,6 +63,17 @@ export function createAgentToolService({
     const caller = await orchestratorOf(callerId);
     if (caller === null) throw new AppError(403, "not_orchestrator", "Only an orchestrator gets Selo Ops' tools");
     return caller;
+  };
+  // `ticket` BR-22: the project whose recorded dev agent the caller is, a predecessor standing for it (`dev-agent` BR-05), else null.
+  const devProjectOf = async (callerId: string | undefined): Promise<string | null> => {
+    if (callerId === undefined || callerId === "") return null;
+    const current = (await devAgentAfterOf(appSettings, callerId)) ?? callerId;
+    return Object.entries(await devAgentsByProjectOf(appSettings)).find(([, sessionId]) => sessionId === current)?.[0] ?? null;
+  };
+  const projectOf = async (callerId: string | undefined): Promise<string> => {
+    const projectId = await devProjectOf(callerId);
+    if (projectId === null) throw new AppError(403, "not_dev_agent", "Only a project's dev agent gets the ticket tools");
+    return projectId;
   };
   // BR-38, BR-76: only the caller's own children, not archived.
   const childOf = async (caller: string, childId: string): Promise<Session> => {
@@ -73,7 +89,8 @@ export function createAgentToolService({
         await launches.settled(CATALOGUE_WAIT_MS);
         caller = await orchestratorOf(callerId);
       }
-      return { tools: caller === null ? [] : CATALOGUE };
+      if (caller === null) return { tools: [] };
+      return { tools: (await devProjectOf(callerId)) === null ? ORCHESTRATOR_CATALOGUE : CATALOGUE };
     },
 
     async listChildren(callerId: string | undefined) {
@@ -131,6 +148,33 @@ export function createAgentToolService({
     async askResearch(callerId: string | undefined, { projectId, text }: { projectId: string; text: string }) {
       await callerOf(callerId);
       return questions.research(projectId, { text });
+    },
+
+    async listTickets(callerId: string | undefined) {
+      const { tickets: all } = await tickets.list(await projectOf(callerId));
+      return { tickets: all.map(({ id, type, status, title, fields, dueDate, stall, handedAt, sessionId }) => ({ id, type, status, title, fields, dueDate: dueDate ?? null, stall, handedAt, sessionId })) };
+    },
+
+    // `ticket` BR-22: only its type's fiche texts, as update_ticket (the person's route keeps its own rule).
+    async createTicket(callerId: string | undefined, input: CreateTicket) {
+      const projectId = await projectOf(callerId);
+      if (Object.keys(input.fields ?? {}).some((k) => !FICHE_OF[input.type].includes(k))) throw new AppError(400, "field_outside_fiche", `A ${input.type} ticket has no such field`);
+      return tickets.create(projectId, { ...input, intake: "manual" });
+    },
+
+    // `ticket` BR-23, checked on the ticket as read in the write; the move is a status set by hand (BR-07), as the person's.
+    async updateTicket(callerId: string | undefined, { ticketId, ...patch }: UpdateTicket) {
+      return tickets.update(await projectOf(callerId), ticketId, patch, undefined, (t) => {
+        if (Object.keys(patch.fields ?? {}).some((k) => !FICHE_OF[t.type].includes(k))) throw new AppError(400, "field_outside_fiche", `A ${t.type} ticket has no such field`);
+        if (patch.status === undefined) return;
+        if (t.landed !== null || t.status === "done") throw new ConflictError("status_not_allowed", "A landed ticket keeps its status");
+        if (patch.status !== "archived" && t.handedAt !== null) throw new ConflictError("status_not_allowed", "A ticket launched once goes back neither to « À trier » nor to « Accepté »");
+      });
+    },
+
+    async launchTicket(callerId: string | undefined, { ticketId, launch }: LaunchTicket) {
+      const { ticket, handedToProjectId } = await tickets.launch(await projectOf(callerId), ticketId, launch);
+      return { ...ticket, handedToProjectId };
     },
   };
 }

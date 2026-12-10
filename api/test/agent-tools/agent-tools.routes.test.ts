@@ -1,16 +1,19 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { agentToolsSchema, childrenSchema, toolProjectsSchema } from "../../src/features/agent-tools/agent-tools.schema.js";
+import { agentToolsSchema, childrenSchema, toolProjectsSchema, toolTicketsSchema } from "../../src/features/agent-tools/agent-tools.schema.js";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import type { ExportRun, PendingFile, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { createSessionParentRepository } from "../../src/features/sessions/sessions.repository.js";
 import { sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
+import { STALL_MS } from "../../src/features/tickets/tickets.service.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
-import { buildPendingFile, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
+import { buildBug, buildPendingFile, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `session` BR-76: the tools Selo Ops gives an orchestrator, a dev agent included, scoped to its own children (a fake
 // launcher here, never `claude`).
@@ -23,6 +26,7 @@ const FREE_ID = "aa27189d-4b1c-4e7a-9f3d-2c6e8b0d5a17";
 const PREDECESSOR_ID = "3d9a6e4c-5f7b-4c8b-ae20-4b3c1d5e6f70";
 const STAMP = "5e1c0d2a-7b3f-4c91-8a6e-999999999999";
 const TOOLS = ["list_children", "list_projects", "launch_child", "reply_child", "answer_wait", "chain_after", "hand_off", "ask_research"];
+const TICKET_TOOLS = ["list_tickets", "create_ticket", "update_ticket", "launch_ticket"];
 const slash = (path: string) => path.replace(/\\/g, "/");
 const codeOf = (res: request.Response) => (res.body as ProblemDetails).code;
 const runOf = (file: SessionFile) => file.current?.id ?? "";
@@ -94,8 +98,8 @@ describe("agent tools", () => {
       const children = childrenSchema.parse((await as(PREDECESSOR_ID).get("/v1/agent-tools/list_children").expect(200)).body).children;
       const launched = await tool("launch_child", { projectId, folder: root, command: "Ajoute un tag", title: "Ajoute un tag", isAutoMode: true }, PREDECESSOR_ID);
 
-      // Assert
-      expect(tools).toHaveLength(TOOLS.length);
+      // Assert: a dev agent, so the ticket tools too (`ticket` BR-22).
+      expect(tools.map((t) => t.name)).toEqual([...TOOLS, ...TICKET_TOOLS]);
       expect(children.map((c) => c.id)).toEqual([CHILD_ID]);
       expect(launched.status).toBe(201);
       expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, LAUNCHED_SESSION_ID))).toEqual([expect.objectContaining({ parentId: ORCHESTRATOR_ID })]);
@@ -397,6 +401,292 @@ describe("agent tools", () => {
       expect(res.status).toBe(201);
       expect(ctx.launches).toHaveLength(1);
       expect(ctx.launches[0]?.command).toContain("Où est calculé le total ?");
+    });
+  });
+
+  // `ticket` BR-22, BR-23: a project's dev agent alone gets its project's tickets, never another project's.
+  describe("ticket tools", () => {
+    const createInProject = (id: string, body: object) => request(ctx.app).post(`/v1/projects/${id}/tickets`).send(body).expect(201);
+    const ticketsFile = (folder: string) => join(folder, ".planning/tickets.json");
+    const editStored = (folder: string, id: number, change: Record<string, unknown>) => {
+      const doc = JSON.parse(readFileSync(ticketsFile(folder), "utf8")) as { tickets: { id: number }[] };
+      doc.tickets = doc.tickets.map((t) => (t.id === id ? { ...t, ...change } : t));
+      writeFileSync(ticketsFile(folder), JSON.stringify(doc));
+    };
+    const queued = async () => {
+      const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
+      return (row?.value ?? {}) as Record<string, { work: Record<string, unknown> }[]>;
+    };
+    const historyOf = (body: unknown) => (body as { history: { kind: string; from: string | null; to: string | null }[] }).history.map((h) => [h.kind, h.from, h.to]);
+    const bodies: Record<string, object> = {
+      create_ticket: { type: "dev", title: "Export CSV" },
+      update_ticket: { ticketId: 1, title: "Export CSV des écritures" },
+      launch_ticket: { ticketId: 1 },
+    };
+    const call = (name: string, caller: string | null) => (name === "list_tickets" ? as(caller).get(`/v1/agent-tools/${name}`) : as(caller).post(`/v1/agent-tools/${name}`, bodies[name] ?? {}));
+
+    beforeEach(async () => {
+      await recordDevAgent(ORCHESTRATOR_ID, [PREDECESSOR_ID]);
+    });
+
+    it("leaves the ticket tools out of a plain orchestrator's catalogue", async () => {
+      // Act
+      const tools = await catalogue(OTHER_ORCHESTRATOR_ID);
+      const devAgentTools = await catalogue(ORCHESTRATOR_ID);
+
+      // Assert
+      expect(tools.map((t) => t.name)).toEqual(TOOLS);
+      expect(devAgentTools.map((t) => t.name)).toEqual([...TOOLS, ...TICKET_TOOLS]);
+    });
+
+    it.each(TICKET_TOOLS)("refuses %s not_dev_agent to a plain orchestrator, a child, a free session and a call with no session, writing nothing", async (name) => {
+      // Arrange
+      await createInProject(projectId, { type: "dev", title: "Export" });
+      await session(CHILD_ID, "turn-ended", ORCHESTRATOR_ID);
+      await session(FREE_ID, "working");
+      const before = readFileSync(ticketsFile(root), "utf8");
+
+      // Act
+      const responses = [];
+      for (const caller of [OTHER_ORCHESTRATOR_ID, CHILD_ID, FREE_ID, null]) responses.push(await call(name, caller));
+
+      // Assert
+      for (const res of responses) expect([res.status, codeOf(res)]).toEqual([403, "not_dev_agent"]);
+      expect(readFileSync(ticketsFile(root), "utf8")).toBe(before);
+      expect(await queued()).toEqual({});
+    });
+
+    it("validates the body first, refusing a projectId or a key the tool does not take", async () => {
+      // Act
+      const responses = [
+        await tool("create_ticket", { type: "dev", title: "Export", projectId }),
+        await tool("create_ticket", { type: "dev", title: "Export", intake: "auto" }),
+        await tool("update_ticket", { ticketId: 1, title: "X", type: "bug" }),
+        await tool("update_ticket", { ticketId: 1, title: "X", projectId }),
+        await tool("update_ticket", { ticketId: 1 }),
+        await tool("launch_ticket", { ticketId: 1, projectId }),
+      ];
+
+      // Assert
+      for (const res of responses) expect(res.status).toBe(400);
+    });
+
+    it("lists its own project's tickets only, through a predecessor's id too", async () => {
+      // Arrange
+      const other = slash(ctx.code.repo("billing-web"));
+      ctx.seed.project(buildProjectFile({ root: other }));
+      await createInProject(projectId, { type: "idea", title: "Thème sombre", fields: { text: "Pour le soir." }, dueDate: "2026-12-24" });
+      await createInProject(rootKeyOf(other), { type: "bug", title: "Total faux" });
+
+      // Act
+      const own = toolTicketsSchema.parse((await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_tickets").expect(200)).body).tickets;
+      const throughPredecessor = toolTicketsSchema.parse((await as(PREDECESSOR_ID).get("/v1/agent-tools/list_tickets").expect(200)).body).tickets;
+
+      // Assert
+      expect(own).toEqual([{ id: 1, type: "idea", status: "new", title: "Thème sombre", fields: { text: "Pour le soir." }, dueDate: "2026-12-24", stall: null, handedAt: null, sessionId: null }]);
+      expect(throughPredecessor).toEqual(own);
+    });
+
+    it("creates a ticket with the project's next number, manual, a « created » history", async () => {
+      // Arrange
+      await createInProject(projectId, { type: "dev", title: "Export" });
+
+      // Act
+      const res = await tool("create_ticket", { type: "idea", title: "Raccourci", fields: { text: "Ctrl+K" }, status: "accepted" });
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ id: 2, type: "idea", status: "accepted", intake: "manual", title: "Raccourci" });
+      expect(historyOf(res.body)).toEqual([["created", null, "accepted"]]);
+      expect(await tool("create_ticket", { type: "dev", title: "X", status: "in_progress" }).then((r) => r.status)).toBe(400);
+    });
+
+    it("edits a ticket's title and fiche, refusing a field outside its type's fiche with 400 field_outside_fiche", async () => {
+      // Arrange
+      await createInProject(projectId, { type: "dev", title: "Export" });
+
+      // Act
+      const edited = await tool("update_ticket", { ticketId: 1, title: "Export CSV", fields: { description: "Les écritures du mois." } });
+      const outside = await tool("update_ticket", { ticketId: 1, fields: { steps: "1. Ouvrir" } });
+
+      // Assert
+      expect(edited.status).toBe(200);
+      expect(edited.body).toMatchObject({ title: "Export CSV", fields: { description: "Les écritures du mois." }, isStatusManual: false });
+      expect(historyOf(edited.body)).toEqual([["created", null, "new"], ["edited", null, null]]);
+      expect([outside.status, codeOf(outside)]).toEqual([400, "field_outside_fiche"]);
+    });
+
+    it("accepts a never-handed idea, a status set by hand that makes it a dev, and archives a handed ticket", async () => {
+      // Arrange
+      await createInProject(projectId, { type: "idea", title: "Thème sombre", fields: { text: "Pour le soir." } });
+      await createInProject(projectId, { type: "dev", title: "Export" });
+      await tool("launch_ticket", { ticketId: 2 }).expect(200);
+
+      // Act
+      const accepted = await tool("update_ticket", { ticketId: 1, status: "accepted" });
+      const archived = await tool("update_ticket", { ticketId: 2, status: "archived" });
+
+      // Assert
+      expect(accepted.body).toMatchObject({ type: "dev", status: "accepted", isStatusManual: true });
+      expect(historyOf(accepted.body).slice(1)).toEqual([["type", "idea", "dev"], ["status", "new", "accepted"]]);
+      expect(archived.body).toMatchObject({ status: "archived", isStatusManual: true });
+    });
+
+    it("refuses « En cours », « Prêt à merger » and « Livré » with 400, a handed ticket back to « Accepté » and a landed one with 409, the handed ticket still relaunchable", async () => {
+      // Arrange: #1 handed and stalled, #2 landed.
+      await createInProject(projectId, { type: "dev", title: "Export" });
+      await createInProject(projectId, { type: "dev", title: "Import" });
+      await tool("launch_ticket", { ticketId: 1 }).expect(200);
+      editStored(root, 2, { status: "done", landed: { sha: "abc1234", at: "2026-12-10T09:00:00.000Z" } });
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + STALL_MS).toISOString());
+
+      // Act
+      const forbidden = await Promise.all(["in_progress", "ready", "done"].map((status) => tool("update_ticket", { ticketId: 1, status })));
+      const handedBack = await Promise.all(["accepted", "new"].map((status) => tool("update_ticket", { ticketId: 1, status })));
+      const landed = await Promise.all(["archived", "accepted"].map((status) => tool("update_ticket", { ticketId: 2, status })));
+      const relaunched = await tool("launch_ticket", { ticketId: 1 });
+
+      // Assert
+      for (const res of forbidden) expect(res.status).toBe(400);
+      for (const res of [...handedBack, ...landed]) expect([res.status, codeOf(res)]).toEqual([409, "status_not_allowed"]);
+      expect(relaunched.status).toBe(200);
+      expect(relaunched.body).toMatchObject({ status: "in_progress", stall: null });
+    });
+
+    it("keeps archived a bug-list ticket the dev agent archived, whatever its bug says after", async () => {
+      // Arrange: Selo Ops' own project, its dev agent the caller.
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
+      await createAppSettingsRepository(ctx.db).write("devAgents", { [rootKeyOf(seloOps)]: { sessionId: ORCHESTRATOR_ID, predecessors: [] } });
+      const bug = buildBug({ id: "20261117-090000-1", status: "open" });
+      ctx.bugs.write(`${bug.id}.json`, bug);
+      await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_tickets").expect(200);
+
+      // Act
+      await tool("update_ticket", { ticketId: 1, status: "archived" }).expect(200);
+      ctx.bugs.write(`${bug.id}.json`, { ...bug, status: "launched" });
+      const after = toolTicketsSchema.parse((await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_tickets").expect(200)).body).tickets;
+
+      // Assert
+      expect(after.map((t) => [t.id, t.status])).toEqual([[1, "archived"]]);
+      expect((ctx.bugs.read(`${bug.id}.json`) as { status: string }).status).toBe("launched");
+    });
+
+    it("refuses a created ticket's field outside its type's fiche with 400 field_outside_fiche, writing nothing", async () => {
+      // Act
+      const res = await tool("create_ticket", { type: "dev", title: "Export", fields: { steps: "1. Ouvrir" } });
+
+      // Assert
+      expect([res.status, codeOf(res)]).toEqual([400, "field_outside_fiche"]);
+      expect(toolTicketsSchema.parse((await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_tickets").expect(200)).body).tickets).toEqual([]);
+    });
+
+    it("sets by hand a status equal to the current one, with no status entry in its history", async () => {
+      // Arrange
+      await createInProject(projectId, { type: "dev", title: "Export" });
+
+      // Act
+      const res = await tool("update_ticket", { ticketId: 1, status: "new" });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ status: "new", isStatusManual: true });
+      expect(historyOf(res.body)).toEqual([["created", null, "new"]]);
+    });
+
+    it("records a replayed move once in the history", async () => {
+      // Arrange
+      await createInProject(projectId, { type: "dev", title: "Export" });
+
+      // Act
+      await tool("update_ticket", { ticketId: 1, status: "archived" }).expect(200);
+      const replayed = await tool("update_ticket", { ticketId: 1, status: "archived" });
+
+      // Assert
+      expect(replayed.status).toBe(200);
+      expect(historyOf(replayed.body)).toEqual([["created", null, "new"], ["status", "new", "archived"]]);
+    });
+
+    it("moves a never-handed archived ticket back to « Accepté »", async () => {
+      // Arrange
+      await createInProject(projectId, { type: "dev", title: "Export" });
+      await tool("update_ticket", { ticketId: 1, status: "archived" }).expect(200);
+
+      // Act
+      const res = await tool("update_ticket", { ticketId: 1, status: "accepted" });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ status: "accepted", isStatusManual: true });
+    });
+
+    it("archives a « Prêt à merger » ticket not landed yet, and refuses it with 409 once landed is set", async () => {
+      // Arrange: #1 ready, #2 ready with its landing recorded.
+      await createInProject(projectId, { type: "dev", title: "Export" });
+      await createInProject(projectId, { type: "dev", title: "Import" });
+      const handedAt = ctx.clock.now().toISOString();
+      editStored(root, 1, { status: "ready", handedAt });
+      editStored(root, 2, { status: "ready", handedAt, landed: { sha: "abc1234", at: handedAt } });
+
+      // Act
+      const ready = await tool("update_ticket", { ticketId: 1, status: "archived" });
+      const landed = await tool("update_ticket", { ticketId: 2, status: "archived" });
+
+      // Assert
+      expect(ready.status).toBe(200);
+      expect(ready.body).toMatchObject({ status: "archived", isStatusManual: true });
+      expect([landed.status, codeOf(landed)]).toEqual([409, "status_not_allowed"]);
+    });
+
+    it("names the other project whose dev agent got a bug's fix launched from the board", async () => {
+      // Arrange: Selo Ops' own project, its dev agent the caller; the bug's defect in ledger-api, whose dev agent is another.
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
+      const ownId = rootKeyOf(seloOps);
+      await createAppSettingsRepository(ctx.db).write("devAgents", { [ownId]: { sessionId: ORCHESTRATOR_ID, predecessors: [] }, [projectId]: { sessionId: OTHER_ORCHESTRATOR_ID, predecessors: [] } });
+      const bug = buildBug({ id: "20261117-090000-1", status: "open", fixProjectId: projectId });
+      ctx.bugs.write(`${bug.id}.json`, bug);
+      await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_tickets").expect(200);
+
+      // Act
+      const res = await tool("launch_ticket", { ticketId: 1 });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ status: "in_progress", handedToProjectId: projectId });
+      expect((await queued())[OTHER_ORCHESTRATOR_ID]).toEqual([{ work: expect.objectContaining({ ticketId: 1, originProjectId: ownId }) as unknown }]);
+      expect((await queued())[ORCHESTRATOR_ID]).toBeUndefined();
+    });
+
+    it("launches a ticket, handed to the dev agent as its work, then refuses it again with 409 already_launched", async () => {
+      // Arrange
+      await createInProject(projectId, { type: "dev", title: "Export", fields: { description: "Les écritures." } });
+
+      // Act
+      const launched = await tool("launch_ticket", { ticketId: 1, launch: { lane: "fastlane" } }, PREDECESSOR_ID);
+      const again = await tool("launch_ticket", { ticketId: 1 });
+
+      // Assert
+      expect(launched.status).toBe(200);
+      expect(launched.body).toMatchObject({ status: "in_progress", sessionId: null, handedToProjectId: null });
+      expect((await queued())[ORCHESTRATOR_ID]).toEqual([{ work: expect.objectContaining({ ticketId: 1, launch: { lane: "fastlane" } }) as unknown }]);
+      expect([again.status, codeOf(again)]).toEqual([409, "already_launched"]);
+    });
+
+    it("never reaches another project's ticket: its number read in the caller's own project, the other file untouched", async () => {
+      // Arrange
+      const other = slash(ctx.code.repo("billing-web"));
+      ctx.seed.project(buildProjectFile({ root: other }));
+      await createInProject(rootKeyOf(other), { type: "dev", title: "Total faux" });
+      const before = readFileSync(ticketsFile(other), "utf8");
+
+      // Act
+      const responses = [await tool("update_ticket", { ticketId: 1, status: "archived" }), await tool("launch_ticket", { ticketId: 1 })];
+
+      // Assert
+      for (const res of responses) expect(res.status).toBe(404);
+      expect(readFileSync(ticketsFile(other), "utf8")).toBe(before);
+      expect(await queued()).toEqual({});
     });
   });
 });

@@ -346,7 +346,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(questionSheetsRoutes({ questionSheets }));
   app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }) }));
   // `session` BR-76: the tools of the orchestrators and dev agents, relayed by the selo plugin's proxy.
-  app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions }) }));
+  app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions, tickets }) }));
   app.use(todosRoutes({ todos }));
   app.use(bugsRoutes({ bugs }));
   app.use(qaRoutes({ qa }));

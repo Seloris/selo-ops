@@ -15564,7 +15564,7 @@
     },
     "/v1/agent-tools": {
       "get": {
-        "summary": "The tools Selo Ops gives the calling session: all of them to an orchestrator, none to any other session",
+        "summary": "The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket tools too to a project's dev agent, none to any other session",
         "parameters": [
           {
             "schema": {
@@ -16519,6 +16519,678 @@
           },
           "504": {
             "description": "As POST /v1/projects/{id}/research",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/list_tickets": {
+      "get": {
+        "summary": "Your project's tickets: id (its number), type, status, title, fields (its fiche), dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's project's tickets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tickets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "type": {
+                            "$ref": "#/components/schemas/TicketType"
+                          },
+                          "status": {
+                            "$ref": "#/components/schemas/TicketStatus"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "fields": {
+                            "$ref": "#/components/schemas/TicketFields"
+                          },
+                          "stall": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "no_session",
+                              "session_ended",
+                              "session_gone",
+                              null
+                            ]
+                          },
+                          "handedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sessionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "dueDate": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "status",
+                          "title",
+                          "fields",
+                          "stall",
+                          "handedAt",
+                          "sessionId",
+                          "dueDate"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "tickets"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As GET /v1/projects/{id}/tickets",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "As GET /v1/projects/{id}/tickets",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/create_ticket": {
+      "post": {
+        "summary": "Create a ticket in your project, with its next number: its type, title, fiche (fields) and status new (« À trier », the default) or accepted (« Accepté »).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "$ref": "#/components/schemas/TicketType"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "fields": {
+                    "$ref": "#/components/schemas/TicketFields"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "accepted"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The ticket created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An invalid ticket, or a field outside its type's fiche (field_outside_fiche)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As POST /v1/projects/{id}/tickets",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The tickets file could not be written (tickets_write_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "As POST /v1/projects/{id}/tickets",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/update_ticket": {
+      "post": {
+        "summary": "Edit one of your project's tickets: its title, its type's fiche texts (field_outside_fiche for another type's), its status new or accepted only while never launched, archived from any status but done (status_not_allowed otherwise); « En cours », « Prêt à merger » and « Livré » come from Selo Ops alone.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "fields": {
+                    "$ref": "#/components/schemas/TicketFields"
+                  },
+                  "ticketId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "accepted",
+                      "archived"
+                    ]
+                  }
+                },
+                "required": [
+                  "ticketId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An invalid change, or a field outside its type's fiche (field_outside_fiche)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As PATCH /v1/projects/{id}/tickets/{ticketId}",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A move to « À trier » or « Accepté » of a ticket launched once, or any move of a landed one (status_not_allowed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The tickets file could not be written (tickets_write_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "As PATCH /v1/projects/{id}/tickets/{ticketId}",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/launch_ticket": {
+      "post": {
+        "summary": "Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket « En cours » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticketId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  "launch": {
+                    "$ref": "#/components/schemas/DevLaunch"
+                  }
+                },
+                "required": [
+                  "ticketId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket, « En cours », with the other project whose dev agent got its work, else null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "type": {
+                      "$ref": "#/components/schemas/TicketType"
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/TicketStatus"
+                    },
+                    "isStatusManual": {
+                      "type": "boolean"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "$ref": "#/components/schemas/TicketFields"
+                    },
+                    "estimate": {
+                      "$ref": "#/components/schemas/TicketEstimate"
+                    },
+                    "intake": {
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "manual",
+                        "import"
+                      ]
+                    },
+                    "rawText": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "suggestedType": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/TicketType"
+                        },
+                        {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      ]
+                    },
+                    "intakeTokens": {
+                      "$ref": "#/components/schemas/Tokens"
+                    },
+                    "source": {
+                      "$ref": "#/components/schemas/TicketSource"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "handedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sessionId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "workProjectId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "landed": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "sha": {
+                          "type": "string"
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "sha",
+                        "at"
+                      ]
+                    },
+                    "researchSessionId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reportedSessionId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reportedProject": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AttachedFile"
+                      }
+                    },
+                    "dueDate": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date"
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TicketEvent"
+                      }
+                    },
+                    "isEstimating": {
+                      "type": "boolean"
+                    },
+                    "stall": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "no_session",
+                        "session_ended",
+                        "session_gone",
+                        null
+                      ]
+                    },
+                    "landingWorktree": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "landingProjectId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "handedToProjectId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "status",
+                    "isStatusManual",
+                    "title",
+                    "fields",
+                    "estimate",
+                    "intake",
+                    "rawText",
+                    "suggestedType",
+                    "source",
+                    "createdAt",
+                    "handedAt",
+                    "sessionId",
+                    "landed",
+                    "researchSessionId",
+                    "history",
+                    "isEstimating",
+                    "stall",
+                    "landingWorktree",
+                    "landingProjectId",
+                    "handedToProjectId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "As POST /v1/projects/{id}/tickets/{ticketId}/launch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As POST /v1/projects/{id}/tickets/{ticketId}/launch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "As POST /v1/projects/{id}/tickets/{ticketId}/launch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The tickets file could not be written (tickets_write_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "As POST /v1/projects/{id}/tickets/{ticketId}/launch",
             "content": {
               "application/problem+json": {
                 "schema": {

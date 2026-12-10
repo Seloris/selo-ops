@@ -86,7 +86,7 @@ export const STALL_MS = 10 * 60 * 1000;
 type Stall = (typeof TICKET_STALLS)[number];
 
 // `ticket` BR-02: the fiche each type shows.
-const FICHE_OF: Record<StoredTicket["type"], readonly string[]> = { dev: ["description"], idea: ["text", "scope"], bug: ["steps", "expected", "observed", "where", "evidence"] };
+export const FICHE_OF: Record<StoredTicket["type"], readonly string[]> = { dev: ["description"], idea: ["text", "scope"], bug: ["steps", "expected", "observed", "where", "evidence"] };
 
 // `ticket` BR-05: a bug of the bug list moves its ticket, unless the person set its status.
 const BUG_STATUS: Record<string, StoredTicket["status"] | null> = { open: null, launched: "in_progress", fixed: "done", dismissed: "archived" };
@@ -508,11 +508,12 @@ export function createTicketService({
     },
 
     // `workbench` FR-44, FR-45, `ticket` BR-07; BR-16: `researchSessionId`, the research that made the edit, kept on its
-    // « edited » event.
-    update(projectId: string, id: number, patch: TicketPatch, researchSessionId?: string): TicketView {
+    // « edited » event; `guard`: the caller's own rules on the ticket as read in the write (`ticket` BR-23), throwing to refuse.
+    update(projectId: string, id: number, patch: TicketPatch, researchSessionId?: string, guard?: (t: StoredTicket) => void): TicketView {
       const root = projects.rootOf(projectId);
       const files = patch.attachments === undefined ? undefined : attachments.describe(patch.attachments);
       const changed = change(root, id, (t) => {
+        guard?.(t);
         // BR-16: a research changes only the texts its ticket's type shows.
         if (researchSessionId !== undefined && Object.keys(patch.fields ?? {}).some((k) => !FICHE_OF[t.type].includes(k))) throw new BusinessRuleError("field_outside_fiche", `A ${t.type} ticket has no such field`);
         const history = [...t.history];
@@ -545,7 +546,8 @@ export function createTicketService({
     // `ticket` BR-06: a dev, idea or bug ticket handed to the dev agent once, with its number; BR-17: an idea not handed
     // before becomes a dev.
     // BR-15: once more while it stalls, its new session recorded in place of the old one, which its history keeps.
-    async launch(projectId: string, id: number, launch?: DevLaunch): Promise<TicketView> {
+    // `handedToProjectId`: the other project whose dev agent got the work (a bug's fix, `bug-monitor` BR-17), else null.
+    async launch(projectId: string, id: number, launch?: DevLaunch): Promise<{ ticket: TicketView; handedToProjectId: string | null }> {
       const root = projects.rootOf(projectId);
       const ticket = find(root, id);
       const key = keyOf(root, id);
@@ -568,6 +570,7 @@ export function createTicketService({
           ...(launch === undefined ? {} : { launch }),
           ...(target === projectId ? {} : { originProjectId: projectId }),
         });
+        const handedToProjectId = target === projectId ? null : target;
         const becomesDev = (t: StoredTicket) => t.type === "idea" && t.handedAt === null;
         try {
           let isConverted = false;
@@ -586,11 +589,11 @@ export function createTicketService({
           });
           // BR-02: a ticket that becomes a dev gets its size.
           if (isConverted && changed.estimate === null && !estimating.has(key)) void estimate(root, changed);
-          return view(root, changed);
+          return { ticket: view(root, changed), handedToProjectId };
         } catch (error) {
           // The dev agent has it already: a refusal now would invite a second hand-off.
           console.error(`ticket ${String(id)} launch not recorded:`, error instanceof Error ? error.message : error);
-          return view(root, { ...ticket, ...(becomesDev(ticket) ? asDev(ticket) : {}), handedAt: now(), sessionId: null, status: "in_progress" });
+          return { ticket: view(root, { ...ticket, ...(becomesDev(ticket) ? asDev(ticket) : {}), handedAt: now(), sessionId: null, status: "in_progress" }), handedToProjectId };
         }
       } finally {
         launching.delete(key);

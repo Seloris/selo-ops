@@ -1,6 +1,6 @@
 import { Router, type Request } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { answerWaitSchema, askResearchSchema, CALLER_HEADER, chainAfterSchema, handOffSchema, launchChildSchema, replyChildSchema } from "./agent-tools.schema.js";
+import { answerWaitSchema, askResearchSchema, CALLER_HEADER, chainAfterSchema, createTicketSchema, handOffSchema, launchChildSchema, launchTicketSchema, replyChildSchema, updateTicketSchema } from "./agent-tools.schema.js";
 import type { AgentToolService } from "./agent-tools.service.js";
 
 const launchChild = { body: launchChildSchema };
@@ -9,6 +9,9 @@ const answerWait = { body: answerWaitSchema };
 const chainAfter = { body: chainAfterSchema };
 const handOff = { body: handOffSchema };
 const askResearch = { body: askResearchSchema };
+const createTicket = { body: createTicketSchema };
+const updateTicket = { body: updateTicketSchema };
+const launchTicket = { body: launchTicketSchema };
 
 // `session` BR-76: scoped to the calling session, its header not authenticated, like a launch's `parentSessionId`: the API
 // listens on loopback behind the Host guard (`app` FR-14) and these routes grant nothing the others do not.
@@ -43,6 +46,18 @@ export function agentToolsRoutes({ agentTools }: { agentTools: AgentToolService 
   });
   router.post("/v1/agent-tools/ask_research", validate(askResearch), async (req, res) => {
     res.status(201).json(await agentTools.askResearch(callerOf(req), inputOf<typeof askResearch>(res).body));
+  });
+  router.get("/v1/agent-tools/list_tickets", async (req, res) => {
+    res.json(await agentTools.listTickets(callerOf(req)));
+  });
+  router.post("/v1/agent-tools/create_ticket", validate(createTicket), async (req, res) => {
+    res.status(201).json(await agentTools.createTicket(callerOf(req), inputOf<typeof createTicket>(res).body));
+  });
+  router.post("/v1/agent-tools/update_ticket", validate(updateTicket), async (req, res) => {
+    res.json(await agentTools.updateTicket(callerOf(req), inputOf<typeof updateTicket>(res).body));
+  });
+  router.post("/v1/agent-tools/launch_ticket", validate(launchTicket), async (req, res) => {
+    res.json(await agentTools.launchTicket(callerOf(req), inputOf<typeof launchTicket>(res).body));
   });
   return router;
 }

@@ -186,6 +186,19 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("tell the person in one line which project's dev agent has the work");
   });
 
+  it("names its four ticket tools and starts a ticket's work only through its launch (`dev-agent` BR-16)", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    for (const name of ["list_tickets", "create_ticket", "update_ticket", "launch_ticket"]) expect(text).toContain(name);
+    expect(text).toContain("A ticket not launched yet starts only through launch_ticket, never by a launch_child of your own before it; after that launch, start nothing for it until Selo Ops' events hand you its work");
+    expect(text).toContain("A handed work event, whoever launched it, starts as the handed-work rule says, never through launch_ticket");
+    expect(text).toContain('a handed work whose event names a "ticketProjectId" is that other project\'s ticket, never touched with update_ticket or launch_ticket');
+    expect(text).toContain("When launch_ticket answers a handedToProjectId, that project's dev agent has the work and it never comes back to you: tell the person in one line which project's dev agent has it");
+    expect(text).toContain("never deciding a business question in the person's place");
+  });
+
   it("recalls only the hard rules in the reminder ending its resume prompt, pointing to the first prompt for the rest", () => {
     // Assert
     expect(DEV_AGENT_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);

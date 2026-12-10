@@ -6864,7 +6864,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The tools Selo Ops gives the calling session: all of them to an orchestrator, none to any other session */
+        /** The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket tools too to a project's dev agent, none to any other session */
         get: {
             parameters: {
                 query?: never;
@@ -7545,6 +7545,417 @@ export interface paths {
                 };
                 /** @description As POST /v1/projects/{id}/research */
                 504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/list_tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your project's tickets: id (its number), type, status, title, fields (its fiche), dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The caller's project's tickets */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            tickets: {
+                                id: number;
+                                type: components["schemas"]["TicketType"];
+                                status: components["schemas"]["TicketStatus"];
+                                title: string;
+                                fields: components["schemas"]["TicketFields"];
+                                /** @enum {string|null} */
+                                stall: "no_session" | "session_ended" | "session_gone" | null;
+                                handedAt: string | null;
+                                sessionId: string | null;
+                                dueDate: string | null;
+                            }[];
+                        };
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As GET /v1/projects/{id}/tickets */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As GET /v1/projects/{id}/tickets */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/create_ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a ticket in your project, with its next number: its type, title, fiche (fields) and status new (« À trier », the default) or accepted (« Accepté »). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        type: components["schemas"]["TicketType"];
+                        title: string;
+                        fields?: components["schemas"]["TicketFields"];
+                        /** @enum {string} */
+                        status?: "new" | "accepted";
+                    };
+                };
+            };
+            responses: {
+                /** @description The ticket created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ticket"];
+                    };
+                };
+                /** @description An invalid ticket, or a field outside its type's fiche (field_outside_fiche) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/tickets */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The tickets file could not be written (tickets_write_failed) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/tickets */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/update_ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Edit one of your project's tickets: its title, its type's fiche texts (field_outside_fiche for another type's), its status new or accepted only while never launched, archived from any status but done (status_not_allowed otherwise); « En cours », « Prêt à merger » and « Livré » come from Selo Ops alone. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        title?: string;
+                        fields?: components["schemas"]["TicketFields"];
+                        ticketId: number;
+                        /** @enum {string} */
+                        status?: "new" | "accepted" | "archived";
+                    };
+                };
+            };
+            responses: {
+                /** @description The ticket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ticket"];
+                    };
+                };
+                /** @description An invalid change, or a field outside its type's fiche (field_outside_fiche) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As PATCH /v1/projects/{id}/tickets/{ticketId} */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A move to « À trier » or « Accepté » of a ticket launched once, or any move of a landed one (status_not_allowed) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The tickets file could not be written (tickets_write_failed) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As PATCH /v1/projects/{id}/tickets/{ticketId} */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/launch_ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket « En cours » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        ticketId: number;
+                        launch?: components["schemas"]["DevLaunch"];
+                    };
+                };
+            };
+            responses: {
+                /** @description The ticket, « En cours », with the other project whose dev agent got its work, else null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: number;
+                            type: components["schemas"]["TicketType"];
+                            status: components["schemas"]["TicketStatus"];
+                            isStatusManual: boolean;
+                            title: string;
+                            fields: components["schemas"]["TicketFields"];
+                            estimate: components["schemas"]["TicketEstimate"];
+                            /** @enum {string} */
+                            intake: "auto" | "manual" | "import";
+                            rawText: string | null;
+                            suggestedType: components["schemas"]["TicketType"] & (string | null);
+                            intakeTokens?: components["schemas"]["Tokens"];
+                            source: components["schemas"]["TicketSource"];
+                            createdAt: string;
+                            handedAt: string | null;
+                            sessionId: string | null;
+                            workProjectId?: string | null;
+                            landed: {
+                                sha: string;
+                                at: string | null;
+                            } | null;
+                            researchSessionId: string | null;
+                            reportedSessionId?: string | null;
+                            reportedProject?: string | null;
+                            attachments?: components["schemas"]["AttachedFile"][];
+                            /** Format: date */
+                            dueDate?: string | null;
+                            history: components["schemas"]["TicketEvent"][];
+                            isEstimating: boolean;
+                            /** @enum {string|null} */
+                            stall: "no_session" | "session_ended" | "session_gone" | null;
+                            landingWorktree: string | null;
+                            landingProjectId: string | null;
+                            handedToProjectId: string | null;
+                        };
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/tickets/{ticketId}/launch */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/tickets/{ticketId}/launch */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/tickets/{ticketId}/launch */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The tickets file could not be written (tickets_write_failed) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/tickets/{ticketId}/launch */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
