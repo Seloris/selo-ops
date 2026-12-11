@@ -49,6 +49,8 @@ export const ticketEventSchema = z
     from: z.string().nullable(),
     to: z.string().nullable(),
     reason: z.enum(["launched", "accepted"]).optional(),
+    // `ticket` BR-24: a `launched` event of a launch as an orchestrator.
+    mode: z.literal("orchestrator").optional(),
   })
   .meta({ id: "TicketEvent" });
 
@@ -80,6 +82,9 @@ export const ticketSchema = z
     // `ticket` BR-06: handed to the dev agent, then the session that works on it.
     handedAt: z.string().nullable(),
     sessionId: z.string().nullable(),
+    // `ticket` BR-24: launched as an orchestrator, `sessionId` then that orchestrator, its children `session` events
+    // whose `from` is their orchestrator; absent for a dev agent's launch, so that tickets stored before it still parse.
+    launchMode: z.literal("orchestrator").optional(),
     // `ticket` BR-19: the `/v1/projects` id its session runs in when handed on to another project, whose landings and
     // changelog then move it; optional so that tickets stored before it still parse.
     workProjectId: z.string().nullable().optional(),
@@ -101,8 +106,9 @@ export const ticketSchema = z
 export type StoredTicket = z.infer<typeof ticketSchema>;
 
 // `ticket` BR-15: why a ticket handed to the dev agent stalls, null while it does not; `agent_question` and `agent_paused`:
-// its work still waits unsent, held by its dev agent's question or by the agent switched off or « En pause ».
-export const TICKET_STALLS = ["no_session", "session_ended", "session_gone", "agent_question", "agent_paused"] as const;
+// its work still waits unsent, held by its dev agent's question or by the agent switched off or « En pause »; BR-25:
+// `orchestrator_waiting`, its orchestrator waiting on the person.
+export const TICKET_STALLS = ["no_session", "session_ended", "session_gone", "agent_question", "agent_paused", "orchestrator_waiting"] as const;
 export const TICKET_HOLDS = ["agent_question", "agent_paused"] as const;
 // `ticket` BR-18: `landingWorktree`, the worktree of the landing entry that holds its work, null without one.
 // `ticket` BR-19: `landingProjectId`, that entry's project when it is another one the ticket was handed on to, else null.
@@ -182,7 +188,8 @@ export type TicketSuggestion = z.infer<typeof ticketSuggestionSchema>;
 
 export const ticketParamsSchema = projectParamsSchema.extend({ ticketId: z.string().regex(/^\d{1,6}$/).transform(Number) });
 // `dev-agent` BR-12: the launch choices of the button's menu (`workbench` FR-53); no body launches with the dev agent's own.
-export const ticketLaunchSchema = z.strictObject({ launch: devLaunchSchema.optional() }).optional();
+// `ticket` BR-24: `mode: "orchestrator"` starts an orchestrator instead, `launch.model` alone read.
+export const ticketLaunchSchema = z.strictObject({ launch: devLaunchSchema.optional(), mode: z.literal("orchestrator").optional() }).optional();
 
 const problem = (description: string) => ({ description, content: { "application/problem+json": { schema: problemDetailsSchema } } });
 const json = (schema: z.ZodType, description: string) => ({ description, content: { "application/json": { schema } } });
@@ -238,13 +245,15 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/tickets/{ticketId}/launch",
-  summary: "Hand a ticket to the project's dev agent, with the launch choices the person made",
+  summary: "Hand a ticket to the project's dev agent, with the launch choices the person made, or to an orchestrator Selo Ops starts (mode orchestrator)",
   request: { params: ticketParams, body: { required: false, content: { "application/json": { schema: ticketLaunchSchema } } } },
   responses: {
     200: json(ticketViewSchema, "The ticket, « En cours »"),
     400: problem("An attached file Selo Ops no longer holds (attachment_unknown)"),
     404: problem("No such project or ticket"),
-    409: problem("Already handed (already_launched), or no dev agent (no_dev_agent)"),
+    409: problem("Already handed, or its orchestrator waiting on the person (already_launched), no dev agent (no_dev_agent), or, for an orchestrator, a refusal of the launch or of the reply (cli_launch_off, quota_near…)"),
+    502: problem("Claude Code was not found, or failed to start the orchestrator"),
+    504: problem("Claude Code did not return within 30 s"),
   },
 });
 registry.registerPath({

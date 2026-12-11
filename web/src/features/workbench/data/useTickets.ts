@@ -61,8 +61,11 @@ export const useDeleteTicketMutation = (projectId: string) =>
 
 // `dev-agent` BR-12: with the launch choices of the button's menu, none for the defaults.
 export const useLaunchTicketMutation = (projectId: string) =>
-  useTicketMutation(projectId, ({ ticketId, launch }: { ticketId: number; launch?: components["schemas"]["DevLaunch"] | undefined }) =>
-    api.POST("/v1/projects/{id}/tickets/{ticketId}/launch", { ...ticketPath(projectId, ticketId), ...(launch === undefined ? {} : { body: { launch } }) }),
+  useTicketMutation(projectId, ({ ticketId, launch, mode }: { ticketId: number; launch?: components["schemas"]["DevLaunch"] | undefined; mode?: "orchestrator" | undefined }) =>
+    api.POST("/v1/projects/{id}/tickets/{ticketId}/launch", {
+      ...ticketPath(projectId, ticketId),
+      ...(launch === undefined && mode === undefined ? {} : { body: { ...(launch === undefined ? {} : { launch }), ...(mode === undefined ? {} : { mode }) } }),
+    }),
   );
 
 // FR-49: a research of its own on an idea, recorded on it.

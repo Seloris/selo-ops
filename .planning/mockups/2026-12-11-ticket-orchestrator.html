@@ -1,0 +1,2026 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette · #248 Lancer un ticket dev en mode orchestrateur</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/* selo recipes (skins/recipes.css) */
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* web base.css */
+/* The page under the skin: reads the skin's tokens only (the selo plugin's skins/recipes.css, page section). */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* web overrides.css */
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count (sessions-live FR-100): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status colours, reused by the landing entries, the ticket types and the recette's verdicts (workbench FR-31, FR-42, FR-43): coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --qa-agent   a researcher's and a qa-tester's stripe, icon and category line (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
+   --effort, --effort-text   a ticket's size and quota shares (workbench FR-60): olive, its fill the stronger the bigger the effort, and the text on a full fill; no state, ticket type, lane nor agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   --qs-treated, --qs-discuss, --qs-changed   a question sheet's treated points, points in discussion and changed points (sessions-live FR-167, FR-170): emerald, fuchsia, yellow, from the bugs', the mockup lane's and the delta's tokens
+   --qs-decision, --qs-question, --qs-on-kind   a question sheet's point kind (sessions-live FR-170), its chip, icon and the open card's edge and tint: indigo for a decision, deep cyan for a question, and the text on a filled chip; no state colour
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --qa-agent: #0e6e80;
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
+    --effort: #5f6b12;
+    --effort-text: #ffffff;
+    --qs-decision: #4f46e5;
+    --qs-question: #0e7490;
+    --qs-on-kind: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --qa-agent: #3fb3c4;
+    --base-checkout: #d6a46c;
+    --base-checkout-soft: rgba(214,164,108,.16);
+    --effort: #c3cf6a;
+    --effort-text: #1b1f04;
+    --qs-decision: #a5b4fc;
+    --qs-question: #67e8f9;
+    --qs-on-kind: #0b1020;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --qa-agent: #0e6e80;
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
+  --effort: #5f6b12;
+  --effort-text: #ffffff;
+  --qs-decision: #4f46e5;
+  --qs-question: #0e7490;
+  --qs-on-kind: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --qa-agent: #3fb3c4;
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  --effort: #c3cf6a;
+  --effort-text: #1b1f04;
+  --qs-decision: #a5b4fc;
+  --qs-question: #67e8f9;
+  --qs-on-kind: #0b1020;
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » and « Merge interrompu » coral, « Orphelin » and « Déjà mergé » slate; no state
+   colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+  --land-interrupted: var(--land-failed);
+  --land-on-base: var(--land-orphan);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-167, FR-170: a question sheet's treated points (emerald), its points in discussion (fuchsia, the mockup
+   lane's) and a point the session changed (yellow, a delta's change), in their chips and its bar, both themes following them;
+   no state colour. */
+:root {
+  --qs-treated: var(--bug-fixed);
+  --qs-discuss: var(--lane-mockup);
+  --qs-changed: var(--delta-change);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+/* workbench Tickets.module.css (the board as the app styles it) */
+/* `workbench` FR-42 to FR-50: the board, its cards, a ticket's detail and « Nouveau ticket », as the validated mockup
+   draws them; a type's colour (`--t`) in its chip and at its card's left edge. */
+
+.boardBox {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  font: inherit;
+  font-size: 0.84em;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: transparent;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.filter svg {
+  width: 14px;
+  height: 14px;
+  color: var(--t, var(--text-muted));
+}
+
+.filter[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--t, var(--text-muted));
+}
+
+.count {
+  font-size: 0.9em;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.search {
+  position: relative;
+  width: 240px;
+  margin-left: auto;
+}
+
+.search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.search input {
+  padding-left: 36px;
+}
+
+/* The columns keep a readable width and scroll sideways when the board is narrow (a detail open beside it); the grid's
+   tracks come from the folded columns, set inline. */
+.board {
+  display: grid;
+  gap: 10px;
+  align-items: start;
+  overflow-x: auto;
+}
+
+/* A folded column shows its strip on a wide screen; its section is kept for the phone's chips. */
+.column[data-folded] {
+  display: none;
+}
+
+.column,
+.folded {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 420px;
+  padding: 8px;
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.column[data-over],
+.folded[data-over] {
+  border-color: var(--text-muted);
+  border-style: dashed;
+}
+
+.folded {
+  justify-items: center;
+  padding: 10px 0;
+  font: inherit;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.folded svg {
+  width: 16px;
+  height: 16px;
+}
+
+.vertical {
+  font-size: 0.82em;
+  font-weight: 600;
+  writing-mode: vertical-rl;
+}
+
+.columnHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 4px 4px;
+  font-size: 0.86em;
+  font-weight: 600;
+}
+
+.add {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.add:hover {
+  background: var(--surface-2);
+}
+
+.add + .add {
+  margin-left: 0;
+}
+
+.add svg {
+  width: 14px;
+  height: 14px;
+}
+
+.columnEmpty {
+  margin: 0;
+  padding: 4px;
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+.more {
+  padding: 4px;
+  font: inherit;
+  font-size: 0.8em;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--text);
+}
+
+.cardBox {
+  position: relative;
+  display: grid;
+  gap: 6px;
+}
+
+/* workbench FR-54: over the card's top right corner (its age), shown on hover or focus; always where nothing hovers. */
+.cardDelete {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  opacity: 0;
+  background: var(--item-bg);
+  border-radius: var(--radius-control);
+}
+
+.cardBox:hover .cardDelete,
+.cardDelete:focus-within {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .cardDelete {
+    opacity: 1;
+  }
+}
+
+.card {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 9px 10px 9px 13px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--item-radius);
+  box-shadow: var(--shadow-raised);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.card::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  content: "";
+  background: var(--t);
+}
+
+.card:hover {
+  border-color: color-mix(in srgb, var(--t) 50%, var(--border));
+}
+
+.card[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--t);
+}
+
+.card[data-done] .cardTitle {
+  color: var(--text-muted);
+}
+
+.card[draggable="true"] {
+  cursor: grab;
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.type {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px 0 5px;
+  font-size: 0.74em;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--t);
+  background: color-mix(in srgb, var(--t) 14%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+.type svg {
+  width: 12px;
+  height: 12px;
+}
+
+.type[data-big] {
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  font-size: 0.84em;
+}
+
+.type[data-big] svg {
+  width: 15px;
+  height: 15px;
+}
+
+.cardId {
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  color: var(--text-muted);
+}
+
+.age {
+  margin-left: auto;
+  font-size: 0.74em;
+  color: var(--text-muted);
+}
+
+.cardTitle {
+  font-size: 0.88em;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.75em;
+  color: var(--text-muted);
+}
+
+.cardMeta:empty {
+  display: none;
+}
+
+.cardMeta code {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 7px;
+  font-weight: 500;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 10%, transparent);
+  border: var(--border-width) solid color-mix(in srgb, var(--c) 45%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+.agentAt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+  color: var(--dev-agent);
+}
+
+.agentAt svg {
+  width: 12px;
+  height: 12px;
+}
+
+.pulse {
+  width: 7px;
+  height: 7px;
+  background: var(--working);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--working) 25%, transparent);
+}
+
+.cardActions {
+  display: flex;
+  gap: 6px;
+}
+
+.phoneTabs,
+.fab {
+  display: none;
+}
+
+/* The detail, in the journal's place (FR-48). */
+.detail {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.detailTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detailTools {
+  display: flex;
+  gap: 8px;
+}
+
+.detailHead {
+  display: grid;
+  gap: 8px;
+}
+
+.statusPlain {
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+.detailTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25em;
+  font-weight: var(--title-weight);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.detailMeta {
+  margin: 0;
+  font-size: 0.82em;
+  color: var(--text-muted);
+}
+
+.track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.track li {
+  display: grid;
+  gap: 5px;
+  font-size: 0.72em;
+  color: var(--text-muted);
+}
+
+.track li::before {
+  height: 4px;
+  content: "";
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.track li[data-past]::before {
+  background: color-mix(in srgb, var(--text) 45%, transparent);
+}
+
+.track li[data-now] {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.track li[data-now]::before {
+  background: var(--text);
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.section {
+  display: grid;
+  gap: 8px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sectionHead::after {
+  flex: 1;
+  height: var(--border-width);
+  content: "";
+  background: var(--border);
+}
+
+.sectionHead .type {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.fact {
+  display: grid;
+  gap: 3px;
+}
+
+.label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  color: var(--text-muted);
+}
+
+.factValue,
+.factBox {
+  margin: 0;
+  font-size: 0.9em;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.factBox {
+  padding: 8px 10px;
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--item-radius);
+}
+
+.muted {
+  margin: 0;
+  font-size: 0.86em;
+  color: var(--text-muted);
+}
+
+/* FR-60: the size and its quota shares, one ramp from light to strong effort; no size yet, a dashed outline. */
+.sizeBadge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.effort {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 7px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text);
+  /* On its own ground: the choice in force sits on a mint button. */
+  background: color-mix(in srgb, var(--effort) var(--effort-fill), var(--pop-bg));
+  border: var(--border-width) solid color-mix(in srgb, var(--effort) 55%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+.effort[data-strong] {
+  font-weight: 700;
+}
+
+.effort[data-tint="none"] {
+  color: var(--text-muted);
+  background: none;
+  border: var(--border-width) dashed var(--text-muted);
+}
+
+.effort[data-tint="s"] {
+  --effort-fill: 8%;
+}
+
+.effort[data-tint="m"] {
+  --effort-fill: 24%;
+}
+
+.effort[data-tint="l"] {
+  --effort-fill: 42%;
+}
+
+.effort[data-tint="xl"] {
+  --effort-fill: 100%;
+  color: var(--effort-text);
+}
+
+.sizes .sizeBadge {
+  margin-right: 8px;
+  font-size: 0.86em;
+}
+
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.deep {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--researcher) 8%, var(--item-bg));
+  border: var(--border-width) solid color-mix(in srgb, var(--researcher) 35%, var(--border));
+  border-radius: var(--item-radius);
+}
+
+.deepHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86em;
+  font-weight: 600;
+  color: var(--researcher);
+}
+
+.link {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 14px;
+  margin: 0;
+  font-size: 0.85em;
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.facts code {
+  font-family: var(--font-mono);
+}
+
+.history {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.82em;
+  color: var(--text-muted);
+  list-style: none;
+}
+
+.history li {
+  display: flex;
+  gap: 8px;
+}
+
+.history b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.when {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* sessions-live FR-145: the ticket a session is linked to, at the top of its detail. */
+.sessionTicket {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--item-radius);
+}
+
+/* The ticket opens; FR-150's bug is a plain line. */
+button.sessionTicket {
+  cursor: pointer;
+}
+
+.sessionTicket b {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+
+.oneLine {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.88em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* FR-52: the sessions a ticket is linked to, under its head. */
+.ticketSessions {
+  display: grid;
+  /* minmax(0, …): a long title ellipsizes instead of widening the detail. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ticketSession {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--item-radius);
+}
+
+button.sessionTicket:hover,
+a.ticketSession:hover {
+  border-color: var(--text-muted);
+}
+
+.ticketSession[data-gone] {
+  color: var(--text-muted);
+}
+
+.sessionState {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+/* « Nouveau ticket » (FR-46, FR-47). */
+.dialogBody,
+.form {
+  display: grid;
+  gap: 14px;
+}
+
+.formField {
+  display: grid;
+  gap: 6px;
+}
+
+.optional {
+  font-size: 0.9em;
+  font-weight: 400;
+}
+
+.proposed,
+.suggested {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.86em;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.proposed svg,
+.suggested svg {
+  width: 11px;
+  height: 11px;
+}
+
+.suggested {
+  height: 17px;
+  padding: 0 6px;
+  font-size: 0.72em;
+  font-weight: 600;
+  color: var(--t);
+  border: var(--border-width) solid color-mix(in srgb, var(--t) 55%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+.typeChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.typeChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  font: inherit;
+  font-size: 0.88em;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--item-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.typeChoice svg {
+  width: 15px;
+  height: 15px;
+  color: var(--t);
+}
+
+.typeChoice[aria-pressed="true"] {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--t) 14%, transparent);
+  border-color: var(--t);
+  box-shadow: inset 0 0 0 var(--border-width) var(--t);
+}
+
+.reason {
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+.raw {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 0.86em;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.raw b {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.linkButton {
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* `workbench` FR-46: « Session libre… », discreet at the footer's start. */
+.freeLink {
+  font-size: 0.84em;
+  color: var(--text-muted);
+}
+
+.freeLink:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9em;
+}
+
+.dialogFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.footHint {
+  flex: 1 1 14em;
+  margin: 0;
+  font-size: 0.84em;
+  color: var(--text-muted);
+}
+
+/* Below 640 px one column at a time (FR-45). */
+@media (max-width: 640px) {
+  .search {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .phoneTabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+
+  .phoneTab {
+    flex: none;
+    height: 30px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 0.84em;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--text-muted);
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-pill);
+  }
+
+  .phoneTab[aria-pressed="true"] {
+    font-weight: 600;
+    color: var(--text);
+    background: var(--surface-2);
+    border-color: var(--text-muted);
+  }
+
+  .board {
+    display: block;
+    overflow: visible;
+  }
+  .column,
+  .folded {
+    display: none;
+    min-height: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  .column[data-phone-active] {
+    display: grid;
+  }
+
+  .columnHead {
+    display: none;
+  }
+
+  .fab {
+    position: sticky;
+    bottom: 16px;
+    display: grid;
+    place-items: center;
+    justify-self: end;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    color: var(--accent-text);
+    background: var(--accent);
+    border: 0;
+    border-radius: 50%;
+    box-shadow: var(--shadow-pop);
+    cursor: pointer;
+  }
+
+  .fab svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* Button.module.css .sm */
+.sm {
+  height: calc(var(--control-h) - 10px);
+  padding: 0 12px;
+  gap: 7px;
+  font-size: 0.87em;
+}
+
+.sm svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* DevLaunchButton.module.css split */
+/* `workbench` FR-53: the main part and its chevron joined, as NextAction's launch button (sessions-live FR-66). */
+.split {
+  display: inline-flex;
+  flex: none;
+}
+
+.split > button {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.split > div > button:first-child {
+  height: 100%;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+
+/* Mockup plates (not part of the app). */
+body { margin: 0; padding: 32px; }
+.intro { max-width: 900px; margin: 0 0 28px; }
+.intro h1 { margin: 0 0 6px; font-size: 1.6em; font-weight: 500; }
+.intro p { margin: 0; color: var(--text-muted); }
+.plate { margin: 0 0 48px; }
+.plate > h2 { margin: 0 0 4px; font-size: 1.1em; font-weight: 600; }
+.pnote { margin: 0 0 12px; max-width: 900px; font-size: 0.9em; color: var(--text-muted); }
+.frame { position: relative; padding: 16px; border: 1px dashed var(--border); border-radius: var(--radius); overflow: hidden; box-sizing: border-box; }
+.frame.narrow { padding: 8px; }
+.x-board { grid-template-columns: 36px repeat(3, minmax(0, 1fr)) 36px; }
+.x-phone .column { min-height: 0; }
+
+/* New on the card: the launch's reason, in words, and the linked session. */
+.x-why, .x-session {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.78em;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+.x-why svg, .x-session svg { flex: none; width: 13px; height: 13px; margin-top: 2px; }
+.x-why[data-kind="block"] { color: var(--land-failed); }
+.x-why[data-kind="hold"] { color: var(--warn); }
+.x-session { color: var(--dev-agent); }
+.x-session b { font-weight: 500; }
+.x-session code { font-family: var(--font-mono); font-size: 0.95em; }
+.x-wrap { flex-wrap: wrap; }
+
+
+/* Dropdown.module.css panel and items, DevLaunchButton.module.css menu, Segmented.module.css (copied for the mockup). */
+.ddPanel { width: 384px; max-width: calc(100% - 4px); margin-left: auto; padding: 6px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); box-sizing: border-box; display: grid; gap: 2px; font-weight: 400; text-align: left; }
+.ddNote { margin: 0; padding: 6px 10px; font-size: 0.85em; color: var(--text-muted); }
+.ddSep { height: 1px; margin: 4px 6px; background: var(--border); }
+.ddItem { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; width: 100%; padding: 8px 10px; font: inherit; font-size: 0.9em; text-align: left; color: var(--text); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 4px); cursor: pointer; }
+.ddItem svg { width: 15px; height: 15px; color: var(--text-muted); }
+.ddItem .ddLabel { grid-column: 2; display: flex; align-items: center; gap: 8px; }
+.ddItem .ddHint { grid-column: 2 / -1; font-size: 0.88em; color: var(--text-muted); }
+.ddItem:disabled { color: var(--text-muted); cursor: default; }
+.lmGroup { display: grid; gap: 6px; padding: 6px 10px 8px; }
+.lmName { display: flex; align-items: center; gap: 8px; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); white-space: nowrap; }
+.lmFlag { margin-left: auto; font-family: var(--font-mono); font-size: 0.76em; color: var(--text-muted); }
+.lmRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 2px 10px; font-size: 0.9em; }
+.lmHint { grid-column: 1 / -1; margin: -2px 0 4px 46px; font-size: 0.85em; line-height: 1.35; color: var(--text-muted); }
+.lmModel { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 4px 10px 6px; }
+.lmFoot { display: grid; gap: 8px; padding: 6px 10px; border-top: var(--border-width) solid var(--border); }
+.lmSummary { margin: 0; padding: 6px 9px; font-family: var(--font-mono); font-size: 0.76em; line-height: 1.45; color: var(--text-muted); background: var(--control-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.lmSummary b { font-weight: 500; color: var(--text); }
+.lmButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lmButtons > :last-child { margin-left: auto; }
+.seg { display: inline-flex; align-items: center; gap: 2px; height: calc(var(--control-h) - 4px); padding: 3px; background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); }
+.segOpt { display: inline-flex; align-items: center; height: 100%; padding: 0 12px; font: inherit; font-size: 0.87em; font-weight: 500; white-space: nowrap; color: var(--text-muted); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 3px); }
+.segOpt[aria-pressed="true"] { font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); }
+
+/* New in this mockup: the orchestrator mode, in the pilot lane's violet (sessions-live FR-29). */
+.x-orchTag { font-family: var(--font-mono); font-size: 0.78em; font-weight: 500; color: var(--lane-pilot); }
+.x-orchNote { margin: 2px 10px 6px; padding: 8px 10px; font-size: 0.86em; line-height: 1.4; color: var(--text); background: color-mix(in srgb, var(--lane-pilot) 9%, transparent); border-left: 3px solid var(--lane-pilot); border-radius: var(--radius-control); }
+.x-orchNote ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-muted); }
+.agentAt.x-orch { color: var(--lane-pilot); }
+.x-subs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 0.78em; color: var(--text-muted); }
+.x-subs b { font-weight: 600; color: var(--text); }
+.x-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+.x-dot[data-s="work"] { background: var(--working); }
+.x-dot[data-s="done"] { background: var(--done); }
+.x-dot[data-s="wait"] { background: var(--warn); }
+.x-dot[data-s="tour"] { background: transparent; box-shadow: inset 0 0 0 2px var(--done); }
+.x-st { display: inline-flex; align-items: center; gap: 4px; }
+.x-st[data-s="wait"] { color: var(--warn); font-weight: 500; }
+.ticketSession .x-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticketSession[data-child] { margin-left: 22px; position: relative; background: var(--surface-2); }
+.ticketSession[data-child]::before { content: ""; position: absolute; left: -14px; top: -6px; width: 10px; height: calc(50% + 6px); border-left: 1.5px solid var(--border); border-bottom: 1.5px solid var(--border); border-bottom-left-radius: 6px; }
+.x-lane { font-family: var(--font-mono); font-size: 0.78em; }
+.x-detailFrame { display: grid; grid-template-columns: minmax(0, 1fr) 520px; gap: 16px; }
+.x-boardGhost { display: grid; place-items: center; min-height: 260px; padding: 16px; font-size: 0.86em; color: var(--text-muted); border: 1px dashed var(--border); border-radius: var(--radius); text-align: center; }
+.x-pick { outline: 2px solid var(--lane-pilot); outline-offset: 3px; border-radius: var(--radius-control); }
+.x-when { font-size: 0.8em; color: var(--text-muted); }
+/* New: one icon per launch option, muted, after the switch (the hint shifted by the icon's width and gap). */
+.x-ico { flex: none; width: 15px; height: 15px; color: var(--text-muted); }
+.x-icoRow .lmHint { margin-left: 71px; }
+</style>
+</head>
+<body>
+<header class="intro"><h1>Maquette · #248 Lancer un ticket dev en mode orchestrateur</h1><p>Le menu « Réglages du lancement » (le chevron du bouton « Lancer un dev ») commence par deux modes : « Agent dev » (aujourd’hui) et « Orchestrateur ». Choisi, Selo Ops démarre un orchestrateur pour le ticket ; il découpe le ticket et lance chaque sous-tâche en sous-session. La carte suit l’orchestrateur. Ailleurs, le Dashboard Projet ne change pas. Les plates « Aujourd’hui » viennent du code (DevLaunchButton) et de la maquette validée du 10/12 ; pas de capture d’écran.</p></header>
+
+<!-- ============ 1. Today ============ -->
+<section class="plate"><h2>Aujourd’hui · détail du ticket #248, « Réglages du lancement » ouvert (1280 px)</h2><p class="pnote">Le menu tel qu’il est : un seul mode, l’agent dev ; la lane, la maquette, le modèle, puis les interrupteurs.</p>
+<div class="frame" style="width:1280px"><div class="x-detailFrame"><div class="x-boardGhost">Tableau (inchangé)</div>
+<aside class="detail">
+  <div class="detailHead"><span class="cardTop"><span class="type" style="--t:var(--wi-dev)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</span><span class="cardId">#248</span><span class="statusPlain">Accepté</span></span>
+  <h3 class="detailTitle">Lancer un ticket dev en mode orchestrateur</h3><p class="detailMeta">Créé il y a 2 h · saisie Auto</p></div>
+  <div class="detailActions"><span class="split"><button type="button" class="btn btn-primary sm">Lancer un dev</button><div><button type="button" class="btn btn-primary sm" aria-label="Réglages du lancement"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></span><button type="button" class="btn btn-quiet sm">Archiver</button></div>
+  <div class="ddPanel" role="dialog" aria-label="Réglages du lancement">
+    <p class="ddNote">Pour ce lancement seulement : le bouton seul garde les réglages par défaut.</p>
+    <div class="lmGroup"><span class="lmName">Lane</span><span class="seg"><button type="button" class="segOpt" aria-pressed="true">Au choix de l’agent</button><button type="button" class="segOpt">Fastlane</button><button type="button" class="segOpt">Blueprint</button></span></div>
+    <div class="lmRow"><label class="switch"><input type="checkbox" role="switch">Maquetter d’abord</label><code class="lmFlag">--mockup</code><span class="lmHint">Voir l’écran, le valider, puis construire.</span></div>
+    <label class="lmModel"><span class="lmName">Modèle</span><span class="select-wrap"><select class="select"><option>Opus (par défaut)</option></select></span></label>
+    <div class="lmRow"><label class="switch"><input type="checkbox" role="switch">Un seul commit par travail</label><code class="lmFlag">--single-commit</code><span class="lmHint">Dans Réglages : désactivé.</span></div>
+    <div class="lmRow"><label class="switch"><input type="checkbox" role="switch">Sans test navigateur</label><code class="lmFlag">--no-browser</code><span class="lmHint">Saute le test dans le navigateur à la fin.</span></div>
+    <div class="lmRow"><label class="switch"><input type="checkbox" role="switch">Me griller avant</label><code class="lmFlag">--questions business</code><span class="lmHint">Les questions métier te sont posées avant de coder.</span></div>
+    <div class="lmRow"><label class="switch"><input type="checkbox" role="switch">Sur le checkout (main)</label></div>
+    <div class="lmFoot"><p class="lmSummary">Confié à selo-ops/dev : « #248 Lancer un ticket dev en mode orchestrateur » · l’agent choisit la lane</p><div class="lmButtons"><button type="button" class="btn btn-quiet sm">Réglages par défaut</button><button type="button" class="btn btn-primary sm">Lancer un dev</button></div></div>
+  </div>
+</aside></div></div></section>
+
+<!-- ============ 2. Proposed, Agent dev chosen ============ -->
+<section class="plate"><h2>Proposé · le menu commence par le mode, « Agent dev » choisi (1280 px)</h2><p class="pnote">Deux lignes à coche en tête, comme le choix « Ici / Dans une nouvelle session » d’une Action suivante. « Agent dev » est coché à chaque ouverture. Chaque réglage a son icône ; « Maquetter d’abord » et « Me griller avant » vont ensemble au-dessus de « Modèle ». Le bouton principal « Lancer un dev » ne change pas.</p>
+<div class="frame" style="width:1280px"><div class="x-detailFrame"><div class="x-boardGhost">Tableau (inchangé)</div>
+<aside class="detail">
+  <div class="detailHead"><span class="cardTop"><span class="type" style="--t:var(--wi-dev)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</span><span class="cardId">#248</span><span class="statusPlain">Accepté</span></span>
+  <h3 class="detailTitle">Lancer un ticket dev en mode orchestrateur</h3><p class="detailMeta">Créé il y a 2 h · saisie Auto</p></div>
+  <div class="detailActions"><span class="split"><button type="button" class="btn btn-primary sm">Lancer un dev</button><div><button type="button" class="btn btn-primary sm" aria-label="Réglages du lancement"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></span><button type="button" class="btn btn-quiet sm">Archiver</button></div>
+  <div class="ddPanel" role="dialog" aria-label="Réglages du lancement">
+    <button type="button" class="ddItem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="ddLabel">Agent dev</span><span class="ddHint">selo-ops/dev prend le ticket et lance une session.</span></button>
+    <button type="button" class="ddItem"><span></span><span class="ddLabel">Orchestrateur <span class="x-orchTag">orchestrateur</span></span><span class="ddHint">Une session découpe le ticket et lance chaque partie en sous-session.</span></button>
+    <div class="ddSep"></div>
+    <p class="ddNote">Pour ce lancement seulement : le bouton seul garde les réglages par défaut.</p>
+    <div class="lmGroup"><span class="lmName"><svg class="x-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4v6a4 4 0 0 0 4 4h6M5 20v-6"/><path d="m15 10 4 4-4 4"/></svg>Lane</span><span class="seg"><button type="button" class="segOpt" aria-pressed="true">Au choix de l’agent</button><button type="button" class="segOpt">Fastlane</button><button type="button" class="segOpt">Blueprint</button></span></div>
+    <div class="lmRow x-icoRow"><label class="switch"><input type="checkbox" role="switch"><svg class="x-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>Maquetter d’abord</label><code class="lmFlag">--mockup</code><span class="lmHint">Voir l’écran, le valider, puis construire.</span></div>
+    <div class="lmRow x-icoRow"><label class="switch"><input type="checkbox" role="switch"><svg class="x-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg>Me griller avant</label><code class="lmFlag">--questions business</code><span class="lmHint">Les questions métier te sont posées avant de coder.</span></div>
+    <label class="lmModel"><span class="lmName"><svg class="x-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>Modèle</span><span class="select-wrap"><select class="select"><option>Opus (par défaut)</option></select></span></label>
+    <div class="lmRow x-icoRow"><label class="switch"><input type="checkbox" role="switch"><svg class="x-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M3 12h5.5M15.5 12H21"/></svg>Un seul commit par travail</label><code class="lmFlag">--single-commit</code><span class="lmHint">Dans Réglages : désactivé.</span></div>
+    <div class="lmRow x-icoRow"><label class="switch"><input type="checkbox" role="switch"><svg class="x-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h.01M9 6.5h.01M9 12.5l6 5M15 12.5l-6 5"/></svg>Sans test navigateur</label><code class="lmFlag">--no-browser</code><span class="lmHint">Saute le test dans le navigateur à la fin.</span></div>
+    <div class="lmRow x-icoRow"><label class="switch"><input type="checkbox" role="switch"><svg class="x-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9a6 6 0 0 1-6 6H6"/></svg>Sur le checkout (main)</label></div>
+    <div class="lmFoot"><p class="lmSummary">Confié à selo-ops/dev : « #248 Lancer un ticket dev en mode orchestrateur » · l’agent choisit la lane</p><div class="lmButtons"><button type="button" class="btn btn-quiet sm">Réglages par défaut</button><button type="button" class="btn btn-primary sm">Lancer un dev</button></div></div>
+  </div>
+</aside></div></div></section>
+
+<!-- ============ 3. Proposed, Orchestrateur chosen ============ -->
+<section class="plate"><h2>Proposé · « Orchestrateur » choisi (1280 px)</h2><p class="pnote">Les réglages d’un dev (lane, maquette, un seul commit, test navigateur, grill, checkout) partent : l’orchestrateur les choisit pour chaque sous-session. Le modèle reste (celui de l’orchestrateur). La ligne grise dit ce qui part, comme le pied de « Orchestrer » de « Nouvelle session ». Le bouton devient « Lancer l’orchestrateur ».</p>
+<div class="frame" style="width:1280px"><div class="x-detailFrame"><div class="x-boardGhost">Tableau (inchangé)</div>
+<aside class="detail">
+  <div class="detailHead"><span class="cardTop"><span class="type" style="--t:var(--wi-dev)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</span><span class="cardId">#248</span><span class="statusPlain">Accepté</span></span>
+  <h3 class="detailTitle">Lancer un ticket dev en mode orchestrateur</h3><p class="detailMeta">Créé il y a 2 h · saisie Auto</p></div>
+  <div class="detailActions"><span class="split"><button type="button" class="btn btn-primary sm">Lancer un dev</button><div><button type="button" class="btn btn-primary sm" aria-label="Réglages du lancement"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></span><button type="button" class="btn btn-quiet sm">Archiver</button></div>
+  <div class="ddPanel" role="dialog" aria-label="Réglages du lancement">
+    <button type="button" class="ddItem"><span></span><span class="ddLabel">Agent dev</span><span class="ddHint">selo-ops/dev prend le ticket et lance une session.</span></button>
+    <button type="button" class="ddItem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="ddLabel">Orchestrateur <span class="x-orchTag">orchestrateur</span></span><span class="ddHint">Une session découpe le ticket et lance chaque partie en sous-session.</span></button>
+    <div class="ddSep"></div>
+    <div class="x-orchNote">Selo Ops démarre un orchestrateur sur selo-ops, la fiche du ticket comme première demande. Tu lui parles seul ; il :<ul><li>découpe le ticket en sous-tâches ;</li><li>lance chacune en sous-session, dans son worktree, avec sa lane ;</li><li>te relaie leurs questions et range celles finies.</li></ul></div>
+    <label class="lmModel"><span class="lmName"><svg class="x-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>Modèle</span><span class="select-wrap"><select class="select"><option>Opus (par défaut)</option></select></span></label>
+    <div class="lmFoot"><p class="lmSummary">Orchestrateur selo-ops : « #248 Lancer un ticket dev en mode orchestrateur » + fiche <b>+ consignes d’orchestrateur de Selo Ops</b></p><div class="lmButtons"><button type="button" class="btn btn-quiet sm">Réglages par défaut</button><button type="button" class="btn btn-primary sm">Lancer l’orchestrateur</button></div></div>
+  </div>
+</aside></div></div></section>
+
+<!-- ============ 4. Launched: board and detail ============ -->
+<section class="plate"><h2>Lancé · la carte passe « En cours » et suit l’orchestrateur (1280 px)</h2><p class="pnote">Toast « Ticket #248 confié à un orchestrateur ». Sur la carte, l’orchestrateur en violet à la place du « dev · 3 min » cobalt, puis une ligne de ses sous-sessions, chaque état dans sa couleur de Sessions live. « Ouvrir l’orchestrateur » l’ouvre dans Sessions live.</p>
+<div class="frame" style="width:1280px"><div class="board x-board"><button type="button" class="folded"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span class="vertical">À trier · 3</span></button><section class="column"><div class="columnHead">Accepté <span class="count">1</span><button type="button" class="add" aria-label="Nouveau ticket dans « Accepté »"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div class="cardBox"><button type="button" class="card" style="--t:var(--wi-dev)">
+  <span class="cardTop"><span class="type" style="--t:var(--wi-dev)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</span><span class="cardId">#251</span><span class="age">1 h</span></span>
+  <span class="cardTitle">Trier les worktrees par date de dernière activité</span>
+  <span class="cardMeta"><span class="sizeBadge"><span class="effort" data-tint="s" data-strong>S</span></span></span>
+</button></div></section><section class="column"><div class="columnHead">En cours <span class="count">2</span></div>
+<div class="cardBox"><button type="button" class="card" style="--t:var(--wi-dev)">
+  <span class="cardTop"><span class="type" style="--t:var(--wi-dev)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</span><span class="cardId">#248</span><span class="age">2 h</span></span>
+  <span class="cardTitle">Lancer un ticket dev en mode orchestrateur</span>
+  <span class="cardMeta"><span class="agentAt x-orch"><span class="pulse"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="12" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v9M12 11H5v5.5M12 11h7v5.5"/></svg>orchestrateur · 26 min</span><span class="sizeBadge"><span class="effort" data-tint="l" data-strong>L</span><span class="effort" data-tint="m">1,4 % sem.</span></span></span>
+  <span class="x-subs"><b>3 sous-sessions</b><span class="x-st"><span class="x-dot" data-s="done"></span>1 Job done</span><span class="x-st"><span class="x-dot" data-s="work"></span>2 en cours</span></span>
+</button><span class="cardActions x-wrap"><button type="button" class="btn btn-quiet sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Ouvrir l’orchestrateur</button></span></div>
+<div class="cardBox"><button type="button" class="card" style="--t:var(--wi-bug)">
+  <span class="cardTop"><span class="type" style="--t:var(--wi-bug)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="8" height="14" rx="4"/><path d="M19 7l-3 2M5 7l3 2M19 19l-3-2M5 19l3-2M20 13h-4M4 13h4M10 4l1 2M14 4l-1 2"/></svg>Bug</span><span class="cardId">#246</span><span class="age">40 min</span></span>
+  <span class="cardTitle">Le badge « Prêt » reste après la suppression de l’entrée</span>
+  <span class="cardMeta"><span class="agentAt"><span class="pulse"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4"/><circle cx="12" cy="3.5" r="0.5"/><path d="M9 13v1M15 13v1"/><path d="M2 13v3M22 13v3"/></svg>dev · 12 min</span></span>
+</button></div></section><section class="column"><div class="columnHead">Prêt à merger <span class="count">1</span></div><div class="cardBox"><button type="button" class="card" style="--t:var(--wi-dev)"><span class="cardTop"><span class="type" style="--t:var(--wi-dev)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</span><span class="cardId">#240</span><span class="age">3 h</span></span><span class="cardTitle">Un ticket confié dit pourquoi aucune session ne démarre</span><span class="cardMeta"><span class="tag" style="--c:var(--land-ready)">Prêt</span><code>ticket-launch</code></span></button></div></section><button type="button" class="folded"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span class="vertical">Livré · 14</span></button></div></div>
+</section>
+
+<section class="plate"><h2>Lancé · le détail liste l’orchestrateur et ses sous-sessions (1280 px)</h2><p class="pnote">« Sessions » du détail : l’orchestrateur, puis ses sous-sessions en retrait, reliées par le trait de Sessions live, chacune avec son état, sa lane et son titre ; un clic l’ouvre dans Sessions live. Les actions : « Ouvrir l’orchestrateur » et « Archiver ».</p>
+<div class="frame" style="width:1280px"><div class="x-detailFrame"><div class="x-boardGhost">Tableau (la carte #248 sélectionnée)</div>
+<aside class="detail">
+  <div class="detailHead"><span class="cardTop"><span class="type" style="--t:var(--wi-dev)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</span><span class="cardId">#248</span><span class="statusPlain">En cours</span></span>
+  <h3 class="detailTitle">Lancer un ticket dev en mode orchestrateur</h3><p class="detailMeta">Créé il y a 2 h · saisie Auto · confié à un orchestrateur il y a 26 min</p></div>
+  <div class="detailActions"><button type="button" class="btn btn-quiet sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Ouvrir l’orchestrateur</button><button type="button" class="btn btn-quiet sm">Archiver</button></div>
+  <div class="section"><h4 class="sectionHead">Sessions</h4>
+  <ul class="ticketSessions">
+    <li><a class="ticketSession" href="#"><span class="sessionState"><span class="x-dot" data-s="work"></span>En cours</span><span class="x-title">#248 Lancer un ticket dev en mode orchestrateur</span><span class="x-orchTag">orchestrateur</span></a></li>
+    <li><a class="ticketSession" href="#" data-child><span class="sessionState"><span class="x-dot" data-s="done"></span>Job done</span><span class="x-title">Choix du mode dans le menu de lancement</span><span class="x-lane" style="color:var(--lane-fastlane)">fastlane</span></a></li>
+    <li><a class="ticketSession" href="#" data-child><span class="sessionState"><span class="x-dot" data-s="work"></span>En cours</span><span class="x-title">Démarrage de l’orchestrateur depuis le ticket</span><span class="x-lane" style="color:var(--lane-blueprint)">blueprint</span></a></li>
+    <li><a class="ticketSession" href="#" data-child><span class="sessionState"><span class="x-dot" data-s="work"></span>En cours</span><span class="x-title">La carte suit l’orchestrateur et ses sous-sessions</span><span class="x-lane" style="color:var(--lane-fastlane)">fastlane</span></a></li>
+  </ul></div>
+  <ol class="track"><li data-past>À trier</li><li data-past>Accepté</li><li data-now>En cours</li><li>Prêt à merger</li><li>Livré</li></ol>
+</aside></div></div></section>
+
+<!-- ============ 5. Waiting ============ -->
+<section class="plate"><h2>L’orchestrateur attend ta réponse (1280 px, la colonne « En cours »)</h2><p class="pnote">Comme un ticket gardé par l’agent dev : « Attend ta réponse » en ambre, la raison dessous (la question de l’orchestrateur, ou celle d’une sous-session qu’il relaie), puis « Ouvrir l’orchestrateur ».</p>
+<div class="frame" style="width:420px"><section class="column"><div class="columnHead">En cours <span class="count">2</span></div>
+<div class="cardBox"><button type="button" class="card" style="--t:var(--wi-dev)">
+  <span class="cardTop"><span class="type" style="--t:var(--wi-dev)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</span><span class="cardId">#248</span><span class="age">2 h</span></span>
+  <span class="cardTitle">Lancer un ticket dev en mode orchestrateur</span>
+  <span class="cardMeta"><span class="tag" style="--c:var(--warn)">Attend ta réponse</span><span class="sizeBadge"><span class="effort" data-tint="l" data-strong>L</span></span></span>
+  <span class="x-why" data-kind="hold"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg><span>L’orchestrateur relaie une question de « Démarrage de l’orchestrateur depuis le ticket » : faut-il garder le ticket « En cours » tant qu’une sous-session tourne ?</span></span>
+  <span class="x-subs"><b>3 sous-sessions</b><span class="x-st"><span class="x-dot" data-s="done"></span>1 Job done</span><span class="x-st" data-s="wait"><span class="x-dot" data-s="wait"></span>1 attend</span><span class="x-st"><span class="x-dot" data-s="work"></span>1 en cours</span></span>
+</button><span class="cardActions x-wrap"><button type="button" class="btn btn-quiet sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Ouvrir l’orchestrateur</button></span></div>
+</section></div></section>
+
+<!-- ============ 6. Not available ============ -->
+<section class="plate"><h2>Mode indisponible · les sessions ne peuvent pas démarrer (le menu, 1280 px)</h2><p class="pnote">« Orchestrateur » grisé, sa raison à la place de son aide (les raisons de Sessions live FR-60 : mode CLI désactivé, quota, plugin absent). « Agent dev » reste offert.</p>
+<div class="frame" style="width:420px"><div class="ddPanel" role="dialog" aria-label="Réglages du lancement">
+  <button type="button" class="ddItem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="ddLabel">Agent dev</span><span class="ddHint">selo-ops/dev prend le ticket et lance une session.</span></button>
+  <button type="button" class="ddItem" disabled><span></span><span class="ddLabel">Orchestrateur <span class="x-orchTag">orchestrateur</span></span><span class="ddHint">Mode CLI désactivé dans Réglages</span></button>
+  <div class="ddSep"></div>
+  <p class="ddNote">Pour ce lancement seulement : le bouton seul garde les réglages par défaut.</p>
+</div></div></section>
+
+<!-- ============ 7. Phone ============ -->
+<section class="plate"><h2>Téléphone · le menu, « Orchestrateur » choisi, puis la carte (360 px)</h2><p class="pnote">Le menu prend la largeur de l’écran ; la carte garde la ligne des sous-sessions, qui passe à la ligne.</p>
+<div style="display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap">
+<div class="frame narrow" style="width:360px"><div class="detailActions" style="margin-bottom:8px"><span class="split"><button type="button" class="btn btn-primary sm">Lancer un dev</button><div><button type="button" class="btn btn-primary sm" aria-label="Réglages du lancement"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></span></div>
+<div class="ddPanel" role="dialog" aria-label="Réglages du lancement" style="width:100%">
+  <button type="button" class="ddItem"><span></span><span class="ddLabel">Agent dev</span><span class="ddHint">selo-ops/dev prend le ticket et lance une session.</span></button>
+  <button type="button" class="ddItem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="ddLabel">Orchestrateur <span class="x-orchTag">orchestrateur</span></span><span class="ddHint">Une session découpe le ticket et lance chaque partie en sous-session.</span></button>
+  <div class="ddSep"></div>
+  <div class="x-orchNote">Selo Ops démarre un orchestrateur sur selo-ops, la fiche du ticket comme première demande ; il lance chaque sous-tâche en sous-session.</div>
+  <label class="lmModel"><span class="lmName"><svg class="x-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>Modèle</span><span class="select-wrap"><select class="select"><option>Opus (par défaut)</option></select></span></label>
+  <div class="lmFoot"><p class="lmSummary">Orchestrateur selo-ops : « #248 Lancer un ticket dev… » + fiche <b>+ consignes d’orchestrateur de Selo Ops</b></p><div class="lmButtons"><button type="button" class="btn btn-quiet sm">Réglages par défaut</button><button type="button" class="btn btn-primary sm">Lancer l’orchestrateur</button></div></div>
+</div></div>
+<div class="frame narrow" style="width:360px"><div class="x-phone"><section class="column"><div class="columnHead">En cours <span class="count">2</span></div>
+<div class="cardBox"><button type="button" class="card" style="--t:var(--wi-dev)">
+  <span class="cardTop"><span class="type" style="--t:var(--wi-dev)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Dev</span><span class="cardId">#248</span><span class="age">2 h</span></span>
+  <span class="cardTitle">Lancer un ticket dev en mode orchestrateur</span>
+  <span class="cardMeta"><span class="agentAt x-orch"><span class="pulse"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="12" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v9M12 11H5v5.5M12 11h7v5.5"/></svg>orchestrateur · 26 min</span><span class="sizeBadge"><span class="effort" data-tint="l" data-strong>L</span></span></span>
+  <span class="x-subs"><b>3 sous-sessions</b><span class="x-st"><span class="x-dot" data-s="done"></span>1 Job done</span><span class="x-st"><span class="x-dot" data-s="work"></span>2 en cours</span></span>
+</button><span class="cardActions x-wrap"><button type="button" class="btn btn-quiet sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Ouvrir l’orchestrateur</button></span></div>
+</section></div></div>
+</div></section>
+</body>
+</html>

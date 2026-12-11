@@ -140,14 +140,21 @@ export function selectedKeyOf(params: { ticket: string | null; entry: string | n
 // the person opens instead, a relaunch waiting there the same.
 const STALL_COLUMNS: ReadonlySet<TicketStatus> = new Set(["new", "accepted", "in_progress"]);
 export const isStalled = (card: Pick<Card, "status" | "ticket">) => STALL_COLUMNS.has(card.status) && card.ticket !== null && card.ticket.stall !== null;
-export const isHeld = (card: Pick<Card, "status" | "ticket">) => isStalled(card) && (card.ticket?.stall === "agent_question" || card.ticket?.stall === "agent_paused");
+// BR-25: an orchestrator waiting on the person holds its ticket the same.
+const HOLDS: ReadonlySet<Ticket["stall"]> = new Set(["agent_question", "agent_paused", "orchestrator_waiting"]);
+export const isHeld = (card: Pick<Card, "status" | "ticket">) => isStalled(card) && HOLDS.has(card.ticket?.stall ?? null);
+// BR-24: a ticket an orchestrator carries.
+export const isOrchestrated = (ticket: Pick<Ticket, "launchMode"> | null) => ticket?.launchMode === "orchestrator";
 
 // FR-48: the actions of a ticket by its type and status.
-export type TicketAction = "accept" | "acceptDev" | "launchDev" | "launchFix" | "openAgent" | "research" | "archive" | "restore";
+export type TicketAction = "accept" | "acceptDev" | "launchDev" | "launchFix" | "openAgent" | "openOrchestrator" | "relaunchOrchestrator" | "research" | "archive" | "restore";
 export function actionsOf(card: Pick<Card, "type" | "status" | "ticket">): TicketAction[] {
   if (card.ticket === null) return [];
   const { type, status } = card;
   if (status === "archived") return ["restore"];
+  // FR-68: an orchestrator's ticket opens it while at work or waiting, and relaunches it while it stalls (BR-25).
+  if (isOrchestrated(card.ticket) && isStalled(card) && !isHeld(card)) return ["relaunchOrchestrator", "openOrchestrator", "archive"];
+  if (isOrchestrated(card.ticket) && (isHeld(card) || status === "in_progress")) return ["openOrchestrator", "archive"];
   if (isHeld(card)) return ["openAgent", "archive"];
   if (isStalled(card)) return [type === "bug" ? "launchFix" : "launchDev", "openAgent", "archive"];
   const launch: TicketAction[] = card.ticket.handedAt !== null ? [] : type === "dev" || type === "idea" ? ["launchDev"] : type === "bug" ? ["launchFix"] : [];

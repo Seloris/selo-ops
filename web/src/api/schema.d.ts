@@ -6497,7 +6497,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hand a ticket to the project's dev agent, with the launch choices the person made */
+        /** Hand a ticket to the project's dev agent, with the launch choices the person made, or to an orchestrator Selo Ops starts (mode orchestrator) */
         post: {
             parameters: {
                 query?: never;
@@ -6512,6 +6512,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         launch?: components["schemas"]["DevLaunch"];
+                        /** @enum {string} */
+                        mode?: "orchestrator";
                     };
                 };
             };
@@ -6543,8 +6545,26 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Already handed (already_launched), or no dev agent (no_dev_agent) */
+                /** @description Already handed, or its orchestrator waiting on the person (already_launched), no dev agent (no_dev_agent), or, for an orchestrator, a refusal of the launch or of the reply (cli_launch_off, quota_near…) */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found, or failed to start the orchestrator */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not return within 30 s */
+                504: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7996,7 +8016,7 @@ export interface paths {
                                 title: string;
                                 fields: components["schemas"]["TicketFields"];
                                 /** @enum {string|null} */
-                                stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | null;
+                                stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | null;
                                 handedAt: string | null;
                                 sessionId: string | null;
                                 /** @enum {string|null} */
@@ -8454,6 +8474,8 @@ export interface paths {
                             createdAt: string;
                             handedAt: string | null;
                             sessionId: string | null;
+                            /** @enum {string} */
+                            launchMode?: "orchestrator";
                             workProjectId?: string | null;
                             landed: {
                                 sha: string;
@@ -8468,7 +8490,7 @@ export interface paths {
                             history: components["schemas"]["TicketEvent"][];
                             isEstimating: boolean;
                             /** @enum {string|null} */
-                            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | null;
+                            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | null;
                             landingWorktree: string | null;
                             landingProjectId: string | null;
                             handedToProjectId: string | null;
@@ -10596,6 +10618,8 @@ export interface components {
             createdAt: string;
             handedAt: string | null;
             sessionId: string | null;
+            /** @enum {string} */
+            launchMode?: "orchestrator";
             workProjectId?: string | null;
             landed: {
                 sha: string;
@@ -10610,7 +10634,7 @@ export interface components {
             history: components["schemas"]["TicketEvent"][];
             isEstimating: boolean;
             /** @enum {string|null} */
-            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | null;
+            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | null;
             landingWorktree: string | null;
             landingProjectId: string | null;
         };
@@ -10655,6 +10679,8 @@ export interface components {
             to: string | null;
             /** @enum {string} */
             reason?: "launched" | "accepted";
+            /** @enum {string} */
+            mode?: "orchestrator";
         };
         TicketInput: {
             type: components["schemas"]["TicketType"];

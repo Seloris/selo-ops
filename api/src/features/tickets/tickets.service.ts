@@ -6,15 +6,16 @@ import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../..
 import type { Clock } from "../../shared/clock.js";
 import type { AttachmentService } from "../attachments/attachments.service.js";
 import type { BugsResponse } from "../bugs/bugs.schema.js";
+import type { LaunchSession } from "../launches/launches.schema.js";
 import { pathKey } from "../projects/projects.landings.js";
 import type { Idea } from "../projects/projects.schema.js";
 import type { QuestionRunner } from "../questions/questions.runner.js";
-import type { DevAgentWork, DevLaunch } from "../sessions/sessions.schema.js";
+import { NAME_MAX, type DevAgentWork, type DevLaunch } from "../sessions/sessions.schema.js";
 import { TICKET_MODEL_KEY, ticketModelOf } from "../settings/settings.models.js";
 import { ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "../todos/todos.estimate.js";
 import { itemsOf, readTodos, writeAtomically, type TodoItem } from "../todos/todos.file.js";
 import { INTAKE_IMAGES_TIMEOUT_MS, INTAKE_TIMEOUT_MS, intakePromptOf, parseSuggestion } from "./tickets.intake.js";
-import { ticketSchema, type StoredTicket, type TICKET_HOLDS, type TICKET_STALLS, type TicketBatch, type TicketInput, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
+import { ticketSchema, type StoredTicket, TICKET_HOLDS, type TICKET_STALLS, type TicketBatch, type TicketInput, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
 
 // `ticket` BR-01: the project's tickets, beside its to-do list, never committed by Selo Ops.
 export const TICKETS_FILE = ".planning/tickets.json";
@@ -98,29 +99,44 @@ interface Sources {
   todos: TodoItem[];
   bugs: Bug[];
   links: { sha: string | null; sessionId: string | null; at: string | null }[] | null;
+  // `ticket` BR-25: the orchestrators' tickets a landed work may move to « Livré ».
+  settled: ReadonlySet<number>;
 }
 
 // `ticket` BR-18: a session of the export; `worktree`, the `pathKey` of the selo worktree its folder lies in, null elsewhere.
-type SessionFacts = { state: "live" | "ended"; worktree: string | null };
+// `phase`: its main run's (`working`, `awaiting-answer`…), null without one.
+type SessionFacts = { state: "live" | "ended"; worktree: string | null; phase: string | null };
 
-// `ticket` BR-18: the one rule linking a work (a landing entry, a landed entry) to its ticket: the one whose session
-// produced it; else the ticket not landed whose session is of the work's worktree, the one handed last, handed before the
-// work was registered or landed; a session recorded by a ticket never gives its work to another one.
+// `ticket` BR-24: the children an orchestrator's ticket recorded, `session` events whose `from` is their orchestrator.
+export const childrenOf = (t: StoredTicket): string[] => (t.launchMode === "orchestrator" ? t.history.flatMap((h) => (h.kind === "session" && h.from !== null && h.to !== null ? [h.to] : [])) : []);
+
+// `ticket` BR-18: the one rule linking a work (a landing entry, a landed entry) to its ticket: the one whose session, or
+// whose orchestrator's child (BR-24), produced it; else the ticket not landed whose session, or child, is of the work's
+// worktree, the one handed last, handed before the work was registered or landed; a session recorded by a ticket never
+// gives its work to another one.
 export function ticketOfWork(tickets: StoredTicket[], sessions: ReadonlyMap<string, SessionFacts>, work: { sessionId: string | null; worktree: string | null; at: string | null }): StoredTicket | undefined {
   const open = tickets.filter((t) => t.sessionId !== null && t.landed === null);
-  const own = open.find((t) => t.sessionId === work.sessionId);
+  const own = open.find((t) => t.sessionId === work.sessionId || (work.sessionId !== null && childrenOf(t).includes(work.sessionId)));
   if (own !== undefined || work.worktree === null || work.at === null) return own;
   const at = Date.parse(work.at);
   const recording = tickets.filter((t) => work.sessionId !== null && (t.sessionId === work.sessionId || t.history.some((h) => h.kind === "session" && h.to === work.sessionId)));
   return open
-    .filter((t) => (recording.length === 0 || recording.includes(t)) && t.status !== "done" && t.status !== "archived" && t.handedAt !== null && Date.parse(t.handedAt) <= at && sessions.get(t.sessionId ?? "")?.worktree === work.worktree)
+    .filter(
+      (t) =>
+        (recording.length === 0 || recording.includes(t)) &&
+        t.status !== "done" &&
+        t.status !== "archived" &&
+        t.handedAt !== null &&
+        Date.parse(t.handedAt) <= at &&
+        [t.sessionId ?? "", ...childrenOf(t)].some((s) => sessions.get(s)?.worktree === work.worktree),
+    )
     .sort((a, b) => (b.handedAt ?? "").localeCompare(a.handedAt ?? ""))[0];
 }
 
 // `ticket` BR-11: a ticket a session is linked to, by its number and title.
 export type TicketLink = { id: number; title: string };
 
-// `ticket` BR-11: each session's ticket over the given base checkouts' files, the one that recorded it last (its history's
+// `ticket` BR-11: each session's ticket over the given base checkouts' files, for its title (`session` BR-75), the one that recorded it last (its history's
 // `session` and `research` events, its dev session at its hand-off, its research at its creation); a deleted ticket
 // (BR-13) is gone from its file, a ticket handed on (BR-19) read in its own project's. Each file read again only when it
 // changes; one that cannot be read links nothing.
@@ -150,8 +166,10 @@ export function createTicketLinkReader() {
     const newest = new Map<string, { link: TicketLink; at: string }>();
     for (const root of new Set(roots)) {
       for (const t of ticketsAt(root)) {
+        // `session` BR-75: an orchestrator's child (BR-24) keeps its own title, not its ticket's.
+        const children = new Set(childrenOf(t));
         const recorded = [
-          ...t.history.flatMap((h) => ((h.kind === "session" || h.kind === "research") && h.to !== null ? [{ sessionId: h.to, at: h.at }] : [])),
+          ...t.history.flatMap((h) => ((h.kind === "session" || h.kind === "research") && h.to !== null && !children.has(h.to) ? [{ sessionId: h.to, at: h.at }] : [])),
           ...(t.sessionId === null ? [] : [{ sessionId: t.sessionId, at: t.handedAt ?? t.createdAt }]),
           ...(t.researchSessionId === null ? [] : [{ sessionId: t.researchSessionId, at: t.createdAt }]),
         ];
@@ -177,6 +195,8 @@ export function createTicketService({
   runner,
   appSettings,
   attachments,
+  orchestrators,
+  projectIds,
   clock,
   estimateRuns,
   estimateTimeoutMs = ESTIMATE_TIMEOUT_MS,
@@ -199,6 +219,15 @@ export function createTicketService({
   appSettings: { read(key: string): Promise<unknown> };
   // BR-14: a ticket's attached files, held by Selo Ops.
   attachments: Pick<AttachmentService, "describe" | "referencesOf" | "pathOf">;
+  // BR-24, BR-25: the orchestrators Selo Ops starts for tickets; `resume` false when the orchestrator is gone (out of the
+  // export, archived, its folder gone); `isBusy` while it holds its children's events unsent or works chained.
+  orchestrators: {
+    launch(projectId: string, input: LaunchSession): Promise<{ sessionId: string | null }>;
+    resume(sessionId: string, prompt: string): Promise<boolean>;
+    isBusy(sessionId: string): Promise<boolean>;
+  };
+  // BR-24: every project, an orchestrator's ticket possibly held by another one than its children's (BR-19).
+  projectIds: () => string[];
   clock: Clock;
   estimateRuns: Set<string>;
   estimateTimeoutMs?: number;
@@ -214,6 +243,18 @@ export function createTicketService({
   // after the hand-off, or one ended with no landing entry waiting, or one the export no longer has (a session not listed
   // yet gets STALL_MS from its record).
   const isStallable = (t: StoredTicket) => (t.status === "in_progress" ? !t.isStatusManual : t.isStatusManual && (t.status === "new" || t.status === "accepted"));
+  // BR-25: a child of an orchestrator's ticket at work: listed, not ended, neither done nor stopped; or recorded less than
+  // STALL_MS ago and not listed yet, as a ticket's own session (BR-15).
+  const isChildAtWork = (t: StoredTicket, sessions: ReadonlyMap<string, SessionFacts>) =>
+    t.history.some((h) => {
+      if (h.kind !== "session" || h.from === null || h.to === null || t.launchMode !== "orchestrator") return false;
+      const s = sessions.get(h.to);
+      return s === undefined ? clock.now().getTime() - Date.parse(h.at) < STALL_MS : s.state === "live" && s.phase !== "job-done" && s.phase !== "stopped";
+    });
+  const isOrchestratorWaiting = (t: StoredTicket, sessions: ReadonlyMap<string, SessionFacts>) => {
+    const s = t.launchMode === "orchestrator" && t.sessionId !== null ? sessions.get(t.sessionId) : undefined;
+    return s?.state === "live" && s.phase === "awaiting-answer";
+  };
   const stallsOf = (tickets: StoredTicket[], waiting: ReadonlyMap<number, unknown>, held: ReadonlyMap<number, TicketHold> = new Map()): Map<number, Stall> => {
     const stalls = new Map<number, Stall>();
     const handed = tickets.filter((t) => isStallable(t) && t.handedAt !== null && t.landed === null && t.history.some((h) => h.kind === "launched"));
@@ -226,9 +267,16 @@ export function createTicketService({
         stalls.set(t.id, hold);
         continue;
       }
+      // BR-25: an orchestrator waiting on the person holds its ticket; one whose turn ended never stalls while a child runs.
+      if (isOrchestratorWaiting(t, sessions)) {
+        stalls.set(t.id, "orchestrator_waiting");
+        continue;
+      }
+      if (isChildAtWork(t, sessions)) continue;
       const state = t.sessionId === null ? null : (sessions.get(t.sessionId)?.state ?? null);
       if (state === "live") continue;
-      if (state === "ended") {
+      // BR-25: an orchestrator resumed through a reply reads ended until the export sees it again: STALL_MS of grace.
+      if (state === "ended" && !(t.launchMode === "orchestrator" && clock.now().getTime() - Date.parse(t.handedAt ?? "") < STALL_MS)) {
         stalls.set(t.id, "session_ended");
         continue;
       }
@@ -258,6 +306,21 @@ export function createTicketService({
       if (ticket !== undefined && !waiting.has(ticket.id)) waiting.set(ticket.id, { worktree: e.worktree, projectId: e.projectId });
     }
     return waiting;
+  };
+  // BR-25: the orchestrators' tickets whose work may read as landed: none of it waiting, no child at work, the
+  // orchestrator neither at work nor waiting on the person, nor holding its children's events unsent or works chained.
+  const settledOf = async (projectId: string, tickets: StoredTicket[]): Promise<Set<number>> => {
+    const open = tickets.filter((t) => t.launchMode === "orchestrator" && t.sessionId !== null && t.landed === null);
+    const settled = new Set<number>();
+    if (open.length === 0) return settled;
+    const sessions = sessionsById();
+    const waiting = waitingOf(projectId, tickets);
+    for (const t of open) {
+      const s = sessions.get(t.sessionId ?? "");
+      const isAtWork = s?.state === "live" && (s.phase === "working" || s.phase === "awaiting-answer");
+      if (!waiting.has(t.id) && !isChildAtWork(t, sessions) && !isAtWork && !(await orchestrators.isBusy(t.sessionId ?? ""))) settled.add(t.id);
+    }
+    return settled;
   };
   type Facts = Pick<TicketView, "stall" | "landingWorktree" | "landingProjectId">;
   const heldOf = (projectId: string) => devAgents.heldTickets(projectId).catch(() => new Map<number, TicketHold>());
@@ -388,15 +451,17 @@ export function createTicketService({
     const linkOf = new Map<number, NonNullable<Sources["links"]>[number]>();
     for (const l of sources.links ?? []) {
       const ticket = l.sha === null || l.sessionId === null ? undefined : ticketOfWork(tickets, sessions, { sessionId: l.sessionId, worktree: sessions.get(l.sessionId)?.worktree ?? null, at: l.at });
-      if (ticket !== undefined && !linkOf.has(ticket.id)) linkOf.set(ticket.id, l);
+      // BR-25: an orchestrator's ticket, reopened by a later child, lands with its newest work.
+      const known = ticket === undefined ? undefined : linkOf.get(ticket.id);
+      if (ticket !== undefined && (known === undefined || (ticket.launchMode === "orchestrator" && (l.at ?? "") > (known.at ?? "")))) linkOf.set(ticket.id, l);
     }
     const moved = tickets.map((t) => {
       let ticket = t;
       const bug = t.source?.kind === "bug" ? sources.bugs.find((b) => b.id === t.source?.key) : undefined;
       const bugStatus = bug === undefined ? null : BUG_STATUS[bug.status];
       if (!t.isStatusManual && bugStatus != null && bugStatus !== t.status) ticket = { ...ticket, status: bugStatus, history: [...ticket.history, event("status", t.status, bugStatus)] };
-      const link = t.sessionId === null || t.landed !== null ? undefined : (sources.links?.find((l) => l.sessionId === t.sessionId && l.sha !== null) ?? linkOf.get(t.id));
-      if (link?.sha != null) {
+      const link = t.sessionId === null || t.landed !== null ? undefined : t.launchMode === "orchestrator" ? linkOf.get(t.id) : (sources.links?.find((l) => l.sessionId === t.sessionId && l.sha !== null) ?? linkOf.get(t.id));
+      if (link?.sha != null && (t.launchMode !== "orchestrator" || sources.settled.has(t.id))) {
         ticket = { ...ticket, landed: { sha: link.sha, at: link.at }, history: [...ticket.history, event("landed", null, link.sha)] };
         if (!ticket.isStatusManual) ticket = { ...ticket, status: "done" };
       }
@@ -450,6 +515,8 @@ export function createTicketService({
         bugs: isSeloOps ? (bugList?.bugs ?? []) : [],
         // BR-19: with the changelogs of the projects its tickets were handed on to, one that fails reading as none.
         links: needsLinks ? await links(projectId).then(async (own) => own && [...own, ...(await Promise.all(elsewhereOf(projectId, ticketsOf(before)).map((id) => links(id).catch(() => null)))).flatMap((l) => l ?? [])]).catch(() => null) : null,
+        // Read before the write, which awaits nothing.
+        settled: needsLinks ? await settledOf(projectId, ticketsOf(before)) : new Set(),
       };
       const doc = update(root, (d) => synced(d, sources));
       // A landing just made whose link failed to read would show its ticket ended with nothing to land: none this read.
@@ -561,11 +628,17 @@ export function createTicketService({
     // before becomes a dev.
     // BR-15: once more while it stalls, its new session recorded in place of the old one, which its history keeps.
     // `handedToProjectId`: the other project whose dev agent got the work (a bug's fix, `bug-monitor` BR-17), else null.
-    async launch(projectId: string, id: number, launch?: DevLaunch): Promise<{ ticket: TicketView; handedToProjectId: string | null }> {
+    // BR-24: `mode` "orchestrator" hands it to an orchestrator Selo Ops starts, with or without a dev agent, on the model of
+    // `launch` alone; BR-25: once more while it stalls, through a reply to the same orchestrator while it is not gone.
+    async launch(projectId: string, id: number, launch?: DevLaunch, mode?: "orchestrator"): Promise<{ ticket: TicketView; handedToProjectId: string | null }> {
       const root = projects.rootOf(projectId);
       const ticket = find(root, id);
       const key = keyOf(root, id);
-      if ((ticket.handedAt !== null && (await factsOf(projectId, root, id)).stall === null) || launching.has(key)) throw new ConflictError("already_launched", `Ticket ${String(id)} was already handed to the dev agent`);
+      // BR-25: an orchestrator waiting on the person is no stall: the person answers it; nor, for an orchestrator, a work its
+      // dev agent holds (BR-15), which would later record its session over the orchestrator's.
+      const stall = ticket.handedAt === null ? null : (await factsOf(projectId, root, id)).stall;
+      const isHold = stall === "orchestrator_waiting" || (mode === "orchestrator" && (TICKET_HOLDS as readonly string[]).includes(stall ?? ""));
+      if ((ticket.handedAt !== null && (stall === null || isHold)) || launching.has(key)) throw new ConflictError("already_launched", `Ticket ${String(id)} was already handed to the dev agent`);
       launching.add(key);
       try {
         // BR-15: a relaunch leaves the bug list's bug as its first launch set it (« lancé »), its fix no longer refused.
@@ -575,39 +648,61 @@ export function createTicketService({
         // this one, which keeps the ticket (`dev-agent` BR-14).
         const bugKey = ticket.source?.kind === "bug" ? ticket.source.key : null;
         const target = (bugKey === null ? undefined : (await bugs.list().catch(() => null))?.bugs.find((b) => b.id === bugKey)?.fixProjectId) ?? projectId;
-        await devAgents.handOff(target, {
-          title: `#${String(id)} ${ticket.title}`.slice(0, 80),
-          request: requestOf(ticket),
-          ticketId: id,
-          ...origin,
-          ...(files.length === 0 ? {} : { attachments: files }),
-          ...(launch === undefined ? {} : { launch }),
-          ...(target === projectId ? {} : { originProjectId: projectId }),
-        });
         const handedToProjectId = target === projectId ? null : target;
-        const becomesDev = (t: StoredTicket) => t.type === "idea" && t.handedAt === null;
+        const title = `#${String(id)} ${ticket.title}`;
+        let handed: Pick<StoredTicket, "sessionId" | "workProjectId" | "launchMode"> = { sessionId: null, workProjectId: null };
+        if (mode === "orchestrator") {
+          const isResumed = ticket.launchMode === "orchestrator" && ticket.sessionId !== null && (await orchestrators.resume(ticket.sessionId, relaunchPromptOf(id, ticket.title)));
+          // Its session recorded by the launch itself (`sessionLaunched`), kept here.
+          const { sessionId } = isResumed
+            ? { sessionId: ticket.sessionId }
+            : await orchestrators.launch(target, {
+                folder: projects.rootOf(target),
+                command: `Ticket ${title}\n\n${requestOf(ticket)}`,
+                title,
+                name: title.slice(0, NAME_MAX),
+                isAutoMode: true,
+                isOrchestrator: true,
+                ticketId: id,
+                ...(target === projectId ? {} : { ticketProjectId: projectId }),
+                ...("origin" in origin ? { bugId: origin.origin.key } : {}),
+                ...(files.length === 0 ? {} : { attachments: files }),
+                ...(launch?.model === undefined ? {} : { model: launch.model }),
+              });
+          handed = { sessionId, workProjectId: handedToProjectId, launchMode: "orchestrator" };
+        } else {
+          await devAgents.handOff(target, {
+            title: title.slice(0, 80),
+            request: requestOf(ticket),
+            ticketId: id,
+            ...origin,
+            ...(files.length === 0 ? {} : { attachments: files }),
+            ...(launch === undefined ? {} : { launch }),
+            ...(target === projectId ? {} : { originProjectId: projectId }),
+          });
+        }
+        // Handed before this launch, as read before it: an orchestrator's launch has recorded its session already.
+        const becomesDev = (t: StoredTicket) => t.type === "idea" && ticket.handedAt === null;
+        // An « Agent dev » launch clears the orchestrator's mode.
+        const handedTicket = (t: StoredTicket): StoredTicket => {
+          const rest = { ...t };
+          delete rest.launchMode;
+          return { ...rest, ...(becomesDev(t) ? asDev(t) : {}), handedAt: now(), ...handed, status: "in_progress", isStatusManual: false };
+        };
         try {
           let isConverted = false;
           const changed = change(root, id, (t) => {
             isConverted = becomesDev(t);
-            return {
-              ...t,
-              ...(isConverted ? asDev(t) : {}),
-              handedAt: now(),
-              sessionId: null,
-              workProjectId: null,
-              status: "in_progress",
-              isStatusManual: false,
-              history: [...t.history, ...(isConverted ? [event("type", t.type, "dev", "launched")] : []), event("launched", t.status, "in_progress")],
-            };
+            const launched = { ...event("launched", t.status, "in_progress"), ...(mode === undefined ? {} : { mode }) };
+            return { ...handedTicket(t), history: [...t.history, ...(isConverted ? [event("type", t.type, "dev", "launched")] : []), launched] };
           });
           // BR-02: a ticket that becomes a dev gets its size.
           if (isConverted && changed.estimate === null && !estimating.has(key)) void estimate(root, changed);
           return { ticket: view(root, changed), handedToProjectId };
         } catch (error) {
-          // The dev agent has it already: a refusal now would invite a second hand-off.
+          // The dev agent, or the orchestrator, has it already: a refusal now would invite a second hand-off.
           console.error(`ticket ${String(id)} launch not recorded:`, error instanceof Error ? error.message : error);
-          return { ticket: view(root, { ...ticket, ...(becomesDev(ticket) ? asDev(ticket) : {}), handedAt: now(), sessionId: null, status: "in_progress" }), handedToProjectId };
+          return { ticket: view(root, handedTicket(ticket)), handedToProjectId };
         }
       } finally {
         launching.delete(key);
@@ -641,6 +736,35 @@ export function createTicketService({
         ...((t.isStatusManual ? t.status === "new" || t.status === "accepted" : t.status !== "done") ? { status: "in_progress" as const, isStatusManual: false } : {}),
         history: [...t.history, event("session", null, sessionId)],
       }));
+    },
+
+    // `ticket` BR-24: a child an orchestrator of a ticket starts, recorded on that ticket, in whichever project holds it;
+    // a ticket it had landed goes back to « En cours » (BR-25). False when the parent is no ticket's orchestrator.
+    childLaunched(projectId: string, parentId: string, sessionId: string): boolean {
+      // shortcut: reads every project's tickets.json on each child launch, index by orchestrator if projects grow.
+      for (const holder of new Set([projectId, ...projectIds()])) {
+        let root: string;
+        let tickets: StoredTicket[];
+        try {
+          root = projects.rootOf(holder);
+          tickets = ticketsOf(readDoc(root));
+        } catch {
+          continue;
+        }
+        const ticket = tickets.find((t) => t.launchMode === "orchestrator" && t.sessionId === parentId);
+        if (ticket === undefined) continue;
+        change(root, ticket.id, (t) => {
+          const isReopened = t.landed !== null && !t.isStatusManual;
+          return {
+            ...t,
+            ...(t.landed === null ? {} : { landed: null }),
+            ...(isReopened ? { status: "in_progress" as const } : {}),
+            history: [...t.history, ...(isReopened ? [event("status", t.status, "in_progress")] : []), event("session", parentId, sessionId)],
+          };
+        });
+        return true;
+      }
+      return false;
     },
 
     // `ticket` BR-10: « Approfondir (recherche) », a reply to the ticket's earlier research while it takes one, else a research
@@ -721,6 +845,10 @@ export function createTicketService({
     },
   };
 }
+
+// `ticket` BR-25: « Relancer l'orchestrateur », sent to the same orchestrator as a reply (`session` BR-29's bound).
+const relaunchPromptOf = (id: number, title: string) =>
+  `Selo Ops: ticket #${String(id)} « ${title} » stalls, nothing of it at work nor waiting to land. Pick its orchestration up where it stopped: check your children, then start what is left.`;
 
 // An emptied field goes.
 function cleaned(fields: StoredTicket["fields"]): StoredTicket["fields"] {

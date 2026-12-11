@@ -1,13 +1,18 @@
 import { useState, type CSSProperties, type DragEvent, type MouseEvent } from "react";
+import type { components } from "../../../api/schema.d.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
-import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
+import { toneOf } from "../../sessions/ui/sessionText.ts";
+import { childSessionsOf, stateCounts } from "./ticketSessions.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { ContextMenu, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { ArchiveIcon, BackIcon, ChevronRightIcon, CopyIcon, PlusIcon, RobotIcon, SearchIcon, TrashIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, ChevronRightIcon, CopyIcon, OpenIcon, OrchestratorIcon, PlayIcon, PlusIcon, RobotIcon, SearchIcon, TrashIcon } from "../../../shared/ui/icons.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
 import {
+  actionsOf,
   boardTemplate,
   columnOf,
   COLUMNS,
@@ -16,6 +21,7 @@ import {
   dueOf,
   FOLDED_COLUMNS_KEY,
   isHeld,
+  isOrchestrated,
   isStalled,
   parseFoldedColumns,
   TICKET_TYPES,
@@ -32,16 +38,35 @@ import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { DueTag, SizeBadge, TypeChip, TYPE_COLOR, TYPE_ICON } from "./TicketParts.tsx";
 import styles from "./Tickets.module.css";
 
+type Session = components["schemas"]["SessionRow"];
 const AGE_UNITS = { s: "s", min: "min", h: "h", d: "j" };
 export const columnLabel = (status: TicketStatus) => t(`workbench.ticket.status.${status}` as MessageKey);
 // `ticket` BR-15: handed, set back by hand to « À trier » or « Accepté », and no session ever started for it.
 export const isSetBack = (c: Card) => isStalled(c) && c.status !== "in_progress" && c.ticket?.stall === "no_session";
-// `ticket` BR-15: why a stalled or held ticket waits, on its card and in its detail; null while it does not.
-export function stallText(c: Card, now: number): string | null {
+// `ticket` BR-15: why a stalled or held ticket waits, on its card and in its detail; null while it does not. BR-25: an
+// orchestrator waiting on the person, its question (`sessions`: the export's, undefined while unread).
+export function stallText(c: Card, now: number, sessions?: readonly Session[]): string | null {
   const ticket = c.ticket;
   if (ticket === null || ticket.stall === null || !isStalled(c)) return null;
   if (isSetBack(c) && ticket.handedAt !== null) return t("workbench.ticket.setBackReason", { age: formatAge(now - new Date(ticket.handedAt).getTime(), AGE_UNITS), column: columnLabel(c.status) });
-  return t(`workbench.ticket.stall.${ticket.stall}`);
+  const question = ticket.stall === "orchestrator_waiting" ? sessions?.find((s) => s.id === ticket.sessionId)?.question : null;
+  return question ?? t(`workbench.ticket.stall.${ticket.stall}`);
+}
+
+// FR-68: « {n} sous-sessions », then each state's count in its Sessions live colour, short (« 1 attend », in amber).
+function ChildCounts({ children }: { children: readonly Session[] }) {
+  if (children.length === 0) return null;
+  return (
+    <span className={styles.children}>
+      <b>{tn("workbench.ticket.children", children.length)}</b>
+      {stateCounts(children.map(toneOf)).map((s) => (
+        <span key={s.tone} className={styles.childState} data-tone={s.tone}>
+          <StatusDot tone={s.tone} />
+          {s.count} {t(`workbench.ticket.childState.${s.tone}` as MessageKey)}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 // `workbench` FR-42 to FR-45: the board, its filters and search, its columns (« Archivé » folded at the right, « Livré »
@@ -61,6 +86,10 @@ export function TicketBoard({
   launchDefaults,
   checkoutBranch,
   onOpenAgent,
+  sessions,
+  orchestratorBlock,
+  projectName,
+  onOpenSession,
   hasMoreDone,
   isMorePending,
   onMoreDone,
@@ -89,6 +118,12 @@ export function TicketBoard({
   checkoutBranch: string | undefined;
   // `ticket` BR-15: opens the project's dev agent, which holds a ticket's work; none while it has no dev agent.
   onOpenAgent?: (() => void) | undefined;
+  // FR-67, FR-68: the export's sessions (undefined while unread), why no orchestrator can start, the project's name, and
+  // a session opened in Sessions live.
+  sessions: readonly Session[] | undefined;
+  orchestratorBlock: string | null;
+  projectName: string;
+  onOpenSession(id: string): void;
   // « Livré »: more landed works to read.
   hasMoreDone: boolean;
   isMorePending: boolean;
@@ -98,7 +133,7 @@ export function TicketBoard({
   // FR-45: the phone's round button goes to the « Nouveau ticket » entry.
   onNewEntry(): void;
   onMove(card: Card, status: TicketStatus): void;
-  onLaunch(card: Card, launch: DevLaunch | undefined): void;
+  onLaunch(card: Card, launch: DevLaunch | undefined, mode?: "orchestrator"): void;
   // FR-54: asks to delete a ticket's card, a work of its own having none.
   onDelete(card: Card): void;
   // FR-63: copies a ticket's « #n ».
@@ -157,9 +192,14 @@ export function TicketBoard({
     const isCardStalled = isStalled(c);
     const isCardHeld = isHeld(c);
     // `ticket` BR-15: handed, set back by hand to « À trier » or « Accepté », and no session ever started for it.
-    const reason = stallText(c, now);
+    const reason = stallText(c, now, sessions);
     const due = dueOf(c, today);
-    const launch = (isCardStalled && !isCardHeld) || (c.ticket !== null && c.ticket.handedAt === null && c.status === "accepted" && c.type !== "idea");
+    // FR-68: an orchestrator's ticket follows its orchestrator and its children.
+    const orchestrated = isOrchestrated(c.ticket);
+    const actions = orchestrated ? actionsOf(c) : [];
+    const children = orchestrated && c.ticket !== null && sessions !== undefined ? childSessionsOf(c.ticket, sessions) : [];
+    const launch = !orchestrated && ((isCardStalled && !isCardHeld) || (c.ticket !== null && c.ticket.handedAt === null && c.status === "accepted" && c.type !== "idea"));
+    const openAgent = !orchestrated && isCardStalled ? onOpenAgent : undefined;
     return (
       <div key={c.key} className={styles.cardBox}>
         <button
@@ -187,10 +227,14 @@ export function TicketBoard({
               </span>
             )}
             {c.status === "in_progress" && !isCardStalled && (
-              <span className={styles.agentAt}>
+              <span className={styles.agentAt} data-orchestrator={orchestrated || undefined}>
                 <span className={styles.pulse} />
-                <RobotIcon />
-                {c.ticket?.handedAt ? t("workbench.ticket.atWorkFor", { age: formatAge(now - new Date(c.ticket.handedAt).getTime(), AGE_UNITS) }) : t("workbench.ticket.atWork")}
+                {orchestrated ? <OrchestratorIcon /> : <RobotIcon />}
+                {orchestrated && c.ticket?.handedAt
+                  ? t("workbench.ticket.orchestratorAt", { age: formatAge(now - new Date(c.ticket.handedAt).getTime(), AGE_UNITS) })
+                  : c.ticket?.handedAt
+                    ? t("workbench.ticket.atWorkFor", { age: formatAge(now - new Date(c.ticket.handedAt).getTime(), AGE_UNITS) })
+                    : t("workbench.ticket.atWork")}
               </span>
             )}
             {entryStatus !== null && c.status === "ready" && (
@@ -213,6 +257,7 @@ export function TicketBoard({
             {c.ticket?.fields.where !== undefined && <span>{c.ticket.fields.where}</span>}
           </span>
           {reason !== null && <span className={styles.stallReason}>{reason}</span>}
+          {c.status === "in_progress" && <ChildCounts children={children} />}
         </button>
         {c.ticket !== null && (
           <span className={styles.cardDelete}>
@@ -221,22 +266,34 @@ export function TicketBoard({
             </IconButton>
           </span>
         )}
-        {(launch || (isCardStalled && onOpenAgent !== undefined)) && (
+        {(launch || openAgent !== undefined || actions.includes("openOrchestrator")) && (
           <span className={styles.cardActions}>
             {launch && (
               <DevLaunchButton
               label={t(c.type === "bug" ? (isCardStalled ? "workbench.ticket.relaunchFix" : "workbench.ticket.launchFix") : isCardStalled ? "workbench.ticket.relaunchDev" : "workbench.ticket.launchDev")}
               align="start"
-              disabled={launchingKey !== null || launchBlock !== null}
-              title={launchBlock ?? undefined}
+              disabled={launchingKey !== null}
               defaults={launchDefaults}
               checkoutBranch={checkoutBranch}
               summary={t("workbench.devLaunch.toAgent", { subject: c.number === null ? c.title : `#${String(c.number)} ${c.title}` })}
-              onLaunch={(launch) => onLaunch(c, launch)}
+              orchestrator={{ devBlock: launchBlock, block: orchestratorBlock, project: projectName, subject: c.number === null ? c.title : `#${String(c.number)} ${c.title}` }}
+              onLaunch={(launch, _place, mode) => onLaunch(c, launch, mode)}
               />
             )}
-            {isCardStalled && onOpenAgent !== undefined && (
-              <Button size="sm" onClick={onOpenAgent}>
+            {actions.includes("relaunchOrchestrator") && (
+              <Button size="sm" disabled={launchingKey !== null || orchestratorBlock !== null} title={orchestratorBlock ?? undefined} onClick={() => onLaunch(c, undefined, "orchestrator")}>
+                <PlayIcon />
+                {t("workbench.ticket.action.relaunchOrchestrator")}
+              </Button>
+            )}
+            {actions.includes("openOrchestrator") && c.ticket?.sessionId != null && (
+              <Button size="sm" variant="quiet" onClick={() => onOpenSession(c.ticket?.sessionId ?? "")}>
+                <OpenIcon />
+                {t("workbench.ticket.action.openOrchestrator")}
+              </Button>
+            )}
+            {openAgent !== undefined && (
+              <Button size="sm" onClick={openAgent}>
                 <RobotIcon />
                 {t("workbench.ticket.action.openAgent")}
               </Button>

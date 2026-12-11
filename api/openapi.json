@@ -7883,6 +7883,12 @@
               "null"
             ]
           },
+          "launchMode": {
+            "type": "string",
+            "enum": [
+              "orchestrator"
+            ]
+          },
           "workProjectId": {
             "type": [
               "string",
@@ -7961,6 +7967,7 @@
               "session_gone",
               "agent_question",
               "agent_paused",
+              "orchestrator_waiting",
               null
             ]
           },
@@ -8189,6 +8196,12 @@
             "enum": [
               "launched",
               "accepted"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "orchestrator"
             ]
           }
         },
@@ -15352,7 +15365,7 @@
     },
     "/v1/projects/{id}/tickets/{ticketId}/launch": {
       "post": {
-        "summary": "Hand a ticket to the project's dev agent, with the launch choices the person made",
+        "summary": "Hand a ticket to the project's dev agent, with the launch choices the person made, or to an orchestrator Selo Ops starts (mode orchestrator)",
         "parameters": [
           {
             "schema": {
@@ -15380,6 +15393,12 @@
                 "properties": {
                   "launch": {
                     "$ref": "#/components/schemas/DevLaunch"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "orchestrator"
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -15419,7 +15438,27 @@
             }
           },
           "409": {
-            "description": "Already handed (already_launched), or no dev agent (no_dev_agent)",
+            "description": "Already handed, or its orchestrator waiting on the person (already_launched), no dev agent (no_dev_agent), or, for an orchestrator, a refusal of the launch or of the reply (cli_launch_off, quota_near…)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found, or failed to start the orchestrator",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return within 30 s",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17230,6 +17269,7 @@
                               "session_gone",
                               "agent_question",
                               "agent_paused",
+                              "orchestrator_waiting",
                               null
                             ]
                           },
@@ -17878,6 +17918,12 @@
                         "null"
                       ]
                     },
+                    "launchMode": {
+                      "type": "string",
+                      "enum": [
+                        "orchestrator"
+                      ]
+                    },
                     "workProjectId": {
                       "type": [
                         "string",
@@ -17956,6 +18002,7 @@
                         "session_gone",
                         "agent_question",
                         "agent_paused",
+                        "orchestrator_waiting",
                         null
                       ]
                     },

@@ -48,17 +48,24 @@
   color: var(--text-muted);
 }
 
+/* FR-53: each option after its icon. */
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 10px;
+  gap: 0 8px;
   padding: 2px 10px;
   font-size: 0.9em;
 }
 
+.row > svg,
+.name > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
 .hint {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
   margin: -2px 0 4px 46px;
   font-size: 0.85em;
   line-height: 1.35;
@@ -75,6 +82,27 @@
   color: var(--base-checkout);
   background: var(--base-checkout-soft);
   border-radius: var(--radius-control);
+}
+
+/* FR-67: what an orchestrator does, in place of a dev's options. */
+.orchestratorNote {
+  margin: 2px 10px 6px;
+  font-size: 0.85em;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+/* FR-67: the « orchestrateur » tag inline after its label, in the pilot lane's violet. */
+.orchestratorTag {
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  font-weight: 500;
+  color: var(--lane-pilot);
+}
+
+.orchestratorNote ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
 }
 
 .model {

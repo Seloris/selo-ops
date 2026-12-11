@@ -246,7 +246,8 @@ describe("demo", { timeout: 30_000 }, () => {
     // Assert
     const { sessions } = sessionsListSchema.parse(res.body);
     // A landing session's parent is the session that developed its work (BR-47), no orchestrator.
-    const children = sessions.filter((s) => s.parentId !== null && !s.isLanding);
+    // Ticket #4's orchestrator's own children aside (`ticket` BR-24).
+    const children = sessions.filter((s) => s.parentId !== null && !s.isLanding && s.parentId !== "3e7b1d95-a2c4-4f60-8b17-d9e5c3a0f286");
     expect(children).toHaveLength(4);
     expect(children.find((c) => c.id === "5a6e3d92-81bf-4c07-9e2a-d4f1b0c87e36")?.request).toBe("Pourquoi le build du front casse depuis ce matin ?");
     expect(new Set(children.map((c) => c.parentId)).size).toBe(1);
@@ -482,6 +483,23 @@ describe("demo", { timeout: 30_000 }, () => {
 
     // Assert
     expect(tickets.find((t) => t.source?.kind === "report")).toMatchObject({ id: 1, type: "bug", status: "accepted", reportedSessionId: expect.any(String) as unknown, researchSessionId: expect.any(String) as unknown, handedAt: null });
+  });
+
+  it("seeds a ticket of harbor-mobile carried by an orchestrator, « En cours », its children done, at work and waiting, and one whose orchestrator waits (`ticket` BR-24, BR-25)", async () => {
+    // Arrange
+    const app = await demoApp();
+    const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "harbor-mobile");
+
+    // Act
+    const { tickets } = ticketsResponseSchema.parse((await request(app).get(`/v1/projects/${harbor?.id ?? ""}/tickets`).expect(200)).body);
+    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
+
+    // Assert
+    const ticket = tickets.find((t) => t.id === 4);
+    expect(ticket).toMatchObject({ launchMode: "orchestrator", status: "in_progress", stall: null, landed: null });
+    expect(tickets.find((t) => t.id === 5)).toMatchObject({ launchMode: "orchestrator", status: "in_progress", stall: "orchestrator_waiting" });
+    expect(sessions.find((s) => s.id === ticket?.sessionId)?.isOrchestrator).toBe(true);
+    expect(sessions.filter((s) => s.parentId === ticket?.sessionId).map((s) => s.state).sort()).toEqual(["awaiting-answer", "job-done", "working"]);
   });
 
   it("gives the stats every flow, two models, an undated part and weeks under all", async () => {

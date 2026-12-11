@@ -5,8 +5,9 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { BugIcon, BulbIcon, CodeIcon } from "../../../shared/ui/icons.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { StateLabel } from "../../sessions/ui/SessionBits.tsx";
+import { laneColor, workLabel } from "../../sessions/ui/sessionText.ts";
 import type { Due, Ticket, TicketType } from "./board.ts";
-import type { TicketSessionLink } from "./ticketSessions.ts";
+import { childLane, type TicketSessionLink } from "./ticketSessions.ts";
 import { sizeParts, type EffortTint } from "./todoView.ts";
 import styles from "./Tickets.module.css";
 
@@ -89,9 +90,20 @@ export function SessionBug({ bug }: { bug: { id: string; title: string } }) {
   );
 }
 
+// FR-52: a child's lane, bare (`childLane`) in its lane's colour, else its type of work.
+function ChildLane({ session }: { session: Session }) {
+  const lane = childLane(session);
+  return (
+    <span className={styles.lane} style={{ color: lane === null ? laneColor(session) : `var(--lane-${lane})` }}>
+      {lane ?? workLabel(session)}
+    </span>
+  );
+}
+
 // FR-52: « Sessions », the sessions linked to a ticket (`ticket` BR-11), newest first, each opened in Sessions live;
-// one the export no longer lists greyed and not clickable; nothing when there is none.
-export function TicketSessions({ links, sessions, linkOf }: { links: readonly TicketSessionLink[]; sessions: readonly Session[] | undefined; linkOf(id: string): string }) {
+// one the export no longer lists greyed and not clickable; nothing when there is none; an orchestrator's children under it,
+// indented, each with its lane (`isChild`), the orchestrator tagged (`isOrchestrator`).
+export function TicketSessions({ links, sessions, linkOf }: { links: readonly (TicketSessionLink & { isChild?: boolean; isOrchestrator?: boolean })[]; sessions: readonly Session[] | undefined; linkOf(id: string): string }) {
   // Not read yet: shown once read, so that no session reads « introuvable » for a moment.
   if (links.length === 0 || sessions === undefined) return null;
   return (
@@ -102,7 +114,7 @@ export function TicketSessions({ links, sessions, linkOf }: { links: readonly Ti
           const session = sessions.find((s) => s.id === link.sessionId);
           const research = link.isResearch && <Tag size="sm">{t("workbench.ticket.researchTag")}</Tag>;
           return (
-            <li key={link.sessionId}>
+            <li key={link.sessionId} data-child={link.isChild || undefined}>
               {session === undefined ? (
                 <span className={styles.ticketSession} data-gone>
                   <span className={styles.oneLine}>{t("workbench.detail.noSession")}</span>
@@ -114,6 +126,8 @@ export function TicketSessions({ links, sessions, linkOf }: { links: readonly Ti
                     <StateLabel session={session} />
                   </span>
                   <span className={styles.oneLine}>{session.title}</span>
+                  {link.isOrchestrator && <span className={styles.orchestratorTag}>{t("sessions.lane.orchestrator")}</span>}
+                  {link.isChild && <ChildLane session={session} />}
                   {research}
                 </Link>
               )}

@@ -18,9 +18,10 @@ export function useTicketCreation(projectId: string, projectName: string, showTo
   const suggestTicket = useSuggestTicketMutation(projectId);
   // Promises, not mutate's callbacks: their toast still shows once the window that created the ticket is gone.
   // `ticket` BR-06: handed to the dev agent, said in a toast; a refusal worded by its code.
-  const sendTicket = (id: number, launch?: DevLaunch) =>
-    void launchTicket.mutateAsync({ ticketId: id, launch }).then(
-      () => showToast(t("workbench.ticket.launchToast", { id }), "done"),
+  // `ticket` BR-24: `mode` "orchestrator", to an orchestrator Selo Ops starts.
+  const sendTicket = (id: number, launch?: DevLaunch, mode?: "orchestrator") =>
+    void launchTicket.mutateAsync({ ticketId: id, launch, mode }).then(
+      () => showToast(t(mode === "orchestrator" ? "workbench.ticket.orchestratorToast" : "workbench.ticket.launchToast", { id }), "done"),
       (error: Error) => showToast(t("workbench.ticket.launchFailed", { reason: errorText(codeOf(error)) }), "danger"),
     );
   // `ticket` BR-10: a research of its own on the idea.
@@ -36,7 +37,7 @@ export function useTicketCreation(projectId: string, projectName: string, showTo
       (ticket) => {
         onCreated(ticket.id);
         showToast(t("workbench.ticket.createdToast", { id: ticket.id }), "done");
-        if (then.launch) sendTicket(ticket.id, then.choices);
+        if (then.launch) sendTicket(ticket.id, then.choices, then.mode);
         if (then.research) deepen(ticket.id);
       },
       () => undefined,

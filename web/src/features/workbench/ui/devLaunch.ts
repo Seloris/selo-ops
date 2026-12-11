@@ -56,6 +56,20 @@ export function devLaunchOf(form: DevLaunchForm, defaults: DevLaunchDefaults, pl
   return Object.keys(launch).length === 0 ? undefined : launch;
 }
 
+// `workbench` FR-67: a ticket's launch, by its dev agent or by an orchestrator.
+export type LaunchMode = "dev" | "orchestrator";
+
+// FR-67: « Agent dev » at each opening, « Orchestrateur » while the project has no dev agent and it can start.
+export const initialModeOf = (devBlock: string | null, orchestratorBlock: string | null): LaunchMode => (devBlock !== null && orchestratorBlock === null ? "orchestrator" : "dev");
+
+// FR-53, FR-67: the chevron shut when neither the dev agent nor an orchestrator can take the ticket.
+export const isModeShut = (devBlock: string | null, orchestratorBlock: string | null): boolean => devBlock !== null && orchestratorBlock !== null;
+
+// `ticket` BR-24: an orchestrator takes the model alone, sent only when changed from the default.
+export function orchestratorLaunchOf(form: DevLaunchForm, defaults: DevLaunchDefaults): DevLaunch | undefined {
+  return form.model !== undefined && form.model !== defaults.model ? { model: form.model } : undefined;
+}
+
 // In place of the command's own `--questions`, last in it.
 export const GRILL_FLAG = "--questions business";
 

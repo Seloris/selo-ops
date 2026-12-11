@@ -5,8 +5,8 @@ import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
-import { ArchiveIcon, CheckIcon, CloseIcon, PlayIcon, RenameIcon, RobotIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
-import { actionsOf, dueOf, isStalled, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
+import { ArchiveIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, RobotIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
+import { actionsOf, dueOf, isOrchestrated, isStalled, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { columnLabel, stallText } from "./TicketBoard.tsx";
@@ -16,7 +16,7 @@ import { TicketFiles } from "./TicketFiles.tsx";
 import { intakeTokensText } from "./ticketTokens.ts";
 import { DueTag, dueDateText, EffortPill, SizeBadge, TicketSessions, TypeChip, typeLabel } from "./TicketParts.tsx";
 import { localDay } from "../../projects/ui/changelog.ts";
-import { linksOf } from "./ticketSessions.ts";
+import { groupedLinks, linksOf } from "./ticketSessions.ts";
 import { SIZES, sizeTint, type TodoSize } from "./todoView.ts";
 import styles from "./Tickets.module.css";
 
@@ -31,6 +31,8 @@ const ACTION_ICONS: Record<TicketAction, ReactNode> = {
   launchDev: <PlayIcon />,
   launchFix: <PlayIcon />,
   openAgent: <RobotIcon />,
+  openOrchestrator: <OpenIcon />,
+  relaunchOrchestrator: <PlayIcon />,
   research: <SearchIcon />,
   archive: <ArchiveIcon />,
   restore: <UnarchiveIcon />,
@@ -45,6 +47,8 @@ export function TicketDetail({
   launchBlock,
   launchDefaults,
   checkoutBranch,
+  orchestratorBlock,
+  projectName,
   isPending,
   pr,
   sessions,
@@ -66,11 +70,14 @@ export function TicketDetail({
   launchDefaults: DevLaunchDefaults | undefined;
   // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
   checkoutBranch: string | undefined;
+  // FR-67: why no orchestrator can start (`sessions-live` FR-60), and the project's name.
+  orchestratorBlock: string | null;
+  projectName: string;
   isPending: boolean;
   pr: ReactNode;
   onClose(): void;
-  // FR-53: a launch's choices, undefined for the defaults and for every other action.
-  onAction(action: TicketAction, launch?: DevLaunch): void;
+  // FR-53: a launch's choices, undefined for the defaults and for every other action; FR-67: `mode`, to an orchestrator.
+  onAction(action: TicketAction, launch?: DevLaunch, mode?: "orchestrator"): void;
   onStatus(status: TicketStatus): void;
   onSave(draft: TicketDraft, onDone: () => void): void;
   onSize(size: TodoSize): void;
@@ -88,6 +95,8 @@ export function TicketDetail({
   const isLaunch = (a: TicketAction) => a === "launchDev" || a === "launchFix";
   const intakeTokens = intakeTokensText(ticket?.intakeTokens);
   const due = dueOf(card, localDay(now));
+  const sessionLinks = ticket === null ? [] : groupedLinks(ticket, linksOf(ticket));
+  const orchestrators = new Set(sessionLinks.filter((l) => l.isOrchestrator).map((l) => l.sessionId));
 
   return (
     <article className={styles.detail}>
@@ -146,10 +155,11 @@ export function TicketDetail({
           <p className={styles.detailMeta}>
             {t("workbench.ticket.created", { age: age(ticket.createdAt) })} · {t(`workbench.ticket.intake.${ticket.source?.kind ?? ticket.intake}` as MessageKey)}
             {ticket.isStatusManual && ` · ${t("workbench.ticket.manualStatus")}`}
+            {isOrchestrated(ticket) && ticket.handedAt !== null && ` · ${t("workbench.ticket.orchestratorHanded", { age: age(ticket.handedAt) })}`}
           </p>
         )}
       </header>
-      {ticket !== null && <TicketSessions links={linksOf(ticket)} sessions={sessions} linkOf={sessionLink} />}
+      {ticket !== null && <TicketSessions links={sessionLinks}sessions={sessions} linkOf={sessionLink} />}
       {card.status !== "archived" && (
         <ol className={styles.track} aria-label={t("workbench.ticket.track")}>
           {TRACK.map((status, index) => (
@@ -159,7 +169,7 @@ export function TicketDetail({
           ))}
         </ol>
       )}
-      {stallText(card, now) !== null && draft === null && <p className={styles.detailMeta}>{stallText(card, now)}</p>}
+      {stallText(card, now, sessions) !== null && draft === null && <p className={styles.detailMeta}>{stallText(card, now, sessions)}</p>}
       {ticket !== null && draft === null && (
         <div className={styles.detailActions}>
           {actionsOf(card).map((action) =>
@@ -168,20 +178,20 @@ export function TicketDetail({
                 key={action}
                 label={isStalled(card) ? t(action === "launchFix" ? "workbench.ticket.relaunchFix" : "workbench.ticket.relaunchDev") : t(`workbench.ticket.action.${action}` as MessageKey)}
                 icon={ACTION_ICONS[action]}
-                disabled={isPending || launchBlock !== null}
-                title={launchBlock ?? undefined}
+                disabled={isPending}
                 defaults={launchDefaults}
                 checkoutBranch={checkoutBranch}
                 summary={t("workbench.devLaunch.toAgent", { subject: card.number === null ? card.title : `#${String(card.number)} ${card.title}` })}
-                onLaunch={(launch) => onAction(action, launch)}
+                orchestrator={{ devBlock: launchBlock, block: orchestratorBlock, project: projectName, subject: card.number === null ? card.title : `#${String(card.number)} ${card.title}` }}
+                onLaunch={(launch, _place, mode) => onAction(action, launch, mode)}
               />
             ) : (
             <Button
               key={action}
               size="sm"
-              variant={action === "accept" || action === "acceptDev" ? "primary" : action === "archive" ? "quiet" : undefined}
-              disabled={isPending}
-              title={action === "research" ? t("workbench.ticket.researchHint") : undefined}
+              variant={action === "accept" || action === "acceptDev" ? "primary" : action === "archive" || action === "openOrchestrator" ? "quiet" : undefined}
+              disabled={isPending || (action === "relaunchOrchestrator" && orchestratorBlock !== null)}
+              title={action === "research" ? t("workbench.ticket.researchHint") : action === "relaunchOrchestrator" ? (orchestratorBlock ?? undefined) : undefined}
               onClick={() => onAction(action)}
             >
               {ACTION_ICONS[action]}
@@ -297,7 +307,7 @@ export function TicketDetail({
           <ul className={styles.history}>
             {[...ticket.history].reverse().map((h, index) => (
               <li key={`${h.at}-${String(index)}`}>
-                <b>{t(`workbench.ticket.event.${h.kind}` as MessageKey)}</b>
+                <b>{eventLabel(h, orchestrators)}</b>
                 {/* `ticket` BR-16: an edit a research made, its session a click away. */}
                 {h.kind === "edited" && h.from === "research" && h.to !== null ? (
                   <Link className={styles.link} to={sessionLink(h.to)}>
@@ -325,6 +335,14 @@ export function TicketDetail({
 const RESEARCH_ERRORS: ReadonlySet<string> = new Set(["timeout", "malformed", "agent-stopped"]);
 
 // FR-49: the history's words: a status or a type by its label, an idea made a dev on its own with why (`ticket` BR-17).
+// `ticket` BR-24: an orchestrator's launch, its own session and its children worded as such (`orchestrators`: the ticket's).
+function eventLabel(h: { kind: string; from: string | null; to: string | null; mode?: "orchestrator" }, orchestrators: ReadonlySet<string>): string {
+  if (h.kind === "launched" && h.mode === "orchestrator") return t("workbench.ticket.event.launchedOrchestrator");
+  if (h.kind === "session" && h.from !== null) return t("workbench.ticket.event.child");
+  if (h.kind === "session" && h.to !== null && orchestrators.has(h.to)) return t("workbench.ticket.event.orchestrator");
+  return t(`workbench.ticket.event.${h.kind}` as MessageKey);
+}
+
 function historyText(h: { kind: string; from: string | null; to: string | null; reason?: "launched" | "accepted" }): string {
   const label = (v: string | null) => (v === null ? "" : h.kind === "type" ? typeLabel(v as Card["type"]) : (COLUMNS as readonly string[]).includes(v) ? columnLabel(v as TicketStatus) : v.slice(0, 12));
   if (h.kind === "type" && h.reason !== undefined) return `${label(h.from)} → ${label(h.to)} · ${t(`workbench.ticket.typeReason.${h.reason}`)}`;

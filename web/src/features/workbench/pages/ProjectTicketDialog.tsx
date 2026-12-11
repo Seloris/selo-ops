@@ -5,8 +5,10 @@ import { uploadAttachment } from "../../sessions/data/uploadAttachment.ts";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { agentName } from "../../sessions/ui/agentsStrip.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
+import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { devLaunchDefaultsOf } from "../ui/devLaunch.ts";
 import { NewTicketDialog } from "../ui/NewTicketDialog.tsx";
+import { freeQaBlock } from "../ui/qaView.ts";
 import { errorText } from "../ui/workbenchView.ts";
 import { codeOf, useTicketCreation } from "./useTicketCreation.ts";
 
@@ -41,6 +43,8 @@ export function ProjectTicketDialog({
       isPending={createTicket.isPending}
       error={createTicket.isError ? errorText(codeOf(createTicket.error)) : null}
       launchBlock={devAgentId === null ? t("workbench.ticket.noDevAgent", { project: name }) : null}
+      orchestratorBlock={freeQaBlock(newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0))}
+      project={name}
       launchDefaults={devLaunchDefaultsOf(cliLaunch.data)}
       checkoutBranch={project?.baseBranch ?? project?.branch ?? undefined}
       agent={agentName(name, "devAgent")}

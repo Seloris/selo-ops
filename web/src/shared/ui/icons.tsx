@@ -811,3 +811,53 @@ export function QuestionMarkIcon() {
     </svg>
   );
 }
+
+// The dev launch menu's options (workbench FR-53): the lane, a mockup first, the model, no browser test.
+export function LaneIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M5 4v6a4 4 0 0 0 4 4h6M5 20v-6" />
+      <path d="m15 10 4 4-4 4" />
+    </svg>
+  );
+}
+
+export function MockupIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18M9 9v11" />
+    </svg>
+  );
+}
+
+export function ModelIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="6" y="6" width="12" height="12" rx="2" />
+      <path d="M10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+    </svg>
+  );
+}
+
+export function NoBrowserIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18M6.5 6.5h.01M9 6.5h.01M9 12.5l6 5M15 12.5l-6 5" />
+    </svg>
+  );
+}
+
+// An orchestrator and its children (workbench FR-68).
+export function OrchestratorIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="5" r="2.5" />
+      <circle cx="5" cy="19" r="2.5" />
+      <circle cx="12" cy="19" r="2.5" />
+      <circle cx="19" cy="19" r="2.5" />
+      <path d="M12 7.5v9M12 11H5v5.5M12 11h7v5.5" />
+    </svg>
+  );
+}

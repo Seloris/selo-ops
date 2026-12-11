@@ -48,6 +48,7 @@ export function ProjectLauncher({
   checkoutBranch,
   launchBlock,
   devAgent,
+  project,
   block,
   isPending,
   isCreating,
@@ -74,8 +75,9 @@ export function ProjectLauncher({
   checkoutBranch: string | undefined;
   // `ticket` BR-06: no dev agent, its reason; the launch disabled, the creation not.
   launchBlock: string | null;
-  // « {projet}/dev », for the launch's grey line.
+  // « {projet}/dev », for the launch's grey line; the project's name, for an orchestrator's (FR-67).
   devAgent: string;
+  project: string;
   // `sessions-live` FR-60's reason, disabling the sessions' buttons.
   block: string | null;
   isPending: boolean;
@@ -257,12 +259,12 @@ export function ProjectLauncher({
           label={t(shownType === "bug" ? "workbench.ticket.launchFix" : "workbench.ticket.launchDev")}
           icon={<PlayIcon />}
           variant="primary"
-          disabled={!canCreate || isBusy || launchBlock !== null}
-          title={launchBlock ?? undefined}
+          disabled={!canCreate || isBusy}
           defaults={launchDefaults}
           checkoutBranch={checkoutBranch}
           summary={launchSummaryOf(shownType === "bug" ? "bug" : "dev", ticket?.title ?? "", devAgent)}
-          onLaunch={(choices) => create({ launch: true, research: false, choices })}
+          orchestrator={{ devBlock: launchBlock, block, project, subject: ticket?.title ?? "" }}
+          onLaunch={(choices, _place, mode) => create({ launch: true, research: false, choices, mode })}
         />
       </>
     );

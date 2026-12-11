@@ -415,6 +415,9 @@ export function createOrchestratorEvents({
     // `ticket` BR-15: the works each dev agent has waiting unsent.
     queuedWorks: async (): Promise<[string, WorkEvent["work"]][]> => Object.entries(await update((queue) => queue)).flatMap(([id, events]) => events.flatMap((e) => ("work" in e ? [[id, e.work] as [string, WorkEvent["work"]]] : []))),
 
+    // `ticket` BR-25: an orchestrator holding events not sent yet.
+    hasQueued: async (orchestratorId: string) => ((await update((queue) => queue))[orchestratorId]?.length ?? 0) > 0,
+
     // `dev-agent` BR-05, BR-06, BR-15: a dev agent's successor takes its events not sent yet, through the tick's own store,
     // its chained works (`session` BR-71) and the children its last prompt relayed (BR-48).
     moveEvents: async (from: string, to: string) => {

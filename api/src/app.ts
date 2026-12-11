@@ -275,7 +275,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `session` BR-68: the quota guard of every start and of the ticks' sends.
   const usage = createUsageService({ reader: usageReader, clock, threshold: async () => quotaThresholdOf(await appSettings.read(QUOTA_THRESHOLD_KEY)) });
   const isQuotaHeld = async () => (await usage.hold()) !== null;
-  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId) }, usage, specQueue: { holderOf: (...a) => orchestratorEvents.holderOf(...a), hold: (...a) => orchestratorEvents.hold(...a), recordTouches: (...a) => orchestratorEvents.recordTouches(...a) }, clock, ...(handoverPollMs === undefined ? {} : { handoverPollMs }) });
+  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId), childLaunched: (projectId, parentId, sessionId) => tickets.childLaunched(projectId, parentId, sessionId) }, usage, specQueue: { holderOf: (...a) => orchestratorEvents.holderOf(...a), hold: (...a) => orchestratorEvents.hold(...a), recordTouches: (...a) => orchestratorEvents.recordTouches(...a) }, clock, ...(handoverPollMs === undefined ? {} : { handoverPollMs }) });
 
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), notifications: createNotificationRepository(db), pusher, clock });
   app.use(pushRoutes({ push }));
@@ -341,13 +341,25 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     projects,
     bugs,
     links: (projectId) => journal.changelogLinks(projectId),
-    sessionsById: () => new Map(opsExport.read().sessions.map((s) => [s.sessionId, { state: s.status === "ended" ? "ended" : "live", worktree: worktreeKeyOf(s.root) }])),
+    sessionsById: () => new Map(opsExport.read().sessions.map((s) => [s.sessionId, { state: s.status === "ended" ? "ended" : "live", worktree: worktreeKeyOf(s.root), phase: (s.current ?? s.runs.find((r) => !r.agentId))?.phase ?? null }])),
     devAgents,
     research: (projectId, text, followsSessionId, subject) => questions.research(projectId, { text }, followsSessionId, subject),
     deepen: (projectId, sessionId, text) => questions.deepen(projectId, sessionId, text),
     runner: todoEstimator,
     appSettings,
     attachments,
+    // `ticket` BR-24, BR-25: its orchestrator started, resumed through a reply while it is not gone, busy while its events or chains wait.
+    orchestrators: {
+      launch: (projectId, input) => launches.launch(projectId, input),
+      resume: async (sessionId, prompt) => {
+        const session = (await sessions.list()).sessions.find((s) => s.id === sessionId);
+        if (session === undefined || session.replyBlock === "archived" || session.replyBlock === "gone") return false;
+        await sessions.reply(sessionId, { prompt, runId: session.runId });
+        return true;
+      },
+      isBusy: async (sessionId) => (await orchestratorEvents.hasQueued(sessionId)) || (await orchestratorEvents.chainsOf(sessionId)).length > 0,
+    },
+    projectIds: () => projects.list().projects.map((p) => p.id),
     clock,
     estimateRuns,
     ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }),

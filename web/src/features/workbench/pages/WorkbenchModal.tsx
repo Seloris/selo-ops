@@ -426,13 +426,18 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `ticket` BR-15: a ticket held behind its dev agent's question or pause opens that agent in Sessions live.
   const openAgent = devAgentId ? () => void navigate(`/?session=${encodeURIComponent(devAgentId)}`) : undefined;
   // FR-48: each action of a ticket's detail; an idea's « Lancer un dev » goes as a dev's (`ticket` BR-06).
-  const act = (card: Card, action: TicketAction, choices?: DevLaunch) => {
+  // FR-68: an orchestrator opened in Sessions live.
+  const openSession = (id: string) => void navigate(`/?session=${encodeURIComponent(id)}`);
+  const act = (card: Card, action: TicketAction, choices?: DevLaunch, mode?: "orchestrator") => {
     const ticket = card.ticket;
     if (ticket === null) return;
     if (action === "openAgent") openAgent?.();
+    else if (action === "openOrchestrator") {
+      if (ticket.sessionId !== null) openSession(ticket.sessionId);
+    } else if (action === "relaunchOrchestrator") sendTicket(ticket.id, undefined, "orchestrator");
     else if (action === "accept") patchTicket(ticket.id, { status: "accepted" });
     else if (action === "acceptDev") patchTicket(ticket.id, { type: "dev", status: "accepted" }, () => showToast(t("workbench.ticket.acceptedDev", { id: ticket.id }), "done"));
-    else if (action === "launchDev" || action === "launchFix") sendTicket(ticket.id, choices);
+    else if (action === "launchDev" || action === "launchFix") sendTicket(ticket.id, choices, mode);
     else if (action === "research") deepen(ticket.id);
     else if (action === "archive") patchTicket(ticket.id, { status: "archived" });
     else patchTicket(ticket.id, { status: "new" });
@@ -484,6 +489,10 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           launchDefaults={launchDefaults}
           checkoutBranch={checkoutBranch}
           onOpenAgent={openAgent}
+          sessions={knownSessions}
+          orchestratorBlock={block}
+          projectName={project?.name ?? ""}
+          onOpenSession={openSession}
           hasMoreDone={landed.hasNextPage}
           isMorePending={landed.isFetchingNextPage}
           onMoreDone={() => void landed.fetchNextPage()}
@@ -497,7 +506,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             entryRef.current?.focus();
           }}
           onMove={moveTo}
-          onLaunch={(card, launch) => card.ticket !== null && sendTicket(card.ticket.id, launch)}
+          onLaunch={(card, launch, mode) => card.ticket !== null && sendTicket(card.ticket.id, launch, mode)}
           onDelete={askDelete}
           onCopyId={(id) => void copyText(`#${String(id)}`).then((ok) => (ok ? showToast(t("workbench.ticket.idCopied", { id }), "done") : showToast(t("workbench.ticket.copyBlocked"), "danger")))}
         />
@@ -551,11 +560,13 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         launchBlock={ticketLaunchBlock}
         launchDefaults={launchDefaults}
         checkoutBranch={checkoutBranch}
+        orchestratorBlock={block}
+        projectName={project?.name ?? ""}
         isPending={isPending}
         pr={prOf(card)}
         sessions={knownSessions}
         onClose={back}
-        onAction={(action, choices) => act(card, action, choices)}
+        onAction={(action, choices, mode) => act(card, action, choices, mode)}
         onStatus={(status) => moveTo(card, status)}
         onSave={(draft, onDone) => card.ticket !== null && draft.type !== null && patchTicket(card.ticket.id, { title: draft.title.trim(), type: draft.type, fields: draft.fields, dueDate: draft.dueDate || null }, onDone)}
         onSize={(size) => card.ticket !== null && patchTicket(card.ticket.id, { size })}
@@ -658,6 +669,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               checkoutBranch={checkoutBranch}
               launchBlock={ticketLaunchBlock}
               devAgent={devAgentName}
+              project={project?.name ?? ""}
               block={block}
               isPending={launchQa.isPending}
               isCreating={createTicket.isPending}
@@ -760,6 +772,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           isPending={createTicket.isPending}
           error={createTicket.isError ? errorText(codeOf(createTicket.error)) : null}
           launchBlock={ticketLaunchBlock}
+          orchestratorBlock={block}
+          project={project?.name ?? ""}
           launchDefaults={launchDefaults}
           checkoutBranch={checkoutBranch}
           agent={devAgentName}

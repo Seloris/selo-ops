@@ -167,6 +167,14 @@ describe("actionsOf (workbench FR-48)", () => {
     expect(of({ type: "dev", status: "in_progress", ...held })).toEqual(["openAgent", "archive"]);
     expect(of({ type: "bug", status: "accepted", ...held, stall: "agent_paused" })).toEqual(["openAgent", "archive"]);
   });
+
+  it("follows an orchestrator's ticket: opened while at work or waiting, relaunched while it stalls (workbench FR-68, ticket BR-25)", () => {
+    const orchestrated = { launchMode: "orchestrator" as const, handedAt: "2026-11-22T00:00:00.000Z", sessionId: "o-1", status: "in_progress" as const };
+    expect(of({ type: "dev", ...orchestrated })).toEqual(["openOrchestrator", "archive"]);
+    expect(of({ type: "dev", ...orchestrated, stall: "orchestrator_waiting" })).toEqual(["openOrchestrator", "archive"]);
+    expect(of({ type: "bug", ...orchestrated, stall: "session_ended" })).toEqual(["relaunchOrchestrator", "openOrchestrator", "archive"]);
+    expect(of({ type: "dev", ...orchestrated, status: "ready" })).toEqual([]);
+  });
 });
 
 describe("folded columns (FR-56)", () => {

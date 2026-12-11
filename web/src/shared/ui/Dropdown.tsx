@@ -178,7 +178,8 @@ export function DropdownItem({
   onSelect,
 }: {
   icon: ReactNode;
-  label: string;
+  // A node for an inline mark after the words (the launch menu's « orchestrateur »).
+  label: ReactNode;
   tag?: string;
   hint?: string | null;
   tone?: "danger";

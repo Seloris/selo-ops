@@ -2,12 +2,12 @@ import { useState, type ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
-import { CheckIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, CheckIcon, CommitIcon, LaneIcon, MockupIcon, ModelIcon, NoBrowserIcon, QuestionMarkIcon } from "../../../shared/ui/icons.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
 import { launchModelOf, modelLabel, optionOf, presetModelOptions } from "../../settings/ui/launchModels.ts";
-import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, GRILL_FLAG, heldModelReason, type DevLane, type DevLaunch, type DevLaunchDefaults, type DevLaunchForm, type DevPlace } from "./devLaunch.ts";
+import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, GRILL_FLAG, heldModelReason, initialModeOf, isModeShut, orchestratorLaunchOf, type DevLane, type LaunchMode, type DevLaunch, type DevLaunchDefaults, type DevLaunchForm, type DevPlace } from "./devLaunch.ts";
 import styles from "./DevLaunchButton.module.css";
 
 // `workbench` FR-53: a dev launch button made double: its main part launches with the defaults (`launch` undefined), its
@@ -32,6 +32,7 @@ export function DevLaunchButton({
   grillHeld = null,
   place,
   checkoutBranch,
+  orchestrator,
   onLaunch,
 }: {
   label: string;
@@ -56,21 +57,29 @@ export function DevLaunchButton({
   place?: { initial: DevPlace; choice?: { hereReason: string | null; items: Record<DevPlace, { label: string; hint: string }>; launchLabels: Record<DevPlace, string> } };
   // `dev-agent` BR-12: a ticket's launch, its project's base branch: offers « Sur le checkout ({branch}) ».
   checkoutBranch?: string | undefined;
-  onLaunch(launch: DevLaunch | undefined, place: DevPlace | undefined): void;
+  // FR-67: a ticket's launch, « Agent dev » or « Orchestrateur » at the menu's top. `devBlock`: why its dev agent cannot
+  // take it (the main part disabled, the chevron opening on « Orchestrateur »); `block`: why no orchestrator can start
+  // (`sessions-live` FR-60); `subject`: « #n titre », for the grey line.
+  orchestrator?: { devBlock: string | null; block: string | null; project: string; subject: string } | undefined;
+  onLaunch(launch: DevLaunch | undefined, place: DevPlace | undefined, mode?: "orchestrator"): void;
 }) {
   const [isOpen, setOpen] = useState(false);
   const [form, setForm] = useState<DevLaunchForm>(EMPTY_DEV_LAUNCH);
   const [picked, setPicked] = useState<DevPlace | undefined>(place?.initial);
+  const [mode, setMode] = useState<LaunchMode>("dev");
   const set = (change: Partial<DevLaunchForm>) => setForm((f) => ({ ...f, ...change }));
-  const isShut = disabled || isBlocked || defaults === undefined;
+  const devBlock = orchestrator?.devBlock ?? null;
+  const isShut = disabled || isBlocked || defaults === undefined || isModeShut(devBlock, orchestrator?.block ?? null);
   const toggle = () => {
     if (!isOpen) {
       setForm(EMPTY_DEV_LAUNCH);
       setPicked(place?.initial);
+      setMode(orchestrator ? initialModeOf(devBlock, orchestrator.block) : "dev");
     }
     setOpen(!isOpen);
   };
-  const launch = defaults && devLaunchOf(form, defaults, picked);
+  const isOrchestrator = orchestrator !== undefined && mode === "orchestrator";
+  const launch = defaults && (isOrchestrator ? orchestratorLaunchOf(form, defaults) : devLaunchOf(form, defaults, picked));
   const modelHeld = heldModelReason(picked);
   // The options as pilot reads them, then the model.
   const tail = [
@@ -88,9 +97,9 @@ export function DevLaunchButton({
       <Button
         variant={variant}
         size={size}
-        disabled={disabled}
+        disabled={disabled || devBlock !== null}
         aria-disabled={isBlocked || undefined}
-        title={title}
+        title={title ?? devBlock ?? undefined}
         aria-label={ariaLabel}
         aria-describedby={describedBy}
         onClick={() => {
@@ -131,21 +140,68 @@ export function DevLaunchButton({
                 <DropdownSeparator />
               </>
             )}
-            <DropdownNote>{t("workbench.devLaunch.note")}</DropdownNote>
-            <div className={styles.group}>
-              <span className={styles.name}>
-                {t("workbench.devLaunch.lane")}
-                {form.lane !== "agent" && <code className={styles.flag}>--{form.lane}</code>}
-              </span>
-              <Segmented label={t("workbench.devLaunch.lane")} options={lanes} value={form.lane} onChange={(lane) => set({ lane })} />
-            </div>
-            <div className={styles.row}>
-              <Switch label={t("workbench.devLaunch.mockup")} checked={form.mockup} onChange={(mockup) => set({ mockup })} />
-              <code className={styles.flag}>--mockup</code>
-              <span className={styles.hint}>{t("workbench.devLaunch.mockupHint")}</span>
-            </div>
+            {orchestrator && (
+              <>
+                <DropdownItem
+                  icon={isOrchestrator ? null : <CheckIcon />}
+                  label={t("workbench.devLaunch.mode.dev")}
+                  hint={devBlock ?? t("workbench.devLaunch.mode.devHint", { project: orchestrator.project })}
+                  disabled={devBlock !== null}
+                  onSelect={() => setMode("dev")}
+                />
+                <DropdownItem
+                  icon={isOrchestrator ? <CheckIcon /> : null}
+                  label={
+                    <>
+                      {t("workbench.devLaunch.mode.orchestrator")} <span className={styles.orchestratorTag}>{t("sessions.lane.orchestrator")}</span>
+                    </>
+                  }
+                  hint={orchestrator.block ?? t("workbench.devLaunch.mode.orchestratorHint")}
+                  disabled={orchestrator.block !== null}
+                  onSelect={() => setMode("orchestrator")}
+                />
+                <DropdownSeparator />
+              </>
+            )}
+            {isOrchestrator ? (
+              <div className={styles.orchestratorNote}>
+                {t("workbench.devLaunch.orchestratorNote", { project: orchestrator.project })}
+                <ul>
+                  <li>{t("workbench.devLaunch.orchestratorNote.split")}</li>
+                  <li>{t("workbench.devLaunch.orchestratorNote.children")}</li>
+                  <li>{t("workbench.devLaunch.orchestratorNote.relay")}</li>
+                </ul>
+              </div>
+            ) : (
+              <>
+                <DropdownNote>{t("workbench.devLaunch.note")}</DropdownNote>
+                <div className={styles.group}>
+                  <span className={styles.name}>
+                    <LaneIcon />
+                    {t("workbench.devLaunch.lane")}
+                    {form.lane !== "agent" && <code className={styles.flag}>--{form.lane}</code>}
+                  </span>
+                  <Segmented label={t("workbench.devLaunch.lane")} options={lanes} value={form.lane} onChange={(lane) => set({ lane })} />
+                </div>
+                <div className={styles.row}>
+                  <MockupIcon />
+                  <Switch label={t("workbench.devLaunch.mockup")} checked={form.mockup} onChange={(mockup) => set({ mockup })} />
+                  <code className={styles.flag}>--mockup</code>
+                  <span className={styles.hint}>{t("workbench.devLaunch.mockupHint")}</span>
+                </div>
+                <div className={styles.row}>
+                  <QuestionMarkIcon />
+                  <Switch label={t("workbench.devLaunch.grill")} checked={form.grill} disabled={grillHeld !== null} onChange={(grill) => set({ grill })} />
+                  <code className={styles.flag}>{GRILL_FLAG}</code>
+                  <span className={styles.hint}>{grillHeld ?? t("workbench.devLaunch.grillHint")}</span>
+                </div>
+              </>
+            )}
             <label className={styles.model}>
-              <span className={styles.name}>{t("workbench.devLaunch.model")}</span>
+              <span className={styles.name}>
+                <ModelIcon />
+                {t("workbench.devLaunch.model")}
+              </span>
               <Select
                 value={optionOf(modelHeld !== null || form.model === undefined ? defaults.model : form.model)}
                 disabled={modelHeld !== null}
@@ -160,38 +216,44 @@ export function DevLaunchButton({
               </Select>
             </label>
             {modelHeld !== null && <p className={styles.held}>{modelHeld}</p>}
-            <div className={styles.row}>
-              <Switch
-                label={t("workbench.devLaunch.singleCommit")}
-                checked={defaults.isSingleCommit || form.singleCommit}
-                disabled={defaults.isSingleCommit}
-                onChange={(singleCommit) => set({ singleCommit })}
-              />
-              <code className={styles.flag}>--single-commit</code>
-              <span className={styles.hint}>{t(defaults.isSingleCommit ? "workbench.devLaunch.singleCommitOn" : "workbench.devLaunch.singleCommitOff")}</span>
-            </div>
-            <div className={styles.row}>
-              <Switch label={t("workbench.devLaunch.noBrowser")} checked={form.noBrowser} onChange={(noBrowser) => set({ noBrowser })} />
-              <code className={styles.flag}>--no-browser</code>
-              <span className={styles.hint}>{t("workbench.devLaunch.noBrowserHint")}</span>
-            </div>
-            <div className={styles.row}>
-              <Switch label={t("workbench.devLaunch.grill")} checked={form.grill} disabled={grillHeld !== null} onChange={(grill) => set({ grill })} />
-              <code className={styles.flag}>{GRILL_FLAG}</code>
-              <span className={styles.hint}>{grillHeld ?? t("workbench.devLaunch.grillHint")}</span>
-            </div>
-            {checkoutBranch !== undefined && (
-              <div className={styles.row}>
-                <Switch label={t("workbench.devLaunch.checkout", { branch: checkoutBranch })} checked={form.checkout} onChange={(checkout) => set({ checkout })} />
-                {form.checkout && (
-                  <p className={styles.checkout} role="note">
-                    {t("workbench.devLaunch.checkoutWarning", { branch: checkoutBranch })}
-                  </p>
+            {!isOrchestrator && (
+              <>
+                <div className={styles.row}>
+                  <CommitIcon />
+                  <Switch
+                    label={t("workbench.devLaunch.singleCommit")}
+                    checked={defaults.isSingleCommit || form.singleCommit}
+                    disabled={defaults.isSingleCommit}
+                    onChange={(singleCommit) => set({ singleCommit })}
+                  />
+                  <code className={styles.flag}>--single-commit</code>
+                  <span className={styles.hint}>{t(defaults.isSingleCommit ? "workbench.devLaunch.singleCommitOn" : "workbench.devLaunch.singleCommitOff")}</span>
+                </div>
+                <div className={styles.row}>
+                  <NoBrowserIcon />
+                  <Switch label={t("workbench.devLaunch.noBrowser")} checked={form.noBrowser} onChange={(noBrowser) => set({ noBrowser })} />
+                  <code className={styles.flag}>--no-browser</code>
+                  <span className={styles.hint}>{t("workbench.devLaunch.noBrowserHint")}</span>
+                </div>
+                {checkoutBranch !== undefined && (
+                  <div className={styles.row}>
+                    <BranchIcon />
+                    <Switch label={t("workbench.devLaunch.checkout", { branch: checkoutBranch })} checked={form.checkout} onChange={(checkout) => set({ checkout })} />
+                    {form.checkout && (
+                      <p className={styles.checkout} role="note">
+                        {t("workbench.devLaunch.checkoutWarning", { branch: checkoutBranch })}
+                      </p>
+                    )}
+                  </div>
                 )}
-              </div>
+              </>
             )}
             <div className={styles.foot}>
-              {typeof summary === "function" ? (
+              {isOrchestrator ? (
+                <p className={styles.summary}>
+                  {t("workbench.devLaunch.orchestratorSummary", { project: orchestrator.project, subject: orchestrator.subject })} <b>{t("workbench.devLaunch.orchestratorRules")}</b>
+                </p>
+              ) : typeof summary === "function" ? (
                 <p className={styles.summary}>{summary(launch, picked)}</p>
               ) : (
                 <p className={styles.summary}>
@@ -210,10 +272,11 @@ export function DevLaunchButton({
                   size="sm"
                   onClick={() => {
                     setOpen(false);
-                    onLaunch(launch, picked);
+                    if (isOrchestrator) onLaunch(launch, picked, "orchestrator");
+                    else onLaunch(launch, picked);
                   }}
                 >
-                  {picked !== undefined && place?.choice ? place.choice.launchLabels[picked] : label}
+                  {isOrchestrator ? t("workbench.devLaunch.orchestratorLaunch") : picked !== undefined && place?.choice ? place.choice.launchLabels[picked] : label}
                 </Button>
               </div>
             </div>

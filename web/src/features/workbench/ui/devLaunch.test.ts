@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, heldModelReason, type DevLaunchDefaults } from "./devLaunch.ts";
+import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, heldModelReason, initialModeOf, isModeShut, orchestratorLaunchOf, type DevLaunchDefaults } from "./devLaunch.ts";
 
 const defaults: DevLaunchDefaults = { model: "opus", claudeCodeModel: null, isSingleCommit: false };
 
@@ -26,6 +26,29 @@ describe("devLaunchFlags", () => {
     expect(devLaunchFlags(undefined)).toEqual([]);
     // `dev-agent` BR-12: the checkout is no pilot option.
     expect(devLaunchFlags({ checkout: true })).toEqual([]);
+  });
+});
+
+describe("the launch mode (workbench FR-67)", () => {
+  it("opens on « Agent dev », or on « Orchestrateur » while the project has no dev agent and it can start", () => {
+    expect(initialModeOf(null, null)).toBe("dev");
+    expect(initialModeOf(null, "Mode CLI désactivé")).toBe("dev");
+    expect(initialModeOf("Pas d'agent dev", null)).toBe("orchestrator");
+    expect(initialModeOf("Pas d'agent dev", "Mode CLI désactivé")).toBe("dev");
+  });
+
+  it("shuts the chevron with no dev agent only while no orchestrator can start either", () => {
+    expect(isModeShut("Pas d'agent dev", null)).toBe(false);
+    expect(isModeShut("Pas d'agent dev", "Mode CLI désactivé")).toBe(true);
+    expect(isModeShut(null, "Mode CLI désactivé")).toBe(false);
+    expect(isModeShut(null, null)).toBe(false);
+  });
+
+  it("sends an orchestrator its model alone, only when changed (`ticket` BR-24)", () => {
+    expect(orchestratorLaunchOf(EMPTY_DEV_LAUNCH, defaults)).toBeUndefined();
+    expect(orchestratorLaunchOf({ ...EMPTY_DEV_LAUNCH, model: "opus" }, defaults)).toBeUndefined();
+    expect(orchestratorLaunchOf({ ...EMPTY_DEV_LAUNCH, lane: "blueprint", mockup: true, grill: true, checkout: true, model: "haiku" }, defaults)).toEqual({ model: "haiku" });
+    expect(orchestratorLaunchOf({ ...EMPTY_DEV_LAUNCH, model: null }, defaults)).toEqual({ model: null });
   });
 });
 

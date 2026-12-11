@@ -36,6 +36,8 @@ export interface CreateThen {
   launch: boolean;
   research: boolean;
   choices?: DevLaunch | undefined;
+  // FR-67: to an orchestrator instead (`ticket` BR-24).
+  mode?: "orchestrator" | undefined;
 }
 // FR-53: the grey line of a create-and-launch menu: what is created, then handed to whom.
 export const launchSummaryOf = (type: "dev" | "bug", title: string, agent: string) => {
@@ -77,6 +79,8 @@ export function NewTicketDialog({
   isPending,
   error,
   launchBlock,
+  orchestratorBlock,
+  project,
   launchDefaults,
   checkoutBranch,
   agent,
@@ -93,6 +97,9 @@ export function NewTicketDialog({
   isPending: boolean;
   error: string | null;
   launchBlock: string | null;
+  // FR-67: why no orchestrator can start (`sessions-live` FR-60); `project`, its name, for the menu's lines.
+  orchestratorBlock: string | null;
+  project: string;
   // FR-53: « Créer et lancer »'s menu; `agent`, « {projet}/dev », for its grey line.
   launchDefaults: DevLaunchDefaults | undefined;
   // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
@@ -188,12 +195,12 @@ export function NewTicketDialog({
               label={t(draft.type === "bug" ? "workbench.ticket.createLaunchFix" : "workbench.ticket.createLaunchDev")}
               icon={<PlayIcon />}
               size="md"
-              disabled={isPending || attachments.isStoring || !isDraftValid(draft) || launchBlock !== null}
-              title={launchBlock ?? undefined}
+              disabled={isPending || attachments.isStoring || !isDraftValid(draft)}
               defaults={launchDefaults}
               checkoutBranch={checkoutBranch}
               summary={launchSummaryOf(draft.type, draft.title, agent)}
-              onLaunch={(choices) => create({ launch: true, research: false, choices })}
+              orchestrator={{ devBlock: launchBlock, block: orchestratorBlock, project, subject: draft.title.trim() }}
+              onLaunch={(choices, _place, launchMode) => create({ launch: true, research: false, choices, mode: launchMode })}
             />
           )}
           <Button variant="primary" disabled={isPending || attachments.isStoring || !isDraftValid(draft)} onClick={() => create({ launch: false, research: draft.type === "idea" && isDeep })}>

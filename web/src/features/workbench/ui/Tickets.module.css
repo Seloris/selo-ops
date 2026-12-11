@@ -361,6 +361,38 @@
   height: 12px;
 }
 
+/* FR-68: an orchestrator at work, in the pilot lane's violet. */
+.agentAt[data-orchestrator] {
+  color: var(--lane-pilot);
+}
+
+/* FR-68: an orchestrator's children, each state's count in its Sessions live colour. */
+.children {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.75em;
+  color: var(--text-muted);
+}
+
+.children b {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.childState {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* `ticket` BR-25: a child waiting on the person, in amber. */
+.childState[data-tone="warn"] {
+  color: var(--warn);
+  font-weight: 500;
+}
+
 .pulse {
   width: 7px;
   height: 7px;
@@ -732,6 +764,28 @@ a.ticketSession:hover {
 
 .ticketSession[data-gone] {
   color: var(--text-muted);
+}
+
+/* FR-52: an orchestrator's child under it, indented and joined by Sessions live's line. */
+.ticketSessions li[data-child] {
+  margin-left: 12px;
+  padding-left: 10px;
+  border-left: 1px solid color-mix(in srgb, var(--text-muted) 50%, transparent);
+}
+
+.lane {
+  flex: none;
+  font-size: 0.8em;
+  font-weight: 500;
+}
+
+/* FR-52: the orchestrator's row tagged, in the pilot lane's violet. */
+.orchestratorTag {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  font-weight: 500;
+  color: var(--lane-pilot);
 }
 
 .sessionState {

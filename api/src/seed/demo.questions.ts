@@ -101,7 +101,16 @@ export function seedBugResearchTranscript(projectsDir: string, file: SessionFile
 // `researcher` BR-07, `ticket` BR-12: a bug reported from a session, its research done and its « Bug · Accepté » ticket
 // with its links (made before tickets went to Selo Ops' own project, left where they are), beside a report whose research
 // still runs, in Selo Ops' own project where its ticket goes.
-export async function seedBugReports(db: Database, now: number, project: { id: string; root: string }, seloOpsId: string, sessions: { reported: string; done: string; running: string }): Promise<void> {
+// `ticket` BR-24: `orchestrated`, a dev handed to an orchestrator 25 minutes ago, with the children it started, and one
+// whose orchestrator waits on the person (BR-25).
+export async function seedBugReports(
+  db: Database,
+  now: number,
+  project: { id: string; root: string },
+  seloOpsId: string,
+  sessions: { reported: string; done: string; running: string },
+  orchestrated: { orchestrator: string; children: readonly string[]; title: string; waiting: { orchestrator: string; title: string } },
+): Promise<void> {
   const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000);
   const report = (text: string, agentSessionId: string, askedAgo: number, answer: string | null, projectId = project.id): Question => ({
     id: randomUUID(), projectId, targetKind: "session", path: sessions.reported, preset: null, text, error: null, errorDetail: null,
@@ -138,6 +147,30 @@ export async function seedBugReports(db: Database, now: number, project: { id: s
     handedAt: handedBack, sessionId: null, landed: null, researchSessionId: null,
     history: [{ at: handedBack, kind: "created", from: null, to: "new" }, { at: handedBack, kind: "launched", from: "new", to: "in_progress" }, { at: at(13 * 60).toISOString(), kind: "status", from: "in_progress", to: "accepted" }],
   };
+  const handedOrchestrator = at(25 * 60).toISOString();
+  const childStarted = at(22 * 60).toISOString();
+  const withOrchestrator: StoredTicket = {
+    id: 4, type: "dev", status: "in_progress", isStatusManual: false, title: orchestrated.title, fields: { description: "Le livreur prend une photo du colis déposé ; elle part avec la livraison." },
+    estimate: null, intake: "manual", rawText: null, suggestedType: null, source: null, createdAt: handedOrchestrator,
+    handedAt: handedOrchestrator, sessionId: orchestrated.orchestrator, launchMode: "orchestrator", landed: null, researchSessionId: null,
+    history: [
+      { at: handedOrchestrator, kind: "created", from: null, to: "new" },
+      { at: handedOrchestrator, kind: "session", from: null, to: orchestrated.orchestrator },
+      { at: handedOrchestrator, kind: "launched", from: "new", to: "in_progress", mode: "orchestrator" },
+      ...orchestrated.children.map((child) => ({ at: childStarted, kind: "session" as const, from: orchestrated.orchestrator, to: child })),
+    ],
+  };
+  // BR-25: a second one whose orchestrator waits on the person.
+  const handedWaiting = at(40 * 60).toISOString();
+  const waiting: StoredTicket = {
+    ...withOrchestrator,
+    id: 5, title: orchestrated.waiting.title, fields: { description: "Le livreur signale un retard ; le client le voit dans le suivi." }, createdAt: handedWaiting, handedAt: handedWaiting, sessionId: orchestrated.waiting.orchestrator,
+    history: [
+      { at: handedWaiting, kind: "created", from: null, to: "new" },
+      { at: handedWaiting, kind: "session", from: null, to: orchestrated.waiting.orchestrator },
+      { at: handedWaiting, kind: "launched", from: "new", to: "in_progress", mode: "orchestrator" },
+    ],
+  };
   mkdirSync(join(project.root, ".planning"), { recursive: true });
-  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 4, tickets: [ticket, stalled, setBack] }, null, 2)}\n`);
+  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 6, tickets: [ticket, stalled, setBack, withOrchestrator, waiting] }, null, 2)}\n`);
 }

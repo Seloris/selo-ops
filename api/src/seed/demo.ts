@@ -103,6 +103,14 @@ const HARBOR_BUG_RESEARCH_RUNNING = "f3b9d7c5-4e1a-4c82-8b26-7e5d9c3a1f04";
 // `sessions-live` FR-178: the size guide's session, Job done with a « Prêt » landing, shows its end under the orchestrator.
 const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18", "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845"];
 
+// `ticket` BR-24, `workbench` FR-68: harbor-mobile's ticket #4 handed to an orchestrator, its children done, at work and waiting.
+const TICKET_ORCHESTRATOR = "3e7b1d95-a2c4-4f60-8b17-d9e5c3a0f286";
+const TICKET_CHILDREN = ["b8d2f4a6-1c3e-4a57-9f80-2e4c6a8b0d13", "d4f6a8c0-3e5a-4c79-b1d2-4a6c8e0f2b35", "f0a2c4e6-5b7d-4e91-a3f4-6c8e0a2b4d57"] as const;
+const TICKET_TITLE = "Photo de preuve à chaque livraison";
+// `ticket` BR-25: harbor-mobile's ticket #5, its orchestrator waiting on the person.
+const WAITING_ORCHESTRATOR = "8c2e4a60-b1d3-4f75-9a26-e0c4b8d2f497";
+const WAITING_TITLE = "Prévenir le client d'un retard de livraison";
+
 // Three sessions of the « Vérificateur » worker of before, ordinary sessions now: the newest at work, the two before it archived.
 const PAST_WORKER_SESSIONS = ["5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "9e3f7b21-4a6c-4d08-b5e2-8c1a0f7d3b64", "d2a6c9e8-7b1f-4e53-9a04-6f2e8b5c1d97"];
 
@@ -165,6 +173,26 @@ const SESSIONS: DemoSession[] = [
     request: "oui, go",
     recap: "Deux sous-sessions lancées : le mode hors-ligne attend ta réponse, la purge du cache tourne.",
     model: OPUS, effort: "high", perms: "auto", blockers: [] },
+  // `ticket` BR-24: the orchestrator of ticket #4 and its three children (`TICKET_CHILDREN`).
+  { id: TICKET_ORCHESTRATOR, project: "harbor-mobile", flow: "free", phase: "turn-ended", age: 1400, origin: "cli", name: `#4 ${TICKET_TITLE}`,
+    request: `Ticket #4 ${TICKET_TITLE}`,
+    recap: "Trois sous-sessions lancées : l'API des photos est faite, l'écran de capture tourne, la compression attend ta réponse.",
+    model: OPUS, effort: "high", perms: "auto", blockers: [] },
+  { id: TICKET_CHILDREN[0], project: "harbor-mobile", flow: "pilot", skill: "fastlane", mode: "autonomous", phase: "job-done", age: 900, origin: "cli",
+    request: "Stocker une photo de preuve par livraison côté API", recap: "Photo de preuve enregistrée avec la livraison.",
+    model: OPUS, effort: "medium", perms: "auto", blockers: [] },
+  { id: TICKET_CHILDREN[1], project: "harbor-mobile", flow: "pilot", skill: "fastlane", mode: "autonomous", phase: "working", age: 120, origin: "cli",
+    request: "Écran de capture de la photo à la fin de la livraison", substep: "code",
+    model: OPUS, effort: "medium", perms: "auto", blockers: ["not-done", "dirty-files"],
+    files: ["src/features/delivery/ui/ProofPhoto.tsx"] },
+  { id: TICKET_CHILDREN[2], project: "harbor-mobile", flow: "pilot", skill: "fastlane", mode: "autonomous", phase: "awaiting-answer", age: 600, origin: "cli",
+    request: "Compresser la photo de preuve avant l'envoi",
+    question: "Quelle taille maximale pour la photo envoyée ? (A) 1 Mo — recommandé · (B) 500 Ko · (C) aucune limite",
+    model: OPUS, effort: "medium", perms: "auto", blockers: ["not-done", "question"] },
+  { id: WAITING_ORCHESTRATOR, project: "harbor-mobile", flow: "free", phase: "awaiting-answer", age: 300, origin: "cli", name: `#5 ${WAITING_TITLE}`,
+    request: `Ticket #5 ${WAITING_TITLE}`,
+    question: "Le retard part par SMS ou par notification ? (A) Notification — recommandé · (B) SMS · (C) les deux",
+    model: OPUS, effort: "high", perms: "auto", blockers: ["not-done", "question"] },
   { id: "2b8f6c15-4e7d-4a91-b3c0-8d2e5f6a1b97", project: "ledger-api", flow: "fastlane", skill: "fastlane", phase: "awaiting-commit", age: 4800,
     request: "Arrondi de la TVA : arrondir ligne par ligne, pas sur le total",
     commit: { subject: "fix(invoices): round VAT per line, not per total", body: "Spec: invoice ~BR-04" },
@@ -820,6 +848,9 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // `session` BR-43: the free session listed under the orchestrator its exchange started, as a launch from it links it.
   await parents.save({ sessionId: FREE_EXCHANGE_SESSION, parentId: ORCHESTRATOR, how: "embedded", linkedAt: new Date(now - 3000 * 1000) });
   await createSessionOrchestratorRepository(db).save({ sessionId: ORCHESTRATOR, request: "Préparer la version 2.4 : le mode hors-ligne des tournées, puis la purge du cache des photos", launchedAt: new Date(now - 3000 * 1000) });
+  for (const id of TICKET_CHILDREN) await parents.save({ sessionId: id, parentId: TICKET_ORCHESTRATOR, how: "named", linkedAt: new Date(now - 1300 * 1000) });
+  await createSessionOrchestratorRepository(db).save({ sessionId: TICKET_ORCHESTRATOR, request: `Ticket #4 ${TICKET_TITLE}`, launchedAt: new Date(now - 1500 * 1000) });
+  await createSessionOrchestratorRepository(db).save({ sessionId: WAITING_ORCHESTRATOR, request: `Ticket #5 ${WAITING_TITLE}`, launchedAt: new Date(now - 2400 * 1000) });
   // `session` BR-39: an orchestrator that is no dev agent, in a project without one.
   await createSessionOrchestratorRepository(db).save({ sessionId: LEDGER_ORCHESTRATOR, request: "Export CSV des factures", launchedAt: new Date(now - 1020 * 1000) });
   for (const h of historySessions({ now, rootOf: (project) => `${ROOT}/${project}`, repoOf, writtenBy: DEMO_SELO_FEED_VERSION })) {
@@ -830,7 +861,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   const sessionOf = (id: string) => SESSIONS.find((s) => s.id === id);
   seedWaits(opsDir, folders.claudeSessionsDir, (id) => { const s = sessionOf(id); return s ? rootOf(s) : ROOT; }, now);
   await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`), LEDGER_RESEARCHER);
-  await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, keyOf(`${ROOT}/selo-ops`), { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING });
+  await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, keyOf(`${ROOT}/selo-ops`), { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING }, { orchestrator: TICKET_ORCHESTRATOR, children: TICKET_CHILDREN, title: TICKET_TITLE, waiting: { orchestrator: WAITING_ORCHESTRATOR, title: WAITING_TITLE } });
   await seedQuestionSheets(db, now, folders, {
     open: "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58",
     closed: "1e7b3c90-5a4d-4e82-b0f6-d2c8a9e41f37",
