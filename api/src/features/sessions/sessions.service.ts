@@ -14,6 +14,7 @@ import { bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonit
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { isSeloOpsPrompt } from "./sessions.bugmonitor.js";
 import { isSheetPrompt } from "../question-sheets/question-sheets.prompt.js";
+import { isHandoverPrompt } from "../launches/launches.prompt.js";
 import { EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, relaysSchema, storeOf } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
@@ -181,11 +182,11 @@ const mainRunsOf = (file: SessionFile, current: ExportRun) =>
   [...file.runs.filter((r) => !r.agentId && r.id !== current.id), ...(current.agentId ? [] : [current])].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
 
 // `session` BR-10: Selo Ops' events prompt, an orchestrator's (BR-42) or the bug monitor's (`bug-monitor` BR-04), or a
-// question sheet's request or answers (`question-sheet` BR-02, BR-08), is never the
+// question sheet's request or answers (`question-sheet` BR-02, BR-08), or a handover's request (BR-80), is never the
 // session's request: the latest main run whose request is not one gives it, the current run when every run the export keeps is one.
 const isEventsRun = (r: ExportRun) => {
   const text = cleanRequest(r.request ?? "").text;
-  return isSeloOpsPrompt(text) || isSheetPrompt(text);
+  return isSeloOpsPrompt(text) || isSheetPrompt(text) || isHandoverPrompt(text);
 };
 
 // `session` BR-75: the first main run the export keeps whose request is not one of Selo Ops' own prompts, else its first.

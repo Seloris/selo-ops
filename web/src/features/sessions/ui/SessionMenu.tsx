@@ -78,9 +78,14 @@ export function SessionMenu({
       case "copyResume":
         return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={pick(() => actions.onCopyResume(s))} />;
       case "recreate":
-        return <DropdownItem key={action} icon={<RefreshIcon />} label={t("sessions.actions.recreate")} disabled={actions.busyId === s.id} onSelect={pick(() => actions.onRecreate(s))} />;
+        return <DropdownItem key={action} icon={<RefreshIcon />} label={t("sessions.actions.recreate")} disabled={actions.isBusy(s.id)} onSelect={pick(() => actions.onRecreate(s, "rerun"))} />;
+      case "recreateContinue": {
+        // FR-184: the handover needs a turn of the old session, so FR-127's reason holds it as it holds a reply.
+        const reason = replyBlockText(s.replyBlock);
+        return <DropdownItem key={action} icon={<RefreshIcon />} label={t("sessions.actions.recreateContinue")} hint={reason} disabled={reason !== null || actions.isBusy(s.id)} onSelect={pick(() => actions.onRecreate(s, "continue"))} />;
+      }
       case "archive":
-        return <DropdownItem key={action} icon={<ArchiveIcon />} label={t("sessions.actions.archive")} disabled={actions.busyId === s.id} onSelect={pick(() => actions.onArchive(s))} />;
+        return <DropdownItem key={action} icon={<ArchiveIcon />} label={t("sessions.actions.archive")} disabled={actions.isBusy(s.id)} onSelect={pick(() => actions.onArchive(s))} />;
       case "unarchive":
         return <DropdownItem key={action} icon={<UnarchiveIcon />} label={t("sessions.actions.unarchive")} onSelect={pick(() => actions.onUnarchive(s.id))} />;
     }

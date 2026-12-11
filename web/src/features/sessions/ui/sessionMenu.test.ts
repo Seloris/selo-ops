@@ -20,8 +20,8 @@ describe("sessionMenuOf", () => {
     expect(sessionMenuOf({ ...base, isDevAgent: true })[0]).toEqual(["reply", "rename", "open"]);
   });
 
-  it("offers « Recréer avec le plugin à jour » before « Archiver » on a session of an outdated plugin", () => {
-    expect(sessionMenuOf(base, true)[2]).toEqual(["recreate", "archive"]);
+  it("offers « Recréer · Réexécuter » and « Recréer · Continuer dans une nouvelle session » before « Archiver » on a session of an outdated plugin", () => {
+    expect(sessionMenuOf(base, true)[2]).toEqual(["recreate", "recreateContinue", "archive"]);
   });
 
   it("offers no recreation on an archived session, an orchestrator, an agent, a landing, a research or a recette", () => {

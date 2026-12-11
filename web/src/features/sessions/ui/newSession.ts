@@ -408,10 +408,15 @@ const LAUNCH_ERRORS: Record<string, MessageKey> = {
   not_recreatable: "sessions.recreate.notRecreatable",
   first_prompt_unreadable: "sessions.recreate.firstPromptUnreadable",
   recreate_in_progress: "sessions.recreate.inProgress",
+  // FR-184: a continuation no reply can resume, or whose handover never came.
+  not_resumable: "sessions.recreate.notResumable",
+  handover_no_room: "sessions.recreate.handoverNoRoom",
+  handover_missing: "sessions.recreate.handoverMissing",
+  handover_timeout: "sessions.recreate.handoverTimeout",
 };
 export const launchErrorKey = (code: string | null): MessageKey => LAUNCH_ERRORS[code ?? ""] ?? "sessions.recap.error.failed";
 // FR-62: the page's reason, then the API's detail (Claude Code's words); a refusal of Selo Ops itself is said alone.
-const OWN_REFUSALS = new Set(["bug_monitor_not_listening", "quota_near", "not_recreatable", "first_prompt_unreadable", "recreate_in_progress"]);
+const OWN_REFUSALS = new Set(["bug_monitor_not_listening", "quota_near", "not_recreatable", "first_prompt_unreadable", "recreate_in_progress", "not_resumable", "handover_no_room", "handover_missing", "handover_timeout"]);
 export const isOwnRefusal = (code: string | null): boolean => OWN_REFUSALS.has(code ?? "");
 export const launchFailureText = (code: string | null, message: string): string =>
   [t(launchErrorKey(code)), isOwnRefusal(code) ? "" : message].filter(Boolean).join(" ");

@@ -656,7 +656,7 @@ export function SessionDetail({
     { ...s, isLaunch: isLaunch(s) },
     { resume: canResume, review: canReview, feedback: hasFeedback(s), orchestrate: onOrchestrateFrom !== undefined, addSubSession: onAddSubSession !== undefined, isPhone },
   );
-  const busy = actions.busyId === s.id;
+  const busy = actions.isBusy(s.id);
   // FR-19: « Renommer », « Arrêter » and « Reprendre » keep their name on hover and for assistive tech when a narrow
   // centre shows their icon alone.
   const labelled = (label: string) => ({ title: label, "aria-label": label });

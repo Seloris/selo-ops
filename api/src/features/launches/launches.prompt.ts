@@ -22,6 +22,20 @@ export function optionsApart(command: string): { request: string; options: strin
   return match?.[1] !== undefined && match[2] !== undefined ? { request: match[1], options: match[2].trimStart() } : { request: command, options: null };
 }
 
+// The start of a text costing `budget` at most, never ending inside a surrogate pair.
+function headOf(text: string, budget: number): string {
+  let end = 0;
+  let cost = 0;
+  while (end < text.length) {
+    const weight = argLengthOf(text[end] ?? "");
+    if (cost + weight > budget) break;
+    cost += weight;
+    end += 1;
+  }
+  const code = text.charCodeAt(end - 1);
+  return text.slice(0, code >= 0xd800 && code <= 0xdbff ? end - 1 : end);
+}
+
 // The end of a text costing `budget` at most, never starting inside a surrogate pair.
 function tailOf(text: string, budget: number): string {
   let start = text.length;
@@ -73,6 +87,46 @@ export function exchangeOf({ apiUrl, sessionId, messages, before, budget }: { ap
   if (newest === undefined) return header(before);
   const head = header(newest.offset, "from");
   return `${head}\n\n…${tailOf(newest.text, Math.max(0, budget - argLengthOf(head) - 3))}`;
+}
+
+// `session` BR-80: the handover a session writes before it is recreated, its title never the session's request (BR-10).
+export const HANDOVER_TITLE = "Selo Ops : passation avant de recréer la session";
+export const isHandoverPrompt = (text: string) => text.startsWith(HANDOVER_TITLE);
+export const HANDOVER_HEADING = "## Handover";
+const HANDOVER_SECTIONS = ["### Decisions", "### Answers", "### State", "### Files", "### Resume"];
+
+// `session` BR-80: its instructions whole, so that any project's session writes it; `requestId` finds its prompt again.
+export const handoverRequestOf = (requestId: string): string =>
+  [
+    HANDOVER_TITLE,
+    "",
+    `Request ${requestId}. Selo Ops replaces this session with a new one, on the current plugins, that resumes your work from your handover alone: it reads nothing else of this conversation. Write that handover, and nothing else:`,
+    "- Start nothing, write or edit no file, run no command that changes anything, start no session, commit nothing, settle nothing. Ask nothing through your question tool.",
+    `- Your reply holds only the handover, in English, plain Markdown, its first line exactly « ${HANDOVER_HEADING} », then these sections, in this order, each heading exactly as written, « none » under one with nothing to say:`,
+    "  ### Decisions: every decision taken in this session, by you or the person, with its reason.",
+    "  ### Answers: every answer the person gave you, and each question still open between you.",
+    "  ### State: where the work stands: what is done, committed or not, and what failed.",
+    "  ### Files: the files in progress (uncommitted), the worktree and the branch they are on.",
+    "  ### Resume: where the work resumes: the next step, exactly, and the command or skill to run it with.",
+    "- Selo Ops reads that reply: another first line, a section missing or a turn ending without it is no handover, and this session is kept as it is.",
+  ].join("\n");
+
+// `session` BR-80: the handover of the session's last reply from its heading on, null when its shape is not whole.
+export function handoverOf(reply: string): string | null {
+  const lines = reply.trim().split(/\r?\n/);
+  if (lines[0]?.trim() !== HANDOVER_HEADING) return null;
+  const headings = lines.map((l) => l.trim());
+  return HANDOVER_SECTIONS.every((section) => headings.includes(section)) ? lines.join("\n") : null;
+}
+
+// `session` BR-80, BR-43's placement: the handover, its head kept within `budget`, a cut naming the old session so that the
+// new one reads the rest through Selo Ops.
+export function handoverPartOf({ apiUrl, sessionId, handover, budget }: { apiUrl: string; sessionId: string; handover: string; budget: number }): string {
+  const header = `The handover of session ${sessionId}, which this session replaces: resume its work from it.`;
+  const whole = `${header}\n\n${handover}`;
+  if (argLengthOf(whole) <= budget) return whole;
+  const mark = `\n\n… The handover is cut: read it whole in session ${sessionId}'s last reply, through GET ${apiUrl}/v1/sessions/${sessionId}/conversation.`;
+  return `${headOf(whole, budget - argLengthOf(mark))}${mark}`;
 }
 
 // `session` BR-76: the prefix Claude Code gives Selo Ops' tools, relayed by the selo plugin's proxy.

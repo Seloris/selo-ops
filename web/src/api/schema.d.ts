@@ -2940,7 +2940,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Archive a session (a CLI one stopped first), then start its first prompt again in its folder, with its name, auto mode, model family and parent */
+        /** Archive a session (a CLI one stopped first), then start its first prompt again in its folder, with its name, auto mode, model family and parent; with mode continue, the session first asked for its handover, which the new first prompt carries (the answer waits for it, 5 minutes at most) */
         post: {
             parameters: {
                 query?: never;
@@ -2954,6 +2954,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         isQuotaOverride?: boolean;
+                        /** @enum {string} */
+                        mode?: "rerun" | "continue";
                     };
                 };
             };
@@ -2985,7 +2987,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), or the stop of the old CLI session refused: nothing archived nor started, but for a launch failing after the archive */
+                /** @description A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), the stop of the old CLI session refused, or with mode continue a session no reply can resume (not_resumable, its replyBlock or the reply's refusal as the detail), the reply asking the handover refused as a reply is (reply_in_progress, run_changed, held_elsewhere, no_job_id), a first prompt leaving no room for the handover (handover_no_room), a turn ending without a handover or a malformed one (handover_missing) or no turn end within 5 minutes (handover_timeout): nothing archived nor started, but for a launch failing after the archive */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2994,7 +2996,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Claude Code was not found, or failed to start the session, the old one archived */
+                /** @description Claude Code was not found, or failed to start the session, the old one archived; with mode continue, the reply asking the handover failed (claude_not_found, reply_failed, reply_copy), nothing archived */
                 502: {
                     headers: {
                         [name: string]: unknown;
@@ -3003,7 +3005,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Claude Code did not return within 30 s, the old one archived */
+                /** @description Claude Code did not return within 30 s, the old one archived; with mode continue, the reply asking the handover timed out (reply_timeout, stop_not_landed), nothing archived */
                 504: {
                     headers: {
                         [name: string]: unknown;

@@ -627,4 +627,13 @@ describe("launchFailureText", () => {
   it("keeps Claude Code's words after the reason", () => {
     expect(launchFailureText("claude_not_found", "spawn claude ENOENT")).toMatch(/ spawn claude ENOENT$/);
   });
+
+  it.each([
+    ["not_resumable", "Cette session ne peut pas écrire sa passation maintenant : rien n’a été archivé."],
+    ["handover_no_room", "Le premier message de la session est trop long pour y ajouter sa passation : rien n’a été archivé."],
+    ["handover_missing", "La session a fini son tour sans écrire sa passation : rien n’a été archivé ni lancé."],
+    ["handover_timeout", "La session n’a pas écrit sa passation en 5 minutes : rien n’a été archivé ni lancé."],
+  ])("says a refused continuation (%s) in the page's words alone (sessions-live FR-184)", (code, text) => {
+    expect(launchFailureText(code, "API detail")).toBe(text);
+  });
 });

@@ -1,5 +1,6 @@
 import { Fragment, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { SessionFlags } from "../data/useSessionFlags.ts";
+import type { RecreateMode } from "../data/useRecreateSessionMutation.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon, NoteIcon, OpenIcon, PromptIcon, RenameIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
@@ -49,9 +50,10 @@ export interface SessionActions {
   onArchive: (session: Session) => void;
   onUnarchive: (id: string) => void;
   // FR-182: archived and started again on the current plugins.
-  onRecreate: (session: Session) => void;
-  // The session whose stop or archive runs: its « Arrêter » and « Archiver » wait for it (a stop takes up to 30 s).
-  busyId: string | null;
+  onRecreate: (session: Session, mode: RecreateMode) => void;
+  // Whether the session's stop, archive or recreation runs: its « Arrêter », « Archiver » and « Recréer » wait for it (a stop
+  // takes up to 30 s, a continuation up to 5 min).
+  isBusy: (id: string) => boolean;
   // `session` BR-21: « Effacer » on a note written before, the only write left.
   onClearNote: (session: Session) => void;
   // sessions-live FR-87, FR-88: « Renommer », and the copies of « Plus d'actions ».

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
@@ -13,7 +14,7 @@ import type { SessionService } from "../sessions/sessions.service.js";
 import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import { agentModelOf, isAgentDisabled } from "../sessions/sessions.agents.js";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
-import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
+import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, handoverOf, handoverPartOf, handoverRequestOf, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { SessionParent } from "../sessions/sessions.table.js";
 import { launchSessionSchema, type LaunchedSession, type LaunchSession, type RecreateSession } from "./launches.schema.js";
 import { MODELS } from "../settings/settings.models.js";
@@ -39,6 +40,11 @@ const NOT_RELAUNCHED = new Set(["parentSessionId", "isOrchestrator", "source", "
 // The bound of a work given back in an events prompt (`sessions.orchestrators.ts`' WORK_MAX).
 const HELD_WORK_MAX = 10_000;
 const relaunchOf = (input: LaunchSession) => Object.fromEntries(Object.entries(input).filter(([key]) => !NOT_RELAUNCHED.has(key)));
+
+// `session` BR-80: how long the handover's turn may take, and how often the session is read meanwhile.
+const HANDOVER_WAIT_MS = 5 * 60_000;
+const HANDOVER_POLL_MS = 1_000;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 interface LaunchFlags {
   isDevAgent?: boolean;
@@ -71,9 +77,10 @@ export function createLaunchService({
   usage,
   specQueue,
   clock,
+  handoverPollMs = HANDOVER_POLL_MS,
 }: {
   projects: Pick<ProjectService, "launchTarget" | "baseOf" | "holdsCheckout" | "landingEntry" | "projectIdsHolding" | "developingSession">;
-  sessions: Pick<SessionService, "lastExchange" | "list" | "one" | "firstPrompt" | "archive">;
+  sessions: Pick<SessionService, "lastExchange" | "list" | "one" | "firstPrompt" | "archive" | "reply" | "conversation">;
   appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read" | "sessionModel">;
   launcher: SessionLauncher;
   links: Pick<SessionLinkRepository, "saveMany">;
@@ -95,6 +102,7 @@ export function createLaunchService({
   // `session` BR-78: the queue per spec sheet, reached at call time, the orchestrator events built after.
   specQueue?: Pick<OrchestratorEvents, "holderOf" | "hold" | "recordTouches">;
   clock: Clock;
+  handoverPollMs?: number;
 }) {
   // The project's recorded dev agent, none when its row's switch is off (`dev-agent` BR-06).
   const devAgentOf = async (projectId: string): Promise<string | null> =>
@@ -298,7 +306,39 @@ export function createLaunchService({
   // sessions-live FR-182: the old session archived (a CLI one stopped first), then its first prompt started again in its
   // folder with its options and parent; what the launch would refuse is checked before the archive, so that it archives nothing.
   const recreating = new Set<string>();
-  async function recreateSession(id: string, isQuotaOverride: boolean): Promise<LaunchedSession> {
+
+  // `session` BR-80: the old session asked for its handover through a reply (BR-28), its turn awaited (its prompt shown, then
+  // a reply taken again or a wait on the person), its last text read; nothing archived nor started on a failure.
+  async function askHandover(old: Session): Promise<string> {
+    // BR-54: refused as a reply is, with its reason.
+    if (old.replyBlock !== null) throw new ConflictError("not_resumable", old.replyBlock);
+    const from = (await sessions.lastExchange(old.id)).page?.messages.at(-1)?.offset ?? 0;
+    const requestId = randomUUID();
+    await sessions.reply(old.id, { prompt: handoverRequestOf(requestId), runId: old.runId });
+    const deadline = clock.now().getTime() + HANDOVER_WAIT_MS;
+    for (;;) {
+      await sleep(handoverPollMs);
+      const messages = (await sessions.conversation(old.id, { from })).messages.filter((m) => m.offset > from);
+      const asked = messages.findIndex((m) => m.role === "person" && m.parts.some((p) => p.kind === "text" && p.text.includes(requestId)));
+      // Before its prompt shows, the session's state is still the one before the request.
+      const block = asked < 0 ? null : (await sessions.one(old.id)).replyBlock;
+      if (asked >= 0 && block !== "working" && block !== "replied") {
+        // The handover's turn alone: a person's message queued meanwhile (BR-59) starts another one.
+        const next = messages.findIndex((m, i) => i > asked && m.role === "person");
+        const turn = messages.slice(asked + 1, next < 0 ? undefined : next);
+        const last = turn.filter((m) => m.role === "claude" && m.parts.some((p) => p.kind === "text")).at(-1);
+        // The export may show the turn's end before the transcript holds its text: read again, until the deadline.
+        if (block === "waiting" || last !== undefined || next >= 0) {
+          const handover = block === "waiting" || last === undefined ? null : handoverOf(last.parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join("\n\n"));
+          if (handover === null) throw new ConflictError("handover_missing", "The session's turn ended without its handover");
+          return handover;
+        }
+      }
+      if (clock.now().getTime() >= deadline) throw new ConflictError("handover_timeout", "The session wrote no handover within 5 minutes");
+    }
+  }
+
+  async function recreateSession(id: string, isQuotaOverride: boolean, mode: RecreateSession["mode"]): Promise<LaunchedSession> {
     const old = await sessions.one(id);
     // An agent has its « Réinitialiser », an orchestrator's first prompt holds its instructions, a landing is the Dashboard
     // Projet's, a research or a recette runs on its kind's model and tools, which its first prompt does not carry.
@@ -314,11 +354,17 @@ export function createLaunchService({
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
     if (!isQuotaOverride) await usage.assertBelow();
     projects.launchTarget(projectId, old.folder);
+    // `session` BR-80: after the request, before a selo command's options, within the first prompt's size; checked before
+    // the handover is asked, so that a first prompt leaving no room asks nothing and archives nothing.
+    const budget = Math.min(EXCHANGE_MAX, FIRST_PROMPT_MAX - argLengthOf(command.data) - 4);
+    if (mode === "continue" && budget < EXCHANGE_MIN) throw new ConflictError("handover_no_room", "The first prompt leaves no room for the handover");
+    const handover = mode === "continue" ? await askHandover(old) : null;
     await sessions.archive(id);
     const model = MODELS.find((m) => old.model?.includes(m) === true);
+    const { request, options } = optionsApart(command.data);
     const input: LaunchSession = {
       folder: old.folder,
-      command: command.data,
+      command: handover === null ? command.data : [request, handoverPartOf({ apiUrl, sessionId: id, handover, budget }), options].filter((part) => part !== null).join("\n\n"),
       title: old.request === "" ? command.data.slice(0, 2_000) : old.request,
       isAutoMode: old.permissionMode === "auto",
       ...(model === undefined ? {} : { model }),
@@ -366,12 +412,12 @@ export function createLaunchService({
 
     // sessions-live FR-182. shortcut: whether the session is outdated (FR-39) is the page's to say: recreating a current
     // one only restarts it.
-    async recreate(id: string, { isQuotaOverride }: RecreateSession): Promise<LaunchedSession> {
+    async recreate(id: string, { isQuotaOverride, mode }: RecreateSession): Promise<LaunchedSession> {
       // One recreation per session at a time: a second click would start a second copy.
       if (recreating.has(id)) throw new ConflictError("recreate_in_progress", "This session is being recreated");
       recreating.add(id);
       try {
-        return await recreateSession(id, isQuotaOverride === true);
+        return await recreateSession(id, isQuotaOverride === true, mode);
       } finally {
         recreating.delete(id);
       }

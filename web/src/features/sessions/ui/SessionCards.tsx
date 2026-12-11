@@ -215,14 +215,14 @@ export function SessionCards({
                 </>
               )}
               {s.canStop && (
-                <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onStop(s)}>
+                <Button size="sm" disabled={actions.isBusy(s.id)} onClick={() => actions.onStop(s)}>
                   <StopIcon />
                   {t("sessions.actions.stop")}
                 </Button>
               )}
               {s.canArchive && (
                 <span className={styles.push}>
-                  <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onArchive(s)}>
+                  <Button size="sm" disabled={actions.isBusy(s.id)} onClick={() => actions.onArchive(s)}>
                     <ArchiveIcon />
                     {t("sessions.actions.archive")}
                   </Button>

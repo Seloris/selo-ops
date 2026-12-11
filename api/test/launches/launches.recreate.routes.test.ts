@@ -6,7 +6,8 @@ import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators
 import { sessionArchives, sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
-import { buildProjectFile, buildRun, buildSessionFile, buildStatusFile, rootKeyOf } from "../factories.js";
+import { argLengthOf, FIRST_PROMPT_MAX, HANDOVER_TITLE } from "../../src/features/launches/launches.prompt.js";
+import { buildPendingFile, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, buildStatusFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // sessions-live FR-182: a session recreated on the current plugins, its first prompt, options and parent kept, the old one
@@ -17,8 +18,9 @@ const PARENT_ID = "7d2c9e41-3a5b-4f80-9c16-b0e4a8d2f357";
 const DEV_AGENT_ID = "3b9e2f71-5c4d-4a86-8e10-d6a2c4f8b913";
 
 const person = (text: string) => ({ type: "user", timestamp: "2026-11-17T09:00:00.000Z", message: { role: "user", content: text } });
-const claude = (text: string) => ({ type: "assistant", timestamp: "2026-11-17T09:01:00.000Z", message: { id: "msg_1", model: "claude-opus-5-5", role: "assistant", content: [{ type: "text", text }], stop_reason: "end_turn" } });
+const claude = (text: string, id = "msg_1") => ({ type: "assistant", timestamp: "2026-11-17T09:01:00.000Z", message: { id, model: "claude-opus-5-5", role: "assistant", content: [{ type: "text", text }], stop_reason: "end_turn" } });
 const SELO_OPS_PROMPT = `${EVENTS_TITLE}\n\nUne session enfant est « Job done ».`;
+const HANDOVER = "## Handover\n### Decisions\nTags en minuscules.\n### Answers\nnone\n### State\nAPI faite, non commitée.\n### Files\napi/src/tags.ts, worktree tag, branche tag\n### Resume\nÉtape 2, le web.";
 const FIRST_PROMPT = "<command-message>selo-flow:fastlane</command-message>\n<command-name>/selo-flow:fastlane</command-name>\n<command-args>Ajoute un tag --worktree tag --questions none</command-args>";
 
 describe("POST /v1/sessions/:id/recreate", () => {
@@ -252,6 +254,277 @@ describe("POST /v1/sessions/:id/recreate", () => {
     expect(ctx.launches).toHaveLength(1);
   });
 
+  it("reruns its first prompt alone with mode rerun, asking it nothing", async () => {
+    // Arrange
+    const id = oldSession();
+
+    // Act
+    await recreate(id, { mode: "rerun" }).expect(201);
+
+    // Assert
+    expect(ctx.resumes).toHaveLength(0);
+    expect(ctx.launches[0]?.command).toBe("/selo-flow:fastlane Ajoute un tag --worktree tag --questions none");
+    expect(await archived()).toEqual([id]);
+  });
+
+  describe("mode continue (sessions-live FR-184, `session` BR-80)", () => {
+    const linesOf = (first: string) => [person(first), claude("Fait."), person("et le test ?")];
+    // An old session whose turn ended; its reply writes `reply` (or those lines) after its prompt in a new run that ended
+    // (`turn` overrides the file then).
+    const continuable = (reply: string | unknown[] | null, turn: Parameters<typeof buildSessionFile>[0] = {}, overrides: Parameters<typeof buildSessionFile>[0] = {}, first = FIRST_PROMPT) => {
+      const LINES = linesOf(first);
+      const file = buildSessionFile({ root, status: "ended", model: "claude-sonnet-4-6", permissionMode: "auto", current: buildRun({ phase: "turn-ended" }), ...overrides });
+      ctx.seed.session({ ...file, transcriptPath: ctx.seed.transcript("old-folder", file.sessionId, LINES) });
+      const archivedAtReply: string[][] = [];
+      ctx.answerResume(async (input) => {
+        archivedAtReply.push(await archived());
+        if (reply !== null) {
+          const transcriptPath = ctx.seed.transcript("old-folder", file.sessionId, [...LINES, person(input.prompt), ...(typeof reply === "string" ? [claude(reply, "msg_2")] : reply)]);
+          ctx.seed.session({ ...file, transcriptPath, current: buildRun({ phase: "turn-ended", updatedAt: "2099-01-01T00:00:00.000Z" }), ...turn });
+        }
+        return { id: "bg-2", sessionId: file.sessionId };
+      });
+      return { id: file.sessionId, archivedAtReply };
+    };
+
+    it("asks the handover, then archives and starts the first prompt with it before its options", async () => {
+      // Arrange
+      const { id, archivedAtReply } = continuable(HANDOVER);
+      await ctx.db.insert(sessionParents).values({ sessionId: id, parentId: PARENT_ID, how: "named", linkedAt: ctx.clock.now() });
+      await ctx.db.insert(sessionNames).values({ sessionId: id, name: "Tags", updatedAt: ctx.clock.now() });
+
+      // Act
+      const res = await recreate(id, { mode: "continue" });
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(ctx.resumes).toHaveLength(1);
+      expect(ctx.resumes[0]?.prompt.startsWith(HANDOVER_TITLE)).toBe(true);
+      expect(archivedAtReply).toEqual([[]]);
+      expect(await archived()).toEqual([id]);
+      expect(ctx.launches[0]).toMatchObject({
+        cwd: root,
+        command: `/selo-flow:fastlane Ajoute un tag\n\nThe handover of session ${id}, which this session replaces: resume its work from it.\n\n${HANDOVER}\n\n--worktree tag --questions none`,
+        isAutoMode: true,
+        model: "sonnet",
+      });
+      expect((await ctx.db.select().from(sessionParents)).find((p) => p.sessionId === LAUNCHED_SESSION_ID)).toMatchObject({ parentId: PARENT_ID, how: "named" });
+      expect((await ctx.db.select().from(sessionNames)).find((n) => n.sessionId === LAUNCHED_SESSION_ID)?.name).toBe("Tags");
+    });
+
+    it("never takes the handover's request as the old session's request", async () => {
+      // Arrange
+      const { id } = continuable(null);
+      const file = buildSessionFile({ root, status: "ended", runs: [buildRun({ phase: "turn-ended", request: "Ajoute un tag" })], current: buildRun({ phase: "turn-ended", request: `${HANDOVER_TITLE}\n\nRequest x.` }) });
+      ctx.seed.session({ ...file, sessionId: id });
+
+      // Act
+      const res = await request(ctx.app).get(`/v1/sessions/${id}`);
+
+      // Assert
+      expect((res.body as { request: string }).request).toBe("Ajoute un tag");
+    });
+
+    it("cuts a handover over 10 000 characters, naming the old session", async () => {
+      // Arrange
+      const { id } = continuable(`${HANDOVER}\n${"x".repeat(12_000)}`);
+
+      // Act
+      await recreate(id, { mode: "continue" }).expect(201);
+
+      // Assert
+      const command = ctx.launches[0]?.command ?? "";
+      expect(command).toContain(`The handover is cut: read it whole in session ${id}'s last reply`);
+      expect(command.endsWith("--worktree tag --questions none")).toBe(true);
+      expect(command.length).toBeLessThan(FIRST_PROMPT.length + 10_100);
+      expect(argLengthOf(command)).toBeLessThanOrEqual(FIRST_PROMPT_MAX);
+    });
+
+    it("keeps the cut within the first prompt's size beside a long first prompt full of quotes", async () => {
+      // Arrange
+      const { id } = continuable(`${HANDOVER}\n${"x".repeat(12_000)}`, {}, {}, FIRST_PROMPT.replace("Ajoute un tag", `Ajoute un tag ${'"'.repeat(9_500)}`));
+
+      // Act
+      await recreate(id, { mode: "continue" }).expect(201);
+
+      // Assert
+      const command = ctx.launches[0]?.command ?? "";
+      expect(command).toContain(`The handover is cut: read it whole in session ${id}'s last reply`);
+      expect(command).toContain("### Decisions");
+      expect(command.endsWith("--worktree tag --questions none")).toBe(true);
+      expect(argLengthOf(command)).toBeLessThanOrEqual(FIRST_PROMPT_MAX);
+    });
+
+    it("refuses a first prompt leaving no room for the handover, asking nothing (handover_no_room)", async () => {
+      // Arrange
+      const { id } = continuable(HANDOVER, {}, {}, FIRST_PROMPT.replace("Ajoute un tag", `Ajoute un tag ${'"'.repeat(13_500)}`));
+
+      // Act
+      const res = await recreate(id, { mode: "continue" });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("handover_no_room");
+      expect(ctx.resumes).toHaveLength(0);
+      expect(await archived()).toEqual([]);
+    });
+
+    it("reads the handover's turn alone, not a turn a queued message started after it", async () => {
+      // Arrange
+      const { id } = continuable([claude(HANDOVER, "msg_2"), person("et la doc ?"), claude("Doc faite.", "msg_3")]);
+
+      // Act
+      await recreate(id, { mode: "continue" }).expect(201);
+
+      // Assert
+      expect(ctx.launches[0]?.command).toContain(HANDOVER);
+    });
+
+    it("reads again while the turn's end shows before its text", async () => {
+      // Arrange
+      const { id } = continuable([]);
+
+      // Act
+      const pending = recreate(id, { mode: "continue" }).then((r) => r);
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      ctx.seed.transcript("old-folder", id, [...linesOf(FIRST_PROMPT), person(ctx.resumes[0]?.prompt ?? ""), claude(HANDOVER, "msg_2")]);
+      const res = await pending;
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(ctx.launches[0]?.command).toContain(HANDOVER);
+    });
+
+    it.each([
+      ["a reply without the handover", "Je ne peux pas écrire de passation."],
+      ["a malformed handover", "## Handover\n### Decisions\nTags en minuscules."],
+    ])("archives and starts nothing on %s (handover_missing)", async (_, reply) => {
+      // Arrange
+      const { id } = continuable(reply);
+
+      // Act
+      const res = await recreate(id, { mode: "continue" });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("handover_missing");
+      expect(await archived()).toEqual([]);
+      expect(ctx.launches).toHaveLength(0);
+    });
+
+    it("archives and starts nothing when the turn ends on a question (handover_missing)", async () => {
+      // Arrange
+      const { id } = continuable(HANDOVER, { status: "live", current: buildRun({ phase: "awaiting-answer", updatedAt: "2099-01-01T00:00:00.000Z" }) });
+      ctx.seed.pending(buildPendingFile({ sessionId: id, waitUntil: "2099-01-01T00:00:00.000Z" }));
+
+      // Act
+      const res = await recreate(id, { mode: "continue" });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("handover_missing");
+      expect(await archived()).toEqual([]);
+    });
+
+    it("archives and starts nothing when no turn ends within 5 minutes (handover_timeout)", async () => {
+      // Arrange
+      const { id } = continuable(null);
+
+      // Act
+      const pending = recreate(id, { mode: "continue" }).then((r) => r);
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 5 * 60_000).toISOString());
+      const res = await pending;
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("handover_timeout");
+      expect(await archived()).toEqual([]);
+      expect(ctx.launches).toHaveLength(0);
+    });
+
+    it("archives and starts nothing when the session still works at the deadline, its prompt shown (handover_timeout)", async () => {
+      // Arrange
+      const { id } = continuable("Je regarde…", { status: "live", current: buildRun({ phase: "working", updatedAt: "2099-01-01T00:00:00.000Z" }) });
+
+      // Act
+      const pending = recreate(id, { mode: "continue" }).then((r) => r);
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 5 * 60_000).toISOString());
+      const res = await pending;
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("handover_timeout");
+      expect(await archived()).toEqual([]);
+      expect(ctx.launches).toHaveLength(0);
+    });
+
+    it.each([
+      ["at work", "working", { status: "live" as const, current: buildRun({ phase: "working" }) }, null],
+      ["waiting on a question", "waiting", { status: "live" as const, current: buildRun({ phase: "awaiting-answer" }) }, buildPendingFile()],
+      ["waiting on a permission", "waiting", { status: "live" as const, current: buildRun({ phase: "turn-ended" }) }, buildPendingFile({ kind: "permission", questions: undefined, toolName: "Bash", summary: "npm test" })],
+    ])("refuses a session %s with its reason, asking nothing (not_resumable)", async (_, reason, overrides, wait) => {
+      // Arrange
+      const { id } = continuable(HANDOVER, {}, overrides);
+      if (wait !== null) ctx.seed.pending({ ...wait, sessionId: id });
+
+      // Act
+      const res = await recreate(id, { mode: "continue" });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({ code: "not_resumable", detail: reason });
+      expect(ctx.resumes).toHaveLength(0);
+      expect(await archived()).toEqual([]);
+    });
+
+    it("refuses a closed session whose folder is gone, asking nothing (not_resumable)", async () => {
+      // Arrange
+      const gone = `${root}/.claude/worktrees/gone`;
+      ctx.seed.project(buildProjectFile({ root: gone, repo: `${root}/.git`, branch: "gone" }));
+      const { id } = continuable(HANDOVER, {}, { root: gone });
+
+      // Act
+      const res = await recreate(id, { mode: "continue" });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({ code: "not_resumable", detail: "gone" });
+      expect(ctx.resumes).toHaveLength(0);
+      expect(await archived()).toEqual([]);
+    });
+
+    it("refuses a session held outside the background, asking nothing (not_resumable)", async () => {
+      // Arrange
+      const { id } = continuable(HANDOVER, {}, { status: "live" });
+      ctx.seed.running(buildRunningStatusFile({ sessionId: id, kind: "interactive", jobId: null, status: "idle" }));
+
+      // Act
+      const res = await recreate(id, { mode: "continue" });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({ code: "not_resumable", detail: "held" });
+      expect(ctx.resumes).toHaveLength(0);
+    });
+
+    it("asks nothing while « Lancer les sessions en CLI » is off", async () => {
+      // Arrange
+      const { id } = continuable(HANDOVER);
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: false } }).expect(200);
+
+      // Act
+      const res = await recreate(id, { mode: "continue" });
+
+      // Assert
+      expect((res.body as ProblemDetails).code).toBe("cli_launch_off");
+      expect(ctx.resumes).toHaveLength(0);
+    });
+  });
+
   it("returns 404 for an unknown session", async () => {
     // Act
     const res = await recreate("00000000-0000-4000-8000-999999999999");
@@ -269,11 +542,14 @@ describe("POST /v1/sessions/:id/recreate", () => {
 
     // Act
     const held = await recreate(id);
+    const heldContinue = await recreate(id, { mode: "continue" });
     const forced = await recreate(id, { isQuotaOverride: true });
 
     // Assert
     expect(held.status).toBe(409);
     expect((held.body as ProblemDetails).code).toBe("quota_near");
+    expect((heldContinue.body as ProblemDetails).code).toBe("quota_near");
+    expect(ctx.resumes).toHaveLength(0);
     expect(forced.status).toBe(201);
     expect(await archived()).toEqual([id]);
   });

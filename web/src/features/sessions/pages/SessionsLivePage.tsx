@@ -663,7 +663,9 @@ export function SessionsLivePage() {
     archive.reset();
     setAsked(next);
   };
-  const busyId = stop.isPending ? stop.variables : archive.isPending ? archive.variables : recreate.isPending ? recreate.variables : null;
+  // FR-182, FR-184: every session being recreated, a continuation's wait lasting up to 5 minutes while others start.
+  const [recreatingIds, setRecreatingIds] = useState<ReadonlySet<string>>(new Set());
+  const isBusy = (id: string) => (stop.isPending && stop.variables === id) || (archive.isPending && archive.variables === id) || recreatingIds.has(id);
 
   // sessions-live FR-71, FR-72: « Répondre » on every session not archived, disabled with its reason (FR-127) while the
   // API says it takes no reply (`replyBlock`, the CLI mode included); one reply at a time on the page, so each sent one
@@ -1137,18 +1139,30 @@ export function SessionsLivePage() {
       if (confirm === null) archiveNow(s.id);
       else ask({ kind: "archive", session: s, confirm });
     },
-    // sessions-live FR-182: the new session pinned in the old one's stead.
-    onRecreate: (s) =>
-      recreate.mutate(s.id, {
-        onSuccess: ({ sessionId }) => {
-          if (sessionId !== null && flags.isFlagged(s.id)) {
-            flags.toggleFlag(s.id);
-            flags.toggleFlag(sessionId);
-          }
-          showToast({ title: t("sessions.toast.recreated"), hint: t("sessions.toast.recreatedHint") });
-        },
-        onError: (error) => showToast({ title: t("sessions.toast.failed"), hint: launchFailureText(error instanceof LaunchFailure ? error.code : null, error.message), tone: "danger" }),
-      }),
+    // sessions-live FR-182, FR-184: the new session pinned in the old one's stead; a continuation waits for the handover first.
+    // Each call's own outcome: mutate's callbacks would fire for the latest call alone.
+    onRecreate: (s, mode) => {
+      setRecreatingIds((ids) => new Set(ids).add(s.id));
+      recreate
+        .mutateAsync({ id: s.id, mode, onWriting: () => showToast({ title: t("sessions.toast.handoverWriting"), hint: t("sessions.toast.handoverWritingHint") }) })
+        .then(
+          ({ sessionId }) => {
+            if (sessionId !== null && flags.isFlagged(s.id)) {
+              flags.toggleFlag(s.id);
+              flags.toggleFlag(sessionId);
+            }
+            showToast({ title: t("sessions.toast.recreated"), hint: t("sessions.toast.recreatedHint") });
+          },
+          (error: unknown) => showToast({ title: t("sessions.toast.failed"), hint: launchFailureText(error instanceof LaunchFailure ? error.code : null, error instanceof Error ? error.message : ""), tone: "danger" }),
+        )
+        .finally(() =>
+          setRecreatingIds((ids) => {
+            const next = new Set(ids);
+            next.delete(s.id);
+            return next;
+          }),
+        );
+    },
     onUnarchive: (id) =>
       unarchive.mutate(id, { onSuccess: () => showToast({ title: t("sessions.toast.unarchived"), hint: t("sessions.toast.unarchivedHint") }), onError: failed }),
     // `session` BR-21: a note written before stays until « Effacer », the only write left.
@@ -1160,7 +1174,7 @@ export function SessionsLivePage() {
     onCopyResume: (s) => void copy(resumeCommand(s), t("sessions.toast.resumeCopied"), t("sessions.toast.resumeHint", { folder: s.folder })),
     onCopyId: (s) => void copy(s.id, t("sessions.toast.idCopied"), ""),
     flags,
-    busyId,
+    isBusy,
     monitorBugs: monitorCount(bugs.data),
     agents: agentActions,
     landingWorksOf: (s) => landingWorksOf(s).map((w) => ({ ...w, isSelected: w.sessionId !== null && w.sessionId === selectedId && hiddenWorks.get(w.sessionId) === s.id })),

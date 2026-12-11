@@ -540,6 +540,8 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     usageReader: usage.reader,
     folderOpener: bugs.folderOpener,
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
+    // `session` BR-80: the handover's turn read at once.
+    handoverPollMs: 5,
     // `session` BR-42: no debounce, so that a tick sends at once; `eventSender`'s own tests cover it.
     eventDebounce: { quietMs: 0, maxWaitMs: 0 },
     ...(webDir === undefined ? {} : { webDir }),

@@ -4,6 +4,8 @@ import { createLaunchService } from "../../src/features/launches/launches.servic
 import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { createTestClock } from "../setup.js";
 
+const notUsed = () => Promise.reject(new Error("not used"));
+
 // `session` BR-37, BR-38, BR-41: the name, the parent link and the orchestrator are recorded after the session started; a failed save never
 // fails the launch.
 
@@ -17,13 +19,13 @@ describe("createLaunchService", () => {
     const ok = () => Promise.resolve();
     const service = createLaunchService({
       projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), baseOf: () => ({ root: "C:/code/ledger-api", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
-      sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
+      sessions: { lastExchange: notUsed, list: notUsed, one: notUsed, firstPrompt: notUsed, archive: notUsed, reply: notUsed, conversation: notUsed },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
       launcher,
       links: { saveMany: ok },
       launches: { save: ok },
       nextLaunches: { save: ok },
-      parents: { save: () => Promise.reject(new Error("disk full")) },
+      parents: { save: () => Promise.reject(new Error("disk full")), list: () => Promise.resolve([]) },
       landings: { save: ok, list: () => Promise.resolve([]) },
       orchestrators: { save: ok, list: () => Promise.resolve([]) },
       bugs: { assertFixable: () => undefined, fixLaunched: ok },
@@ -55,14 +57,14 @@ describe("createLaunchService", () => {
     const ok = () => Promise.resolve();
     const service = createLaunchService({
       projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), baseOf: () => ({ root: "C:/code/ledger-api", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
-      sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
+      sessions: { lastExchange: notUsed, list: notUsed, one: notUsed, firstPrompt: notUsed, archive: notUsed, reply: notUsed, conversation: notUsed },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
       bugs: { assertFixable: () => undefined, fixLaunched: ok },
       launcher: { launch: () => Promise.resolve({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
       links: { saveMany: ok },
       launches: { save: ok },
       nextLaunches: { save: ok },
-      parents: { save: ok },
+      parents: { save: ok, list: () => Promise.resolve([]) },
       landings: { save: ok, list: () => Promise.resolve([]) },
       orchestrators: { save: () => Promise.reject(new Error("disk full")), list: () => Promise.resolve([]) },
       attachments: { referencesOf: () => [] },
@@ -86,14 +88,14 @@ describe("createLaunchService", () => {
     const ok = () => Promise.resolve();
     const service = createLaunchService({
       projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), baseOf: () => ({ root: "C:/code/ledger-api", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
-      sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
+      sessions: { lastExchange: notUsed, list: notUsed, one: notUsed, firstPrompt: notUsed, archive: notUsed, reply: notUsed, conversation: notUsed },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
       bugs: { assertFixable: () => undefined, fixLaunched: ok },
       launcher: { launch: () => Promise.resolve({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
       links: { saveMany: ok },
       launches: { save: ok },
       nextLaunches: { save: ok },
-      parents: { save: ok },
+      parents: { save: ok, list: () => Promise.resolve([]) },
       landings: { save: ok, list: () => Promise.resolve([]) },
       orchestrators: { save: ok, list: () => Promise.resolve([]) },
       names: { save: () => Promise.reject(new Error("disk full")) },
@@ -121,10 +123,10 @@ describe("createLaunchService", () => {
 
     const launchIn = async ({ state, command, extra = {}, flags = {} }: { state: unknown; command: string; extra?: object; flags?: { isDevAgent?: boolean } }) => {
       const ok = () => Promise.resolve();
-      const parents = { save: vi.fn(ok) };
+      const parents = { save: vi.fn(ok), list: () => Promise.resolve([]) };
       const service = createLaunchService({
         projects: { launchTarget: () => ({ name: "webapp-factory", root: "C:/WS/webapp-factory" }), baseOf: () => ({ root: "C:/WS/webapp-factory", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
-        sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
+        sessions: { lastExchange: notUsed, list: notUsed, one: notUsed, firstPrompt: notUsed, archive: notUsed, reply: notUsed, conversation: notUsed },
         appSettings: { sessionModel: () => Promise.resolve("opus"), isCliLaunch: () => Promise.resolve(true), read: (key: string) => Promise.resolve(key === "devAgents" ? state : undefined) },
         launcher: { launch: () => Promise.resolve({ id: "bg-1", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
         links: { saveMany: ok },
