@@ -1,1 +1,0 @@
-- Ajouté — Un ticket se lance aussi en mode « Orchestrateur » : une session le découpe et lance chaque partie en sous-session, que la carte et le détail du ticket suivent jusqu'au merge, même sans agent dev. ([blueprint](blueprints/2026-12-11-ticket-orchestrator.md))

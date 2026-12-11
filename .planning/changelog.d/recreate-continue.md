@@ -1,1 +1,0 @@
-- Modifié — Le menu d’une session d’un plugin périmé propose « Recréer · Réexécuter » ou « Recréer · Continuer dans une nouvelle session » : la session écrit d’abord sa passation, et la nouvelle reprend le travail là où l’ancienne s’était arrêtée.

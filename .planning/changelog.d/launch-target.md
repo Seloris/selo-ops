@@ -1,1 +1,0 @@
-- Ajouté — Dans « Où lancer ? » d’une action suivante, on peut la confier à l’agent dev du projet ou la lancer dans un orchestrateur ; une sous-session de l’agent dev ou d’un orchestrateur y retourne par défaut.

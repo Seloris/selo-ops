@@ -1,1 +1,0 @@
-- Ajouté — Selo LifeOS : un sélecteur « Code · LifeOS » dans l'en-tête ouvre ton espace personnel, avec Aujourd'hui, tes to-do (échéances, répétitions et rappels sur tous tes appareils), tes Areas et projets, tes liens favoris et tes notes Markdown, rangées dans ton coffre GitHub privé et lisibles dans Obsidian. ([blueprint](blueprints/2026-12-11-lifeos.md))

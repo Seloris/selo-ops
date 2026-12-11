@@ -2,6 +2,17 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.142 — 2026-12-11
+
+- Ajouté — La page Stats affiche l'espace disque occupé par Selo Ops, au total et par poste : pièces jointes, base de données, worktrees des projets, builds, installateurs et journaux.
+- Ajouté — Dans « Où lancer ? » d’une action suivante, on peut la confier à l’agent dev du projet ou la lancer dans un orchestrateur ; une sous-session de l’agent dev ou d’un orchestrateur y retourne par défaut.
+- Ajouté — Selo LifeOS : un sélecteur « Code · LifeOS » dans l'en-tête ouvre ton espace personnel, avec Aujourd'hui, tes to-do (échéances, répétitions et rappels sur tous tes appareils), tes Areas et projets, tes liens favoris et tes notes Markdown, rangées dans ton coffre GitHub privé et lisibles dans Obsidian. ([blueprint](blueprints/2026-12-11-lifeos.md))
+- Ajouté — L'agent dev gère entièrement les tickets (statut, taille, échéance, suppression, approfondissement) et merge depuis sa conversation, ou seul les PR « Prêt » quand « Merge automatique » est activé dans « Réglages du projet » ; ses appels à Selo Ops s'affichent en français dans le fil. ([blueprint](blueprints/2026-12-11-mcp-tools.md))
+- Corrigé — Une « Autre réponse » à une question en attente se valide avec Entrée, comme un choix : elle part seule pour une question unique ou une série complète, sinon la question suivante sans réponse s'affiche.
+- Modifié — Le menu d’une session d’un plugin périmé propose « Recréer · Réexécuter » ou « Recréer · Continuer dans une nouvelle session » : la session écrit d’abord sa passation, et la nouvelle reprend le travail là où l’ancienne s’était arrêtée.
+- Modifié — L'agent dev crée désormais un ticket (dev ou bug) puis le lance avant de développer ou de corriger ce que la personne lui demande ; une revue, une analyse, une question ou une recherche n'en crée pas.
+- Ajouté — Un ticket se lance aussi en mode « Orchestrateur » : une session le découpe et lance chaque partie en sous-session, que la carte et le détail du ticket suivent jusqu'au merge, même sans agent dev. ([blueprint](blueprints/2026-12-11-ticket-orchestrator.md))
+
 ## 0.141 — 2026-12-11
 
 - Ajouté — Une session écrite par une ancienne version du plugin se recrée d'un clic droit, « Recréer avec le plugin à jour » : l'ancienne est archivée et la nouvelle reprend sa demande, son nom, son épingle et sa place sous le même orchestrateur ou agent dev.
