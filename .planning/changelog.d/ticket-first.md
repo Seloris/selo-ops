@@ -1,0 +1,1 @@
+- Modifié — L'agent dev crée désormais un ticket (dev ou bug) puis le lance avant de développer ou de corriger ce que la personne lui demande ; une revue, une analyse, une question ou une recherche n'en crée pas.

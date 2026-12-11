@@ -212,6 +212,15 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("never deciding a business question in the person's place");
   });
 
+  it("turns the person's own request to develop, fix or change into a ticket created then launched before any child (`dev-agent` BR-16)", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain('a request of the person to develop, fix or change something first becomes a ticket, this rule coming before the first one: create_ticket, arguments {"type":"dev" or "bug","title":"{the work in one line}","fields":{the fiche from the person\'s words: a dev\'s "description", a bug\'s "steps", "expected", "observed"}}, then launch_ticket with its id and, as "launch", the launch choices the person\'s words name (lane, mockup, model, singleCommit, noBrowser)');
+    expect(text).toContain("a review, an analysis, a question or a research, a request about a subject one of your children already carries (it goes back to that child, as step 1 says), and a handed work (it already carries its ticket), create none");
+  });
+
   it("recalls only the hard rules in the reminder ending its resume prompt, pointing to the first prompt for the rest", () => {
     // Assert
     expect(DEV_AGENT_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
@@ -220,6 +229,8 @@ describe("devAgentInstructionsOf", () => {
     expect(devAgentInstructionsOf(place)).toContain("Talk to the person in French");
     expect(DEV_AGENT_REMINDER).toContain("never land and never start a landing session");
     expect(DEV_AGENT_REMINDER).toContain("you never do project work yourself");
+    // `dev-agent` BR-04, BR-16: the ticket-first rule survives a compaction.
+    for (const text of [DEV_AGENT_REMINDER, DEV_AGENT_EVENTS_REMINDER]) expect(text).toContain("a request of the person to change the code first becomes a ticket (create_ticket, then launch_ticket)");
     expect(DEV_AGENT_REMINDER).toContain("Every other rule of your first prompt's step 6 still holds");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
     // Re-sent on every events prompt and resume: the full rules stay in the first prompt alone.
