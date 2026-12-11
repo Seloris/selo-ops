@@ -14,7 +14,7 @@ import { TICKET_MODEL_KEY, ticketModelOf } from "../settings/settings.models.js"
 import { ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "../todos/todos.estimate.js";
 import { itemsOf, readTodos, writeAtomically, type TodoItem } from "../todos/todos.file.js";
 import { INTAKE_IMAGES_TIMEOUT_MS, INTAKE_TIMEOUT_MS, intakePromptOf, parseSuggestion } from "./tickets.intake.js";
-import { ticketSchema, type StoredTicket, type TICKET_STALLS, type TicketBatch, type TicketInput, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
+import { ticketSchema, type StoredTicket, type TICKET_HOLDS, type TICKET_STALLS, type TicketBatch, type TicketInput, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
 
 // `ticket` BR-01: the project's tickets, beside its to-do list, never committed by Selo Ops.
 export const TICKETS_FILE = ".planning/tickets.json";
@@ -84,6 +84,7 @@ export const ideaKeyOf = (idea: Idea) => createHash("sha1").update([idea.scope ?
 // `ticket` BR-15: the time a hand-off, or a session's listing, may take before its ticket stalls.
 export const STALL_MS = 10 * 60 * 1000;
 type Stall = (typeof TICKET_STALLS)[number];
+export type TicketHold = (typeof TICKET_HOLDS)[number];
 
 // `ticket` BR-02: the fiche each type shows.
 export const FICHE_OF: Record<StoredTicket["type"], readonly string[]> = { dev: ["description"], idea: ["text", "scope"], bug: ["steps", "expected", "observed", "where", "evidence"] };
@@ -188,7 +189,8 @@ export function createTicketService({
   links: (projectId: string) => Promise<Sources["links"]>;
   // BR-15, BR-18: the export's sessions, read once per call.
   sessionsById: () => ReadonlyMap<string, SessionFacts>;
-  devAgents: { handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }> };
+  // BR-15: `heldTickets`, the tickets of the project whose work waits unsent behind its dev agent's question or pause.
+  devAgents: { handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }>; heldTickets(projectId: string): Promise<ReadonlyMap<number, TicketHold>> };
   // `subject`: what the research's name says it is about (`researcher` BR-10).
   research: (projectId: string, text: string, followsSessionId: string | null, subject: string) => Promise<{ agentSessionId: string | null }>;
   // BR-10: the deepening sent to the earlier research as a reply, the session it went on in; null when that session is gone.
@@ -207,16 +209,23 @@ export function createTicketService({
   const launching = new Set<string>();
   const keyOf = (root: string, id: number) => `${root}\u0000${String(id)}`;
   const now = () => clock.now().toISOString();
-  // BR-15: a ticket Selo Ops handed (a `launched` event) and still « En cours » on its own, not landed, whose session runs
-  // nowhere: none started STALL_MS after the hand-off, or one ended with no landing entry waiting, or one the export no
-  // longer has (a session not listed yet gets STALL_MS from its record).
-  const stallsOf = (tickets: StoredTicket[], waiting: ReadonlyMap<number, unknown>): Map<number, Stall> => {
+  // BR-15: a ticket Selo Ops handed (a `launched` event), not landed, still « En cours » on its own or set back by hand to
+  // « À trier » or « Accepté », whose session runs nowhere: its work held unsent (`held`, at once), none started STALL_MS
+  // after the hand-off, or one ended with no landing entry waiting, or one the export no longer has (a session not listed
+  // yet gets STALL_MS from its record).
+  const isStallable = (t: StoredTicket) => (t.status === "in_progress" ? !t.isStatusManual : t.isStatusManual && (t.status === "new" || t.status === "accepted"));
+  const stallsOf = (tickets: StoredTicket[], waiting: ReadonlyMap<number, unknown>, held: ReadonlyMap<number, TicketHold> = new Map()): Map<number, Stall> => {
     const stalls = new Map<number, Stall>();
-    const handed = tickets.filter((t) => t.status === "in_progress" && !t.isStatusManual && t.handedAt !== null && t.landed === null && t.history.some((h) => h.kind === "launched"));
+    const handed = tickets.filter((t) => isStallable(t) && t.handedAt !== null && t.landed === null && t.history.some((h) => h.kind === "launched"));
     if (handed.length === 0) return stalls;
     const sessions = sessionsById();
     for (const t of handed) {
       if (waiting.has(t.id)) continue;
+      const hold = t.sessionId === null ? held.get(t.id) : undefined;
+      if (hold !== undefined) {
+        stalls.set(t.id, hold);
+        continue;
+      }
       const state = t.sessionId === null ? null : (sessions.get(t.sessionId)?.state ?? null);
       if (state === "live") continue;
       if (state === "ended") {
@@ -251,10 +260,12 @@ export function createTicketService({
     return waiting;
   };
   type Facts = Pick<TicketView, "stall" | "landingWorktree" | "landingProjectId">;
-  const factsOf = (projectId: string, root: string, id: number): Facts => {
+  const heldOf = (projectId: string) => devAgents.heldTickets(projectId).catch(() => new Map<number, TicketHold>());
+  const factsOf = async (projectId: string, root: string, id: number): Promise<Facts> => {
+    const held = await heldOf(projectId);
     const tickets = ticketsOf(readDoc(root));
     const waiting = waitingOf(projectId, tickets);
-    return { stall: stallsOf(tickets, waiting).get(id) ?? null, landingWorktree: waiting.get(id)?.worktree ?? null, landingProjectId: waiting.get(id)?.projectId ?? null };
+    return { stall: stallsOf(tickets, waiting, held).get(id) ?? null, landingWorktree: waiting.get(id)?.worktree ?? null, landingProjectId: waiting.get(id)?.projectId ?? null };
   };
   const view = (root: string, t: StoredTicket, facts: Facts = { stall: null, landingWorktree: null, landingProjectId: null }): TicketView => ({ ...t, isEstimating: estimating.has(keyOf(root, t.id)), ...facts });
   type TicketEvent = StoredTicket["history"][number];
@@ -444,7 +455,7 @@ export function createTicketService({
       // A landing just made whose link failed to read would show its ticket ended with nothing to land: none this read.
       const tickets = ticketsOf(doc);
       const waiting = waitingOf(projectId, tickets);
-      const stalls = needsLinks && sources.links === null ? new Map<number, Stall>() : stallsOf(tickets, waiting);
+      const stalls = needsLinks && sources.links === null ? new Map<number, Stall>() : stallsOf(tickets, waiting, await heldOf(projectId));
       return { tickets: tickets.map((t) => view(root, t, { stall: stalls.get(t.id) ?? null, landingWorktree: waiting.get(t.id)?.worktree ?? null, landingProjectId: waiting.get(t.id)?.projectId ?? null })), skippedCount: doc.entries.length - tickets.length };
     },
 
@@ -509,7 +520,9 @@ export function createTicketService({
 
     // `workbench` FR-44, FR-45, `ticket` BR-07; BR-16: `researchSessionId`, the research that made the edit, kept on its
     // « edited » event; `guard`: the caller's own rules on the ticket as read in the write (`ticket` BR-23), throwing to refuse.
-    update(projectId: string, id: number, patch: TicketPatch, researchSessionId?: string, guard?: (t: StoredTicket) => void): TicketView {
+    // Not async: the write and its refusals happen before it returns (BR-16 catches them); only the facts read after it
+    // (BR-15's holds) are awaited.
+    update(projectId: string, id: number, patch: TicketPatch, researchSessionId?: string, guard?: (t: StoredTicket) => void): Promise<TicketView> {
       const root = projects.rootOf(projectId);
       const files = patch.attachments === undefined ? undefined : attachments.describe(patch.attachments);
       const changed = change(root, id, (t) => {
@@ -540,7 +553,7 @@ export function createTicketService({
         return isAccepted ? { ...edited, ...asDev(edited) } : edited;
       });
       if (changed.type === "dev" && changed.estimate === null && !estimating.has(keyOf(root, id))) void estimate(root, changed);
-      return view(root, changed, factsOf(projectId, root, id));
+      return factsOf(projectId, root, id).then((facts) => view(root, changed, facts));
     },
 
     // `ticket` BR-06: a dev, idea or bug ticket handed to the dev agent once, with its number; BR-17: an idea not handed
@@ -551,7 +564,7 @@ export function createTicketService({
       const root = projects.rootOf(projectId);
       const ticket = find(root, id);
       const key = keyOf(root, id);
-      if ((ticket.handedAt !== null && factsOf(projectId, root, id).stall === null) || launching.has(key)) throw new ConflictError("already_launched", `Ticket ${String(id)} was already handed to the dev agent`);
+      if ((ticket.handedAt !== null && (await factsOf(projectId, root, id)).stall === null) || launching.has(key)) throw new ConflictError("already_launched", `Ticket ${String(id)} was already handed to the dev agent`);
       launching.add(key);
       try {
         // BR-15: a relaunch leaves the bug list's bug as its first launch set it (« lancé »), its fix no longer refused.
@@ -623,7 +636,8 @@ export function createTicketService({
         sessionId,
         workProjectId: workProjectId === projectId ? null : workProjectId,
         handedAt: t.handedAt ?? now(),
-        ...(t.isStatusManual || t.status === "done" ? {} : { status: "in_progress" as const }),
+        // BR-07: its session starting is its launch happening, a status set back by hand to « À trier » or « Accepté » included.
+        ...((t.isStatusManual ? t.status === "new" || t.status === "accepted" : t.status !== "done") ? { status: "in_progress" as const, isStatusManual: false } : {}),
         history: [...t.history, event("session", null, sessionId)],
       }));
     },

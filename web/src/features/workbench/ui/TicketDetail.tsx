@@ -5,11 +5,11 @@ import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
-import { ArchiveIcon, CheckIcon, CloseIcon, PlayIcon, RenameIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, CheckIcon, CloseIcon, PlayIcon, RenameIcon, RobotIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import { actionsOf, dueOf, isStalled, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
-import { columnLabel } from "./TicketBoard.tsx";
+import { columnLabel, stallText } from "./TicketBoard.tsx";
 import { editedFieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
 import type { UploadAttachment } from "../../sessions/ui/useAttachments.ts";
 import { TicketFiles } from "./TicketFiles.tsx";
@@ -30,6 +30,7 @@ const ACTION_ICONS: Record<TicketAction, ReactNode> = {
   acceptDev: <CheckIcon />,
   launchDev: <PlayIcon />,
   launchFix: <PlayIcon />,
+  openAgent: <RobotIcon />,
   research: <SearchIcon />,
   archive: <ArchiveIcon />,
   restore: <UnarchiveIcon />,
@@ -158,7 +159,7 @@ export function TicketDetail({
           ))}
         </ol>
       )}
-      {ticket?.stall && card.status === "in_progress" && draft === null && <p className={styles.detailMeta}>{t(`workbench.ticket.stall.${ticket.stall}`)}</p>}
+      {stallText(card, now) !== null && draft === null && <p className={styles.detailMeta}>{stallText(card, now)}</p>}
       {ticket !== null && draft === null && (
         <div className={styles.detailActions}>
           {actionsOf(card).map((action) =>

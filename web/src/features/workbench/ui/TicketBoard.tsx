@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type DragEvent, type MouseEvent } from "r
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
+import { Button } from "../../../shared/ui/Button.tsx";
 import { ContextMenu, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { ArchiveIcon, BackIcon, ChevronRightIcon, CopyIcon, PlusIcon, RobotIcon, SearchIcon, TrashIcon } from "../../../shared/ui/icons.tsx";
@@ -14,6 +15,7 @@ import {
   DRAG_COLUMNS,
   dueOf,
   FOLDED_COLUMNS_KEY,
+  isHeld,
   isStalled,
   parseFoldedColumns,
   TICKET_TYPES,
@@ -32,6 +34,15 @@ import styles from "./Tickets.module.css";
 
 const AGE_UNITS = { s: "s", min: "min", h: "h", d: "j" };
 export const columnLabel = (status: TicketStatus) => t(`workbench.ticket.status.${status}` as MessageKey);
+// `ticket` BR-15: handed, set back by hand to « À trier » or « Accepté », and no session ever started for it.
+export const isSetBack = (c: Card) => isStalled(c) && c.status !== "in_progress" && c.ticket?.stall === "no_session";
+// `ticket` BR-15: why a stalled or held ticket waits, on its card and in its detail; null while it does not.
+export function stallText(c: Card, now: number): string | null {
+  const ticket = c.ticket;
+  if (ticket === null || ticket.stall === null || !isStalled(c)) return null;
+  if (isSetBack(c) && ticket.handedAt !== null) return t("workbench.ticket.setBackReason", { age: formatAge(now - new Date(ticket.handedAt).getTime(), AGE_UNITS), column: columnLabel(c.status) });
+  return t(`workbench.ticket.stall.${ticket.stall}`);
+}
 
 // `workbench` FR-42 to FR-45: the board, its filters and search, its columns (« Archivé » folded at the right, « Livré »
 // its newest three then « Voir plus »), a card dragged between « À trier », « Accepté » and « Archivé ». Below 640 px one
@@ -49,6 +60,7 @@ export function TicketBoard({
   launchBlock,
   launchDefaults,
   checkoutBranch,
+  onOpenAgent,
   hasMoreDone,
   isMorePending,
   onMoreDone,
@@ -75,6 +87,8 @@ export function TicketBoard({
   launchDefaults: DevLaunchDefaults | undefined;
   // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
   checkoutBranch: string | undefined;
+  // `ticket` BR-15: opens the project's dev agent, which holds a ticket's work; none while it has no dev agent.
+  onOpenAgent?: (() => void) | undefined;
   // « Livré »: more landed works to read.
   hasMoreDone: boolean;
   isMorePending: boolean;
@@ -141,8 +155,11 @@ export function TicketBoard({
     const isDraggable = c.ticket !== null && DRAG_COLUMNS.has(c.status);
     const entryStatus = c.entry === null ? null : statusOf(c.entry);
     const isCardStalled = isStalled(c);
+    const isCardHeld = isHeld(c);
+    // `ticket` BR-15: handed, set back by hand to « À trier » or « Accepté », and no session ever started for it.
+    const reason = stallText(c, now);
     const due = dueOf(c, today);
-    const launch = isCardStalled || (c.ticket !== null && c.ticket.handedAt === null && c.status === "accepted" && c.type !== "idea");
+    const launch = (isCardStalled && !isCardHeld) || (c.ticket !== null && c.ticket.handedAt === null && c.status === "accepted" && c.type !== "idea");
     return (
       <div key={c.key} className={styles.cardBox}>
         <button
@@ -165,8 +182,8 @@ export function TicketBoard({
           <span className={styles.cardTitle}>{c.title}</span>
           <span className={styles.cardMeta}>
             {isCardStalled && c.ticket?.stall && (
-              <span className={styles.tag} style={{ "--c": statusColor("failed") } as CSSProperties} title={t(`workbench.ticket.stall.${c.ticket.stall}`)}>
-                {t("workbench.ticket.stalled")}
+              <span className={styles.tag} style={{ "--c": isCardHeld ? "var(--warn)" : statusColor("failed") } as CSSProperties}>
+                {isCardHeld ? t(`workbench.ticket.held.${c.ticket.stall}` as MessageKey) : isSetBack(c) ? t("workbench.ticket.setBack") : t("workbench.ticket.stalled")}
               </span>
             )}
             {c.status === "in_progress" && !isCardStalled && (
@@ -195,6 +212,7 @@ export function TicketBoard({
             {c.ticket?.fields.scope !== undefined && <span>{c.ticket.fields.scope}</span>}
             {c.ticket?.fields.where !== undefined && <span>{c.ticket.fields.where}</span>}
           </span>
+          {reason !== null && <span className={styles.stallReason}>{reason}</span>}
         </button>
         {c.ticket !== null && (
           <span className={styles.cardDelete}>
@@ -203,9 +221,10 @@ export function TicketBoard({
             </IconButton>
           </span>
         )}
-        {launch && (
+        {(launch || (isCardStalled && onOpenAgent !== undefined)) && (
           <span className={styles.cardActions}>
-            <DevLaunchButton
+            {launch && (
+              <DevLaunchButton
               label={t(c.type === "bug" ? (isCardStalled ? "workbench.ticket.relaunchFix" : "workbench.ticket.launchFix") : isCardStalled ? "workbench.ticket.relaunchDev" : "workbench.ticket.launchDev")}
               align="start"
               disabled={launchingKey !== null || launchBlock !== null}
@@ -214,7 +233,14 @@ export function TicketBoard({
               checkoutBranch={checkoutBranch}
               summary={t("workbench.devLaunch.toAgent", { subject: c.number === null ? c.title : `#${String(c.number)} ${c.title}` })}
               onLaunch={(launch) => onLaunch(c, launch)}
-            />
+              />
+            )}
+            {isCardStalled && onOpenAgent !== undefined && (
+              <Button size="sm" onClick={onOpenAgent}>
+                <RobotIcon />
+                {t("workbench.ticket.action.openAgent")}
+              </Button>
+            )}
           </span>
         )}
       </div>

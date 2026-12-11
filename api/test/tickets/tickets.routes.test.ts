@@ -5,10 +5,10 @@ import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
-import { sessionNames } from "../../src/features/sessions/sessions.table.js";
+import { sessionNames, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { ticketsResponseSchema, ticketViewSchema } from "../../src/features/tickets/tickets.schema.js";
-import { buildBug, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { buildBug, buildPendingFile, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `ticket` BR-01 to BR-10, `workbench` FR-42 to FR-50: the board's tickets.
@@ -440,6 +440,132 @@ describe("tickets", () => {
       expect(live?.stall).toBeNull();
       expect([refused.status, refused.body.code]).toEqual([409, "already_launched"]);
       expect(manual?.stall).toBeNull();
+    });
+
+    it("stalls a handed ticket the person moved back to « Accepté » with no session, and launches it again", async () => {
+      // Arrange: #240, the person dragged the handed ticket back before any session started.
+      await handOne();
+      await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "accepted" }).expect(200);
+      const early = (await list())[0]?.stall;
+      ctx.clock.set("2026-11-23T10:10:00.000Z");
+
+      // Act
+      const stalled = (await list())[0];
+      const again = await launch();
+
+      // Assert
+      expect(early).toBeNull();
+      expect(stalled).toMatchObject({ status: "accepted", isStatusManual: true, stall: "no_session" });
+      expect(again.body).toMatchObject({ status: "in_progress", isStatusManual: false, stall: null });
+    });
+
+    it("says at once that its work waits behind the dev agent's question, never sent meanwhile", async () => {
+      // Arrange: #240, the dev agent waits on the person's answer to its question tool, so its events stay queued.
+      ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ phase: "awaiting-answer" }) }));
+      ctx.seed.pending(buildPendingFile({ sessionId: DEV_ID }));
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+      await handOne();
+      await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "accepted" }).expect(200);
+
+      // Act
+      const held = (await list())[0];
+      const watch = ctx.watch();
+      await watch.tick();
+      ctx.clock.set("2026-11-23T10:30:00.000Z");
+      await watch.tick();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      // Assert
+      expect(held?.stall).toBe("agent_question");
+      expect(ctx.resumes).toEqual([]);
+      expect((await queued())[DEV_ID]).toHaveLength(1);
+    });
+
+    it("sends its work to a dev agent at rest, with no hold said", async () => {
+      // Arrange: the control of the case above, the same agent at rest.
+      ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ phase: "turn-ended" }) }));
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+      await handOne();
+
+      // Act
+      const atRest = (await list())[0];
+      const watch = ctx.watch();
+      await watch.tick();
+      ctx.clock.set("2026-11-23T10:30:00.000Z");
+      await watch.tick();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      // Assert
+      expect(atRest?.stall).toBeNull();
+      expect(ctx.resumes.map((r) => r.sessionId)).toEqual([DEV_ID]);
+    });
+
+    it("says its work is kept for a dev agent Selo Ops stopped, « En pause », and the edit's answer says it too", async () => {
+      // Arrange
+      const agent = buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ phase: "working" }) });
+      ctx.seed.session(agent);
+      await ctx.db.insert(sessionStops).values({ sessionId: DEV_ID, runId: agent.current!.id, stoppedAt: ctx.clock.now(), isBeforeReply: false, reason: null });
+      await handOne();
+
+      // Act
+      const edited = await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "accepted" }).expect(200);
+
+      // Assert
+      expect(edited.body.stall).toBe("agent_paused");
+      expect((await list())[0]?.stall).toBe("agent_paused");
+    });
+
+    it("says no hold for a ticket whose work waits for another project's dev agent", async () => {
+      // Arrange: the same agent, switched off, holds a work handed on from another project with the same number.
+      await handOne();
+      await ctx.db.insert(appSettings).values({ key: "disabledAgents", value: { [id]: ["devAgent"] } });
+      await ctx.db.update(appSettings).set({ value: { [DEV_ID]: [{ work: { request: "#1 Autre", bugId: null, ticketId: 1, originProjectId: "other-project" } }] } }).where(eq(appSettings.key, "orchestratorEvents"));
+
+      // Act
+      const ticket = (await list())[0];
+
+      // Assert
+      expect(ticket?.stall).toBeNull();
+    });
+
+    it("says its work is kept for a dev agent switched off, and never once that work was sent", async () => {
+      // Arrange
+      await handOne();
+      await ctx.db.insert(appSettings).values({ key: "disabledAgents", value: { [id]: ["devAgent"] } });
+
+      // Act
+      const kept = (await list())[0]?.stall;
+      await ctx.db.delete(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
+      const sent = (await list())[0]?.stall;
+
+      // Assert
+      expect([kept, sent]).toEqual(["agent_paused", null]);
+    });
+
+    it("moves a ticket set back by hand to « En cours » once the session it was handed for starts", async () => {
+      // Arrange
+      await handOne();
+      await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "accepted" }).expect(200);
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+
+      // Act
+      await request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot Export", title: "Export", isAutoMode: true, ticketId: 1 }).expect(201);
+
+      // Assert
+      expect((await list())[0]).toMatchObject({ status: "in_progress", isStatusManual: false, sessionId: LAUNCHED_SESSION_ID });
+    });
+
+    it("leaves an archived ticket archived when its session starts", async () => {
+      // Arrange
+      await handOne();
+      await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "archived" }).expect(200);
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+
+      // Act
+      await request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot Export", title: "Export", isAutoMode: true, ticketId: 1 }).expect(201);
+
+      // Assert
+      expect((await list())[0]).toMatchObject({ status: "archived", isStatusManual: true, stall: null });
     });
   });
 

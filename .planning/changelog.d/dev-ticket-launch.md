@@ -1,0 +1,1 @@
+- Corrigé — Un ticket confié à l'agent dev ne reste plus sans issue : quand sa session ne démarre pas, la carte dit pourquoi (l'agent attend ta réponse, est en pause, ou n'a rien lancé) et propose d'ouvrir l'agent ou de relancer, même remise en « Accepté » ; elle repasse « En cours » dès que sa session démarre.

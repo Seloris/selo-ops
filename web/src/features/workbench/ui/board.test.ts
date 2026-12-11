@@ -148,12 +148,24 @@ describe("actionsOf (workbench FR-48)", () => {
 
   it("launches a stalled ticket again while « En cours », a landing entry of its session moving it out (ticket BR-15)", () => {
     const handed = { status: "in_progress" as const, handedAt: "2026-11-22T00:00:00.000Z", sessionId: "s-1", stall: "session_ended" as const };
-    expect(of({ type: "dev", ...handed })).toEqual(["launchDev", "archive"]);
-    expect(of({ type: "bug", ...handed })).toEqual(["launchFix", "archive"]);
-    expect(of({ type: "idea", ...handed })).toEqual(["launchDev", "archive"]);
+    expect(of({ type: "dev", ...handed })).toEqual(["launchDev", "openAgent", "archive"]);
+    expect(of({ type: "bug", ...handed })).toEqual(["launchFix", "openAgent", "archive"]);
+    expect(of({ type: "idea", ...handed })).toEqual(["launchDev", "openAgent", "archive"]);
     const [card] = cardsOf([ticket({ type: "dev", ...handed, landingWorktree: "w" })], [entry("w", "s-1")], []);
     expect(card?.status).toBe("ready");
     expect(card === undefined ? null : actionsOf(card)).toEqual([]);
+  });
+
+  it("launches again a handed ticket set back by hand to « Accepté » with no session (ticket BR-15)", () => {
+    const setBack = { status: "accepted" as const, isStatusManual: true, handedAt: "2026-11-22T00:00:00.000Z", stall: "no_session" as const };
+    expect(of({ type: "dev", ...setBack })).toEqual(["launchDev", "openAgent", "archive"]);
+    expect(of({ type: "dev", ...setBack, status: "new" })).toEqual(["launchDev", "openAgent", "archive"]);
+  });
+
+  it("opens the dev agent, never a relaunch, while its question or its pause holds the ticket's work (ticket BR-15)", () => {
+    const held = { handedAt: "2026-11-22T00:00:00.000Z", stall: "agent_question" as const };
+    expect(of({ type: "dev", status: "in_progress", ...held })).toEqual(["openAgent", "archive"]);
+    expect(of({ type: "bug", status: "accepted", ...held, stall: "agent_paused" })).toEqual(["openAgent", "archive"]);
   });
 });
 

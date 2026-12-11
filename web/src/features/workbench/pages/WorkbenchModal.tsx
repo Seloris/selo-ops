@@ -418,11 +418,14 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const moveTo = (card: Card, status: TicketStatus) => {
     if (card.ticket !== null) patchTicket(card.ticket.id, { status });
   };
+  // `ticket` BR-15: a ticket held behind its dev agent's question or pause opens that agent in Sessions live.
+  const openAgent = devAgentId ? () => void navigate(`/?session=${encodeURIComponent(devAgentId)}`) : undefined;
   // FR-48: each action of a ticket's detail; an idea's « Lancer un dev » goes as a dev's (`ticket` BR-06).
   const act = (card: Card, action: TicketAction, choices?: DevLaunch) => {
     const ticket = card.ticket;
     if (ticket === null) return;
-    if (action === "accept") patchTicket(ticket.id, { status: "accepted" });
+    if (action === "openAgent") openAgent?.();
+    else if (action === "accept") patchTicket(ticket.id, { status: "accepted" });
     else if (action === "acceptDev") patchTicket(ticket.id, { type: "dev", status: "accepted" }, () => showToast(t("workbench.ticket.acceptedDev", { id: ticket.id }), "done"));
     else if (action === "launchDev" || action === "launchFix") sendTicket(ticket.id, choices);
     else if (action === "research") deepen(ticket.id);
@@ -475,6 +478,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           launchBlock={ticketLaunchBlock}
           launchDefaults={launchDefaults}
           checkoutBranch={checkoutBranch}
+          onOpenAgent={openAgent}
           hasMoreDone={landed.hasNextPage}
           isMorePending={landed.isFetchingNextPage}
           onMoreDone={() => void landed.fetchNextPage()}

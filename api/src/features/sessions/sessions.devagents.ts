@@ -14,6 +14,7 @@ import { messageOf, storeOf, type OrchestratorEvents } from "./sessions.orchestr
 import type { SessionLinkRepository, SessionNameRepository, SessionOrchestratorRepository, SessionParentRepository } from "./sessions.repository.js";
 import type { DevAgentWork, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
+import type { TicketHold } from "../tickets/tickets.service.js";
 
 // `dev-agent` BR-01 to BR-05: one « dev » orchestrator per project, started on the person's « Agent dev », kept for good.
 
@@ -64,7 +65,7 @@ export function createDevAgents({
   names: Pick<SessionNameRepository, "list" | "save" | "remove">;
   parents: Pick<SessionParentRepository, "moveChildren">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
-  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "apiUrlGiven" | "moveApiUrl" | "chainsOf" | "queueHandover">;
+  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "queuedWorks" | "apiUrlGiven" | "moveApiUrl" | "chainsOf" | "queueHandover">;
   bugs: Pick<BugService, "assertFixable">;
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
   notify: Pick<PushService, "moveNotify">;
@@ -138,6 +139,21 @@ export function createDevAgents({
         ...(originProjectId === undefined ? {} : { originProjectId }),
       });
       return { devAgentId };
+    },
+
+    // `ticket` BR-15: the project's tickets whose work waits unsent behind what holds its dev agent's events (`session`
+    // BR-42): its question waiting on the person, or the agent switched off or « En pause » (BR-06, BR-09); only its own
+    // dev agent's, a ticket handed on to another project's (BR-14) showing none.
+    async heldTickets(projectId: string): Promise<Map<number, TicketHold>> {
+      const own = (await devAgentsByProjectOf(appSettings))[projectId];
+      const ticketIds = (await orchestratorEvents.queuedWorks()).flatMap(([id, w]) => (id === own && w.originProjectId === undefined && w.ticketId != null ? [w.ticketId] : []));
+      const held = new Map<number, TicketHold>();
+      if (own === undefined || ticketIds.length === 0) return held;
+      // shortcut: the whole sessions list for one agent's state, only while a ticket's work waits; upgrade if the board slows.
+      const agent = (await sessions.list()).sessions.find((s) => s.id === own);
+      const hold = (await disabledDevAgentIdsOf(appSettings)).has(own) || agent?.isStopped === true ? "agent_paused" : agent?.state === "awaiting-answer" ? "agent_question" : null;
+      if (hold !== null) for (const ticketId of ticketIds) held.set(ticketId, hold);
+      return held;
     },
 
     // sessions-live FR-103: each project's recorded dev agent.

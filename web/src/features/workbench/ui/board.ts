@@ -135,16 +135,21 @@ export function selectedKeyOf(params: { ticket: string | null; entry: string | n
   return null;
 }
 
-// `ticket` BR-15: a ticket « En cours » whose session runs nowhere, shown stalled and launched again.
-export const isStalled = (card: Pick<Card, "status" | "ticket">) => card.status === "in_progress" && card.ticket !== null && card.ticket.stall !== null;
+// `ticket` BR-15: a handed ticket « En cours », or set back by hand to « À trier » or « Accepté », whose session runs
+// nowhere, shown stalled and launched again; held, its work waits unsent behind its dev agent's question or pause, which
+// the person opens instead, a relaunch waiting there the same.
+const STALL_COLUMNS: ReadonlySet<TicketStatus> = new Set(["new", "accepted", "in_progress"]);
+export const isStalled = (card: Pick<Card, "status" | "ticket">) => STALL_COLUMNS.has(card.status) && card.ticket !== null && card.ticket.stall !== null;
+export const isHeld = (card: Pick<Card, "status" | "ticket">) => isStalled(card) && (card.ticket?.stall === "agent_question" || card.ticket?.stall === "agent_paused");
 
 // FR-48: the actions of a ticket by its type and status.
-export type TicketAction = "accept" | "acceptDev" | "launchDev" | "launchFix" | "research" | "archive" | "restore";
+export type TicketAction = "accept" | "acceptDev" | "launchDev" | "launchFix" | "openAgent" | "research" | "archive" | "restore";
 export function actionsOf(card: Pick<Card, "type" | "status" | "ticket">): TicketAction[] {
   if (card.ticket === null) return [];
   const { type, status } = card;
   if (status === "archived") return ["restore"];
-  if (isStalled(card)) return [type === "bug" ? "launchFix" : "launchDev", "archive"];
+  if (isHeld(card)) return ["openAgent", "archive"];
+  if (isStalled(card)) return [type === "bug" ? "launchFix" : "launchDev", "openAgent", "archive"];
   const launch: TicketAction[] = card.ticket.handedAt !== null ? [] : type === "dev" || type === "idea" ? ["launchDev"] : type === "bug" ? ["launchFix"] : [];
   if (type === "idea") return status === "new" || status === "accepted" ? ["acceptDev", "research", ...launch, "archive"] : ["archive"];
   if (status === "new") return ["accept", ...launch, "archive"];

@@ -100,8 +100,10 @@ export const ticketSchema = z
   .meta({ id: "StoredTicket" });
 export type StoredTicket = z.infer<typeof ticketSchema>;
 
-// `ticket` BR-15: why a ticket handed to the dev agent stalls, null while it does not.
-export const TICKET_STALLS = ["no_session", "session_ended", "session_gone"] as const;
+// `ticket` BR-15: why a ticket handed to the dev agent stalls, null while it does not; `agent_question` and `agent_paused`:
+// its work still waits unsent, held by its dev agent's question or by the agent switched off or « En pause ».
+export const TICKET_STALLS = ["no_session", "session_ended", "session_gone", "agent_question", "agent_paused"] as const;
+export const TICKET_HOLDS = ["agent_question", "agent_paused"] as const;
 // `ticket` BR-18: `landingWorktree`, the worktree of the landing entry that holds its work, null without one.
 // `ticket` BR-19: `landingProjectId`, that entry's project when it is another one the ticket was handed on to, else null.
 export const ticketViewSchema = ticketSchema.extend({ isEstimating: z.boolean(), stall: z.enum(TICKET_STALLS).nullable(), landingWorktree: z.string().nullable(), landingProjectId: z.string().nullable() }).meta({ id: "Ticket" });

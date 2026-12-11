@@ -130,6 +130,14 @@ export async function seedBugReports(db: Database, now: number, project: { id: s
     handedAt: handed, sessionId: null, landed: null, researchSessionId: null,
     history: [{ at: handed, kind: "created", from: null, to: "new" }, { at: handed, kind: "launched", from: "new", to: "in_progress" }],
   };
+  // `ticket` BR-15: a dev handed 20 minutes ago, set back by hand to « Accepté » before any session started, stalled there.
+  const handedBack = at(20 * 60).toISOString();
+  const setBack: StoredTicket = {
+    id: 3, type: "dev", status: "accepted", isStatusManual: true, title: "Revoir l'ordre des arrêts du jour", fields: { description: "Les arrêts du matin d'abord." },
+    estimate: null, intake: "manual", rawText: null, suggestedType: null, source: null, createdAt: handedBack,
+    handedAt: handedBack, sessionId: null, landed: null, researchSessionId: null,
+    history: [{ at: handedBack, kind: "created", from: null, to: "new" }, { at: handedBack, kind: "launched", from: "new", to: "in_progress" }, { at: at(13 * 60).toISOString(), kind: "status", from: "in_progress", to: "accepted" }],
+  };
   mkdirSync(join(project.root, ".planning"), { recursive: true });
-  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 3, tickets: [ticket, stalled] }, null, 2)}\n`);
+  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 4, tickets: [ticket, stalled, setBack] }, null, 2)}\n`);
 }

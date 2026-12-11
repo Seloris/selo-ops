@@ -7884,6 +7884,8 @@
               "no_session",
               "session_ended",
               "session_gone",
+              "agent_question",
+              "agent_paused",
               null
             ]
           },

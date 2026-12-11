@@ -9636,7 +9636,7 @@ export interface components {
             history: components["schemas"]["TicketEvent"][];
             isEstimating: boolean;
             /** @enum {string|null} */
-            stall: "no_session" | "session_ended" | "session_gone" | null;
+            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | null;
             landingWorktree: string | null;
             landingProjectId: string | null;
         };
