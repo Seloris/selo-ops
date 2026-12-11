@@ -1,1 +1,0 @@
-- Ajouté — Une session écrite par une ancienne version du plugin se recrée d'un clic droit, « Recréer avec le plugin à jour » : l'ancienne est archivée et la nouvelle reprend sa demande, son nom, son épingle et sa place sous le même orchestrateur ou agent dev.
