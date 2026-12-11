@@ -1,0 +1,26 @@
+/* `app` FR-39: the side column, then the page; below 1100 px the column stacks above it. */
+.life {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 8px 16px 32px;
+}
+
+.main {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.status {
+  padding: 24px 16px;
+}
+
+@media (max-width: 1099px) {
+  .life {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

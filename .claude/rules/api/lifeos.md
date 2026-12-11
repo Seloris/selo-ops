@@ -1,0 +1,12 @@
+---
+description: "api — LifeOS: Areas, projects, to-dos, reminders, favourites, the notes' git vault. Use when changing the files it covers."
+paths:
+  - "api/src/features/life/**"
+  - "api/test/life/**"
+  - "api/src/seed/demo.life.ts"
+---
+
+# api — LifeOS
+
+- Areas, LifeOS projects, to-dos and favourites live in Selo Ops' database (`life_*` tables, `src/features/life/`), under `/v1/life`; days and reminder moments are the machine's local time (`life.dates.ts`), never UTC. A to-do's reminder (`life` BR-03) raises once per occurrence (`remindedFor` = `{dueDate}T{reminderTime}`) through `push.remind` (a `notifications` row of state `reminder`, its to-do's id as `sessionId`, and a push to every device whatever the notify choice); `app.lifeReminders.tick()` runs every 30 s from `server.ts` and from the demo (its fake pusher), never `createApp`; a failed centre entry throws in `remind` and leaves `remindedFor` unset, so that the next tick retries. A repeated to-do's check takes `fromDueDate` (the due date the person saw) and moves only while it still matches. The demo seeds one reminder already raised, in the centre.
+- The vault (`life.vault.ts`): its folder in `app_settings`' `lifeVault` (`{path}`, the demo's `{path, isDemo: true}`), its sync's state in `lifeVaultSync`. Notes are read from the folder on each request (a walk of `*.md` outside dot folders, no index); a note is addressed by its vault-relative path in `?path=`, checked inside the vault, markdown, outside dot folders, a regular file. Every write of the vault runs one at a time (`serial`), the sync's rebase included. git runs in the vault through `execFile` (no shell, `GIT_TERMINAL_PROMPT=0`): each change Selo Ops writes is `add -A` of the markdown pathspec alone, then a commit (a refused add or commit sets the sync state `failed`, and stops the sync before its push); `app.vaultSync.tick()` (every 10 minutes from `server.ts` only, never the demo) commits outside edits the same way, `fetch`, `rebase --autostash` on `origin/{branch}` (a conflict aborted, state `conflict`), then `push origin HEAD`, never `--force`. An Area's or project's folder moves before its database row changes, a rename onto an existing folder `409 folder_exists`, one Windows holds `409 folder_busy`; a deleted one's notes go to the root, one whose title the root holds staying in place. Tests use temporary repositories and a local bare one as `origin`, with a local identity, no signing and no hooks: never GitHub. The demo seeds the mockup's data and a vault in its scratch folder with no remote.

@@ -8,11 +8,38 @@
   padding: 0 16px;
 }
 
-/* app FR-03: the mark and the wordmark, side by side. */
+/* app FR-03: the mark and the wordmark, side by side. The line never overflows: the brand gives way first, its update
+   badge's label truncating, while the tabs and buttons keep their size. */
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+.brand > :not(div) {
+  flex: none;
+}
+
+/* The update badge (a dropdown: its root a div, its trigger a button) shrinks, its label ending in an ellipsis. */
+.brand > div {
+  min-width: 0;
+}
+
+.brand > div > button {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.brand > div > button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bar > nav,
+.spaces {
+  flex: none;
 }
 
 .mark {
@@ -57,6 +84,13 @@
   display: contents;
 }
 
+/* app FR-38: the space switch takes room; below 1440 px the line's gaps narrow so that it stays one line. */
+@media (max-width: 1439px) {
+  .bar {
+    column-gap: 10px;
+  }
+}
+
 /* A phone has no room for one line: the page's part wraps under the tabs. */
 /* Too narrow for one line: the page's part takes a line of its own under the rest (an empty one stays a spacer). */
 @media (max-width: 1099px) {
@@ -75,4 +109,59 @@
   .bar {
     padding: 6px 12px;
   }
+}
+
+/* app FR-38: « SELO LIFEOS », its suffix in the LifeOS colour. */
+.lifeSuffix {
+  font-weight: 500;
+  color: var(--life);
+}
+
+/* app FR-38: the space switch, two compact pills in one track, so that the Code space's line still holds at 1280 px. */
+.spaces {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.space {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.space[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-control);
+}
+
+.space:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.spaceCount {
+  padding: 0 6px;
+  font-size: 0.78em;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+
+.spaceWarn {
+  color: var(--warn);
+  background: var(--warn-soft);
 }

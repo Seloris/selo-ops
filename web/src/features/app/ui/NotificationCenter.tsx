@@ -13,7 +13,7 @@ import type { SoundSettings } from "../../../shared/lib/sounds.ts";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { LogoTile } from "../../sessions/ui/ProjectLogo.tsx";
 import { logoOf, type SavedLogo } from "../../sessions/ui/projectLogo.ts";
-import { ageText, byDay, unreadCount, type Notification } from "../data/notificationView.ts";
+import { ageText, byDay, isReminder, unreadCount, type Notification } from "../data/notificationView.ts";
 import type { PushDevice } from "../data/usePushDevice.ts";
 import styles from "./NotificationCenter.module.css";
 
@@ -63,7 +63,8 @@ export function NotificationCenter({
   list: CentreList;
   // null: all of them.
   onMarkRead: (id: number | null) => void;
-  onOpen: (sessionId: string) => void;
+  // A session's notification opens the session, a reminder its to-do (`life` BR-03).
+  onOpen: (notification: Notification) => void;
   // The export's projects, for « Par projet ».
   projects: { id: string; name: string }[];
   // The sessions the export still holds: another one is « Session introuvable »; undefined while unknown (none gone then).
@@ -138,7 +139,7 @@ export function NotificationCenter({
               onPick={(n) => {
                 if (!n.isRead) onMarkRead(n.id);
                 close();
-                onOpen(n.sessionId);
+                onOpen(n);
               }}
             />
           ) : (
@@ -210,15 +211,25 @@ function Recent({ list, sessionIds, logos, now, onPick }: { list: CentreList; se
     <section key={group.label} aria-label={group.label}>
       <h3 className={styles.day}>{group.label}</h3>
       {group.items.map((n) => {
-        const isGone = sessionIds !== undefined && !sessionIds.has(n.sessionId);
+        const isGone = !isReminder(n) && sessionIds !== undefined && !sessionIds.has(n.sessionId);
         const content = (
           <>
-            <LogoTile logo={logoOf(n.projectName, logos?.[n.projectId])} />
-            <span className={styles.line}>
-              <span className={`${styles.state} ${styles[`tone-${toneOf(n.state)}`]}`}>
-                <StatusDot tone={toneOf(n.state)} />
-                {stateText(n.state)}
+            {isReminder(n) ? (
+              <span className={styles.reminder}>
+                <BellIcon />
               </span>
+            ) : (
+              <LogoTile logo={logoOf(n.projectName, logos?.[n.projectId])} />
+            )}
+            <span className={styles.line}>
+              {isReminder(n) ? (
+                <span className={`${styles.state} ${styles["tone-idle"]}`}>{t("app.notify.reminder")}</span>
+              ) : (
+                <span className={`${styles.state} ${styles[`tone-${toneOf(n.state)}`]}`}>
+                  <StatusDot tone={toneOf(n.state)} />
+                  {stateText(n.state)}
+                </span>
+              )}
               <span className={styles.project}>{n.projectName}</span>
               <span className={styles.age}>{ageText(n.createdAt, now)}</span>
             </span>

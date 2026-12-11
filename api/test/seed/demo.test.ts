@@ -16,6 +16,8 @@ import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
 import { todosResponseSchema } from "../../src/features/todos/todos.schema.js";
+import { lifeSchema, notesResponseSchema } from "../../src/features/life/life.schema.js";
+import { notificationsSchema } from "../../src/features/push/push.schema.js";
 import { usageQuotasSchema } from "../../src/features/usage/usage.schema.js";
 import { seedDemo } from "../../src/seed/demo.js";
 import { createDemoEstimator } from "../../src/seed/demo.todos.js";
@@ -577,5 +579,27 @@ describe("demo", { timeout: 30_000 }, () => {
       ["session", null, false, 1],
     ]);
     expect(ofOutside.messages.length).toBeGreaterThan(0);
+  });
+
+  // `life` BR-02, BR-04, BR-06: LifeOS's Areas, to-dos in every group and a vault in « démo », its notes read.
+  it("seeds LifeOS with late, today's and later to-dos, favourites and a demo vault of notes", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const life = lifeSchema.parse((await request(app).get("/v1/life").expect(200)).body);
+    const { notes } = notesResponseSchema.parse((await request(app).get("/v1/life/notes").expect(200)).body);
+
+    // Assert
+    expect(life.areas.map((a) => a.name)).toEqual(["Aria", "Santé", "Maison", "Admin et finances"]);
+    expect(new Set(life.todos.map((t) => t.dueState))).toEqual(new Set(["late", "today", null]));
+    expect(life.todos.some((t) => t.doneOn !== null)).toBe(true);
+    expect(life.favourites.some((f) => f.filing === null)).toBe(true);
+    expect(life.vault.state).toBe("demo");
+    expect(notes.find((n) => n.title === "Plan de lancement")?.filing).toEqual({ kind: "project", id: life.projects.find((p) => p.name === "Aria Cuisine")?.id });
+    expect(life.counts.notes).toBe(notes.length);
+    // `life` BR-03: one reminder already in the centre.
+    const centre = notificationsSchema.parse((await request(app).get("/v1/notifications").expect(200)).body).notifications;
+    expect(centre.filter((n) => n.state === "reminder").map((n) => n.title)).toEqual(["Déclarer la TVA du trimestre"]);
   });
 });

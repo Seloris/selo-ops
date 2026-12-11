@@ -1,0 +1,203 @@
+/* LifeOS' blocks and rows, as the mockup draws them (2026-12-07-life-space). */
+.section {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.sectionEnd {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.group {
+  margin: 10px 0 0 2px;
+  font-size: 0.78em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.muted {
+  font-size: 0.85em;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.empty {
+  margin: 0;
+  padding: 12px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  background: var(--dot);
+}
+
+.dotLarge {
+  width: 14px;
+  height: 14px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 12px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--radius-control);
+}
+
+a.row:hover {
+  border-color: var(--accent);
+}
+
+.title {
+  flex: 1;
+  min-width: 120px;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+button.title:hover {
+  color: var(--accent);
+}
+
+.done .title {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.tag {
+  padding: 1px 8px;
+  font-size: 0.78em;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+
+.late {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.soon {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.filing {
+  composes: tag;
+  color: var(--tag);
+  text-decoration: none;
+  background: color-mix(in srgb, var(--tag) 16%, transparent);
+}
+
+a.filing:hover {
+  text-decoration: underline;
+}
+
+/* The quick field fills the line, « Nouvelle to-do » at its end. */
+.quick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.quick > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.favs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--radius-control);
+}
+
+.fav a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.fav a:hover {
+  color: var(--accent);
+}
+
+.add {
+  padding: 5px 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.add svg {
+  width: 14px;
+  height: 14px;
+}
+
+.remove {
+  padding: 0 4px;
+  font: inherit;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--danger);
+}

@@ -144,6 +144,17 @@ export function createPushService({
     readChoice,
     // app FR-35: the centre's list and its read state, the same on every device.
     listNotifications: async () => ({ notifications: (await notifications.list()).map(toNotification) }),
+    // `life` BR-03: a to-do's reminder, recorded in the centre and sent to every device, whatever the notify choice. A
+    // failed record throws, so that the caller retries it at its next tick.
+    remind: async ({ todoId, title, label }: { todoId: number; title: string; label: string | null }) => {
+      const row: NewNotification = { sessionId: String(todoId), projectId: "", projectName: label ?? "", state: "reminder", title, createdAt: clock.now() };
+      await notifications.add([row]);
+      const targets = await devices.list();
+      if (targets.length === 0) return;
+      const vapid = await keys();
+      const payload = JSON.stringify({ title: label === null ? "Rappel" : `Rappel · ${label}`, body: title, tag: `reminder-${String(todoId)}`, url: `/life/todo?todo=${String(todoId)}` });
+      await Promise.allSettled(targets.map((device) => send(device, payload, vapid)));
+    },
     markRead: (id: number) => notifications.markRead(id, clock.now()),
     markAllRead: () => notifications.markAllRead(clock.now()),
     // sessions-live FR-42: a dev agent, always pinned, keeps its switch with no stored pin (`dev-agent` BR-01).

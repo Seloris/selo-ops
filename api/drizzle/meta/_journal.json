@@ -309,6 +309,13 @@
       "when": 1796318275839,
       "tag": "0043_sheet_discussions",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796987003460,
+      "tag": "0044_lifeos",
+      "breakpoints": true
     }
   ]
 }

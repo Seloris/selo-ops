@@ -9,6 +9,7 @@ import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
 import { titleOf } from "../features/sessions/sessions.title.js";
 import { seedBugs } from "./demo.bugs.js";
 import { seedConversation, seedDevAgentExchange, seedFreeExchange, seedMonitorExchange } from "./demo.conversation.js";
+import { seedDemoLife } from "./demo.life.js";
 import { seedPlanning } from "./demo.planning.js";
 import { QA_MALFORMED, QA_NO_REPORT, QA_REPORTED, QA_RUNNING, seedQaRuns, seedQaTranscript } from "./demo.qa.js";
 import { seedBugReports, seedBugResearchTranscript, seedQuestions } from "./demo.questions.js";
@@ -870,6 +871,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     child: { id: ORCHESTRATOR_CHILDREN[0]!, name: "Mode hors-ligne pour la liste des tournées" },
   });
   seedInstalledPlugins(folders.claudePluginsFile, ROOT);
+  await seedDemoLife(db, clock, join(folders.scratchDir, "lifeos"));
   writeJson(dirname(folders.claudeSettingsFile), basename(folders.claudeSettingsFile), {
     model: "opus",
     permissions: { allow: ["Bash(npm test:*)"] },

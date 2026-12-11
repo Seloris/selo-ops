@@ -117,6 +117,22 @@ const keeperLoop = async () => {
 };
 void keeperLoop();
 
+// `life` BR-03: the reminders every 30 s, BR-06: the vault's sync every 10 minutes (its first 10 s after start); each
+// next tick waits for this one, and a failed one never stops it.
+const runEvery = (name: string, tick: () => Promise<void>, everyMs: number, firstMs = everyMs) => {
+  const loop = async () => {
+    try {
+      await tick();
+    } catch (error) {
+      console.error(`${name} failed:`, error instanceof Error ? error.message : error);
+    }
+    setTimeout(() => void loop(), everyMs);
+  };
+  setTimeout(() => void loop(), firstMs);
+};
+runEvery("reminders", app.lifeReminders.tick, 30_000, 0);
+runEvery("vault sync", app.vaultSync.tick, 10 * 60_000, 10_000);
+
 // `project` BR-18: the merged worktrees removed on their own, apart from the watch since a removal may take minutes; the
 // next tick waits for this one, and a failed one never stops it. Only the API of Selo Ops' base checkout (`.git` a folder):
 // its data holds the switch and the landings, while a worktree's dev API has its own.

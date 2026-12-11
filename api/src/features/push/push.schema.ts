@@ -47,14 +47,16 @@ export const notifyChoiceSchema = z
   .meta({ id: "NotifyChoice" });
 
 // app FR-35: a notification raised, as raised: its state (a dev agent's « En attente » included, `dev-agent` BR-09),
-// its project's name and its title then (`session` BR-75).
+// its project's name and its title then (`session` BR-75). A to-do's reminder (`life` BR-03) has the state `reminder`,
+// its to-do's id as `sessionId`, an empty `projectId`, its Area's or project's name as `projectName` (empty when not
+// filed) and its to-do's title.
 export const notificationSchema = z
   .object({
     id: z.number().int(),
     sessionId: z.string(),
     projectId: z.string(),
     projectName: z.string(),
-    state: z.union([sessionStateSchema, z.enum(["to-validate", "waiting", "paused"])]),
+    state: z.union([sessionStateSchema, z.enum(["to-validate", "waiting", "paused", "reminder"])]),
     title: z.string(),
     createdAt: z.iso.datetime(),
     isRead: z.boolean(),

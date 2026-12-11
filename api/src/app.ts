@@ -15,6 +15,10 @@ import { dictationRoutes } from "./features/dictation/dictation.routes.js";
 import { createDictationService } from "./features/dictation/dictation.service.js";
 import type { Transcriber } from "./features/dictation/dictation.transcriber.js";
 import { healthRoutes } from "./features/health/health.routes.js";
+import { createLifeRepository } from "./features/life/life.repository.js";
+import { lifeRoutes } from "./features/life/life.routes.js";
+import { createLifeService } from "./features/life/life.service.js";
+import { createVault } from "./features/life/life.vault.js";
 import type { SessionLauncher } from "./features/launches/launches.launcher.js";
 import { launchesRoutes } from "./features/launches/launches.routes.js";
 import { createLaunchService } from "./features/launches/launches.service.js";
@@ -279,6 +283,11 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
 
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), notifications: createNotificationRepository(db), pusher, clock });
   app.use(pushRoutes({ push }));
+  // `life` BR-01 to BR-08: LifeOS; its notes in the vault folder of `app_settings`, its reminders through the push service.
+  const lifeRepository = createLifeRepository(db);
+  const vault = createVault({ appSettings, catalog: async () => ({ areas: await lifeRepository.areas(), projects: await lifeRepository.projects() }), clock });
+  const life = createLifeService({ life: lifeRepository, vault, remind: (r) => push.remind(r), clock });
+  app.use(lifeRoutes({ life, vault }));
   app.use(usageRoutes({ usage }));
   app.use(buildsRoutes({ builds }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
@@ -421,5 +430,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
       },
     };
   };
-  return Object.assign(app, { pushWatch: watch, serverKeeper: servers, worktreeSweep });
+  // `life` BR-03, BR-06: the reminders' and the vault's ticks, which the server runs on timers and the tests by hand.
+  return Object.assign(app, { pushWatch: watch, serverKeeper: servers, worktreeSweep, lifeReminders: { tick: () => life.remindersTick() }, vaultSync: { tick: () => vault.sync() } });
 }

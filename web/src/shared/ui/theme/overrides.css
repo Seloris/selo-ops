@@ -32,6 +32,8 @@
    --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
    --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
    --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --life, --life-soft   the LifeOS space (app FR-38): « LIFEOS » of the wordmark, a note's [[lien]] (life-note FR-01): fuchsia, pink in dark; no state colour
+   --id-1 … --id-4       an Area's identity colour (life BR-01): blue, teal, violet, cyan; identity colours, never a state colour
    --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
    --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
    --qs-treated, --qs-discuss, --qs-changed   a question sheet's treated points, points in discussion and changed points (sessions-live FR-167, FR-170): emerald, fuchsia, yellow, from the bugs', the mockup lane's and the delta's tokens
@@ -49,6 +51,12 @@
   --mark: #2563eb;
   --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
   --brand-suffix: #0b6b62;
+  --life: #c026d3;
+  --life-soft: rgba(192,38,211,.12);
+  --id-1: #2563eb;
+  --id-2: #0d9488;
+  --id-3: #7c3aed;
+  --id-4: #0891b2;
   --lane-fastlane: #4d7c0f;
   --lane-pilot: #7c3aed;
   --lane-blueprint: #0f766e;
@@ -124,6 +132,12 @@
     --mark: #93c5fd;
     --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
     --brand-suffix: #5eead4;
+    --life: #f0abfc;
+    --life-soft: rgba(240,171,252,.14);
+    --id-1: #93c5fd;
+    --id-2: #5eead4;
+    --id-3: #c4b5fd;
+    --id-4: #67e8f9;
     --lane-fastlane: #a3e635;
     --lane-pilot: #c4b5fd;
     --lane-blueprint: #2dd4bf;
@@ -218,6 +232,12 @@
   --mark: #2563eb;
   --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
   --brand-suffix: #0b6b62;
+  --life: #c026d3;
+  --life-soft: rgba(192,38,211,.12);
+  --id-1: #2563eb;
+  --id-2: #0d9488;
+  --id-3: #7c3aed;
+  --id-4: #0891b2;
   --lane-fastlane: #4d7c0f;
   --lane-pilot: #7c3aed;
   --lane-blueprint: #0f766e;
@@ -312,6 +332,12 @@
   --mark: #93c5fd;
   --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
   --brand-suffix: #5eead4;
+  --life: #f0abfc;
+  --life-soft: rgba(240,171,252,.14);
+  --id-1: #93c5fd;
+  --id-2: #5eead4;
+  --id-3: #c4b5fd;
+  --id-4: #67e8f9;
   --lane-fastlane: #a3e635;
   --lane-pilot: #c4b5fd;
   --lane-blueprint: #2dd4bf;

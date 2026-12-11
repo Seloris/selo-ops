@@ -32,6 +32,19 @@ export const router = createBrowserRouter([
         path: "help",
         lazy: async () => ({ Component: (await import("./features/help/pages/HelpPage.tsx")).HelpPage }),
       },
+      // app FR-38, FR-39: the LifeOS space, its pages under its side column; a note's id is its vault path, encoded.
+      {
+        path: "life",
+        lazy: async () => ({ Component: (await import("./features/life/pages/LifeLayout.tsx")).LifeLayout }),
+        children: [
+          { index: true, lazy: async () => ({ Component: (await import("./features/life/pages/LifeTodayPage.tsx")).LifeTodayPage }) },
+          { path: "todo", lazy: async () => ({ Component: (await import("./features/life/pages/LifeTodoPage.tsx")).LifeTodoPage }) },
+          { path: "notes", lazy: async () => ({ Component: (await import("./features/life/pages/LifeNotesPage.tsx")).LifeNotesPage }) },
+          { path: "notes/:id", lazy: async () => ({ Component: (await import("./features/life/pages/LifeNotePage.tsx")).LifeNotePage }) },
+          { path: "areas/:id", lazy: async () => ({ Component: (await import("./features/life/pages/LifeAreaPage.tsx")).LifeAreaPage }) },
+          { path: "projects/:id", lazy: async () => ({ Component: (await import("./features/life/pages/LifeProjectPage.tsx")).LifeProjectPage }) },
+        ],
+      },
     ],
   },
 ]);

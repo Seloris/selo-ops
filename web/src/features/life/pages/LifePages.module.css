@@ -1,0 +1,199 @@
+/* The grids and headings of LifeOS' pages, as the mockup lays them out from 1100 px. */
+.cols2 {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.cols3 {
+  display: grid;
+  grid-template-columns: 1.1fr 1.2fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.cols21 {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.stack {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+
+.list {
+  display: grid;
+  gap: 6px;
+}
+
+.crumb {
+  margin: 0 0 2px;
+  font-size: 0.88em;
+  color: var(--text-muted);
+}
+
+.crumb a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.pageTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pageTitle h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.7em;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.grow {
+  flex: 1;
+}
+
+.tag {
+  padding: 1px 8px;
+  font-size: 0.78em;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+
+.projects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.card {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 14px;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  color: var(--text);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-top: 3px solid var(--card, var(--life));
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.card:hover {
+  border-color: var(--accent);
+}
+
+.card h3 {
+  margin: 0;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.newCard {
+  display: grid;
+  place-items: center;
+  min-height: 90px;
+  font: inherit;
+  color: var(--text-muted);
+  background: none;
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.projectRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  text-decoration: none;
+  color: var(--text);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--radius-control);
+}
+
+.projectRow:hover {
+  border-color: var(--accent);
+}
+
+.projectName {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.small {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.note {
+  margin: 8px 0 0;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.path {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.noteTitle {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.5em;
+  font-weight: 500;
+}
+
+/* The shared TextArea (its « Dicter » inside the shell), in monospace and tall enough to write a note. */
+.editor textarea {
+  min-height: 380px;
+  font: 0.9em/1.6 var(--font-mono);
+  resize: vertical;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+@media (max-width: 1099px) {
+  .cols2,
+  .cols3,
+  .cols21 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

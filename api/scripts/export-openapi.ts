@@ -4,6 +4,7 @@ import "../src/features/builds/builds.schema.js";
 import "../src/features/dictation/dictation.schema.js";
 import "../src/features/health/health.schema.js";
 import "../src/features/launches/launches.schema.js";
+import "../src/features/life/life.schema.js";
 import "../src/features/projects/projects.schema.js";
 import "../src/features/push/push.schema.js";
 import "../src/features/qa/qa.schema.js";

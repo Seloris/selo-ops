@@ -36,4 +36,15 @@ export function byDay(notifications: Notification[], now: number): { label: stri
   return groups;
 }
 
-export const unreadCount = (notifications: Notification[]) => notifications.filter((n) => !n.isRead).length;
+// `life` BR-03: a to-do's reminder in the centre, its to-do's id as `sessionId`.
+export const isReminder = (n: Notification) => n.state === "reminder";
+
+// `life` BR-03: the reminders the window raises, as `desktop` FR-06 does a session's: the first read is a baseline, then
+// each reminder not seen before raises once.
+export function remindersOf(previous: ReadonlySet<number> | null, notifications: Notification[]): { seen: Set<number>; raised: Notification[] } {
+  const reminders = notifications.filter(isReminder);
+  const seen = new Set([...(previous ?? []), ...reminders.map((n) => n.id)]);
+  return { seen, raised: previous === null ? [] : reminders.filter((n) => !previous.has(n.id)) };
+}
+
+export const unreadCount =(notifications: Notification[]) => notifications.filter((n) => !n.isRead).length;

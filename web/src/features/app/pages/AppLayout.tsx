@@ -39,8 +39,17 @@ import { comboOf, DEFAULT_DASHBOARD_SHORTCUT, shortcutOf } from "../../settings/
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { AppHeader } from "../ui/AppHeader.tsx";
 import { PendingBuildBanner } from "../ui/PendingBuildBanner.tsx";
+import { useLifeQuery } from "../../life/data/useLife.ts";
+import { Button } from "../../../shared/ui/Button.tsx";
+import { BellIcon } from "../../../shared/ui/icons.tsx";
+import { desktopInvoke, todoCount } from "../data/desktop.ts";
+import { isReminder, remindersOf, type Notification } from "../data/notificationView.ts";
+import { LAST_PAGE_KEY, pageOfSpace, spaceOf, withLastPage, type Space } from "../data/space.ts";
 
 const LAST_WORKBENCH_KEY = "selo-ops/app/last-workbench";
+
+// `life-todo` FR-02: a reminder's to-do, in its window.
+const reminderPage = (n: Notification) => `/life/todo?todo=${encodeURIComponent(n.sessionId)}`;
 
 // Loaded when first opened, like the pages.
 const WorkbenchModal = lazy(async () => ({ default: (await import("../../workbench/pages/WorkbenchModal.tsx")).WorkbenchModal }));
@@ -65,8 +74,8 @@ export function AppLayout() {
     device,
     list: { notifications: centre.query.data, error: centre.query.error?.message ?? null, onRetry: () => void centre.query.refetch() },
     onMarkRead: centre.markRead,
-    // As a push's click does (sessions-live FR-18).
-    onOpen: (sessionId: string) => void navigate(`/?session=${encodeURIComponent(sessionId)}`),
+    // As a push's click does (sessions-live FR-18); a reminder opens its to-do (`life` BR-03).
+    onOpen: (n: Notification) => void navigate(isReminder(n) ? reminderPage(n) : `/?session=${encodeURIComponent(n.sessionId)}`),
     projects: sessionsList?.projects ?? [],
     sessionIds,
     logos: useProjectLogosQuery().data,
@@ -102,7 +111,30 @@ export function AppLayout() {
   const dictation = useTranscribe();
   // app FR-22: the rebuilds left behind; a failed read keeps what was last read, the next one in 5 s.
   const pendingBuilds = usePendingBuildsQuery().data ?? [];
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // app FR-38: the space shown, the last page of each seen in this browser, and the switch's counts.
+  const space = spaceOf(pathname);
+  useEffect(() => {
+    writeStored(LAST_PAGE_KEY, withLastPage(readStored(LAST_PAGE_KEY), pathname + search));
+  }, [pathname, search]);
+  const lifeCount = useLifeQuery().data?.counts.dueOrLate ?? 0;
+  const codeCount = sessionsList === undefined ? 0 : todoCount(sessionsList.sessions);
+  // `life` BR-03: a new reminder in the centre, as a toast while this window is in front, else as the desktop app's
+  // Windows notification; a plain browser's window still visible gets the toast too, since the service worker then
+  // shows no push (a browser hidden gets the web push).
+  const seenReminders = useRef<Set<number> | null>(null);
+  const [reminderToast, setReminderToast] = useState<Notification | null>(null);
+  useEffect(() => {
+    const list = centre.query.data;
+    if (list === undefined) return;
+    const { seen, raised } = remindersOf(seenReminders.current, list);
+    seenReminders.current = seen;
+    const invoke = desktopInvoke();
+    for (const n of raised) {
+      if (document.hasFocus() || (invoke === null && document.visibilityState === "visible")) setReminderToast(n);
+      else void invoke?.("notify", { title: n.projectName === "" ? t("app.reminder.title") : t("app.reminder.titleIn", { name: n.projectName }), body: n.title, url: reminderPage(n) }).catch(() => undefined);
+    }
+  }, [centre.query.data]);
   // `workbench` FR-01: a project's Dashboard Projet, over whatever page is open, while the address names it; Sessions live
   // (the home address) shows it itself, in the zone of a session's detail.
   const [params, setParams] = useSearchParams();
@@ -221,6 +253,7 @@ export function AppLayout() {
               quotaHold={quotaHold}
               phoneUrl={health.data?.phoneUrl ?? null}
               serversCrashed={serversCrashed}
+              space={{ current: space, codeCount, lifeCount, onSwitch: (next: Space) => void navigate(pageOfSpace(next, readStored(LAST_PAGE_KEY))) }}
               version={shownVersions(health.data?.version, import.meta.env.VITE_APP_VERSION)}
               update={
                 offered === null
@@ -291,6 +324,21 @@ export function AppLayout() {
         {savedToast !== null && (
           <Toast key={savedToast.id} title={t("settings.toast.title")} duration={3_500} closeLabel={t("app.toast.close")} onClose={() => setSavedToast(null)}>
             {savedToast.isEnv && <span>{t("settings.toast.detail")}</span>}
+          </Toast>
+        )}
+        {reminderToast !== null && (
+          <Toast key={reminderToast.id} title={t("app.reminder.toast", { title: reminderToast.title })} tone="warn" icon={<BellIcon />} duration={15_000} closeLabel={t("app.toast.close")} onClose={() => setReminderToast(null)}>
+            <span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setReminderToast(null);
+                  void navigate(reminderPage(reminderToast));
+                }}
+              >
+                {t("app.reminder.open")}
+              </Button>
+            </span>
           </Toast>
         )}
         <ScrollRestoration />

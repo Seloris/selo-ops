@@ -1,0 +1,104 @@
+/* `app` FR-39: LifeOS' side column, sticky beside the page. */
+.side {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 10px;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--item-bg);
+}
+
+.current,
+.current:hover {
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+}
+
+.sub {
+  padding-left: 30px;
+  font-size: 0.95em;
+}
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+}
+
+.icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  color: var(--text-muted);
+}
+
+.heading {
+  margin: 14px 0 4px 10px;
+  font-size: 0.75em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.new {
+  color: var(--text-muted);
+}
+
+.vault {
+  display: block;
+  margin: 14px 0 0;
+  padding: 8px 10px;
+  font-size: 0.8em;
+  text-decoration: none;
+  color: var(--text-muted);
+  background: var(--item-bg);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+@media (max-width: 1099px) {
+  .side {
+    position: static;
+  }
+}

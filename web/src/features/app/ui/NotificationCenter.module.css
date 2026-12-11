@@ -431,3 +431,19 @@ button.notice:hover {
     padding-left: 10px;
   }
 }
+
+/* `life` BR-03: a reminder's bell, in the place of a project's logo. */
+.reminder {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--text-muted);
+  background: var(--item-bg);
+  border-radius: var(--radius-control);
+}
+
+.reminder svg {
+  width: 14px;
+  height: 14px;
+}

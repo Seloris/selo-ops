@@ -1,0 +1,61 @@
+.dialog {
+  composes: dialog from "../../../shared/ui/ConfirmDialog.module.css";
+  width: min(460px, calc(100% - 32px));
+}
+
+.form {
+  display: grid;
+  gap: 10px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.push {
+  margin-right: auto;
+}
+
+/* Two fields side by side (« Échéance » and « Rappel »). */
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* The four identity colours of an Area (`life` FR-04). */
+.colors {
+  display: flex;
+  gap: 10px;
+}
+
+.color {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: var(--swatch);
+}
+
+.legend {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.fieldset {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
