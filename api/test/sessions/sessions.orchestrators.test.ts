@@ -282,12 +282,12 @@ describe("eventsPromptOf's extras", () => {
   it("gives a child's landing in « File de merge » with the queue's count, a failed landing, and its chained works", () => {
     // Act
     const { prompt } = eventsPromptOf(
-      [event({ state: "job-done", question: null, landing: "ready", mergeQueue: 3, chained: ["Ajoute le filtre"] }), event({ state: "stopped", question: null, landing: "failed" })],
+      [event({ state: "job-done", question: null, landing: "ready", mergeQueue: 3, worktree: "tag-filter", chained: ["Ajoute le filtre"] }), event({ state: "stopped", question: null, landing: "failed" })],
       API,
     );
 
-    // Assert
-    expect(prompt).toContain("   Landing: registered in « File de merge », 3 work(s) waiting there for « Tout merger »");
+    // Assert: `dev-agent` BR-17, the worktree its merge tools take.
+    expect(prompt).toContain("   Landing: registered in « File de merge » as worktree tag-filter, 3 work(s) waiting there");
     expect(prompt).toContain("   Chained after this child, launch it now as your first rule says: Ajoute le filtre");
     expect(prompt).toContain("   Landing: its landing failed");
   });

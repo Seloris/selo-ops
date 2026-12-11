@@ -4866,6 +4866,18 @@
         ],
         "additionalProperties": false
       },
+      "Automerge": {
+        "type": "object",
+        "properties": {
+          "isOn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isOn"
+        ],
+        "additionalProperties": false
+      },
       "CleanupPreview": {
         "type": "object",
         "properties": {
@@ -8821,6 +8833,93 @@
           "waits",
           "canReply"
         ]
+      },
+      "AgentToolHeld": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "heldId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "chained"
+                ]
+              },
+              "childId": {
+                "type": "string"
+              },
+              "work": {
+                "type": "string"
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "heldId",
+              "kind",
+              "childId",
+              "work",
+              "at"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "heldId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "queued"
+                ]
+              },
+              "behindSessionId": {
+                "type": "string"
+              },
+              "behindName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "touches": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "heldId",
+              "kind",
+              "behindSessionId",
+              "behindName",
+              "name",
+              "touches",
+              "at"
+            ]
+          }
+        ]
       }
     },
     "parameters": {}
@@ -12762,6 +12861,99 @@
         }
       }
     },
+    "/v1/projects/{id}/automerge": {
+      "get": {
+        "summary": "Whether the project's « Merge automatique » is on: its dev agent then lands its « Prêt » entries by itself",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The switch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Automerge"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Switch the project's « Merge automatique » on or off, kept in Selo Ops' own data, a landing running or not",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Automerge"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The switch saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Automerge"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a switch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{id}/worktrees/cleanup": {
       "get": {
         "summary": "The worktrees whose work is on the base branch, with their size and, for those never removed, the reason",
@@ -15761,7 +15953,7 @@
     },
     "/v1/agent-tools": {
       "get": {
-        "summary": "The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket tools too to a project's dev agent, none to any other session",
+        "summary": "The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket and merge tools too to a project's dev agent, none to any other session",
         "parameters": [
           {
             "schema": {
@@ -15790,7 +15982,7 @@
     },
     "/v1/agent-tools/list_children": {
       "get": {
-        "summary": "Your child sessions, open ones and those archived lately: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap, waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply.",
+        "summary": "Your child sessions, open ones and those archived lately: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap, waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply; and held, the works Selo Ops holds for you: each chained after a child (kind chained, its childId and work) or each launch queued behind a session holding its spec sheets (kind queued, behindSessionId, behindName, the launch's name and touches), with its heldId and when it was held (at).",
         "parameters": [
           {
             "schema": {
@@ -15816,10 +16008,17 @@
                       "items": {
                         "$ref": "#/components/schemas/AgentToolChild"
                       }
+                    },
+                    "held": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AgentToolHeld"
+                      }
                     }
                   },
                   "required": [
-                    "children"
+                    "children",
+                    "held"
                   ]
                 }
               }
@@ -16348,7 +16547,7 @@
     },
     "/v1/agent-tools/chain_after": {
       "post": {
-        "summary": "Hold a work until one of your open children ends: Selo Ops gives it back with that child's « Job done » or failure, and you launch it then.",
+        "summary": "Hold a work until one of your open children ends (childId): Selo Ops gives it back with that child's « Job done » or failure, and you launch it then.",
         "parameters": [
           {
             "schema": {
@@ -16367,6 +16566,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "childId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
                   "afterSessionId": {
                     "type": "string",
                     "minLength": 1,
@@ -16379,7 +16583,6 @@
                   }
                 },
                 "required": [
-                  "afterSessionId",
                   "work"
                 ],
                 "additionalProperties": false
@@ -16409,6 +16612,16 @@
               }
             }
           },
+          "400": {
+            "description": "childId and afterSessionId both, or neither",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
             "content": {
@@ -16421,6 +16634,173 @@
           },
           "409": {
             "description": "As POST /v1/sessions/{id}/chained",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/drop_held": {
+      "post": {
+        "summary": "Drop a work Selo Ops holds for you (its heldId from list_children's held), only on the person's request: Selo Ops forgets it and never gives it back (held_unknown once gone).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "heldId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "heldId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The work forgotten",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "isDone": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "isDone"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No work of the caller held under this id (held_unknown)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/read_conversation": {
+      "post": {
+        "summary": "Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; another child is refused not_your_child.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "childId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "before": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "from": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "childId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A page of the conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "As GET /v1/sessions/{id}/conversation",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As GET /v1/sessions/{id}/conversation",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16776,8 +17156,8 @@
       }
     },
     "/v1/agent-tools/list_tickets": {
-      "get": {
-        "summary": "Your project's tickets: id (its number), type, status, title, fields (its fiche), dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId.",
+      "post": {
+        "summary": "Your project's tickets: id (its number), type, status, title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId; those neither done (« Livré ») nor archived (« Archivé ») unless status lists the statuses you want.",
         "parameters": [
           {
             "schema": {
@@ -16790,6 +17170,26 @@
             "in": "header"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/TicketStatus"
+                    },
+                    "minItems": 1,
+                    "maxItems": 6
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The caller's project's tickets",
@@ -16845,6 +17245,19 @@
                               "null"
                             ]
                           },
+                          "size": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "S",
+                              "M",
+                              "L",
+                              "XL",
+                              null
+                            ]
+                          },
                           "dueDate": {
                             "type": [
                               "string",
@@ -16861,6 +17274,7 @@
                           "stall",
                           "handedAt",
                           "sessionId",
+                          "size",
                           "dueDate"
                         ]
                       }
@@ -16908,7 +17322,7 @@
     },
     "/v1/agent-tools/create_ticket": {
       "post": {
-        "summary": "Create a ticket in your project, with its next number: its type, title, fiche (fields) and status new (« À trier », the default) or accepted (« Accepté »).",
+        "summary": "Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« Accepté »).",
         "parameters": [
           {
             "schema": {
@@ -16944,6 +17358,19 @@
                     "enum": [
                       "new",
                       "accepted"
+                    ]
+                  },
+                  "dueDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "size": {
+                    "type": "string",
+                    "enum": [
+                      "S",
+                      "M",
+                      "L",
+                      "XL"
                     ]
                   }
                 },
@@ -17022,7 +17449,7 @@
     },
     "/v1/agent-tools/update_ticket": {
       "post": {
-        "summary": "Edit one of your project's tickets: its title, its type's fiche texts (field_outside_fiche for another type's), its status new or accepted only while never launched, archived from any status but done (status_not_allowed otherwise); « En cours », « Prêt à merger » and « Livré » come from Selo Ops alone.",
+        "summary": "Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status, any of the six, set by hand as the person's drag: the links no longer move it until it is launched again.",
         "parameters": [
           {
             "schema": {
@@ -17041,6 +17468,9 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "type": {
+                    "$ref": "#/components/schemas/TicketType"
+                  },
                   "title": {
                     "type": "string",
                     "minLength": 1,
@@ -17050,17 +17480,28 @@
                   "fields": {
                     "$ref": "#/components/schemas/TicketFields"
                   },
+                  "status": {
+                    "$ref": "#/components/schemas/TicketStatus"
+                  },
+                  "size": {
+                    "type": "string",
+                    "enum": [
+                      "S",
+                      "M",
+                      "L",
+                      "XL"
+                    ]
+                  },
+                  "dueDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
                   "ticketId": {
                     "type": "integer",
                     "exclusiveMinimum": 0
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "new",
-                      "accepted",
-                      "archived"
-                    ]
                   }
                 },
                 "required": [
@@ -17112,16 +17553,6 @@
               }
             }
           },
-          "409": {
-            "description": "A move to « À trier » or « Accepté » of a ticket launched once, or any move of a landed one (status_not_allowed)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "500": {
             "description": "The tickets file could not be written (tickets_write_failed)",
             "content": {
@@ -17134,6 +17565,193 @@
           },
           "503": {
             "description": "As PATCH /v1/projects/{id}/tickets/{ticketId}",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/delete_ticket": {
+      "post": {
+        "summary": "Delete one of your project's tickets, only one the person named in your session (else archive it with update_ticket): its number is never given again.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticketId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "ticketId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "isDone": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "isDone"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As DELETE /v1/projects/{id}/tickets/{ticketId}",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "As DELETE /v1/projects/{id}/tickets/{ticketId}",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "As DELETE /v1/projects/{id}/tickets/{ticketId}",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/research_ticket": {
+      "post": {
+        "summary": "Deepen an idea ticket of your project through Selo Ops' research (« Approfondir »), recorded on the ticket.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticketId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "ticketId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket, its research recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As POST /v1/projects/{id}/tickets/{ticketId}/research",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "As POST /v1/projects/{id}/tickets/{ticketId}/research",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "As POST /v1/projects/{id}/tickets/{ticketId}/research",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17440,6 +18058,611 @@
           },
           "503": {
             "description": "As POST /v1/projects/{id}/tickets/{ticketId}/launch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/list_landings": {
+      "get": {
+        "summary": "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall), automerge (its « Merge automatique ») and mergedSessionCount (the merged sessions archive_merged_sessions would archive).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's project's « File de merge »",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "worktree": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "branch": {
+                            "type": "string"
+                          },
+                          "baseBranch": {
+                            "type": "string"
+                          },
+                          "sha": {
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "files": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "changelog": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "blueprint": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "readyAt": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ready",
+                              "landing",
+                              "failed"
+                            ]
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "isOrphan": {
+                            "type": "boolean"
+                          },
+                          "isLaunched": {
+                            "type": "boolean"
+                          },
+                          "stall": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "interrupted",
+                              "on_base",
+                              null
+                            ]
+                          },
+                          "sessionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ticketId": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "worktree",
+                          "path",
+                          "branch",
+                          "baseBranch",
+                          "sha",
+                          "subject",
+                          "body",
+                          "files",
+                          "changelog",
+                          "blueprint",
+                          "readyAt",
+                          "status",
+                          "reason",
+                          "isOrphan",
+                          "isLaunched",
+                          "stall",
+                          "sessionId",
+                          "ticketId"
+                        ]
+                      }
+                    },
+                    "skippedFiles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "isLandingRunning": {
+                      "type": "boolean"
+                    },
+                    "runningLanding": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "sessionId": {
+                          "type": "string"
+                        },
+                        "worktree": {
+                          "type": "string"
+                        },
+                        "worktrees": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "sessionId",
+                        "worktree",
+                        "worktrees"
+                      ]
+                    },
+                    "automerge": {
+                      "type": "boolean"
+                    },
+                    "mergedSessionCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "entries",
+                    "skippedFiles",
+                    "isLandingRunning",
+                    "runningLanding",
+                    "automerge",
+                    "mergedSessionCount"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/land": {
+      "post": {
+        "summary": "Land entries of your project's « File de merge », only on the person's explicit request or, while automerge is on, its « Prêt » entries by yourself: one worktree, or several as one release train, oldest first; refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "worktrees": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  },
+                  "isQuotaOverride": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "worktrees"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The landing session started, a release train's for several worktrees",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchedSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "As POST /v1/projects/{id}/landings/{worktree}/launch and POST /v1/projects/{id}/landings/train",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As POST /v1/projects/{id}/landings/{worktree}/launch and POST /v1/projects/{id}/landings/train",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "As POST /v1/projects/{id}/landings/{worktree}/launch and POST /v1/projects/{id}/landings/train",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "As POST /v1/projects/{id}/landings/{worktree}/launch and POST /v1/projects/{id}/landings/train",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "As POST /v1/projects/{id}/landings/{worktree}/launch and POST /v1/projects/{id}/landings/train",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/remove_landing": {
+      "post": {
+        "summary": "Remove an entry of your project's « File de merge » (its worktree), only on the person's request: its worktree and branch are left as they are.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "worktree": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+                  }
+                },
+                "required": [
+                  "worktree"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The entry removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "isDone": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "isDone"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As DELETE /v1/projects/{id}/landings/{worktree}",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "As DELETE /v1/projects/{id}/landings/{worktree}",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/archive_merged_sessions": {
+      "post": {
+        "summary": "Archive your project's merged sessions (the landing sessions ended and the works they landed, none running, waiting or pinned), only on the person's request; answers the ids archived and those that failed (failed, each with its reason).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ids of the sessions archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "archived": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "archived",
+                    "failed"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/clean_worktrees": {
+      "post": {
+        "summary": "Without worktrees: the worktrees of your project « Nettoyer » would remove (their work landed), each with its size and its skip reason. With worktrees (names from that list), only on the person's request: removes them, answering what was removed and what was not.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "worktrees": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 200
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Without worktrees, the cleanup's preview; with them, what was removed and what was not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CleanupPreview"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CleanupResult"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "As GET and POST /v1/projects/{id}/worktrees/cleanup",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "As GET and POST /v1/projects/{id}/worktrees/cleanup",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "As GET and POST /v1/projects/{id}/worktrees/cleanup",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "As GET and POST /v1/projects/{id}/worktrees/cleanup",
             "content": {
               "application/problem+json": {
                 "schema": {

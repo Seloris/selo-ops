@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
+import { toolLabel } from "./seloOpsTools.ts";
 import { cacheReuse, exactTokens, formatTokens, hasDroppedPrompts, kindShares, listsRuns, percentText, runRequestText, runTimeText, sessionActivity, skillHowLabel, soleModel, topWithRest, totalTokens, widthPercent, type RunUsage, type SessionRun, type Tokens, type Usage } from "./usage.ts";
 import styles from "./UsageParts.module.css";
 
@@ -168,7 +169,7 @@ function ToolsAndSkills({ tools: allTools, skills: allSkills }: Pick<RunUsage, "
   const skills = topWithRest(allSkills);
   return (
     <div className={styles.columns}>
-      <RankedList title={t("sessions.usage.tools")} items={tools.shown.map((x) => ({ key: x.name, name: x.name, count: x.count }))} rest={tools.rest} />
+      <RankedList title={t("sessions.usage.tools")} items={tools.shown.map((x) => ({ key: x.name, name: toolLabel(x.name), count: x.count }))} rest={tools.rest} />
       <RankedList
         title={t("sessions.usage.skills")}
         items={skills.shown.map((x) => ({ key: `${x.how}:${x.name}`, name: x.name, count: x.count, note: skillHowLabel(x.how) }))}

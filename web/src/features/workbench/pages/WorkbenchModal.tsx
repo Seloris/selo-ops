@@ -42,10 +42,12 @@ import {
   useLaunchLandingMutation,
   useLaunchTrainMutation,
   useLaunchQaMutation,
+  useAutomergeQuery,
   useBaseBranchQuery,
   useCleanupMutation,
   useCleanupQuery,
   useOpenWorktreeMutation,
+  useSaveAutomergeMutation,
   useSaveBaseBranchMutation,
   useQaRunQuery,
   useQaRunsQuery,
@@ -139,6 +141,9 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const baseBranch = useBaseBranchQuery(projectId, isSettingsOpen);
   const saveBaseBranch = useSaveBaseBranchMutation(projectId);
+  // `workbench` FR-66: « Merge automatique », read only while « Réglages du projet » is open.
+  const automerge = useAutomergeQuery(projectId, isSettingsOpen);
+  const saveAutomerge = useSaveAutomergeMutation(projectId);
   // `workbench` FR-59: « Nettoyer les worktrees », its worktrees read only while it is open.
   const [isCleanupOpen, setCleanupOpen] = useState(false);
   const cleanupList = useCleanupQuery(projectId, isCleanupOpen);
@@ -845,8 +850,16 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           saving={saveBaseBranch.isPending ? saveBaseBranch.variables : undefined}
           saveError={saveBaseBranch.isError ? errorText(codeOf(saveBaseBranch.error)) : null}
           onSave={(branch) => saveBaseBranch.mutate(branch, { onSuccess: () => showToast(t("workbench.settings.saved", { branch }), "done") })}
+          automerge={{
+            isOn: automerge.data?.isOn,
+            saving: saveAutomerge.isPending ? saveAutomerge.variables : undefined,
+            readError: automerge.isError ? errorText(codeOf(automerge.error)) : null,
+            saveError: saveAutomerge.isError ? errorText(codeOf(saveAutomerge.error)) : null,
+          }}
+          onAutomerge={(isOn) => saveAutomerge.mutate(isOn, { onSuccess: () => showToast(t(isOn ? "workbench.settings.automergeOn" : "workbench.settings.automergeOff"), "done") })}
           onClose={() => {
             saveBaseBranch.reset();
+            saveAutomerge.reset();
             setSettingsOpen(false);
           }}
         />

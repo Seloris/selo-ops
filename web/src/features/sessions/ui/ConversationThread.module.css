@@ -254,6 +254,13 @@
   color: var(--text);
 }
 
+/* sessions-live FR-185: « Selo Ops · » before a Selo Ops tool's label. */
+.seloPrefix {
+  flex: none;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
 .target {
   min-width: 0;
   overflow: hidden;

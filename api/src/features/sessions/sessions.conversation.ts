@@ -103,9 +103,56 @@ function splitContent(line: Record<string, unknown>, isReceived: (text: string) 
 
 const TARGET_FIELDS = ["file_path", "command", "pattern", "url", "description", "skill"] as const;
 
-// What the call aims at, its first line: the file, the command, the search pattern, the URL, the subagent's task, the skill.
-function targetOf(input: unknown): string | null {
+// sessions-live FR-185: Claude Code's prefix of Selo Ops' tools (`session` BR-76).
+const SELO_OPS_PREFIX = "mcp__plugin_selo-flow_selo-ops__";
+const joined = (...parts: unknown[]) => parts.map((p) => stringOf(p)?.trim() ?? "").filter((p) => p !== "").join(" ") || null;
+
+// sessions-live FR-185: a Selo Ops tool's target, which web words: a launch's child name, else its command; the child's id
+// then the start of the message for a reply, an answer, a chained work, a conversation read; « #{n} » for a ticket; a new
+// ticket's title; the project's id then the text for a hand-off or a research; the worktrees of a merge (« a +2 » for a
+// train), the worktree of a removal, the count of worktrees a cleanup removes; null for the lists, the archive, a drop
+// and a cleanup's preview.
+function seloOpsTargetOf(tool: string, input: Record<string, unknown>): string | null {
+  const answers = isRecord(input.answers) ? Object.values(input.answers).map((a) => (Array.isArray(a) ? a.join(", ") : a)) : [];
+  const worktrees = Array.isArray(input.worktrees) ? input.worktrees.filter((w): w is string => typeof w === "string") : null;
+  switch (tool) {
+    case "launch_child":
+      return joined(input.name) ?? joined(input.command);
+    case "reply_child":
+      return joined(input.childId, input.prompt);
+    case "answer_wait":
+      return joined(input.childId, answers[0] ?? input.message ?? input.behavior);
+    case "chain_after":
+      return joined(input.childId ?? input.afterSessionId, input.work);
+    case "read_conversation":
+      return joined(input.childId);
+    case "update_ticket":
+    case "delete_ticket":
+    case "research_ticket":
+    case "launch_ticket":
+      return typeof input.ticketId === "number" ? `#${String(input.ticketId)}` : null;
+    case "create_ticket":
+      return joined(input.title);
+    case "hand_off":
+      return joined(input.projectId, input.request);
+    case "ask_research":
+      return joined(input.projectId, input.text);
+    case "land":
+      return worktrees === null || worktrees.length === 0 ? null : worktrees.length === 1 ? (worktrees[0] ?? null) : `${worktrees[0] ?? ""} +${String(worktrees.length - 1)}`;
+    case "remove_landing":
+      return joined(input.worktree);
+    case "clean_worktrees":
+      return worktrees === null ? null : String(worktrees.length);
+    default:
+      return null;
+  }
+}
+
+// What the call aims at, its first line: the file, the command, the search pattern, the URL, the subagent's task, the skill;
+// a Selo Ops tool's own (sessions-live FR-185).
+function targetOf(name: string, input: unknown): string | null {
   if (!isRecord(input)) return null;
+  if (name.startsWith(SELO_OPS_PREFIX)) return seloOpsTargetOf(name.slice(SELO_OPS_PREFIX.length), input)?.split("\n")[0] ?? null;
   for (const field of TARGET_FIELDS) {
     const value = stringOf(input[field])?.trim();
     if (value) return value.split("\n")[0] ?? null;
@@ -122,7 +169,7 @@ function claudeParts(blocks: unknown[], isToolStop: boolean): ConversationPart[]
     if (!isRecord(block)) continue;
     const text = block.type === "text" ? stringOf(block.text)?.trim() : null;
     if (text) parts.push({ kind: "text", text });
-    if ((block.type === "tool_use" || block.type === "server_tool_use") && typeof block.name === "string") parts.push({ kind: "tool", name: block.name, target: targetOf(block.input) });
+    if ((block.type === "tool_use" || block.type === "server_tool_use") && typeof block.name === "string") parts.push({ kind: "tool", name: block.name, target: targetOf(block.name, block.input) });
     const thought = block.type === "thinking" ? stringOf(block.thinking)?.trim() : null;
     if (thought) thinking.push(thought);
   }

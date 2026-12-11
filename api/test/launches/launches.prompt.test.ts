@@ -28,6 +28,18 @@ describe("exchangeOf", () => {
     expect(text).toContain(`${API}/v1/sessions/${ID}/conversation?before=500`);
   });
 
+  // `session` BR-81: an orchestrator reads the rest through its tool, never a curl recipe.
+  it("points an orchestrator to read_conversation for the rest, with no route nor address", () => {
+    // Act
+    const cut = exchangeOf({ apiUrl: API, sessionId: ID, messages: [message(500, "person", "Suite")], before: 500, budget: 10_000, isOrchestrator: true });
+    const long = exchangeOf({ apiUrl: API, sessionId: ID, messages: [message(0, "claude", `${"a".repeat(5_000)}THE END`)], before: null, budget: 1_000, isOrchestrator: true });
+
+    // Assert
+    expect(cut).toContain(`read the rest with read_conversation, arguments {"childId":"${ID}","before":500}`);
+    expect(long).toContain(`read_conversation, arguments {"childId":"${ID}","from":0}`);
+    for (const text of [cut, long]) for (const gone of ["curl", "/v1/", API]) expect(text).not.toContain(gone);
+  });
+
   it("keeps the end of a newest message too long for the budget, marked « … »", () => {
     // Act
     const text = exchangeOf({ apiUrl: API, sessionId: ID, messages: [message(0, "claude", `${"a".repeat(5_000)}THE END`)], before: null, budget: 1_000 });
@@ -70,7 +82,7 @@ describe("orchestratorInstructionsOf", () => {
     const text = orchestratorInstructionsOf(place);
 
     // Assert
-    expect(text).toContain("Selo Ops' tools, mcp__plugin_selo-flow_selo-ops__{tool}, named below by their short name: list_children, list_projects, launch_child, reply_child, answer_wait, chain_after, hand_off, ask_research");
+    expect(text).toContain("Selo Ops' tools, mcp__plugin_selo-flow_selo-ops__{tool}, named below by their short name: list_children, list_projects, launch_child, reply_child, answer_wait, chain_after, drop_held, read_conversation, hand_off, ask_research");
     expect(text).toContain('launch_child, arguments {"projectId":"{project id}","folder":"{folder}","command":"/selo-flow:pilot {work} --worktree --questions none"');
     expect(text).toContain('reply_child, arguments {"childId":"{child id}","runId":"{run id}","prompt":"{the person\'s answer}"}, {run id} its `runId` as list_children just gave it');
     expect(text).toContain('answer_wait, once, on the wait the person answered, {stamp} its `stamp` as list_children just gave it; for a `question` wait, arguments {"childId":"{child id}","stamp":"{stamp}","answers":');
@@ -95,6 +107,17 @@ describe("orchestratorInstructionsOf", () => {
 
     // Assert
     expect(text).toContain("Without these tools (your selo plugin not updated yet), tell the person in one line that Selo Ops' tools are missing and the selo plugin needs updating, and launch and relay nothing.");
+  });
+
+  // `session` BR-81: the held works read before any launch, dropped on the person's request, the attached session read by tool.
+  it("reads the held works before launching, drops one only on the person's request and reads the free session through read_conversation", () => {
+    // Act
+    const text = orchestratorInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("before you launch or chain anything, read list_children's `held`");
+    expect(text).toContain('drop_held, arguments {"heldId":"{its heldId}"}, only on their request');
+    expect(text).toContain('read it with read_conversation, arguments {"childId":"{its id}"}, never another child\'s');
   });
 });
 
@@ -132,15 +155,20 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toMatch(/with its decisions/);
   });
 
-  it("never lands nor starts a landing, whatever the mode or the person asks, and points the person to « Tout merger »", () => {
+  // `dev-agent` BR-03, BR-17: it lands through its merge tools, on the person's request or by itself under « Merge automatique ».
+  it("lands only on the person's request or by itself while « Merge automatique » is on, never answering a child's landing question", () => {
     // Act
     const text = devAgentInstructionsOf(place);
 
     // Assert
-    expect(text).toContain("never answer a child's landing question, never land yourself and never start a landing session, whatever the project's mode and whatever the person asks you");
-    expect(text).toContain("a work lands only from Selo Ops' Dashboard Projet");
-    expect(text).toContain("tell the person that it waits in « File de merge » for « Tout merger »");
-    expect(text).not.toMatch(/Land the worktree|"landing":|Release train/);
+    expect(text).toContain("never answer a child's landing question");
+    for (const name of ["list_landings", "land", "remove_landing", "archive_merged_sessions", "clean_worktrees"]) expect(text).toContain(name);
+    expect(text).toContain("Land only on the person's explicit request in this session, or, while list_landings or your events say « Merge automatique » is on, every entry « Prêt » by yourself");
+    expect(text).toContain("refused landing_running: wait for that landing's event");
+    expect(text).toContain("A landing's conflict or business question stays in its landing session");
+    expect(text).toContain("Remove an entry (remove_landing, {\"worktree\":\"{worktree}\"}), archive the merged sessions (archive_merged_sessions) and remove worktrees only on the person's request");
+    expect(text).toContain("tell the person that it waits in « File de merge »");
+    expect(text).not.toMatch(/Land the worktree|"landing":|Release train|never land yourself/);
     expect(text).toMatch(/never do project work yourself/);
   });
 
@@ -175,7 +203,7 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("{sheet}: each .planning/pages/ or .planning/domain/ slug the work touches");
     expect(text).toContain("answered with a `queuedAfter`: Selo Ops holds it behind that session and gives it back in its event once its sheets are free; launch it again then, and tell the person in one line");
     // `session` BR-71: the chain is held by Selo Ops, not in the agent's context.
-    expect(text).toContain('with chain_after, arguments {"afterSessionId":"{child id}","work":"{the piece, with its decisions}"}');
+    expect(text).toContain('with chain_after, arguments {"childId":"{child id}","work":"{the piece, with its decisions}"}');
   });
 
   // `session` BR-39, ticket #233: the base branch read from the project's selo.yaml, never assumed.
@@ -199,12 +227,14 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("tell the person in one line which project's dev agent has the work");
   });
 
-  it("names its four ticket tools and starts a ticket's work only through its launch (`dev-agent` BR-16)", () => {
+  it("names its ticket tools, deletes only a ticket the person named, and starts a ticket's work only through its launch (`dev-agent` BR-16)", () => {
     // Act
     const text = devAgentInstructionsOf(place);
 
     // Assert
-    for (const name of ["list_tickets", "create_ticket", "update_ticket", "launch_ticket"]) expect(text).toContain(name);
+    for (const name of ["list_tickets", "create_ticket", "update_ticket", "delete_ticket", "research_ticket", "launch_ticket"]) expect(text).toContain(name);
+    expect(text).toContain("delete_ticket (only a ticket the person named in this session; else archive it)");
+    expect(text).toContain("any of new, accepted, in_progress, ready, done, archived");
     expect(text).toContain("A ticket not launched yet starts only through launch_ticket, never by a launch_child of your own before it; after that launch, start nothing for it until Selo Ops' events hand you its work");
     expect(text).toContain("A handed work event, whoever launched it, starts as the handed-work rule says, never through launch_ticket");
     expect(text).toContain('a handed work whose event names a "ticketProjectId" is that other project\'s ticket, never touched with update_ticket or launch_ticket');
@@ -227,7 +257,7 @@ describe("devAgentInstructionsOf", () => {
     // `session` BR-69, ticket #189: the language recalled last, the launch prompt keeping its own rule.
     expect(DEV_AGENT_REMINDER.endsWith("\n\nAnswer the person in French.")).toBe(true);
     expect(devAgentInstructionsOf(place)).toContain("Talk to the person in French");
-    expect(DEV_AGENT_REMINDER).toContain("never land and never start a landing session");
+    expect(DEV_AGENT_REMINDER).toContain("you never answer a child's landing question and land only on the person's explicit request or, while « Merge automatique » is on, its « Prêt » entries by yourself");
     expect(DEV_AGENT_REMINDER).toContain("you never do project work yourself");
     // `dev-agent` BR-04, BR-16: the ticket-first rule survives a compaction.
     for (const text of [DEV_AGENT_REMINDER, DEV_AGENT_EVENTS_REMINDER]) expect(text).toContain("a request of the person to change the code first becomes a ticket (create_ticket, then launch_ticket)");
@@ -248,7 +278,7 @@ describe("devAgentInstructionsOf", () => {
     // Assert
     expect(DEV_AGENT_EVENTS_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
     expect(DEV_AGENT_EVENTS_REMINDER.endsWith("\n\nAnswer the person in French.")).toBe(true);
-    expect(DEV_AGENT_EVENTS_REMINDER).toContain("never land and never start a landing session");
+    expect(DEV_AGENT_EVENTS_REMINDER).toContain("land only on the person's explicit request or, while « Merge automatique » is on, its « Prêt » entries by yourself");
     expect(DEV_AGENT_EVENTS_REMINDER).toContain("a turn that ends a job ends with the « ✅ JOB DONE » footer");
     expect(DEV_AGENT_EVENTS_REMINDER).toContain("you never do project work yourself");
     expect(DEV_AGENT_EVENTS_REMINDER).toContain("Every other rule of your first prompt's step 6 still holds");

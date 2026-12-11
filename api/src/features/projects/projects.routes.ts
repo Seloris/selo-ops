@@ -4,7 +4,8 @@ import type { JournalService } from "./projects.journal.js";
 import type { LandService } from "./projects.land.js";
 import type { BaseBranchService } from "./projects.basebranch.js";
 import type { CleanupService } from "./projects.cleanup.js";
-import { cleanupRequestSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, saveBaseBranchSchema } from "./projects.schema.js";
+import type { AutomergeService } from "./projects.automerge.js";
+import { automergeSchema, cleanupRequestSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, saveBaseBranchSchema } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 const file = { params: projectParamsSchema, query: projectFileQuerySchema };
@@ -16,6 +17,7 @@ const landedPr = { params: landedPrParamsSchema };
 const train = { params: projectParamsSchema, body: launchTrainSchema };
 const saveBase = { params: projectParamsSchema, body: saveBaseBranchSchema };
 const clean = { params: projectParamsSchema, body: cleanupRequestSchema };
+const saveAutomerge = { params: projectParamsSchema, body: automergeSchema };
 
 // Public, like the whole application (see app.ts).
 export function projectsRoutes({ projects, journal }: { projects: ProjectService; journal: JournalService }): Router {
@@ -62,8 +64,15 @@ export function projectsRoutes({ projects, journal }: { projects: ProjectService
 }
 
 // Public, like the whole application (see app.ts). Apart: it reaches the dev agents, built after the projects.
-export function landRoutes({ land, baseBranch, cleanup }: { land: LandService; baseBranch: BaseBranchService; cleanup: CleanupService }): Router {
+export function landRoutes({ land, baseBranch, cleanup, automerge }: { land: LandService; baseBranch: BaseBranchService; cleanup: CleanupService; automerge: AutomergeService }): Router {
   const router = Router();
+  router.get("/v1/projects/:id/automerge", validate(project), async (_req, res) => {
+    res.json(await automerge.show(inputOf<typeof project>(res).params.id));
+  });
+  router.put("/v1/projects/:id/automerge", validate(saveAutomerge), async (_req, res) => {
+    const { params, body } = inputOf<typeof saveAutomerge>(res);
+    res.json(await automerge.save(params.id, body.isOn));
+  });
   router.get("/v1/projects/:id/worktrees/cleanup", validate(project), async (_req, res) => {
     res.json(await cleanup.preview(inputOf<typeof project>(res).params.id));
   });

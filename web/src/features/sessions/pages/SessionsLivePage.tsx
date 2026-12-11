@@ -511,8 +511,9 @@ export function SessionsLivePage() {
       onOpen: (id) => openRef.current(id),
       resolveTicket: (id) => tickets.get(id) ?? null,
       onOpenTicket: (id) => openTicketRef.current(id),
+      resolveProject: (id) => projectsQuery.data?.projects.find((p) => p.id === id)?.name ?? null,
     };
-  }, [sessions, wholeSelected.data, lookedUp, projectTickets.data]);
+  }, [sessions, wholeSelected.data, lookedUp, projectTickets.data, projectsQuery.data]);
   // sessions-live FR-151: the messages queued for the open session.
   const replyQueue = useReplyQueue(selected?.id ?? "");
   // sessions-live FR-76: the screen is read while its tab shows (`session` BR-34); the tab exists only with a screen.

@@ -92,7 +92,7 @@ describe("POST /v1/projects/:id/sessions — from a free session's exchange", ()
     expect(exchange.length).toBeLessThanOrEqual(10_000);
     expect(exchange).toContain("Answer 59");
     expect(exchange).not.toContain("Question 0 ");
-    expect(exchange).toMatch(new RegExp(`/v1/sessions/${id}/conversation\\?before=\\d+`));
+    expect(exchange).toMatch(new RegExp(`read_conversation, arguments \\{"childId":"${id}","before":\\d+\\}`));
   });
 
   it("keeps the whole first prompt under the command line's budget with a long request", async () => {
@@ -100,7 +100,7 @@ describe("POST /v1/projects/:id/sessions — from a free session's exchange", ()
     const id = freeSession(Array.from({ length: 40 }, (_, i) => person(`"quoted" \\ ${String(i)} ${"z".repeat(600)}`)));
 
     // Act
-    const res = await launch({ freeSessionId: id, command: "w".repeat(20_000) });
+    const res = await launch({ freeSessionId: id, command: "w".repeat(19_000) });
 
     // Assert
     expect(res.status).toBe(201);

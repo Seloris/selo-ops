@@ -8,7 +8,7 @@ import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.
 import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
 import { titleOf } from "../features/sessions/sessions.title.js";
 import { seedBugs } from "./demo.bugs.js";
-import { seedConversation, seedFreeExchange, seedMonitorExchange } from "./demo.conversation.js";
+import { seedConversation, seedDevAgentExchange, seedFreeExchange, seedMonitorExchange } from "./demo.conversation.js";
 import { seedPlanning } from "./demo.planning.js";
 import { QA_MALFORMED, QA_NO_REPORT, QA_REPORTED, QA_RUNNING, seedQaRuns, seedQaTranscript } from "./demo.qa.js";
 import { seedBugReports, seedBugResearchTranscript, seedQuestions } from "./demo.questions.js";
@@ -351,6 +351,8 @@ interface DemoUsage {
   isPartial?: boolean;
   hasUntimedPrompt?: boolean;
   agents?: (string | null)[];
+  // The run's tools, `TOOLS` when absent.
+  tools?: string[];
 }
 
 const HAIKU = "claude-haiku-5-5";
@@ -361,6 +363,11 @@ const USAGE: Record<string, DemoUsage> = {
   "5a6e3d92-81bf-4c07-9e2a-d4f1b0c87e36": { scale: 2_600_000, model: OPUS, prompts: 3, isPartial: true, agents: [null] },
   "a9c7e215-3f8b-4d06-b2e4-61d0f5a8c793": { scale: 34_000, model: SONNET, prompts: 2, hasUntimedPrompt: true },
   "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58": { scale: 999, model: SONNET, prompts: 1 },
+  // sessions-live FR-185: the dev agent's turn, its Selo Ops tools in « Outils » (`seedDevAgentExchange`).
+  [ORCHESTRATOR]: {
+    scale: 90_000, model: OPUS, prompts: 1,
+    tools: ["land", "list_landings", "update_ticket", "hand_off"].map((t) => `mcp__plugin_selo-flow_selo-ops__${t}`).concat("Read"),
+  },
 };
 
 const TOOLS = ["Read", "Edit", "Bash", "Grep", "advisor", "Write", "Glob"];
@@ -419,7 +426,7 @@ function runUsageOf(u: DemoUsage, at: (secondsAgo: number) => string, age: numbe
   return {
     calls, tokens,
     byModel: [{ model: u.model, calls, tokens }],
-    tools: TOOLS.map((name, i) => ({ name, count: Math.max(1, Math.round(calls / (i + 2))) })),
+    tools: (u.tools ?? TOOLS).map((name, i) => ({ name, count: Math.max(1, Math.round(calls / (i + 2))) })),
     skills: SKILLS.slice(0, u.prompts > 2 ? SKILLS.length : 2).map((s, i) => ({ ...s, count: Math.max(1, 4 - i) })),
     prompts, settled: !u.isProvisional, partial: u.isPartial ?? false,
   };
@@ -700,6 +707,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // `dev-agent` BR-10: harbor-mobile's orchestrator is its dev agent, so that its Dashboard Projet's ideas offer « Confier au dev ».
   // Selo Ops' own project has none: its bugs' « Lancer la correction » shows disabled.
   await appSettings.write("devAgents", { [keyOf(`${ROOT}/harbor-mobile`)]: { sessionId: ORCHESTRATOR, predecessors: [] } });
+  // `settings` BR-21: its « Merge automatique » on, the other projects off.
+  await appSettings.write("automerge", [keyOf(`${ROOT}/harbor-mobile`)]);
   await seedQaRuns(db, keyOf(`${ROOT}/harbor-mobile`), now, HARBOR_QA_TESTER);
   // app FR-35, FR-36: the centre's notifications, the 3 newest unread, the oldest one's session gone from the export; a
   // default choice and one project on « Aucune ».
@@ -777,6 +786,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (s.id === CONVERSATION_SESSION) seedConversation(folders.claudeProjectsDir, file, now, s.age, folders.attachmentsDir);
     if (s.id === FREE_EXCHANGE_SESSION) seedFreeExchange(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === BUG_MONITOR) seedMonitorExchange(folders.claudeProjectsDir, file, now, s.age, bugIds);
+    if (s.id === ORCHESTRATOR) seedDevAgentExchange(folders.claudeProjectsDir, file, now, s.age, ORCHESTRATOR_CHILDREN, keyOf(`${ROOT}/ledger-api`));
     if (QA_SESSIONS.has(s.id)) seedQaTranscript(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === HARBOR_BUG_RESEARCH) seedBugResearchTranscript(folders.claudeProjectsDir, file, now, s.age);
     if (s.archivedAge !== undefined) await archives.save({ sessionId: s.id, runId: current.id, archivedAt: new Date(now - s.archivedAge * 1000) });

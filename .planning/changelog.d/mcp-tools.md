@@ -1,0 +1,1 @@
+- Ajouté — L'agent dev gère entièrement les tickets (statut, taille, échéance, suppression, approfondissement) et merge depuis sa conversation, ou seul les PR « Prêt » quand « Merge automatique » est activé dans « Réglages du projet » ; ses appels à Selo Ops s'affichent en français dans le fil. ([blueprint](blueprints/2026-12-11-mcp-tools.md))

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { bugsNotedIn, type Bug } from "../../bugs/ui/bugView.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
@@ -14,7 +14,8 @@ import { AttachmentPreview } from "./Attachments.tsx";
 import { bugTicketsUnder, condenseMessages, groupTools, pasteLineCount, rowsOf, type ToolPart } from "./conversationText.ts";
 import { MessageMarkdown } from "./MessageMarkdown.tsx";
 import { ReceivedRow, type OpenReceived } from "./ReceivedMessages.tsx";
-import { SessionRefText } from "./SessionRefText.tsx";
+import { SessionRefsContext, SessionRefText } from "./SessionRefText.tsx";
+import { seloOpsLabel, toolTarget } from "./seloOpsTools.ts";
 import { runTimeText } from "./usage.ts";
 import styles from "./ConversationThread.module.css";
 
@@ -315,6 +316,7 @@ function ClaudeParts({ parts }: { parts: ConversationPart[] }) {
 // A paste and a tool line fold and unfold on a tap; the rest shows as it is.
 function Part({ part, count = 1 }: { part: ConversationPart; count?: number }) {
   const [isOpen, setIsOpen] = useState(false);
+  const refs = useContext(SessionRefsContext);
   if (part.kind === "text")
     return (
       <p className={styles.text}>
@@ -335,20 +337,24 @@ function Part({ part, count = 1 }: { part: ConversationPart; count?: number }) {
       </div>
     );
   }
+  // FR-185: a Selo Ops tool named in French after its muted prefix, its target worded.
+  const target = toolTarget(part.name, part.target, refs?.resolveProject);
+  const seloLabel = seloOpsLabel(part.name);
   const head = (
     <>
-      <span className={styles.toolName}>{part.name}</span>
+      {seloLabel !== null && <span className={styles.seloPrefix}>{t("sessions.seloOps.prefix")}</span>}
+      <span className={styles.toolName}>{seloLabel ?? part.name}</span>
       {count > 1 && <span className={styles.repeat}>{t("sessions.conversation.repeat", { count })}</span>}
     </>
   );
   // FR-161: the target's session chips are buttons of their own, so the tool's name is the toggle and the target sits beside it.
-  return part.target ? (
-    <div className={styles.tool} title={part.target}>
+  return target ? (
+    <div className={styles.tool} title={target}>
       <button type="button" className={styles.toolToggle} aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
         {head}
       </button>
       <span className={isOpen ? styles.targetWhole : styles.target} onClick={(e) => e.target === e.currentTarget && setIsOpen(!isOpen)}>
-        <SessionRefText text={part.target} />
+        <SessionRefText text={target} />
       </span>
     </div>
   ) : (

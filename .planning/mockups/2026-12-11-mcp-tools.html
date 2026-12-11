@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette · #247 Outils Selo Ops des agents (serveur MCP)</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count (sessions-live FR-100): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status colours, reused by the landing entries, the ticket types and the recette's verdicts (workbench FR-31, FR-42, FR-43): coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --qa-agent   a researcher's and a qa-tester's stripe, icon and category line (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
+   --effort, --effort-text   a ticket's size and quota shares (workbench FR-60): olive, its fill the stronger the bigger the effort, and the text on a full fill; no state, ticket type, lane nor agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   --qs-treated, --qs-discuss, --qs-changed   a question sheet's treated points, points in discussion and changed points (sessions-live FR-167, FR-170): emerald, fuchsia, yellow, from the bugs', the mockup lane's and the delta's tokens
+   --qs-decision, --qs-question, --qs-on-kind   a question sheet's point kind (sessions-live FR-170), its chip, icon and the open card's edge and tint: indigo for a decision, deep cyan for a question, and the text on a filled chip; no state colour
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --qa-agent: #0e6e80;
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
+    --effort: #5f6b12;
+    --effort-text: #ffffff;
+    --qs-decision: #4f46e5;
+    --qs-question: #0e7490;
+    --qs-on-kind: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --qa-agent: #3fb3c4;
+    --base-checkout: #d6a46c;
+    --base-checkout-soft: rgba(214,164,108,.16);
+    --effort: #c3cf6a;
+    --effort-text: #1b1f04;
+    --qs-decision: #a5b4fc;
+    --qs-question: #67e8f9;
+    --qs-on-kind: #0b1020;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --qa-agent: #0e6e80;
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
+  --effort: #5f6b12;
+  --effort-text: #ffffff;
+  --qs-decision: #4f46e5;
+  --qs-question: #0e7490;
+  --qs-on-kind: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --qa-agent: #3fb3c4;
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  --effort: #c3cf6a;
+  --effort-text: #1b1f04;
+  --qs-decision: #a5b4fc;
+  --qs-question: #67e8f9;
+  --qs-on-kind: #0b1020;
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » and « Merge interrompu » coral, « Orphelin » and « Déjà mergé » slate; no state
+   colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+  --land-interrupted: var(--land-failed);
+  --land-on-base: var(--land-orphan);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-167, FR-170: a question sheet's treated points (emerald), its points in discussion (fuchsia, the mockup
+   lane's) and a point the session changed (yellow, a delta's change), in their chips and its bar, both themes following them;
+   no state colour. */
+:root {
+  --qs-treated: var(--bug-fixed);
+  --qs-discuss: var(--lane-mockup);
+  --qs-changed: var(--delta-change);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+
+/* ---------- the mockup's own layout (plates), on the tokens ---------- */
+body { padding: 32px 16px 64px; }
+.plates { display: grid; gap: 40px; max-width: 1280px; margin: 0 auto; }
+.plate { display: grid; gap: 14px; }
+.plate > header { display: grid; gap: 4px; }
+.plate > header h2 { margin: 0; font-family: var(--font-display); font-size: 1.35em; font-weight: var(--title-weight); letter-spacing: var(--title-tracking); }
+.plate > header p { margin: 0; color: var(--text-muted); font-size: 0.92em; max-width: 900px; }
+.frame { padding: 24px; background: var(--panel-bg); border: var(--panel-border); border-radius: var(--radius); box-shadow: var(--shadow-card); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.frame.w1280 { width: 100%; }
+.frame.w360 { width: 360px; padding: 12px; }
+.mono { font-family: var(--font-mono); font-size: 0.86em; }
+.muted { color: var(--text-muted); }
+.intro { display: grid; gap: 6px; }
+.intro h1 { margin: 0; }
+
+/* inventory table */
+table.inv { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.9em; }
+table.inv th { text-align: left; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); padding: 6px 10px; border-bottom: var(--border-width) solid var(--border); }
+table.inv td { padding: 9px 10px; vertical-align: top; border-bottom: var(--border-width) solid var(--border); overflow-wrap: anywhere; }
+table.inv tr.group td { padding-top: 18px; font-weight: 600; color: var(--text-muted); border-bottom: 0; }
+table.inv td.name { white-space: nowrap; font-family: var(--font-mono); font-weight: 600; font-size: 0.92em; }
+.who { display: inline-block; padding: 0 8px; border-radius: var(--radius-pill); font-size: 0.82em; font-weight: 600; white-space: nowrap; }
+.who.orch { color: var(--hue-agents); background: color-mix(in srgb, var(--hue-agents) 14%, transparent); }
+.who.dev { color: var(--dev-agent); background: var(--dev-agent-soft); }
+.flag { display: inline-block; padding: 0 8px; margin: 2px 4px 2px 0; border-radius: var(--radius-pill); font-size: 0.8em; font-weight: 600; white-space: nowrap; border: var(--border-width) solid var(--border); color: var(--text-muted); }
+.flag.gap { color: var(--delta-change); border-color: color-mix(in srgb, var(--delta-change) 45%, transparent); }
+.flag.ok { color: var(--delta-add); border-color: color-mix(in srgb, var(--delta-add) 45%, transparent); }
+.flag.new { color: var(--delta-add); border-color: color-mix(in srgb, var(--delta-add) 45%, transparent); background: color-mix(in srgb, var(--delta-add) 10%, transparent); }
+.flag.chg { color: var(--delta-change); border-color: color-mix(in srgb, var(--delta-change) 45%, transparent); background: color-mix(in srgb, var(--delta-change) 10%, transparent); }
+.flag.biz { color: var(--hue-next); border-color: color-mix(in srgb, var(--hue-next) 45%, transparent); }
+
+/* findings and proposals cards */
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+.card { display: grid; gap: 8px; align-content: start; padding: 14px 16px; background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); }
+.card h3 { margin: 0; font-size: 1em; font-weight: 600; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.card p { margin: 0; font-size: 0.92em; }
+.card .why { color: var(--text-muted); font-size: 0.86em; }
+.card ul { margin: 0; padding-left: 18px; font-size: 0.9em; display: grid; gap: 3px; }
+.cardsHead { grid-column: 1 / -1; margin: 8px 0 0; font-size: var(--label-size); font-weight: 600; color: var(--text-muted); }
+.card.prop { border-left: 3px solid var(--delta-add); }
+.card.prop.chg { border-left-color: var(--delta-change); }
+.card.drop { opacity: 0.9; }
+.card.drop h3 { color: var(--text-muted); }
+.figure { display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; font-variant-numeric: tabular-nums; }
+.figure b { font-size: 1.5em; font-weight: 600; }
+.figure .after { color: var(--delta-add); }
+.code { display: block; padding: 8px 10px; border-radius: var(--radius-control); background: var(--surface-2); font-family: var(--font-mono); font-size: 0.82em; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- copied from ConversationThread.module.css (sessions-live FR-70) ---------- */
+.thread { display: grid; gap: 8px; }
+.message { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); font-size: 0.92em; line-height: 1.45; }
+.claude { background: var(--surface); }
+.person { background: color-mix(in srgb, var(--hue-conversation) 9%, var(--surface)); border-color: color-mix(in srgb, var(--hue-conversation) 25%, var(--border)); }
+.head { display: flex; align-items: baseline; gap: 8px; font-size: 0.9em; }
+.person .head b { color: var(--hue-conversation); }
+.text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tools { display: flex; flex-direction: column; line-height: 1.5; }
+.tool { display: flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%; font-family: var(--font-mono); font-size: 0.84em; color: var(--text-muted); }
+.toolName { flex: none; font-weight: 600; color: var(--text); }
+.target { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more { align-self: flex-start; padding: 0; font: inherit; font-size: 0.84em; color: var(--text-muted); background: none; border: 0; }
+/* SessionRefText.module.css (sessions-live FR-161, FR-181) */
+.chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0 7px; font: inherit; font-size: 0.9em; line-height: 1.5; white-space: nowrap; color: var(--hue-conversation); background: color-mix(in srgb, var(--hue-conversation) 10%, transparent); border: var(--border-width) solid color-mix(in srgb, var(--hue-conversation) 40%, transparent); border-radius: var(--radius-pill); }
+.ticketRef { color: var(--hue-conversation); text-decoration: underline; text-underline-offset: 2px; }
+/* proposed: Selo Ops' own tools, the prefix muted before a French label */
+.seloPrefix { flex: none; color: var(--text-muted); font-weight: 500; }
+
+.side { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+.side > div { display: grid; gap: 8px; align-content: start; }
+.side h4 { margin: 0; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+@media (max-width: 900px) { .side { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="plates">
+
+<div class="intro">
+  <h1 class="title">#247 Outils Selo Ops des agents</h1>
+  <p class="subtitle">Le serveur MCP du plugin selo (selo-ops) relaie le catalogue de l’API : 12 outils aujourd’hui, 20 proposés (tickets complets, File de merge entière). Inventaire, constats, propositions, et le seul écran touché : le fil de la conversation.</p>
+</div>
+
+<!-- ============ Plate 1 : inventory ============ -->
+<section class="plate">
+  <header>
+    <h2>1 · Inventaire des 12 outils existants (1280 px)</h2>
+    <p>Qui les reçoit, ce qu’ils font, ce qu’ils prennent, ce qu’ils refusent. Le proxy ne connaît aucun outil : il relaie <span class="mono">GET /v1/agent-tools</span> et ajoute l’id de la session appelante. Aucun écran de l’app ne montre ce catalogue aujourd’hui.</p>
+  </header>
+  <div class="frame w1280">
+    <table class="inv">
+      <thead><tr><th>Outil</th><th>Pour</th><th>Ce qu’il fait</th><th>Prend</th><th>Rend · refus</th><th>Constat</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="6">Orchestration (session BR-76)</td></tr>
+        <tr><td class="name">list_children</td><td><span class="who orch">Orchestrateur</span></td><td>Ses sessions enfants, ouvertes et archivées récemment : état, question, récap, attentes (stamp), runId, canReply.</td><td class="muted">rien</td><td>la liste</td><td><span class="flag gap">ne montre pas les travaux en attente</span></td></tr>
+        <tr><td class="name">list_projects</td><td><span class="who orch">Orchestrateur</span></td><td>Les projets : id, checkout, branche de base, worktrees.</td><td class="muted">rien</td><td>la liste</td><td><span class="flag ok">complet</span></td></tr>
+        <tr><td class="name">launch_child</td><td><span class="who orch">Orchestrateur</span></td><td>Lance un enfant (commande, titre, nom, options, fiches touchées) ; mis en file derrière une session qui tient une fiche (BR-78).</td><td class="mono">projectId, folder, command, name, touches…</td><td>201 lancé · 202 queuedAfter · quota_near, chain_full</td><td><span class="flag ok">complet</span></td></tr>
+        <tr><td class="name">reply_child</td><td><span class="who orch">Orchestrateur</span></td><td>Répond à un enfant dont le tour est fini, sur le run lu.</td><td class="mono">childId, runId, prompt</td><td>isDone · run_changed, reply_in_progress</td><td><span class="flag ok">complet</span></td></tr>
+        <tr><td class="name">answer_wait</td><td><span class="who orch">Orchestrateur</span></td><td>Répond à une question ou une permission d’un enfant, par son stamp.</td><td class="mono">childId, stamp, answers | behavior</td><td>isDone · wait_changed</td><td><span class="flag ok">complet</span></td></tr>
+        <tr><td class="name">chain_after</td><td><span class="who orch">Orchestrateur</span></td><td>Garde un travail jusqu’à la fin d’un enfant, rendu dans son évènement (BR-71, 20 max).</td><td class="mono">afterSessionId, work</td><td>isDone</td><td><span class="flag gap">invisible une fois posé</span> <span class="flag">afterSessionId, pas childId</span></td></tr>
+        <tr><td class="name">hand_off</td><td><span class="who orch">Orchestrateur</span></td><td>Confie un travail à l’agent dev d’un autre projet, démarré s’il n’existe pas.</td><td class="mono">projectId, request, originProjectId…</td><td>202 · agent_disabled, bug_fix_elsewhere</td><td><span class="flag ok">complet</span></td></tr>
+        <tr><td class="name">ask_research</td><td><span class="who orch">Orchestrateur</span></td><td>Pose une question à la recherche Selo Ops ; la réponse va dans « Recherches » du projet.</td><td class="mono">projectId, text</td><td>201 la question</td><td><span class="flag ok">voulu ainsi</span></td></tr>
+        <tr class="group"><td colspan="6">Tickets (ticket BR-22, BR-23) · le projet de l’agent dev, jamais un autre</td></tr>
+        <tr><td class="name">list_tickets</td><td><span class="who dev">Agent dev</span></td><td>Tous les tickets du projet, chacun avec sa fiche entière.</td><td class="muted">rien</td><td>la liste</td><td><span class="flag gap">aucun filtre : 87 Ko pour 120 tickets</span></td></tr>
+        <tr><td class="name">create_ticket</td><td><span class="who dev">Agent dev</span></td><td>Crée un ticket, « À trier » ou « Accepté ».</td><td class="mono">type, title, fields, status</td><td>201 · field_outside_fiche</td><td><span class="flag ok">complet</span></td></tr>
+        <tr><td class="name">update_ticket</td><td><span class="who dev">Agent dev</span></td><td>Titre, textes de la fiche, statut (À trier / Accepté jamais lancé, Archivé sauf Livré).</td><td class="mono">ticketId, title, fields, status</td><td>le ticket · status_not_allowed</td><td><span class="flag gap">ni type, ni taille, ni échéance ; statuts bridés</span></td></tr>
+        <tr><td class="name">launch_ticket</td><td><span class="who dev">Agent dev</span></td><td>Lance un ticket : son travail revient comme travail confié, ticket « En cours ».</td><td class="mono">ticketId, launch</td><td>ticket + handedToProjectId · already_launched</td><td><span class="flag">recouvre launch_child, réglé par la consigne</span></td></tr>
+        <tr><td class="name muted">—</td><td><span class="who dev">Agent dev</span></td><td>Supprimer un ticket, l’approfondir (recherche) : rien.</td><td></td><td></td><td><span class="flag gap">manque</span></td></tr>
+        <tr class="group"><td colspan="6">Merges (File de merge du Dashboard Projet) · aucun outil</td></tr>
+        <tr><td class="name muted">—</td><td class="muted">personne</td><td>Lire la file, lancer un merge ou « Tout merger », retirer une entrée, archiver les sessions mergées, nettoyer les worktrees : seulement à la souris, dans le Dashboard Projet. La consigne de l’agent dev lui interdit de merger.</td><td></td><td></td><td><span class="flag gap">manque tout</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ Plate 2 : findings ============ -->
+<section class="plate">
+  <header>
+    <h2>2 · Constats : trous, recouvrements, nommage</h2>
+    <p>Seuls les constats appuyés sur un fait du code ou d’une règle. Chaque carte nomme sa source.</p>
+  </header>
+  <div class="frame w1280">
+    <div class="cards">
+      <div class="card">
+        <h3>Trou · lire la conversation passe encore par curl</h3>
+        <p>L’échange d’une session libre jointe à un orchestrateur est coupé au-delà de son budget ; la consigne dit alors de lire la suite par <span class="mono">curl GET /v1/sessions/{id}/conversation</span>. C’est la dernière recette curl d’un orchestrateur.</p>
+        <p class="why">launches.prompt.ts l. 53 · session BR-43</p>
+      </div>
+      <div class="card">
+        <h3>Trou · les travaux en attente sont invisibles</h3>
+        <p>Un travail enchaîné (chain_after) ou un lancement mis en file (queuedAfter, derrière une session qui tient une fiche, souvent pas un de ses enfants) n’apparaît nulle part : ni list_children ni autre outil. Un agent dev renouvelé à 120k de contexte hérite des travaux de son prédécesseur sans les voir avant leur retour.</p>
+        <p class="why">session BR-71, BR-78 · dev-agent BR-15</p>
+      </div>
+      <div class="card">
+        <h3>Trou · list_tickets rend tout, fiches comprises</h3>
+        <div class="figure"><span><b>87 Ko</b> <span class="muted">les 120 tickets de selo-ops</span></span><span><b class="after">4 Ko</b> <span class="muted">les 7 non livrés ni archivés</span></span></div>
+        <p>Mesuré sur .planning/tickets.json d’aujourd’hui : chaque appel coûte environ 22 000 jetons de contexte à l’agent dev, pour 94 % de tickets terminés.</p>
+        <p class="why">agent-tools.service listTickets · ticket BR-22</p>
+      </div>
+      <div class="card">
+        <h3>Trou · la gestion des tickets est partielle</h3>
+        <p>Ce que la personne fait sur un ticket et qu’aucun outil ne fait :</p>
+        <ul>
+          <li>le supprimer (BR-13) ;</li>
+          <li>changer son type (BR-02, la fiche gardée) ;</li>
+          <li>le passer dans n’importe quelle colonne : l’outil refuse « En cours », « Prêt à merger », « Livré », et un retour en « À trier » / « Accepté » après un lancement (BR-23) ;</li>
+          <li>sa taille, son échéance (BR-21) ;</li>
+          <li>« Approfondir (recherche) » sur une idée (BR-10) ;</li>
+          <li>ses fichiers (BR-14).</li>
+        </ul>
+        <p class="why">tickets.schema ticketPatchSchema vs agent-tools.schema updateTicketSchema · workbench FR-49, FR-54</p>
+      </div>
+      <div class="card">
+        <h3>Trou · rien pour les merges</h3>
+        <p>La « File de merge » (entrées Prêt, Échec, Orphelin, Merge interrompu, Déjà mergé, le merge en cours) ne se lit et ne s’actionne que dans le Dashboard Projet. La consigne de l’agent dev dit : jamais merger, jamais lancer de session de merge, la personne clique « Tout merger ».</p>
+        <p class="why">launches.prompt.ts l. 122 · dev-agent BR-03 · workbench FR-07, FR-11, FR-25, FR-35, FR-51, FR-59</p>
+      </div>
+      <div class="card">
+        <h3>Écran · les appels Selo Ops illisibles dans le fil</h3>
+        <p>Le fil d’un orchestrateur montre le nom brut <span class="mono">mcp__plugin_selo-flow_selo-ops__reply_child</span>, sans cible : seuls <span class="mono">command</span>, <span class="mono">description</span>… donnent une cible, donc seul launch_child en a une. Même nom brut dans l’activité de la session (« Outils »).</p>
+        <p class="why">ConversationThread.tsx l. 340 · sessions.conversation.ts TARGET_FIELDS · UsageParts.tsx l. 149</p>
+      </div>
+      <div class="card">
+        <h3>Recouvrement · launch_ticket et launch_child</h3>
+        <p>Deux façons de lancer un travail de ticket. La consigne de l’agent dev tranche déjà : un ticket non lancé part par launch_ticket seul. Rien à changer dans les outils.</p>
+        <p class="why">dev-agent BR-16</p>
+      </div>
+      <div class="card">
+        <h3>Nommage · chain_after prend afterSessionId</h3>
+        <p>Tous les autres outils sur un enfant prennent <span class="mono">childId</span>. Renommer un outil ou un argument casse les orchestrateurs en cours, dont la consigne les nomme : on accepterait <span class="mono">childId</span> en plus, l’ancien gardé.</p>
+        <p class="why">agent-tools.schema chainAfterSchema · session BR-77</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Plate 3 : proposals ============ -->
+<section class="plate">
+  <header>
+    <h2>3 · Propositions : orchestration, tickets, merges</h2>
+    <p>Vert : outil nouveau. Jaune : outil changé. Violet : question métier à trancher avant le code. Tickets et merges : pour l’agent dev, sur son seul projet, comme les outils tickets d’aujourd’hui (ticket BR-22).</p>
+  </header>
+  <div class="frame w1280">
+    <div class="cards">
+      <h3 class="cardsHead">Orchestration et lecture</h3>
+      <div class="card prop chg">
+        <h3><span class="flag chg">changé</span> list_tickets filtre par statut</h3>
+        <p>Argument facultatif <span class="mono">status</span> (une liste) ; sans lui, les tickets ni « Livré » ni « Archivé ». Les terminés restent lisibles en les demandant.</p>
+        <span class="code">list_tickets {}                                → 7 tickets, 4 Ko
+list_tickets {"status":["done","archived"]}   → les terminés</span>
+        <p class="why">Raison : 87 Ko → 4 Ko par appel, mesuré.</p>
+      </div>
+      <div class="card prop">
+        <h3><span class="flag new">nouveau</span> read_conversation</h3>
+        <p>La conversation d’un de ses enfants, textes de la personne et de Claude, du plus ancien au plus récent, par pages (<span class="mono">before</span>, <span class="mono">from</span>), comme la route du même nom.</p>
+        <span class="code">read_conversation {"childId":"…","before":412}</span>
+        <p class="why">Raison : retire la dernière recette curl (session libre coupée). Refus not_your_child hors de ses enfants, comme les autres outils.</p>
+        <p><span class="flag biz">métier</span> Ouvert à tous ses enfants, ou à la seule session libre jointe ? BR-41 veut que les évènements suffisent, sans lire la conversation d’un enfant.</p>
+      </div>
+      <div class="card prop chg">
+        <h3><span class="flag chg">changé</span> list_children montre les travaux en attente</h3>
+        <p>La réponse gagne une liste <span class="mono">held</span> à côté des enfants : les travaux enchaînés (derrière quel enfant) et les lancements mis en file (derrière quelle session, enfant ou non), avec leur texte et leur date.</p>
+        <span class="code">{"children":[…],
+ "held":[{"kind":"chained","childId":"…","work":"Brancher le filtre…","at":"…"},
+         {"kind":"queued","behindSessionId":"…","behindName":"#239 Statuts du board",
+          "name":"#251 Couleurs du board","touches":["workbench"],"at":"…"}]}</span>
+        <p class="why">Raison : un agent renouvelé ou après /clear sait ce qui reviendra, et ne relance pas en double.</p>
+        <p><span class="flag biz">métier</span> Faut-il aussi un outil pour oublier un travail en attente quand la personne change d’avis ? Aujourd’hui il revient quand même avec l’évènement.</p>
+      </div>
+      <div class="card prop chg">
+        <h3><span class="flag chg">changé</span> chain_after accepte childId</h3>
+        <p><span class="mono">childId</span> accepté comme les autres outils ; <span class="mono">afterSessionId</span> gardé pour les orchestrateurs déjà lancés.</p>
+        <p class="why">Raison : un seul nom pour « mon enfant », sans casser personne (BR-77).</p>
+      </div>
+      <h3 class="cardsHead">Tickets : tout ce que la personne fait dans le Tableau</h3>
+      <div class="card prop chg">
+        <h3><span class="flag chg">changé</span> update_ticket : type, taille, échéance, toute colonne</h3>
+        <p>Prend en plus <span class="mono">type</span> (la fiche gardée, BR-02), <span class="mono">size</span>, <span class="mono">dueDate</span> (null l’efface) ; <span class="mono">status</span> accepte les six colonnes, comme un glisser de la personne : un statut posé à la main (BR-07).</p>
+        <span class="code">update_ticket {"ticketId":212,"type":"bug","status":"accepted","dueDate":"2026-12-18"}</span>
+        <p class="why">Raison : « changer le type, le passer » demandé par la personne ; la route du Tableau le permet déjà.</p>
+        <p><span class="flag biz">métier</span> « Prêt à merger » et « Livré » à la main aussi, alors qu’aucun merge n’a eu lieu ? Recommandé : oui, comme la personne.</p>
+      </div>
+      <div class="card prop chg">
+        <h3><span class="flag chg">changé</span> create_ticket : taille et échéance</h3>
+        <p>Prend aussi <span class="mono">size</span> et <span class="mono">dueDate</span>, comme « Nouveau ticket ».</p>
+        <p class="why">Raison : créer d’un coup ce qu’on éditerait juste après.</p>
+      </div>
+      <div class="card prop">
+        <h3><span class="flag new">nouveau</span> delete_ticket</h3>
+        <p>Supprime un ticket : il quitte le fichier, son numéro n’est jamais redonné, sa session continue sans lien (BR-13).</p>
+        <span class="code">delete_ticket {"ticketId":231}</span>
+        <p class="why">Raison : demandé par la personne (revient sur le refus du blueprint ticket-tools).</p>
+        <p><span class="flag biz">métier</span> Seulement sur demande explicite de la personne dans la session ? Le MCP n’a pas la boîte « Supprimer ce ticket ? » de l’app.</p>
+      </div>
+      <div class="card prop">
+        <h3><span class="flag new">nouveau</span> research_ticket</h3>
+        <p>« Approfondir (recherche) » d’une idée : lance sa recherche, ou continue la dernière (BR-10).</p>
+        <span class="code">research_ticket {"ticketId":198}</span>
+        <p class="why">Raison : seule action du détail d’un ticket sans outil, hors fichiers.</p>
+      </div>
+
+      <h3 class="cardsHead">Merges : la File de merge entière</h3>
+      <div class="card prop">
+        <h3><span class="flag new">nouveau</span> list_landings</h3>
+        <p>La File de merge du projet : le merge en cours (ses worktrees), puis chaque entrée avec son worktree, son statut (Prêt, Échec et sa raison, Orphelin, Merge interrompu, Déjà mergé), son sujet, son ticket, sa date ; et le nombre de sessions mergées à archiver.</p>
+        <p class="why">Raison : l’agent dit à la personne ce qui attend, sans qu’elle ouvre le Dashboard Projet.</p>
+      </div>
+      <div class="card prop">
+        <h3><span class="flag new">nouveau</span> land</h3>
+        <p>Lance le merge d’un worktree, ou de plusieurs en un train (« Tout merger »), comme FR-11 et FR-35 : entrées Prêt ou Merge interrompu, jamais orphelines ; refus landing_running, quota_near comme l’app.</p>
+        <span class="code">land {"worktrees":["mcp-tools"]}
+land {"worktrees":["mcp-tools","board-colors","ticket-filter"]}</span>
+        <p class="why">Raison : « la gestion des merges facilement dans le MCP », demandé par la personne.</p>
+        <p><span class="flag biz">métier</span> Revient sur dev-agent BR-03 (« jamais merger, la personne clique »). Recommandé : l’agent merge seulement quand la personne le lui demande dans sa session, jamais de lui-même.</p>
+      </div>
+      <div class="card prop">
+        <h3><span class="flag new">nouveau</span> remove_landing</h3>
+        <p>« Retirer de la liste » : l’entrée seule part, le worktree et sa branche restent (FR-07).</p>
+        <span class="code">remove_landing {"worktree":"old-spike"}</span>
+        <p class="why">Raison : une entrée Orphelin ou Déjà mergé reste sinon dans la file.</p>
+      </div>
+      <div class="card prop">
+        <h3><span class="flag new">nouveau</span> archive_merged_sessions</h3>
+        <p>« Archiver les sessions mergées » : les sessions de ses merges que session BR-58 laisse partir (FR-51).</p>
+        <p class="why">Raison : vider la liste après un « Tout merger » sans clic.</p>
+      </div>
+      <div class="card prop">
+        <h3><span class="flag new">nouveau</span> clean_worktrees</h3>
+        <p>« Nettoyer » : sans argument, la liste des worktrees mergés et des ignorés avec leur raison ; avec <span class="mono">worktrees</span>, les supprime avec leurs branches (FR-59).</p>
+        <p><span class="flag biz">métier</span> Utile alors que Selo Ops nettoie déjà seul toutes les 10 minutes (project BR-18) ?</p>
+      </div>
+      <p class="muted" style="grid-column:1/-1;margin:0;font-size:0.86em">Un conflit au merge se règle dans la session de merge (pilot land, resync) : aucune action de l’app, donc aucun outil. Un « Échec » repart par une suite dans le worktree de l’enfant, comme aujourd’hui.</p>
+
+      <h3 class="cardsHead">Le fil</h3>
+      <div class="card prop chg">
+        <h3><span class="flag chg">changé</span> le fil nomme les outils Selo Ops en français</h3>
+        <p>« Selo Ops · Répondre » et sa cible (la puce de l’enfant, le « #n » du ticket, le nom du projet) à la place du nom technique. Même libellé dans l’activité de la session. Voir planches 4 et 5.</p>
+        <p class="why">Raison : la personne lit ce que fait son agent dev sans décoder.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Plate 4 : conversation, 1280 ============ -->
+<section class="plate">
+  <header>
+    <h2>4 · Fil d’un agent dev, aujourd’hui et proposé (1280 px)</h2>
+    <p>Onglet « Fil » du détail d’une session. Seules les lignes d’outils changent ; le reste du message est tel que l’app le montre.</p>
+  </header>
+  <div class="frame w1280">
+    <div class="side">
+      <div>
+        <h4>Aujourd’hui</h4>
+        <div class="thread">
+          <div class="message person"><div class="head"><b>Toi</b><span class="muted">11:02</span></div><p class="text">Lance le #247 et enchaîne la doc derrière.</p></div>
+          <div class="message claude">
+            <div class="head"><b>Claude</b><span class="muted">11:02</span></div>
+            <p class="text">Je lance le ticket, puis j’enchaîne la doc après l’enfant.</p>
+            <div class="tools">
+              <div class="tool"><span class="toolName">mcp__plugin_selo-flow_selo-ops__list_tickets</span></div>
+              <div class="tool"><span class="toolName">mcp__plugin_selo-flow_selo-ops__launch_ticket</span></div>
+              <div class="tool"><span class="toolName">mcp__plugin_selo-flow_selo-ops__list_children</span></div>
+              <button class="more" type="button">+ 2 autres appels</button>
+            </div>
+          </div>
+          <div class="message claude">
+            <div class="head"><b>Claude</b><span class="muted">11:09</span></div>
+            <div class="tools">
+              <div class="tool"><span class="toolName">mcp__plugin_selo-flow_selo-ops__launch_child</span><span class="target">/selo-flow:pilot Outils MCP : filtre des tickets --worktree --questions none</span></div>
+              <div class="tool"><span class="toolName">mcp__plugin_selo-flow_selo-ops__chain_after</span></div>
+              <div class="tool"><span class="toolName">mcp__plugin_selo-flow_selo-ops__reply_child</span></div>
+            </div>
+          </div>
+          <div class="message person"><div class="head"><b>Toi</b><span class="muted">11:40</span></div><p class="text">Merge le #247 et supprime le #231.</p></div>
+          <div class="message claude">
+            <div class="head"><b>Claude</b><span class="muted">11:40</span></div>
+            <p class="text">Je ne merge pas : clique « Tout merger » dans la File de merge du Dashboard Projet. Je ne peux pas supprimer un ticket, je l’archive.</p>
+            <div class="tools">
+              <div class="tool"><span class="toolName">mcp__plugin_selo-flow_selo-ops__update_ticket</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <h4>Proposé</h4>
+        <div class="thread">
+          <div class="message person"><div class="head"><b>Toi</b><span class="muted">11:02</span></div><p class="text">Lance le #247 et enchaîne la doc derrière.</p></div>
+          <div class="message claude">
+            <div class="head"><b>Claude</b><span class="muted">11:02</span></div>
+            <p class="text">Je lance le ticket, puis j’enchaîne la doc après l’enfant.</p>
+            <div class="tools">
+              <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Tickets</span></div>
+              <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Lancer le ticket</span><span class="target"><span class="ticketRef">#247</span></span></div>
+              <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Enfants</span></div>
+              <button class="more" type="button">+ 2 autres appels</button>
+            </div>
+          </div>
+          <div class="message claude">
+            <div class="head"><b>Claude</b><span class="muted">11:09</span></div>
+            <div class="tools">
+              <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Lancer un enfant</span><span class="target">#247 Outils MCP : filtre des tickets</span></div>
+              <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Enchaîner après</span><span class="target"><span class="chip">#247 Outils MCP : filtre des tickets</span></span></div>
+              <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Répondre</span><span class="target"><span class="chip">#239 Statuts du board</span> Oui, garde le libellé « En cours ».</span></div>
+            </div>
+          </div>
+          <div class="message person"><div class="head"><b>Toi</b><span class="muted">11:40</span></div><p class="text">Merge le #247 et supprime le #231.</p></div>
+          <div class="message claude">
+            <div class="head"><b>Claude</b><span class="muted">11:40</span></div>
+            <p class="text">Le #247 part au merge ; le #231 est supprimé.</p>
+            <div class="tools">
+              <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">File de merge</span></div>
+              <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Merger</span><span class="target">mcp-tools</span></div>
+              <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Supprimer le ticket</span><span class="target"><span class="ticketRef">#231</span></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="muted" style="margin:16px 0 0;font-size:0.86em">Cible proposée par outil : launch_child → le nom de l’enfant (sinon sa commande) · reply_child, answer_wait, chain_after, read_conversation → la puce de l’enfant (puis le début du message) · launch_ticket, update_ticket, delete_ticket, research_ticket → « #n » · create_ticket → son titre · hand_off, ask_research → le projet puis le début du texte · land → ses worktrees (« mcp-tools +2 » pour un train) · remove_landing → le worktree · clean_worktrees → « aperçu » ou le nombre de worktrees · les listes et archive_merged_sessions → rien.<br>Libellés : Enfants, Projets, Lancer un enfant, Répondre, Répondre à l’attente, Enchaîner après, Confier, Demander une recherche, Lire la conversation, Tickets, Créer un ticket, Modifier le ticket, Supprimer le ticket, Approfondir le ticket, Lancer le ticket, File de merge, Merger, Retirer de la file, Archiver les sessions mergées, Nettoyer les worktrees.</p>
+  </div>
+</section>
+
+<!-- ============ Plate 5 : conversation, 360 ============ -->
+<section class="plate">
+  <header>
+    <h2>5 · Le même fil proposé sur téléphone (360 px)</h2>
+    <p>La cible se coupe avec « … » et s’ouvre en entier d’un tap, comme aujourd’hui.</p>
+  </header>
+  <div class="frame w360">
+    <div class="thread">
+      <div class="message person"><div class="head"><b>Toi</b><span class="muted">11:02</span></div><p class="text">Lance le #247 et enchaîne la doc derrière.</p></div>
+      <div class="message claude">
+        <div class="head"><b>Claude</b><span class="muted">11:09</span></div>
+        <p class="text">Le #247 est lancé ; la doc partira après lui.</p>
+        <div class="tools">
+          <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Lancer le ticket</span><span class="target"><span class="ticketRef">#247</span></span></div>
+          <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Enchaîner après</span><span class="target"><span class="chip">#247 Outils MCP : filtre des tickets</span></span></div>
+          <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Répondre</span><span class="target"><span class="chip">#239 Statuts du board</span> Oui, garde le libellé « En cours ».</span></div>
+        </div>
+      </div>
+      <div class="message claude">
+        <div class="head"><b>Claude</b><span class="muted">11:40</span></div>
+        <p class="text">Train de 3 PR lancé ; le #231 est supprimé.</p>
+        <div class="tools">
+          <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Merger</span><span class="target">mcp-tools +2</span></div>
+          <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Supprimer le ticket</span><span class="target"><span class="ticketRef">#231</span></span></div>
+          <div class="tool"><span class="seloPrefix">Selo Ops ·</span><span class="toolName">Archiver les sessions mergées</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Plate 6 : set aside ============ -->
+<section class="plate">
+  <header>
+    <h2>6 · Écartées, et pourquoi</h2>
+    <p>Pesées puis laissées : aucun fait ne les justifie, ou la personne a déjà tranché.</p>
+  </header>
+  <div class="frame w1280">
+    <div class="cards">
+      <div class="card drop"><h3>stop_child · arrêter un enfant</h3><p>Aucune consigne ni règle ne fait arrêter un enfant par l’orchestrateur ; Selo Ops archive lui-même les enfants finis (BR-40) et la personne arrête depuis l’app.</p></div>
+      <div class="card drop"><h3>Lire la réponse d’une recherche</h3><p>La réponse d’ask_research va à la personne, dans « Recherches » ; aucune règle ne demande à l’agent d’agir dessus.</p></div>
+      <div class="card drop"><h3>Mettre en file un message pour un enfant au travail</h3><p>BR-39 dit d’attendre l’évènement de l’enfant ; reply_child refuse à dessein. <span class="flag biz">métier</span> si la personne veut que l’agent dépose le message tout de suite.</p></div>
+      <div class="card drop"><h3>Outils pour la recherche et la recherche de bug</h3><p>Elles lisent encore par curl (launches.prompt.ts l. 169), mais « aucun outil pour les recherches » est une décision de la personne (blueprint orchestrator-tools). <span class="flag biz">métier</span> la rouvrir.</p></div>
+      <div class="card drop"><h3>Fichiers d’un ticket</h3><p>Un fichier s’envoie en octets bruts (POST /v1/attachments) ; par le MCP il faudrait lire un chemin de la machine, n’importe lequel. <span class="flag biz">métier</span> le permettre quand même ?</p></div>
+      <div class="card drop"><h3>Ouvrir le worktree, voir le diff d’une entrée</h3><p>« Ouvrir le worktree » ouvre l’explorateur de la machine, inutile à un agent ; le diff, l’évènement de l’enfant donne déjà ses commits et son récap (BR-41).</p></div>
+      <div class="card drop"><h3>Branche de base, PR livrées</h3><p>Réglage rare du projet (FR-58) et historique du Journal : la personne les lit dans l’app ; le statut « Livré » des tickets suffit à l’agent.</p></div>
+      <div class="card drop"><h3>Saisie Auto, « Générer les tickets »</h3><p>L’agent écrit la fiche lui-même ; la génération depuis une recette reste un geste de la personne.</p></div>
+      <div class="card drop"><h3>Renommer les outils</h3><p>Les noms sont écrits dans la consigne des orchestrateurs en cours : un renommage les casse (BR-77). Seul l’alias childId est proposé.</p></div>
+    </div>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

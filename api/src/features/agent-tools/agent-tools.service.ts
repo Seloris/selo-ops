@@ -1,19 +1,38 @@
 import { z } from "zod";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { LaunchService } from "../launches/launches.service.js";
+import { automergeProjectsOf } from "../projects/projects.automerge.js";
+import type { CleanupService } from "../projects/projects.cleanup.js";
+import type { LandService } from "../projects/projects.land.js";
 import { DEFAULT_BASE_BRANCH } from "../projects/projects.manifest.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { QuestionService } from "../questions/questions.service.js";
 import { devAgentAfterOf, devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import type { DevAgents } from "../sessions/sessions.devagents.js";
-import type { OrchestratorEvents } from "../sessions/sessions.orchestrators.js";
+import { heldIdOf, type HeldWork, type OrchestratorEvents } from "../sessions/sessions.orchestrators.js";
 import type { ReplyQueue } from "../sessions/sessions.queue.js";
-import type { SessionOrchestratorRepository } from "../sessions/sessions.repository.js";
+import type { SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Session } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { FICHE_OF, type TicketService } from "../tickets/tickets.service.js";
-import { AGENT_TOOLS, TICKET_TOOLS, type AgentTool, type AnswerWait, type CreateTicket, type HandOff, type LaunchChild, type LaunchTicket, type ReplyChild, type UpdateTicket } from "./agent-tools.schema.js";
+import {
+  AGENT_TOOLS,
+  DEV_AGENT_TOOLS,
+  type AgentTool,
+  type AnswerWait,
+  type ChainAfter,
+  type CreateTicket,
+  type HandOff,
+  type Held,
+  type Land,
+  type LaunchChild,
+  type LaunchTicket,
+  type ListTickets,
+  type ReadConversation,
+  type ReplyChild,
+  type UpdateTicket,
+} from "./agent-tools.schema.js";
 
 // `session` BR-41, BR-76: a session that asks for its tools as it starts may be ahead of its launch's record.
 export const CATALOGUE_WAIT_MS = 10_000;
@@ -25,14 +44,39 @@ const CATALOGUE: AgentTool[] = AGENT_TOOLS.map(({ name, description, method, inp
   method,
   path: `/v1/agent-tools/${name}`,
 }));
-// `ticket` BR-22: the ticket tools to a project's dev agent alone.
-const ORCHESTRATOR_CATALOGUE = CATALOGUE.filter((t) => !(TICKET_TOOLS as readonly string[]).includes(t.name));
+// `ticket` BR-22, `dev-agent` BR-17: the ticket and merge tools to a project's dev agent alone.
+const ORCHESTRATOR_CATALOGUE = CATALOGUE.filter((t) => !(DEV_AGENT_TOOLS as readonly string[]).includes(t.name));
+// `ticket` BR-22: what list_tickets gives unless it names the statuses it wants.
+const OPEN_STATUSES = ["new", "accepted", "in_progress", "ready"];
 
 const DONE = { isDone: true } as const;
+
+// `session` BR-58: a session ended in « Job done » or « Tour terminé ».
+const isEnded = (s: Session) => s.state === "job-done" || s.state === "turn-ended";
+// `session` BR-58, as web's `mergedSessionsOf`: the landings ended so, and the works they landed whose entry is gone, each
+// ended itself, neither archived nor pinned (a dev agent and the bug monitor always pinned), the works first.
+export function mergedSessionsOf(sessions: readonly Session[], pinnedIds: ReadonlySet<string>): Session[] {
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const endedLanding = (s: Session | undefined) => s !== undefined && s.isLanding && isEnded(s);
+  const isMerged = (s: Session) => (s.isLanding ? isEnded(s) : s.landedBy !== null && s.landingEntry === null && endedLanding(byId.get(s.landedBy)));
+  const merged = sessions.filter((s) => isMerged(s) && isEnded(s) && !s.isArchived && !s.isDevAgent && !s.isBugMonitor && !pinnedIds.has(s.id));
+  return [...merged.filter((s) => !s.isLanding), ...merged.filter((s) => s.isLanding)];
+}
+
+// `session` BR-81: a held launch's name, read from the `launch_child {arguments}` the launches hold; null when unreadable.
+const launchNameOf = (work: string): string | null => {
+  try {
+    const args = JSON.parse(work.replace(/^launch_child /, "")) as { name?: unknown; title?: unknown };
+    return typeof args.name === "string" && args.name !== "" ? args.name : typeof args.title === "string" ? args.title : null;
+  } catch {
+    return null;
+  }
+};
 
 export function createAgentToolService({
   appSettings,
   orchestrators,
+  parents,
   sessions,
   replyQueue,
   launches,
@@ -41,17 +85,25 @@ export function createAgentToolService({
   devAgents,
   questions,
   tickets,
+  land,
+  cleanup,
+  pinnedIds,
 }: {
   appSettings: Pick<AppSettingsRepository, "read">;
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
-  sessions: Pick<SessionService, "list" | "shown" | "answerWait">;
+  parents: Pick<SessionParentRepository, "list">;
+  sessions: Pick<SessionService, "list" | "shown" | "answerWait" | "archive" | "conversation">;
   replyQueue: Pick<ReplyQueue, "reply">;
   launches: Pick<LaunchService, "launch" | "settled">;
-  projects: Pick<ProjectService, "list">;
-  orchestratorEvents: Pick<OrchestratorEvents, "chain">;
+  projects: Pick<ProjectService, "list" | "removeLanding" | "projectIdsHolding">;
+  orchestratorEvents: Pick<OrchestratorEvents, "chain" | "chainsOf" | "drop">;
   devAgents: Pick<DevAgents, "handOff">;
   questions: Pick<QuestionService, "research">;
-  tickets: Pick<TicketService, "list" | "create" | "update" | "launch">;
+  tickets: Pick<TicketService, "list" | "create" | "update" | "launch" | "remove" | "research">;
+  land: Pick<LandService, "landings" | "launchLanding" | "launchTrain">;
+  cleanup: Pick<CleanupService, "preview" | "clean">;
+  // sessions-live FR-42: the sessions the person pinned.
+  pinnedIds: () => Promise<ReadonlySet<string>>;
 }) {
   // BR-76: the recorded orchestrator the caller is, a dev agent's predecessor standing for it (`dev-agent` BR-05), else null.
   // Predecessors first: a predecessor's own record stays after a /clear, and its children moved to the current dev agent.
@@ -73,7 +125,7 @@ export function createAgentToolService({
   };
   const projectOf = async (callerId: string | undefined): Promise<string> => {
     const projectId = await devProjectOf(callerId);
-    if (projectId === null) throw new AppError(403, "not_dev_agent", "Only a project's dev agent gets the ticket tools");
+    if (projectId === null) throw new AppError(403, "not_dev_agent", "Only a project's dev agent gets the ticket and merge tools");
     return projectId;
   };
   // BR-38, BR-76: only the caller's own children, not archived.
@@ -82,6 +134,13 @@ export function createAgentToolService({
     if (child === undefined || child.parentId !== caller || child.isArchived) throw new AppError(403, "not_your_child", "The session named is not an open child of the caller");
     return child;
   };
+  // BR-81: the works held for the caller, each with what it waits on.
+  const heldOf = (chains: HeldWork[], all: readonly Session[]): Held[] =>
+    chains.map((c) =>
+      c.touches === undefined
+        ? { heldId: heldIdOf(c), kind: "chained", childId: c.afterSessionId, work: c.work, at: c.at ?? null }
+        : { heldId: heldIdOf(c), kind: "queued", behindSessionId: c.afterSessionId, behindName: all.find((s) => s.id === c.afterSessionId)?.name ?? null, name: launchNameOf(c.work), touches: c.touches, at: c.at ?? null },
+    );
 
   return {
     async catalogue(callerId: string | undefined): Promise<{ tools: AgentTool[] }> {
@@ -97,11 +156,13 @@ export function createAgentToolService({
     async listChildren(callerId: string | undefined) {
       const caller = await callerOf(callerId);
       // `session` BR-64: as GET /v1/sessions shows them, the older archived ones left out.
-      const { sessions: shown } = await sessions.shown(await sessions.list());
+      const all = await sessions.list();
+      const { sessions: shown } = await sessions.shown(all);
       return {
         children: shown
           .filter((s) => s.parentId === caller)
           .map(({ id, name, request, folder, state, runId, isArchived, question, recap, waits, canReply }) => ({ id, name, request, folder, state, runId, isArchived, question, recap, waits, canReply })),
+        held: heldOf(await orchestratorEvents.chainsOf(caller), all.sessions),
       };
     },
 
@@ -134,11 +195,24 @@ export function createAgentToolService({
       return DONE;
     },
 
-    async chainAfter(callerId: string | undefined, { afterSessionId, work }: { afterSessionId: string; work: string }) {
+    async chainAfter(callerId: string | undefined, { childId, afterSessionId, work }: ChainAfter) {
       const caller = await callerOf(callerId);
-      await childOf(caller, afterSessionId);
-      await orchestratorEvents.chain(caller, afterSessionId, work);
+      const child = await childOf(caller, childId ?? afterSessionId ?? "");
+      await orchestratorEvents.chain(caller, child.id, work);
       return DONE;
+    },
+
+    // `session` BR-81: forgotten for good, never given back.
+    async dropHeld(callerId: string | undefined, { heldId }: { heldId: string }) {
+      await orchestratorEvents.drop(await callerOf(callerId), heldId);
+      return DONE;
+    },
+
+    // `session` BR-81: the free session attached to the caller (BR-43) alone, archived or not; any other child refused.
+    async readConversation(callerId: string | undefined, { childId, before, from }: ReadConversation) {
+      const caller = await callerOf(callerId);
+      if (!(await parents.list()).some((p) => p.sessionId === childId && p.parentId === caller && p.how === "embedded")) throw new AppError(403, "not_your_child", "The session named is not the free session attached to the caller");
+      return sessions.conversation(childId, { ...(before === undefined ? {} : { before }), ...(from === undefined ? {} : { from }) });
     },
 
     async handOff(callerId: string | undefined, { projectId, ...work }: HandOff) {
@@ -151,9 +225,14 @@ export function createAgentToolService({
       return questions.research(projectId, { text });
     },
 
-    async listTickets(callerId: string | undefined) {
+    async listTickets(callerId: string | undefined, { status }: ListTickets) {
+      const wanted: readonly string[] = status ?? OPEN_STATUSES;
       const { tickets: all } = await tickets.list(await projectOf(callerId));
-      return { tickets: all.map(({ id, type, status, title, fields, dueDate, stall, handedAt, sessionId }) => ({ id, type, status, title, fields, dueDate: dueDate ?? null, stall, handedAt, sessionId })) };
+      return {
+        tickets: all
+          .filter((t) => wanted.includes(t.status))
+          .map(({ id, type, status: s, title, fields, estimate, dueDate, stall, handedAt, sessionId }) => ({ id, type, status: s, title, fields, size: estimate?.size ?? null, dueDate: dueDate ?? null, stall, handedAt, sessionId })),
+      };
     },
 
     // `ticket` BR-22: only its type's fiche texts, as update_ticket (the person's route keeps its own rule).
@@ -163,19 +242,80 @@ export function createAgentToolService({
       return tickets.create(projectId, { ...input, intake: "manual" });
     },
 
-    // `ticket` BR-23, checked on the ticket as read in the write; the move is a status set by hand (BR-07), as the person's.
+    // `ticket` BR-23: any status, set by hand as the person's (BR-07); the fiche's texts checked against the type the ticket
+    // ends with (an idea accepted out of triage becoming a dev, BR-17), as read in the write.
     async updateTicket(callerId: string | undefined, { ticketId, ...patch }: UpdateTicket) {
       return tickets.update(await projectOf(callerId), ticketId, patch, undefined, (t) => {
-        if (Object.keys(patch.fields ?? {}).some((k) => !FICHE_OF[t.type].includes(k))) throw new AppError(400, "field_outside_fiche", `A ${t.type} ticket has no such field`);
-        if (patch.status === undefined) return;
-        if (t.landed !== null || t.status === "done") throw new ConflictError("status_not_allowed", "A landed ticket keeps its status");
-        if (patch.status !== "archived" && t.handedAt !== null) throw new ConflictError("status_not_allowed", "A ticket launched once goes back neither to « À trier » nor to « Accepté »");
+        const type = patch.type ?? (t.type === "idea" && t.status === "new" && patch.status === "accepted" ? "dev" : t.type);
+        if (Object.keys(patch.fields ?? {}).some((k) => !FICHE_OF[type].includes(k))) throw new AppError(400, "field_outside_fiche", `A ${type} ticket has no such field`);
       });
+    },
+
+    // `ticket` BR-13, BR-23: as DELETE /v1/projects/{id}/tickets/{ticketId}.
+    async deleteTicket(callerId: string | undefined, { ticketId }: { ticketId: number }) {
+      tickets.remove(await projectOf(callerId), ticketId);
+      return DONE;
+    },
+
+    // `ticket` BR-10: as POST /v1/projects/{id}/tickets/{ticketId}/research.
+    async researchTicket(callerId: string | undefined, { ticketId }: { ticketId: number }) {
+      return tickets.research(await projectOf(callerId), ticketId);
     },
 
     async launchTicket(callerId: string | undefined, { ticketId, launch }: LaunchTicket) {
       const { ticket, handedToProjectId } = await tickets.launch(await projectOf(callerId), ticketId, launch);
       return { ...ticket, handedToProjectId };
+    },
+
+    // `dev-agent` BR-17: the Dashboard Projet's « File de merge », each entry with the ticket whose work it holds.
+    async listLandings(callerId: string | undefined) {
+      const projectId = await projectOf(callerId);
+      const view = await land.landings(projectId);
+      const held = (await tickets.list(projectId).catch(() => null))?.tickets ?? [];
+      const projectSessions = (await sessions.list()).sessions.filter((s) => projects.projectIdsHolding([s.folder]).includes(projectId));
+      return {
+        ...view,
+        entries: view.entries.map((e) => ({ ...e, ticketId: held.find((t) => t.landingWorktree === e.worktree && t.landingProjectId === null)?.id ?? null })),
+        automerge: (await automergeProjectsOf(appSettings)).includes(projectId),
+        mergedSessionCount: mergedSessionsOf(projectSessions, await pinnedIds()).length,
+      };
+    },
+
+    // `workbench` FR-11, FR-35: one worktree its landing, several a release train, with their refusals.
+    async land(callerId: string | undefined, { worktrees, isQuotaOverride }: Land) {
+      const projectId = await projectOf(callerId);
+      const [only] = worktrees;
+      return worktrees.length === 1 && only !== undefined ? land.launchLanding(projectId, only, isQuotaOverride) : land.launchTrain(projectId, worktrees, isQuotaOverride);
+    },
+
+    // `workbench` FR-07, `project` BR-07.
+    async removeLanding(callerId: string | undefined, { worktree }: { worktree: string }) {
+      projects.removeLanding(await projectOf(callerId), worktree);
+      return DONE;
+    },
+
+    // `session` BR-58: each archived as « Archiver » archives it, the works before their landings; a failure named, the
+    // others still archived, so that the answer says what was done.
+    async archiveMergedSessions(callerId: string | undefined) {
+      const projectId = await projectOf(callerId);
+      const merged = mergedSessionsOf((await sessions.list()).sessions.filter((s) => projects.projectIdsHolding([s.folder]).includes(projectId)), await pinnedIds());
+      const archived: string[] = [];
+      const failed: { id: string; reason: string }[] = [];
+      for (const s of merged) {
+        try {
+          await sessions.archive(s.id);
+          archived.push(s.id);
+        } catch (error) {
+          failed.push({ id: s.id, reason: error instanceof AppError ? error.code : error instanceof Error ? error.message : String(error) });
+        }
+      }
+      return { archived, failed };
+    },
+
+    // `workbench` FR-59: without names the cleanup's preview, with them its removal.
+    async cleanWorktrees(callerId: string | undefined, { worktrees }: { worktrees?: string[] | undefined }) {
+      const projectId = await projectOf(callerId);
+      return worktrees === undefined ? cleanup.preview(projectId) : cleanup.clean(projectId, worktrees);
     },
   };
 }

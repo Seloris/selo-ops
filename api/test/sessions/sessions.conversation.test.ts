@@ -195,6 +195,39 @@ describe("conversation reader", () => {
     ]);
   });
 
+  // `session` BR-27: a Selo Ops tool's call gives the child or ticket it acts on, first line only.
+  it("gives each Selo Ops tool call's target: the child first, a ticket's number, a landing's worktrees, nothing for a preview", () => {
+    // Arrange
+    const CHILD = "5a6e3d92-81bf-4c07-9e2a-d4f1b0c87e36";
+    const call = (name: string, input: Record<string, unknown>) => assistant("m1", tool(`mcp__plugin_selo-flow_selo-ops__${name}`, input));
+    const path = transcript([
+      prompt("Go"),
+      call("launch_child", { projectId: "p", folder: "C:/p", command: "/selo-flow:pilot x", title: "x", name: "Filtre des tags" }),
+      call("reply_child", { childId: CHILD, runId: "r", prompt: "Oui\net ensuite" }),
+      call("answer_wait", { childId: CHILD, stamp: "s", behavior: "allow" }),
+      call("update_ticket", { ticketId: 12, status: "done" }),
+      call("create_ticket", { type: "dev", title: "Export CSV" }),
+      call("land", { worktrees: ["tag-filter", "size-guide", "dark-mode"] }),
+      call("clean_worktrees", {}),
+      call("list_children", {}),
+    ]);
+
+    // Act
+    const { messages } = read(path);
+
+    // Assert
+    expect(messages[1]?.parts.map((p) => (p.kind === "tool" ? p.target : null))).toEqual([
+      "Filtre des tags",
+      `${CHILD} Oui`,
+      `${CHILD} allow`,
+      "#12",
+      "Export CSV",
+      "tag-filter +2",
+      null,
+      null,
+    ]);
+  });
+
   it("shows a reply's plain thinking when it has neither text nor tool call, never beside a tool call, and drops an empty one", () => {
     // Arrange
     const path = transcript([

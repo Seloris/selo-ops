@@ -162,3 +162,32 @@ export function seedFreeExchange(projectsDir: string, file: SessionFile, now: nu
   const modifiedAt = new Date(now - newestAge * 1000);
   utimesSync(path, modifiedAt, modifiedAt);
 }
+
+// `session` BR-27, `dev-agent` BR-17: the dev agent's turn calling Selo Ops' tools, each shown with its French label and target.
+export function seedDevAgentExchange(projectsDir: string, file: SessionFile, now: number, newestAge: number, [childId = ""]: string[], handOffProjectId: string): void {
+  const at = (i: number) => new Date(now - (newestAge + (6 - i) * 60) * 1000).toISOString();
+  const message = (i: number, content: unknown, extra: Record<string, unknown> = {}) => ({ timestamp: at(i), sessionId: file.sessionId, message: { content, ...extra } });
+  const person = (i: number, content: unknown) => ({ type: "user", ...message(i, content, { role: "user" }) });
+  const tool = (id: string, name: string, input: unknown) => ({ type: "tool_use", id, name: `mcp__plugin_selo-flow_selo-ops__${name}`, input });
+  const claude = (i: number, blocks: unknown[], stop: string) => ({ type: "assistant", ...message(i, blocks, { id: `msg_dev_${String(i)}`, model: file.model, role: "assistant", stop_reason: stop }) });
+  const done = (id: string) => ({ type: "tool_result", tool_use_id: id, content: "{}" });
+  const lines = [
+    person(0, "Où en est la file de merge ? Merge ce qui est prêt, passe le ticket 5 en livré et confie l'arrondi de la TVA à ledger-api."),
+    claude(1, [{ type: "text", text: "Je lis la file de merge et mes enfants." }, tool("d1", "list_landings", {}), tool("d2", "list_children", {})], "tool_use"),
+    person(2, [done("d1"), done("d2")]),
+    claude(3, [
+      tool("d3", "land", { worktrees: ["offline-sync", "push-badges"] }),
+      tool("d4", "update_ticket", { ticketId: 5, status: "done" }),
+      tool("d5", "reply_child", { childId, runId: `${childId}:1`, prompt: "Garde le badge à 99+ au-delà." }),
+      tool("d6", "hand_off", { projectId: handOffProjectId, request: "Arrondir la TVA ligne par ligne, pas sur le total" }),
+    ], "tool_use"),
+    person(4, [done("d3"), done("d4"), done("d5"), done("d6")]),
+    claude(5, [{ type: "text", text: "Le train `offline-sync` + `push-badges` est lancé ; le ticket #5 est livré. J'ai relayé ta consigne sur le badge et confié l'arrondi de la TVA à ledger-api." }], "end_turn"),
+  ];
+  const dir = join(projectsDir, file.rootKey);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${file.sessionId}.jsonl`);
+  writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  const modifiedAt = new Date(now - newestAge * 1000);
+  utimesSync(path, modifiedAt, modifiedAt);
+}

@@ -1,12 +1,13 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { agentToolsSchema, childrenSchema, toolProjectsSchema, toolTicketsSchema } from "../../src/features/agent-tools/agent-tools.schema.js";
+import { agentToolsSchema, childrenSchema, toolLandingsSchema, toolProjectsSchema, toolTicketsSchema } from "../../src/features/agent-tools/agent-tools.schema.js";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
+import { landingCommandOf } from "../../src/features/launches/launches.prompt.js";
 import type { ExportRun, PendingFile, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { createSessionParentRepository } from "../../src/features/sessions/sessions.repository.js";
+import { createSessionLandingRepository, createSessionParentRepository } from "../../src/features/sessions/sessions.repository.js";
 import { sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
@@ -25,8 +26,11 @@ const OTHER_CHILD_ID = "8e1d4c27-0b3a-4f65-a9d2-c7e0b5f81a46";
 const FREE_ID = "aa27189d-4b1c-4e7a-9f3d-2c6e8b0d5a17";
 const PREDECESSOR_ID = "3d9a6e4c-5f7b-4c8b-ae20-4b3c1d5e6f70";
 const STAMP = "5e1c0d2a-7b3f-4c91-8a6e-999999999999";
-const TOOLS = ["list_children", "list_projects", "launch_child", "reply_child", "answer_wait", "chain_after", "hand_off", "ask_research"];
-const TICKET_TOOLS = ["list_tickets", "create_ticket", "update_ticket", "launch_ticket"];
+const TOOLS = ["list_children", "list_projects", "launch_child", "reply_child", "answer_wait", "chain_after", "drop_held", "read_conversation", "hand_off", "ask_research"];
+const TICKET_TOOLS = ["list_tickets", "create_ticket", "update_ticket", "delete_ticket", "research_ticket", "launch_ticket"];
+const MERGE_TOOLS = ["list_landings", "land", "remove_landing", "archive_merged_sessions", "clean_worktrees"];
+// The tools with no argument, a GET; any other a POST with its arguments as body.
+const GETS = ["list_children", "list_projects", "list_landings"];
 const slash = (path: string) => path.replace(/\\/g, "/");
 const codeOf = (res: request.Response) => (res.body as ProblemDetails).code;
 const runOf = (file: SessionFile) => file.current?.id ?? "";
@@ -81,7 +85,7 @@ describe("agent tools", () => {
       for (const t of tools) {
         expect(t.inputSchema).toMatchObject({ type: "object" });
         expect(t.path).toBe(`/v1/agent-tools/${t.name}`);
-        expect(t.method).toBe(t.name.startsWith("list_") ? "GET" : "POST");
+        expect(t.method).toBe(GETS.includes(t.name) ? "GET" : "POST");
         expect(t.description).not.toBe("");
       }
       expect(tools.find((t) => t.name === "launch_child")?.inputSchema).not.toHaveProperty("properties.parentSessionId");
@@ -98,8 +102,8 @@ describe("agent tools", () => {
       const children = childrenSchema.parse((await as(PREDECESSOR_ID).get("/v1/agent-tools/list_children").expect(200)).body).children;
       const launched = await tool("launch_child", { projectId, folder: root, command: "Ajoute un tag", title: "Ajoute un tag", isAutoMode: true }, PREDECESSOR_ID);
 
-      // Assert: a dev agent, so the ticket tools too (`ticket` BR-22).
-      expect(tools.map((t) => t.name)).toEqual([...TOOLS, ...TICKET_TOOLS]);
+      // Assert: a dev agent, so the ticket and merge tools too (`ticket` BR-22, `dev-agent` BR-17).
+      expect(tools.map((t) => t.name)).toEqual([...TOOLS, ...TICKET_TOOLS, ...MERGE_TOOLS]);
       expect(children.map((c) => c.id)).toEqual([CHILD_ID]);
       expect(launched.status).toBe(201);
       expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, LAUNCHED_SESSION_ID))).toEqual([expect.objectContaining({ parentId: ORCHESTRATOR_ID })]);
@@ -136,7 +140,9 @@ describe("agent tools", () => {
       launch_child: { projectId, folder: root, command: "Ajoute un tag", title: "Ajoute un tag", isAutoMode: true },
       reply_child: { childId: CHILD_ID, runId: "run-1", prompt: "Oui" },
       answer_wait: { childId: CHILD_ID, stamp: STAMP, behavior: "allow" },
-      chain_after: { afterSessionId: CHILD_ID, work: "Ajoute le filtre" },
+      chain_after: { childId: CHILD_ID, work: "Ajoute le filtre" },
+      drop_held: { heldId: "0123456789abcdef" },
+      read_conversation: { childId: FREE_ID },
       hand_off: { projectId, request: "Ajoute un export" },
       ask_research: { projectId, text: "Pourquoi ?" },
     });
@@ -146,7 +152,7 @@ describe("agent tools", () => {
       await session(CHILD_ID, "turn-ended", ORCHESTRATOR_ID);
 
       // Act
-      const res = name.startsWith("list_") ? await as(CHILD_ID).get(`/v1/agent-tools/${name}`) : await tool(name, bodies()[name] ?? {}, CHILD_ID);
+      const res = GETS.includes(name) ? await as(CHILD_ID).get(`/v1/agent-tools/${name}`) : await tool(name, bodies()[name] ?? {}, CHILD_ID);
 
       // Assert
       expect([res.status, codeOf(res)]).toEqual([403, "not_orchestrator"]);
@@ -174,8 +180,9 @@ describe("agent tools", () => {
       const res = await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_children").expect(200);
 
       // Assert
-      const { children } = childrenSchema.parse(res.body);
+      const { children, held } = childrenSchema.parse(res.body);
       expect(children).toEqual([expect.objectContaining({ id: CHILD_ID, state: "turn-ended", runId: runOf(file), isArchived: false, canReply: true, waits: [] })]);
+      expect(held).toEqual([]);
       expect(Object.keys((res.body as { children: object[] }).children[0] ?? {}).sort()).toEqual(["canReply", "folder", "id", "isArchived", "name", "question", "recap", "request", "runId", "state", "waits"]);
     });
 
@@ -380,16 +387,33 @@ describe("agent tools", () => {
   describe("chain_after", () => {
     const chains = async () => (await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorChains")))[0]?.value ?? {};
 
-    it("chains a work after the caller's open child", async () => {
+    it("chains a work after the caller's open child, named by childId or afterSessionId, with when it was held", async () => {
       // Arrange
       await session(CHILD_ID, "working", ORCHESTRATOR_ID);
 
       // Act
-      const res = await tool("chain_after", { afterSessionId: CHILD_ID, work: "Ajoute le filtre" });
+      const res = await tool("chain_after", { childId: CHILD_ID, work: "Ajoute le filtre" });
+      const legacy = await tool("chain_after", { afterSessionId: CHILD_ID, work: "Trie les tags" });
 
       // Assert
       expect(res.status).toBe(200);
-      expect(await chains()).toEqual({ [ORCHESTRATOR_ID]: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }] });
+      expect(legacy.status).toBe(200);
+      const at = ctx.clock.now().toISOString();
+      expect(await chains()).toEqual({ [ORCHESTRATOR_ID]: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre", at }, { afterSessionId: CHILD_ID, work: "Trie les tags", at }] });
+    });
+
+    it("refuses both childId and afterSessionId, or neither, with 400, chaining nothing", async () => {
+      // Arrange
+      await session(CHILD_ID, "working", ORCHESTRATOR_ID);
+
+      // Act
+      const both = await tool("chain_after", { childId: CHILD_ID, afterSessionId: CHILD_ID, work: "Ajoute le filtre" });
+      const neither = await tool("chain_after", { work: "Ajoute le filtre" });
+
+      // Assert
+      expect(both.status).toBe(400);
+      expect(neither.status).toBe(400);
+      expect(await chains()).toEqual({});
     });
 
     it("refuses another orchestrator's child and an archived child", async () => {
@@ -399,11 +423,108 @@ describe("agent tools", () => {
       await request(ctx.app).put(`/v1/sessions/${CHILD_ID}/archive`).expect(204);
 
       // Act
-      const responses = [await tool("chain_after", { afterSessionId: OTHER_CHILD_ID, work: "Ajoute le filtre" }), await tool("chain_after", { afterSessionId: CHILD_ID, work: "Ajoute le filtre" })];
+      const responses = [await tool("chain_after", { childId: OTHER_CHILD_ID, work: "Ajoute le filtre" }), await tool("chain_after", { childId: CHILD_ID, work: "Ajoute le filtre" })];
 
       // Assert
       for (const res of responses) expect([res.status, codeOf(res)]).toEqual([403, "not_your_child"]);
       expect(await chains()).toEqual({});
+    });
+  });
+
+  // `session` BR-81: the works Selo Ops holds for an orchestrator, given with its children, dropped on its call alone.
+  describe("held works and drop_held", () => {
+    const children = async (caller = ORCHESTRATOR_ID) => childrenSchema.parse((await as(caller).get("/v1/agent-tools/list_children").expect(200)).body);
+    const launch = (title: string, touches: string[]) => tool("launch_child", { projectId, folder: root, command: `/selo-flow:pilot ${title} --worktree --questions none`, title, name: title, isAutoMode: true, touches });
+
+    it("lists a work chained after a child and a launch queued behind another orchestrator's session, each with its id and when it was held", async () => {
+      // Arrange: the holder is another orchestrator's child.
+      await session(CHILD_ID, "working", ORCHESTRATOR_ID);
+      await tool("chain_after", { childId: CHILD_ID, work: "Ajoute le filtre" }).expect(200);
+      await tool("launch_child", { projectId, folder: root, command: "Trie", title: "Trie", isAutoMode: true, touches: ["home"] }, OTHER_ORCHESTRATOR_ID).expect(201);
+      await session(LAUNCHED_SESSION_ID, "working", OTHER_ORCHESTRATOR_ID);
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 60_000).toISOString());
+      await launch("Tags", ["home"]).expect(202);
+
+      // Act
+      const { held } = await children();
+
+      // Assert
+      const at = ctx.clock.now().toISOString();
+      expect(held).toEqual([
+        { heldId: expect.stringMatching(/^[0-9a-f]{16}$/) as unknown, kind: "chained", childId: CHILD_ID, work: "Ajoute le filtre", at: new Date(ctx.clock.now().getTime() - 60_000).toISOString() },
+        { heldId: expect.stringMatching(/^[0-9a-f]{16}$/) as unknown, kind: "queued", behindSessionId: LAUNCHED_SESSION_ID, behindName: null, name: "Tags", touches: ["home"], at },
+      ]);
+      expect((await children(OTHER_ORCHESTRATOR_ID)).held).toEqual([]);
+    });
+
+    it("gives a work stored before ids the same id on each read, then drops it for good, refusing it again with 404 held_unknown", async () => {
+      // Arrange: a chain stored with no `at`.
+      await session(CHILD_ID, "working", ORCHESTRATOR_ID);
+      await ctx.db.insert(appSettings).values({ key: "orchestratorChains", value: { [ORCHESTRATOR_ID]: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }, { afterSessionId: CHILD_ID, work: "Trie les tags" }] } });
+      const first = (await children()).held;
+      const [dropped] = first;
+
+      // Act
+      const res = await tool("drop_held", { heldId: dropped?.heldId ?? "" });
+      const again = await tool("drop_held", { heldId: dropped?.heldId ?? "" });
+
+      // Assert
+      expect((await children()).held.map((h) => h.heldId)).toEqual([first[1]?.heldId]);
+      expect(first.map((h) => h.at)).toEqual([null, null]);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ isDone: true });
+      expect([again.status, codeOf(again)]).toEqual([404, "held_unknown"]);
+    });
+
+    it("refuses another orchestrator's held work with 404 held_unknown, keeping it", async () => {
+      // Arrange
+      await session(CHILD_ID, "working", ORCHESTRATOR_ID);
+      await tool("chain_after", { childId: CHILD_ID, work: "Ajoute le filtre" }).expect(200);
+      const [held] = (await children()).held;
+
+      // Act
+      const res = await tool("drop_held", { heldId: held?.heldId ?? "" }, OTHER_ORCHESTRATOR_ID);
+
+      // Assert
+      expect([res.status, codeOf(res)]).toEqual([404, "held_unknown"]);
+      expect((await children()).held).toHaveLength(1);
+    });
+  });
+
+  // `session` BR-81: the free session attached to the caller (BR-43), read as GET /v1/sessions/{id}/conversation.
+  describe("read_conversation", () => {
+    const attach = (sessionId: string, parentId: string, how: "embedded" | "named") => createSessionParentRepository(ctx.db).save({ sessionId, parentId, how, linkedAt: ctx.clock.now() });
+
+    it("reads the attached free session's conversation as its route does, an archived one too", async () => {
+      // Arrange
+      await session(FREE_ID, "turn-ended");
+      await attach(FREE_ID, ORCHESTRATOR_ID, "embedded");
+      await request(ctx.app).put(`/v1/sessions/${FREE_ID}/archive`).expect(204);
+      const route = (await request(ctx.app).get(`/v1/sessions/${FREE_ID}/conversation`).expect(200)).body as unknown;
+
+      // Act
+      const res = await tool("read_conversation", { childId: FREE_ID });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual(route);
+    });
+
+    it("refuses a named child, another orchestrator's free session and before with from", async () => {
+      // Arrange
+      await session(CHILD_ID, "turn-ended", ORCHESTRATOR_ID);
+      await session(FREE_ID, "turn-ended");
+      await attach(FREE_ID, OTHER_ORCHESTRATOR_ID, "embedded");
+
+      // Act
+      const child = await tool("read_conversation", { childId: CHILD_ID });
+      const other = await tool("read_conversation", { childId: FREE_ID });
+      const both = await tool("read_conversation", { childId: FREE_ID, before: 10, from: 0 });
+
+      // Assert
+      expect([child.status, codeOf(child)]).toEqual([403, "not_your_child"]);
+      expect([other.status, codeOf(other)]).toEqual([403, "not_your_child"]);
+      expect(both.status).toBe(400);
     });
   });
 
@@ -448,22 +569,25 @@ describe("agent tools", () => {
     const bodies: Record<string, object> = {
       create_ticket: { type: "dev", title: "Export CSV" },
       update_ticket: { ticketId: 1, title: "Export CSV des écritures" },
+      delete_ticket: { ticketId: 1 },
+      research_ticket: { ticketId: 1 },
       launch_ticket: { ticketId: 1 },
     };
-    const call = (name: string, caller: string | null) => (name === "list_tickets" ? as(caller).get(`/v1/agent-tools/${name}`) : as(caller).post(`/v1/agent-tools/${name}`, bodies[name] ?? {}));
+    const call = (name: string, caller: string | null) => as(caller).post(`/v1/agent-tools/${name}`, bodies[name] ?? {});
+    const list = async (body: object = {}, caller = ORCHESTRATOR_ID) => toolTicketsSchema.parse((await as(caller).post("/v1/agent-tools/list_tickets", body).expect(200)).body).tickets;
 
     beforeEach(async () => {
       await recordDevAgent(ORCHESTRATOR_ID, [PREDECESSOR_ID]);
     });
 
-    it("leaves the ticket tools out of a plain orchestrator's catalogue", async () => {
+    it("leaves the ticket and merge tools out of a plain orchestrator's catalogue", async () => {
       // Act
       const tools = await catalogue(OTHER_ORCHESTRATOR_ID);
       const devAgentTools = await catalogue(ORCHESTRATOR_ID);
 
       // Assert
       expect(tools.map((t) => t.name)).toEqual(TOOLS);
-      expect(devAgentTools.map((t) => t.name)).toEqual([...TOOLS, ...TICKET_TOOLS]);
+      expect(devAgentTools.map((t) => t.name)).toEqual([...TOOLS, ...TICKET_TOOLS, ...MERGE_TOOLS]);
     });
 
     it.each(TICKET_TOOLS)("refuses %s not_dev_agent to a plain orchestrator, a child, a free session and a call with no session, writing nothing", async (name) => {
@@ -488,10 +612,14 @@ describe("agent tools", () => {
       const responses = [
         await tool("create_ticket", { type: "dev", title: "Export", projectId }),
         await tool("create_ticket", { type: "dev", title: "Export", intake: "auto" }),
-        await tool("update_ticket", { ticketId: 1, title: "X", type: "bug" }),
+        await tool("update_ticket", { ticketId: 1, title: "X", attachments: [] }),
         await tool("update_ticket", { ticketId: 1, title: "X", projectId }),
         await tool("update_ticket", { ticketId: 1 }),
+        await tool("update_ticket", { ticketId: 1, status: "merged" }),
         await tool("launch_ticket", { ticketId: 1, projectId }),
+        await tool("delete_ticket", { ticketId: 1, projectId }),
+        await tool("list_tickets", { status: [] }),
+        await tool("list_tickets", { status: ["open"] }),
       ];
 
       // Assert
@@ -506,12 +634,28 @@ describe("agent tools", () => {
       await createInProject(rootKeyOf(other), { type: "bug", title: "Total faux" });
 
       // Act
-      const own = toolTicketsSchema.parse((await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_tickets").expect(200)).body).tickets;
-      const throughPredecessor = toolTicketsSchema.parse((await as(PREDECESSOR_ID).get("/v1/agent-tools/list_tickets").expect(200)).body).tickets;
+      const own = await list();
+      const throughPredecessor = await list({}, PREDECESSOR_ID);
 
       // Assert
-      expect(own).toEqual([{ id: 1, type: "idea", status: "new", title: "Thème sombre", fields: { text: "Pour le soir." }, dueDate: "2026-12-24", stall: null, handedAt: null, sessionId: null }]);
+      expect(own).toEqual([{ id: 1, type: "idea", status: "new", title: "Thème sombre", fields: { text: "Pour le soir." }, size: null, dueDate: "2026-12-24", stall: null, handedAt: null, sessionId: null }]);
       expect(throughPredecessor).toEqual(own);
+    });
+
+    it("lists the tickets neither « Livré » nor « Archivé » by default, the statuses named otherwise, with their size", async () => {
+      // Arrange
+      for (const title of ["Export", "Import", "Thème", "Tri"]) await createInProject(projectId, { type: "dev", title });
+      editStored(root, 2, { status: "done" });
+      editStored(root, 3, { status: "archived" });
+      await tool("update_ticket", { ticketId: 4, size: "M" }).expect(200);
+
+      // Act
+      const open = await list();
+      const closed = await list({ status: ["done", "archived"] });
+
+      // Assert
+      expect(open.map((t) => [t.id, t.status, t.size])).toEqual([[1, "new", null], [4, "new", "M"]]);
+      expect(closed.map((t) => [t.id, t.status])).toEqual([[2, "done"], [3, "archived"]]);
     });
 
     it("creates a ticket with the project's next number, manual, a « created » history", async () => {
@@ -526,6 +670,30 @@ describe("agent tools", () => {
       expect(res.body).toMatchObject({ id: 2, type: "idea", status: "accepted", intake: "manual", title: "Raccourci" });
       expect(historyOf(res.body)).toEqual([["created", null, "accepted"]]);
       expect(await tool("create_ticket", { type: "dev", title: "X", status: "in_progress" }).then((r) => r.status)).toBe(400);
+    });
+
+    it("creates a dev ticket with its size, chosen and never estimated, and its due date", async () => {
+      // Act
+      const res = await tool("create_ticket", { type: "dev", title: "Export", size: "L", dueDate: "2026-12-24" });
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ dueDate: "2026-12-24", estimate: { size: "L", isSizeChosen: true }, isEstimating: false });
+      expect(ctx.todoRuns).toHaveLength(0);
+    });
+
+    it("switches a ticket's type keeping its fiche's other texts, checks the fields against the new type, sets its size and clears its due date", async () => {
+      // Arrange
+      await createInProject(projectId, { type: "dev", title: "Export", fields: { description: "Les écritures." }, dueDate: "2026-12-24" });
+
+      // Act
+      const switched = await tool("update_ticket", { ticketId: 1, type: "bug", fields: { steps: "1. Ouvrir" }, size: "S", dueDate: null });
+      const outside = await tool("update_ticket", { ticketId: 1, fields: { text: "Une idée" } });
+
+      // Assert
+      expect(switched.status).toBe(200);
+      expect(switched.body).toMatchObject({ type: "bug", fields: { description: "Les écritures.", steps: "1. Ouvrir" }, dueDate: null, estimate: { size: "S", isSizeChosen: true } });
+      expect([outside.status, codeOf(outside)]).toEqual([400, "field_outside_fiche"]);
     });
 
     it("edits a ticket's title and fiche, refusing a field outside its type's fiche with 400 field_outside_fiche", async () => {
@@ -559,25 +727,38 @@ describe("agent tools", () => {
       expect(archived.body).toMatchObject({ status: "archived", isStatusManual: true });
     });
 
-    it("refuses « En cours », « Prêt à merger » and « Livré » with 400, a handed ticket back to « Accepté » and a landed one with 409, the handed ticket still relaunchable", async () => {
-      // Arrange: #1 handed and stalled, #2 landed.
+    it("sets any of the six statuses by hand, « Livré » and « Prêt à merger » included, a handed ticket back to « Accepté » and a landed one archived", async () => {
+      // Arrange: #1 handed, #2 landed.
       await createInProject(projectId, { type: "dev", title: "Export" });
       await createInProject(projectId, { type: "dev", title: "Import" });
       await tool("launch_ticket", { ticketId: 1 }).expect(200);
       editStored(root, 2, { status: "done", landed: { sha: "abc1234", at: "2026-12-10T09:00:00.000Z" } });
+
+      // Act
+      const moves = [];
+      for (const status of ["ready", "done", "in_progress", "accepted"]) moves.push(await tool("update_ticket", { ticketId: 1, status }));
+      const landed = await tool("update_ticket", { ticketId: 2, status: "archived" });
+
+      // Assert
+      for (const [i, status] of ["ready", "done", "in_progress", "accepted"].entries()) expect([moves[i]?.status, (moves[i]?.body as { status: string }).status]).toEqual([200, status]);
+      expect(moves[3]?.body).toMatchObject({ isStatusManual: true });
+      expect(historyOf(moves[3]?.body).slice(-4)).toEqual([["status", "in_progress", "ready"], ["status", "ready", "done"], ["status", "done", "in_progress"], ["status", "in_progress", "accepted"]]);
+      expect(landed.body).toMatchObject({ status: "archived", isStatusManual: true });
+    });
+
+    it("keeps « Livré » set by hand on a handed ticket through the next reads", async () => {
+      // Arrange: #1 handed, then stalled.
+      await createInProject(projectId, { type: "dev", title: "Export" });
+      await tool("launch_ticket", { ticketId: 1 }).expect(200);
       ctx.clock.set(new Date(ctx.clock.now().getTime() + STALL_MS).toISOString());
 
       // Act
-      const forbidden = await Promise.all(["in_progress", "ready", "done"].map((status) => tool("update_ticket", { ticketId: 1, status })));
-      const handedBack = await Promise.all(["accepted", "new"].map((status) => tool("update_ticket", { ticketId: 1, status })));
-      const landed = await Promise.all(["archived", "accepted"].map((status) => tool("update_ticket", { ticketId: 2, status })));
-      const relaunched = await tool("launch_ticket", { ticketId: 1 });
+      await tool("update_ticket", { ticketId: 1, status: "done" }).expect(200);
+      await list();
+      const read = await list({ status: ["done"] });
 
       // Assert
-      for (const res of forbidden) expect(res.status).toBe(400);
-      for (const res of [...handedBack, ...landed]) expect([res.status, codeOf(res)]).toEqual([409, "status_not_allowed"]);
-      expect(relaunched.status).toBe(200);
-      expect(relaunched.body).toMatchObject({ status: "in_progress", stall: null });
+      expect(read.map((t) => [t.id, t.status])).toEqual([[1, "done"]]);
     });
 
     it("keeps archived a bug-list ticket the dev agent archived, whatever its bug says after", async () => {
@@ -587,12 +768,12 @@ describe("agent tools", () => {
       await createAppSettingsRepository(ctx.db).write("devAgents", { [rootKeyOf(seloOps)]: { sessionId: ORCHESTRATOR_ID, predecessors: [] } });
       const bug = buildBug({ id: "20261117-090000-1", status: "open" });
       ctx.bugs.write(`${bug.id}.json`, bug);
-      await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_tickets").expect(200);
+      await list();
 
       // Act
       await tool("update_ticket", { ticketId: 1, status: "archived" }).expect(200);
       ctx.bugs.write(`${bug.id}.json`, { ...bug, status: "launched" });
-      const after = toolTicketsSchema.parse((await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_tickets").expect(200)).body).tickets;
+      const after = await list({ status: ["archived", "in_progress"] });
 
       // Assert
       expect(after.map((t) => [t.id, t.status])).toEqual([[1, "archived"]]);
@@ -605,7 +786,7 @@ describe("agent tools", () => {
 
       // Assert
       expect([res.status, codeOf(res)]).toEqual([400, "field_outside_fiche"]);
-      expect(toolTicketsSchema.parse((await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_tickets").expect(200)).body).tickets).toEqual([]);
+      expect(await list()).toEqual([]);
     });
 
     it("sets by hand a status equal to the current one, with no status entry in its history", async () => {
@@ -647,7 +828,7 @@ describe("agent tools", () => {
       expect(res.body).toMatchObject({ status: "accepted", isStatusManual: true });
     });
 
-    it("archives a « Prêt à merger » ticket not landed yet, and refuses it with 409 once landed is set", async () => {
+    it("archives a « Prêt à merger » ticket, landed or not", async () => {
       // Arrange: #1 ready, #2 ready with its landing recorded.
       await createInProject(projectId, { type: "dev", title: "Export" });
       await createInProject(projectId, { type: "dev", title: "Import" });
@@ -662,7 +843,7 @@ describe("agent tools", () => {
       // Assert
       expect(ready.status).toBe(200);
       expect(ready.body).toMatchObject({ status: "archived", isStatusManual: true });
-      expect([landed.status, codeOf(landed)]).toEqual([409, "status_not_allowed"]);
+      expect(landed.body).toMatchObject({ status: "archived", isStatusManual: true });
     });
 
     it("names the other project whose dev agent got a bug's fix launched from the board", async () => {
@@ -673,7 +854,7 @@ describe("agent tools", () => {
       await createAppSettingsRepository(ctx.db).write("devAgents", { [ownId]: { sessionId: ORCHESTRATOR_ID, predecessors: [] }, [projectId]: { sessionId: OTHER_ORCHESTRATOR_ID, predecessors: [] } });
       const bug = buildBug({ id: "20261117-090000-1", status: "open", fixProjectId: projectId });
       ctx.bugs.write(`${bug.id}.json`, bug);
-      await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_tickets").expect(200);
+      await list();
 
       // Act
       const res = await tool("launch_ticket", { ticketId: 1 });
@@ -714,6 +895,240 @@ describe("agent tools", () => {
       for (const res of responses) expect(res.status).toBe(404);
       expect(readFileSync(ticketsFile(other), "utf8")).toBe(before);
       expect(await queued()).toEqual({});
+    });
+
+    it("deletes a ticket as its route does, its number never given again, then refuses it with 404", async () => {
+      // Arrange
+      await createInProject(projectId, { type: "dev", title: "Export" });
+
+      // Act
+      const res = await tool("delete_ticket", { ticketId: 1 });
+      const again = await tool("delete_ticket", { ticketId: 1 });
+      const next = await tool("create_ticket", { type: "dev", title: "Import" });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ isDone: true });
+      expect(again.status).toBe(404);
+      expect(next.body).toMatchObject({ id: 2 });
+    });
+
+    it("deepens an idea through Selo Ops' research, recorded on it, and is refused as its route with the CLI mode off", async () => {
+      // Arrange
+      await createInProject(projectId, { type: "idea", title: "Thème sombre", fields: { text: "Pour le soir." } });
+
+      // Act
+      const res = await tool("research_ticket", { ticketId: 1 });
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: false } }).expect(200);
+      const off = await tool("research_ticket", { ticketId: 1 });
+      const route = await request(ctx.app).post(`/v1/projects/${projectId}/tickets/1/research`);
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ id: 1, researchSessionId: LAUNCHED_SESSION_ID });
+      expect(ctx.launches[0]?.command).toContain("Thème sombre");
+      expect([off.status, codeOf(off)]).toEqual([route.status, codeOf(route)]);
+      expect(off.status).toBe(409);
+    });
+  });
+
+  // `dev-agent` BR-17: the project's « File de merge », its dev agent's alone.
+  describe("merge tools", () => {
+    const WORKTREE = "tag-filter";
+    const OTHER = "size-guide";
+    const LAND_ID = "6a2f9c41-8d3e-4b57-a1c0-9e8d7f6b5a43";
+    const pathOf = (name: string) => `${root}/.claude/worktrees/${name}`;
+    const entry = (name: string, rec: Record<string, unknown> = {}) => {
+      mkdirSync(join(root, ".git", "worktrees", name), { recursive: true });
+      writeFileSync(join(root, ".git", "worktrees", name, "gitdir"), `${pathOf(name)}/.git\n`);
+      mkdirSync(join(root, ".git", "selo", "landings"), { recursive: true });
+      const e = { worktree: name, path: pathOf(name), branch: name, baseBranch: "main", sha: "a1b2c3d", subject: `feat(home): ${name}`, body: "", files: ["src/a.ts"], changelog: null, blueprint: null, readyAt: "2026-01-01T10:00:00.000Z", status: "ready", reason: null, ...rec };
+      writeFileSync(join(root, ".git", "selo", "landings", `${name}.json`), JSON.stringify(e));
+    };
+    const landings = async (caller = ORCHESTRATOR_ID) => toolLandingsSchema.parse((await as(caller).get("/v1/agent-tools/list_landings").expect(200)).body);
+    const bodies: Record<string, object> = { land: { worktrees: [WORKTREE] }, remove_landing: { worktree: WORKTREE }, archive_merged_sessions: {}, clean_worktrees: {} };
+
+    beforeEach(async () => {
+      await recordDevAgent(ORCHESTRATOR_ID, [PREDECESSOR_ID]);
+    });
+
+    it.each(MERGE_TOOLS)("refuses %s not_dev_agent to a plain orchestrator, a child and a call with no session, landing and removing nothing", async (name) => {
+      // Arrange
+      entry(WORKTREE);
+      await session(CHILD_ID, "turn-ended", ORCHESTRATOR_ID);
+
+      // Act
+      const responses = [];
+      for (const caller of [OTHER_ORCHESTRATOR_ID, CHILD_ID, null]) responses.push(name === "list_landings" ? await as(caller).get(`/v1/agent-tools/${name}`) : await as(caller).post(`/v1/agent-tools/${name}`, bodies[name] ?? {}));
+
+      // Assert
+      for (const res of responses) expect([res.status, codeOf(res)]).toEqual([403, "not_dev_agent"]);
+      expect(ctx.launches).toEqual([]);
+      expect((await landings()).entries.map((e) => e.worktree)).toEqual([WORKTREE]);
+    });
+
+    it("keeps another project's dev agent on its own queue: it sees none of this one's entries and cannot land them", async () => {
+      // Arrange
+      entry(WORKTREE);
+      const other = slash(ctx.code.repo("billing-web"));
+      ctx.seed.project(buildProjectFile({ root: other }));
+      await createAppSettingsRepository(ctx.db).write("devAgents", { [projectId]: { sessionId: ORCHESTRATOR_ID, predecessors: [] }, [rootKeyOf(other)]: { sessionId: OTHER_ORCHESTRATOR_ID, predecessors: [] } });
+
+      // Act
+      const view = await landings(OTHER_ORCHESTRATOR_ID);
+      const res = await as(OTHER_ORCHESTRATOR_ID).post("/v1/agent-tools/land", { worktrees: [WORKTREE] });
+
+      // Assert
+      expect(view.entries).toEqual([]);
+      expect(res.status).toBe(404);
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it("reads the queue as the landing route does, with each entry's ticket, « Merge automatique » and the merged sessions' count", async () => {
+      // Arrange
+      entry(WORKTREE);
+      await request(ctx.app).put(`/v1/projects/${projectId}/automerge`).send({ isOn: true }).expect(200);
+      const route = (await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body as { entries: object[] };
+
+      // Act
+      const view = await landings(PREDECESSOR_ID);
+
+      // Assert
+      expect(view).toEqual({ ...route, entries: route.entries.map((e) => ({ ...e, ticketId: null })), automerge: true, mergedSessionCount: 0 });
+      expect(view.entries.map((e) => [e.worktree, e.status])).toEqual([[WORKTREE, "ready"]]);
+    });
+
+    it("lands one worktree as its landing, then refuses another landing_running while it runs", async () => {
+      // Arrange
+      entry(WORKTREE);
+      entry(OTHER, { sha: "e5f6a7b" });
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-land", sessionId: LAND_ID }));
+
+      // Act
+      const res = await tool("land", { worktrees: [WORKTREE] });
+      ctx.seed.session(buildSessionFile({ sessionId: LAND_ID, root, current: buildRun({ phase: "working" }) }));
+      const second = await tool("land", { worktrees: [OTHER] });
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(ctx.launches[0]?.command).toBe(landingCommandOf(WORKTREE));
+      expect([second.status, codeOf(second)]).toEqual([409, "landing_running"]);
+      expect(ctx.launches).toHaveLength(1);
+      expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, LAND_ID))).toEqual([expect.objectContaining({ parentId: ORCHESTRATOR_ID })]);
+    });
+
+    it("lands several worktrees as one release train, oldest first", async () => {
+      // Arrange
+      entry(WORKTREE);
+      entry(OTHER, { sha: "e5f6a7b", readyAt: "2026-01-01T09:00:00.000Z" });
+
+      // Act
+      const res = await tool("land", { worktrees: [WORKTREE, OTHER] });
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(ctx.launches[0]?.command).toBe(landingCommandOf([OTHER, WORKTREE]));
+    });
+
+    it("refuses an orphan entry, an unknown worktree, a worktree twice and the quota near, as the routes do", async () => {
+      // Arrange
+      entry(WORKTREE);
+      mkdirSync(join(root, ".git", "selo", "landings"), { recursive: true });
+      writeFileSync(join(root, ".git", "selo", "landings", "gone.json"), JSON.stringify({ worktree: "gone", path: `${root}/gone`, branch: "gone", baseBranch: "main", sha: "a1b2c3d", subject: "x", readyAt: "2026-01-01T10:00:00.000Z", status: "ready" }));
+
+      // Act
+      const orphan = await tool("land", { worktrees: ["gone"] });
+      const unknown = await tool("land", { worktrees: ["nope"] });
+      const twice = await tool("land", { worktrees: [WORKTREE, WORKTREE] });
+      ctx.clock.set("2025-12-31T00:00:00.000Z");
+      ctx.answerUsage(() => Promise.resolve({ fiveHour: { utilization: 95, resetsAt: "2025-12-31T01:00:00.000Z" }, sevenDay: null }));
+      const quota = await tool("land", { worktrees: [WORKTREE] });
+
+      // Assert
+      expect([orphan.status, codeOf(orphan)]).toEqual([409, "landing_orphan"]);
+      expect(unknown.status).toBe(404);
+      expect(twice.status).toBe(400);
+      expect([quota.status, codeOf(quota)]).toEqual([409, "quota_near"]);
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it("removes an entry, then refuses it with 404", async () => {
+      // Arrange
+      entry(WORKTREE);
+
+      // Act
+      const res = await tool("remove_landing", { worktree: WORKTREE });
+      const again = await tool("remove_landing", { worktree: WORKTREE });
+
+      // Assert
+      expect(res.body).toEqual({ isDone: true });
+      expect((await landings()).entries).toEqual([]);
+      expect(again.status).toBe(404);
+    });
+
+    it("archives the merged sessions only: an ended landing and the work it landed, works first, never a running one, a pinned one nor another project's", async () => {
+      // Arrange: three landing sessions of the project, one of another, and the work the first one landed.
+      const WORK_ID = "5e1d8b30-7c2f-4a46-90bf-8d7c6e5a4f32";
+      ctx.seed.session(buildSessionFile({ sessionId: WORK_ID, root, current: buildRun({ phase: "job-done" }) }));
+      const RUNNING_ID = "7b3a0d52-9e4f-4c68-b2d1-0f9e8a7c6b54";
+      const PINNED_ID = "8c4b1e63-0f5a-4d79-83e2-1a0f9b8d7c65";
+      const ELSEWHERE_ID = "9d5c2f74-1a6b-4e8a-94f3-2b1a0c9e8d76";
+      const elsewhere = slash(ctx.code.repo("billing-web"));
+      ctx.seed.project(buildProjectFile({ root: elsewhere }));
+      const rows = [[LAND_ID, root, "job-done"], [RUNNING_ID, root, "working"], [PINNED_ID, root, "job-done"], [ELSEWHERE_ID, elsewhere, "job-done"]] as const;
+      for (const [i, [sessionId, folder, phase]] of rows.entries()) {
+        ctx.seed.session(buildSessionFile({ sessionId, root: folder, current: buildRun({ phase }) }));
+        await createSessionLandingRepository(ctx.db).save({ sessionId, worktree: `w${String(i)}`, worktreePath: `${folder}/.claude/worktrees/w${String(i)}`, sha: `abc000${String(i)}`, landedSessionId: sessionId === LAND_ID ? WORK_ID : null, developingSessionId: null, changelog: null, subject: `feat(x): ${String(i)}`, linkedAt: ctx.clock.now() });
+      }
+      await createAppSettingsRepository(ctx.db).write("notifyChoice", { states: [], flagged: [PINNED_ID], notify: [], projects: {} });
+
+      // Act
+      const before = (await landings()).mergedSessionCount;
+      const res = await tool("archive_merged_sessions", {});
+
+      // Assert
+      expect(before).toBe(2);
+      expect(res.body).toEqual({ archived: [WORK_ID, LAND_ID], failed: [] });
+      const listed = (await request(ctx.app).get("/v1/sessions").expect(200)).body as { sessions: { id: string; isArchived: boolean }[] };
+      expect(listed.sessions.filter((s) => s.isArchived).map((s) => s.id).sort()).toEqual([WORK_ID, LAND_ID].sort());
+      expect((await landings()).mergedSessionCount).toBe(0);
+    });
+
+    it("previews and removes worktrees as « Nettoyer »'s routes answer", async () => {
+      // Act
+      const preview = await tool("clean_worktrees", {});
+      const previewRoute = await request(ctx.app).get(`/v1/projects/${projectId}/worktrees/cleanup`);
+      const removal = await tool("clean_worktrees", { worktrees: [WORKTREE] });
+      const removalRoute = await request(ctx.app).post(`/v1/projects/${projectId}/worktrees/cleanup`).send({ worktrees: [WORKTREE] });
+      const invalid = await tool("clean_worktrees", { worktrees: ["../x"] });
+
+      // Assert
+      expect([preview.status, preview.body]).toEqual([previewRoute.status, previewRoute.body]);
+      expect([removal.status, removal.body]).toEqual([removalRoute.status, removalRoute.body]);
+      expect(invalid.status).toBe(400);
+    });
+  });
+
+  // `settings` BR-21, `workbench` FR-66: « Merge automatique », off while never set, saved for each project.
+  describe("« Merge automatique »", () => {
+    it("is off by default, saved on and off for its project alone, a landing running or not, 404 for an unknown project", async () => {
+      // Arrange
+      const other = slash(ctx.code.repo("billing-web"));
+      ctx.seed.project(buildProjectFile({ root: other }));
+
+      // Act
+      const initial = await request(ctx.app).get(`/v1/projects/${projectId}/automerge`).expect(200);
+      const on = await request(ctx.app).put(`/v1/projects/${projectId}/automerge`).send({ isOn: true }).expect(200);
+      const read = await request(ctx.app).get(`/v1/projects/${projectId}/automerge`).expect(200);
+      const otherRead = await request(ctx.app).get(`/v1/projects/${rootKeyOf(other)}/automerge`).expect(200);
+      const off = await request(ctx.app).put(`/v1/projects/${projectId}/automerge`).send({ isOn: false }).expect(200);
+      const invalid = await request(ctx.app).put(`/v1/projects/${projectId}/automerge`).send({ isOn: "yes" });
+      const unknown = await request(ctx.app).get("/v1/projects/nope/automerge");
+
+      // Assert
+      expect([initial.body, on.body, read.body, otherRead.body, off.body]).toEqual([{ isOn: false }, { isOn: true }, { isOn: true }, { isOn: false }, { isOn: false }]);
+      expect(invalid.status).toBe(400);
+      expect(unknown.status).toBe(404);
     });
   });
 });

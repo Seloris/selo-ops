@@ -4047,6 +4047,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/automerge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the project's « Merge automatique » is on: its dev agent then lands its « Prêt » entries by itself */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The switch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Automerge"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /** Switch the project's « Merge automatique » on or off, kept in Selo Ops' own data, a landing running or not */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["Automerge"];
+                };
+            };
+            responses: {
+                /** @description The switch saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Automerge"];
+                    };
+                };
+                /** @description Not a switch */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/worktrees/cleanup": {
         parameters: {
             query?: never;
@@ -7000,7 +7091,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket tools too to a project's dev agent, none to any other session */
+        /** The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket and merge tools too to a project's dev agent, none to any other session */
         get: {
             parameters: {
                 query?: never;
@@ -7039,7 +7130,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your child sessions, open ones and those archived lately: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap, waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply. */
+        /** Your child sessions, open ones and those archived lately: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap, waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply; and held, the works Selo Ops holds for you: each chained after a child (kind chained, its childId and work) or each launch queued behind a session holding its spec sheets (kind queued, behindSessionId, behindName, the launch's name and touches), with its heldId and when it was held (at). */
         get: {
             parameters: {
                 query?: never;
@@ -7060,6 +7151,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             children: components["schemas"]["AgentToolChild"][];
+                            held: components["schemas"]["AgentToolHeld"][];
                         };
                     };
                 };
@@ -7431,7 +7523,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hold a work until one of your open children ends: Selo Ops gives it back with that child's « Job done » or failure, and you launch it then. */
+        /** Hold a work until one of your open children ends (childId): Selo Ops gives it back with that child's « Job done » or failure, and you launch it then. */
         post: {
             parameters: {
                 query?: never;
@@ -7445,13 +7537,89 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        afterSessionId: string;
+                        childId?: string;
+                        afterSessionId?: string;
                         work: string;
                     };
                 };
             };
             responses: {
                 /** @description The work chained */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            isDone: true;
+                        };
+                    };
+                };
+                /** @description childId and afterSessionId both, or neither */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/sessions/{id}/chained */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/drop_held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Drop a work Selo Ops holds for you (its heldId from list_children's held), only on the person's request: Selo Ops forgets it and never gives it back (held_unknown once gone). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        heldId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The work forgotten */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7472,8 +7640,82 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description As POST /v1/sessions/{id}/chained */
-                409: {
+                /** @description No work of the caller held under this id (held_unknown) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/read_conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; another child is refused not_your_child. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        childId: string;
+                        before?: number;
+                        from?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description A page of the conversation */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Conversation"];
+                    };
+                };
+                /** @description As GET /v1/sessions/{id}/conversation */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As GET /v1/sessions/{id}/conversation */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7719,8 +7961,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your project's tickets: id (its number), type, status, title, fields (its fiche), dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId. */
-        get: {
+        get?: never;
+        put?: never;
+        /** Your project's tickets: id (its number), type, status, title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId; those neither done (« Livré ») nor archived (« Archivé ») unless status lists the statuses you want. */
+        post: {
             parameters: {
                 query?: never;
                 header?: {
@@ -7730,7 +7974,13 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        status?: components["schemas"]["TicketStatus"][];
+                    };
+                };
+            };
             responses: {
                 /** @description The caller's project's tickets */
                 200: {
@@ -7749,6 +7999,8 @@ export interface paths {
                                 stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | null;
                                 handedAt: string | null;
                                 sessionId: string | null;
+                                /** @enum {string|null} */
+                                size: "S" | "M" | "L" | "XL" | null;
                                 dueDate: string | null;
                             }[];
                         };
@@ -7783,8 +8035,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7800,7 +8050,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a ticket in your project, with its next number: its type, title, fiche (fields) and status new (« À trier », the default) or accepted (« Accepté »). */
+        /** Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« Accepté »). */
         post: {
             parameters: {
                 query?: never;
@@ -7819,6 +8069,10 @@ export interface paths {
                         fields?: components["schemas"]["TicketFields"];
                         /** @enum {string} */
                         status?: "new" | "accepted";
+                        /** Format: date */
+                        dueDate?: string;
+                        /** @enum {string} */
+                        size?: "S" | "M" | "L" | "XL";
                     };
                 };
             };
@@ -7894,7 +8148,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Edit one of your project's tickets: its title, its type's fiche texts (field_outside_fiche for another type's), its status new or accepted only while never launched, archived from any status but done (status_not_allowed otherwise); « En cours », « Prêt à merger » and « Livré » come from Selo Ops alone. */
+        /** Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status, any of the six, set by hand as the person's drag: the links no longer move it until it is launched again. */
         post: {
             parameters: {
                 query?: never;
@@ -7908,11 +8162,15 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
+                        type?: components["schemas"]["TicketType"];
                         title?: string;
                         fields?: components["schemas"]["TicketFields"];
-                        ticketId: number;
+                        status?: components["schemas"]["TicketStatus"];
                         /** @enum {string} */
-                        status?: "new" | "accepted" | "archived";
+                        size?: "S" | "M" | "L" | "XL";
+                        /** Format: date */
+                        dueDate?: string | null;
+                        ticketId: number;
                     };
                 };
             };
@@ -7953,15 +8211,6 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A move to « À trier » or « Accepté » of a ticket launched once, or any move of a landed one (status_not_allowed) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
                 /** @description The tickets file could not be written (tickets_write_failed) */
                 500: {
                     headers: {
@@ -7973,6 +8222,171 @@ export interface paths {
                 };
                 /** @description As PATCH /v1/projects/{id}/tickets/{ticketId} */
                 503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/delete_ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete one of your project's tickets, only one the person named in your session (else archive it with update_ticket): its number is never given again. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        ticketId: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description The ticket deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            isDone: true;
+                        };
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As DELETE /v1/projects/{id}/tickets/{ticketId} */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As DELETE /v1/projects/{id}/tickets/{ticketId} */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As DELETE /v1/projects/{id}/tickets/{ticketId} */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/research_ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deepen an idea ticket of your project through Selo Ops' research (« Approfondir »), recorded on the ticket. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        ticketId: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description The ticket, its research recorded */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ticket"];
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/tickets/{ticketId}/research */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/tickets/{ticketId}/research */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/tickets/{ticketId}/research */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8108,6 +8522,418 @@ export interface paths {
                 };
                 /** @description As POST /v1/projects/{id}/tickets/{ticketId}/launch */
                 503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/list_landings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall), automerge (its « Merge automatique ») and mergedSessionCount (the merged sessions archive_merged_sessions would archive). */
+        get: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The caller's project's « File de merge » */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            entries: {
+                                worktree: string;
+                                path: string;
+                                branch: string;
+                                baseBranch: string;
+                                sha: string;
+                                subject: string;
+                                body: string;
+                                files: string[];
+                                changelog: string | null;
+                                blueprint: string | null;
+                                readyAt: string;
+                                /** @enum {string} */
+                                status: "ready" | "landing" | "failed";
+                                reason: string | null;
+                                isOrphan: boolean;
+                                isLaunched: boolean;
+                                /** @enum {string|null} */
+                                stall: "interrupted" | "on_base" | null;
+                                sessionId: string | null;
+                                ticketId: number | null;
+                            }[];
+                            skippedFiles: string[];
+                            isLandingRunning: boolean;
+                            runningLanding: {
+                                sessionId: string;
+                                worktree: string;
+                                worktrees: string[];
+                            } | null;
+                            automerge: boolean;
+                            mergedSessionCount: number;
+                        };
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/land": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Land entries of your project's « File de merge », only on the person's explicit request or, while automerge is on, its « Prêt » entries by yourself: one worktree, or several as one release train, oldest first; refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        worktrees: string[];
+                        isQuotaOverride?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The landing session started, a release train's for several worktrees */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LaunchedSession"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/landings/{worktree}/launch and POST /v1/projects/{id}/landings/train */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/landings/{worktree}/launch and POST /v1/projects/{id}/landings/train */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/landings/{worktree}/launch and POST /v1/projects/{id}/landings/train */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/landings/{worktree}/launch and POST /v1/projects/{id}/landings/train */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As POST /v1/projects/{id}/landings/{worktree}/launch and POST /v1/projects/{id}/landings/train */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/remove_landing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove an entry of your project's « File de merge » (its worktree), only on the person's request: its worktree and branch are left as they are. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        worktree: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The entry removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            isDone: true;
+                        };
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As DELETE /v1/projects/{id}/landings/{worktree} */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As DELETE /v1/projects/{id}/landings/{worktree} */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/archive_merged_sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive your project's merged sessions (the landing sessions ended and the works they landed, none running, waiting or pinned), only on the person's request; answers the ids archived and those that failed (failed, each with its reason). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            responses: {
+                /** @description The ids of the sessions archived */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            archived: string[];
+                            failed: {
+                                id: string;
+                                reason: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/clean_worktrees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Without worktrees: the worktrees of your project « Nettoyer » would remove (their work landed), each with its size and its skip reason. With worktrees (names from that list), only on the person's request: removes them, answering what was removed and what was not. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        worktrees?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Without worktrees, the cleanup's preview; with them, what was removed and what was not */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CleanupPreview"] | components["schemas"]["CleanupResult"];
+                    };
+                };
+                /** @description As GET and POST /v1/projects/{id}/worktrees/cleanup */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As GET and POST /v1/projects/{id}/worktrees/cleanup */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As GET and POST /v1/projects/{id}/worktrees/cleanup */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As GET and POST /v1/projects/{id}/worktrees/cleanup */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9160,6 +9986,9 @@ export interface components {
         SaveBaseBranch: {
             branch: string;
         };
+        Automerge: {
+            isOn: boolean;
+        };
         CleanupPreview: {
             worktrees: components["schemas"]["CleanupWorktree"][];
         };
@@ -9966,6 +10795,23 @@ export interface components {
             recap: string | null;
             waits: components["schemas"]["SessionWait"][];
             canReply: boolean;
+        };
+        AgentToolHeld: {
+            heldId: string;
+            /** @enum {string} */
+            kind: "chained";
+            childId: string;
+            work: string;
+            at: string | null;
+        } | {
+            heldId: string;
+            /** @enum {string} */
+            kind: "queued";
+            behindSessionId: string;
+            behindName: string | null;
+            name: string | null;
+            touches: string[];
+            at: string | null;
         };
     };
     responses: never;

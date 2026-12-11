@@ -22,6 +22,7 @@ import { createQaHandoffRepository, createQaRunRepository } from "./features/qa/
 import { qaRoutes } from "./features/qa/qa.routes.js";
 import { createQaService } from "./features/qa/qa.service.js";
 import { createPlanningReader } from "./features/projects/projects.planning.js";
+import { automergeProjectsOf, createAutomergeService } from "./features/projects/projects.automerge.js";
 import { createBaseBranchService } from "./features/projects/projects.basebranch.js";
 import { createCleanupService, createWorktreeSweep } from "./features/projects/projects.cleanup.js";
 import type { AutoCleanup } from "./features/projects/projects.schema.js";
@@ -304,9 +305,14 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
       record: (id, last) => autoCleanups.set(id, last),
       clock,
     });
-  app.use(landRoutes({ land, baseBranch, cleanup }));
+  app.use(landRoutes({ land, baseBranch, cleanup, automerge: createAutomergeService({ appSettings, projects }) }));
   app.use(launchesRoutes({ launches }));
-  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_EVENTS_REMINDER }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
+  // `dev-agent` BR-17: the dev agents whose project's « Merge automatique » is on.
+  const automergeIds = async () => {
+    const on = await automergeProjectsOf(appSettings);
+    return new Set(Object.entries(await devAgentsByProjectOf(appSettings)).flatMap(([projectId, sessionId]) => (on.includes(projectId) ? [sessionId] : [])));
+  };
+  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_EVENTS_REMINDER, automergeIds }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, nextLaunches: sessionNextLaunches, orchestratorEvents, bugs, notify: push, sessions, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });
   // `researcher` BR-04: Selo Ops' own project, whose « Bug » proposals go to the bug list.
@@ -356,7 +362,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(questionSheetsRoutes({ questionSheets }));
   app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }) }));
   // `session` BR-76: the tools of the orchestrators and dev agents, relayed by the selo plugin's proxy.
-  app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions, tickets }) }));
+  app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions, tickets, land, cleanup, pinnedIds: async () => new Set((await push.readChoice()).flagged) }) }));
   app.use(todosRoutes({ todos }));
   app.use(bugsRoutes({ bugs }));
   app.use(qaRoutes({ qa }));

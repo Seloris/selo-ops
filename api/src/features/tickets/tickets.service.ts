@@ -459,8 +459,8 @@ export function createTicketService({
       return { tickets: tickets.map((t) => view(root, t, { stall: stalls.get(t.id) ?? null, landingWorktree: waiting.get(t.id)?.worktree ?? null, landingProjectId: waiting.get(t.id)?.projectId ?? null })), skippedCount: doc.entries.length - tickets.length };
     },
 
-    // `workbench` FR-46: the project's next number.
-    create(projectId: string, input: TicketInput): TicketView {
+    // `workbench` FR-46: the project's next number; `size` (`ticket` BR-22, the dev agent's), chosen, so never estimated.
+    create(projectId: string, input: TicketInput & { size?: TicketPatch["size"] }): TicketView {
       const root = projects.rootOf(projectId);
       const files = input.attachments === undefined ? [] : attachments.describe(input.attachments);
       let ticket: StoredTicket | null = null;
@@ -481,12 +481,13 @@ export function createTicketService({
           ...(input.source === undefined ? {} : { source: input.source }),
           ...(input.reportedSessionId === undefined ? {} : { reportedSessionId: input.reportedSessionId }),
           ...(input.dueDate === undefined ? {} : { dueDate: input.dueDate }),
+          ...(input.size === undefined ? {} : { estimate: { size: input.size, weeklyPercent: null, fiveHourPercent: null, duration: null, isSizeChosen: true } }),
           history: [event("created", null, status)],
         });
         return { ...doc, next: doc.next + 1, entries: [...doc.entries, ticket] };
       });
       const created = ticket as unknown as StoredTicket;
-      if (created.type === "dev") void estimate(root, created);
+      if (created.type === "dev" && created.estimate === null) void estimate(root, created);
       return view(root, created);
     },
 

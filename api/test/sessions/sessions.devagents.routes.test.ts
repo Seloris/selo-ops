@@ -8,7 +8,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches/launches.prompt.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { API_URL_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
+import { API_URL_TITLE, AUTOMERGE_LINE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLandings, sessionNames, sessionNextLaunches, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
@@ -98,7 +98,7 @@ describe("dev agent", () => {
       expect(launched!.command.startsWith(`${DEV_AGENT_REQUEST}\n\n`)).toBe(true);
       expect(launched!.command).toContain("[--mockup] [--fastlane|--blueprint] [--single-commit] [--no-browser] --worktree --questions none");
       expect(launched!.command).toContain("landing question");
-      expect(launched!.command).toContain("never start a landing session");
+      expect(launched!.command).toContain("Land only on the person's explicit request");
       expect(await recorded()).toEqual({ [projectId]: { sessionId: DEV_ID, predecessors: [] } });
       expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([{ sessionId: DEV_ID, request: DEV_AGENT_REQUEST, launchedAt: ctx.clock.now() }]);
       expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: DEV_ID, name: DEV_NAME, updatedAt: ctx.clock.now() }]);
@@ -898,6 +898,39 @@ describe("dev agent", () => {
       expect(ctx.resumes).toEqual([]);
       expect(ctx.launches.filter((l) => l.name.includes("Land"))).toEqual([]);
       expect((await landings())[0]).toEqual(expect.not.objectContaining({ isRequested: expect.anything() }));
+    });
+
+    // `session` BR-41, `dev-agent` BR-17, `settings` BR-21: under « Merge automatique » a child's « Prêt » entry wakes its dev agent.
+    it.each([
+      ["wakes the dev agent with the worktree and the automerge line", true],
+      ["wakes no one", false],
+    ] as const)("on a child's « Job done » with its entry « Prêt », « Merge automatique » %s → %s", async (_label, isOn) => {
+      // Arrange
+      await open().expect(200);
+      await launchChild(DEV_ID);
+      file(DEV_ID, "turn-ended");
+      seedWorktree();
+      const inWorktree = { root: worktree(), repo: `${root}/.git` };
+      file(CHILD_ID, "working", inWorktree);
+      const watch = ctx.watch();
+      await watch.tick();
+      await request(ctx.app).put(`/v1/projects/${projectId}/automerge`).send({ isOn }).expect(200);
+
+      // Act
+      entry();
+      file(CHILD_ID, "job-done", inWorktree);
+      await watch.tick();
+
+      // Assert
+      if (!isOn) {
+        await watch.tick();
+        expect(ctx.resumes).toEqual([]);
+        return;
+      }
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      const { prompt } = ctx.resumes[0]!;
+      expect(prompt).toContain(`registered in « File de merge » as worktree ${WORKTREE}`);
+      expect(prompt).toContain(AUTOMERGE_LINE.trim().slice(0, 60));
     });
 
     it("drops the land and train events of a queue stored before, never sent, its other events sent", async () => {

@@ -194,7 +194,7 @@ export function createLaunchService({
       const budget = Math.min(EXCHANGE_MAX, FIRST_PROMPT_MAX - argLengthOf(launchCommand) - argLengthOf(instructions ?? "") - 6);
       // Below this, no text of the exchange would fit beside its header.
       if (budget < EXCHANGE_MIN) throw new AppError(400, "exchange_no_room", "The request leaves no room for the free session's exchange");
-      exchange = exchangeOf({ apiUrl, sessionId: input.freeSessionId, messages: page.messages, before: page.before, budget });
+      exchange = exchangeOf({ apiUrl, sessionId: input.freeSessionId, messages: page.messages, before: page.before, budget, isOrchestrator: input.isOrchestrator === true });
     }
     // `session` BR-50: the model named, else the agent's own, else « Modèle des sessions ».
     const agent = isDevAgent ? "devAgent" : isBugMonitor ? "bugMonitor" : (sleepingAgent ?? null);

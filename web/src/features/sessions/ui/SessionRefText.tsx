@@ -11,6 +11,8 @@ export interface SessionRefs {
   onOpen: (id: string) => void;
   resolveTicket: (id: number) => { id: number; title: string } | null;
   onOpenTicket: (id: number) => void;
+  // FR-185: a project's name from its id, for a Selo Ops hand-off or research.
+  resolveProject: (id: string) => string | null;
 }
 
 export const SessionRefsContext = createContext<SessionRefs | null>(null);
