@@ -6,8 +6,8 @@ What the developer's sessions and questions consumed, read from the ops export, 
 
 ## Header
 
-- **FR-01** — The header reads « Stats » with the period and the project shown; the page refreshes itself every 30 s and shows « Mis à jour il y a X s ».
-- **FR-02** — A period switch « 7 jours » (the default), « 30 jours », « 90 jours », « Tout » (a period of N days is today and the N − 1 days before, in the browser's time zone) and a project menu, « Tous les projets » first, then the projects with usage, filter the whole page; the address keeps both.
+- **FR-01** — The header reads « Stats » with the period and the project shown; the page refreshes its figures every 30 s, the disk usage aside (FR-12), and shows « Mis à jour il y a X s ».
+- **FR-02** — A period switch « 7 jours » (the default), « 30 jours », « 90 jours », « Tout » (a period of N days is today and the N − 1 days before, in the browser's time zone) and a project menu, « Tous les projets » first, then the projects with usage, filter the whole page, the disk usage aside (FR-12); the address keeps both.
 
 ## Tiles
 
@@ -27,6 +27,10 @@ What the developer's sessions and questions consumed, read from the ops export, 
 ## Top sessions
 
 - **FR-09** — « Sessions les plus gourmandes » lists the 10 sessions with the most tokens in the period, closed and archived ones included: title (`session` BR-75), project, type of work, model (`session` BR-20), tokens, calls and last activity; a click opens the session's detail on Sessions live (`sessions-live` FR-18).
+
+## Disk usage
+
+- **FR-12** — « Espace disque » gives the total Selo Ops takes on disk, then one line per item with its size in Ko, Mo or Go, a bar relative to the largest and its share of the total: « Pièces jointes », « Base de données », « Worktrees des projets » (the worktrees of the projects Selo Ops lists), and « Builds », « Installateurs », « Journaux et fichiers locaux » only when they hold something; it is measured each time the page opens, whatever the period and the project, shows « Calcul de l'espace occupé… » meanwhile without holding the rest of the page, and an error with « Réessayer ».
 
 ## Whole page
 

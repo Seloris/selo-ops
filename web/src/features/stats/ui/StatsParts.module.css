@@ -290,6 +290,11 @@
   color: var(--text-muted);
 }
 
+.diskTotal {
+  margin: 0;
+  font-weight: 600;
+}
+
 .meta {
   grid-area: meta;
   font-size: 0.85em;

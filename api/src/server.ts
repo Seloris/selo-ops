@@ -84,6 +84,7 @@ const app = createApp({
   apiUrl: config.apiUrl,
   bugMonitor: config.bugMonitor,
   attachmentsDir: config.attachmentsDir,
+  diskFolders: config.diskFolders,
   serverRunner: createPluginRunner({ pluginsFile: config.claudePluginsFile }),
   serverSystem: createSystem(),
 });

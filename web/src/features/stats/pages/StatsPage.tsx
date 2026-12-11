@@ -11,19 +11,21 @@ import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
 import { age } from "../../sessions/ui/sessionText.ts";
 import { exactTokens, formatTokens, totalTokens } from "../../sessions/ui/usage.ts";
+import { useDiskUsageQuery } from "../data/useDiskUsageQuery.ts";
 import { useStatsQuery } from "../data/useStatsQuery.ts";
-import { BarList, DailyChart, KindLegend, StatsSection, StatsTiles, TokenCount, TopSessions } from "../ui/StatsParts.tsx";
+import { BarList, DailyChart, DiskList, KindLegend, StatsSection, StatsTiles, TokenCount, TopSessions } from "../ui/StatsParts.tsx";
 import { PERIODS, cacheSharePercent, flowColor, flowLabel, isEmptyPeriod, parseFilters, writeFilters, type Filters, type Period } from "../ui/statsView.ts";
 import styles from "./StatsPage.module.css";
 
 const periodLabel = (period: Period) => t(`stats.period.${period}`);
 
-// stats FR-01 to FR-11: the tokens of the period, per day, project, model and type of work, and the top sessions.
+// stats FR-01 to FR-12: the tokens of the period, per day, project, model and type of work, and the top sessions.
 export function StatsPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const filters = parseFilters(params);
   const query = useStatsQuery(filters);
+  const disk = useDiskUsageQuery();
   const now = useNow(1000);
 
   const setFilters = useCallback((patch: Partial<Filters>) => setParams((p) => writeFilters(p, { ...parseFilters(p), ...patch })), [setParams]);
@@ -137,6 +139,21 @@ export function StatsPage() {
             </div>
           </>
         )}
+        {/* stats FR-12: on its own query, whatever the stats' state, so that neither waits on the other. */}
+        <StatsSection title={t("stats.disk.title")} isEmpty={false}>
+          {disk.data ? (
+            <DiskList usage={disk.data} />
+          ) : disk.isError ? (
+            <div className={styles.error}>
+              <ErrorMessage>{t("stats.disk.error", { message: disk.error.message || t("stats.page.errorUnknown") })}</ErrorMessage>
+              <Button size="sm" onClick={() => void disk.refetch()}>
+                {t("stats.page.retry")}
+              </Button>
+            </div>
+          ) : (
+            <LoadingState>{t("stats.disk.loading")}</LoadingState>
+          )}
+        </StatsSection>
       </main>
     </div>
   );

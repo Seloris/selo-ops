@@ -6014,6 +6014,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stats/disk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The size of Selo Ops' folders on disk: attachments, database, the listed projects' worktrees, builds, installers, local files */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The disk usage */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DiskUsage"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stats": {
         parameters: {
             query?: never;
@@ -9626,6 +9662,14 @@ export interface components {
                 archivedDays?: number;
                 quotaThreshold?: number;
             };
+        };
+        DiskUsage: {
+            totalBytes: number;
+            items: {
+                /** @enum {string} */
+                kind: "attachments" | "database" | "worktrees" | "builds" | "installers" | "local";
+                bytes: number;
+            }[];
         };
         StatsResponse: {
             period: components["schemas"]["StatsPeriod"];

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { CHANGELOG_FILE } from "./features/projects/projects.service.js";
+import type { DiskFolders } from "./features/stats/stats.disk.js";
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
@@ -27,7 +28,7 @@ const envSchema = z.object({
   ATTACHMENTS_DIR: z.string().min(1).optional(),
 });
 
-export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string; claudeCredentialsFile: string; rebuildStateFile: string; distDir: string; appChangelogFile: string; apiUrl: string; attachmentsDir: string; bugMonitor: { root: string; bugsDir: string } };
+export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string; claudeCredentialsFile: string; rebuildStateFile: string; distDir: string; appChangelogFile: string; apiUrl: string; attachmentsDir: string; diskFolders: DiskFolders; bugMonitor: { root: string; bugsDir: string } };
 
 // The repository the running API comes from, two folders above this file in src/ and in dist/ alike.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -61,6 +62,13 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     apiUrl: `http://${parsed.API_HOST === "0.0.0.0" ? "127.0.0.1" : parsed.API_HOST}:${String(parsed.PORT)}`,
     // `session` BR-55: absolute, since a message's reference names the file's path.
     attachmentsDir: resolve(parsed.ATTACHMENTS_DIR ?? join(dirname(parsed.PGLITE_DIR), "attachments")),
+    // stats FR-12: the folders measured besides the attachments and the worktrees.
+    diskFolders: {
+      database: [resolve(parsed.PGLITE_DIR)],
+      builds: [join(REPO_ROOT, "api", "dist"), join(REPO_ROOT, "web", "dist"), join(REPO_ROOT, "desktop", "src-tauri", "target")],
+      installers: [join(REPO_ROOT, "dist")],
+      local: [join(REPO_ROOT, ".claude", "local")],
+    },
     // `bug-monitor` BR-01, BR-06: the monitor starts in this checkout and writes its bug list beside Selo Ops' other local
     // files that git ignores.
     bugMonitor: { root: REPO_ROOT, bugsDir: parsed.BUGS_DIR ?? join(REPO_ROOT, ".claude", "local", "bugs") },

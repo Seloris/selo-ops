@@ -1,8 +1,10 @@
+import type { components } from "../../../api/schema.d.ts";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { GaugeIcon } from "../../../shared/ui/icons.tsx";
 import { laneColor, workLabel } from "../../sessions/ui/sessionText.ts";
+import { sizeText } from "../../workbench/ui/cleanup.ts";
 import { TOKEN_KINDS, exactTokens, formatTokens, percentText, totalTokens, widthPercent, type Tokens } from "../../sessions/ui/usage.ts";
 import { axisLabel, barHeights, bucketLabel, type Stats } from "./statsView.ts";
 import styles from "./StatsParts.module.css";
@@ -164,6 +166,28 @@ export function BarList({ rows, total }: { rows: BarRow[]; total: Tokens }) {
         );
       })}
     </ul>
+  );
+}
+
+// stats FR-12: Selo Ops' total on disk, then each item's size, its bar against the largest, its share of the total.
+export function DiskList({ usage }: { usage: components["schemas"]["DiskUsage"] }) {
+  const max = Math.max(0, ...usage.items.map((i) => i.bytes));
+  return (
+    <>
+      <p className={styles.diskTotal}>{t("stats.disk.total", { size: sizeText(usage.totalBytes) })}</p>
+      <ul className={styles.rows}>
+        {usage.items.map((item) => (
+          <li key={item.kind} className={styles.row}>
+            <span className={styles.rowName}>{t(`stats.disk.kind.${item.kind}` as MessageKey)}</span>
+            <span className={styles.track}>
+              <span className={styles.fill} style={{ width: `${widthPercent(item.bytes, max)}%` }} />
+            </span>
+            <span className={styles.figure}>{sizeText(item.bytes)}</span>
+            <span className={styles.share}>{percentText(usage.totalBytes > 0 ? item.bytes / usage.totalBytes : 0)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

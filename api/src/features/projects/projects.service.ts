@@ -354,6 +354,8 @@ export function createProjectService({
       const { base } = groupOf(id).group;
       return { root: base.root, baseBranch: baseBranchIn(base, planning) };
     },
+    // stats FR-12: the folders of every listed project's worktrees, as the export lists them.
+    worktreeRoots: (): string[] => checkoutsOf().groups.flatMap((g) => g.worktrees.map((w) => w.root)),
     // `bug-monitor` BR-01: the project one of whose checkouts is this folder, null when the export lists none.
     projectIdOf: (folder: string): string | null => {
       const group = checkoutsOf().groups.find((g) => [g.base, ...g.worktrees].some((c) => norm(c.root) === norm(folder)));

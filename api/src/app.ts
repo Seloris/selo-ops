@@ -78,6 +78,7 @@ import { createAppSettingsRepository } from "./features/settings/settings.reposi
 import { settingsRoutes } from "./features/settings/settings.routes.js";
 import { createSettingsService } from "./features/settings/settings.service.js";
 import { AUTO_CLEANUP_KEY, isAutoCleanupOf, QUOTA_THRESHOLD_KEY, quotaThresholdOf } from "./features/settings/settings.models.js";
+import { createDiskUsageService, type DiskFolders } from "./features/stats/stats.disk.js";
 import { statsRoutes } from "./features/stats/stats.routes.js";
 import { createStatsService } from "./features/stats/stats.service.js";
 import type { UsageReader } from "./features/usage/usage.reader.js";
@@ -149,10 +150,12 @@ export interface AppContext {
   serverRunner: ServerRunner;
   // `server` BR-05, BR-09: the machine's ports and processes in the server, a fake in the tests and the demo.
   serverSystem: ServerSystem;
+  // stats FR-12: the database's, builds', installers' and local files' folders to measure; none (tests, the demo): not shown.
+  diskFolders?: DiskFolders | undefined;
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, diskFolders = {} }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -249,7 +252,12 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     clock,
   });
   app.use(serversRoutes({ servers }));
-  app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, titles: async () => new Map((await sessions.all()).sessions.map((s) => [s.id, s.title])), clock }) }));
+  app.use(
+    statsRoutes({
+      stats: createStatsService({ opsExport, questions: questionRepository, titles: async () => new Map((await sessions.all()).sessions.map((s) => [s.id, s.title])), clock }),
+      disk: createDiskUsageService({ folders: () => ({ ...diskFolders, attachments: [attachmentsDir], worktrees: projects.worktreeRoots() }) }),
+    }),
+  );
   const settings = createSettingsService({
     file: claudeSettings,
     // `settings` BR-08: the project's own file, personal and never versioned, in its base checkout.

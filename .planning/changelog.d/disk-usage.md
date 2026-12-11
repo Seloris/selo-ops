@@ -1,0 +1,1 @@
+- Ajouté — La page Stats affiche l'espace disque occupé par Selo Ops, au total et par poste : pièces jointes, base de données, worktrees des projets, builds, installateurs et journaux.

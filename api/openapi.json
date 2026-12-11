@@ -7433,6 +7433,44 @@
         },
         "additionalProperties": false
       },
+      "DiskUsage": {
+        "type": "object",
+        "properties": {
+          "totalBytes": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "attachments",
+                    "database",
+                    "worktrees",
+                    "builds",
+                    "installers",
+                    "local"
+                  ]
+                },
+                "bytes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "bytes"
+              ]
+            }
+          }
+        },
+        "required": [
+          "totalBytes",
+          "items"
+        ]
+      },
       "StatsResponse": {
         "type": "object",
         "properties": {
@@ -14698,6 +14736,23 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/stats/disk": {
+      "get": {
+        "summary": "The size of Selo Ops' folders on disk: attachments, database, the listed projects' worktrees, builds, installers, local files",
+        "responses": {
+          "200": {
+            "description": "The disk usage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiskUsage"
                 }
               }
             }

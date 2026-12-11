@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { AppError, ConflictError } from "../../shared/errors.js";
+import { folderSize } from "../../shared/files.js";
 import { isPidAlive } from "../sessions/sessions.outside.js";
 import { pathKey } from "./projects.landings.js";
 import type { Clock } from "../../shared/clock.js";
@@ -57,29 +57,6 @@ const isStaleClaudeLock = (lock: string, alive: (pid: number) => boolean) => {
   const pid = CLAUDE_LOCK.exec(lock)?.[1];
   return pid !== undefined && !alive(Number(pid));
 };
-
-// The bytes of a folder's files, links and junctions never followed.
-async function folderSize(dir: string): Promise<number> {
-  let entries;
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch {
-    return 0;
-  }
-  const sizes = await Promise.all(
-    entries.map(async (e) => {
-      const path = join(dir, e.name);
-      if (e.isDirectory()) return folderSize(path);
-      if (!e.isFile()) return 0;
-      try {
-        return (await lstat(path)).size;
-      } catch {
-        return 0;
-      }
-    }),
-  );
-  return sizes.reduce((a, b) => a + b, 0);
-}
 
 const inside = (folder: string, root: string) => {
   const f = pathKey(folder);

@@ -82,8 +82,32 @@ export const statsResponseSchema = z
   })
   .meta({ id: "StatsResponse" });
 
+// stats FR-12: Selo Ops' folders on disk, by item, in this order.
+export const DISK_KINDS = ["attachments", "database", "worktrees", "builds", "installers", "local"] as const;
+
+export const diskUsageResponseSchema = z
+  .object({
+    // The items' bytes summed.
+    totalBytes: z.number().int(),
+    // `attachments`, `database` and `worktrees` always (the database only when the server is given its folder, as the
+    // server and the demo are); the others only when they hold bytes.
+    items: z.array(z.object({ kind: z.enum(DISK_KINDS), bytes: z.number().int() })),
+  })
+  .meta({ id: "DiskUsage" });
+
 export type StatsQuery = z.infer<typeof statsQuerySchema>;
 export type StatsResponse = z.infer<typeof statsResponseSchema>;
+export type DiskKind = (typeof DISK_KINDS)[number];
+export type DiskUsageResponse = z.infer<typeof diskUsageResponseSchema>;
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/stats/disk",
+  summary: "The size of Selo Ops' folders on disk: attachments, database, the listed projects' worktrees, builds, installers, local files",
+  responses: {
+    200: { description: "The disk usage", content: { "application/json": { schema: diskUsageResponseSchema } } },
+  },
+});
 
 registry.registerPath({
   method: "get",
