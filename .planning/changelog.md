@@ -2,6 +2,12 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.139 — 2026-12-11
+
+- Ajouté — Un clic sur la miniature d'une image jointe (réponse, fil de la conversation, ticket) l'ouvre en grand par-dessus la page ; Échap, « Fermer » ou un clic à côté la referme.
+- Modifié — L'agent dev et les orchestrateurs ne forcent plus la fastlane : pilot choisit la voie, et le réglage « Forcer pilot en fastlane » disparaît. Deux travaux sur la même fiche de spec s'enchaînent au lieu de tourner en parallèle, et chaque projet donne sa propre branche de base à ses lancements.
+- Ajouté — Un clic droit sur un ticket du tableau propose « Copier l'id », qui copie « #123 » ; dans le fil d'une session, chaque « #123 » qui désigne un ticket du projet devient un lien qui ouvre ce ticket.
+
 ## 0.138 — 2026-12-10
 
 - Ajouté — L’agent dev d’un projet gère lui-même les tickets de son projet sur ta demande : il les liste, en crée, modifie leur titre, leur fiche ou leur statut (« À trier », « Accepté », « Archivé ») et lance leur travail. ([blueprint](blueprints/2026-12-10-ticket-tools.md))

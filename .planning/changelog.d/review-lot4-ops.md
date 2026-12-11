@@ -1,1 +1,0 @@
-- Modifié — L'agent dev et les orchestrateurs ne forcent plus la fastlane : pilot choisit la voie, et le réglage « Forcer pilot en fastlane » disparaît. Deux travaux sur la même fiche de spec s'enchaînent au lieu de tourner en parallèle, et chaque projet donne sa propre branche de base à ses lancements.
