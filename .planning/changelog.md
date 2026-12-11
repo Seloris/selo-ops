@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.140 — 2026-12-11
+
+- Corrigé — Un ticket confié à l'agent dev ne reste plus sans issue : quand sa session ne démarre pas, la carte dit pourquoi (l'agent attend ta réponse, est en pause, ou n'a rien lancé) et propose d'ouvrir l'agent ou de relancer, même remise en « Accepté » ; elle repasse « En cours » dès que sa session démarre.
+
 ## 0.139 — 2026-12-11
 
 - Ajouté — Un clic sur la miniature d'une image jointe (réponse, fil de la conversation, ticket) l'ouvre en grand par-dessus la page ; Échap, « Fermer » ou un clic à côté la referme.
