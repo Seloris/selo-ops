@@ -2931,6 +2931,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/recreate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive a session (a CLI one stopped first), then start its first prompt again in its folder, with its name, auto mode, model family and parent */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isQuotaOverride?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The old session archived, the new one started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LaunchedSession"];
+                    };
+                };
+                /** @description The session's folder is no checkout nor worktree of its project */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), or the stop of the old CLI session refused: nothing archived nor started, but for a launch failing after the archive */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found, or failed to start the session, the old one archived */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not return within 30 s, the old one archived */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/sessions": {
         parameters: {
             query?: never;
@@ -7614,7 +7703,7 @@ export interface paths {
                                 title: string;
                                 fields: components["schemas"]["TicketFields"];
                                 /** @enum {string|null} */
-                                stall: "no_session" | "session_ended" | "session_gone" | null;
+                                stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | null;
                                 handedAt: string | null;
                                 sessionId: string | null;
                                 dueDate: string | null;
@@ -7922,7 +8011,7 @@ export interface paths {
                             history: components["schemas"]["TicketEvent"][];
                             isEstimating: boolean;
                             /** @enum {string|null} */
-                            stall: "no_session" | "session_ended" | "session_gone" | null;
+                            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | null;
                             landingWorktree: string | null;
                             landingProjectId: string | null;
                             handedToProjectId: string | null;

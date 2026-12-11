@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { ContextMenu, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
-import { ArchiveIcon, ChatIcon, CopyIcon, OpenIcon, PinIcon, PromptIcon, RenameIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, ChatIcon, CopyIcon, OpenIcon, PinIcon, PromptIcon, RefreshIcon, RenameIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import type { Agent, Session } from "../data/sessionView.ts";
 import { AgentMenuItems, AgentResetConfirm } from "./AgentControls.tsx";
 import { replyKeyOf, type ReplyPlace } from "./InlineReply.tsx";
@@ -20,6 +20,7 @@ export function SessionMenu({
   agent,
   isAgentBusy,
   agentSessionId,
+  isOutdated,
   actions,
   onClose,
 }: {
@@ -28,6 +29,8 @@ export function SessionMenu({
   agent: Agent | undefined;
   isAgentBusy: boolean;
   agentSessionId: string | null;
+  // FR-39: written by another selo-feed than the one installed.
+  isOutdated: boolean;
   actions: SessionActions;
   onClose: () => void;
 }) {
@@ -74,6 +77,8 @@ export function SessionMenu({
         return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.actions.copyId")} onSelect={pick(() => actions.onCopyId(s))} />;
       case "copyResume":
         return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={pick(() => actions.onCopyResume(s))} />;
+      case "recreate":
+        return <DropdownItem key={action} icon={<RefreshIcon />} label={t("sessions.actions.recreate")} disabled={actions.busyId === s.id} onSelect={pick(() => actions.onRecreate(s))} />;
       case "archive":
         return <DropdownItem key={action} icon={<ArchiveIcon />} label={t("sessions.actions.archive")} disabled={actions.busyId === s.id} onSelect={pick(() => actions.onArchive(s))} />;
       case "unarchive":
@@ -91,7 +96,7 @@ export function SessionMenu({
         </>
       ) : (
         session &&
-        sessionMenuOf(session).map((group, i) => (
+        sessionMenuOf(session, isOutdated).map((group, i) => (
           <Fragment key={group[0]}>
             {i > 0 && <DropdownSeparator />}
             {group.map((action) => item(action, session))}

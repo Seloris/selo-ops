@@ -74,12 +74,31 @@ export const launchedSessionSchema = z
 // « Lancer le merge » and « Tout merger » start (`workbench` FR-11, FR-35), so that no agent lands on its own.
 export const publicLaunchSessionSchema = launchSessionSchema.omit({ landing: true }).meta({ id: "LaunchSession" });
 
+// sessions-live FR-182: the person's « lancer quand même » to a recreation the quota holds (`session` BR-68).
+export const recreateSessionSchema = z.strictObject({ isQuotaOverride: z.boolean().optional() });
+
 export type LaunchSession = z.infer<typeof launchSessionSchema>;
+export type RecreateSession = z.infer<typeof recreateSessionSchema>;
 export type LaunchedSession = z.infer<typeof launchedSessionSchema>;
 
 const problem = (description: string) => ({
   description,
   content: { "application/problem+json": { schema: problemDetailsSchema } },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/recreate",
+  summary: "Archive a session (a CLI one stopped first), then start its first prompt again in its folder, with its name, auto mode, model family and parent",
+  request: { params: launchParamsSchema, body: { content: { "application/json": { schema: recreateSessionSchema } } } },
+  responses: {
+    201: { description: "The old session archived, the new one started", content: { "application/json": { schema: launchedSessionSchema } } },
+    400: problem("The session's folder is no checkout nor worktree of its project"),
+    404: problem("No such session"),
+    409: problem("A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), or the stop of the old CLI session refused: nothing archived nor started, but for a launch failing after the archive"),
+    502: problem("Claude Code was not found, or failed to start the session, the old one archived"),
+    504: problem("Claude Code did not return within 30 s, the old one archived"),
+  },
 });
 
 registry.registerPath({

@@ -11623,6 +11623,99 @@
         }
       }
     },
+    "/v1/sessions/{id}/recreate": {
+      "post": {
+        "summary": "Archive a session (a CLI one stopped first), then start its first prompt again in its folder, with its name, auto mode, model family and parent",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isQuotaOverride": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The old session archived, the new one started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchedSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The session's folder is no checkout nor worktree of its project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), or the stop of the old CLI session refused: nothing archived nor started, but for a launch failing after the archive",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found, or failed to start the session, the old one archived",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return within 30 s, the old one archived",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{id}/sessions": {
       "post": {
         "summary": "Start a Claude Code session in the background, Remote Control on, the command as its first prompt",
@@ -16623,6 +16716,8 @@
                               "no_session",
                               "session_ended",
                               "session_gone",
+                              "agent_question",
+                              "agent_paused",
                               null
                             ]
                           },
@@ -17129,6 +17224,8 @@
                         "no_session",
                         "session_ended",
                         "session_gone",
+                        "agent_question",
+                        "agent_paused",
                         null
                       ]
                     },

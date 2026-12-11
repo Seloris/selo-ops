@@ -2,15 +2,16 @@ import { isAlwaysPinned, isLaunch, type Session } from "../data/sessionView.ts";
 import { nextCommand } from "./sessionText.ts";
 
 // sessions-live FR-165: what the context menu of a session's row or card holds, in groups a separator splits. Pure: no React.
-export type SessionMenuAction = "next" | "reply" | "pin" | "rename" | "open" | "copyId" | "copyResume" | "archive" | "unarchive";
+export type SessionMenuAction = "next" | "reply" | "pin" | "rename" | "open" | "copyId" | "copyResume" | "recreate" | "archive" | "unarchive";
 
-export function sessionMenuOf(s: Pick<Session, "flow" | "isArchived" | "canArchive" | "nextAction" | "nextSteps" | "isBugMonitor" | "isDevAgent">): SessionMenuAction[][] {
+// `isOutdated`: written by another selo-feed than the one installed (FR-39), recreated on it (FR-182).
+export function sessionMenuOf(s: Pick<Session, "flow" | "isArchived" | "canArchive" | "nextAction" | "nextSteps" | "isBugMonitor" | "isDevAgent" | "isOrchestrator" | "isLanding" | "isResearch" | "isRecette">, isOutdated = false): SessionMenuAction[][] {
   // FR-80: a launch the export has not seen yet has none of them.
   if (isLaunch(s)) return [];
   const groups: SessionMenuAction[][] = [
     [...(nextCommand(s) ? ["next" as const] : []), "reply", ...(isAlwaysPinned(s) ? [] : ["pin" as const]), "rename", "open"],
     ["copyId", "copyResume"],
-    s.canArchive ? ["archive"] : s.isArchived ? ["unarchive"] : [],
+    s.canArchive ? [...(isOutdated && !s.isOrchestrator && !s.isDevAgent && !s.isBugMonitor && !s.isLanding && !s.isResearch && !s.isRecette ? ["recreate" as const] : []), "archive"] : s.isArchived ? ["unarchive"] : [],
   ];
   return groups.filter((group) => group.length > 0);
 }

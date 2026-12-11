@@ -14,7 +14,9 @@ import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import { agentModelOf, isAgentDisabled } from "../sessions/sessions.agents.js";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
-import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
+import type { SessionParent } from "../sessions/sessions.table.js";
+import { launchSessionSchema, type LaunchedSession, type LaunchSession, type RecreateSession } from "./launches.schema.js";
+import { MODELS } from "../settings/settings.models.js";
 import type { UsageService } from "../usage/usage.service.js";
 
 // `dev-agent` BR-08: a selo skill that does project work.
@@ -44,6 +46,10 @@ interface LaunchFlags {
   // `researcher` BR-06, `qa` BR-01: a research's or a recette's launch, on its kind's model (`settings` BR-12, `session` BR-50).
   agent?: "researcher" | "qaTester";
   disallowedTools?: string[];
+  // sessions-live FR-182: a session recreated keeps the parent it had and how it had it, none included (never the dev
+  // agent's of `dev-agent` BR-08).
+  isRecreate?: boolean;
+  parentHow?: SessionParent["how"];
 }
 
 export function createLaunchService({
@@ -67,13 +73,13 @@ export function createLaunchService({
   clock,
 }: {
   projects: Pick<ProjectService, "launchTarget" | "baseOf" | "holdsCheckout" | "landingEntry" | "projectIdsHolding" | "developingSession">;
-  sessions: Pick<SessionService, "lastExchange" | "list">;
+  sessions: Pick<SessionService, "lastExchange" | "list" | "one" | "firstPrompt" | "archive">;
   appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read" | "sessionModel">;
   launcher: SessionLauncher;
   links: Pick<SessionLinkRepository, "saveMany">;
   launches: Pick<SessionLaunchRepository, "save">;
   nextLaunches: Pick<SessionNextLaunchRepository, "save">;
-  parents: Pick<SessionParentRepository, "save">;
+  parents: Pick<SessionParentRepository, "save" | "list">;
   landings: Pick<SessionLandingRepository, "save" | "list">;
   orchestrators: Pick<SessionOrchestratorRepository, "save" | "list">;
   names: Pick<SessionNameRepository, "save">;
@@ -118,7 +124,7 @@ export function createLaunchService({
   // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
   // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), `isBugMonitor` of the bug monitor
   // (`bug-monitor` BR-01), never a route's.
-  async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false, agent: sleepingAgent, disallowedTools }: LaunchFlags = {}): Promise<LaunchedSession> {
+  async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false, agent: sleepingAgent, disallowedTools, isRecreate = false, parentHow }: LaunchFlags = {}): Promise<LaunchedSession> {
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
     // `session` BR-68: whoever asks, unless the person said « lancer quand même ».
     if (input.isQuotaOverride !== true) await usage.assertBelow();
@@ -146,7 +152,7 @@ export function createLaunchService({
     // (`bug-monitor` BR-07: the monitor starts no session).
     // `dev-agent` BR-08: selo work of a project with a dev agent, started with no parent, goes under it, not free in its checkout.
     // shortcut: any command naming a work skill counts, the person's own « Nouvelle session » included; upgrade if seen.
-    const isFreeWork = !isDevAgent && !input.parentSessionId && input.source === undefined && input.landing === undefined && WORK_COMMAND.test(input.command);
+    const isFreeWork = !isDevAgent && !isRecreate && !input.parentSessionId && input.source === undefined && input.landing === undefined && WORK_COMMAND.test(input.command);
     // `session` BR-38, BR-56: a landing, single or a release train, goes under the dev agent before any parent its launch
     // names, which it then sends its events to (BR-41); with no dev agent, or one switched off, the named parent.
     const isLanding = input.landing !== undefined;
@@ -215,7 +221,7 @@ export function createLaunchService({
     // `session` BR-38: the session started whatever the record does.
     if (sessionId !== null && parentId !== undefined) {
       try {
-        await parents.save({ sessionId, parentId, how: input.parentSessionId || devAgentParent ? "named" : "next", linkedAt: clock.now() });
+        await parents.save({ sessionId, parentId, how: parentHow ?? (input.parentSessionId || devAgentParent ? "named" : "next"), linkedAt: clock.now() });
       } catch (error) {
         console.error("parent link not recorded:", error instanceof Error ? error.message : error);
       }
@@ -289,6 +295,42 @@ export function createLaunchService({
     return { id, sessionId, name, folder: target.root };
   }
 
+  // sessions-live FR-182: the old session archived (a CLI one stopped first), then its first prompt started again in its
+  // folder with its options and parent; what the launch would refuse is checked before the archive, so that it archives nothing.
+  const recreating = new Set<string>();
+  async function recreateSession(id: string, isQuotaOverride: boolean): Promise<LaunchedSession> {
+    const old = await sessions.one(id);
+    // An agent has its « Réinitialiser », an orchestrator's first prompt holds its instructions, a landing is the Dashboard
+    // Projet's, a research or a recette runs on its kind's model and tools, which its first prompt does not carry.
+    if (!old.canArchive || old.isOrchestrator || old.isDevAgent || old.isBugMonitor || old.isLanding || old.isResearch || old.isRecette) throw new ConflictError("not_recreatable", "This session cannot be recreated");
+    const projectId = projects.projectIdsHolding([old.folder])[0];
+    if (projectId == null) throw new ConflictError("not_recreatable", "No project holds the session's folder");
+    const first = await sessions.firstPrompt(id);
+    // The export cuts the request: only a whole one stands for a transcript that cannot be read.
+    const raw = first === null ? (old.isRequestCut ? "" : old.request) : (first.text ?? "");
+    // As a launch takes it: a first message the person did not type, or one no launch would take, is none.
+    const command = launchSessionSchema.shape.command.safeParse(raw);
+    if (!command.success) throw new ConflictError("first_prompt_unreadable", "The session's first prompt cannot be read");
+    if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+    if (!isQuotaOverride) await usage.assertBelow();
+    projects.launchTarget(projectId, old.folder);
+    await sessions.archive(id);
+    const model = MODELS.find((m) => old.model?.includes(m) === true);
+    const input: LaunchSession = {
+      folder: old.folder,
+      command: command.data,
+      title: old.request === "" ? command.data.slice(0, 2_000) : old.request,
+      isAutoMode: old.permissionMode === "auto",
+      ...(model === undefined ? {} : { model }),
+      ...(old.name === null ? {} : { name: old.name }),
+      ...(old.parentId === null ? {} : { parentSessionId: old.parentId }),
+      // Checked above: the old session is archived already.
+      isQuotaOverride: true,
+    };
+    const parentHow = (await parents.list()).find((p) => p.sessionId === id && p.parentId === old.parentId)?.how;
+    return tracked(launchSession(projectId, input, { isRecreate: true, ...(parentHow === undefined ? {} : { parentHow }) }));
+  }
+
   // `session` BR-78: per project, the last launch declaring sheets, the next one chained after it.
   const sheetLaunches = new Map<string, Promise<unknown>>();
   const oneAtATime = <T>(projectId: string, run: () => Promise<T>): Promise<T> => {
@@ -321,6 +363,19 @@ export function createLaunchService({
     isLandingStarting: (projectId: string, worktree?: string) => (worktree === undefined ? startingLandings.has(projectId) : (startingLandings.get(projectId)?.includes(worktree) ?? false)),
     runningLandingSession,
     launchedLandings,
+
+    // sessions-live FR-182. shortcut: whether the session is outdated (FR-39) is the page's to say: recreating a current
+    // one only restarts it.
+    async recreate(id: string, { isQuotaOverride }: RecreateSession): Promise<LaunchedSession> {
+      // One recreation per session at a time: a second click would start a second copy.
+      if (recreating.has(id)) throw new ConflictError("recreate_in_progress", "This session is being recreated");
+      recreating.add(id);
+      try {
+        return await recreateSession(id, isQuotaOverride === true);
+      } finally {
+        recreating.delete(id);
+      }
+    },
 
     async launch(projectId: string, input: LaunchSession, flags: LaunchFlags = {}): Promise<LaunchedSession> {
       // `session` BR-78: a project's launches declaring sheets run one at a time, check to record, so that two at once never both pass.

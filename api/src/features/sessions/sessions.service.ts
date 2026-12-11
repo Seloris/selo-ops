@@ -1604,6 +1604,12 @@ export function createSessionService({
       return { folder: transcript.folder, page: transcript.path === null ? null : conversations.read(transcript.path, {}) };
     },
 
+    // sessions-live FR-182: the first message of a session's transcript (`ConversationReader.firstPrompt`).
+    async firstPrompt(id: string): Promise<{ text: string | null } | null> {
+      const transcript = await transcriptOf(id);
+      return transcript?.path == null ? null : conversations.firstPrompt(transcript.path);
+    },
+
     // `session` BR-21: one note per session, kept across runs; an empty text removes it.
     async saveNote(id: string, text: string): Promise<void> {
       await findSession(id);

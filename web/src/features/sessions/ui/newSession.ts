@@ -404,10 +404,14 @@ const LAUNCH_ERRORS: Record<string, MessageKey> = {
   bug_monitor_not_listening: "sessions.agent.notListening",
   // `session` BR-68: held by the quota, the person said no (or nothing asked them).
   quota_near: "sessions.recap.error.quotaNear",
+  // FR-182: a session no longer recreatable, or whose first prompt cannot be read.
+  not_recreatable: "sessions.recreate.notRecreatable",
+  first_prompt_unreadable: "sessions.recreate.firstPromptUnreadable",
+  recreate_in_progress: "sessions.recreate.inProgress",
 };
 export const launchErrorKey = (code: string | null): MessageKey => LAUNCH_ERRORS[code ?? ""] ?? "sessions.recap.error.failed";
 // FR-62: the page's reason, then the API's detail (Claude Code's words); a refusal of Selo Ops itself is said alone.
-const OWN_REFUSALS = new Set(["bug_monitor_not_listening", "quota_near"]);
+const OWN_REFUSALS = new Set(["bug_monitor_not_listening", "quota_near", "not_recreatable", "first_prompt_unreadable", "recreate_in_progress"]);
 export const isOwnRefusal = (code: string | null): boolean => OWN_REFUSALS.has(code ?? "");
 export const launchFailureText = (code: string | null, message: string): string =>
   [t(launchErrorKey(code)), isOwnRefusal(code) ? "" : message].filter(Boolean).join(" ");

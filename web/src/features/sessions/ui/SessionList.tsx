@@ -46,6 +46,8 @@ export interface SessionActions {
   onStop: (session: Session) => void;
   onArchive: (session: Session) => void;
   onUnarchive: (id: string) => void;
+  // FR-182: archived and started again on the current plugins.
+  onRecreate: (session: Session) => void;
   // The session whose stop or archive runs: its « Arrêter » and « Archiver » wait for it (a stop takes up to 30 s).
   busyId: string | null;
   // `session` BR-21: « Effacer » on a note written before, the only write left.

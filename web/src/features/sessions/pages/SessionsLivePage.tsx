@@ -64,6 +64,7 @@ import {
   type Session,
 } from "../data/sessionView.ts";
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
+import { useRecreateSessionMutation } from "../data/useRecreateSessionMutation.ts";
 import { useConsultOnLeave } from "../data/useConsultOnLeave.ts";
 import { useUsageQuotasQuery } from "../data/useUsageQuotasQuery.ts";
 import { useArchiveSessionsMutation } from "../data/useArchiveSessionsMutation.ts";
@@ -253,6 +254,7 @@ export function SessionsLivePage() {
   // sessions-live FR-75: what became of each wait answered here, by its stamp, until it goes.
   const [waitOutcomes, setWaitOutcomes] = useState<ReadonlyMap<string, WaitOutcome>>(new Map());
   const unarchive = useUnarchiveSessionMutation();
+  const recreate = useRecreateSessionMutation();
   const saveNote = useSaveNoteMutation();
   const bugReport = useBugReportMutation();
   const saveName = useSaveNameMutation();
@@ -659,7 +661,7 @@ export function SessionsLivePage() {
     archive.reset();
     setAsked(next);
   };
-  const busyId = stop.isPending ? stop.variables : archive.isPending ? archive.variables : null;
+  const busyId = stop.isPending ? stop.variables : archive.isPending ? archive.variables : recreate.isPending ? recreate.variables : null;
 
   // sessions-live FR-71, FR-72: « Répondre » on every session not archived, disabled with its reason (FR-127) while the
   // API says it takes no reply (`replyBlock`, the CLI mode included); one reply at a time on the page, so each sent one
@@ -1118,6 +1120,18 @@ export function SessionsLivePage() {
       if (confirm === null) archiveNow(s.id);
       else ask({ kind: "archive", session: s, confirm });
     },
+    // sessions-live FR-182: the new session pinned in the old one's stead.
+    onRecreate: (s) =>
+      recreate.mutate(s.id, {
+        onSuccess: ({ sessionId }) => {
+          if (sessionId !== null && flags.isFlagged(s.id)) {
+            flags.toggleFlag(s.id);
+            flags.toggleFlag(sessionId);
+          }
+          showToast({ title: t("sessions.toast.recreated"), hint: t("sessions.toast.recreatedHint") });
+        },
+        onError: (error) => showToast({ title: t("sessions.toast.failed"), hint: launchFailureText(error instanceof LaunchFailure ? error.code : null, error.message), tone: "danger" }),
+      }),
     onUnarchive: (id) =>
       unarchive.mutate(id, { onSuccess: () => showToast({ title: t("sessions.toast.unarchived"), hint: t("sessions.toast.unarchivedHint") }), onError: failed }),
     // `session` BR-21: a note written before stays until « Effacer », the only write left.
@@ -1951,7 +1965,7 @@ export function SessionsLivePage() {
         />
       )}
       {sheetEntry.dialog}
-      {rowMenu && menuTarget && <SessionMenu key={`${rowMenu.x} ${rowMenu.y} ${rowMenu.row.dataset.menu}`} menu={rowMenu} {...menuTarget} actions={actions} onClose={() => setRowMenu(null)} />}
+      {rowMenu && menuTarget && <SessionMenu key={`${rowMenu.x} ${rowMenu.y} ${rowMenu.row.dataset.menu}`} menu={rowMenu} {...menuTarget} isOutdated={menuTarget.session !== undefined && outdatedIds.has(menuTarget.session.id)} actions={actions} onClose={() => setRowMenu(null)} />}
       {renameFor && (
         <RenameDialog
           key={renameFor.id}

@@ -19,6 +19,9 @@ const NEWLINE = 0x0a;
 export interface ConversationReader {
   // Null when the transcript is missing or unreadable. An offset past the end or not at a line start is a 400.
   read(path: string, query: ConversationQuery): Omit<Conversation, "isAvailable"> | null;
+  // sessions-live FR-182: the transcript's first message, a slash command as typed, its text null when the person did not
+  // type it; null when unreadable or none.
+  firstPrompt(path: string): { text: string | null } | null;
 }
 
 interface Line {
@@ -284,7 +287,29 @@ export function createConversationReader(attachmentsDir?: string): ConversationR
     const page = readTranscript(path, query);
     return page === null || withAttachments === null ? page : { ...page, messages: page.messages.map(withAttachments) };
   };
-  return { read };
+  return { read, firstPrompt };
+}
+
+// shortcut: a first prompt past the transcript's first 256 KB reads as none; widen it if that shows.
+const FIRST_PROMPT_BYTES = 256 * 1024;
+
+function firstPrompt(path: string): { text: string | null } | null {
+  let fd: number;
+  try {
+    fd = openSync(path, "r");
+  } catch {
+    return null;
+  }
+  try {
+    const first = messagesOf(itemsOf(readAt(fd, 0, FIRST_PROMPT_BYTES), 0)).find((m) => m.role === "person");
+    if (first === undefined) return null;
+    // A first message the person did not type (Selo Ops' own, another session's) is no request to start again.
+    return { text: first.received === null ? first.parts.flatMap((p) => (p.kind === "text" || p.kind === "pasted" ? [p.text] : [])).join("\n\n") : null };
+  } catch {
+    return null;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function readTranscript(path: string, { before, from }: ConversationQuery): Omit<Conversation, "isAvailable"> | null {
