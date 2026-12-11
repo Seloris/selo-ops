@@ -5,6 +5,7 @@ import { LaunchError } from "../../src/features/launches/launches.launcher.js";
 import { launchedSessionSchema } from "../../src/features/launches/launches.schema.js";
 import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { sessionLinks, sessionNames } from "../../src/features/sessions/sessions.table.js";
+import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -57,24 +58,19 @@ describe("POST /v1/projects/:id/sessions", () => {
     expect(ctx.launches).toEqual([{ cwd: root, name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", isAutoMode: false, model: "opus" }]);
   });
 
-  // `settings` BR-15: « Forcer pilot en fastlane ».
-  it("starts a pilot command on the fastlane while « Forcer pilot en fastlane » is on, and as asked while it is off", async () => {
+  // `settings` BR-15 retired, ticket #233: no lane forced, a « Forcer pilot en fastlane » stored before included.
+  it("starts every pilot command as asked, adding no lane, whatever was stored for « Forcer pilot en fastlane »", async () => {
     // Arrange
     const { root, id } = seedProject();
     await turnCliOn();
+    await ctx.db.insert(appSettings).values({ key: "forceFastlane", value: true });
+    const commands = ["/selo-flow:pilot Ajoute un tag --blueprint --worktree --questions none", "/selo-flow:pilot Ajoute un tag --worktree", "/selo-flow:pilot land tag-filter --yes"];
 
     // Act
-    await launch(id, body(root, { command: "/selo-flow:pilot Ajoute un tag --blueprint --worktree --questions none" }));
-    await request(ctx.app).patch("/v1/settings").send({ seloOps: { forceFastlane: true } });
-    await launch(id, body(root, { command: "/selo-flow:pilot Ajoute un tag --blueprint --worktree --questions none" }));
-    await launch(id, body(root, { command: "/selo-flow:pilot Ajoute un tag --worktree" }));
+    for (const command of commands) await launch(id, body(root, { command }));
 
     // Assert
-    expect(ctx.launches.map((l) => l.command)).toEqual([
-      "/selo-flow:pilot Ajoute un tag --blueprint --worktree --questions none",
-      "/selo-flow:pilot Ajoute un tag --fastlane --worktree --questions none",
-      "/selo-flow:pilot Ajoute un tag --fastlane --worktree",
-    ]);
+    expect(ctx.launches.map((l) => l.command)).toEqual(commands);
   });
 
   describe("attachments (`session` BR-55)", () => {

@@ -26,7 +26,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, forceFastlane: false, autoCleanup: true, sounds: { waiting: { on: true, sound: "alert" as const }, done: { on: true, sound: "pop" as const }, failed: { on: true, sound: "low" as const }, volume: 60, quiet: false }, archivedDays: 3, quotaThreshold: 90 };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, autoCleanup: true, sounds: { waiting: { on: true, sound: "alert" as const }, done: { on: true, sound: "pop" as const }, failed: { on: true, sound: "low" as const }, volume: 60, quiet: false }, archivedDays: 3, quotaThreshold: 90 };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -123,14 +123,6 @@ describe("changesOf", () => {
     const on = choicesOf(empty, catalog, { ...off, cliLaunch: true, bugMonitor: true });
     expect(on.isBugMonitor).toBe(true);
     expect(changesOf(on, { ...on, isBugMonitor: false }, catalog)).toEqual({ seloOps: { bugMonitor: false } });
-  });
-
-  it("saves « Forcer pilot en fastlane » with Selo Ops' own settings, off by default (app FR-13, `settings` BR-15)", () => {
-    const initial = choicesOf(empty, catalog, off);
-    expect(initial.isFastlaneForced).toBe(false);
-    expect(changesOf(initial, { ...initial, isFastlaneForced: true }, catalog)).toEqual({ seloOps: { forceFastlane: true } });
-    const on = choicesOf(empty, catalog, { ...off, forceFastlane: true });
-    expect(changesOf(on, { ...on, isFastlaneForced: false }, catalog)).toEqual({ seloOps: { forceFastlane: false } });
   });
 
   it("saves « Nettoyer les worktrees mergés automatiquement » with Selo Ops' own settings, on as read (app FR-13, `settings` BR-20)", () => {

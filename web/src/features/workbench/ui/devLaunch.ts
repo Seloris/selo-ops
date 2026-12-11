@@ -10,20 +10,18 @@ export type DevLane = "agent" | "fastlane" | "blueprint";
 // sessions-live FR-149: where an « Action suivante » launches (FR-66).
 export type DevPlace = "here" | "new";
 
-// What the menu presets from: « Modèle des sessions » (`settings` BR-11), SELO_SINGLE_COMMIT and « Forcer pilot en
-// fastlane » (`settings` BR-15); undefined while the settings are unread.
+// What the menu presets from: « Modèle des sessions » (`settings` BR-11) and SELO_SINGLE_COMMIT; undefined while the
+// settings are unread.
 export interface DevLaunchDefaults {
   model: LaunchModel;
   claudeCodeModel: string | null;
   isSingleCommit: boolean;
-  isFastlaneForced: boolean;
 }
 export const devLaunchDefaultsOf = (settings: SeloSettings | undefined): DevLaunchDefaults | undefined =>
   settings && {
     model: settings.seloOps.sessionModel,
     claudeCodeModel: settings.claudeCodeModel,
     isSingleCommit: settings.values.SELO_SINGLE_COMMIT === "on",
-    isFastlaneForced: settings.seloOps.forceFastlane,
   };
 
 // `model` undefined while untouched.
@@ -44,11 +42,10 @@ export const EMPTY_DEV_LAUNCH: DevLaunchForm = { lane: "agent", mockup: false, m
 export const heldModelReason = (place: DevPlace | undefined): string | null => (place === "here" ? t("workbench.devLaunch.modelHeld") : null);
 
 // What the launch sends: only what the person changed from the defaults, undefined when nothing; a single commit the
-// setting already asks, a blueprint the forced fastlane forbids, a model equal to the default, a model in a resumed
-// session (`place` "here"): none sent.
+// setting already asks, a model equal to the default, a model in a resumed session (`place` "here"): none sent.
 export function devLaunchOf(form: DevLaunchForm, defaults: DevLaunchDefaults, place?: DevPlace): DevLaunch | undefined {
   const launch: DevLaunch = {
-    ...(form.lane === "fastlane" || (form.lane === "blueprint" && !defaults.isFastlaneForced) ? { lane: form.lane } : {}),
+    ...(form.lane === "agent" ? {} : { lane: form.lane }),
     ...(form.mockup ? { mockup: true as const } : {}),
     ...(form.model !== undefined && form.model !== defaults.model && place !== "here" ? { model: form.model } : {}),
     ...(form.singleCommit && !defaults.isSingleCommit ? { singleCommit: true as const } : {}),

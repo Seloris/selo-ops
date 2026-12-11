@@ -2,7 +2,7 @@
 // here as selo's manifest reader reads it: a top-level key, a plain or quoted scalar, a `#` after a space opening a comment,
 // the last line of a key repeated winning.
 export const MANIFEST_FILE = "selo.yaml";
-const DEFAULT_BASE_BRANCH = "main";
+export const DEFAULT_BASE_BRANCH = "main";
 
 // Groups: the key, its spaces, the value, a comment after it.
 const KEY_LINE = /^(base_branch:)([ \t]*)("[^"\r\n]*"|'[^'\r\n]*'|(?:[^\s#][^\r\n]*?)?)([ \t]+#[^\r\n]*)?[ \t]*(?=\r?$)/gm;

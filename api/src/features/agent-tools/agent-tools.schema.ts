@@ -55,7 +55,7 @@ export type LaunchTicket = z.infer<typeof launchTicketSchema>;
 export const childSchema = sessionSchema.pick({ id: true, name: true, request: true, folder: true, state: true, runId: true, isArchived: true, question: true, recap: true, waits: true, canReply: true }).meta({ id: "AgentToolChild" });
 export const childrenSchema = z.object({ children: z.array(childSchema) });
 export const toolProjectsSchema = z.object({
-  projects: z.array(z.object({ id: z.string(), root: z.string(), worktrees: z.array(z.object({ root: z.string(), branch: z.string().nullable() })) })),
+  projects: z.array(z.object({ id: z.string(), root: z.string(), baseBranch: z.string(), worktrees: z.array(z.object({ root: z.string(), branch: z.string().nullable() })) })),
 });
 export const toolTicketsSchema = z.object({
   tickets: z.array(ticketViewSchema.pick({ id: true, type: true, status: true, title: true, fields: true, stall: true, handedAt: true, sessionId: true }).extend({ dueDate: z.string().nullable() })),
@@ -71,8 +71,8 @@ const NO_INPUT = z.strictObject({});
 // tools, a dev agent's alone, last.
 export const AGENT_TOOLS = [
   { name: "list_children", method: "GET", input: NO_INPUT, description: "Your child sessions, open ones and those archived lately: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap, waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply." },
-  { name: "list_projects", method: "GET", input: NO_INPUT, description: "The projects Selo Ops lists: id, root (the project's checkout) and worktrees (root, branch)." },
-  { name: "launch_child", method: "POST", input: launchChildSchema, description: "Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options; you are its parent." },
+  { name: "list_projects", method: "GET", input: NO_INPUT, description: "The projects Selo Ops lists: id, root (the project's checkout), baseBranch (its selo.yaml's) and worktrees (root, branch)." },
+  { name: "launch_child", method: "POST", input: launchChildSchema, description: "Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options, and touches, the spec sheets the work touches (a launch whose sheet another work holds answers queuedAfter: Selo Ops gives it back in that session's event once free); you are its parent." },
   { name: "reply_child", method: "POST", input: replyChildSchema, description: "Send a prompt to one of your children whose turn ended (canReply true), on the run list_children just gave (its runId); refused run_changed once the child moved to another run." },
   { name: "answer_wait", method: "POST", input: answerWaitSchema, description: "Answer a wait of one of your children, named by the stamp list_children just gave (refused wait_changed once that wait no longer waits): answers for a question wait (each question's text to an option's label or a free text, a list of labels for a multiSelect one), behavior allow or deny (with an optional message) for a permission wait." },
   { name: "chain_after", method: "POST", input: chainAfterSchema, description: "Hold a work until one of your open children ends: Selo Ops gives it back with that child's « Job done » or failure, and you launch it then." },
@@ -118,6 +118,7 @@ const responses: Record<AgentToolName, Record<number, unknown>> = {
   list_projects: { 200: json("The projects", toolProjectsSchema) },
   launch_child: {
     201: json("The child started", launchedSessionSchema),
+    202: json("Nothing started: a sheet of its touches is held, the launch queued behind that session (queuedAfter) and given back in its event once free", launchedSessionSchema),
     ...like("POST /v1/projects/{id}/sessions", [404, 409, 422, 502, 504]),
     400: problem("As POST /v1/projects/{id}/sessions, a parentSessionId, isOrchestrator, source, freeSessionId or any other key it does not take included"),
   },

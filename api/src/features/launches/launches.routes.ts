@@ -10,7 +10,8 @@ export function launchesRoutes({ launches }: { launches: LaunchService }): Route
   const router = Router();
   router.post("/v1/projects/:id/sessions", validate(launchInput), async (_req, res) => {
     const { params, body } = inputOf<typeof launchInput>(res);
-    res.status(201).json(await launches.launch(params.id, body));
+    const launched = await launches.launch(params.id, body);
+    res.status(launched.queuedAfter === undefined ? 201 : 202).json(launched);
   });
   return router;
 }

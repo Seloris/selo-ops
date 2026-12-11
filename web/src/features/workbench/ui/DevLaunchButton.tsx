@@ -81,7 +81,7 @@ export function DevLaunchButton({
   const lanes: { value: DevLane; label: string; disabled?: boolean; title?: string }[] = [
     { value: "agent", label: t("workbench.devLaunch.lane.agent") },
     { value: "fastlane", label: t("workbench.devLaunch.lane.fastlane") },
-    { value: "blueprint", label: t("workbench.devLaunch.lane.blueprint"), ...(defaults?.isFastlaneForced ? { disabled: true, title: t("workbench.devLaunch.lane.forced") } : {}) },
+    { value: "blueprint", label: t("workbench.devLaunch.lane.blueprint") },
   ];
   return (
     <span className={styles.split}>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, heldModelReason, type DevLaunchDefaults } from "./devLaunch.ts";
 
-const defaults: DevLaunchDefaults = { model: "opus", claudeCodeModel: null, isSingleCommit: false, isFastlaneForced: false };
+const defaults: DevLaunchDefaults = { model: "opus", claudeCodeModel: null, isSingleCommit: false };
 
 describe("devLaunchOf (workbench FR-53)", () => {
   it("sends nothing while every choice is untouched or equal to its default", () => {
@@ -13,10 +13,10 @@ describe("devLaunchOf (workbench FR-53)", () => {
     expect(devLaunchOf({ lane: "blueprint", mockup: true, model: null, singleCommit: true, noBrowser: true, checkout: true, grill: true }, defaults)).toEqual({ lane: "blueprint", mockup: true, model: null, singleCommit: true, noBrowser: true, checkout: true, grill: true });
   });
 
-  it("sends no single commit the setting already asks, and no blueprint while the fastlane is forced", () => {
+  it("sends no single commit the setting already asks, and either lane the person picks (`settings` BR-15 retired)", () => {
     expect(devLaunchOf({ ...EMPTY_DEV_LAUNCH, singleCommit: true }, { ...defaults, isSingleCommit: true })).toBeUndefined();
-    expect(devLaunchOf({ ...EMPTY_DEV_LAUNCH, lane: "blueprint" }, { ...defaults, isFastlaneForced: true })).toBeUndefined();
-    expect(devLaunchOf({ ...EMPTY_DEV_LAUNCH, lane: "fastlane" }, { ...defaults, isFastlaneForced: true })).toEqual({ lane: "fastlane" });
+    expect(devLaunchOf({ ...EMPTY_DEV_LAUNCH, lane: "blueprint" }, defaults)).toEqual({ lane: "blueprint" });
+    expect(devLaunchOf({ ...EMPTY_DEV_LAUNCH, lane: "fastlane" }, defaults)).toEqual({ lane: "fastlane" });
   });
 });
 

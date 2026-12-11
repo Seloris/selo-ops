@@ -179,12 +179,24 @@ describe("agent tools", () => {
       expect(Object.keys((res.body as { children: object[] }).children[0] ?? {}).sort()).toEqual(["canReply", "folder", "id", "isArchived", "name", "question", "recap", "request", "runId", "state", "waits"]);
     });
 
-    it("lists the projects with their root and worktrees", async () => {
+    it("lists the projects with their root, base branch and worktrees, main when the project names none", async () => {
       // Act
       const { projects } = toolProjectsSchema.parse((await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_projects").expect(200)).body);
 
       // Assert
-      expect(projects).toEqual([{ id: projectId, root, worktrees: [] }]);
+      expect(projects).toEqual([{ id: projectId, root, baseBranch: "main", worktrees: [] }]);
+    });
+
+    // `session` BR-76, ticket #233: the base branch of the project's own selo.yaml, never assumed.
+    it("gives a project's base branch as its selo.yaml names it", async () => {
+      // Arrange
+      writeFileSync(join(root, "selo.yaml"), "selo: 3.10.0\nname: ledger\nbase_branch: feat/user/daniel\n");
+
+      // Act
+      const { projects } = toolProjectsSchema.parse((await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_projects").expect(200)).body);
+
+      // Assert
+      expect(projects[0]?.baseBranch).toBe("feat/user/daniel");
     });
   });
 
@@ -201,7 +213,22 @@ describe("agent tools", () => {
       expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, LAUNCHED_SESSION_ID))).toEqual([expect.objectContaining({ parentId: ORCHESTRATOR_ID, how: "named" })]);
     });
 
-    it.each([[{ parentSessionId: OTHER_ORCHESTRATOR_ID }], [{ isOrchestrator: true }], [{ landing: "fix-tag" }], [{ extra: true }]])("refuses %o in its arguments", async (extra) => {
+    // `session` BR-78: the same queue per spec sheet as the HTTP launch.
+    it("queues a child whose sheet another child holds, answering 202 with the holder", async () => {
+      // Arrange
+      await tool("launch_child", { ...body(), touches: ["home"] }).expect(201);
+      await session(LAUNCHED_SESSION_ID, "working", ORCHESTRATOR_ID);
+
+      // Act
+      const res = await tool("launch_child", { ...body(), title: "Trie les tags", touches: ["home"] });
+
+      // Assert
+      expect(res.status).toBe(202);
+      expect(res.body).toMatchObject({ sessionId: null, queuedAfter: LAUNCHED_SESSION_ID });
+      expect(ctx.launches).toHaveLength(1);
+    });
+
+    it.each([[{ parentSessionId: OTHER_ORCHESTRATOR_ID }], [{ isOrchestrator: true }], [{ landing: "fix-tag" }], [{ extra: true }], [{ touches: ["../home"] }]])("refuses %o in its arguments", async (extra) => {
       // Act
       const res = await tool("launch_child", { ...body(), ...extra });
 

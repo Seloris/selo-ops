@@ -30,7 +30,8 @@ export function agentToolsRoutes({ agentTools }: { agentTools: AgentToolService 
     res.json(await agentTools.listProjects(callerOf(req)));
   });
   router.post("/v1/agent-tools/launch_child", validate(launchChild), async (req, res) => {
-    res.status(201).json(await agentTools.launchChild(callerOf(req), inputOf<typeof launchChild>(res).body));
+    const launched = await agentTools.launchChild(callerOf(req), inputOf<typeof launchChild>(res).body);
+    res.status(launched.queuedAfter === undefined ? 201 : 202).json(launched);
   });
   router.post("/v1/agent-tools/reply_child", validate(replyChild), async (req, res) => {
     res.json(await agentTools.replyChild(callerOf(req), inputOf<typeof replyChild>(res).body));

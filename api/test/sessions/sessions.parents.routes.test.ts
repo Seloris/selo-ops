@@ -131,7 +131,7 @@ describe("sub-sessions", () => {
       expect(started.command).toContain("Selo Ops' tools, mcp__plugin_selo-flow_selo-ops__{tool}");
       expect(started.command).toContain('launch_child, arguments {"projectId":"{project id}","folder":"{folder}","command":"/selo-flow:pilot {work} --worktree --questions none"');
       expect(started.command).toContain("read your children with list_children");
-      expect(started.command).toContain(`You run in project ${rootKeyOf(root)}, folder ${root}.`);
+      expect(started.command).toContain(`You run in project ${rootKeyOf(root)}, folder ${root}, base branch main.`);
       for (const gone of ["curl", "/v1/", "$CLAUDE_CODE_SESSION_ID", API_URL]) expect(started.command).not.toContain(gone);
     });
 

@@ -1,3 +1,5 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -734,6 +736,170 @@ describe("orchestrator events", () => {
       expect(notChild.body.code).toBe("not_a_child");
       expect(blank.status).toBe(400);
       expect(await chains()).toEqual({});
+    });
+  });
+
+  // `session` BR-78, ticket #233: one queue per spec sheet, held by an open work or a work waiting in « File de merge ».
+  describe("a launch's touches", () => {
+    const WORKTREE = "tag-filter";
+    const worktree = () => `${root}/.claude/worktrees/${WORKTREE}`;
+    const chains = async () => {
+      const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorChains"));
+      return (row?.value ?? {}) as Record<string, { afterSessionId: string; work: string; touches?: string[] }[]>;
+    };
+    // The landing entry selo wrote for the child's worktree (`project` BR-07), with git's own record of that worktree.
+    const entry = (status = "ready") => {
+      mkdirSync(join(root, ".git", "worktrees", WORKTREE), { recursive: true });
+      writeFileSync(join(root, ".git", "worktrees", WORKTREE, "gitdir"), `${worktree()}/.git\n`);
+      mkdirSync(join(root, ".git", "selo", "landings"), { recursive: true });
+      writeFileSync(join(root, ".git", "selo", "landings", `${WORKTREE}.json`), JSON.stringify({ worktree: WORKTREE, path: worktree(), branch: WORKTREE, baseBranch: "main", sha: "a1b2c3d", subject: "feat(home): tag filter", body: "", files: ["src/a.ts"], changelog: null, blueprint: null, readyAt: "2026-01-01T10:00:00.000Z", status, reason: status === "failed" ? "conflict" : null }));
+    };
+    const landed = () => rmSync(join(root, ".git", "selo", "landings", `${WORKTREE}.json`));
+    // The orchestrator with one child working in its worktree, launched touching `home` and `todo`.
+    const holding = async () => {
+      await launchOrchestrator().expect(201);
+      await launchAs(CHILD_ID, { parentSessionId: ORCHESTRATOR_ID, touches: ["home", "todo"] });
+      file(ORCHESTRATOR_ID, "turn-ended");
+      const child = file(CHILD_ID, "working", {}, { root: worktree(), repo: `${root}/.git` });
+      const watch = ctx.watch();
+      await watch.tick();
+      return { child, watch };
+    };
+    const second = (extra: object = {}) => launch({ parentSessionId: ORCHESTRATOR_ID, command: "/selo-flow:pilot Trie les tags --worktree --questions none", title: "Trie les tags", touches: ["todo"], ...extra });
+
+    it("queues a launch whose sheet an open child holds, behind that child, starting nothing", async () => {
+      // Arrange
+      await holding();
+
+      // Act
+      const res = await second().expect(202);
+
+      // Assert
+      expect(res.body).toMatchObject({ id: null, sessionId: null, queuedAfter: CHILD_ID });
+      expect(ctx.launches).toHaveLength(2);
+      const [held] = (await chains())[ORCHESTRATOR_ID] ?? [];
+      expect(held).toMatchObject({ afterSessionId: CHILD_ID, touches: ["todo"] });
+      expect(JSON.parse(held!.work.replace(/^launch_child /, ""))).toEqual({ projectId: rootKeyOf(root), folder: root, command: "/selo-flow:pilot Trie les tags --worktree --questions none", title: "Trie les tags", isAutoMode: true, touches: ["todo"] });
+    });
+
+    it.each([
+      ["disjoint sheets", { touches: ["stats"] }],
+      ["no sheet declared", { touches: undefined }],
+      ["a follow-up in the holder's own worktree", { command: `/selo-flow:pilot Suite des tags --worktree ${WORKTREE} --questions none` }],
+    ])("starts a launch at once with %s", async (_, extra) => {
+      // Arrange
+      await holding();
+
+      // Act
+      await second(extra).expect(201);
+
+      // Assert
+      expect(ctx.launches).toHaveLength(3);
+      expect(await chains()).toEqual({});
+    });
+
+    it("refuses sheet_held a launch held with no orchestrator to take it back, starting nothing", async () => {
+      // Arrange
+      await holding();
+
+      // Act
+      const res = await second({ parentSessionId: undefined }).expect(409);
+
+      // Assert
+      expect(res.body.code).toBe("sheet_held");
+      expect(res.body.detail).toContain(CHILD_ID);
+      expect(ctx.launches).toHaveLength(2);
+    });
+
+    it("gives the held launch back once its holder ended with nothing to land, its arguments whole", async () => {
+      // Arrange
+      const { child, watch } = await holding();
+      await second().expect(202);
+
+      // Act
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+
+      // Assert
+      const events = (await queued())[ORCHESTRATOR_ID] ?? [];
+      expect(events).toEqual([expect.objectContaining({ sessionId: CHILD_ID, state: "job-done", chained: [expect.stringContaining('launch_child {"projectId"')] })]);
+      expect(await chains()).toEqual({});
+    });
+
+    it("keeps the launch held while its holder's work waits in « File de merge », and gives it back once landed", async () => {
+      // Arrange
+      const { child, watch } = await holding();
+      entry();
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+
+      // Act
+      const held = await second().expect(202);
+      await watch.tick();
+      const whileQueued = await chains();
+      landed();
+      await watch.tick();
+
+      // Assert
+      expect(held.body.queuedAfter).toBe(CHILD_ID);
+      expect(whileQueued[ORCHESTRATOR_ID]).toHaveLength(1);
+      expect(await chains()).toEqual({});
+      const events = (await queued())[ORCHESTRATOR_ID] ?? [];
+      expect(events.at(-1)).toMatchObject({ sessionId: CHILD_ID, chained: [expect.stringContaining('"command":"/selo-flow:pilot Trie les tags')] });
+    });
+
+    it("starts one of two launches sent at once on the same sheet and holds the other behind it", async () => {
+      // Arrange
+      await launchOrchestrator().expect(201);
+      file(ORCHESTRATOR_ID, "turn-ended");
+      let n = 0;
+      const ids = [CHILD_ID, OTHER_ID];
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: `bg-${String(n)}`, sessionId: ids[n++] ?? null }));
+      const launching = () => launch({ parentSessionId: ORCHESTRATOR_ID, touches: ["home"] }).then((r) => r);
+
+      // Act
+      const [first, other] = await Promise.all([launching(), launching()]);
+
+      // Assert
+      expect([first.status, other.status].sort()).toEqual([201, 202]);
+      expect(ctx.launches).toHaveLength(2);
+    });
+
+    it("keeps holding while its holder's landing failed (« Échec »)", async () => {
+      // Arrange
+      const { child, watch } = await holding();
+      entry("failed");
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+
+      // Act
+      const res = await second();
+
+      // Assert
+      expect(res.status).toBe(202);
+    });
+
+    it("never lets an orchestrator hold the sheets its own launch declares", async () => {
+      // Arrange
+      await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true, touches: ["todo"] }).expect(201);
+      file(ORCHESTRATOR_ID, "working");
+
+      // Act / Assert
+      await launchAs(CHILD_ID, { parentSessionId: ORCHESTRATOR_ID, touches: ["todo"] });
+    });
+
+    it("gives the held launch back when its holder is archived with nothing to land", async () => {
+      // Arrange
+      const { watch } = await holding();
+      await second().expect(202);
+
+      // Act
+      await request(ctx.app).put(`/v1/sessions/${CHILD_ID}/archive`).expect(204);
+      await watch.tick();
+
+      // Assert
+      expect(await chains()).toEqual({});
+      expect((await queued())[ORCHESTRATOR_ID]).toEqual([expect.objectContaining({ sessionId: CHILD_ID, chained: [expect.stringContaining("launch_child")] })]);
     });
   });
 

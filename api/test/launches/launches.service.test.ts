@@ -16,7 +16,7 @@ describe("createLaunchService", () => {
     };
     const ok = () => Promise.resolve();
     const service = createLaunchService({
-      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), baseOf: () => ({ root: "C:/code/ledger-api", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
       sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
       launcher,
@@ -25,7 +25,7 @@ describe("createLaunchService", () => {
       nextLaunches: { save: ok },
       parents: { save: () => Promise.reject(new Error("disk full")) },
       landings: { save: ok, list: () => Promise.resolve([]) },
-      orchestrators: { save: ok },
+      orchestrators: { save: ok, list: () => Promise.resolve([]) },
       bugs: { assertFixable: () => undefined, fixLaunched: ok },
       attachments: { referencesOf: () => [] },
       names: { save: ok },
@@ -54,7 +54,7 @@ describe("createLaunchService", () => {
     // Arrange
     const ok = () => Promise.resolve();
     const service = createLaunchService({
-      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), baseOf: () => ({ root: "C:/code/ledger-api", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
       sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
       bugs: { assertFixable: () => undefined, fixLaunched: ok },
@@ -64,7 +64,7 @@ describe("createLaunchService", () => {
       nextLaunches: { save: ok },
       parents: { save: ok },
       landings: { save: ok, list: () => Promise.resolve([]) },
-      orchestrators: { save: () => Promise.reject(new Error("disk full")) },
+      orchestrators: { save: () => Promise.reject(new Error("disk full")), list: () => Promise.resolve([]) },
       attachments: { referencesOf: () => [] },
       names: { save: ok },
       apiUrl: "http://127.0.0.1:3000",
@@ -85,7 +85,7 @@ describe("createLaunchService", () => {
     // Arrange
     const ok = () => Promise.resolve();
     const service = createLaunchService({
-      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), baseOf: () => ({ root: "C:/code/ledger-api", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
       sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
       bugs: { assertFixable: () => undefined, fixLaunched: ok },
@@ -95,7 +95,7 @@ describe("createLaunchService", () => {
       nextLaunches: { save: ok },
       parents: { save: ok },
       landings: { save: ok, list: () => Promise.resolve([]) },
-      orchestrators: { save: ok },
+      orchestrators: { save: ok, list: () => Promise.resolve([]) },
       names: { save: () => Promise.reject(new Error("disk full")) },
       attachments: { referencesOf: () => [] },
       apiUrl: "http://127.0.0.1:3000",
@@ -123,7 +123,7 @@ describe("createLaunchService", () => {
       const ok = () => Promise.resolve();
       const parents = { save: vi.fn(ok) };
       const service = createLaunchService({
-        projects: { launchTarget: () => ({ name: "webapp-factory", root: "C:/WS/webapp-factory" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
+        projects: { launchTarget: () => ({ name: "webapp-factory", root: "C:/WS/webapp-factory" }), baseOf: () => ({ root: "C:/WS/webapp-factory", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
         sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
         appSettings: { sessionModel: () => Promise.resolve("opus"), isCliLaunch: () => Promise.resolve(true), read: (key: string) => Promise.resolve(key === "devAgents" ? state : undefined) },
         launcher: { launch: () => Promise.resolve({ id: "bg-1", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
@@ -132,7 +132,7 @@ describe("createLaunchService", () => {
         nextLaunches: { save: ok },
         parents,
         landings: { save: ok, list: () => Promise.resolve([]) },
-        orchestrators: { save: ok },
+        orchestrators: { save: ok, list: () => Promise.resolve([]) },
         bugs: { assertFixable: () => undefined, fixLaunched: ok },
         attachments: { referencesOf: () => [] },
         names: { save: ok },

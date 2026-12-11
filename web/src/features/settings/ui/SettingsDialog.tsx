@@ -215,11 +215,6 @@ export function SettingsDialog({
             <span className={styles.desc}>{t("settings.bugMonitor.desc")}</span>
           </div>
           <div className={styles.option}>
-            <Switch label={t("settings.forceFastlane.label")} checked={choices.isFastlaneForced} onChange={(isFastlaneForced) => setChoices((c) => ({ ...c, isFastlaneForced }))} />
-            <span className={styles.flag}>{t("settings.forceFastlane.where")}</span>
-            <span className={styles.desc}>{t("settings.forceFastlane.desc")}</span>
-          </div>
-          <div className={styles.option}>
             <Switch label={t("settings.autoCleanup.label")} checked={choices.isAutoCleanup} onChange={(isAutoCleanup) => setChoices((c) => ({ ...c, isAutoCleanup }))} />
             <span className={styles.flag}>{t("settings.autoCleanup.where")}</span>
             <span className={styles.desc}>{t("settings.autoCleanup.desc")}</span>

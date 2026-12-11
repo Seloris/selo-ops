@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { LaunchService } from "../launches/launches.service.js";
+import { DEFAULT_BASE_BRANCH } from "../projects/projects.manifest.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { QuestionService } from "../questions/questions.service.js";
 import { devAgentAfterOf, devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
@@ -106,7 +107,7 @@ export function createAgentToolService({
 
     async listProjects(callerId: string | undefined) {
       await callerOf(callerId);
-      return { projects: projects.list().projects.map(({ id, root, worktrees }) => ({ id, root, worktrees: worktrees.map((w) => ({ root: w.root, branch: w.branch })) })) };
+      return { projects: projects.list().projects.map(({ id, root, baseBranch, worktrees }) => ({ id, root, baseBranch: baseBranch ?? DEFAULT_BASE_BRANCH, worktrees: worktrees.map((w) => ({ root: w.root, branch: w.branch })) })) };
     },
 
     // BR-38: the parent is the caller, never the call's.

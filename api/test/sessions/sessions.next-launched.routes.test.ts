@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { LaunchError } from "../../src/features/launches/launches.launcher.js";
 import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
 import { sessionNextLaunches } from "../../src/features/sessions/sessions.table.js";
+import { appSettings } from "../../src/features/settings/settings.table.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -123,27 +124,14 @@ describe("« Action suivante » launched", () => {
     expect((await listed(file.sessionId))?.nextLaunches).toEqual([{ command: COMMAND, place: "here", launchedAt: ctx.clock.now().toISOString() }]);
   });
 
-  // `settings` BR-15: « Forcer pilot en fastlane » on, the « Action suivante » sent here is forced; a free reply is not.
-  it("sends an « Action suivante » pilot command on the fastlane while « Forcer pilot en fastlane » is on", async () => {
+  // `settings` BR-15 retired, ticket #233: an « Action suivante » sent here goes as typed, a forced fastlane stored before included.
+  it("sends an « Action suivante » pilot command as typed, whatever was stored for « Forcer pilot en fastlane »", async () => {
     // Arrange
     const { file, run } = await seedSession();
-    await request(ctx.app).patch("/v1/settings").send({ seloOps: { forceFastlane: true } }).expect(200);
+    await ctx.db.insert(appSettings).values({ key: "forceFastlane", value: true });
 
     // Act
     const res = await reply(file.sessionId, { prompt: "/selo-flow:pilot Ajoute un tag --blueprint", runId: run.id, isNextAction: true });
-
-    // Assert
-    expect(res.status).toBe(204);
-    expect(ctx.resumes.map((r) => r.prompt)).toEqual(["/selo-flow:pilot Ajoute un tag --fastlane"]);
-  });
-
-  it("sends a free reply as typed while « Forcer pilot en fastlane » is on", async () => {
-    // Arrange
-    const { file, run } = await seedSession();
-    await request(ctx.app).patch("/v1/settings").send({ seloOps: { forceFastlane: true } }).expect(200);
-
-    // Act
-    const res = await reply(file.sessionId, { prompt: "/selo-flow:pilot Ajoute un tag --blueprint", runId: run.id });
 
     // Assert
     expect(res.status).toBe(204);

@@ -3625,6 +3625,9 @@
           },
           "folder": {
             "type": "string"
+          },
+          "queuedAfter": {
+            "type": "string"
           }
         },
         "required": [
@@ -3729,6 +3732,15 @@
           },
           "isQuotaOverride": {
             "type": "boolean"
+          },
+          "touches": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)?$"
+            },
+            "maxItems": 20
           }
         },
         "required": [
@@ -6919,9 +6931,6 @@
           "ticketModel": {
             "$ref": "#/components/schemas/TicketModel"
           },
-          "forceFastlane": {
-            "type": "boolean"
-          },
           "autoCleanup": {
             "type": "boolean"
           },
@@ -6950,7 +6959,6 @@
           "switchShortcut",
           "dashboardShortcut",
           "ticketModel",
-          "forceFastlane",
           "autoCleanup",
           "sounds",
           "archivedDays",
@@ -7402,9 +7410,6 @@
               },
               "ticketModel": {
                 "$ref": "#/components/schemas/TicketModel"
-              },
-              "forceFastlane": {
-                "type": "boolean"
               },
               "autoCleanup": {
                 "type": "boolean"
@@ -11650,6 +11655,16 @@
               }
             }
           },
+          "202": {
+            "description": "Nothing started: a spec sheet of `touches` is held by another work of the project, the launch queued behind that session (`queuedAfter`) under its orchestrator, which gets it back once that session's sheets are free",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchedSession"
+                }
+              }
+            }
+          },
           "400": {
             "description": "A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)",
             "content": {
@@ -11671,7 +11686,7 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`)",
+            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a spec sheet of `touches` is held by another work and no orchestrator would take the launch back or the launch is too long to hold (sheet_held, the holder's session in the detail), the orchestrator already holds 20 chained works (chain_full), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15643,7 +15658,7 @@
     },
     "/v1/agent-tools/list_projects": {
       "get": {
-        "summary": "The projects Selo Ops lists: id, root (the project's checkout) and worktrees (root, branch).",
+        "summary": "The projects Selo Ops lists: id, root (the project's checkout), baseBranch (its selo.yaml's) and worktrees (root, branch).",
         "parameters": [
           {
             "schema": {
@@ -15675,6 +15690,9 @@
                           "root": {
                             "type": "string"
                           },
+                          "baseBranch": {
+                            "type": "string"
+                          },
                           "worktrees": {
                             "type": "array",
                             "items": {
@@ -15700,6 +15718,7 @@
                         "required": [
                           "id",
                           "root",
+                          "baseBranch",
                           "worktrees"
                         ]
                       }
@@ -15727,7 +15746,7 @@
     },
     "/v1/agent-tools/launch_child": {
       "post": {
-        "summary": "Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options; you are its parent.",
+        "summary": "Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options, and touches, the spec sheets the work touches (a launch whose sheet another work holds answers queuedAfter: Selo Ops gives it back in that session's event once free); you are its parent.",
         "parameters": [
           {
             "schema": {
@@ -15797,6 +15816,15 @@
                   "isQuotaOverride": {
                     "type": "boolean"
                   },
+                  "touches": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "pattern": "^[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)?$"
+                    },
+                    "maxItems": 20
+                  },
                   "projectId": {
                     "type": "string",
                     "minLength": 1,
@@ -15818,6 +15846,16 @@
         "responses": {
           "201": {
             "description": "The child started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchedSession"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Nothing started: a sheet of its touches is held, the launch queued behind that session (queuedAfter) and given back in its event once free",
             "content": {
               "application/json": {
                 "schema": {

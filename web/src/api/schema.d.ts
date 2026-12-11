@@ -2965,6 +2965,15 @@ export interface paths {
                         "application/json": components["schemas"]["LaunchedSession"];
                     };
                 };
+                /** @description Nothing started: a spec sheet of `touches` is held by another work of the project, the launch queued behind that session (`queuedAfter`) under its orchestrator, which gets it back once that session's sheets are free */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LaunchedSession"];
+                    };
+                };
                 /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command) */
                 400: {
                     headers: {
@@ -2983,7 +2992,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`) */
+                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a spec sheet of `touches` is held by another work and no orchestrator would take the launch back or the launch is too long to hold (sheet_held, the holder's session in the detail), the orchestrator already holds 20 chained works (chain_full), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6953,7 +6962,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The projects Selo Ops lists: id, root (the project's checkout) and worktrees (root, branch). */
+        /** The projects Selo Ops lists: id, root (the project's checkout), baseBranch (its selo.yaml's) and worktrees (root, branch). */
         get: {
             parameters: {
                 query?: never;
@@ -6976,6 +6985,7 @@ export interface paths {
                             projects: {
                                 id: string;
                                 root: string;
+                                baseBranch: string;
                                 worktrees: {
                                     root: string;
                                     branch: string | null;
@@ -7012,7 +7022,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options; you are its parent. */
+        /** Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options, and touches, the spec sheets the work touches (a launch whose sheet another work holds answers queuedAfter: Selo Ops gives it back in that session's event once free); you are its parent. */
         post: {
             parameters: {
                 query?: never;
@@ -7038,6 +7048,7 @@ export interface paths {
                         model?: components["schemas"]["LaunchModel"];
                         attachments?: string[];
                         isQuotaOverride?: boolean;
+                        touches?: string[];
                         projectId: string;
                     };
                 };
@@ -7045,6 +7056,15 @@ export interface paths {
             responses: {
                 /** @description The child started */
                 201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LaunchedSession"];
+                    };
+                };
+                /** @description Nothing started: a sheet of its touches is held, the launch queued behind that session (queuedAfter) and given back in its event once free */
+                202: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8759,6 +8779,7 @@ export interface components {
             sessionId: string | null;
             name: string;
             folder: string;
+            queuedAfter?: string;
         };
         LaunchSession: {
             folder: string;
@@ -8780,6 +8801,7 @@ export interface components {
             model?: components["schemas"]["LaunchModel"];
             attachments?: string[];
             isQuotaOverride?: boolean;
+            touches?: string[];
         };
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];
@@ -9417,7 +9439,6 @@ export interface components {
             switchShortcut: string | null;
             dashboardShortcut: string | null;
             ticketModel: components["schemas"]["TicketModel"];
-            forceFastlane: boolean;
             autoCleanup: boolean;
             sounds: components["schemas"]["SoundSettings"];
             archivedDays: number;
@@ -9511,7 +9532,6 @@ export interface components {
                 switchShortcut?: string | null;
                 dashboardShortcut?: string | null;
                 ticketModel?: components["schemas"]["TicketModel"];
-                forceFastlane?: boolean;
                 autoCleanup?: boolean;
                 sounds?: components["schemas"]["SoundSettings"];
                 archivedDays?: number;

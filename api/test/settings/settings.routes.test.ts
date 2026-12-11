@@ -378,7 +378,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", forceFastlane: false, autoCleanup: true, sounds: DEFAULT_SOUNDS, archivedDays: 3, quotaThreshold: 90 });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", autoCleanup: true, sounds: DEFAULT_SOUNDS, archivedDays: 3, quotaThreshold: 90 });
     });
 
     // `settings` BR-18: « Archivées récentes ».
@@ -432,19 +432,13 @@ describe("settings routes", () => {
       expect((await read()).seloOps.sounds).toEqual(DEFAULT_SOUNDS);
     });
 
-    // `settings` BR-15: « Forcer pilot en fastlane ».
-    it("saves « Forcer pilot en fastlane » in Selo Ops' data and reads it back, the file left untouched", async () => {
-      // Arrange
-      ctx.settings.write('{"env":{}}');
-
+    // `settings` BR-15 retired, ticket #233: « Forcer pilot en fastlane » is gone.
+    it("refuses forceFastlane, a setting no longer kept", async () => {
       // Act
-      const on = await save({ seloOps: { forceFastlane: true } });
-      const off = await save({ seloOps: { forceFastlane: false } });
+      const res = await save({ seloOps: { forceFastlane: true } });
 
       // Assert
-      expect(settingsSchema.parse(on.body).seloOps.forceFastlane).toBe(true);
-      expect(settingsSchema.parse(off.body).seloOps.forceFastlane).toBe(false);
-      expect(ctx.settings.read()).toBe('{"env":{}}');
+      expect(res.status).toBe(400);
     });
 
     // `settings` BR-20: « Nettoyer les worktrees mergés automatiquement ».

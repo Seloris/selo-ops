@@ -3,7 +3,7 @@ import { isFile } from "../../shared/files.js";
 import type { RemoteService } from "../remote/remote.service.js";
 import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
-import { ARCHIVED_DAYS_KEY, archivedDaysOf, AUTO_CLEANUP_KEY, FORCE_FASTLANE_KEY, isAutoCleanupOf, MODELS, QUOTA_THRESHOLD_KEY, quotaThresholdOf, SOUNDS_KEY, soundsOf, TICKET_MODEL_KEY, ticketModelOf } from "./settings.models.js";
+import { ARCHIVED_DAYS_KEY, archivedDaysOf, AUTO_CLEANUP_KEY, isAutoCleanupOf, MODELS, QUOTA_THRESHOLD_KEY, quotaThresholdOf, SOUNDS_KEY, soundsOf, TICKET_MODEL_KEY, ticketModelOf } from "./settings.models.js";
 import {
   DEFAULT_PRESET,
   LEGACY_KEYS,
@@ -91,7 +91,6 @@ export function createSettingsService({
       switchShortcut: await appSettings.shortcut("switchShortcut"),
       dashboardShortcut: await appSettings.shortcut("dashboardShortcut"),
       ticketModel: ticketModelOf(await appSettings.read(TICKET_MODEL_KEY)),
-      forceFastlane: (await appSettings.read(FORCE_FASTLANE_KEY)) === true,
       autoCleanup: isAutoCleanupOf(await appSettings.read(AUTO_CLEANUP_KEY)),
       sounds: soundsOf(await appSettings.read(SOUNDS_KEY)),
       archivedDays: archivedDaysOf(await appSettings.read(ARCHIVED_DAYS_KEY)),
@@ -179,7 +178,6 @@ export function createSettingsService({
       if (seloOps?.switchShortcut !== undefined) await appSettings.setShortcut("switchShortcut", seloOps.switchShortcut);
       if (seloOps?.dashboardShortcut !== undefined) await appSettings.setShortcut("dashboardShortcut", seloOps.dashboardShortcut);
       if (seloOps?.ticketModel !== undefined) await appSettings.write(TICKET_MODEL_KEY, seloOps.ticketModel);
-      if (seloOps?.forceFastlane !== undefined) await appSettings.write(FORCE_FASTLANE_KEY, seloOps.forceFastlane);
       if (seloOps?.autoCleanup !== undefined) await appSettings.write(AUTO_CLEANUP_KEY, seloOps.autoCleanup);
       if (seloOps?.sounds !== undefined) await appSettings.write(SOUNDS_KEY, seloOps.sounds);
       if (seloOps?.archivedDays !== undefined) await appSettings.write(ARCHIVED_DAYS_KEY, seloOps.archivedDays);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argLengthOf, DEV_AGENT_EVENTS_REMINDER, DEV_AGENT_REMINDER,devAgentInstructionsOf, exchangeOf, bugResearchInstructionsOf, fastlaneForcedOf, FIRST_PROMPT_MAX, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { argLengthOf, DEV_AGENT_EVENTS_REMINDER, DEV_AGENT_REMINDER,devAgentInstructionsOf, exchangeOf, bugResearchInstructionsOf, FIRST_PROMPT_MAX, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
 import { bugReportPromptOf } from "../../src/features/questions/questions.prompt.js";
 import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
@@ -50,7 +50,7 @@ describe("exchangeOf", () => {
 
 // `session` BR-37, BR-39, ticket #227: each child launched with a short name of its own, the title still its work.
 describe("orchestratorInstructionsOf", () => {
-  const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api" };
+  const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api", baseBranch: "feat/user/daniel" };
 
   it("names each child in the launch body: short, French, ticket first, no preamble, distinct from its siblings", () => {
     // Act
@@ -78,7 +78,7 @@ describe("orchestratorInstructionsOf", () => {
     expect(text).toContain("refused with wait_changed");
     expect(text).toContain("refused with run_changed");
     expect(text).toContain("read your children with list_children");
-    expect(text).toContain("from list_projects (each project's `id`, its `root` and its `worktrees`");
+    expect(text).toContain("from list_projects (each project's `id`, its `root`, its `baseBranch`");
     expect(text).toContain("a child list_children no longer lists (archived a while ago): its worktree found among list_projects' `worktrees`");
     for (const gone of ["curl", "/v1/", "$CLAUDE_CODE_SESSION_ID", "parentSessionId", API]) expect(text).not.toContain(gone);
     // The rules kept: relay only the person's answers, quota, follow-up on a child's worktree, the events prompt.
@@ -100,7 +100,7 @@ describe("orchestratorInstructionsOf", () => {
 
 // `dev-agent` BR-03, BR-04: the orchestrator instructions, then the dev agent's rules, restated in its events prompts.
 describe("devAgentInstructionsOf", () => {
-  const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api" };
+  const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api", baseBranch: "feat/user/daniel" };
 
   it("names each child it launches as step 1 says (`dev-agent` BR-03, ticket #227)", () => {
     // Act
@@ -119,14 +119,15 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("« dev »");
   });
 
-  it("gives the child command with its lane options in selo's order, and when each applies", () => {
+  // `dev-agent` BR-03, ticket #233: pilot picks the lane; a lane option only from the person's words or the work's own call.
+  it("gives the child command with its options in selo's order, no lane option unless the person's words or the work call for one", () => {
     // Act
     const text = devAgentInstructionsOf(place);
 
     // Assert
     expect(text).toContain("/selo-flow:pilot {work} [--mockup] [--fastlane|--blueprint] [--single-commit] [--no-browser] --worktree --questions none");
-    expect(text).toMatch(/--fastlane for a fix or a change on one page that adds no page, entity nor business rule/);
-    expect(text).toMatch(/--blueprint for a new page, a new entity or a change across several pages/);
+    expect(text).toContain("no lane option, pilot picks the lane, unless the person's words name one or the work clearly calls for one (then say so to the person in one line)");
+    expect(text).not.toMatch(/--fastlane for a fix|always.*fastlane|fastlane by default/i);
     expect(text).toMatch(/--no-browser when the work touches no front component/);
     expect(text).toMatch(/with its decisions/);
   });
@@ -149,7 +150,6 @@ describe("devAgentInstructionsOf", () => {
 
     // Assert
     for (const gone of ["curl", "/v1/", "$CLAUDE_CODE_SESSION_ID", "on Selo Ops,"]) expect(text).not.toContain(gone);
-    expect(text).toContain("children still open (not archived, from list_children)");
     expect(text).toContain("(list_projects: the project whose `root` holds that code");
   });
 
@@ -164,15 +164,28 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("its command the bare request with its context, {folder} the project's `root`, no option");
   });
 
-  it("chains a work after an open child naming the same spec sheet or plugin (`dev-agent` BR-03)", () => {
+  // `session` BR-78, ticket #233: Selo Ops queues a launch per spec sheet; the prose comparison of requests is gone.
+  it("declares the spec sheets each launch touches, Selo Ops queuing it behind their holder", () => {
     // Act
     const text = devAgentInstructionsOf(place);
 
     // Assert
-    expect(text).toContain("compare the spec sheets (.planning/pages/ and .planning/domain/ files, with their ids) and the plugins (and plugin versions) it names");
-    expect(text).toContain("chain it after that child with chain_after as step 1 says, launched once Selo Ops' events give it back with that child's end, and tell the person so in one line");
+    expect(text).not.toContain("compare the spec sheets");
+    expect(text).toContain('"touches":["{sheet}"]');
+    expect(text).toContain("{sheet}: each .planning/pages/ or .planning/domain/ slug the work touches");
+    expect(text).toContain("answered with a `queuedAfter`: Selo Ops holds it behind that session and gives it back in its event once its sheets are free; launch it again then, and tell the person in one line");
     // `session` BR-71: the chain is held by Selo Ops, not in the agent's context.
     expect(text).toContain('with chain_after, arguments {"afterSessionId":"{child id}","work":"{the piece, with its decisions}"}');
+  });
+
+  // `session` BR-39, ticket #233: the base branch read from the project's selo.yaml, never assumed.
+  it("gives its project's base branch and each project's from list_projects", () => {
+    // Act
+    const text = orchestratorInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("You run in project c--code-ledger-api, folder C:/code/ledger-api, base branch feat/user/daniel.");
+    expect(text).toContain("its `baseBranch` (its selo.yaml's, the branch its works start from and land on: never assume main)");
   });
 
   it("keeps the handed works' rules in the first prompt (`dev-agent` BR-03, BR-12, BR-14)", () => {
@@ -230,11 +243,9 @@ describe("devAgentInstructionsOf", () => {
     expect(DEV_AGENT_EVENTS_REMINDER).toContain("Every other rule of your first prompt's step 6 still holds");
     for (const rule of ["question tool", "never repeat", "relay to your children only", "asks the person a question"]) expect(DEV_AGENT_EVENTS_REMINDER).not.toContain(rule);
     expect(DEV_AGENT_EVENTS_REMINDER.length).toBeLessThan(DEV_AGENT_REMINDER.length);
-    // No task queue: every child starts at once, so neither a 202 nor a queue is named.
-    for (const text of [DEV_AGENT_REMINDER, DEV_AGENT_EVENTS_REMINDER, devAgentInstructionsOf(place)]) {
-      expect(text).not.toContain("HTTP 202");
-      expect(text).not.toMatch(/queue|En file/);
-    }
+    // The reminders name no queue: only the first prompt says how a held launch comes back (`session` BR-78).
+    for (const text of [DEV_AGENT_REMINDER, DEV_AGENT_EVENTS_REMINDER]) expect(text).not.toMatch(/queue|En file/);
+    expect(devAgentInstructionsOf(place)).not.toContain("HTTP 202");
   });
 });
 
@@ -242,7 +253,7 @@ describe("devAgentInstructionsOf", () => {
 describe("reply length", () => {
   it("leaves the reply's length to selo-flow, keeping the research answer and the recette summary short", () => {
     // Arrange
-    const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api" };
+    const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api", baseBranch: "feat/user/daniel" };
     const monitor = { apiUrl: API, bugsDir: "C:/code/selo-ops/.claude/local/bugs" };
 
     // Act
@@ -292,39 +303,6 @@ describe("optionsApart", () => {
   });
 });
 
-// `settings` BR-15: « Forcer pilot en fastlane » on, the pilot command Selo Ops launches.
-describe("fastlaneForcedOf", () => {
-  it.each([
-    ["/selo-flow:pilot Fix it", "/selo-flow:pilot Fix it --fastlane"],
-    ["/selo-flow:pilot Fix it --worktree --questions none", "/selo-flow:pilot Fix it --fastlane --worktree --questions none"],
-    ["/selo-flow:pilot Fix it --blueprint --no-browser --worktree --questions none", "/selo-flow:pilot Fix it --fastlane --no-browser --worktree --questions none"],
-    ["/selo-flow:pilot Fix it --mockup .planning/mockups/a.html --worktree --questions none", "/selo-flow:pilot Fix it --mockup .planning/mockups/a.html --fastlane --worktree --questions none"],
-    ["/selo-flow:pilot Fix it --mockup --worktree", "/selo-flow:pilot Fix it --mockup --fastlane --worktree"],
-    ["/selo-flow:pilot Fix it --worktree --mockup .planning/mockups/a.html", "/selo-flow:pilot Fix it --worktree --mockup .planning/mockups/a.html --fastlane"],
-    ["/selo-flow:pilot Fix it --until-blueprint --single-commit --worktree", "/selo-flow:pilot Fix it --fastlane --until-blueprint --single-commit --worktree"],
-    ["/selo-flow:pilot Fix it --blueprint --model opus --worktree", "/selo-flow:pilot Fix it --fastlane --model opus --worktree"],
-    ["/selo-flow:grill Fix it — once settled, run with its answers: /selo-flow:pilot Fix it --blueprint --questions none", "/selo-flow:grill Fix it — once settled, run with its answers: /selo-flow:pilot Fix it --fastlane --questions none"],
-  ])("forces %s onto the fastlane", (command, forced) => {
-    expect(fastlaneForcedOf(command)).toBe(forced);
-  });
-
-  it.each([
-    "/selo-flow:pilot Fix it --fastlane --worktree --questions none",
-    "/selo-flow:pilot .planning/blueprints/2026-10-21-due-date.md --questions none",
-    // A landing is no request: its command never gets --fastlane.
-    "/selo-flow:pilot land review-lot0-ops",
-    "/selo-flow:pilot land a b c --yes",
-    "/selo-flow:fastlane Fix it --blueprint",
-    "/selo-flow:blueprint Fix it",
-    "Pourquoi --blueprint ?",
-    // `dev-agent` BR-03, ticket #224: a review the dev agent launches as its bare request is never forced.
-    "Lancer une revue complète des skills du repo, ici et web factory",
-    "/selo-flow:review",
-  ])("leaves %s as it was", (command) => {
-    expect(fastlaneForcedOf(command)).toBe(command);
-  });
-});
-
 // `workbench` FR-11, `session` BR-47, BR-56: a worktree's landing request, a release train's: selo's pilot lands them.
 describe("landingCommandOf", () => {
   it("opens with the worktree it lands, read for its title (session BR-53), a single name in a list alike", () => {
@@ -351,6 +329,8 @@ describe("landingCommandOf", () => {
     // Assert
     for (const command of commands) {
       expect(command).not.toMatch(/plugins\/cache|Who lands|git merge --squash|git worktree remove|rebuild-dist\.mjs|rebuild\.hold|bump-version|status landing|skip the question|run land again/);
+      // Ticket #233, review lot 0's S9: a landing never carries a lane option.
+      expect(command).not.toMatch(/--fastlane|--blueprint/);
     }
   });
 
