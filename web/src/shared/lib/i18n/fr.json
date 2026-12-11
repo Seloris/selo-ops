@@ -837,6 +837,7 @@
   "sessions.attach.removeName": "Retirer {name}",
   "sessions.attach.storing": "Envoi…",
   "sessions.attach.open": "Ouvrir {name}",
+  "sessions.attach.close": "Fermer",
   "sessions.attach.typeRefused": "Type non accepté : images PNG, JPG, WebP, GIF ou PDF",
   "sessions.attach.tooHeavy": "Fichier trop lourd : 10 Mo au plus",
   "sessions.attach.tooMany": "5 fichiers au plus par message",

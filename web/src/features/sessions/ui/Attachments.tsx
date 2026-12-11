@@ -1,25 +1,64 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { CloseIcon, FileIcon, PaperclipIcon } from "../../../shared/ui/icons.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
+import { Modal } from "../../../shared/ui/Modal.tsx";
 import { ATTACH_ACCEPT, attachmentUrl } from "./attachments.ts";
 import type { Attachments } from "./useAttachments.ts";
 import styles from "./Attachments.module.css";
 
-// sessions-live FR-69, FR-133: a stored file, a thumbnail for an image or a chip with its name for a PDF, opening it
-// whole in a new tab.
+// sessions-live FR-69, FR-133: a stored file, a thumbnail for an image or a chip with its name for a PDF. A plain click
+// (or Entrée) on a thumbnail opens the image whole in a window over the page (FR-180); a PDF, or a click with a modifier
+// key or the middle button, opens it in a new tab.
+// Cancelled too: a file dropped on the window must not make the browser open it in place of the page.
+const swallow = (event: DragEvent) => {
+  event.preventDefault();
+  event.stopPropagation();
+};
+
 export function AttachmentPreview({ id, name, isImage }: { id: string; name: string; isImage: boolean }) {
+  const [isOpen, setOpen] = useState(false);
   return (
-    <a className={isImage ? styles.thumb : styles.chip} href={attachmentUrl(id)} target="_blank" rel="noopener noreferrer" title={t("sessions.attach.open", { name })}>
-      {isImage ? (
-        <img src={attachmentUrl(id)} alt={name} />
-      ) : (
-        <>
-          <FileIcon />
-          <span className={styles.name}>{name}</span>
-        </>
+    <>
+      <a
+        className={isImage ? styles.thumb : styles.chip}
+        href={attachmentUrl(id)}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={t("sessions.attach.open", { name })}
+        onClick={(event) => {
+          if (!isImage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          setOpen(true);
+        }}
+      >
+        {isImage ? (
+          <img src={attachmentUrl(id)} alt={name} />
+        ) : (
+          <>
+            <FileIcon />
+            <span className={styles.name}>{name}</span>
+          </>
+        )}
+      </a>
+      {/* A sibling of the link, never inside it: a click in the window must not follow the link. The wrapper keeps a
+          file dropped or pasted on the window from reaching the field's drop target around it (FR-133). */}
+      {isOpen && (
+        <div className={styles.lightbox} onDragOver={swallow} onDrop={swallow} onDragLeave={(event) => event.stopPropagation()} onPaste={(event) => event.stopPropagation()}>
+          <Modal title={name} closeLabel={t("sessions.attach.close")} size="wide" onClose={() => setOpen(false)}>
+            <div
+              className={styles.full}
+              onClick={(event) => {
+                // A click beside the image closes the window, as one on the backdrop does.
+                if (event.target === event.currentTarget) setOpen(false);
+              }}
+            >
+              <img src={attachmentUrl(id)} alt={name} />
+            </div>
+          </Modal>
+        </div>
       )}
-    </a>
+    </>
   );
 }
 

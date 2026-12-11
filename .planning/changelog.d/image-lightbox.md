@@ -1,0 +1,1 @@
+- Ajouté — Un clic sur la miniature d'une image jointe (réponse, fil de la conversation, ticket) l'ouvre en grand par-dessus la page ; Échap, « Fermer » ou un clic à côté la referme.
