@@ -38,7 +38,7 @@ const workEventSchema = z.object({
   // `ticket` BR-06: absent in a queue stored before tickets.
   // `ticket` BR-14: the ids of a ticket's files, whose references end the request.
   // `dev-agent` BR-14: the project a work was handed on from, which holds its ticket.
-  work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional(), attachments: z.array(z.string()).optional(), launch: devLaunchSchema.optional(), originProjectId: z.string().optional() }),
+  work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional(), attachments: z.array(z.string()).optional(), launch: devLaunchSchema.optional(), originProjectId: z.string().optional(), folder: z.string().optional() }),
 });
 // A child event stored with an old `landing` key still parses: that key is dropped.
 const eventSchema = z.union([workEventSchema, handoverEventSchema, childEventSchema]);
@@ -137,6 +137,7 @@ const API_URLS = "devAgentApiUrls";
 const apiUrlsSchema = z.record(z.string(), z.string());
 // Cut so that the header and one event always fit: a batch always sends its oldest event.
 const ID_MAX = 200;
+const FOLDER_MAX = 1_000;
 const REQUEST_MAX = 300;
 const TEXT_MAX = 1_500;
 const HEADER = `${EVENTS_TITLE}
@@ -191,7 +192,8 @@ const eventLines = (e: OrchestratorEvent, index: number) =>
     ? [
         `${String(index + 1)}. Work ${e.work.originProjectId === undefined ? "the person handed you through Selo Ops" : `handed on to you from project ${cut(e.work.originProjectId, ID_MAX)}`}${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
         `   Work: ${cut(e.work.request.trim(), WORK_MAX)}`,
-        `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to launch_child's arguments, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}${e.work.ticketId == null ? "" : `, "ticketId":${String(e.work.ticketId)}${e.work.originProjectId === undefined ? "" : `,"ticketProjectId":"${cut(e.work.originProjectId, ID_MAX)}"`} added to launch_child's arguments, so that Selo Ops moves ticket #${String(e.work.ticketId)}${e.work.originProjectId === undefined ? "" : ` of project ${cut(e.work.originProjectId, ID_MAX)}`} along with its session`}${e.work.attachments === undefined || e.work.attachments.length === 0 ? "" : `, "attachments":${JSON.stringify(e.work.attachments)} added to launch_child's arguments and each [attached: …] reference of the work kept whole right after the request in its command, before any flag, so that its session reads those files`}; then tell the person.`,
+        // `dev-agent` BR-10: the next step of a session's work goes on in that session's checkout or worktree.
+        `   ${e.work.folder === undefined ? "Start it as a new subject, as your first rule says" : `Start it as a child in folder ${cut(e.work.folder, FOLDER_MAX)} (its projectId from list_projects), its command the work as it is, no option added and no new worktree, in place of your first rule's launch: it is the next step of a session's work there`}${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to launch_child's arguments, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}${e.work.ticketId == null ? "" : `, "ticketId":${String(e.work.ticketId)}${e.work.originProjectId === undefined ? "" : `,"ticketProjectId":"${cut(e.work.originProjectId, ID_MAX)}"`} added to launch_child's arguments, so that Selo Ops moves ticket #${String(e.work.ticketId)}${e.work.originProjectId === undefined ? "" : ` of project ${cut(e.work.originProjectId, ID_MAX)}`} along with its session`}${e.work.attachments === undefined || e.work.attachments.length === 0 ? "" : `, "attachments":${JSON.stringify(e.work.attachments)} added to launch_child's arguments and each [attached: …] reference of the work kept whole right after the request in its command, before any flag, so that its session reads those files`}; then tell the person.`,
         ...launchLines(e.work.launch),
       ].join("\n")
     : [

@@ -255,7 +255,7 @@ export function SessionDetail({
   // sessions-live FR-21, FR-48: the resume prompt, then the next steps of the done footer; FR-66: each with its launch
   // button while the CLI mode is on, else « Copier » alone and why.
   const next = nextCommands(s);
-  const choice = launchChoiceOf(s, actions.onStartNext !== undefined);
+  const choice = launchChoiceOf(s, actions.onStartNext !== undefined, actions.parentOf(s));
   const worktree = worktreeOf(s.folder);
   const landingSession = landing.line !== null && landing.line.kind !== "entry" ? landing.line.session : null;
   const newFolder = worktree !== null ? t("sessions.launch.newHintWorktree", { name: worktree, model: newSessionModel }) : t("sessions.launch.newHint", { folder: projectName, model: newSessionModel });

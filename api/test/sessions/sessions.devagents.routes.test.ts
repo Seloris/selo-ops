@@ -10,7 +10,7 @@ import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { API_URL_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
-import { sessionArchives, sessionLandings, sessionNames, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionLandings, sessionNames, sessionNextLaunches, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildBug, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { API_URL, BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -560,6 +560,23 @@ describe("dev agent", () => {
       expect(chosen.status).toBe(202);
       expect(bad.status).toBe(400);
       expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Exporte", bugId: null, launch: { lane: "fastlane", mockup: true, model: null, singleCommit: true, noBrowser: true, checkout: true, grill: true } } }] });
+    });
+
+    // `sessions-live` FR-183, FR-89: an « Action suivante » handed from its session's run, in that session's folder.
+    it("keeps the folder with the work and records the source's « Action suivante » as launched in a new session", async () => {
+      // Arrange
+      await recordDevAgent();
+      const source = { sessionId: CHILD_ID, runId: "run-1" };
+
+      // Act
+      const handed = await handOff({ request: "/selo-flow:review", source, folder: "C:/repo/.claude/worktrees/w" });
+      const bad = await handOff({ request: "x", source: { sessionId: CHILD_ID } });
+
+      // Assert
+      expect(handed.status).toBe(202);
+      expect(bad.status).toBe(400);
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "/selo-flow:review", bugId: null, folder: "C:/repo/.claude/worktrees/w" } }] });
+      expect(await ctx.db.select().from(sessionNextLaunches)).toEqual([{ ...source, command: "/selo-flow:review", place: "new", launchedAt: ctx.clock.now() }]);
     });
 
     it("refuses a project with no dev agent with 409 no_dev_agent, an empty request with 400, no such project with 404", async () => {

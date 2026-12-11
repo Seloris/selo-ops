@@ -11,7 +11,7 @@ import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { disabledAgentsOf, isAgentDisabled } from "./sessions.agents.js";
 import { keptSessionIdOf, legacyNameFixer, presenceOf, successorMover } from "./sessions.bugmonitor.js";
 import { messageOf, storeOf, type OrchestratorEvents } from "./sessions.orchestrators.js";
-import type { SessionLinkRepository, SessionNameRepository, SessionOrchestratorRepository, SessionParentRepository } from "./sessions.repository.js";
+import type { SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "./sessions.repository.js";
 import type { DevAgentWork, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 import type { TicketHold } from "../tickets/tickets.service.js";
@@ -51,6 +51,7 @@ export function createDevAgents({
   names,
   parents,
   orchestrators,
+  nextLaunches,
   orchestratorEvents,
   bugs,
   notify,
@@ -65,6 +66,7 @@ export function createDevAgents({
   names: Pick<SessionNameRepository, "list" | "save" | "remove">;
   parents: Pick<SessionParentRepository, "moveChildren">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
+  nextLaunches: Pick<SessionNextLaunchRepository, "save">;
   orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "queuedWorks" | "apiUrlGiven" | "moveApiUrl" | "chainsOf" | "queueHandover">;
   bugs: Pick<BugService, "assertFixable">;
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
@@ -137,7 +139,16 @@ export function createDevAgents({
         ...(input.attachments === undefined ? {} : { attachments: input.attachments }),
         ...(input.launch === undefined ? {} : { launch: input.launch }),
         ...(originProjectId === undefined ? {} : { originProjectId }),
+        ...(input.folder === undefined ? {} : { folder: input.folder }),
       });
+      // `sessions-live` FR-89, FR-183: the source's « Action suivante » handed; the work queued whatever the record does.
+      if (input.source !== undefined) {
+        try {
+          await nextLaunches.save({ ...input.source, command: input.request, place: "new", launchedAt: clock.now() });
+        } catch (error) {
+          console.error("next action hand-off not recorded:", error instanceof Error ? error.message : error);
+        }
+      }
       return { devAgentId };
     },
 

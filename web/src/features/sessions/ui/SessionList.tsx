@@ -32,6 +32,8 @@ export interface SessionActions {
   // absent while the CLI mode is off.
   // FR-149: `launch`, a dev command's launch choices.
   onStartNext?: (session: Session, command?: string, place?: LaunchPlace, launch?: DevLaunch) => void;
+  // FR-183: a session's parent, when the list holds it: the default target of its « Action suivante ».
+  parentOf: (session: Session) => Session | undefined;
   // FR-149: the presets of a dev command's launch menu, undefined while the settings are unread.
   launchDefaults: DevLaunchDefaults | undefined;
   // sessions-live FR-117: « Oui, commit » sent as the session's reply, absent while the CLI mode is off; `replyingId`: the

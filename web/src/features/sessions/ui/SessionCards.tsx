@@ -178,7 +178,7 @@ export function SessionCards({
                     (isDevCommand(next) ? (
                       <DevNextButton
                         command={next}
-                        choice={launchChoiceOf(s, true) ?? { place: "new", hereReason: null }}
+                        choice={launchChoiceOf(s, true, actions.parentOf(s)) ?? { place: "new", hereReason: null }}
                         defaults={actions.launchDefaults}
                         isPending={false}
                         onLaunch={(place, launch) => actions.onStartNext?.(s, next, place, launch)}

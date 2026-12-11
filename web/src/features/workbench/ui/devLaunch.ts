@@ -7,8 +7,8 @@ import type { LaunchModel } from "../../settings/ui/launchModels.ts";
 export type DevLaunch = components["schemas"]["DevLaunch"];
 type SeloSettings = components["schemas"]["SeloSettings"];
 export type DevLane = "agent" | "fastlane" | "blueprint";
-// sessions-live FR-149: where an « Action suivante » launches (FR-66).
-export type DevPlace = "here" | "new";
+// sessions-live FR-149: where an « Action suivante » launches (FR-66, FR-183).
+export type DevPlace = "here" | "new" | "devAgent" | "orchestrator";
 
 // What the menu presets from: « Modèle des sessions » (`settings` BR-11) and SELO_SINGLE_COMMIT; undefined while the
 // settings are unread.

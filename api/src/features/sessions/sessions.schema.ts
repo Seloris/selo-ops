@@ -793,6 +793,10 @@ export const devAgentWorkBodySchema = z
     launch: devLaunchSchema.optional(),
     // `dev-agent` BR-14: handed on from another project (its `/v1/projects` id), which holds the ticket when one is named.
     originProjectId: z.string().min(1).max(200).optional(),
+    // `sessions-live` FR-183: an « Action suivante » handed from its session's run, recorded as launched (FR-89).
+    source: z.strictObject({ sessionId: z.string().min(1).max(200), runId: z.string().min(1).max(200) }).optional(),
+    // `dev-agent` BR-10: the checkout or worktree the work continues in, the folder of the session it was handed from.
+    folder: z.string().trim().min(1).max(1_000).optional(),
   })
   .meta({ id: "DevAgentWork" });
 export type DevAgentWork = z.infer<typeof devAgentWorkBodySchema>;

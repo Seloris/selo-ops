@@ -119,7 +119,7 @@ import { CATEGORY_AGENT, categoryAutoText, categoryBadges, categoryCalmText, cat
 import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, canOrchestrateFrom, launchFailureText, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
-import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
+import { launchChoiceOf, launchedPlaceOf, nextTargetOf, type LaunchPlace } from "../ui/launchChoice.ts";
 import { launchedNextOf, nextWithOptions, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "../ui/nextLaunched.ts";
 import { SessionCards } from "../ui/SessionCards.tsx";
 import { panelTabsOf, parseFoldedSections, parsePanelTab, shownPanelTab, toggleSection, type FoldedSections, type NarrowTab, type PanelTab } from "../ui/detailSections.ts";
@@ -261,6 +261,8 @@ export function SessionsLivePage() {
   // sessions-live FR-66: an « Action suivante » launched, apart from « Répondre » and the « Nouvelle session » window.
   const nextReply = useReplySessionMutation();
   const nextLaunch = useLaunchSessionMutation();
+  // sessions-live FR-183: its own instance, so that a bug's fix button keeps its own pending state.
+  const nextHandOff = useHandOffMutation(null);
   const fetchProjects = useFetchProjects();
   const now = useNow(1000);
   const usageQuotas = useUsageQuotasQuery();
@@ -848,12 +850,14 @@ export function SessionsLivePage() {
   // sessions-live FR-66: « Dans cette session » sends the command as the session's reply (`session` BR-28), « Dans une
   // nouvelle session » starts one in the checkout holding its folder, in the « Mode auto » FR-61 last remembered. FR-149:
   // a dev command's launch choices added to it, its model given to the new session; recorded as listed.
+  // sessions-live FR-183: a session's parent, when the list holds it.
+  const parentOf = (s: Session) => (s.parentId === null ? undefined : sessions.find((p) => p.id === s.parentId));
   const launchNext = (s: Session, step: NextCommand, place: LaunchPlace, launch?: DevLaunch) => {
     const command = nextWithOptions(step.command, launch);
     setNextRun({ sessionId: s.id, runId: s.runId, command: step.command, isPending: true, error: null });
     const done = (toast: Omit<ToastState, "id">) => {
       setNextRun(null);
-      setLocalLaunches((launches) => [...launches, { sessionId: s.id, runId: s.runId, command: step.command.trim(), place, launchedAt: new Date().toISOString() }]);
+      setLocalLaunches((launches) => [...launches, { sessionId: s.id, runId: s.runId, command: step.command.trim(), place: launchedPlaceOf(place), launchedAt: new Date().toISOString() }]);
       showToast(toast);
     };
     // Under its command in the detail, and in a toast: a row, a card or another tab shows no command.
@@ -875,9 +879,21 @@ export function SessionsLivePage() {
       (data) => {
         const request = nextLaunchOf(s.folder, { ...step, command }, data.projects, parsePrefs(readStored(PREFS_KEY)));
         if (!request) return fail(t("sessions.launch.noProject"));
-        const { project, folder, title, isAutoMode } = request;
+        const { project } = request;
+        const target = nextTargetOf(place, request, { sessionId: s.id, runId: s.runId }, launch?.model);
+        // sessions-live FR-183: handed to the project's dev agent (`dev-agent` BR-10).
+        if (target.kind === "devAgent") {
+          nextHandOff.mutate(
+            { projectId: project.id, ...target.work },
+            {
+              onSuccess: () => done({ title: t("sessions.toast.handedToDevAgent", { project: project.name }), hint: t("sessions.toast.launchedHint") }),
+              onError: (error) => fail(handOffErrorText(error instanceof WorkbenchFailure ? error.code : null)),
+            },
+          );
+          return;
+        }
         nextLaunch.mutate(
-          { projectId: project.id, body: { folder, command: request.command, title, isAutoMode, source: { sessionId: s.id, runId: s.runId }, ...(launch?.model === undefined ? {} : { model: launch.model }) } },
+          { projectId: project.id, body: target.body },
           {
             onSuccess: () => done({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") }),
             onError: (error) => fail(launchFailureText(error instanceof LaunchFailure ? error.code : null, error.message)),
@@ -1093,12 +1109,13 @@ export function SessionsLivePage() {
           const steps = nextCommands(s);
           const step = steps.find((n) => n.command === command) ?? steps[0];
           if (!step) return;
-          const where = place ?? launchChoiceOf(s, true)?.place ?? "new";
+          const where = place ?? launchChoiceOf(s, true, parentOf(s))?.place ?? "new";
           // sessions-live FR-89: launched already from this run: asked first, so one click too many never starts it twice.
           const launched = launchedNextOf(s, step.command);
           if (launched === null) launchNext(s, step, where, launch);
           else ask({ kind: "next", session: s, confirm: relaunchConfirmOf(launched, now), step, place: where, launch });
         },
+    parentOf,
     // sessions-live FR-149: the presets of a dev command's launch menu.
     launchDefaults: devLaunchDefaultsOf(cliLaunch.data),
     // sessions-live FR-117: « Oui, commit » in one click, sent as « Répondre » sends it (FR-71, FR-72), one reply at a time.

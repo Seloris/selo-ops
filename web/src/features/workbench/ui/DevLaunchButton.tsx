@@ -52,7 +52,7 @@ export function DevLaunchButton({
   isDetailsOnly?: boolean;
   // Why « Me griller avant » is disabled: an « Action suivante » that runs no grill.
   grillHeld?: string | null;
-  // `initial`: the default place; `choice`: FR-66's two places at the menu's top, the default chosen (the detail).
+  // `initial`: the default place; `choice`: FR-66's two places and FR-183's two targets at the menu's top, the default chosen (the detail).
   place?: { initial: DevPlace; choice?: { hereReason: string | null; items: Record<DevPlace, { label: string; hint: string }>; launchLabels: Record<DevPlace, string> } };
   // `dev-agent` BR-12: a ticket's launch, its project's base branch: offers « Sur le checkout ({branch}) ».
   checkoutBranch?: string | undefined;
@@ -118,12 +118,12 @@ export function DevLaunchButton({
           <div className={styles.menu}>
             {place?.choice && (
               <>
-                {(["here", "new"] as const).map((p) => (
+                {(Object.keys(place.choice.items) as DevPlace[]).map((p) => (
                   <DropdownItem
                     key={p}
                     icon={picked === p ? <CheckIcon /> : null}
                     label={place.choice?.items[p].label ?? ""}
-                    hint={p === "here" ? (place.choice?.hereReason ?? place.choice?.items.here.hint) : place.choice?.items.new.hint}
+                    hint={p === "here" ? (place.choice?.hereReason ?? place.choice?.items.here.hint) : place.choice?.items[p].hint}
                     disabled={p === "here" && place.choice?.hereReason !== null}
                     onSelect={() => setPicked(p)}
                   />

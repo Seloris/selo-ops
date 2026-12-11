@@ -88,6 +88,17 @@ describe("eventsPromptOf", () => {
     expect(relayedOf([event(), { work: { request: "x", bugId: null } }])).toEqual([CHILD_ID]);
   });
 
+  // `dev-agent` BR-10, `sessions-live` FR-183: an « Action suivante » handed goes on in its session's folder.
+  it("gives a work handed with its folder as a child in that folder, its command as it is, no new worktree", () => {
+    // Act
+    const { prompt } = eventsPromptOf([{ work: { request: "/selo-flow:pilot fix x --worktree w", bugId: null, folder: "C:/repo/.claude/worktrees/w" } }], API);
+
+    // Assert
+    expect(prompt).toContain(
+      "   Work: /selo-flow:pilot fix x --worktree w\n   Start it as a child in folder C:/repo/.claude/worktrees/w (its projectId from list_projects), its command the work as it is, no option added and no new worktree, in place of your first rule's launch: it is the next step of a session's work there; then tell the person.",
+    );
+  });
+
   it("gives a work handed on from another project with that project, its ticket keys for the child's body (`dev-agent` BR-14)", () => {
     // Act
     const { prompt } = eventsPromptOf([{ work: { request: "#3 Hook: corrige", bugId: null, ticketId: 3, originProjectId: "C--WS-selo-ops" } }], API);

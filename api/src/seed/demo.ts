@@ -240,6 +240,8 @@ const SESSIONS: DemoSession[] = [
   { id: "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845", project: "atelier-web", worktree: "size-guide", flow: "pilot", skill: "build", mode: "autonomous", phase: "job-done", age: 900, origin: "cli",
     request: "Ajouter un guide des tailles sur la fiche produit", model: OPUS, effort: "high", perms: "auto", blockers: [],
     recap: "Guide des tailles ajouté sur la fiche produit, travail squashé et prêt à merger.",
+    // sessions-live FR-183: a child of harbor-mobile's dev agent, its « Action suivante » handed to the dev agent by default.
+    next: "/selo-flow:fastlane Guide des tailles : ajouter les mesures en centimètres --worktree size-guide",
     commits: [{ sha: "3e8f1a6", subject: "feat(size-guide): size guide on the product page" }],
     files: ["web/src/features/catalog/ui/SizeGuide.tsx", ".planning/pages/product.md"] },
   { id: "a9c7e215-3f8b-4d06-b2e4-61d0f5a8c793", project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 540,

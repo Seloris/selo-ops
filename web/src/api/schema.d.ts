@@ -7529,6 +7529,11 @@ export interface paths {
                         attachments?: string[];
                         launch?: components["schemas"]["DevLaunch"];
                         originProjectId?: string;
+                        source?: {
+                            sessionId: string;
+                            runId: string;
+                        };
+                        folder?: string;
                         projectId: string;
                     };
                 };
@@ -8771,6 +8776,11 @@ export interface components {
             attachments?: string[];
             launch?: components["schemas"]["DevLaunch"];
             originProjectId?: string;
+            source?: {
+                sessionId: string;
+                runId: string;
+            };
+            folder?: string;
         };
         DevLaunch: {
             /** @enum {string} */
