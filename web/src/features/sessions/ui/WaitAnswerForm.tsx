@@ -12,7 +12,7 @@ import type { SessionWait } from "../data/sessionView.ts";
 import type { WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
 import { QuestionHead, WaitView } from "./WaitView.tsx";
 import { isNearLimit, REPLY_MAX as ANSWER_MAX } from "./reply.ts";
-import { answersOf, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, permissionAnswerOf, type AnswerDraft } from "./waits.ts";
+import { answersOf, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, otherConfirmOf, permissionAnswerOf, type AnswerDraft } from "./waits.ts";
 import styles from "./WaitAnswerForm.module.css";
 
 type Question = NonNullable<SessionWait["questions"]>[number];
@@ -69,6 +69,7 @@ export function WaitAnswerForm({
     }
   };
   const legendId = useId();
+  const missingId = useId();
   // The tabs scroll sideways: the current one comes into view, never moving what holds them.
   const tabs = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -151,13 +152,22 @@ export function WaitAnswerForm({
     }
   };
   const canSend = !isLocked && isAnswerComplete(questions, draft);
+  // Why « Envoyer » waits in a set: the tabs still without an answer.
+  const unanswered = questions.flatMap((each, index) => (isAnswered(each, draft) ? [] : [tabLabel(each, index)]));
+  const missing = isSlides && unanswered.length > 0 ? t("sessions.wait.missing", { names: unanswered.join(", ") }) : null;
   const submit = () => {
     if (canSend) send("send", { answers: answersOf(questions, draft) });
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      submit();
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    if (event.ctrlKey || event.metaKey) return submit();
+    // Entrée confirms « Autre réponse » as a tap on an option would; Maj+Entrée keeps a new line.
+    const next = otherConfirmOf(questions, draft, slide);
+    if (next === "send") submit();
+    else if (next !== null) {
+      focusNext.current = "slide";
+      setSlide(next);
     }
   };
   // No question in the export: the wait can still be released.
@@ -278,6 +288,7 @@ export function WaitAnswerForm({
                     value={text}
                     maxLength={ANSWER_MAX}
                     ref={focusIf(q.question)}
+                    enterKeyHint="send"
                     onChange={(event) => edit(q, { text: event.target.value })}
                     onKeyDown={onKeyDown}
                   />
@@ -300,11 +311,16 @@ export function WaitAnswerForm({
         <span className={styles.spacer} />
         {release}
         {hasSend && (
-          <Button type="submit" size="sm" variant="primary" disabled={!canSend} title={t("sessions.wait.shortcut")}>
+          <Button type="submit" size="sm" variant="primary" disabled={!canSend} title={t("sessions.wait.shortcut")} aria-describedby={missing ? missingId : undefined}>
             {sending("send", t("sessions.wait.send"))}
           </Button>
         )}
       </div>
+      {missing && (
+        <p id={missingId} className={styles.muted}>
+          {missing}
+        </p>
+      )}
     </form>
   );
 }

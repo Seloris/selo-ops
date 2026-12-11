@@ -58,6 +58,16 @@ export const isAnswered = (q: Question, draft: AnswerDraft) => textOf(draft, q) 
 // « Envoyer » once every question has an option or a text.
 export const isAnswerComplete = (questions: readonly Question[], draft: AnswerDraft) => questions.every((q) => isAnswered(q, draft));
 
+// sessions-live FR-75: « Autre réponse » confirmed with Entrée acts as an option tapped: the set sends once complete, else
+// shows its next question left unanswered (after this one, then from the first); a blank text does nothing.
+export function otherConfirmOf(questions: readonly Question[], draft: AnswerDraft, index: number): number | "send" | null {
+  const current = questions[index];
+  if (current === undefined || textOf(draft, current) === "") return null;
+  if (isAnswerComplete(questions, draft)) return "send";
+  const keys = [...questions.keys()];
+  return [...keys.slice(index + 1), ...keys.slice(0, index)].find((i) => !isAnswered(questions[i]!, draft)) ?? null;
+}
+
 // sessions-live FR-75: options with no description sit side by side, as plain buttons.
 export const isLabelsOnly = (q: Question) => q.options.every((o) => !o.description);
 

@@ -1,0 +1,1 @@
+- Corrigé — Une « Autre réponse » à une question en attente se valide avec Entrée, comme un choix : elle part seule pour une question unique ou une série complète, sinon la question suivante sans réponse s'affiche.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionWait } from "../data/sessionView.ts";
-import { answerSetOf, answersByWaitOf, answersOf, composerAnswersOf, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, isOpenWait, isResolvedCode, mergedWaitOf, permissionAnswerOf, readOnlyReason, sentOutcomeOf, waitGroupsOf, type AnswerDraft } from "./waits.ts";
+import { answerSetOf, answersByWaitOf, answersOf, composerAnswersOf, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, isOpenWait, isResolvedCode, mergedWaitOf, otherConfirmOf, permissionAnswerOf, readOnlyReason, sentOutcomeOf, waitGroupsOf, type AnswerDraft } from "./waits.ts";
 
 const NOW = Date.parse("2026-11-16T10:00:00.000Z");
 
@@ -70,6 +70,31 @@ describe("waits (sessions-live FR-74, FR-75)", () => {
       expect(isAnswerComplete(questions, partial)).toBe(false);
       expect(isAnswerComplete(questions, blank)).toBe(false);
       expect(isAnswerComplete(questions, complete)).toBe(true);
+    });
+
+    describe("an other answer confirmed with Entrée, as an option tapped", () => {
+      const shape = question({ question: "Which shape?", header: "Shape" });
+      const typed = (text: string, rest: AnswerDraft = {}): AnswerDraft => ({ "Which colour?": { picked: [], text }, ...rest });
+
+      it("sends a single question", () => {
+        expect(otherConfirmOf([question()], typed("Green"), 0)).toBe("send");
+        expect(otherConfirmOf([sizes], { "Which sizes?": { picked: ["S"], text: "XL" } }, 0)).toBe("send");
+      });
+
+      it("moves a set to its next question left unanswered", () => {
+        expect(otherConfirmOf([question(), sizes, shape], typed("Green"), 0)).toBe(1);
+        expect(otherConfirmOf([question(), sizes, shape], typed("Green", { "Which sizes?": { picked: ["S"], text: "" } }), 0)).toBe(2);
+        expect(otherConfirmOf([sizes, shape, question()], typed("Green", { "Which sizes?": { picked: ["S"], text: "" } }), 2)).toBe(1);
+      });
+
+      it("sends a set its text leaves complete", () => {
+        expect(otherConfirmOf([question(), sizes], typed("Green", { "Which sizes?": { picked: ["S"], text: "" } }), 0)).toBe("send");
+      });
+
+      it("does nothing for a blank text", () => {
+        expect(otherConfirmOf([question()], typed("   "), 0)).toBeNull();
+        expect(otherConfirmOf([question(), sizes], {}, 0)).toBeNull();
+      });
     });
 
     it("ticks a question once it has an option or a text", () => {
