@@ -87,3 +87,43 @@ describe("markRefs", () => {
     expect(refsOf(tree)).toEqual([]);
   });
 });
+
+describe("ticket references", () => {
+  const ticketsOf = (text: string) => splitRefs(text).flatMap((p) => (p.ticket === undefined ? [] : [p.ticket]));
+
+  it("cuts a « #n » at the start, after a space or a bracket, beside a session id", () => {
+    expect(splitRefs("#12 then (#7), c6d37c64")).toEqual([
+      { text: "#12", isRef: false, ticket: 12 },
+      { text: " then (", isRef: false },
+      { text: "#7", isRef: false, ticket: 7 },
+      { text: "), ", isRef: false },
+      { text: "c6d37c64", isRef: true },
+    ]);
+  });
+
+  it("leaves a « # » inside a word, an entity, a doubled one and one followed by letters", () => {
+    expect(ticketsOf("abc#12 &#123; ##12 #12a x_#3 page/#4 #")).toEqual([]);
+    expect(ticketsOf("#12-fix #12é café#12 #5٣")).toEqual([]);
+  });
+
+  it("leaves a « #n » inside a plain text's inline code, still linking one outside", () => {
+    expect(ticketsOf("run `#2` then `git log #3` but #4")).toEqual([4]);
+  });
+
+  it("is never a session id alone", () => {
+    expect(isRefText("#12")).toBe(false);
+  });
+
+  it("marks a ticket in text, never in a code block, a link or inline code", () => {
+    const tree: MdNode = {
+      type: "root",
+      children: [
+        { type: "code", value: "#1" },
+        { type: "paragraph", children: [{ type: "text", value: "see #42." }, { type: "link", children: [{ type: "text", value: "#2" }] }, { type: "inlineCode", value: "#3" }] },
+      ],
+    };
+    markRefs(tree);
+    const marked = (node: MdNode): string[] => (node.type === "ticketRef" ? [String(node.data?.hProperties.dataTicketRef)] : (node.children ?? []).flatMap(marked));
+    expect(marked(tree)).toEqual(["42"]);
+  });
+});

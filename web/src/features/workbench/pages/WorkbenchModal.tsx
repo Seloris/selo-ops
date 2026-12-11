@@ -490,6 +490,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           onMove={moveTo}
           onLaunch={(card, launch) => card.ticket !== null && sendTicket(card.ticket.id, launch)}
           onDelete={askDelete}
+          onCopyId={(id) => void copyText(`#${String(id)}`).then((ok) => (ok ? showToast(t("workbench.ticket.idCopied", { id }), "done") : showToast(t("workbench.ticket.copyBlocked"), "danger")))}
         />
       </>
     );

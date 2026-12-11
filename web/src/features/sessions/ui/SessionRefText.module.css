@@ -33,6 +33,24 @@
   height: 12px;
 }
 
+/* sessions-live FR-181: a ticket's « #n », a link inside the line of text. */
+.ticket {
+  padding: 0;
+  font: inherit;
+  color: var(--hue-conversation);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.ticket:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--hue-conversation);
+  outline-offset: 1px;
+}
+
 .title {
   overflow: hidden;
   text-overflow: ellipsis;

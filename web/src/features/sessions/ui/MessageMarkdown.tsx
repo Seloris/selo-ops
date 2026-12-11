@@ -7,7 +7,7 @@ import { CheckIcon, CommitIcon, CopyIcon, PromptIcon } from "../../../shared/ui/
 import { highlight } from "./highlight.ts";
 import { ArtifactLink } from "./ArtifactLink.tsx";
 import { isArtifactHref, safeHref, splitShapes, type DoneShape } from "./markdownShapes.ts";
-import { SessionRefChip, SessionRefText } from "./SessionRefText.tsx";
+import { SessionRefChip, SessionRefText, TicketRefLink } from "./SessionRefText.tsx";
 import { markRefs } from "./sessionRefs.ts";
 import styles from "./MessageMarkdown.module.css";
 
@@ -137,6 +137,9 @@ const COMPONENTS: Components = {
   code: ({ children }) => <code className={styles.inline}>{children}</code>,
   // sessions-live FR-161: a session id marked by `markRefs`, as its chip, else as written (inline code kept as code).
   span: ({ children, ...props }) => {
+    // FR-181: a ticket's « #n » marked by `markRefs`, as its link.
+    const ticket = (props as Record<string, unknown>)["data-ticket-ref"];
+    if (typeof ticket === "string") return <TicketRefLink text={textOf(children)} id={Number(ticket)} />;
     const ref = (props as Record<string, unknown>)["data-session-ref"];
     if (typeof ref !== "string") return <span>{children}</span>;
     return <SessionRefChip text={ref} fallback={(props as Record<string, unknown>)["data-code"] === "true" ? <code className={styles.inline}>{ref}</code> : ref} />;

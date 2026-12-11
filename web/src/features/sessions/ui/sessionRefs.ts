@@ -10,13 +10,28 @@ export interface SessionRef {
   title: string;
 }
 
+// sessions-live FR-181: a ticket's « #n », never inside a word (any script), an HTML entity (« &#123; ») or a path, nor
+// before letters or « - »; never inside a plain text's inline code (« `#12` »).
+const TICKET_REF = /(?<![\p{L}\p{N}_&#/])#(\d+)(?![\p{L}\p{N}_-])/u;
+const ANY_REF = new RegExp(`${REF.source}|${TICKET_REF.source}`, "gu");
+const INLINE_CODE = /`[^`\n]+`/g;
+
+// A piece of text: `isRef` a session's id, `ticket` a ticket's number.
+export interface RefPiece {
+  text: string;
+  isRef: boolean;
+  ticket?: number;
+}
+
 // The text cut around each reference, in order: plain strings and the references' own text.
-export function splitRefs(text: string): { text: string; isRef: boolean }[] {
-  const pieces: { text: string; isRef: boolean }[] = [];
+export function splitRefs(text: string): RefPiece[] {
+  const pieces: RefPiece[] = [];
   let from = 0;
-  for (const match of text.matchAll(REF)) {
+  const codes = [...text.matchAll(INLINE_CODE)].map((m) => [m.index, m.index + m[0].length] as const);
+  for (const match of text.matchAll(ANY_REF)) {
+    if (match[1] !== undefined && codes.some(([start, end]) => match.index > start && match.index < end)) continue;
     if (match.index > from) pieces.push({ text: text.slice(from, match.index), isRef: false });
-    pieces.push({ text: match[0], isRef: true });
+    pieces.push(match[1] === undefined ? { text: match[0], isRef: true } : { text: match[0], isRef: false, ticket: Number(match[1]) });
     from = match.index + match[0].length;
   }
   if (from < text.length) pieces.push({ text: text.slice(from), isRef: false });
@@ -57,7 +72,13 @@ const refNode = (ref: string, isCode: boolean): MdNode => ({
   children: [{ type: "text", value: ref }],
 });
 
-// A remark transform: each session id in the text, and inline code holding one alone, as a span the page draws as its
+const ticketNode = (text: string, ticket: number): MdNode => ({
+  type: "ticketRef",
+  data: { hName: "span", hProperties: { dataTicketRef: String(ticket) } },
+  children: [{ type: "text", value: text }],
+});
+
+// A remark transform: each ticket's « #n » and session id in the text, and inline code holding one alone, as a span the page draws as its
 // chip; never in a code block (no text node there) nor inside a link.
 export function markRefs(node: MdNode): void {
   if (node.children === undefined || node.type === "link" || node.type === "linkReference") return;
@@ -67,6 +88,6 @@ export function markRefs(node: MdNode): void {
       markRefs(child);
       return [child];
     }
-    return splitRefs(child.value).map((piece) => (piece.isRef ? refNode(piece.text, false) : { type: "text", value: piece.text }));
+    return splitRefs(child.value).map((piece) => (piece.isRef ? refNode(piece.text, false) : piece.ticket !== undefined ? ticketNode(piece.text, piece.ticket) : { type: "text", value: piece.text }));
   });
 }

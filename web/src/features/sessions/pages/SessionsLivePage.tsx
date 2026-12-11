@@ -490,11 +490,25 @@ export function SessionsLivePage() {
   }, [conversation.messages, sessions, wholeSelected.data]);
   const lookedUp = useSessionLookupsQuery(lookupIds);
   const openRef = useRef<(id: string) => void>(() => {});
+  // `openWorkbench` is a new function each render: read through a ref, so that the memo below holds.
+  const openTicketRef = useRef<(id: number) => void>(() => {});
+  useEffect(() => {
+    openTicketRef.current = (id) => {
+      if (recapProjectId !== null) openWorkbench(recapProjectId, "landings", undefined, undefined, id);
+    };
+  });
   const sessionRefs = useMemo<SessionRefs>(() => {
     const byId = new Map([...sessions, ...(wholeSelected.data ? [wholeSelected.data] : []), ...lookedUp].map((s) => [s.id, { id: s.id, title: s.title }]));
     const refs = [...byId.values()];
-    return { resolve: (ref) => resolveRef(ref, refs), onOpen: (id) => openRef.current(id) };
-  }, [sessions, wholeSelected.data, lookedUp]);
+    // sessions-live FR-181: a « #n » names a ticket of the open session's project, opened as its ticket at the top is (FR-145).
+    const tickets = new Map((projectTickets.data?.tickets ?? []).map((t) => [t.id, { id: t.id, title: t.title }]));
+    return {
+      resolve: (ref) => resolveRef(ref, refs),
+      onOpen: (id) => openRef.current(id),
+      resolveTicket: (id) => tickets.get(id) ?? null,
+      onOpenTicket: (id) => openTicketRef.current(id),
+    };
+  }, [sessions, wholeSelected.data, lookedUp, projectTickets.data]);
   // sessions-live FR-151: the messages queued for the open session.
   const replyQueue = useReplyQueue(selected?.id ?? "");
   // sessions-live FR-76: the screen is read while its tab shows (`session` BR-34); the tab exists only with a screen.

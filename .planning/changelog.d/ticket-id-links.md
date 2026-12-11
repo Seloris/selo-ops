@@ -1,0 +1,1 @@
+- Ajouté — Un clic droit sur un ticket du tableau propose « Copier l'id », qui copie « #123 » ; dans le fil d'une session, chaque « #123 » qui désigne un ticket du projet devient un lien qui ouvre ce ticket.

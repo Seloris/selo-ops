@@ -1,9 +1,10 @@
-import { useState, type CSSProperties, type DragEvent } from "react";
+import { useState, type CSSProperties, type DragEvent, type MouseEvent } from "react";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
+import { ContextMenu, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { ArchiveIcon, BackIcon, ChevronRightIcon, PlusIcon, RobotIcon, SearchIcon, TrashIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, ChevronRightIcon, CopyIcon, PlusIcon, RobotIcon, SearchIcon, TrashIcon } from "../../../shared/ui/icons.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
 import {
   boardTemplate,
@@ -57,6 +58,7 @@ export function TicketBoard({
   onMove,
   onLaunch,
   onDelete,
+  onCopyId,
 }: {
   // All the cards (for the counts), and those the filter and search keep.
   cards: readonly Card[];
@@ -85,7 +87,21 @@ export function TicketBoard({
   onLaunch(card: Card, launch: DevLaunch | undefined): void;
   // FR-54: asks to delete a ticket's card, a work of its own having none.
   onDelete(card: Card): void;
+  // FR-63: copies a ticket's « #n ».
+  onCopyId(id: number): void;
 }) {
+  // FR-63: a ticket card's context menu, at the pointer, and the card that gets the focus back.
+  const [menu, setMenu] = useState<{ id: number; x: number; y: number; card: HTMLElement } | null>(null);
+  const openMenu = (id: number) => (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    setMenu({ id, x: event.clientX, y: event.clientY, card: event.currentTarget });
+  };
+  const closeMenu = () => {
+    // A refresh may have drawn the card again: the same one, found by its key.
+    const card = menu?.card.isConnected ? menu.card : [...document.querySelectorAll<HTMLElement>("[data-card]")].find((c) => c.dataset.card === menu?.card.dataset.card);
+    card?.focus({ preventScroll: true });
+    setMenu(null);
+  };
   const [isArchiveOpen, setArchiveOpen] = useState(false);
   // FR-56: « À trier » and « Livré » folded by the person, remembered in this browser.
   const [foldedColumns, setFoldedColumns] = useState(() => parseFoldedColumns(readStored(FOLDED_COLUMNS_KEY)));
@@ -134,10 +150,12 @@ export function TicketBoard({
           className={styles.card}
           style={{ "--t": TYPE_COLOR[c.type] } as CSSProperties}
           data-done={c.status === "done" || undefined}
+          data-card={c.key}
           aria-pressed={c.key === selected}
           draggable={isDraggable}
           onDragStart={(event) => event.dataTransfer.setData("text/plain", c.key)}
           onClick={() => onSelect(c.key)}
+          onContextMenu={c.number === null ? undefined : openMenu(c.number)}
         >
           <span className={styles.cardTop}>
             <TypeChip type={c.type} />
@@ -309,6 +327,19 @@ export function TicketBoard({
       <button type="button" className={styles.fab} aria-label={t("workbench.ticket.new")} title={t("workbench.ticket.new")} onClick={onNewEntry}>
         <PlusIcon />
       </button>
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y} closeLabel={t("workbench.ticket.menuClose")} panelLabel={t("workbench.ticket.menu", { id: menu.id })} onClose={closeMenu}>
+          <DropdownItem
+            icon={<CopyIcon />}
+            label={t("workbench.ticket.copyId")}
+            hint={`#${String(menu.id)}`}
+            onSelect={() => {
+              closeMenu();
+              onCopyId(menu.id);
+            }}
+          />
+        </ContextMenu>
+      )}
     </div>
   );
 }
