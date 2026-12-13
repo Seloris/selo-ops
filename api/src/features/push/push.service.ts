@@ -172,7 +172,7 @@ export function createPushService({
     },
     // app FR-15: a watch remembers the last state of every open session; its first tick is a baseline, then a session
     // notifies only when its state differs from the previous read, so it never raises twice for the same state. The tick
-    // gives the sessions whose state changed (none at the baseline), for the children done (`session` BR-40).
+    // gives the sessions whose state changed (none at the baseline), for the orchestrators' events (`session` BR-42).
     watch() {
       let previous: Map<string, SessionState> | null = null;
       // The state each session shows, so that « Proposition à valider » raises once, whatever its raw state does.

@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionArchives, sessionConsultations, sessionLandings, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
@@ -378,19 +378,21 @@ describe("sub-sessions", () => {
       expect(await ctx.db.select().from(sessionArchives)).toHaveLength(1);
     });
 
-    it("leaves a child already in « Job done » when the watch started listed, consulted or not", async () => {
+    it("archives a child already in « Job done » when the watch started, only once the person consulted it", async () => {
       // Arrange
       await launch({ parentSessionId: PARENT_ID }).expect(201);
       const file = seen("job-done");
       const watch = ctx.watch();
       await watch.tick();
+      const before = await ctx.db.select().from(sessionArchives);
 
       // Act
       await consult(file.current!.id);
       await watch.tick();
 
       // Assert
-      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+      expect(before).toEqual([]);
+      expect(await ctx.db.select().from(sessionArchives)).toHaveLength(1);
     });
 
     it("never counts the reading of its conversation as a consultation", async () => {
@@ -484,6 +486,355 @@ describe("sub-sessions", () => {
 
       // Assert
       expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+    });
+
+    const OTHER_ID = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
+
+    it("archives at a later tick a child another stop still held", async () => {
+      // Arrange
+      const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+      move(file, "job-done");
+      await watch.tick();
+      await consult(file.current!.id);
+      let release = () => {};
+      ctx.answerStop(() => new Promise((resolve) => { release = resolve; }));
+      const stopping = request(ctx.app).post(`/v1/sessions/${LAUNCHED_SESSION_ID}/stop`).then((res) => res.status);
+      await vi.waitFor(() => expect(ctx.stops).toEqual(["bg-1234"]));
+
+      // Act
+      await watch.tick();
+      const before = await ctx.db.select().from(sessionArchives);
+      release();
+      const status = await stopping;
+      await watch.tick();
+
+      // Assert
+      expect(before).toEqual([]);
+      expect(status).toBe(204);
+      expect(await ctx.db.select().from(sessionArchives)).toHaveLength(1);
+      expect(ctx.stops).toEqual(["bg-1234"]);
+    });
+
+    it("archives a new run of a child whose stop failed, once done and consulted", async () => {
+      // Arrange
+      const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+      move(file, "job-done");
+      await consult(file.current!.id);
+      ctx.answerStop(() => Promise.reject(new StopError("timeout", null)));
+      await watch.tick();
+      ctx.answerStop(() => Promise.resolve());
+      await watch.tick();
+      const before = await ctx.db.select().from(sessionArchives);
+      const next = buildRun({ id: "run-after-failed-stop", phase: "job-done" });
+      ctx.seed.session({ ...file, current: next, runs: [file.current!, next] });
+
+      // Act
+      await consult(next.id);
+      await watch.tick();
+
+      // Assert
+      expect(before).toEqual([]);
+      expect(await ctx.db.select().from(sessionArchives)).toMatchObject([{ sessionId: LAUNCHED_SESSION_ID, runId: next.id }]);
+    });
+
+    it("archives at the next tick a child whose file could not be read during one", async () => {
+      // Arrange: the first child's stop breaks the other's file, between the tick's list and its archive.
+      await launch({ parentSessionId: PARENT_ID }).expect(201);
+      ctx.answerLaunch(() => Promise.resolve({ id: "bg-9999", sessionId: OTHER_ID }));
+      await launch({ parentSessionId: PARENT_ID }).expect(201);
+      const files = new Map([["bg-1234", seen("job-done")], ["bg-9999", buildSessionFile({ sessionId: OTHER_ID, root, current: buildRun({ phase: "job-done" }) })]]);
+      for (const file of files.values()) {
+        ctx.seed.session(file);
+        await request(ctx.app).put(`/v1/sessions/${file.sessionId}/consulted`).send({ runId: file.current!.id }).expect(204);
+      }
+      const otherOf = (jobId: string) => [...files].find(([id]) => id !== jobId)![1];
+      ctx.answerStop(() => {
+        if (ctx.stops.length === 1) ctx.seed.raw("sessions", `${otherOf(ctx.stops[0]!).sessionId}.json`, "{");
+        return Promise.resolve();
+      });
+      const watch = ctx.watch();
+      await watch.tick();
+      const before = await ctx.db.select().from(sessionArchives);
+
+      // Act
+      ctx.seed.session(otherOf(ctx.stops[0]!));
+      await watch.tick();
+
+      // Assert
+      expect(before).toHaveLength(1);
+      expect(await ctx.db.select().from(sessionArchives)).toHaveLength(2);
+    });
+
+    describe("after a restart of Selo Ops", () => {
+      const archived = async () => (await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId);
+      // The child's process ended with its turn: « Archiver » stops nothing, so that it stays « Job done » once unarchived.
+      const finishEnded = (file: SessionFile) => {
+        const current = { ...file.current!, phase: "job-done" as const };
+        ctx.seed.session({ ...file, status: "ended", current, runs: [current] });
+      };
+      const unarchive = () => request(ctx.app).delete(`/v1/sessions/${LAUNCHED_SESSION_ID}/archive`).expect(204);
+
+      it("archives a done child the person had not consulted yet, once consulted", async () => {
+        // Arrange
+        const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+        move(file, "job-done");
+        await watch.tick();
+        const restarted = ctx.restartedWatch();
+        await restarted.tick();
+        const before = await archived();
+
+        // Act
+        await consult(file.current!.id);
+        await restarted.tick();
+
+        // Assert
+        expect(before).toEqual([]);
+        expect(await archived()).toEqual([LAUNCHED_SESSION_ID]);
+        expect(ctx.stops).toEqual(["bg-1234"]);
+      });
+
+      it("archives a consulted child whose work was not landed yet, once landed", async () => {
+        // Arrange
+        const { file, watch, entryFile } = await startWorktreeChild();
+        move(file, "job-done");
+        await watch.tick();
+        await consult(file.current!.id);
+        await watch.tick();
+        const restarted = ctx.restartedWatch();
+        await restarted.tick();
+        const before = await archived();
+
+        // Act
+        rmSync(entryFile);
+        await restarted.tick();
+
+        // Assert
+        expect(before).toEqual([]);
+        expect(await archived()).toEqual([LAUNCHED_SESSION_ID]);
+      });
+
+      it("archives on its first tick a child consulted and landed meanwhile, stuck since", async () => {
+        // Arrange
+        const { file, watch, entryFile } = await startWorktreeChild();
+        move(file, "job-done");
+        await watch.tick();
+        await consult(file.current!.id);
+        rmSync(entryFile);
+
+        // Act
+        await ctx.restartedWatch().tick();
+
+        // Assert
+        expect(await archived()).toEqual([LAUNCHED_SESSION_ID]);
+      });
+
+      it("archives a child that ended while Selo Ops was not running, once consulted", async () => {
+        // Arrange
+        const { file } = await startChild({ parentSessionId: PARENT_ID });
+        move(file, "job-done");
+        const restarted = ctx.restartedWatch();
+        await restarted.tick();
+
+        // Act
+        await consult(file.current!.id);
+        await restarted.tick();
+
+        // Assert
+        expect(await archived()).toEqual([LAUNCHED_SESSION_ID]);
+      });
+
+      it("leaves listed a child the person unarchived, even consulted again on that run", async () => {
+        // Arrange
+        const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+        finishEnded(file);
+        await watch.tick();
+        await consult(file.current!.id);
+        await watch.tick();
+        const before = await archived();
+        await unarchive();
+
+        // Act
+        const restarted = ctx.restartedWatch();
+        await restarted.tick();
+        await consult(file.current!.id);
+        await restarted.tick();
+
+        // Assert
+        expect(before).toEqual([LAUNCHED_SESSION_ID]);
+        expect(await archived()).toEqual([]);
+      });
+
+      it("archives a new run of a child the person unarchived, once done and consulted", async () => {
+        // Arrange
+        const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+        finishEnded(file);
+        await watch.tick();
+        await consult(file.current!.id);
+        await watch.tick();
+        await unarchive();
+        const next = buildRun({ id: "run-after-unarchive", phase: "job-done" });
+        ctx.seed.session({ ...file, current: next, runs: [file.current!, next] });
+        const restarted = ctx.restartedWatch();
+        await restarted.tick();
+
+        // Act
+        await consult(next.id);
+        await restarted.tick();
+
+        // Assert
+        expect(await ctx.db.select().from(sessionArchives)).toMatchObject([{ sessionId: LAUNCHED_SESSION_ID, runId: next.id }]);
+      });
+
+      it("leaves listed a child whose stop failed", async () => {
+        // Arrange
+        const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+        move(file, "job-done");
+        await watch.tick();
+        await consult(file.current!.id);
+        ctx.answerStop(() => Promise.reject(new StopError("stop-failed", "No background session")));
+        await watch.tick();
+        ctx.answerStop(() => Promise.resolve());
+
+        // Act
+        await ctx.restartedWatch().tick();
+
+        // Assert
+        expect(ctx.stops).toEqual(["bg-1234"]);
+        expect(await archived()).toEqual([]);
+      });
+
+      it.each([
+        ["archives", "job-done", [LAUNCHED_SESSION_ID]],
+        ["leaves listed", "working", []],
+      ] as const)("%s a consulted child Selo Ops stopped on a « %s » run", async (_does, phase, expected) => {
+        // Arrange
+        const { file, watch, entryFile } = await startWorktreeChild();
+        move(file, phase);
+        await watch.tick();
+        await consult(file.current!.id);
+        await request(ctx.app).post(`/v1/sessions/${LAUNCHED_SESSION_ID}/stop`).expect(204);
+        const restarted = ctx.restartedWatch();
+        await restarted.tick();
+
+        // Act
+        rmSync(entryFile);
+        await restarted.tick();
+
+        // Assert
+        expect(await archived()).toEqual(expected);
+      });
+
+      it("archives on the first start that keeps the runs left listed a done child already consulted, stuck before it", async () => {
+        // Arrange: no watch ran before, so nothing is kept yet.
+        await launch({ parentSessionId: PARENT_ID }).expect(201);
+        const file = seen("job-done");
+        await consult(file.current!.id);
+
+        // Act
+        await ctx.watch().tick();
+
+        // Assert
+        expect(await archived()).toEqual([LAUNCHED_SESSION_ID]);
+      });
+
+      // Not tellable from a stuck one: its archive stopped nothing, or its landing had stopped it.
+      it.each([
+        ["whose process had ended", null],
+        ["its landing had stopped", "landing"],
+      ])("archives once more on that first start a child unarchived before it, %s", async (_what, reason) => {
+        // Arrange
+        await launch({ parentSessionId: PARENT_ID }).expect(201);
+        const file = seen("working");
+        finishEnded(file);
+        await consult(file.current!.id);
+        if (reason !== null) await ctx.db.insert(sessionStops).values({ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, stoppedAt: ctx.clock.now(), reason });
+
+        // Act
+        const watch = ctx.watch();
+        await watch.tick();
+        const first = await archived();
+        await unarchive();
+        await watch.tick();
+
+        // Assert
+        expect(first).toEqual([LAUNCHED_SESSION_ID]);
+        expect(await archived()).toEqual([]);
+      });
+
+      it("leaves both listed on that first start when one is unarchived before its first tick, the other stopped before", async () => {
+        // Arrange
+        await launch({ parentSessionId: PARENT_ID }).expect(201);
+        const stopped = seen("job-done");
+        await consult(stopped.current!.id);
+        await request(ctx.app).post(`/v1/sessions/${LAUNCHED_SESSION_ID}/stop`).expect(204);
+        ctx.answerLaunch(() => Promise.resolve({ id: "bg-9999", sessionId: OTHER_ID }));
+        await launch({ parentSessionId: PARENT_ID }).expect(201);
+        const other = buildSessionFile({ sessionId: OTHER_ID, root, status: "ended", current: buildRun({ phase: "job-done" }) });
+        ctx.seed.session(other);
+        await request(ctx.app).put(`/v1/sessions/${OTHER_ID}/consulted`).send({ runId: other.current!.id }).expect(204);
+        await request(ctx.app).put(`/v1/sessions/${OTHER_ID}/archive`).expect(204);
+        await request(ctx.app).delete(`/v1/sessions/${OTHER_ID}/archive`).expect(204);
+
+        // Act
+        await ctx.watch().tick();
+
+        // Assert
+        expect(await archived()).toEqual([]);
+      });
+
+      it("leaves an already stopped child listed on the first start that keeps the runs left listed", async () => {
+        // Arrange: stopped and consulted before any watch kept them, as one auto-archived then unarchived back then.
+        await launch({ parentSessionId: PARENT_ID }).expect(201);
+        const file = seen("job-done");
+        await consult(file.current!.id);
+        await request(ctx.app).post(`/v1/sessions/${LAUNCHED_SESSION_ID}/stop`).expect(204);
+
+        // Act
+        await ctx.watch().tick();
+        await ctx.restartedWatch().tick();
+
+        // Assert
+        expect(await archived()).toEqual([]);
+      });
+
+      it.each([
+        ["an orchestrator", { parentSessionId: PARENT_ID, isOrchestrator: true }],
+        ["a child of an « Action suivante »", { source: { sessionId: PARENT_ID, runId: "run-1" } }],
+      ])("leaves listed %s, done and consulted", async (_what, extra) => {
+        // Arrange
+        const { file, watch } = await startChild(extra);
+        move(file, "job-done");
+        await watch.tick();
+        await consult(file.current!.id);
+
+        // Act
+        await ctx.restartedWatch().tick();
+
+        // Assert
+        expect(await listed(LAUNCHED_SESSION_ID)).toMatchObject({ state: "job-done", isArchived: false });
+        expect(await archived()).toEqual([]);
+      });
+
+      it("archives a child only once its own named children are archived", async () => {
+        // Arrange
+        const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+        ctx.seed.session(buildSessionFile({ sessionId: OTHER_ID, root, current: buildRun({ phase: "turn-ended" }) }));
+        await ctx.db.insert(sessionParents).values({ sessionId: OTHER_ID, parentId: LAUNCHED_SESSION_ID, how: "named", linkedAt: ctx.clock.now() });
+        move(file, "job-done");
+        await watch.tick();
+        await consult(file.current!.id);
+        const restarted = ctx.restartedWatch();
+        await restarted.tick();
+        const before = await archived();
+
+        // Act
+        await request(ctx.app).put(`/v1/sessions/${OTHER_ID}/archive`).expect(204);
+        await restarted.tick();
+
+        // Assert
+        expect(before).toEqual([]);
+        expect((await archived()).sort()).toEqual([OTHER_ID, LAUNCHED_SESSION_ID].sort());
+      });
     });
   });
 

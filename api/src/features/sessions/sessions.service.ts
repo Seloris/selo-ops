@@ -229,6 +229,14 @@ const REPLY_LANDING_MS = 2 * 60_000;
 const REPLIED_RUNS_KEY = "repliedRuns";
 const repliedRunsSchema = z.record(z.string(), z.object({ runId: z.string(), at: z.number(), isCopy: z.boolean() }));
 type RepliedRuns = z.infer<typeof repliedRunsSchema>;
+// `session` BR-40: each session's run Selo Ops never archives on its own, the person having unarchived it or its stop
+// having failed, kept across a restart: session id → run id; `isSeeded` once those from before this store are in.
+// shortcut: never pruned, one entry per session at most; prune against the export if the list outgrows a tick.
+const LEFT_LISTED_KEY = "leftListedRuns";
+const leftListedSchema = z.object({ isSeeded: z.boolean(), runs: z.record(z.string(), z.string()) });
+type LeftListed = z.infer<typeof leftListedSchema>;
+const leaveListed = (runs: LeftListed["runs"]) => (left: LeftListed): LeftListed => ({ ...left, runs: { ...left.runs, ...runs } });
+const STOP_FAILURES = new Set(["claude_not_found", "stop_timeout", "stop_failed"]);
 
 // `session` BR-28: a live process holds the session outside the background (the desktop app, a terminal), or a reply
 // already went to its current run.
@@ -889,13 +897,7 @@ export function createSessionService({
   // REPLY_LANDING_MS, so that the session takes a reply again; a copy's never (BR-29).
   const isRepliedTo = (replied: RepliedRuns[string] | undefined, runId: string, prompts: readonly { at: string | null }[] = []) =>
     replied?.runId === runId && (replied.isCopy || clock.now().getTime() - replied.at < REPLY_LANDING_MS) && !prompts.some((p) => p.at !== null && Date.parse(p.at) > replied.at);
-  // `session` BR-40: the runs of children archived on their « Job done »; shortcut: in memory, a restart forgets them,
-  // harmless since only a state change seen by the watch archives.
-  const autoArchived = new Set<string>();
-  // `session` BR-40: the runs of children the watch saw enter « Job done », waiting for the person's consultation and, in a
-  // worktree, for its landing entry to go; shortcut: in memory, a restart forgets them and leaves them in « Job done » for
-  // the person to archive; an entry « landing » reads as landed.
-  const awaitingArchive = new Set<string>();
+  const updateLeftListed = storeOf<LeftListed>(appSettings, LEFT_LISTED_KEY, leftListedSchema, { isSeeded: false, runs: {} });
 
   // A session's transcript and folder: undefined when the session is neither the export's nor running outside selo.
   const transcriptOf = async (id: string): Promise<{ path: string | null; folder: string } | undefined> => {
@@ -1429,47 +1431,51 @@ export function createSessionService({
 
     async unarchive(id: string): Promise<void> {
       await findSession(id);
+      // `session` BR-40: kept before the archive goes, so that no tick archives the run again in between.
+      const unarchived = (await archives.list()).filter((a) => a.sessionId === id || a.archivedWith === id);
+      await updateLeftListed(leaveListed(Object.fromEntries(unarchived.map((a) => [a.sessionId, a.runId]))));
       await archives.remove(id);
       // Migration path: the landings archived with it before they became roots (sessions-live FR-156) come back with it.
       await archives.removeArchivedWith(id);
     },
 
-    // `session` BR-40: on the watch's tick, a child its parent named that enters « Job done » waits until the person consulted
-    // that run (sessions-live FR-111) and, in a worktree, until its landing entry goes, then is archived as « Archiver »
-    // does, stopped first; once per run, so that a child the person unarchived waits for a new run. A failed stop archives
-    // nothing and is logged, the tick going on with the other children. An orchestrator, the only session with events
-    // queued (BR-41, BR-42), waits on its children: never archived here, so that its queue is kept and sent; a child with
-    // named children not archived waits for them (an « Action suivante » or embedded one, never archived here, holds none).
-    async archiveDoneChildren(changed: Session[], list: Session[]): Promise<void> {
-      const key = (s: Session) => `${s.id} ${s.runId}`;
-      const entered = changed.filter((s) => s.state === "job-done" && !s.isArchived && s.parentId !== null && !s.isOrchestrator && !autoArchived.has(key(s)));
-      if (entered.length > 0) {
-        const named = new Set((await parents.list()).filter((p) => p.how === "named").map((p) => p.sessionId));
-        for (const s of entered) if (named.has(s.id)) awaitingArchive.add(key(s));
-      }
-      // A waiting child the person archived leaves the wait: unarchived, it waits for a new run, as any child unarchived.
-      for (const s of list) if (s.isArchived) awaitingArchive.delete(key(s));
+    // `session` BR-40: on the watch's tick, a child its parent named that is in « Job done » is archived as « Archiver » does,
+    // stopped first, once the person consulted that run (sessions-live FR-111) and, in a worktree, once its landing entry
+    // went (« landing » reads as gone). Read from the list, never from what the watch saw, so that a restart loses none. A
+    // run left listed is never archived: unarchived by the person, or its stop failed, logged, the tick going on with the
+    // other children. An orchestrator, the only session with events queued (BR-41, BR-42), waits on its children: never
+    // archived here, so that its queue is kept and sent; a child with named children not archived waits for them (an
+    // « Action suivante » or embedded one, never archived here, holds none).
+    async archiveDoneChildren(list: Session[]): Promise<void> {
+      // Migration path: before this store an unarchive left no trace, so a child shown stopped may be one unarchived, stopped
+      // by its archive: it stays listed. One whose archive stopped nothing (its process ended, or its landing had stopped it)
+      // reads as one stuck by a restart, and is archived once more.
+      const { runs: leftListed } = await updateLeftListed((left) =>
+        left.isSeeded ? left : { isSeeded: true, runs: { ...Object.fromEntries(list.filter((s) => s.isStopped && !s.isArchived && s.parentId !== null).map((s) => [s.id, s.runId])), ...left.runs } },
+      );
       // A child Selo Ops stopped (BR-26) left « Job done » for « Arrêtée » on that same run: it waits on as in « Job done ».
-      const waiting = list.filter((l) => awaitingArchive.has(key(l)) && (l.state === "job-done" || (l.state === "stopped" && l.isStopped)) && l.landingEntry === null);
+      const done = list.filter((s) => (s.state === "job-done" || (s.state === "stopped" && s.isStopped)) && !s.isArchived && s.parentId !== null && !s.isOrchestrator && s.landingEntry === null && leftListed[s.id] !== s.runId);
+      if (done.length === 0) return;
+      const consulted = new Map((await consultations.list()).map((c) => [c.sessionId, c.runId]));
+      const waiting = done.filter((s) => consulted.get(s.id) === s.runId);
       if (waiting.length === 0) return;
+      const named = (await parents.list()).filter((p) => p.how === "named");
+      const namedIds = new Set(named.map((p) => p.sessionId));
       // A named child holds the session whose launch named it (`session_parents`), not the one it shows under.
       const notArchived = new Set(list.filter((c) => !c.isArchived).map((c) => c.id));
-      const openParents = new Set([
-        ...(await parents.list()).filter((p) => p.how === "named" && notArchived.has(p.sessionId)).map((p) => p.parentId),
-      ]);
-      const ready = waiting.filter((l) => !openParents.has(l.id));
-      if (ready.length === 0) return;
-      const consulted = new Map((await consultations.list()).map((c) => [c.sessionId, c.runId]));
-      for (const s of ready) {
+      const openParents = new Set(named.filter((p) => notArchived.has(p.sessionId)).map((p) => p.parentId));
+      for (const s of waiting) {
+        if (!namedIds.has(s.id) || openParents.has(s.id)) continue;
+        // A stop hides the run's phase: one stopped before its « Job done » stays.
+        if (s.isStopped && !opsExport.read().sessions.some((f) => f.sessionId === s.id && currentOf(f)?.phase === "job-done")) continue;
         try {
-          if (consulted.get(s.id) !== s.runId) continue;
           // A reply since the list started a new run: never stopped nor archived for the run it no longer is.
           if ((await findSession(s.id)).runId !== s.runId) continue;
-          awaitingArchive.delete(key(s));
           await service.archive(s.id);
-          autoArchived.add(key(s));
         } catch (error) {
           console.error(`child ${s.id} not archived:`, error instanceof AppError ? `${error.code} ${error.message}` : error);
+          // Any other failure (another stop of it in flight, a file locked for a moment) is tried again at the next tick.
+          if (error instanceof AppError && STOP_FAILURES.has(error.code)) await updateLeftListed(leaveListed({ [s.id]: s.runId }));
         }
       }
     },

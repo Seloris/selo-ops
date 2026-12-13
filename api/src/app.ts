@@ -426,7 +426,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
         await questionSheets.tick({ list, all });
         await replyQueue.tick(all);
         await monitor.tick(list, changed);
-        await sessions.archiveDoneChildren(changed, list.sessions);
+        await sessions.archiveDoneChildren(list.sessions);
       },
     };
   };
