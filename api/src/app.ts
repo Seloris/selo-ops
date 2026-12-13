@@ -57,7 +57,7 @@ import type { ServerRunner } from "./features/servers/servers.runner.js";
 import { createServerService } from "./features/servers/servers.service.js";
 import { createServerSettingsStore } from "./features/servers/servers.settings.js";
 import type { ServerSystem } from "./features/servers/servers.system.js";
-import { createOpsExportReader } from "./features/sessions/sessions.export.js";
+import { createOpsExportReader, oncePerTurn } from "./features/sessions/sessions.export.js";
 import { createConversationReader } from "./features/sessions/sessions.conversation.js";
 import { createGitDiffReader } from "./features/sessions/sessions.git.js";
 import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
@@ -72,6 +72,7 @@ import { createReplyQueue } from "./features/sessions/sessions.queue.js";
 import { DEV_AGENT_EVENTS_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
+import type { SessionsResponse } from "./features/sessions/sessions.schema.js";
 import { createSessionService, worktreeKeyOf } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
 import { remoteRoutes } from "./features/remote/remote.routes.js";
@@ -167,10 +168,12 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
   app.use(express.json({ verify: rejectInvalidUtf8 }));
+  // An action checks the export as it is now, never as a poll of the same turn read it (`oncePerTurn`).
+  app.use((req, _res, next) => (req.method === "GET" ? next() : setImmediate(next)));
   const builds = createBuildService({ stateFile: rebuildStateFile, distDir, changelogFile: appChangelogFile, restarter: apiRestarter });
   // `app` FR-30: `tailscale serve` publishes the front over HTTPS under the machine's tailnet name (docs/phone-access.md).
   app.use(healthRoutes({ clock, builds, phoneUrl: allowedHosts[0] === undefined ? null : `https://${allowedHosts[0]}` }));
-  const opsExport = createOpsExportReader(opsDir, isFolderGone);
+  const opsExport = oncePerTurn(createOpsExportReader(opsDir, isFolderGone));
   const attachments = createAttachmentService({ dir: attachmentsDir });
   app.use(attachmentsRoutes({ attachments }));
   const questionRepository = createQuestionRepository(db);
@@ -294,7 +297,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
   const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths), clock });
   // `session` BR-49: a landing session of the project running or starting.
-  const isLandingRunning = async (id: string) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id)) !== null;
+  const isLandingRunning = async (id: string, list?: SessionsResponse) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id, list)) !== null;
   // `workbench` FR-58: refused while a landing runs or starts, as the queue says (`session` BR-49).
   const baseBranch = createBaseBranchService({ projects, git: createGitDiffReader(), isLandingRunning });
   // `workbench` FR-59: refused while a landing runs or starts, as the base branch's save.
@@ -310,7 +313,11 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
       cleanup,
       projectIds: () => projects.list().projects.map((p) => p.id),
       isOn: async () => isAutoCleanupOf(await appSettings.read(AUTO_CLEANUP_KEY)),
-      isLandingRunning,
+      landingProjects: async (ids) => {
+        const list = await sessions.list();
+        const running = await Promise.all(ids.map(async (id) => ((await isLandingRunning(id, list)) ? [id] : [])));
+        return new Set(running.flat());
+      },
       record: (id, last) => autoCleanups.set(id, last),
       clock,
     });

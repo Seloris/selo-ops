@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { BlameLine, FileCommit, GitDiffReader } from "../sessions/sessions.git.js";
 import type { OpsExportReader, SessionFile } from "../sessions/sessions.export.js";
@@ -133,7 +133,7 @@ export function releasesOf(log: FileCommit[]): { folded: Map<string, Map<string,
 export function createJournalService({
   projects,
   opsExport,
-  git,
+  git: gitReader,
   landings,
 }: {
   projects: Pick<ProjectService, "list" | "rootOf" | "baseOf" | "landingEntry">;
@@ -141,6 +141,38 @@ export function createJournalService({
   git: Pick<GitDiffReader, "blame" | "fileLog" | "fileCommit" | "fileAt" | "commitFiles" | "branchFiles">;
   landings: Pick<SessionLandingRepository, "list">;
 }) {
+  // What git says of HEAD, kept while neither its branch nor the changelog moves: the tickets ask for the links every 5 s.
+  // The branch's own reflog, which tells a move made from another worktree too, and its ref, which git moves just after. A
+  // failure is never kept, nor anything in a repository with no reflog.
+  const atHead = new Map<string, { stamp: string; results: Map<string, Promise<unknown>> }>();
+  const keptAtHead = <T>(root: string, key: string, run: () => Promise<T>): Promise<T> => {
+    let stamp: string;
+    try {
+      const head = readFileSync(join(root, ".git", "HEAD"), "utf8").trim();
+      const ref = /^ref: (.+)$/.exec(head)?.[1] ?? "HEAD";
+      // No file for a packed ref: its next move writes one.
+      const stats = [statSync(join(root, ".git", "logs", ref)), statSync(join(root, CHANGELOG_FILE)), statSync(join(root, ".git", ref), { throwIfNoEntry: false })];
+      stamp = [head, ...stats.map((s) => (s === undefined ? "" : `${s.mtimeMs}:${s.size}:${s.ino}`))].join();
+    } catch {
+      return run();
+    }
+    let held = atHead.get(root);
+    if (held?.stamp !== stamp) atHead.set(root, (held = { stamp, results: new Map() }));
+    const { results } = held;
+    const known = results.get(key) as Promise<T> | undefined;
+    if (known !== undefined) return known;
+    const result = run();
+    results.set(key, result);
+    result.catch(() => results.delete(key));
+    return result;
+  };
+  const git: typeof gitReader = {
+    ...gitReader,
+    blame: (root, file, rev) => keptAtHead(root, `blame ${file} ${rev ?? ""}`, () => gitReader.blame(root, file, rev)),
+    fileAt: (root, sha, file) => keptAtHead(root, `show ${sha} ${file}`, () => gitReader.fileAt(root, sha, file)),
+    fileLog: (root, ref, file, skip, count) => (ref === "HEAD" ? keptAtHead(root, `log ${file} ${skip} ${count}`, () => gitReader.fileLog(root, ref, file, skip, count)) : gitReader.fileLog(root, ref, file, skip, count)),
+  };
+
   // Only this project's landings: another project's entry may read the same.
   const landingsIn = async (root: string) => (await landings.list()).filter((r) => pathKey(r.worktreePath).startsWith(`${pathKey(root)}/`));
 

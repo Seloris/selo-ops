@@ -3,9 +3,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createServerService } from "../../src/features/servers/servers.service.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { buildSessionFile } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestClock, createTestContext } from "../setup.js";
 import { BOOT, entry, liveSlot, seedProject, writeLog, writeRecord, type Ctx } from "./servers.fixtures.js";
 
 const CRASHED_AT = "2026-01-01T10:00:00.000Z";
@@ -30,6 +31,32 @@ describe("servers keeper", () => {
 
   beforeEach(async () => {
     await ctx.reset();
+  });
+
+  it("reads no project while no server has a setting", async () => {
+    // Arrange
+    let reads = 0;
+    const unused = () => {
+      throw new Error("not read by the keeper");
+    };
+    const stored = { projects: {}, servers: {} };
+    const keeper = createServerService({
+      projects: { list: () => (reads++, { projects: [] }) },
+      slots: { runs: unused } as never,
+      runner: { manifest: unused, start: unused, stop: unused } as never,
+      system: {} as never,
+      settings: { read: () => Promise.resolve(stored), update: unused },
+      sessions: unused,
+      changedFiles: {} as never,
+      ownRoot: "C:/code/selo-ops",
+      clock: createTestClock(),
+    });
+
+    // Act
+    await keeper.tick();
+
+    // Assert
+    expect(reads).toBe(0);
   });
 
   it("starts a crashed server « Garder lancé » again after 2 s, not before", async () => {

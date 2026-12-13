@@ -134,6 +134,30 @@ describe("/v1/sessions/:id/queue", () => {
     expect(ctx.resumes).toHaveLength(2);
   });
 
+  it("never sends on a run the session left during the tick", async () => {
+    // Arrange: the clock, read once the tick holds its list, writes the new run.
+    const file = await seedWorking();
+    await queue(file.sessionId, { prompt: "Ajoute aussi un test" }).expect(201);
+    endTurn(file);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const now = ctx.clock.now();
+    const clock = vi.spyOn(ctx.clock, "now").mockImplementation(() => {
+      const next = buildRun({ id: "run-after-reply", phase: "working" });
+      ctx.seed.session({ ...file, current: next, runs: [file.current!, next] });
+      return now;
+    });
+
+    // Act
+    await ctx.watch().tick();
+    await vi.waitFor(() => expect(error).toHaveBeenCalled()).finally(() => clock.mockRestore());
+
+    // Assert
+    expect(error.mock.calls).toEqual([[expect.stringContaining("not sent its queued messages"), expect.stringContaining("run_changed")]]);
+    error.mockRestore();
+    expect(ctx.resumes).toEqual([]);
+    expect(await listOf(file.sessionId)).toHaveLength(1);
+  });
+
   it("refuses to cancel a message on its way", async () => {
     // Arrange
     const file = await seedWorking();

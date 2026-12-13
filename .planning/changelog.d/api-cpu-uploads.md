@@ -1,0 +1,1 @@
+- Corrigé — Selo Ops consomme nettement moins de processeur quand l'application est ouverte, et l'envoi d'une image n'attend plus plusieurs secondes derrière les rafraîchissements de la page.

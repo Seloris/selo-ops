@@ -3,21 +3,24 @@ import { closeSync, fstatSync, openSync, readSync, statSync } from "node:fs";
 // The first dated line sits in the transcript's first lines; its head only is read, never the megabytes after it.
 const HEAD_BYTES = 16 * 1024;
 
-// When Claude Code wrote the transcript's first dated line: the session's creation (`session` BR-15). Null when the file
-// is gone or holds no date in its head; its last line may be cut, it then fails to parse.
-function readStart(path: string): number | null {
+// When Claude Code wrote the transcript's first dated line: the session's creation (`session` BR-15). Null when its
+// full head holds no date; its last line may be cut, it then fails to parse. Undefined when the file is gone or its head
+// not full yet: its next lines may date it.
+function readStart(path: string): number | null | undefined {
   let head: string;
+  let isFull: boolean;
   try {
     const fd = openSync(path, "r");
     try {
       const buffer = Buffer.alloc(HEAD_BYTES);
       const length = readSync(fd, buffer, 0, HEAD_BYTES, 0);
+      isFull = length === HEAD_BYTES;
       head = buffer.toString("utf8", 0, length);
     } finally {
       closeSync(fd);
     }
   } catch {
-    return null;
+    return undefined;
   }
   for (const line of head.split("\n")) {
     let value: unknown;
@@ -30,20 +33,21 @@ function readStart(path: string): number | null {
     const at = Date.parse(value.timestamp);
     if (Number.isFinite(at)) return at;
   }
-  return null;
+  return isFull ? null : undefined;
 }
 
 export type TranscriptStartReader = (path: string) => number | null;
 
-// A transcript's first line never changes once written: a date found is kept, so the 5 s poll opens each file once.
-// A head with no date yet is read again, a session that just started writes it soon.
+// A transcript's first lines never change once written: what a full head gives, a date or none, is kept, so the 5 s poll
+// opens each file once. A short head with no date yet is read again, a session that just started writes it soon.
 export function createTranscriptStartReader(): TranscriptStartReader {
-  const starts = new Map<string, number>();
+  const starts = new Map<string, number | null>();
   return (path) => {
     const known = starts.get(path);
     if (known !== undefined) return known;
     const start = readStart(path);
-    if (start !== null) starts.set(path, start);
+    if (start === undefined) return null;
+    starts.set(path, start);
     return start;
   };
 }

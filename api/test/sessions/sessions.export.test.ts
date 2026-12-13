@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, uti
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createOpsExportReader, endStaleLiveSessions, isFolderGone, pruneDeadProjectFiles } from "../../src/features/sessions/sessions.export.js";
+import { createOpsExportReader, endStaleLiveSessions, isFolderGone, oncePerTurn, pruneDeadProjectFiles } from "../../src/features/sessions/sessions.export.js";
 import { buildProjectFile, buildSessionFile, rootKeyOf } from "../factories.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -83,6 +83,23 @@ describe("ops export reader", () => {
       // Assert
       expect(read.projects).toEqual([]);
     });
+  });
+
+  it("is read once for the callers of one turn, and again on the next", async () => {
+    // Arrange
+    writeProject(codeDir, "ledger-a");
+    const reader = oncePerTurn(createOpsExportReader(dir));
+    const first = reader.read();
+    writeProject(codeDir, "ledger-longer");
+
+    // Act
+    const sameTurn = reader.read();
+    await new Promise((resolve) => setImmediate(resolve));
+    const nextTurn = reader.read();
+
+    // Assert
+    expect(sameTurn).toBe(first);
+    expect(nextTurn.projects.map((p) => p.manifest?.name)).toEqual(["ledger-longer"]);
   });
 
   describe("dead project files", () => {

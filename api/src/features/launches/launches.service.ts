@@ -112,8 +112,8 @@ export function createLaunchService({
   // `session` BR-49: a landing session open, not archived, neither « Job done » nor « Arrêtée »; one launched and not yet
   // seen by the export counts (BR-35), one at « Tour terminé » only while a live process runs it (`hasScreen`; BR-23's crash).
   const isRunningLanding = (s: Session) => s.isLanding && !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped" && (s.state !== "turn-ended" || s.hasScreen);
-  const runningLandingSession = async (projectId: string): Promise<string | null> =>
-    (await sessions.list()).sessions.find((s) => isRunningLanding(s) && projects.projectIdsHolding([s.folder]).includes(projectId))?.id ?? null;
+  const runningLandingSession = async (projectId: string, list?: SessionsResponse): Promise<string | null> =>
+    (list ?? (await sessions.list())).sessions.find((s) => isRunningLanding(s) && projects.projectIdsHolding([s.folder]).includes(projectId))?.id ?? null;
 
   // `session` BR-49, BR-56: the landings launched, a release train's entries only while it runs, so that an entry still
   // « Prêt » once its train ended can be landed again.

@@ -322,8 +322,11 @@ export function createServerService({
 
   // The keeper reads only the projects it holds settings for, without the machine's processes.
   const readAll = async (isKeeper: boolean) => {
+    const before = await settings.read();
+    // Every 2 s: no project is read while no server has a setting.
+    if (isKeeper && Object.keys(before.servers).length === 0) return { views: [], stored: before };
     const list = projects.list().projects;
-    const stored = await dropGone(list, await settings.read());
+    const stored = await dropGone(list, before);
     const kept = new Set(Object.keys(stored.servers).map((key) => keyParts(key).projectId));
     if (isKeeper && kept.size === 0) return { views: [], stored };
     const sessionInfo = await sessions(!isKeeper);

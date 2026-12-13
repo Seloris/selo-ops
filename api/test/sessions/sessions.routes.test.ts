@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
+import { connect, type AddressInfo } from "node:net";
 import { uptime } from "node:os";
 import request from "supertest";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BUG_EVENTS_TITLE } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { apiUrlPromptOf, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionArchives, sessionLinks } from "../../src/features/sessions/sessions.table.js";
@@ -849,6 +850,35 @@ Selo Ops' events`;
   });
 
   describe("PUT /v1/sessions/:id/archive", () => {
+    it("archives the run of now, not the one a poll handled in the same turn read", async () => {
+      // Arrange: both requests in one packet; the clock, read once the poll holds the export, writes the new run.
+      const file = buildSessionFile({ sessionId: "s1", current: buildRun({ id: "run-1", phase: "job-done" }) });
+      ctx.seed.session(file);
+      const now = ctx.clock.now();
+      const clock = vi.spyOn(ctx.clock, "now").mockImplementation(() => {
+        ctx.seed.session({ ...file, current: buildRun({ id: "run-2", phase: "job-done" }) });
+        return now;
+      });
+      const server = ctx.app.listen(0, "127.0.0.1");
+      await new Promise((resolve) => server.once("listening", resolve));
+      const { port } = server.address() as AddressInfo;
+      const requestOf = (line: string) => `${line} HTTP/1.1\r\nHost: 127.0.0.1:${String(port)}\r\n\r\n`;
+
+      // Act
+      const socket = connect(port, "127.0.0.1", () => socket.write(`${requestOf("GET /v1/sessions")}${requestOf("PUT /v1/sessions/s1/archive")}`));
+      const archives = await vi.waitFor(async () => {
+        const rows = await ctx.db.select().from(sessionArchives);
+        expect(rows).toHaveLength(1);
+        return rows;
+      });
+      socket.destroy();
+      server.close();
+      clock.mockRestore();
+
+      // Assert
+      expect(archives).toMatchObject([{ sessionId: "s1", runId: "run-2" }]);
+    });
+
     it("archives an open session whose turn ended", async () => {
       // Arrange
       ctx.clock.set("2026-03-01T08:00:00.000Z");

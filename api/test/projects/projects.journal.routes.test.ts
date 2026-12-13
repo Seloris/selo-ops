@@ -3,7 +3,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createJournalService } from "../../src/features/projects/projects.journal.js";
 import { changelogLinksResponseSchema } from "../../src/features/projects/projects.schema.js";
+import { createOpsExportReader } from "../../src/features/sessions/sessions.export.js";
+import { createGitDiffReader } from "../../src/features/sessions/sessions.git.js";
 import { sessionLandings } from "../../src/features/sessions/sessions.table.js";
 import { buildExportSheet, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -25,9 +28,9 @@ function createRepository(root: string) {
   const times = new Map<string, string>();
   const commit = (subject: string, files: Record<string, string>) => {
     for (const [file, content] of Object.entries(files)) write(file, content);
-    git("add", "--", ...Object.keys(files));
+    if (Object.keys(files).length > 0) git("add", "--", ...Object.keys(files));
     const at = new Date(Date.UTC(2026, 0, 2, 10, 0, tick++)).toISOString();
-    execFileSync("git", ["commit", "-q", "-m", subject], { cwd: root, env: { ...process.env, GIT_COMMITTER_DATE: at } });
+    execFileSync("git", ["commit", "-q", "-a", "-m", subject], { cwd: root, env: { ...process.env, GIT_COMMITTER_DATE: at } });
     const sha = git("rev-parse", "HEAD");
     times.set(sha, at);
     return sha;
@@ -57,6 +60,98 @@ describe("changelog links", () => {
   };
 
   const seedProject = (root: string) => ctx.seed.project(buildProjectFile({ root, sheets: [buildExportSheet()] }));
+
+  it("gives an entry read while uncommitted its commit once made, the changelog's file left as it was", async () => {
+    // Arrange
+    const root = slash(ctx.code.folder("ledger"));
+    const repo = createRepository(root);
+    const first = repo.commit("feat(home): tags", { ".planning/changelog.md": `${HEAD}- Added — Tags on a todo.\n` });
+    repo.write(".planning/changelog.md", `${HEAD}- Added — A due date on a todo.\n- Added — Tags on a todo.\n`);
+    seedProject(root);
+    const before = await getLinks(rootKeyOf(root));
+
+    // Act
+    const second = repo.commit("feat(home): due dates", {});
+    const after = await getLinks(rootKeyOf(root));
+
+    // Assert
+    expect(before.map((l) => l.sha)).toEqual([first]);
+    expect(after.map((l) => l.sha)).toEqual([second, first]);
+  });
+
+  describe("asked again while nothing moved", () => {
+    // Its blames counted, the first one's outcome chosen by the test.
+    const newJournal = (blameFirst?: () => Promise<never>) => {
+      const root = slash(ctx.code.folder("ledger"));
+      const repo = createRepository(root);
+      const first = repo.commit("feat(home): tags", { ".planning/changelog.md": `${HEAD}- Added — Tags on a todo.\n` });
+      const git = createGitDiffReader();
+      let blames = 0;
+      const unused = () => {
+        throw new Error("not read for the links");
+      };
+      const journal = createJournalService({
+        projects: { rootOf: () => root, list: unused, baseOf: unused, landingEntry: unused },
+        opsExport: createOpsExportReader(ctx.code.folder("no-export")),
+        git: { ...git, blame: (...args) => (++blames === 1 && blameFirst !== undefined ? blameFirst() : git.blame(...args)) },
+        landings: { list: () => Promise.resolve([]) },
+      });
+      return { repo, first, blames: () => blames, shas: async () => (await journal.changelogLinks("ledger")).map((l) => l.sha) };
+    };
+
+    it("blames the changelog once, and again after a commit", async () => {
+      // Arrange
+      const { repo, first, blames, shas } = newJournal();
+
+      // Act
+      const read = [await shas(), await shas()];
+      const before = blames();
+      repo.commit("docs: readme", { "README.md": "# Ledger\n" });
+      read.push(await shas());
+
+      // Assert
+      expect(read).toEqual([[first], [first], [first]]);
+      expect([before, blames()]).toEqual([1, 2]);
+    });
+
+    it("never keeps a failed blame", async () => {
+      // Arrange
+      const { first, shas } = newJournal(() => Promise.reject(new Error("git failed")));
+      const failed = await shas();
+
+      // Act
+      const after = await shas();
+
+      // Assert
+      expect(failed).toEqual([]);
+      expect(after).toEqual([first]);
+    });
+  });
+
+  it("gives an entry its commit once the branch moved to it from another worktree", async () => {
+    // Arrange: the base checkout's file already reads as the commit to come
+    const root = slash(ctx.code.folder("ledger"));
+    const repo = createRepository(root);
+    const first = repo.commit("feat(home): tags", { ".planning/changelog.md": `${HEAD}- Added — Tags on a todo.\n` });
+    const landed = `${HEAD}- Added — A due date on a todo.\n- Added — Tags on a todo.\n`;
+    repo.write(".planning/changelog.md", landed);
+    const worktree = slash(join(ctx.code.folder("ledger-worktrees"), "due-dates"));
+    const inWorktree = (...args: string[]) => execFileSync("git", args, { cwd: worktree, encoding: "utf8" }).trim();
+    execFileSync("git", ["worktree", "add", "-q", "--detach", worktree], { cwd: root });
+    writeFileSync(join(worktree, ".planning", "changelog.md"), landed);
+    inWorktree("commit", "-q", "-a", "-m", "feat(home): due dates");
+    const second = inWorktree("rev-parse", "HEAD");
+    seedProject(root);
+    const before = await getLinks(rootKeyOf(root));
+
+    // Act
+    inWorktree("update-ref", "refs/heads/main", second);
+    const after = await getLinks(rootKeyOf(root));
+
+    // Assert
+    expect(before.map((l) => l.sha)).toEqual([first]);
+    expect(after.map((l) => l.sha)).toEqual([second, first]);
+  });
 
   it("gives each entry the commit that wrote its line and the session that developed its work", async () => {
     // Arrange

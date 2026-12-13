@@ -10,6 +10,7 @@ describe("worktree sweep", () => {
     const clock = createTestClock();
     const passes: string[] = [];
     const recorded: AutoCleanup[] = [];
+    const landingReads: string[][] = [];
     let isLanding = false;
     let result: CleanupResult | null = { removed: [{ worktree: "tags", sizeBytes: 2048 }], failed: [], freedBytes: 2048 };
     const sweep = createWorktreeSweep({
@@ -22,7 +23,10 @@ describe("worktree sweep", () => {
       },
       projectIds: () => ["broken", "ledger"],
       isOn: () => Promise.resolve(true),
-      isLandingRunning: () => Promise.resolve(isLanding),
+      landingProjects: (ids) => {
+        landingReads.push(ids);
+        return Promise.resolve(new Set(isLanding ? ids : []));
+      },
       record: (_id, last) => recorded.push(last),
       clock,
     });
@@ -31,6 +35,7 @@ describe("worktree sweep", () => {
       clock,
       passes,
       recorded,
+      landingReads,
       landing: (value: boolean) => (isLanding = value),
       answer: (value: CleanupResult | null) => (result = value),
     };
@@ -46,6 +51,17 @@ describe("worktree sweep", () => {
     // Assert
     expect(passes).toEqual(["broken", "ledger"]);
     expect(recorded).toEqual([{ at: "2026-01-01T00:00:00.000Z", removedCount: 1, freedBytes: 2048 }]);
+  });
+
+  it("reads the landings once per tick, whatever the projects", async () => {
+    // Arrange
+    const { sweep, landingReads } = newSweep();
+
+    // Act
+    await sweep.tick();
+
+    // Assert
+    expect(landingReads).toEqual([["broken", "ledger"]]);
   });
 
   it("records nothing when no worktree was removed", async () => {

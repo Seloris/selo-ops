@@ -161,7 +161,23 @@ const newestOf = (found: SessionFile[]) => found.sort((a, b) => b.writtenAt.loca
 
 // The session whose commits, any run's, hold the commit; the most recently written wins.
 export function committingSessionOf(files: SessionFile[], sha: string): string | null {
-  return newestOf(files.filter((f) => [...f.runs, ...(f.current ? [f.current] : [])].some((run) => (run.commits ?? []).some((c) => sameCommit(c.sha, sha)))));
+  return newestOf((committersOf(files).get(shaKeyOf(sha)) ?? []).filter((f) => shasOf(f).some((s) => sameCommit(s, sha))));
+}
+
+const shasOf = (f: SessionFile) => [...f.runs, ...(f.current ? [f.current] : [])].flatMap((run) => (run.commits ?? []).map((c) => c.sha));
+// The shortest sha `SHA` takes: two shas of one commit share it.
+const shaKeyOf = (sha: string) => sha.slice(0, 4).toLowerCase();
+
+// The sessions by their commits' first characters, built once per list read: the Journal asks for each changelog line.
+const committers = new WeakMap<SessionFile[], Map<string, SessionFile[]>>();
+function committersOf(files: SessionFile[]): Map<string, SessionFile[]> {
+  let byKey = committers.get(files);
+  if (byKey === undefined) {
+    byKey = new Map();
+    for (const f of files) for (const key of new Set(shasOf(f).map(shaKeyOf))) byKey.set(key, [...(byKey.get(key) ?? []), f]);
+    committers.set(files, byKey);
+  }
+  return byKey;
 }
 
 // sessions-live FR-105: the version a landing gives, from the base checkout: the heading of the changelog that holds the

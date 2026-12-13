@@ -4,6 +4,7 @@ import { DEV_AGENT_REMINDER } from "../launches/launches.prompt.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { agentModelSchema, type AgentModel } from "../settings/settings.models.js";
+import { nextTurn } from "./sessions.export.js";
 import { AGENT_RESUME_TITLE, apiUrlLineOf, storeOf } from "./sessions.orchestrators.js";
 import { agentKindSchema, type Agent, type AgentKind, type SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
@@ -197,7 +198,11 @@ export function createAgents({
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       const old = await recordedOf(projectId, kind);
       const next = kind === "devAgent" ? await devAgents.replace(projectId, old) : null;
-      if (old !== null) await quietly(sessions.archive(old));
+      if (old !== null) {
+        // A fresh start resets in the turn that read the tick's list: the run archived is the one of now.
+        await nextTurn();
+        await quietly(sessions.archive(old));
+      }
       // `dev-agent` BR-15: after the archive, so that a reply held meanwhile goes too.
       if (old !== null && next !== null) await replies?.move(old, next);
       if (kind === "bugMonitor") {

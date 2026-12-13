@@ -9,7 +9,7 @@ import { LaunchError, type SessionLauncher } from "../launches/launches.launcher
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { ARCHIVED_DAYS_KEY, archivedDaysOf } from "../settings/settings.models.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
-import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
+import { nextTurn, type ExportRun, type ExportUsage, type OpsExportReader, type PendingFile, type ProjectFile, type SessionFile } from "./sessions.export.js";
 import { bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { isSeloOpsPrompt } from "./sessions.bugmonitor.js";
@@ -1317,6 +1317,8 @@ export function createSessionService({
       if (replying.has(id)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
       replying.add(id);
       try {
+        // A tick replies in the turn that read its list: the run checked below is the one of now.
+        await nextTurn();
         const listed = (await service.all()).sessions.find((s) => s.id === id);
         // The list lifts the run's reply once its prompt shows (`isRepliedTo`): only then does a second one go.
         // A kept agent's successor with no run yet is not listed: its own reply's hold read directly.
@@ -1473,9 +1475,11 @@ export function createSessionService({
       const openParents = new Set(named.filter((p) => notArchived.has(p.sessionId)).map((p) => p.parentId));
       for (const s of waiting) {
         if (!namedIds.has(s.id) || openParents.has(s.id)) continue;
-        // A stop hides the run's phase: one stopped before its « Job done » stays.
-        if (s.isStopped && !opsExport.read().sessions.some((f) => f.sessionId === s.id && currentOf(f)?.phase === "job-done")) continue;
         try {
+          // The list's own turn still holds the export it read (`oncePerTurn`): the checks below need it as it is now.
+          await nextTurn();
+          // A stop hides the run's phase: one stopped before its « Job done » stays.
+          if (s.isStopped && !opsExport.read().sessions.some((f) => f.sessionId === s.id && currentOf(f)?.phase === "job-done")) continue;
           // A reply since the list started a new run: never stopped nor archived for the run it no longer is.
           if ((await findSession(s.id)).runId !== s.runId) continue;
           await service.archive(s.id);
@@ -1495,6 +1499,8 @@ export function createSessionService({
 
     // sessions-live FR-64, `session` BR-26: a CLI session, open, not stopped yet, whose job id is known.
     async stop(id: string, reason: typeof LANDING_STOP | null = null): Promise<void> {
+      // A tick or a landing stops in the turn that read its list: checked on the session as it is now.
+      await nextTurn();
       const session = await findSession(id);
       const refusal = stopRefusalOf(session, await stops.find(id));
       const jobId = session.link?.jobId;

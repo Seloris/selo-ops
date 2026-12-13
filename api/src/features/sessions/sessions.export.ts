@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { createContextReader, createImagePromptReader, createRelayedPromptReader, createTranscriptStartReader } from "./sessions.transcript.js";
@@ -345,19 +345,28 @@ export function pruneDeadProjectFiles(opsDir: string, now: Date, folderGone: (pa
   return { skipped, deleted };
 }
 
+// Checked for every session on each read: on Windows `existsSync` costs three times this `stat`.
+const isThere = (path: string): boolean => {
+  try {
+    return statSync(path, { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    return false;
+  }
+};
+
 // `session` BR-14: deleting a session in Claude Code, or its cleanup of old transcripts, removes the transcript
 // but runs no hook, so the file stays as it was; a file that names no transcript is kept.
 // A session that entered a worktree may keep the transcript under the worktree's folder of Claude Code's projects
 // (`{folder}--claude-worktrees-{name}`) while its file still names the folder it started in: found there, it is not gone.
 function transcriptOf(path: string): string | null {
-  if (existsSync(path)) return path;
+  if (isThere(path)) return path;
   const folder = dirname(path);
   const prefix = `${basename(folder)}--claude-worktrees-`;
   try {
     for (const sibling of readdirSync(dirname(folder))) {
       if (!sibling.startsWith(prefix)) continue;
       const moved = join(dirname(folder), sibling, basename(path));
-      if (existsSync(moved)) return moved;
+      if (isThere(moved)) return moved;
     }
   } catch {
     // no projects folder: gone
@@ -382,8 +391,8 @@ export function createOpsExportReader(opsDir: string, folderGone: (path: string)
     const known = transcripts.get(file);
     let found: string | null;
     if (known === undefined) found = transcriptOf(path);
-    else if (known === null) found = existsSync(path) ? path : null;
-    else found = existsSync(known) ? known : transcriptOf(path);
+    else if (known === null) found = isThere(path) ? path : null;
+    else found = isThere(known) ? known : transcriptOf(path);
     transcripts.set(file, found);
     return found;
   };
@@ -441,6 +450,24 @@ export function createOpsExportReader(opsDir: string, folderGone: (path: string)
         imageRequestRunIds,
         pending: readPending(),
       };
+    },
+  };
+}
+
+// One read for every caller of the same event loop turn: a request, a tick or the polls that arrive together ask for the
+// export many times over, each read checking every file on the disk; the next turn reads again, so nothing shows later.
+// The database, in-process, never ends a turn: a check made again before an action awaits `nextTurn` first.
+export const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+export function oncePerTurn(reader: OpsExportReader): OpsExportReader {
+  let held: OpsExport | null = null;
+  return {
+    read: () => {
+      if (held === null) {
+        held = reader.read();
+        setImmediate(() => (held = null));
+      }
+      return held;
     },
   };
 }

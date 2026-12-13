@@ -537,6 +537,31 @@ describe("sub-sessions", () => {
       expect(await ctx.db.select().from(sessionArchives)).toMatchObject([{ sessionId: LAUNCHED_SESSION_ID, runId: next.id }]);
     });
 
+    it("never stops nor archives a child whose reply started a new run during the tick", async () => {
+      // Arrange: the first child's stop writes the other's new run, between the tick's list and its archive.
+      await launch({ parentSessionId: PARENT_ID }).expect(201);
+      ctx.answerLaunch(() => Promise.resolve({ id: "bg-9999", sessionId: OTHER_ID }));
+      await launch({ parentSessionId: PARENT_ID }).expect(201);
+      const files = new Map([["bg-1234", seen("job-done")], ["bg-9999", buildSessionFile({ sessionId: OTHER_ID, root, current: buildRun({ phase: "job-done" }) })]]);
+      for (const file of files.values()) {
+        ctx.seed.session(file);
+        await request(ctx.app).put(`/v1/sessions/${file.sessionId}/consulted`).send({ runId: file.current!.id }).expect(204);
+      }
+      ctx.answerStop(() => {
+        const other = [...files].find(([jobId]) => jobId !== ctx.stops[0])![1];
+        const next = buildRun({ id: "run-after-reply", phase: "working" });
+        ctx.seed.session({ ...other, current: next, runs: [other.current!, next] });
+        return Promise.resolve();
+      });
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(ctx.stops).toHaveLength(1);
+      expect(await ctx.db.select().from(sessionArchives)).toMatchObject([{ sessionId: files.get(ctx.stops[0]!)!.sessionId }]);
+    });
+
     it("archives at the next tick a child whose file could not be read during one", async () => {
       // Arrange: the first child's stop breaks the other's file, between the tick's list and its archive.
       await launch({ parentSessionId: PARENT_ID }).expect(201);

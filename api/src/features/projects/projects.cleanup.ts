@@ -218,14 +218,15 @@ export function createWorktreeSweep({
   cleanup,
   projectIds,
   isOn,
-  isLandingRunning,
+  landingProjects,
   record,
   clock,
 }: {
   cleanup: Pick<CleanupService, "sweep">;
   projectIds: () => string[];
   isOn: () => Promise<boolean>;
-  isLandingRunning: (projectId: string) => Promise<boolean>;
+  // The projects of these a landing session runs or starts in, read once per tick: the pass itself checks its own again.
+  landingProjects: (projectIds: string[]) => Promise<ReadonlySet<string>>;
   record: (projectId: string, last: AutoCleanup) => void;
   clock: Clock;
 }) {
@@ -234,11 +235,13 @@ export function createWorktreeSweep({
   return {
     async tick(): Promise<void> {
       if (!(await isOn())) return;
-      for (const id of projectIds()) {
+      const ids = projectIds();
+      const running = await landingProjects(ids);
+      for (const id of ids) {
         // A failure is logged and the project retried at its next pass, never blocking the others.
         try {
           const now = clock.now().getTime();
-          if (await isLandingRunning(id)) {
+          if (running.has(id)) {
             landing.add(id);
             continue;
           }
