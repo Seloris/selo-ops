@@ -6,14 +6,15 @@ import { appended, readTodos, writeTodos, type TodoItem } from "../features/todo
 const DEMO_ESTIMATE_DELAY_MS = 2000;
 const INTAKE_MARK = intakePromptOf("").slice(0, 40);
 const DEMO_INTAKE_TOKENS = { input: 9, cacheRead: 12_480, cacheWrite: 3_215, output: 286 };
-const DEMO_SUGGESTION = JSON.stringify({
+const DEMO_SUGGESTION = {
   type: "bug",
   reason: "Un comportement observé différent de l’attendu.",
   title: "Le compteur de bugs reste à 0 après un retour bug",
   fields: {
     steps: ["1. Ouvrir une session terminée dans Sessions live.", "2. « Faire un retour » › « Bug », écrire le retour, envoyer.", "3. Regarder la pastille du bug-monitor."].join("\n"),
     expected: "La pastille passe à 1.", observed: "Elle reste à 0 jusqu’au rechargement de la page.", where: "Sessions live · ligne du bug-monitor" },
-});
+};
+const DEMO_SIZE = { size: "M", weekly: 0.7, fiveHour: 30 };
 
 export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionRunner {
   return {
@@ -27,7 +28,7 @@ export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionR
           signal.removeEventListener("abort", onAbort);
           // `ticket` BR-03: Auto's suggestion, always a bug with its fiche, as the validated mockup shows it.
           const isIntake = prompt.startsWith(INTAKE_MARK);
-          resolve({ answer: isIntake ? DEMO_SUGGESTION : '{"size":"M","weekly":0.7,"fiveHour":30}', model: "claude-haiku-4-5", durationMs: delayMs, tokens: isIntake ? DEMO_INTAKE_TOKENS : null });
+          resolve({ answer: "", structuredOutput: isIntake ? DEMO_SUGGESTION : DEMO_SIZE, model: "claude-haiku-4-5", durationMs: delayMs, tokens: isIntake ? DEMO_INTAKE_TOKENS : null });
         }, delayMs);
         signal.addEventListener("abort", onAbort, { once: true });
       }),

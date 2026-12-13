@@ -12,9 +12,9 @@ import type { Idea } from "../projects/projects.schema.js";
 import type { QuestionRunner } from "../questions/questions.runner.js";
 import { NAME_MAX, type DevAgentWork, type DevLaunch } from "../sessions/sessions.schema.js";
 import { TICKET_MODEL_KEY, ticketModelOf } from "../settings/settings.models.js";
-import { ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "../todos/todos.estimate.js";
+import { ESTIMATE_JSON_SCHEMA, ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "../todos/todos.estimate.js";
 import { itemsOf, readTodos, writeAtomically, type TodoItem } from "../todos/todos.file.js";
-import { INTAKE_IMAGES_TIMEOUT_MS, INTAKE_TIMEOUT_MS, intakePromptOf, parseSuggestion } from "./tickets.intake.js";
+import { INTAKE_IMAGES_TIMEOUT_MS, INTAKE_JSON_SCHEMA, INTAKE_TIMEOUT_MS, intakePromptOf, parseSuggestion } from "./tickets.intake.js";
 import { ticketSchema, type StoredTicket, TICKET_HOLDS, type TICKET_STALLS, type TicketBatch, type TicketInput, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
 
 // `ticket` BR-01: the project's tickets, beside its to-do list, never committed by Selo Ops.
@@ -371,8 +371,8 @@ export function createTicketService({
     estimating.add(key);
     estimateRuns.add(sessionId);
     try {
-      const { answer } = await runner.run({ cwd: tmpdir(), prompt: estimatePromptOf(ticket.title, ticket.fields.description ?? null), sessionId, signal: AbortSignal.timeout(estimateTimeoutMs) });
-      const estimated = parseEstimate(answer);
+      const { structuredOutput } = await runner.run({ cwd: tmpdir(), prompt: estimatePromptOf(ticket.title, ticket.fields.description ?? null), sessionId, signal: AbortSignal.timeout(estimateTimeoutMs), jsonSchema: ESTIMATE_JSON_SCHEMA });
+      const estimated = parseEstimate(structuredOutput);
       if (estimated === null) return;
       update(root, (doc) => {
         const current = ticketsOf(doc).find((t) => t.id === ticket.id);
@@ -825,8 +825,8 @@ export function createTicketService({
       const cwd = images.length === 0 ? tmpdir() : mkdtempSync(join(tmpdir(), "selo-intake-"));
       estimateRuns.add(sessionId);
       try {
-        const { answer, tokens } = await runner.run({ cwd, prompt: intakePromptOf(text, images), sessionId, signal, model, ...(images.length === 0 ? {} : { files: images }) });
-        const suggestion = parseSuggestion(answer, model);
+        const { structuredOutput, tokens } = await runner.run({ cwd, prompt: intakePromptOf(text, images), sessionId, signal, model, jsonSchema: INTAKE_JSON_SCHEMA, ...(images.length === 0 ? {} : { files: images }) });
+        const suggestion = parseSuggestion(structuredOutput, model);
         if (suggestion === null) throw new AppError(502, "suggest_failed", "The run answered out of shape");
         return { ...suggestion, tokens };
       } catch (error) {

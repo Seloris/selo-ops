@@ -22,6 +22,7 @@ const restatesTheRules = (prompt: string) => {
   expect(prompt).toContain(`GET ${place.apiUrl}/v1/sessions/{id}/conversation`);
   for (const key of ["`id`", "`status`", "`project`", "`sessionId`", "`title`", "`description`", "`evidence`", "`fixPrompt`", "`createdAt`", "`updatedAt`"]) expect(prompt).toContain(key);
   for (const status of ['"open"', '"launched"', '"fixed"', '"dismissed"']) expect(prompt).toContain(status);
+  expect(prompt).toContain('("open", never another: Selo Ops sets "launched" once its fix starts; "fixed" and "dismissed" are older entries\')');
   expect(prompt).toContain("{YYYYMMDD-HHmmss}-{n}");
   expect(prompt).toContain("is not added again");
   expect(prompt).toContain("fix nothing yourself, hand nothing on, start no session, commit nothing");

@@ -116,8 +116,8 @@ describe("orchestratorInstructionsOf", () => {
 
     // Assert
     expect(text).toContain("before you launch or chain anything, read list_children's `held`");
-    expect(text).toContain('drop_held, arguments {"heldId":"{its heldId}"}, only on their request');
-    expect(text).toContain('read it with read_conversation, arguments {"childId":"{its id}"}, never another child\'s');
+    expect(text).toContain("A held work the person asks to drop: drop_held, only on their request");
+    expect(text).toContain("read it with read_conversation, never another child's");
   });
 });
 
@@ -166,10 +166,20 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("Land only on the person's explicit request in this session, or, while list_landings or your events say « Merge automatique » is on, every entry « Prêt » by yourself");
     expect(text).toContain("refused landing_running: wait for that landing's event");
     expect(text).toContain("A landing's conflict or business question stays in its landing session");
-    expect(text).toContain("Remove an entry (remove_landing, {\"worktree\":\"{worktree}\"}), archive the merged sessions (archive_merged_sessions) and remove worktrees only on the person's request");
+    expect(text).toContain("Remove an entry (remove_landing), archive the merged sessions (archive_merged_sessions) and remove worktrees only on the person's request");
     expect(text).toContain("tell the person that it waits in « File de merge »");
+    expect(text).toContain("by yourself: land, one worktree, or several at once as one release train; never \"isQuotaOverride\" unless the person asks it");
+    expect(text).toContain("clean_worktrees with no argument lists those « Nettoyer » would remove, then with the names the person approved removes them");
     expect(text).not.toMatch(/Land the worktree|"landing":|Release train|never land yourself/);
-    expect(text).toMatch(/never do project work yourself/);
+  });
+
+  it("says once, in its opening, that it does no project work itself", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text.match(/no file edited, no command run on the code, no commit/g)).toHaveLength(1);
+    expect(text).toContain("The person talks to you alone; you do no project work yourself");
   });
 
   it("holds no curl recipe nor Selo Ops route, its rules naming the tools (`session` BR-76)", () => {
@@ -188,7 +198,7 @@ describe("devAgentInstructionsOf", () => {
     // Assert
     expect(text).toContain("A review, an analysis, a question or a research");
     expect(text).toContain("never goes to pilot, this rule coming before the first one: no /selo-flow:pilot, --fastlane, --worktree nor --questions on it");
-    expect(text).toContain('Selo Ops\' research with ask_research, arguments {"projectId":"{project id}","text":');
+    expect(text).toContain("Selo Ops' research with ask_research, its `text` the question with its context, then tell the person in one line that its answer comes in « Recherches de {projet} »");
     expect(text).toContain("its command the bare request with its context, {folder} the project's `root`, no option");
   });
 
@@ -203,7 +213,7 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("{sheet}: each .planning/pages/ or .planning/domain/ slug the work touches");
     expect(text).toContain("answered with a `queuedAfter`: Selo Ops holds it behind that session and gives it back in its event once its sheets are free; launch it again then, and tell the person in one line");
     // `session` BR-71: the chain is held by Selo Ops, not in the agent's context.
-    expect(text).toContain('with chain_after, arguments {"childId":"{child id}","work":"{the piece, with its decisions}"}');
+    expect(text).toContain("with chain_after, its `childId` that child, its `work` the piece with its decisions");
   });
 
   // `session` BR-39, ticket #233: the base branch read from the project's selo.yaml, never assumed.
@@ -223,7 +233,11 @@ describe("devAgentInstructionsOf", () => {
     // Assert
     expect(text).toContain("except when a handed work's launch choices give --questions business: it then replaces --questions none (never both)");
     expect(text).toContain("A work Selo Ops' events say the person handed you");
-    expect(text).toContain('hand_off, arguments {"projectId":"{that project\'s id}","request":"{the work, with its decisions}","originProjectId":"{the project its event says it was handed on from, else your project\'s id}"}');
+    expect(text).toContain("hand_off, its `request` the work with its decisions, its `originProjectId`, always given, the project its event says it was handed on from, else your project's id");
+    expect(text).toContain("`origin` (kind bug, its key the bug's id) for a bug's fix only when the bug's fixProjectId names that project (else none: Selo Ops refuses it there with bug_fix_elsewhere), and the `attachments` and `launch` the work carries. A refusal is told to the person with its reason;");
+    // Both are in the hand_off tool's own description.
+    expect(text).not.toContain("agent_disabled");
+    expect(text).not.toContain("Selo Ops starts that dev agent");
     expect(text).toContain("tell the person in one line which project's dev agent has the work");
   });
 
@@ -247,7 +261,7 @@ describe("devAgentInstructionsOf", () => {
     const text = devAgentInstructionsOf(place);
 
     // Assert
-    expect(text).toContain('a request of the person to develop, fix or change something first becomes a ticket, this rule coming before the first one: create_ticket, arguments {"type":"dev" or "bug","title":"{the work in one line}","fields":{the fiche from the person\'s words: a dev\'s "description", a bug\'s "steps", "expected", "observed"}}, then launch_ticket with its id and, as "launch", the launch choices the person\'s words name (lane, mockup, model, singleCommit, noBrowser)');
+    expect(text).toContain('a request of the person to develop, fix or change something first becomes a ticket, this rule coming before the first one: create_ticket, its `type` dev or bug, its `title` the work in one line, its `fields` the fiche from the person\'s words (a dev\'s `description`, a bug\'s `steps`, `expected`, `observed`), then launch_ticket with its id and, as "launch", the launch choices the person\'s words name (lane, mockup, model, singleCommit, noBrowser)');
     expect(text).toContain("a review, an analysis, a question or a research, a request about a subject one of your children already carries (it goes back to that child, as step 1 says), and a handed work (it already carries its ticket), create none");
   });
 

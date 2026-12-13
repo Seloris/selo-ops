@@ -1,0 +1,1190 @@
+{
+  "phase": "before",
+  "date": "2026-12-12",
+  "commit": "ff3f0955",
+  "modified": [],
+  "versions": {
+    "cli": "2.1.346 (Claude Code)",
+    "plugin": "3.21.0",
+    "node": "v26.8.1"
+  },
+  "files": [
+    {
+      "path": ".claude/rules/api/agent-tools.md",
+      "characters": 4870,
+      "tokens": 1218
+    },
+    {
+      "path": ".claude/rules/api/agents.md",
+      "characters": 13726,
+      "tokens": 3432
+    },
+    {
+      "path": ".claude/rules/api/attachments.md",
+      "characters": 2176,
+      "tokens": 544
+    },
+    {
+      "path": ".claude/rules/api/builds.md",
+      "characters": 1703,
+      "tokens": 426
+    },
+    {
+      "path": ".claude/rules/api/claude-cli.md",
+      "characters": 4527,
+      "tokens": 1132
+    },
+    {
+      "path": ".claude/rules/api/dictation.md",
+      "characters": 1092,
+      "tokens": 273
+    },
+    {
+      "path": ".claude/rules/api/git.md",
+      "characters": 4783,
+      "tokens": 1196
+    },
+    {
+      "path": ".claude/rules/api/lifeos.md",
+      "characters": 2562,
+      "tokens": 641
+    },
+    {
+      "path": ".claude/rules/api/ops-export.md",
+      "characters": 5484,
+      "tokens": 1371
+    },
+    {
+      "path": ".claude/rules/api/planning-files.md",
+      "characters": 5350,
+      "tokens": 1338
+    },
+    {
+      "path": ".claude/rules/api/question-sheets.md",
+      "characters": 2272,
+      "tokens": 568
+    },
+    {
+      "path": ".claude/rules/api/servers.md",
+      "characters": 2819,
+      "tokens": 705
+    },
+    {
+      "path": ".claude/rules/api/usage.md",
+      "characters": 2187,
+      "tokens": 547
+    },
+    {
+      "path": ".claude/rules/memory.md",
+      "characters": 1940,
+      "tokens": 485
+    },
+    {
+      "path": ".claude/rules/planning.md",
+      "characters": 5931,
+      "tokens": 1483
+    },
+    {
+      "path": ".claude/rules/rebuild-on-landing.md",
+      "characters": 1239,
+      "tokens": 310
+    },
+    {
+      "path": ".claude/rules/versioning.md",
+      "characters": 3360,
+      "tokens": 840
+    },
+    {
+      "path": ".claude/rules/web/across-features.md",
+      "characters": 12486,
+      "tokens": 3122
+    },
+    {
+      "path": ".claude/rules/web/design.md",
+      "characters": 10694,
+      "tokens": 2674
+    },
+    {
+      "path": "CLAUDE.md",
+      "characters": 9724,
+      "tokens": 2431
+    },
+    {
+      "path": "api/CLAUDE.md",
+      "characters": 13469,
+      "tokens": 3368
+    },
+    {
+      "path": "desktop/CLAUDE.md",
+      "characters": 7200,
+      "tokens": 1800
+    },
+    {
+      "path": "web/CLAUDE.md",
+      "characters": 9889,
+      "tokens": 2473
+    }
+  ],
+  "context": {
+    "api": {
+      "loaded": {
+        "files": [
+          "CLAUDE.md",
+          "api/CLAUDE.md",
+          ".claude/rules/memory.md"
+        ],
+        "characters": 25133,
+        "tokens": 6284
+      },
+      "conditional": {
+        "files": [
+          ".claude/rules/api/agent-tools.md",
+          ".claude/rules/api/agents.md",
+          ".claude/rules/api/attachments.md",
+          ".claude/rules/api/builds.md",
+          ".claude/rules/api/claude-cli.md",
+          ".claude/rules/api/dictation.md",
+          ".claude/rules/api/git.md",
+          ".claude/rules/api/lifeos.md",
+          ".claude/rules/api/ops-export.md",
+          ".claude/rules/api/planning-files.md",
+          ".claude/rules/api/question-sheets.md",
+          ".claude/rules/api/servers.md",
+          ".claude/rules/api/usage.md",
+          ".claude/rules/rebuild-on-landing.md"
+        ],
+        "characters": 54790,
+        "tokens": 13701
+      }
+    },
+    "web": {
+      "loaded": {
+        "files": [
+          "CLAUDE.md",
+          "web/CLAUDE.md",
+          ".claude/rules/memory.md"
+        ],
+        "characters": 21553,
+        "tokens": 5389
+      },
+      "conditional": {
+        "files": [
+          ".claude/rules/web/across-features.md",
+          ".claude/rules/web/design.md"
+        ],
+        "characters": 23180,
+        "tokens": 5796
+      }
+    }
+  },
+  "prompts": {
+    "orchestrator": {
+      "characters": 6929,
+      "tokens": 1733
+    },
+    "devAgent": {
+      "characters": 13482,
+      "tokens": 3371
+    }
+  },
+  "tools": {
+    "list": [
+      {
+        "name": "list_children",
+        "isDevAgentOnly": false,
+        "description": 562,
+        "inputSchema": 119,
+        "characters": 681,
+        "tokens": 171
+      },
+      {
+        "name": "list_projects",
+        "isDevAgentOnly": false,
+        "description": 122,
+        "inputSchema": 119,
+        "characters": 241,
+        "tokens": 61
+      },
+      {
+        "name": "launch_child",
+        "isDevAgentOnly": false,
+        "description": 334,
+        "inputSchema": 1297,
+        "characters": 1631,
+        "tokens": 408
+      },
+      {
+        "name": "reply_child",
+        "isDevAgentOnly": false,
+        "description": 176,
+        "inputSchema": 595,
+        "characters": 771,
+        "tokens": 193
+      },
+      {
+        "name": "answer_wait",
+        "isDevAgentOnly": false,
+        "description": 337,
+        "inputSchema": 759,
+        "characters": 1096,
+        "tokens": 274
+      },
+      {
+        "name": "chain_after",
+        "isDevAgentOnly": false,
+        "description": 149,
+        "inputSchema": 318,
+        "characters": 467,
+        "tokens": 117
+      },
+      {
+        "name": "drop_held",
+        "isDevAgentOnly": false,
+        "description": 174,
+        "inputSchema": 197,
+        "characters": 371,
+        "tokens": 93
+      },
+      {
+        "name": "read_conversation",
+        "isDevAgentOnly": false,
+        "description": 292,
+        "inputSchema": 331,
+        "characters": 623,
+        "tokens": 156
+      },
+      {
+        "name": "hand_off",
+        "isDevAgentOnly": false,
+        "description": 110,
+        "inputSchema": 2106,
+        "characters": 2216,
+        "tokens": 554
+      },
+      {
+        "name": "ask_research",
+        "isDevAgentOnly": false,
+        "description": 128,
+        "inputSchema": 266,
+        "characters": 394,
+        "tokens": 99
+      },
+      {
+        "name": "list_tickets",
+        "isDevAgentOnly": true,
+        "description": 302,
+        "inputSchema": 319,
+        "characters": 621,
+        "tokens": 156
+      },
+      {
+        "name": "create_ticket",
+        "isDevAgentOnly": true,
+        "description": 170,
+        "inputSchema": 1181,
+        "characters": 1351,
+        "tokens": 338
+      },
+      {
+        "name": "update_ticket",
+        "isDevAgentOnly": true,
+        "description": 298,
+        "inputSchema": 1370,
+        "characters": 1668,
+        "tokens": 417
+      },
+      {
+        "name": "delete_ticket",
+        "isDevAgentOnly": true,
+        "description": 150,
+        "inputSchema": 220,
+        "characters": 370,
+        "tokens": 93
+      },
+      {
+        "name": "research_ticket",
+        "isDevAgentOnly": true,
+        "description": 107,
+        "inputSchema": 220,
+        "characters": 327,
+        "tokens": 82
+      },
+      {
+        "name": "launch_ticket",
+        "isDevAgentOnly": true,
+        "description": 321,
+        "inputSchema": 754,
+        "characters": 1075,
+        "tokens": 269
+      },
+      {
+        "name": "list_landings",
+        "isDevAgentOnly": true,
+        "description": 307,
+        "inputSchema": 119,
+        "characters": 426,
+        "tokens": 107
+      },
+      {
+        "name": "land",
+        "isDevAgentOnly": true,
+        "description": 362,
+        "inputSchema": 308,
+        "characters": 670,
+        "tokens": 168
+      },
+      {
+        "name": "remove_landing",
+        "isDevAgentOnly": true,
+        "description": 143,
+        "inputSchema": 217,
+        "characters": 360,
+        "tokens": 90
+      },
+      {
+        "name": "archive_merged_sessions",
+        "isDevAgentOnly": true,
+        "description": 236,
+        "inputSchema": 119,
+        "characters": 355,
+        "tokens": 89
+      },
+      {
+        "name": "clean_worktrees",
+        "isDevAgentOnly": true,
+        "description": 263,
+        "inputSchema": 247,
+        "characters": 510,
+        "tokens": 128
+      }
+    ],
+    "orchestrator": {
+      "characters": 8491,
+      "tokens": 2126
+    },
+    "devAgent": {
+      "characters": 16224,
+      "tokens": 4063
+    }
+  },
+  "stale": [
+    {
+      "source": "web/CLAUDE.md",
+      "line": 83,
+      "ref": "/selo-flow:run — demo",
+      "reason": "mot que la commande run ne connaît pas"
+    }
+  ],
+  "ignored": [
+    {
+      "ref": "state.json",
+      "reason": "fichier de Claude Code, écrit hors du dépôt"
+    },
+    {
+      "ref": "installed_plugins.json",
+      "reason": "fichier de Claude Code, écrit hors du dépôt"
+    },
+    {
+      "ref": "remote.json",
+      "reason": "fichier de l'export selo, écrit hors du dépôt"
+    },
+    {
+      "ref": "pending/",
+      "reason": "dossier de l'export selo, écrit hors du dépôt"
+    },
+    {
+      "ref": "CLAUDE_CONFIG_DIR/selo",
+      "reason": "dossier de l'export selo, nommé par sa variable"
+    },
+    {
+      "ref": "audio/wav",
+      "reason": "type de fichier audio, pas un chemin"
+    },
+    {
+      "ref": ".planning/changelog.d",
+      "reason": "dossier présent seulement quand un fragment attend"
+    },
+    {
+      "ref": ".planning/changelog.d/",
+      "reason": "dossier présent seulement quand un fragment attend"
+    },
+    {
+      "ref": ".planning/todo.md",
+      "reason": "écrit par Selo Ops dans chaque projet suivi"
+    },
+    {
+      "ref": ".planning/tickets.json",
+      "reason": "écrit par Selo Ops dans chaque projet suivi"
+    },
+    {
+      "ref": "PascalCase.tsx",
+      "reason": "exemple de nom"
+    },
+    {
+      "ref": "camelCase.ts",
+      "reason": "exemple de nom"
+    },
+    {
+      "ref": "useOrdersQuery.ts",
+      "reason": "exemple de nom"
+    }
+  ],
+  "timeouts": {
+    "intake": 20000,
+    "estimate": 60000
+  },
+  "runs": {
+    "intake": [
+      {
+        "itemId": "n1-bug",
+        "round": 1,
+        "outcome": "ok",
+        "result": "bug",
+        "detail": null,
+        "durationMs": 3488,
+        "tokens": {
+          "input": 7173,
+          "output": 644
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n2-bug-steps",
+        "round": 1,
+        "outcome": "ok",
+        "result": "bug",
+        "detail": null,
+        "durationMs": 3328,
+        "tokens": {
+          "input": 7190,
+          "output": 661
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n3-dev",
+        "round": 1,
+        "outcome": "ok",
+        "result": "dev",
+        "detail": null,
+        "durationMs": 2434,
+        "tokens": {
+          "input": 7176,
+          "output": 446
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n4-dev-long",
+        "round": 1,
+        "outcome": "ok",
+        "result": "dev",
+        "detail": null,
+        "durationMs": 3832,
+        "tokens": {
+          "input": 7204,
+          "output": 568
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n5-idea",
+        "round": 1,
+        "outcome": "ok",
+        "result": "idea",
+        "detail": null,
+        "durationMs": 3046,
+        "tokens": {
+          "input": 7191,
+          "output": 570
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n6-idea-short",
+        "round": 1,
+        "outcome": "ok",
+        "result": "idea",
+        "detail": null,
+        "durationMs": 2701,
+        "tokens": {
+          "input": 7146,
+          "output": 461
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n7-vague",
+        "round": 1,
+        "outcome": "ok",
+        "result": "bug",
+        "detail": null,
+        "durationMs": 4378,
+        "tokens": {
+          "input": 7134,
+          "output": 751
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n8-quotes",
+        "round": 1,
+        "outcome": "ok",
+        "result": "bug",
+        "detail": null,
+        "durationMs": 5539,
+        "tokens": {
+          "input": 7231,
+          "output": 1035
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n1-bug",
+        "round": 2,
+        "outcome": "ok",
+        "result": "bug",
+        "detail": null,
+        "durationMs": 3203,
+        "tokens": {
+          "input": 7173,
+          "output": 623
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n2-bug-steps",
+        "round": 2,
+        "outcome": "ok",
+        "result": "bug",
+        "detail": null,
+        "durationMs": 3330,
+        "tokens": {
+          "input": 7190,
+          "output": 665
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n3-dev",
+        "round": 2,
+        "outcome": "ok",
+        "result": "dev",
+        "detail": null,
+        "durationMs": 2947,
+        "tokens": {
+          "input": 7176,
+          "output": 541
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n4-dev-long",
+        "round": 2,
+        "outcome": "ok",
+        "result": "dev",
+        "detail": null,
+        "durationMs": 4547,
+        "tokens": {
+          "input": 7204,
+          "output": 820
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n5-idea",
+        "round": 2,
+        "outcome": "ok",
+        "result": "idea",
+        "detail": null,
+        "durationMs": 2835,
+        "tokens": {
+          "input": 7191,
+          "output": 514
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n6-idea-short",
+        "round": 2,
+        "outcome": "ok",
+        "result": "idea",
+        "detail": null,
+        "durationMs": 2504,
+        "tokens": {
+          "input": 7146,
+          "output": 429
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n7-vague",
+        "round": 2,
+        "outcome": "ok",
+        "result": "idea",
+        "detail": null,
+        "durationMs": 4431,
+        "tokens": {
+          "input": 7134,
+          "output": 776
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n8-quotes",
+        "round": 2,
+        "outcome": "ok",
+        "result": "bug",
+        "detail": null,
+        "durationMs": 4913,
+        "tokens": {
+          "input": 7231,
+          "output": 1080
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n1-bug",
+        "round": 3,
+        "outcome": "ok",
+        "result": "bug",
+        "detail": null,
+        "durationMs": 3863,
+        "tokens": {
+          "input": 7173,
+          "output": 708
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n2-bug-steps",
+        "round": 3,
+        "outcome": "ok",
+        "result": "bug",
+        "detail": null,
+        "durationMs": 3895,
+        "tokens": {
+          "input": 7190,
+          "output": 837
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n3-dev",
+        "round": 3,
+        "outcome": "ok",
+        "result": "dev",
+        "detail": null,
+        "durationMs": 2586,
+        "tokens": {
+          "input": 7176,
+          "output": 460
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n4-dev-long",
+        "round": 3,
+        "outcome": "ok",
+        "result": "dev",
+        "detail": null,
+        "durationMs": 2743,
+        "tokens": {
+          "input": 7204,
+          "output": 483
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n5-idea",
+        "round": 3,
+        "outcome": "ok",
+        "result": "idea",
+        "detail": null,
+        "durationMs": 2864,
+        "tokens": {
+          "input": 7191,
+          "output": 542
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n6-idea-short",
+        "round": 3,
+        "outcome": "ok",
+        "result": "idea",
+        "detail": null,
+        "durationMs": 2337,
+        "tokens": {
+          "input": 7146,
+          "output": 399
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n7-vague",
+        "round": 3,
+        "outcome": "ok",
+        "result": "idea",
+        "detail": null,
+        "durationMs": 5214,
+        "tokens": {
+          "input": 7134,
+          "output": 910
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "n8-quotes",
+        "round": 3,
+        "outcome": "ok",
+        "result": "bug",
+        "detail": null,
+        "durationMs": 4292,
+        "tokens": {
+          "input": 7231,
+          "output": 874
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      }
+    ],
+    "estimate": [
+      {
+        "itemId": "t1-label",
+        "round": 1,
+        "outcome": "ok",
+        "result": "S",
+        "detail": null,
+        "durationMs": 1575,
+        "tokens": {
+          "input": 7251,
+          "output": 211
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t2-sort",
+        "round": 1,
+        "outcome": "ok",
+        "result": "M",
+        "detail": null,
+        "durationMs": 1502,
+        "tokens": {
+          "input": 7283,
+          "output": 158
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t3-page",
+        "round": 1,
+        "outcome": "ok",
+        "result": "L",
+        "detail": null,
+        "durationMs": 2170,
+        "tokens": {
+          "input": 7301,
+          "output": 305
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t4-migration",
+        "round": 1,
+        "outcome": "ok",
+        "result": "XL",
+        "detail": null,
+        "durationMs": 2451,
+        "tokens": {
+          "input": 7316,
+          "output": 312
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t5-bug",
+        "round": 1,
+        "outcome": "ok",
+        "result": "M",
+        "detail": null,
+        "durationMs": 1715,
+        "tokens": {
+          "input": 7294,
+          "output": 198
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t6-vague",
+        "round": 1,
+        "outcome": "ok",
+        "result": "L",
+        "detail": null,
+        "durationMs": 2521,
+        "tokens": {
+          "input": 7238,
+          "output": 346
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t7-quotes",
+        "round": 1,
+        "outcome": "ok",
+        "result": "M",
+        "detail": null,
+        "durationMs": 1695,
+        "tokens": {
+          "input": 7327,
+          "output": 206
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t8-docs",
+        "round": 1,
+        "outcome": "ok",
+        "result": "S",
+        "detail": null,
+        "durationMs": 1805,
+        "tokens": {
+          "input": 7272,
+          "output": 231
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t1-label",
+        "round": 2,
+        "outcome": "ok",
+        "result": "S",
+        "detail": null,
+        "durationMs": 1952,
+        "tokens": {
+          "input": 7251,
+          "output": 287
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t2-sort",
+        "round": 2,
+        "outcome": "ok",
+        "result": "M",
+        "detail": null,
+        "durationMs": 2653,
+        "tokens": {
+          "input": 7283,
+          "output": 249
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t3-page",
+        "round": 2,
+        "outcome": "ok",
+        "result": "L",
+        "detail": null,
+        "durationMs": 2066,
+        "tokens": {
+          "input": 7301,
+          "output": 280
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t4-migration",
+        "round": 2,
+        "outcome": "ok",
+        "result": "L",
+        "detail": null,
+        "durationMs": 3001,
+        "tokens": {
+          "input": 7316,
+          "output": 459
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t5-bug",
+        "round": 2,
+        "outcome": "ok",
+        "result": "M",
+        "detail": null,
+        "durationMs": 1851,
+        "tokens": {
+          "input": 7294,
+          "output": 240
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t6-vague",
+        "round": 2,
+        "outcome": "ok",
+        "result": "M",
+        "detail": null,
+        "durationMs": 2182,
+        "tokens": {
+          "input": 7238,
+          "output": 307
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t7-quotes",
+        "round": 2,
+        "outcome": "ok",
+        "result": "M",
+        "detail": null,
+        "durationMs": 1945,
+        "tokens": {
+          "input": 7327,
+          "output": 259
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t8-docs",
+        "round": 2,
+        "outcome": "ok",
+        "result": "S",
+        "detail": null,
+        "durationMs": 1864,
+        "tokens": {
+          "input": 7272,
+          "output": 214
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t1-label",
+        "round": 3,
+        "outcome": "ok",
+        "result": "S",
+        "detail": null,
+        "durationMs": 1827,
+        "tokens": {
+          "input": 7251,
+          "output": 247
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t2-sort",
+        "round": 3,
+        "outcome": "ok",
+        "result": "M",
+        "detail": null,
+        "durationMs": 1780,
+        "tokens": {
+          "input": 7283,
+          "output": 217
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t3-page",
+        "round": 3,
+        "outcome": "ok",
+        "result": "L",
+        "detail": null,
+        "durationMs": 2273,
+        "tokens": {
+          "input": 7301,
+          "output": 291
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t4-migration",
+        "round": 3,
+        "outcome": "ok",
+        "result": "L",
+        "detail": null,
+        "durationMs": 2419,
+        "tokens": {
+          "input": 7316,
+          "output": 369
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t5-bug",
+        "round": 3,
+        "outcome": "ok",
+        "result": "M",
+        "detail": null,
+        "durationMs": 1563,
+        "tokens": {
+          "input": 7294,
+          "output": 187
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t6-vague",
+        "round": 3,
+        "outcome": "ok",
+        "result": "M",
+        "detail": null,
+        "durationMs": 2163,
+        "tokens": {
+          "input": 7238,
+          "output": 298
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t7-quotes",
+        "round": 3,
+        "outcome": "ok",
+        "result": "M",
+        "detail": null,
+        "durationMs": 1945,
+        "tokens": {
+          "input": 7327,
+          "output": 290
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      },
+      {
+        "itemId": "t8-docs",
+        "round": 3,
+        "outcome": "ok",
+        "result": "S",
+        "detail": null,
+        "durationMs": 1691,
+        "tokens": {
+          "input": 7272,
+          "output": 209
+        },
+        "models": [
+          "claude-haiku-5-5"
+        ]
+      }
+    ]
+  },
+  "summary": {
+    "intake": {
+      "total": 24,
+      "ok": 24,
+      "unreadable": 0,
+      "failed": 0,
+      "durationMs": {
+        "median": 3329,
+        "min": 2337,
+        "max": 5539
+      },
+      "inputTokens": 7183,
+      "outputTokens": 633.5
+    },
+    "estimate": {
+      "total": 24,
+      "ok": 24,
+      "unreadable": 0,
+      "failed": 0,
+      "durationMs": {
+        "median": 1945,
+        "min": 1502,
+        "max": 3001
+      },
+      "inputTokens": 7288.5,
+      "outputTokens": 254
+    }
+  }
+}

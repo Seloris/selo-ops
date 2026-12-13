@@ -4,30 +4,42 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { QuestionRunner, RunInput, RunResult } from "../../src/features/questions/questions.runner.js";
 import { itemsOf, readTodos } from "../../src/features/todos/todos.file.js";
-import { estimatePromptOf, parseEstimate } from "../../src/features/todos/todos.estimate.js";
+import { ESTIMATE_JSON_SCHEMA, estimatePromptOf, parseEstimate } from "../../src/features/todos/todos.estimate.js";
 import { createTodoService } from "../../src/features/todos/todos.service.js";
 import { createTestClock } from "../setup.js";
 
 // `todo` BR-02, BR-03: the size of a new item, from one headless run the test settles by hand (never the real `claude`).
 
-const result = (answer: string): RunResult => ({ answer, model: "haiku", durationMs: 10, tokens: null });
+const result = (structuredOutput: unknown): RunResult => ({ answer: "", structuredOutput, model: "haiku", durationMs: 10, tokens: null });
 
 describe("parseEstimate", () => {
-  it("reads the JSON answer, fenced or not, and nothing out of the scale", () => {
-    expect(parseEstimate('{"size":"M","weekly":2,"fiveHour":30}')).toEqual({ size: "M", weeklyPercent: 2, fiveHourPercent: 30 });
-    expect(parseEstimate('```json\n{"size": "XL", "weekly": 15, "fiveHour": 300}\n```')).toEqual({ size: "XL", weeklyPercent: 15, fiveHourPercent: 300 });
-    expect(parseEstimate('{"size":"XXL","weekly":2,"fiveHour":30}')).toBeNull();
-    expect(parseEstimate('{"size":"S","weekly":1}')).toBeNull();
-    expect(parseEstimate('{"size":"S","duration":"30 min"}')).toBeNull();
+  it("reads the structured output, and nothing out of the scale", () => {
+    expect(parseEstimate({ size: "M", weekly: 2, fiveHour: 30 })).toEqual({ size: "M", weeklyPercent: 2, fiveHourPercent: 30 });
+    expect(parseEstimate({ size: "XL", weekly: 15, fiveHour: 300 })).toEqual({ size: "XL", weeklyPercent: 15, fiveHourPercent: 300 });
+    expect(parseEstimate({ size: "XXL", weekly: 2, fiveHour: 30 })).toBeNull();
+    expect(parseEstimate({ size: "S", weekly: 1 })).toBeNull();
+    expect(parseEstimate({ size: "S", duration: "30 min" })).toBeNull();
     expect(parseEstimate("Une heure environ.")).toBeNull();
+    expect(parseEstimate('{"size":"M","weekly":2,"fiveHour":30}')).toBeNull();
+    expect(parseEstimate(undefined)).toBeNull();
   });
 
   it("keeps one decimal, and refuses a share of zero, a weekly share over 100 % or a 5-hour one over 1000 % (BR-02)", () => {
-    expect(parseEstimate('{"size":"S","weekly":0.25,"fiveHour":4.04}')).toEqual({ size: "S", weeklyPercent: 0.3, fiveHourPercent: 4 });
-    expect(parseEstimate('{"size":"S","weekly":0.01,"fiveHour":1}')).toEqual({ size: "S", weeklyPercent: 0.1, fiveHourPercent: 1 });
-    expect(parseEstimate('{"size":"S","weekly":0,"fiveHour":5}')).toBeNull();
-    expect(parseEstimate('{"size":"XL","weekly":120,"fiveHour":500}')).toBeNull();
-    expect(parseEstimate('{"size":"XL","weekly":40,"fiveHour":1200}')).toBeNull();
+    expect(parseEstimate({ size: "S", weekly: 0.25, fiveHour: 4.04 })).toEqual({ size: "S", weeklyPercent: 0.3, fiveHourPercent: 4 });
+    expect(parseEstimate({ size: "S", weekly: 0.01, fiveHour: 1 })).toEqual({ size: "S", weeklyPercent: 0.1, fiveHourPercent: 1 });
+    expect(parseEstimate({ size: "S", weekly: 0, fiveHour: 5 })).toBeNull();
+    expect(parseEstimate({ size: "XL", weekly: 120, fiveHour: 500 })).toBeNull();
+    expect(parseEstimate({ size: "XL", weekly: 40, fiveHour: 1200 })).toBeNull();
+  });
+});
+
+describe("ESTIMATE_JSON_SCHEMA", () => {
+  it("asks for the scale and its bounds, with no `$schema` key, which the CLI refuses", () => {
+    expect(ESTIMATE_JSON_SCHEMA).toEqual({
+      type: "object",
+      properties: { size: { type: "string", enum: ["S", "M", "L", "XL"] }, weekly: { type: "number", exclusiveMinimum: 0, maximum: 100 }, fiveHour: { type: "number", exclusiveMinimum: 0, maximum: 1000 } },
+      required: ["size", "weekly", "fiveHour"],
+    });
   });
 });
 
@@ -76,7 +88,7 @@ describe("todo estimate", () => {
     // Act
     const added = todos.add("p", { title: "Filtre", description: "Par branche" });
     const during = todos.list("p").items[0];
-    runs[0]?.resolve(result('{"size":"M","weekly":2,"fiveHour":30}'));
+    runs[0]?.resolve(result({ size: "M", weekly: 2, fiveHour: 30 }));
 
     // Assert
     expect(added.isEstimating).toBe(true);
@@ -85,6 +97,7 @@ describe("todo estimate", () => {
     expect(runs[0]?.input.prompt).toContain("Par branche");
     expect(runs[0]?.input.prompt).toContain("weekly");
     expect(runs[0]?.input.prompt).toContain("5-hour");
+    expect(runs[0]?.input.jsonSchema).toBe(ESTIMATE_JSON_SCHEMA);
     expect(runs[0]?.input.cwd).not.toBe(root);
     expect(estimateRuns.has(runs[0]?.input.sessionId ?? "")).toBe(true);
     await vi.waitFor(() => expect(onDisk()[0]).toMatchObject({ size: "M", weeklyPercent: 2, fiveHourPercent: 30, duration: null, isSizeChosen: false }));
@@ -100,7 +113,7 @@ describe("todo estimate", () => {
     todos.add("p", { title: "Un" });
     todos.add("p", { title: "Deux" });
     todos.add("p", { title: "Trois" });
-    runs[0]?.resolve(result('{"size":"XXL","weekly":2,"fiveHour":30}'));
+    runs[0]?.resolve(result({ size: "XXL", weekly: 2, fiveHour: 30 }));
     runs[1]?.reject(new Error("run-failed"));
 
     // Assert
@@ -115,7 +128,7 @@ describe("todo estimate", () => {
 
     // Act
     const chosen = todos.update("p", added.id, { size: "L" });
-    runs[0]?.resolve(result('{"size":"S","weekly":1,"fiveHour":10}'));
+    runs[0]?.resolve(result({ size: "S", weekly: 1, fiveHour: 10 }));
 
     // Assert
     expect(chosen).toMatchObject({ size: "L", weeklyPercent: null, fiveHourPercent: null, duration: null, isSizeChosen: true });
@@ -127,7 +140,7 @@ describe("todo estimate", () => {
     // Arrange
     const todos = service();
     const added = todos.add("p", { title: "Filtre" });
-    runs[0]?.resolve(result('{"size":"M","weekly":2,"fiveHour":30}'));
+    runs[0]?.resolve(result({ size: "M", weekly: 2, fiveHour: 30 }));
     await vi.waitFor(() => expect(onDisk()[0]?.size).toBe("M"));
 
     // Act

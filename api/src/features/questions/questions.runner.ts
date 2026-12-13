@@ -21,6 +21,15 @@ export class RunError extends Error {
   }
 }
 
+export type JsonSchema = Record<string, unknown>;
+
+// What the model is asked for, from the zod schema that validates its answer; the CLI refuses a schema holding `$schema`.
+export function jsonSchemaOf(schema: z.ZodType): JsonSchema {
+  const json: JsonSchema = z.toJSONSchema(schema, { io: "input" });
+  delete json.$schema;
+  return json;
+}
+
 export interface RunInput {
   // The checkout the run reads.
   cwd: string;
@@ -33,12 +42,16 @@ export interface RunInput {
   model?: string;
   // `ticket` BR-03: the only files this run may read, absolute paths; its one tool then is Read.
   files?: string[];
+  // The JSON schema the run's answer must match (`jsonSchemaOf`).
+  jsonSchema?: JsonSchema;
 }
 
 export type Tokens = z.infer<typeof tokensSchema>;
 
 export interface RunResult {
   answer: string;
+  // The object a run with a JSON schema gives, not validated here; absent when the model could not satisfy the schema.
+  structuredOutput?: unknown;
   model: string;
   durationMs: number;
   // All the run's models together; null when the result gives no usage.
@@ -54,17 +67,19 @@ export interface RunOptions {
   model?: string;
   tools?: string;
   files?: string[];
+  jsonSchema?: JsonSchema;
 }
 
 // Claude Code's rule for one absolute path: `//` then its POSIX form, a Windows drive written `/c`.
 const readRuleOf = (path: string) => `Read(/${path.replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`)})`;
 
-export function claudeArgsOf(sessionId: string, { model = QUESTION_MODEL, tools = READ_TOOLS, files }: RunOptions = {}): string[] {
+export function claudeArgsOf(sessionId: string, { model = QUESTION_MODEL, tools = READ_TOOLS, files, jsonSchema }: RunOptions = {}): string[] {
   const isReadingFiles = files !== undefined && files.length > 0;
   return [
     "-p",
     ...["--model", model],
     ...["--output-format", "json"],
+    ...(jsonSchema === undefined ? [] : ["--json-schema", JSON.stringify(jsonSchema)]),
     ...["--session-id", sessionId],
     // The only tools it has, all of them approved: nothing writes, nothing runs a command, no subagent.
     ...["--tools", isReadingFiles ? "Read" : tools],
@@ -85,6 +100,7 @@ export function claudeArgsOf(sessionId: string, { model = QUESTION_MODEL, tools 
 const resultSchema = z.looseObject({
   is_error: z.boolean().optional(),
   result: z.string().optional(),
+  structured_output: z.unknown().optional(),
   duration_ms: z.number().nonnegative().optional(),
   modelUsage: z
     .record(
@@ -134,6 +150,7 @@ export function parseResult(stdout: string, elapsedMs: number): RunResult {
   if (parsed.data.is_error === true) throw new RunError("run-failed", parsed.data.result);
   return {
     answer: parsed.data.result,
+    ...(parsed.data.structured_output === undefined ? {} : { structuredOutput: parsed.data.structured_output }),
     model: modelOf(parsed.data.modelUsage),
     durationMs: Math.round(parsed.data.duration_ms ?? elapsedMs),
     tokens: tokensOf(parsed.data.modelUsage),
@@ -159,12 +176,12 @@ function resultError(stdout: string): RunError | null {
 // a `claude.cmd` cannot start without a shell: CLAUDE_BIN then names the executable.
 export function createClaudeRunner({ bin, spawn = nodeSpawn, env = process.env, options = {} }: { bin: string; spawn?: Spawn; env?: NodeJS.ProcessEnv; options?: RunOptions }): QuestionRunner {
   return {
-    run: ({ cwd, prompt, sessionId, signal, model, files }) =>
+    run: ({ cwd, prompt, sessionId, signal, model, files, jsonSchema }) =>
       new Promise<RunResult>((resolve, reject) => {
         const startedAt = performance.now();
         let child: ChildProcessWithoutNullStreams;
         try {
-          child = spawn(bin, claudeArgsOf(sessionId, { ...options, ...(model === undefined ? {} : { model }), ...(files === undefined ? {} : { files }) }), { cwd, env: runEnvOf(env), shell: false, windowsHide: true });
+          child = spawn(bin, claudeArgsOf(sessionId, { ...options, ...(model === undefined ? {} : { model }), ...(files === undefined ? {} : { files }), ...(jsonSchema === undefined ? {} : { jsonSchema }) }), { cwd, env: runEnvOf(env), shell: false, windowsHide: true });
         } catch (error) {
           reject(new RunError("missing-binary", error instanceof Error ? error.message : String(error)));
           return;

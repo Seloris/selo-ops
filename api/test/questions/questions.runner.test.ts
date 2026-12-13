@@ -2,7 +2,8 @@ import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { claudeArgsOf, createClaudeRunner, RunError } from "../../src/features/questions/questions.runner.js";
+import { z } from "zod";
+import { claudeArgsOf, createClaudeRunner, jsonSchemaOf, RunError } from "../../src/features/questions/questions.runner.js";
 import { runEnvOf, type Spawn } from "../../src/shared/claude.js";
 
 // `question` BR-01, BR-02: how Claude Code is started, read on a fake child process: never the real `claude`.
@@ -64,6 +65,20 @@ describe("claudeArgsOf", () => {
     expect(args).toContain("--disable-slash-commands");
     expect(args).toContain("--strict-mcp-config");
     expect(args.join(" ")).not.toMatch(/Bash|Edit|Write|dangerously/);
+    expect(args).not.toContain("--json-schema");
+  });
+
+  it("gives the JSON schema as one argument, whatever the tools", () => {
+    // Arrange
+    const jsonSchema = jsonSchemaOf(z.object({ name: z.string().describe('a "quoted" word').transform((v) => v.length) }));
+
+    // Act
+    const runs = [{ tools: "" }, { tools: "", files: ["/srv/a.png"] }].map((options) => claudeArgsOf(SESSION, { ...options, jsonSchema }));
+
+    // Assert
+    for (const args of runs) {
+      expect(JSON.parse(args[args.indexOf("--json-schema") + 1] ?? "")).toEqual({ type: "object", properties: { name: { type: "string", description: 'a "quoted" word' } }, required: ["name"] });
+    }
   });
 
   it("starts a run with no tool at all on the model given (`todo` BR-02)", () => {
@@ -137,6 +152,26 @@ describe("createClaudeRunner", () => {
     });
     expect(calls[0]).toMatchObject({ command: "claude", options: { cwd: "C:/code/ledger-api", shell: false, env: { PATH: "p" } } });
     expect(fake.stdin.join("")).toBe("Explain");
+  });
+
+  it.each([
+    ["the object", { size: "M" }, { structuredOutput: { size: "M" } }],
+    ["a value of another shape as it is, the caller validating it", "M", { structuredOutput: "M" }],
+    ["nothing when the model could not satisfy the schema", undefined, {}],
+  ])("sends the run's JSON schema and gives its structured output: %s", async (_, structured, expected) => {
+    // Arrange
+    const fake = fakeChild();
+    const { runner, calls } = runnerWith(fake);
+
+    // Act
+    const pending = runner.run({ ...input(), jsonSchema: { type: "object" } });
+    await flush();
+    out(fake).write(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "Texte", structured_output: structured, duration_ms: 10 }));
+    fake.child.emit("close", 0);
+
+    // Assert
+    await expect(pending).resolves.toEqual({ answer: "Texte", model: "sonnet", durationMs: 10, tokens: null, ...expected });
+    expect(calls[0]?.args).toContain('{"type":"object"}');
   });
 
   it("keeps no tokens when the result gives no usage", async () => {

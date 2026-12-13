@@ -11,7 +11,7 @@ import { IDEAS_FILE } from "../projects/projects.service.js";
 import type { QuestionRunner } from "../questions/questions.runner.js";
 import type { DevAgentWork } from "../sessions/sessions.schema.js";
 import { appended, itemsOf, readTodos, withItem, withoutItem, writeAtomically, writeTodos, type TodoDoc, type TodoItem } from "./todos.file.js";
-import { ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "./todos.estimate.js";
+import { ESTIMATE_JSON_SCHEMA, ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "./todos.estimate.js";
 import type { IdeaToConvert, TodoInput, TodoItemView, TodoPatch } from "./todos.schema.js";
 
 const TITLE_CUT = 80;
@@ -76,8 +76,8 @@ export function createTodoService({
     estimating.add(key);
     estimateRuns.add(sessionId);
     try {
-      const { answer } = await runner.run({ cwd: tmpdir(), prompt: estimatePromptOf(item.title, item.description), sessionId, signal: AbortSignal.timeout(estimateTimeoutMs) });
-      const estimated = parseEstimate(answer);
+      const { structuredOutput } = await runner.run({ cwd: tmpdir(), prompt: estimatePromptOf(item.title, item.description), sessionId, signal: AbortSignal.timeout(estimateTimeoutMs), jsonSchema: ESTIMATE_JSON_SCHEMA });
+      const estimated = parseEstimate(structuredOutput);
       if (estimated === null) return;
       update(root, (doc) => {
         const current = itemsOf(doc).find((i) => i.id === item.id);

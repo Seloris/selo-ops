@@ -47,7 +47,7 @@ describe("todos", () => {
       // Act
       const empty = await list();
       const res = await add({ title: "Filtre par branche", description: "Dans la liste" });
-      ctx.todoRuns[0]?.resolve({ answer: '{"size":"M","weekly":2,"fiveHour":30}', model: "haiku", durationMs: 5, tokens: null });
+      ctx.todoRuns[0]?.resolve({ answer: "", structuredOutput: { size: "M", weekly: 2, fiveHour: 30 }, model: "haiku", durationMs: 5, tokens: null });
 
       // Assert
       expect(empty).toEqual({ items: [] });

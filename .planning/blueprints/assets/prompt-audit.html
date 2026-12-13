@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit des prompts</title>
+<meta name="claude:search" content="Mesures des consignes, des premiers prompts et des outils donnés aux agents de Selo Ops, avant et après les corrections : textes corrigés mais un peu plus longs, réponses un peu plus lentes, aucun gain de fiabilité visible. Taille en tokens estimés, références périmées, réponses illisibles sur de vrais runs de tri de tickets et d&#39;estimation. Méthode, échantillons et ce qui n&#39;est pas mesuré.">
+<style>
+:root{color-scheme:light dark;--ground:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#221f1c);--ink:light-dark(#171513,#f0ece6);--soft:light-dark(#59534c,#b5ada3);--line:light-dark(#d3cec6,#3b3631);--now:light-dark(#c8371e,#e2593f);--was:light-dark(#8b8379,#8f877d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 16px/1.55 system-ui,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:40px 16px 64px}
+h1,h2,h3{font-weight:700;line-height:1.12;letter-spacing:-.015em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5.2vw,52px);max-width:26ch}
+h2{font-size:32px;margin:56px 0 12px}
+h3{font-size:20px;margin:28px 0 12px}
+p,ul{margin:0 0 16px;max-width:70ch}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+.lead{margin-top:16px;font-size:18px}
+.phase{margin:0 0 12px;color:var(--soft)}
+.top{display:grid;gap:16px;margin-top:28px}
+.panel{background:var(--panel);border-radius:6px;padding:20px}
+.figures{display:grid;gap:28px;align-content:start;margin:0}
+.figures dt{color:var(--soft);font-size:15px}
+.figures dd{margin:0;font-weight:700;font-size:32px;line-height:1.2}
+.figures dd small{display:block;font-weight:400;font-size:14px;line-height:1.45;color:var(--soft)}
+.panel p{font-size:14px;color:var(--soft);margin:16px 0 0}
+.panel .label{font-size:18px;line-height:1.25;font-weight:700;color:var(--ink);margin:0 0 16px}
+.bars{list-style:none;padding:0;margin:0;display:grid;gap:12px;max-width:none}
+.name{display:block;font-size:15px}
+.marks{display:grid;gap:2px}
+.mark{display:flex;align-items:center;gap:8px;padding-right:64px}
+.mark i{height:14px;border-radius:0 4px 4px 0;flex:none;min-width:2px}
+.mark b{font-size:15px;margin-right:-64px;white-space:nowrap}
+i.now{background:var(--now)}i.was{background:var(--was)}
+.panel .legend{display:flex;gap:20px;margin:0 0 12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.scroll{overflow-x:auto;background:var(--panel);border-radius:6px;margin:0 0 20px}
+.scroll:focus-visible,summary:focus-visible{outline:2px solid var(--now);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+caption{text-align:left;font-weight:700;padding:16px 16px 8px}
+th,td{padding:8px 16px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+thead th{border-top:0;color:var(--soft);font-weight:400;font-size:14px}
+tbody th{font-weight:400;overflow-wrap:anywhere;min-width:150px}
+details{margin:0 0 20px}
+summary{cursor:pointer;padding:8px 0;text-decoration:underline;text-underline-offset:3px}
+@media (max-width:500px){th,td{padding:8px}caption{padding:16px 8px 8px}tbody th{min-width:100px}}
+@media (min-width:800px){.top{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.panel{padding:24px}}
+</style>
+</head>
+<body>
+<main>
+<p class="phase">État avant et après les corrections.</p>
+<h1>Des textes corrigés mais un peu plus longs, des réponses un peu plus lentes, aucun gain de fiabilité visible</h1>
+<p class="lead">Cette page mesure les consignes écrites par le projet, sans celles que Claude Code ajoute lui-même.</p>
+<p class="lead">Consignes à charger : 6 340 tokens contre 6 284 pour travailler sur l&#39;api, 5 475 tokens contre 5 389 pour le web. Le CLAUDE.md de la racine prend +87 tokens, pour la section « Landing » ajoutée.</p>
+<p class="lead">Premier prompt et outils ensemble, l&#39;agent dev reçoit +95 tokens et l&#39;orchestrateur +162 : leurs prompts ont maigri (−131 et −21), mais des descriptions d&#39;outils plus complètes, surtout celle de hand_off, pèsent davantage (+226 et +183).</p>
+<p class="lead">Tri et estimation : 0 réponse illisible avant, 0 après. La sortie structurée ne montre donc aucun gain sur cet échantillon, et elle coûte : +513 et +297 tokens en entrée par run, une durée médiane passée de 3,3 s à 3,8 s pour un ticket et de 1,9 s à 2,4 s pour une estimation.</p>
+<div class="top">
+<dl class="panel figures">
+<div><dt>Tri des tickets, réponses illisibles</dt><dd>0 sur 24<small>0 run en échec, avant 0 illisibles et 0 en échec</small></dd></div>
+<div><dt>Estimation des tâches, réponses illisibles</dt><dd>0 sur 24<small>0 run en échec, avant 0 illisibles et 0 en échec</small></dd></div>
+<div><dt>Références périmées</dt><dd>0<small>dans les consignes, les prompts et les outils, avant 1</small></dd></div>
+</dl>
+<section class="panel" aria-labelledby="sizes">
+<p class="label" id="sizes">Ce que chaque agent reçoit, en tokens estimés</p>
+<p class="legend"><span><i class="was"></i>Avant</span><span><i class="now"></i>Après</span></p><ul class="bars"><li><span class="name">Travail sur l&#39;api, racine et composant</span><span class="marks"><span class="mark"><i class="was" style="width:99.1%"></i><b><span class="sr">Avant </span>6 284</b></span><span class="mark"><i class="now" style="width:100.0%"></i><b><span class="sr">Après </span>6 340</b></span></span></li>
+<li><span class="name">Travail sur le web, racine et composant</span><span class="marks"><span class="mark"><i class="was" style="width:85.0%"></i><b><span class="sr">Avant </span>5 389</b></span><span class="mark"><i class="now" style="width:86.4%"></i><b><span class="sr">Après </span>5 475</b></span></span></li>
+<li><span class="name">Premier prompt de l&#39;orchestrateur</span><span class="marks"><span class="mark"><i class="was" style="width:27.3%"></i><b><span class="sr">Avant </span>1 733</b></span><span class="mark"><i class="now" style="width:27.0%"></i><b><span class="sr">Après </span>1 712</b></span></span></li>
+<li><span class="name">Premier prompt de l&#39;agent dev</span><span class="marks"><span class="mark"><i class="was" style="width:53.2%"></i><b><span class="sr">Avant </span>3 371</b></span><span class="mark"><i class="now" style="width:51.1%"></i><b><span class="sr">Après </span>3 240</b></span></span></li>
+<li><span class="name">Outils de l&#39;orchestrateur</span><span class="marks"><span class="mark"><i class="was" style="width:33.5%"></i><b><span class="sr">Avant </span>2 126</b></span><span class="mark"><i class="now" style="width:36.4%"></i><b><span class="sr">Après </span>2 309</b></span></span></li>
+<li><span class="name">Outils de l&#39;agent dev</span><span class="marks"><span class="mark"><i class="was" style="width:64.1%"></i><b><span class="sr">Avant </span>4 063</b></span><span class="mark"><i class="now" style="width:67.6%"></i><b><span class="sr">Après </span>4 289</b></span></span></li></ul>
+<p>Un token estimé vaut quatre caractères : bon pour comparer deux versions, pas pour prévoir un coût.</p>
+</section>
+</div>
+
+<h2>Vrais runs</h2>
+<p>8 notes et 8 tâches inventées, 3 passages chacune, un run à la fois. « Illisible » : le modèle a répondu, mais le service n&#39;a rien pu en tirer. « Échec » : erreur de Claude Code ou délai dépassé (20 s pour un ticket, 60 s pour une estimation).</p>
+<ul><li>Avant, tickets : 0 réponse illisible sur 24 runs : cela écarte seulement, à 95 %, un taux réel supérieur à environ 12 %, pas les petits taux.</li><li>Avant, estimations : 0 réponse illisible sur 24 runs : cela écarte seulement, à 95 %, un taux réel supérieur à environ 12 %, pas les petits taux.</li><li>Après, tickets : 0 réponse illisible sur 24 runs : cela écarte seulement, à 95 %, un taux réel supérieur à environ 12 %, pas les petits taux.</li><li>Après, estimations : 0 réponse illisible sur 24 runs : cela écarte seulement, à 95 %, un taux réel supérieur à environ 12 %, pas les petits taux.</li></ul>
+<div class="scroll" role="region" aria-label="Tri des tickets" tabindex="0"><table>
+<caption>Tri des tickets</caption>
+<thead><tr><th scope="col">Mesure</th><th scope="col">Avant</th><th scope="col">Après</th><th scope="col">Écart</th></tr></thead>
+<tbody><tr><th scope="row">Runs</th><td>24</td><td>24</td><td>0</td></tr>
+<tr><th scope="row">Réponses lues</th><td>24</td><td>24</td><td>0</td></tr>
+<tr><th scope="row">Réponses illisibles</th><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">Runs en échec</th><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">Durée médiane</th><td>3,3 s</td><td>3,8 s</td><td>+0,5 s (+15 %)</td></tr>
+<tr><th scope="row">Durée la plus courte</th><td>2,3 s</td><td>2,7 s</td><td>+0,4 s (+17 %)</td></tr>
+<tr><th scope="row">Durée la plus longue</th><td>5,5 s</td><td>6,4 s</td><td>+0,9 s (+16 %)</td></tr>
+<tr><th scope="row">Tokens en entrée, médiane</th><td>7 183</td><td>7 696</td><td>+513 (+7 %)</td></tr>
+<tr><th scope="row">Tokens en sortie, médiane</th><td>634</td><td>745</td><td>+112 (+18 %)</td></tr></tbody>
+</table></div>
+<div class="scroll" role="region" aria-label="Estimation des tâches" tabindex="0"><table>
+<caption>Estimation des tâches</caption>
+<thead><tr><th scope="col">Mesure</th><th scope="col">Avant</th><th scope="col">Après</th><th scope="col">Écart</th></tr></thead>
+<tbody><tr><th scope="row">Runs</th><td>24</td><td>24</td><td>0</td></tr>
+<tr><th scope="row">Réponses lues</th><td>24</td><td>24</td><td>0</td></tr>
+<tr><th scope="row">Réponses illisibles</th><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">Runs en échec</th><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">Durée médiane</th><td>1,9 s</td><td>2,4 s</td><td>+0,5 s (+24 %)</td></tr>
+<tr><th scope="row">Durée la plus courte</th><td>1,5 s</td><td>1,6 s</td><td>+0,1 s (+9 %)</td></tr>
+<tr><th scope="row">Durée la plus longue</th><td>3 s</td><td>3,4 s</td><td>+0,4 s (+12 %)</td></tr>
+<tr><th scope="row">Tokens en entrée, médiane</th><td>7 289</td><td>7 586</td><td>+297 (+4 %)</td></tr>
+<tr><th scope="row">Tokens en sortie, médiane</th><td>254</td><td>353</td><td>+99 (+39 %)</td></tr></tbody>
+</table></div>
+<h3>Durée et tokens : l'écart dépasse-t-il le hasard ?</h3>
+<ul><li>Tickets, durée : médiane 3,3 s avant, 3,8 s après ; dans la dispersion des runs d&#39;avant (moitié centrale : 2,8 s à 4,3 s) ; en hausse sur 8 textes sur 8.</li>
+<li>Tickets, tokens en entrée : médiane 7 183 avant, 7 696 après ; hors de la dispersion des runs d&#39;avant (moitié centrale : 7 166 à 7 194) ; en hausse sur 8 textes sur 8.</li>
+<li>Tickets, tokens en sortie : médiane 634 avant, 745 après ; dans la dispersion des runs d&#39;avant (moitié centrale : 506 à 787) ; en hausse sur 8 textes sur 8.</li>
+<li>Estimations, durée : médiane 1,9 s avant, 2,4 s après ; hors de la dispersion des runs d&#39;avant (moitié centrale : 1,8 s à 2,2 s) ; en hausse sur 8 textes sur 8.</li>
+<li>Estimations, tokens en entrée : médiane 7 289 avant, 7 586 après ; hors de la dispersion des runs d&#39;avant (moitié centrale : 7 267 à 7 305) ; en hausse sur 8 textes sur 8.</li>
+<li>Estimations, tokens en sortie : médiane 254 avant, 353 après ; hors de la dispersion des runs d&#39;avant (moitié centrale : 213 à 300) ; en hausse sur 8 textes sur 8.</li></ul>
+<details><summary>Avant, chaque run du tri des tickets</summary>
+<div class="scroll" role="region" aria-label="Avant, chaque run du tri des tickets" tabindex="0"><table>
+<caption>Avant, chaque run du tri des tickets</caption>
+<thead><tr><th scope="col">Texte</th><th scope="col">Passage</th><th scope="col">Réponse</th><th scope="col">Résultat</th><th scope="col">Durée</th><th scope="col">Tokens en entrée</th><th scope="col">Tokens en sortie</th></tr></thead>
+<tbody><tr><th scope="row">n1-bug</th><td>1</td><td>lue</td><td>bug</td><td>3,5 s</td><td>7 173</td><td>644</td></tr>
+<tr><th scope="row">n2-bug-steps</th><td>1</td><td>lue</td><td>bug</td><td>3,3 s</td><td>7 190</td><td>661</td></tr>
+<tr><th scope="row">n3-dev</th><td>1</td><td>lue</td><td>dev</td><td>2,4 s</td><td>7 176</td><td>446</td></tr>
+<tr><th scope="row">n4-dev-long</th><td>1</td><td>lue</td><td>dev</td><td>3,8 s</td><td>7 204</td><td>568</td></tr>
+<tr><th scope="row">n5-idea</th><td>1</td><td>lue</td><td>idea</td><td>3 s</td><td>7 191</td><td>570</td></tr>
+<tr><th scope="row">n6-idea-short</th><td>1</td><td>lue</td><td>idea</td><td>2,7 s</td><td>7 146</td><td>461</td></tr>
+<tr><th scope="row">n7-vague</th><td>1</td><td>lue</td><td>bug</td><td>4,4 s</td><td>7 134</td><td>751</td></tr>
+<tr><th scope="row">n8-quotes</th><td>1</td><td>lue</td><td>bug</td><td>5,5 s</td><td>7 231</td><td>1 035</td></tr>
+<tr><th scope="row">n1-bug</th><td>2</td><td>lue</td><td>bug</td><td>3,2 s</td><td>7 173</td><td>623</td></tr>
+<tr><th scope="row">n2-bug-steps</th><td>2</td><td>lue</td><td>bug</td><td>3,3 s</td><td>7 190</td><td>665</td></tr>
+<tr><th scope="row">n3-dev</th><td>2</td><td>lue</td><td>dev</td><td>2,9 s</td><td>7 176</td><td>541</td></tr>
+<tr><th scope="row">n4-dev-long</th><td>2</td><td>lue</td><td>dev</td><td>4,5 s</td><td>7 204</td><td>820</td></tr>
+<tr><th scope="row">n5-idea</th><td>2</td><td>lue</td><td>idea</td><td>2,8 s</td><td>7 191</td><td>514</td></tr>
+<tr><th scope="row">n6-idea-short</th><td>2</td><td>lue</td><td>idea</td><td>2,5 s</td><td>7 146</td><td>429</td></tr>
+<tr><th scope="row">n7-vague</th><td>2</td><td>lue</td><td>idea</td><td>4,4 s</td><td>7 134</td><td>776</td></tr>
+<tr><th scope="row">n8-quotes</th><td>2</td><td>lue</td><td>bug</td><td>4,9 s</td><td>7 231</td><td>1 080</td></tr>
+<tr><th scope="row">n1-bug</th><td>3</td><td>lue</td><td>bug</td><td>3,9 s</td><td>7 173</td><td>708</td></tr>
+<tr><th scope="row">n2-bug-steps</th><td>3</td><td>lue</td><td>bug</td><td>3,9 s</td><td>7 190</td><td>837</td></tr>
+<tr><th scope="row">n3-dev</th><td>3</td><td>lue</td><td>dev</td><td>2,6 s</td><td>7 176</td><td>460</td></tr>
+<tr><th scope="row">n4-dev-long</th><td>3</td><td>lue</td><td>dev</td><td>2,7 s</td><td>7 204</td><td>483</td></tr>
+<tr><th scope="row">n5-idea</th><td>3</td><td>lue</td><td>idea</td><td>2,9 s</td><td>7 191</td><td>542</td></tr>
+<tr><th scope="row">n6-idea-short</th><td>3</td><td>lue</td><td>idea</td><td>2,3 s</td><td>7 146</td><td>399</td></tr>
+<tr><th scope="row">n7-vague</th><td>3</td><td>lue</td><td>idea</td><td>5,2 s</td><td>7 134</td><td>910</td></tr>
+<tr><th scope="row">n8-quotes</th><td>3</td><td>lue</td><td>bug</td><td>4,3 s</td><td>7 231</td><td>874</td></tr></tbody>
+</table></div>
+</details>
+<details><summary>Avant, chaque run de l&#39;estimation</summary>
+<div class="scroll" role="region" aria-label="Avant, chaque run de l&#39;estimation" tabindex="0"><table>
+<caption>Avant, chaque run de l&#39;estimation</caption>
+<thead><tr><th scope="col">Texte</th><th scope="col">Passage</th><th scope="col">Réponse</th><th scope="col">Résultat</th><th scope="col">Durée</th><th scope="col">Tokens en entrée</th><th scope="col">Tokens en sortie</th></tr></thead>
+<tbody><tr><th scope="row">t1-label</th><td>1</td><td>lue</td><td>S</td><td>1,6 s</td><td>7 251</td><td>211</td></tr>
+<tr><th scope="row">t2-sort</th><td>1</td><td>lue</td><td>M</td><td>1,5 s</td><td>7 283</td><td>158</td></tr>
+<tr><th scope="row">t3-page</th><td>1</td><td>lue</td><td>L</td><td>2,2 s</td><td>7 301</td><td>305</td></tr>
+<tr><th scope="row">t4-migration</th><td>1</td><td>lue</td><td>XL</td><td>2,5 s</td><td>7 316</td><td>312</td></tr>
+<tr><th scope="row">t5-bug</th><td>1</td><td>lue</td><td>M</td><td>1,7 s</td><td>7 294</td><td>198</td></tr>
+<tr><th scope="row">t6-vague</th><td>1</td><td>lue</td><td>L</td><td>2,5 s</td><td>7 238</td><td>346</td></tr>
+<tr><th scope="row">t7-quotes</th><td>1</td><td>lue</td><td>M</td><td>1,7 s</td><td>7 327</td><td>206</td></tr>
+<tr><th scope="row">t8-docs</th><td>1</td><td>lue</td><td>S</td><td>1,8 s</td><td>7 272</td><td>231</td></tr>
+<tr><th scope="row">t1-label</th><td>2</td><td>lue</td><td>S</td><td>2 s</td><td>7 251</td><td>287</td></tr>
+<tr><th scope="row">t2-sort</th><td>2</td><td>lue</td><td>M</td><td>2,7 s</td><td>7 283</td><td>249</td></tr>
+<tr><th scope="row">t3-page</th><td>2</td><td>lue</td><td>L</td><td>2,1 s</td><td>7 301</td><td>280</td></tr>
+<tr><th scope="row">t4-migration</th><td>2</td><td>lue</td><td>L</td><td>3 s</td><td>7 316</td><td>459</td></tr>
+<tr><th scope="row">t5-bug</th><td>2</td><td>lue</td><td>M</td><td>1,9 s</td><td>7 294</td><td>240</td></tr>
+<tr><th scope="row">t6-vague</th><td>2</td><td>lue</td><td>M</td><td>2,2 s</td><td>7 238</td><td>307</td></tr>
+<tr><th scope="row">t7-quotes</th><td>2</td><td>lue</td><td>M</td><td>1,9 s</td><td>7 327</td><td>259</td></tr>
+<tr><th scope="row">t8-docs</th><td>2</td><td>lue</td><td>S</td><td>1,9 s</td><td>7 272</td><td>214</td></tr>
+<tr><th scope="row">t1-label</th><td>3</td><td>lue</td><td>S</td><td>1,8 s</td><td>7 251</td><td>247</td></tr>
+<tr><th scope="row">t2-sort</th><td>3</td><td>lue</td><td>M</td><td>1,8 s</td><td>7 283</td><td>217</td></tr>
+<tr><th scope="row">t3-page</th><td>3</td><td>lue</td><td>L</td><td>2,3 s</td><td>7 301</td><td>291</td></tr>
+<tr><th scope="row">t4-migration</th><td>3</td><td>lue</td><td>L</td><td>2,4 s</td><td>7 316</td><td>369</td></tr>
+<tr><th scope="row">t5-bug</th><td>3</td><td>lue</td><td>M</td><td>1,6 s</td><td>7 294</td><td>187</td></tr>
+<tr><th scope="row">t6-vague</th><td>3</td><td>lue</td><td>M</td><td>2,2 s</td><td>7 238</td><td>298</td></tr>
+<tr><th scope="row">t7-quotes</th><td>3</td><td>lue</td><td>M</td><td>1,9 s</td><td>7 327</td><td>290</td></tr>
+<tr><th scope="row">t8-docs</th><td>3</td><td>lue</td><td>S</td><td>1,7 s</td><td>7 272</td><td>209</td></tr></tbody>
+</table></div>
+</details>
+<details><summary>Après, chaque run du tri des tickets</summary>
+<div class="scroll" role="region" aria-label="Après, chaque run du tri des tickets" tabindex="0"><table>
+<caption>Après, chaque run du tri des tickets</caption>
+<thead><tr><th scope="col">Texte</th><th scope="col">Passage</th><th scope="col">Réponse</th><th scope="col">Résultat</th><th scope="col">Durée</th><th scope="col">Tokens en entrée</th><th scope="col">Tokens en sortie</th></tr></thead>
+<tbody><tr><th scope="row">n1-bug</th><td>1</td><td>lue</td><td>bug</td><td>3,6 s</td><td>7 686</td><td>746</td></tr>
+<tr><th scope="row">n2-bug-steps</th><td>1</td><td>lue</td><td>bug</td><td>3,2 s</td><td>7 703</td><td>654</td></tr>
+<tr><th scope="row">n3-dev</th><td>1</td><td>lue</td><td>dev</td><td>3,2 s</td><td>7 689</td><td>602</td></tr>
+<tr><th scope="row">n4-dev-long</th><td>1</td><td>lue</td><td>dev</td><td>4,1 s</td><td>7 717</td><td>771</td></tr>
+<tr><th scope="row">n5-idea</th><td>1</td><td>lue</td><td>idea</td><td>3,5 s</td><td>7 704</td><td>681</td></tr>
+<tr><th scope="row">n6-idea-short</th><td>1</td><td>lue</td><td>idea</td><td>2,7 s</td><td>7 659</td><td>535</td></tr>
+<tr><th scope="row">n7-vague</th><td>1</td><td>lue</td><td>bug</td><td>5,6 s</td><td>7 647</td><td>1 051</td></tr>
+<tr><th scope="row">n8-quotes</th><td>1</td><td>lue</td><td>bug</td><td>5,3 s</td><td>7 744</td><td>1 108</td></tr>
+<tr><th scope="row">n1-bug</th><td>2</td><td>lue</td><td>bug</td><td>3,4 s</td><td>7 686</td><td>671</td></tr>
+<tr><th scope="row">n2-bug-steps</th><td>2</td><td>lue</td><td>bug</td><td>3,5 s</td><td>7 703</td><td>708</td></tr>
+<tr><th scope="row">n3-dev</th><td>2</td><td>lue</td><td>dev</td><td>3,2 s</td><td>7 689</td><td>626</td></tr>
+<tr><th scope="row">n4-dev-long</th><td>2</td><td>lue</td><td>dev</td><td>4,3 s</td><td>7 717</td><td>836</td></tr>
+<tr><th scope="row">n5-idea</th><td>2</td><td>lue</td><td>idea</td><td>3,9 s</td><td>7 704</td><td>767</td></tr>
+<tr><th scope="row">n6-idea-short</th><td>2</td><td>lue</td><td>idea</td><td>2,9 s</td><td>7 659</td><td>571</td></tr>
+<tr><th scope="row">n7-vague</th><td>2</td><td>lue</td><td>bug</td><td>4,9 s</td><td>7 647</td><td>924</td></tr>
+<tr><th scope="row">n8-quotes</th><td>2</td><td>lue</td><td>bug</td><td>6,4 s</td><td>7 744</td><td>1 341</td></tr>
+<tr><th scope="row">n1-bug</th><td>3</td><td>lue</td><td>bug</td><td>3,6 s</td><td>7 686</td><td>744</td></tr>
+<tr><th scope="row">n2-bug-steps</th><td>3</td><td>lue</td><td>bug</td><td>4 s</td><td>7 703</td><td>842</td></tr>
+<tr><th scope="row">n3-dev</th><td>3</td><td>lue</td><td>dev</td><td>3,8 s</td><td>7 689</td><td>646</td></tr>
+<tr><th scope="row">n4-dev-long</th><td>3</td><td>lue</td><td>dev</td><td>4,4 s</td><td>7 717</td><td>902</td></tr>
+<tr><th scope="row">n5-idea</th><td>3</td><td>lue</td><td>idea</td><td>3,8 s</td><td>7 704</td><td>707</td></tr>
+<tr><th scope="row">n6-idea-short</th><td>3</td><td>lue</td><td>idea</td><td>2,8 s</td><td>7 659</td><td>565</td></tr>
+<tr><th scope="row">n7-vague</th><td>3</td><td>lue</td><td>bug</td><td>4,9 s</td><td>7 647</td><td>849</td></tr>
+<tr><th scope="row">n8-quotes</th><td>3</td><td>lue</td><td>bug</td><td>5,7 s</td><td>7 744</td><td>1 207</td></tr></tbody>
+</table></div>
+</details>
+<details><summary>Après, chaque run de l&#39;estimation</summary>
+<div class="scroll" role="region" aria-label="Après, chaque run de l&#39;estimation" tabindex="0"><table>
+<caption>Après, chaque run de l&#39;estimation</caption>
+<thead><tr><th scope="col">Texte</th><th scope="col">Passage</th><th scope="col">Réponse</th><th scope="col">Résultat</th><th scope="col">Durée</th><th scope="col">Tokens en entrée</th><th scope="col">Tokens en sortie</th></tr></thead>
+<tbody><tr><th scope="row">t1-label</th><td>1</td><td>lue</td><td>S</td><td>1,8 s</td><td>7 548</td><td>253</td></tr>
+<tr><th scope="row">t2-sort</th><td>1</td><td>lue</td><td>M</td><td>2,4 s</td><td>7 580</td><td>342</td></tr>
+<tr><th scope="row">t3-page</th><td>1</td><td>lue</td><td>L</td><td>1,9 s</td><td>7 598</td><td>330</td></tr>
+<tr><th scope="row">t4-migration</th><td>1</td><td>lue</td><td>XL</td><td>2,9 s</td><td>7 613</td><td>421</td></tr>
+<tr><th scope="row">t5-bug</th><td>1</td><td>lue</td><td>M</td><td>1,6 s</td><td>7 591</td><td>218</td></tr>
+<tr><th scope="row">t6-vague</th><td>1</td><td>lue</td><td>M</td><td>3,4 s</td><td>7 535</td><td>564</td></tr>
+<tr><th scope="row">t7-quotes</th><td>1</td><td>lue</td><td>M</td><td>2,5 s</td><td>7 624</td><td>397</td></tr>
+<tr><th scope="row">t8-docs</th><td>1</td><td>lue</td><td>S</td><td>3 s</td><td>7 569</td><td>465</td></tr>
+<tr><th scope="row">t1-label</th><td>2</td><td>lue</td><td>S</td><td>1,9 s</td><td>7 548</td><td>267</td></tr>
+<tr><th scope="row">t2-sort</th><td>2</td><td>lue</td><td>M</td><td>2,4 s</td><td>7 580</td><td>349</td></tr>
+<tr><th scope="row">t3-page</th><td>2</td><td>lue</td><td>L</td><td>2,3 s</td><td>7 598</td><td>355</td></tr>
+<tr><th scope="row">t4-migration</th><td>2</td><td>lue</td><td>XL</td><td>2,9 s</td><td>7 613</td><td>437</td></tr>
+<tr><th scope="row">t5-bug</th><td>2</td><td>lue</td><td>M</td><td>2,3 s</td><td>7 591</td><td>307</td></tr>
+<tr><th scope="row">t6-vague</th><td>2</td><td>lue</td><td>L</td><td>2,8 s</td><td>7 535</td><td>408</td></tr>
+<tr><th scope="row">t7-quotes</th><td>2</td><td>lue</td><td>M</td><td>2,7 s</td><td>7 624</td><td>422</td></tr>
+<tr><th scope="row">t8-docs</th><td>2</td><td>lue</td><td>S</td><td>2,4 s</td><td>7 569</td><td>352</td></tr>
+<tr><th scope="row">t1-label</th><td>3</td><td>lue</td><td>S</td><td>2,3 s</td><td>7 548</td><td>344</td></tr>
+<tr><th scope="row">t2-sort</th><td>3</td><td>lue</td><td>M</td><td>2,2 s</td><td>7 580</td><td>327</td></tr>
+<tr><th scope="row">t3-page</th><td>3</td><td>lue</td><td>L</td><td>2,4 s</td><td>7 598</td><td>341</td></tr>
+<tr><th scope="row">t4-migration</th><td>3</td><td>lue</td><td>XL</td><td>2,9 s</td><td>7 613</td><td>413</td></tr>
+<tr><th scope="row">t5-bug</th><td>3</td><td>lue</td><td>M</td><td>2 s</td><td>7 591</td><td>287</td></tr>
+<tr><th scope="row">t6-vague</th><td>3</td><td>lue</td><td>L</td><td>2,3 s</td><td>7 535</td><td>365</td></tr>
+<tr><th scope="row">t7-quotes</th><td>3</td><td>lue</td><td>M</td><td>2,5 s</td><td>7 624</td><td>353</td></tr>
+<tr><th scope="row">t8-docs</th><td>3</td><td>lue</td><td>M</td><td>3 s</td><td>7 569</td><td>464</td></tr></tbody>
+</table></div>
+</details>
+
+<h2>Références périmées</h2>
+<p>Un chemin, une skill, une commande ou un script cité qui n'existe ni dans ce dépôt ni dans le plugin selo. La règle est mécanique ; ses fausses alertes sont écartées une par une, avec leur raison.</p>
+<div class="scroll" role="region" aria-label="Avant : 1" tabindex="0"><table>
+<caption>Avant : 1</caption>
+<thead><tr><th scope="col">Référence</th><th scope="col">Où</th><th scope="col">Ligne</th><th scope="col">Pourquoi</th></tr></thead>
+<tbody><tr><th scope="row">/selo-flow:run — demo</th><td>web/CLAUDE.md</td><td>83</td><td>mot que la commande run ne connaît pas</td></tr></tbody>
+</table></div>
+<p>Après : aucune.</p>
+<details><summary>Les 13 fausses alertes écartées</summary>
+<div class="scroll" role="region" aria-label="Fausses alertes écartées" tabindex="0"><table>
+<caption>Fausses alertes écartées</caption>
+<thead><tr><th scope="col">Citation</th><th scope="col">Raison</th></tr></thead>
+<tbody><tr><th scope="row">state.json</th><td>fichier de Claude Code, écrit hors du dépôt</td></tr>
+<tr><th scope="row">installed_plugins.json</th><td>fichier de Claude Code, écrit hors du dépôt</td></tr>
+<tr><th scope="row">remote.json</th><td>fichier de l&#39;export selo, écrit hors du dépôt</td></tr>
+<tr><th scope="row">pending/</th><td>dossier de l&#39;export selo, écrit hors du dépôt</td></tr>
+<tr><th scope="row">CLAUDE_CONFIG_DIR/selo</th><td>dossier de l&#39;export selo, nommé par sa variable</td></tr>
+<tr><th scope="row">audio/wav</th><td>type de fichier audio, pas un chemin</td></tr>
+<tr><th scope="row">.planning/changelog.d</th><td>dossier présent seulement quand un fragment attend</td></tr>
+<tr><th scope="row">.planning/changelog.d/</th><td>dossier présent seulement quand un fragment attend</td></tr>
+<tr><th scope="row">.planning/todo.md</th><td>écrit par Selo Ops dans chaque projet suivi</td></tr>
+<tr><th scope="row">.planning/tickets.json</th><td>écrit par Selo Ops dans chaque projet suivi</td></tr>
+<tr><th scope="row">PascalCase.tsx</th><td>exemple de nom</td></tr>
+<tr><th scope="row">camelCase.ts</th><td>exemple de nom</td></tr>
+<tr><th scope="row">useOrdersQuery.ts</th><td>exemple de nom</td></tr></tbody>
+</table></div>
+</details>
+
+<h2>Corrigé à la lecture</h2>
+<p>Compté à la main pendant la relecture, pas par le script.</p>
+<ul>
+<li>26 faits faux ou incomplets corrigés dans les notes et les prompts : 11 en relisant les prompts de session et les notes sur les agents, les outils et Claude Code, 15 dans les autres notes.</li>
+<li>9 imports manquants ajoutés à la liste des imports entre features.</li>
+</ul>
+
+<h2>Tailles en détail</h2>
+<div class="scroll" role="region" aria-label="Ce que chaque agent reçoit" tabindex="0"><table>
+<caption>Ce que chaque agent reçoit</caption>
+<thead><tr><th scope="col">Texte</th><th scope="col">Avant, tokens estimés</th><th scope="col">Après, tokens estimés</th><th scope="col">Écart</th></tr></thead>
+<tbody><tr><th scope="row">Travail sur l&#39;api, racine et composant</th><td>6 284</td><td>6 340</td><td>+56 (+1 %)</td></tr>
+<tr><th scope="row">Travail sur l&#39;api, règles selon les fichiers touchés</th><td>13 701</td><td>13 904</td><td>+203 (+1 %)</td></tr>
+<tr><th scope="row">Travail sur le web, racine et composant</th><td>5 389</td><td>5 475</td><td>+86 (+2 %)</td></tr>
+<tr><th scope="row">Travail sur le web, règles selon les fichiers touchés</th><td>5 796</td><td>5 652</td><td>−144 (−2 %)</td></tr>
+<tr><th scope="row">Premier prompt de l&#39;orchestrateur</th><td>1 733</td><td>1 712</td><td>−21 (−1 %)</td></tr>
+<tr><th scope="row">Premier prompt de l&#39;agent dev</th><td>3 371</td><td>3 240</td><td>−131 (−4 %)</td></tr>
+<tr><th scope="row">Outils de l&#39;orchestrateur (10)</th><td>2 126</td><td>2 309</td><td>+183 (+9 %)</td></tr>
+<tr><th scope="row">Outils de l&#39;agent dev (21)</th><td>4 063</td><td>4 289</td><td>+226 (+6 %)</td></tr></tbody>
+</table></div>
+<div class="scroll" role="region" aria-label="Fichiers de consignes" tabindex="0"><table>
+<caption>Fichiers de consignes</caption>
+<thead><tr><th scope="col">Fichier</th><th scope="col">Avant, tokens estimés</th><th scope="col">Après, tokens estimés</th><th scope="col">Écart</th></tr></thead>
+<tbody><tr><th scope="row">.claude/rules/api/agents.md</th><td>3 432</td><td>3 477</td><td>+45 (+1 %)</td></tr>
+<tr><th scope="row">api/CLAUDE.md</th><td>3 368</td><td>3 337</td><td>−31 (−1 %)</td></tr>
+<tr><th scope="row">.claude/rules/web/across-features.md</th><td>3 122</td><td>2 978</td><td>−144 (−5 %)</td></tr>
+<tr><th scope="row">.claude/rules/web/design.md</th><td>2 674</td><td>2 674</td><td>0</td></tr>
+<tr><th scope="row">web/CLAUDE.md</th><td>2 473</td><td>2 472</td><td>−1 (0 %)</td></tr>
+<tr><th scope="row">CLAUDE.md</th><td>2 431</td><td>2 518</td><td>+87 (+4 %)</td></tr>
+<tr><th scope="row">desktop/CLAUDE.md</th><td>1 800</td><td>1 800</td><td>0</td></tr>
+<tr><th scope="row">.claude/rules/planning.md</th><td>1 483</td><td>1 483</td><td>0</td></tr>
+<tr><th scope="row">.claude/rules/api/ops-export.md</th><td>1 371</td><td>1 371</td><td>0</td></tr>
+<tr><th scope="row">.claude/rules/api/planning-files.md</th><td>1 338</td><td>1 392</td><td>+54 (+4 %)</td></tr>
+<tr><th scope="row">.claude/rules/api/agent-tools.md</th><td>1 218</td><td>1 218</td><td>0</td></tr>
+<tr><th scope="row">.claude/rules/api/git.md</th><td>1 196</td><td>1 219</td><td>+23 (+2 %)</td></tr>
+<tr><th scope="row">.claude/rules/api/claude-cli.md</th><td>1 132</td><td>1 175</td><td>+43 (+4 %)</td></tr>
+<tr><th scope="row">.claude/rules/versioning.md</th><td>840</td><td>848</td><td>+8 (+1 %)</td></tr>
+<tr><th scope="row">.claude/rules/api/servers.md</th><td>705</td><td>705</td><td>0</td></tr>
+<tr><th scope="row">.claude/rules/api/lifeos.md</th><td>641</td><td>641</td><td>0</td></tr>
+<tr><th scope="row">.claude/rules/api/question-sheets.md</th><td>568</td><td>587</td><td>+19 (+3 %)</td></tr>
+<tr><th scope="row">.claude/rules/api/usage.md</th><td>547</td><td>566</td><td>+19 (+3 %)</td></tr>
+<tr><th scope="row">.claude/rules/api/attachments.md</th><td>544</td><td>544</td><td>0</td></tr>
+<tr><th scope="row">.claude/rules/memory.md</th><td>485</td><td>485</td><td>0</td></tr>
+<tr><th scope="row">.claude/rules/api/builds.md</th><td>426</td><td>426</td><td>0</td></tr>
+<tr><th scope="row">.claude/rules/rebuild-on-landing.md</th><td>310</td><td>310</td><td>0</td></tr>
+<tr><th scope="row">.claude/rules/api/dictation.md</th><td>273</td><td>273</td><td>0</td></tr></tbody>
+</table></div>
+<div class="scroll" role="region" aria-label="Outils : description et schéma" tabindex="0"><table>
+<caption>Outils : description et schéma</caption>
+<thead><tr><th scope="col">Outil</th><th scope="col">Avant, tokens estimés</th><th scope="col">Après, tokens estimés</th><th scope="col">Écart</th></tr></thead>
+<tbody><tr><th scope="row">hand_off</th><td>554</td><td>722</td><td>+168 (+30 %)</td></tr>
+<tr><th scope="row">update_ticket (agent dev seul)</th><td>417</td><td>417</td><td>0</td></tr>
+<tr><th scope="row">launch_child</th><td>408</td><td>408</td><td>0</td></tr>
+<tr><th scope="row">create_ticket (agent dev seul)</th><td>338</td><td>338</td><td>0</td></tr>
+<tr><th scope="row">answer_wait</th><td>274</td><td>274</td><td>0</td></tr>
+<tr><th scope="row">launch_ticket (agent dev seul)</th><td>269</td><td>269</td><td>0</td></tr>
+<tr><th scope="row">reply_child</th><td>193</td><td>193</td><td>0</td></tr>
+<tr><th scope="row">list_children</th><td>171</td><td>171</td><td>0</td></tr>
+<tr><th scope="row">land (agent dev seul)</th><td>168</td><td>169</td><td>+1 (+1 %)</td></tr>
+<tr><th scope="row">read_conversation</th><td>156</td><td>156</td><td>0</td></tr>
+<tr><th scope="row">list_tickets (agent dev seul)</th><td>156</td><td>156</td><td>0</td></tr>
+<tr><th scope="row">clean_worktrees (agent dev seul)</th><td>128</td><td>128</td><td>0</td></tr>
+<tr><th scope="row">chain_after</th><td>117</td><td>117</td><td>0</td></tr>
+<tr><th scope="row">list_landings (agent dev seul)</th><td>107</td><td>107</td><td>0</td></tr>
+<tr><th scope="row">ask_research</th><td>99</td><td>114</td><td>+15 (+15 %)</td></tr>
+<tr><th scope="row">drop_held</th><td>93</td><td>93</td><td>0</td></tr>
+<tr><th scope="row">delete_ticket (agent dev seul)</th><td>93</td><td>93</td><td>0</td></tr>
+<tr><th scope="row">remove_landing (agent dev seul)</th><td>90</td><td>90</td><td>0</td></tr>
+<tr><th scope="row">archive_merged_sessions (agent dev seul)</th><td>89</td><td>89</td><td>0</td></tr>
+<tr><th scope="row">research_ticket (agent dev seul)</th><td>82</td><td>124</td><td>+42 (+51 %)</td></tr>
+<tr><th scope="row">list_projects</th><td>61</td><td>61</td><td>0</td></tr></tbody>
+</table></div>
+
+<h2>Méthode</h2>
+<ul>
+<li>Racine et composant : au démarrage, une session charge le <code>CLAUDE.md</code> de la racine et les règles sans <code>paths:</code> (.claude/rules/memory.md) ; celui du composant s'ajoute quand elle ouvre un fichier de son dossier. Selon les fichiers touchés : les règles dont un motif couvre au moins un fichier du composant ; la somme est donc un maximum.</li>
+<li>Caractères comptés sur le fichier entier, en-tête compris, une fin de ligne comptant pour un.</li>
+<li>Les premiers prompts sont construits par le code de l'application pour un projet d'exemple, sans la demande de la personne. Les outils de l'agent dev comprennent ceux de l'orchestrateur.</li>
+<li>Les runs passent par le code des services, hors de l'application. Durée et tokens sont ceux que Claude Code donne lui-même ; les tokens en entrée comprennent le cache.</li>
+<li>Avant : mesuré le 2026-12-12 sur le commit ff3f0955, Claude Code 2.1.346 (Claude Code), plugin selo 3.21.0, modèle claude-haiku-5-5.</li>
+<li>Après : mesuré le 2026-12-12 sur le commit ff3f0955 plus 24 fichiers modifiés, Claude Code 2.1.346 (Claude Code), plugin selo 3.21.0, modèle claude-haiku-5-5.</li>
+</ul>
+
+<h2>Non mesuré</h2>
+<ul>
+<li>Une référence qui existe mais dit quelque chose de faux, une référence placée dans un bloc de code, ou une qui commence par « / » (hors skills et commandes selo) : la règle ne les voit pas.</li>
+<li>Le prompt propre de Claude Code, les fichiers personnels et les plugins, que chaque session charge aussi.</li>
+<li>Le nombre exact de tokens des textes : seulement l'estimation.</li>
+<li>La justesse des réponses : un type ou une taille lisible peut être un mauvais choix.</li>
+<li>Le tri d'un ticket avec images, et les autres prompts de l'application.</li>
+<li>L'effet des consignes sur le travail des agents.</li>
+<li>La part de la charge de Claude dans les durées : avant et après ont tourné à des moments différents.</li>
+<li>Avant, runs sans durée ou sans tokens donnés par Claude Code : 0.</li>
+<li>Après, runs sans durée ou sans tokens donnés par Claude Code : 0.</li>
+</ul>
+</main>
+</body>
+</html>

@@ -8884,7 +8884,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hand a work to another project's dev agent (projectId from list_projects), started when that project has none. */
+        /** Hand a work to another project's dev agent (projectId from list_projects): request, the work with its decisions; when it has one, title, ticketId (its ticket, originProjectId's when given), origin (the idea, bug or todo it comes from, its kind and its id as key; a bug refused bug_fix_elsewhere outside the project holding its defect), attachments (its files' ids, their references in the request), launch (the person's launch choices), folder (the checkout or worktree it goes on in) and source (the session and run whose next step it is). originProjectId, the project it is handed on from: only with it is a missing dev agent started, and a work refused agent_disabled (its dev agent off) or handoff_same_project; without it, a project with no dev agent is refused no_dev_agent. */
         post: {
             parameters: {
                 query?: never;
@@ -9007,7 +9007,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask Selo Ops' research a question on a project (projectId from list_projects); its answer comes in the project's « Recherches ». */
+        /** Ask Selo Ops' research a question on a project (projectId from list_projects): text, the question with its context, 2000 characters at most; its answer comes in the project's « Recherches ». */
         post: {
             parameters: {
                 query?: never;
@@ -9474,7 +9474,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Deepen an idea ticket of your project through Selo Ops' research (« Approfondir »), recorded on the ticket. */
+        /** Deepen an idea ticket of your project (ticketId) through Selo Ops' research (« Approfondir »), recorded on the ticket: a reply to the ticket's earlier research, refused with its reason while that one takes none for now, or a new research when it has none or that one is gone. */
         post: {
             parameters: {
                 query?: never;
@@ -9781,7 +9781,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Land entries of your project's « File de merge », only on the person's explicit request or, while automerge is on, its « Prêt » entries by yourself: one worktree, or several as one release train, oldest first; refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks). */
+        /** Land entries of your project's « File de merge », only on the person's explicit request or, while automerge is on, its « Prêt » entries by yourself (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks). */
         post: {
             parameters: {
                 query?: never;

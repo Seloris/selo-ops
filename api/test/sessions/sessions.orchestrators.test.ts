@@ -85,6 +85,8 @@ describe("eventsPromptOf", () => {
     // Assert
     expect(prompt).toContain("1. Work the person handed you through Selo Ops\n   Work: Ajoute un filtre\n   Start it as a new subject, as your first rule says; then tell the person.");
     expect(prompt).toContain('2. Work the person handed you through Selo Ops · bug 20261117-101500-1\n   Work: Corrige le bouton\n   Start it as a new subject, as your first rule says, "bugId":"20261117-101500-1" added to launch_child\'s arguments');
+    // `bug-monitor` BR-17: `bug_not_open` is also given for a bug fixed or dismissed.
+    expect(prompt).toContain("a launch refused with bug_not_open: the bug is no longer open (its fix already launched, or the bug fixed or dismissed), start none; then tell the person.");
     expect(relayedOf([event(), { work: { request: "x", bugId: null } }])).toEqual([CHILD_ID]);
   });
 
@@ -297,7 +299,8 @@ describe("eventsPromptOf's extras", () => {
     const { prompt } = eventsPromptOf([{ handover: { from: "old-dev", children: [{ sessionId: CHILD_ID, name: "#231 Agents moins chers", state: "working", request: "Ajoute un tag" }], chained: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }] } }], API);
 
     // Assert
-    expect(prompt).toContain("1. Handed over from your predecessor old-dev");
+    // `dev-agent` BR-06, BR-15: the person's reset hands over too, not only a rotation.
+    expect(prompt).toContain("1. Handed over from your predecessor old-dev: Selo Ops started you in its place as this project's dev agent (its context grown too large, or the person's reset); its children");
     expect(prompt).toContain(`   Open child ${CHILD_ID} · state working · #231 Agents moins chers`);
     expect(prompt).toContain(`   Chained after ${CHILD_ID} (Selo Ops sends it with that child's end): Ajoute le filtre`);
   });

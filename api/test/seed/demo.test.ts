@@ -100,6 +100,23 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(restarted?.state).toBe("running");
   });
 
+  it("suggests a ticket and sizes a to-do without Claude Code, in the shape the API validates", async () => {
+    // Arrange
+    const app = await demoApp();
+    const project = projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body).projects[0];
+    const path = `/v1/projects/${project?.id ?? ""}`;
+
+    // Act
+    const suggestion = await request(app).post(`${path}/tickets/suggest`).send({ text: "le compteur reste à 0" });
+    const added = await request(app).post(`${path}/todos`).send({ title: "Trier la liste" });
+
+    // Assert
+    expect([suggestion.status, (suggestion.body as { type: string }).type]).toEqual([200, "bug"]);
+    expect(added.status).toBe(201);
+    const sizeOf = async () => todosResponseSchema.parse((await request(app).get(`${path}/todos`).expect(200)).body).items.find((i) => i.title === "Trier la liste")?.size;
+    await expect.poll(sizeOf).toBe("M");
+  });
+
   it("lists a bug of each case the bugs page shows, each found in a session it lists", async () => {
     // Arrange
     const app = await demoApp();

@@ -7,7 +7,9 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import { sessionNames, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
+import { INTAKE_JSON_SCHEMA } from "../../src/features/tickets/tickets.intake.js";
 import { ticketsResponseSchema, ticketViewSchema } from "../../src/features/tickets/tickets.schema.js";
+import { ESTIMATE_JSON_SCHEMA } from "../../src/features/todos/todos.estimate.js";
 import { buildBug, buildPendingFile, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
@@ -109,12 +111,13 @@ describe("tickets", () => {
       // Act
       const idea = await create({ type: "idea", title: "Raccourci", fields: { text: "Ctrl+K", scope: "app" } });
       const dev = await create({ type: "dev", title: "Export", status: "accepted", intake: "auto", rawText: "exporter le journal", suggestedType: "dev" });
-      ctx.todoRuns[0]?.resolve({ answer: '{"size":"S","weekly":1,"fiveHour":8}', model: "haiku", durationMs: 5, tokens: null });
+      ctx.todoRuns[0]?.resolve({ answer: "", structuredOutput: { size: "S", weekly: 1, fiveHour: 8 }, model: "haiku", durationMs: 5, tokens: null });
 
       // Assert
       expect(idea.status).toBe(201);
       expect(ticketViewSchema.parse(idea.body)).toMatchObject({ id: 1, type: "idea", status: "new", fields: { text: "Ctrl+K", scope: "app" } });
       expect(ticketViewSchema.parse(dev.body)).toMatchObject({ id: 2, status: "accepted", intake: "auto", isEstimating: true });
+      expect(ctx.todoRuns[0]?.input.jsonSchema).toBe(ESTIMATE_JSON_SCHEMA);
       await expect.poll(async () => (await list())[1]?.estimate?.size).toBe("S");
     });
 
@@ -755,13 +758,14 @@ describe("tickets", () => {
       // Act
       const pending = suggest("quand je fais un retour bug le compteur reste à 0");
       await expect.poll(() => ctx.todoRuns.length).toBe(1);
-      ctx.todoRuns[0]?.resolve({ answer: 'Voici : {"type":"bug","reason":"Un écart.","title":"Compteur à 0","fields":{"expected":"1","observed":"0"}}', model: "haiku", durationMs: 5, tokens: TOKENS });
+      ctx.todoRuns[0]?.resolve({ answer: "", structuredOutput: { type: "bug", reason: "Un écart.", title: "Compteur à 0", fields: { expected: "1", observed: "0" } }, model: "haiku", durationMs: 5, tokens: TOKENS });
       const res = await pending;
 
       // Assert
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ type: "bug", reason: "Un écart.", title: "Compteur à 0", fields: { expected: "1", observed: "0" }, model: "haiku", tokens: TOKENS });
       expect(ctx.todoRuns[0]?.input.model).toBe("haiku");
+      expect(ctx.todoRuns[0]?.input.jsonSchema).toBe(INTAKE_JSON_SCHEMA);
     });
 
     it("keeps the analysis' tokens on a ticket created in Auto, none on a manual one, refusing a negative count", async () => {
@@ -794,7 +798,7 @@ describe("tickets", () => {
       // Act
       const pending = suggest("du texte");
       await expect.poll(() => ctx.todoRuns.length).toBe(1);
-      ctx.todoRuns[0]?.resolve({ answer: '{"type":"dev","title":"T"}', model: "haiku", durationMs: 5, tokens: null });
+      ctx.todoRuns[0]?.resolve({ answer: "", structuredOutput: { type: "dev", title: "T" }, model: "haiku", durationMs: 5, tokens: null });
       await pending;
 
       // Assert
@@ -817,7 +821,7 @@ describe("tickets", () => {
       const run = ctx.todoRuns[0]?.input;
       const cwd = run?.cwd ?? "";
       const wasEmpty = readdirSync(cwd).length === 0;
-      ctx.todoRuns[0]?.resolve({ answer: '{"type":"bug","title":"Bouton qui déborde"}', model: "haiku", durationMs: 5, tokens: null });
+      ctx.todoRuns[0]?.resolve({ answer: "", structuredOutput: { type: "bug", title: "Bouton qui déborde" }, model: "haiku", durationMs: 5, tokens: null });
       const res = await pending;
 
       // Assert

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { jsonSchemaOf } from "../questions/questions.runner.js";
 import { SIZES, type Size } from "./todos.file.js";
 
 // `todo` BR-02: one scale for Haiku and the person, so that a badge reads the same whoever set it.
@@ -10,7 +11,6 @@ export const ESTIMATE_TIMEOUT_MS = 60_000;
 export function estimatePromptOf(title: string, description: string | null): string {
   return [
     "Estimate the effort of this to-do item of a software project, done by Claude Code agents on a Claude subscription.",
-    'Answer with one JSON object and nothing else: {"size": "S" | "M" | "L" | "XL", "weekly": number, "fiveHour": number}.',
     "Size by the agents' working time, not a developer's: S under 15 minutes, M 15 to 30 minutes, L 30 minutes to an hour, XL over an hour.",
     "Past items, as a base rate: about 30 % were S, 55 % M, 12 % L, 2 % XL; half took under 20 minutes.",
     "weekly: the percentage of the subscription's weekly usage limit the work would use, above 0 and at most 100.",
@@ -31,15 +31,10 @@ const share = (max: number) =>
     .transform((value) => Math.max(0.1, Math.round(value * 10) / 10));
 
 const estimateSchema = z.object({ size: z.enum(SIZES), weekly: share(100), fiveHour: share(1000) });
+export const ESTIMATE_JSON_SCHEMA = jsonSchemaOf(estimateSchema);
 
 // BR-02: anything but one object on the scale reads as no size.
-export function parseEstimate(answer: string): { size: Size; weeklyPercent: number; fiveHourPercent: number } | null {
-  const json = /\{[\s\S]*\}/.exec(answer)?.[0];
-  if (json === undefined) return null;
-  try {
-    const parsed = estimateSchema.safeParse(JSON.parse(json));
-    return parsed.success ? { size: parsed.data.size, weeklyPercent: parsed.data.weekly, fiveHourPercent: parsed.data.fiveHour } : null;
-  } catch {
-    return null;
-  }
+export function parseEstimate(output: unknown): { size: Size; weeklyPercent: number; fiveHourPercent: number } | null {
+  const parsed = estimateSchema.safeParse(output);
+  return parsed.success ? { size: parsed.data.size, weeklyPercent: parsed.data.weekly, fiveHourPercent: parsed.data.fiveHour } : null;
 }

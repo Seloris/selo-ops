@@ -91,6 +91,21 @@ describe("agent tools", () => {
       expect(tools.find((t) => t.name === "launch_child")?.inputSchema).not.toHaveProperty("properties.parentSessionId");
     });
 
+    // The first prompts no longer give these tools' arguments: their description names each one.
+    it.each(["chain_after", "drop_held", "read_conversation", "hand_off", "ask_research", "list_tickets", "create_ticket", "research_ticket", "land", "remove_landing", "clean_worktrees"])("describes every argument of %s", async (name) => {
+      // Arrange
+      await recordDevAgent(ORCHESTRATOR_ID, []);
+
+      // Act
+      const found = (await catalogue(ORCHESTRATOR_ID)).find((t) => t.name === name);
+
+      // Assert
+      // chain_after's afterSessionId is the earlier name of childId, kept for the agents that learnt it: not to be taught.
+      const keys = Object.keys(found?.inputSchema.properties ?? {}).filter((key) => key !== "afterSessionId");
+      expect(keys).not.toEqual([]);
+      for (const key of keys) expect(found?.description).toMatch(new RegExp(`\\b${key}\\b`));
+    });
+
     it("serves a dev agent the catalogue and its children through the id of its session before a /clear, that one still recorded", async () => {
       // Arrange: the predecessor's own orchestrator record stays after the /clear.
       await ctx.db.insert(sessionOrchestrators).values({ sessionId: PREDECESSOR_ID, request: "Agent dev", launchedAt: ctx.clock.now() });

@@ -53,6 +53,10 @@ This section overrides the date heading of selo's rules (« The changelog », «
 
 Read `.claude/rules/versioning.md` (the `VERSION` file, a worktree's fragment `.planning/changelog.d/{worktree}.md`, the bump of a commit on `main`, a landing's own steps) before writing a changelog entry, changing `VERSION` or landing.
 
+## Landing
+
+The Commits block's « on the person's yes », for a landing, has three standing yeses: ` --yes` on the landing request Selo Ops sends (the person's click); « Merge automatique » on, the project's dev agent landing its « Prêt » entries by itself (`settings` BR-21, `dev-agent` BR-17); the person's `SELO_MODE=auto`. Anything else asks.
+
 ## Domain glossary
 
 The code uses identifiers in English, each mapped to a business term. Use the identifier in code, contracts and blueprints; use the business term in user-facing strings. An entity's terms live in its domain sheet's glossary, once; this table holds the terms no domain sheet holds.

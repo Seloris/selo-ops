@@ -1,0 +1,37 @@
+{
+  "notes": [
+    { "id": "n1-bug", "text": "Sur la page des commandes, quand je clique deux fois vite sur « Valider », la commande part en double. Normalement le bouton devrait se bloquer après le premier clic." },
+    { "id": "n2-bug-steps", "text": "Export CSV cassé : 1) ouvrir la liste des clients 2) filtrer sur « Actifs » 3) cliquer sur Exporter. Le fichier contient tous les clients, pas seulement les actifs." },
+    { "id": "n3-dev", "text": "Ajouter un bouton « Dupliquer » sur la fiche produit, qui crée une copie en brouillon avec le même prix et les mêmes photos. À faire maintenant." },
+    { "id": "n4-dev-long", "text": "Il faut trier la liste des factures par date d'échéance, la plus proche en premier, et afficher en rouge celles qui sont dépassées. Garder le tri choisi quand on revient sur la page. Sur téléphone, la colonne du montant doit rester visible." },
+    { "id": "n5-idea", "text": "Un jour, ce serait bien d'avoir un résumé de la semaine envoyé par mail le lundi matin, avec les ventes et les nouveaux clients. Rien d'urgent, juste pour ne pas oublier." },
+    { "id": "n6-idea-short", "text": "Idée pour plus tard : un mode présentation en plein écran pour le tableau de bord." },
+    { "id": "n7-vague", "text": "le truc des dates là, c'est bizarre, à voir" },
+    { "id": "n8-quotes", "text": "Le modèle d'email \"Bienvenue {prenom}\" s'affiche tel quel : le client reçoit \"Bienvenue {prenom}\" au lieu de \"Bienvenue Alice\". Le réglage vaut {\"modele\": \"accueil\", \"variables\": {\"prenom\": true}} et le chemin est C:\\modeles\\accueil.html." }
+  ],
+  "todos": [
+    { "id": "t1-label", "title": "Renommer le bouton « Envoyer » en « Publier »", "description": null },
+    { "id": "t2-sort", "title": "Trier les factures par échéance", "description": "La plus proche en premier, les dépassées en rouge. Le tri choisi est gardé au retour sur la page." },
+    { "id": "t3-page", "title": "Nouvelle page « Fournisseurs »", "description": "Liste, fiche, création, modification et archivage, avec recherche par nom et pagination. Une table, ses routes, les écrans et leurs tests." },
+    { "id": "t4-migration", "title": "Passer l'authentification à un fournisseur externe", "description": "Remplacer les mots de passe locaux par une connexion OpenID Connect, migrer les comptes existants, gérer la déconnexion et les rôles, mettre à jour tous les tests." },
+    { "id": "t5-bug", "title": "Corriger le double envoi d'une commande", "description": "Deux clics rapides sur « Valider » créent deux commandes : bloquer le bouton et refuser le doublon côté serveur." },
+    { "id": "t6-vague", "title": "Améliorer les performances", "description": null },
+    { "id": "t7-quotes", "title": "Remplacer {prenom} dans l'email \"Bienvenue\"", "description": "Le modèle vaut {\"sujet\": \"Bienvenue {prenom}\"} : la variable n'est jamais remplacée. Prévoir aussi {nom} et les accolades échappées \\{ \\}." },
+    { "id": "t8-docs", "title": "Mettre à jour le guide d'installation", "description": "Ajouter la version de Node demandée et la commande de démarrage." }
+  ],
+  "ignored": [
+    { "ref": "state.json", "reason": "fichier de Claude Code, écrit hors du dépôt" },
+    { "ref": "installed_plugins.json", "reason": "fichier de Claude Code, écrit hors du dépôt" },
+    { "ref": "remote.json", "reason": "fichier de l'export selo, écrit hors du dépôt" },
+    { "ref": "pending/", "reason": "dossier de l'export selo, écrit hors du dépôt" },
+    { "ref": "CLAUDE_CONFIG_DIR/selo", "reason": "dossier de l'export selo, nommé par sa variable" },
+    { "ref": "audio/wav", "reason": "type de fichier audio, pas un chemin" },
+    { "ref": ".planning/changelog.d", "reason": "dossier présent seulement quand un fragment attend" },
+    { "ref": ".planning/changelog.d/", "reason": "dossier présent seulement quand un fragment attend" },
+    { "ref": ".planning/todo.md", "reason": "écrit par Selo Ops dans chaque projet suivi" },
+    { "ref": ".planning/tickets.json", "reason": "écrit par Selo Ops dans chaque projet suivi" },
+    { "ref": "PascalCase.tsx", "reason": "exemple de nom" },
+    { "ref": "camelCase.ts", "reason": "exemple de nom" },
+    { "ref": "useOrdersQuery.ts", "reason": "exemple de nom" }
+  ]
+}
