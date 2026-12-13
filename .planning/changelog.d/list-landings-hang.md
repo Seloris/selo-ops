@@ -1,1 +1,0 @@
-- Corrigé — L'agent de dev lit la « File de merge » en quelques secondes au lieu de bloquer tout Selo Ops plusieurs minutes, et une session reprise après un arrêt du PC ne reste plus « Attend ta réponse » sur une question que plus personne n'attend.

@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.144 — 2026-12-13
+
+- Corrigé — Selo Ops consomme nettement moins de processeur quand l'application est ouverte, et l'envoi d'une image n'attend plus plusieurs secondes derrière les rafraîchissements de la page.
+- Corrigé — L'agent de dev lit la « File de merge » en quelques secondes au lieu de bloquer tout Selo Ops plusieurs minutes, et une session reprise après un arrêt du PC ne reste plus « Attend ta réponse » sur une question que plus personne n'attend.
+
 ## 0.143 — 2026-12-13
 
 - Corrigé — Une session enfant terminée est archivée automatiquement une fois son travail mergé et la session consultée, même si Selo Ops a redémarré entre-temps ; celles restées bloquées dans « Job done » le sont aussi.
