@@ -128,6 +128,12 @@ export function createAgentToolService({
     if (projectId === null) throw new AppError(403, "not_dev_agent", "Only a project's dev agent gets the ticket and merge tools");
     return projectId;
   };
+  // All the folders in one call: each call reads the whole export, and one per session blocked the API for minutes.
+  const sessionsOf = async (projectId: string): Promise<Session[]> => {
+    const { sessions: all } = await sessions.list();
+    const holders = projects.projectIdsHolding(all.map((s) => s.folder));
+    return all.filter((_, i) => holders[i] === projectId);
+  };
   // BR-38, BR-76: only the caller's own children, not archived.
   const childOf = async (caller: string, childId: string): Promise<Session> => {
     const child = (await sessions.list()).sessions.find((s) => s.id === childId);
@@ -272,12 +278,11 @@ export function createAgentToolService({
       const projectId = await projectOf(callerId);
       const view = await land.landings(projectId);
       const held = (await tickets.list(projectId).catch(() => null))?.tickets ?? [];
-      const projectSessions = (await sessions.list()).sessions.filter((s) => projects.projectIdsHolding([s.folder]).includes(projectId));
       return {
         ...view,
         entries: view.entries.map((e) => ({ ...e, ticketId: held.find((t) => t.landingWorktree === e.worktree && t.landingProjectId === null)?.id ?? null })),
         automerge: (await automergeProjectsOf(appSettings)).includes(projectId),
-        mergedSessionCount: mergedSessionsOf(projectSessions, await pinnedIds()).length,
+        mergedSessionCount: mergedSessionsOf(await sessionsOf(projectId), await pinnedIds()).length,
       };
     },
 
@@ -298,7 +303,7 @@ export function createAgentToolService({
     // others still archived, so that the answer says what was done.
     async archiveMergedSessions(callerId: string | undefined) {
       const projectId = await projectOf(callerId);
-      const merged = mergedSessionsOf((await sessions.list()).sessions.filter((s) => projects.projectIdsHolding([s.folder]).includes(projectId)), await pinnedIds());
+      const merged = mergedSessionsOf(await sessionsOf(projectId), await pinnedIds());
       const archived: string[] = [];
       const failed: { id: string; reason: string }[] = [];
       for (const s of merged) {

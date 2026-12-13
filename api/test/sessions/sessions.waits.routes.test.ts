@@ -420,6 +420,56 @@ describe("waits of the export", () => {
       expect(session).toMatchObject({ state: "awaiting-answer", waits: [{ agentId: "agent-7", isWaiting: true }] });
     });
 
+    // Ticket #257: the process that asked killed (the PC shut down), its session resumed by a prompt that keeps the run « En
+    // cours », the plugin writing the run's prompts only at the turn's end; the dead hook's file still says it waits.
+    const asked = { at: at(35_966), waitUntil: at(605_966) };
+    const resumed = (startedAt: readonly number[], wait = buildPendingFile(asked)) => {
+      const file = passed(passedRun({ phase: "working", usage: null, trail: [{ at: at(0), skill: null, step: null, substep: null, phase: "working" }] }), wait);
+      startedAt.forEach((ms, i) => ctx.seed.running(buildRunningStatusFile({ pid: i === 0 ? process.pid : process.ppid, sessionId: file.sessionId, kind: "bg", startedAt: EPOCH + ms })));
+      return { file, wait };
+    };
+
+    it.each([
+      ["question", buildPendingFile(asked)],
+      ["subagent's question", buildPendingFile({ ...asked, agentId: "agent-7" })],
+      ["permission", permission(asked)],
+    ] as const)("drops a waiting %s whose process is gone, its session at work in one started after it", async (_, wait) => {
+      // Arrange
+      resumed([48_000], wait);
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "working", question: null, permissionTool: null, waits: [] });
+    });
+
+    it.each([
+      ["its own process", [10_000]],
+      ["its own process, a later one beside it", [48_000, 10_000]],
+    ] as const)("keeps a waiting question while %s lives", async (_, startedAt) => {
+      // Arrange
+      resumed(startedAt);
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "awaiting-answer", waits: [{ isWaiting: true }] });
+    });
+
+    it("refuses an answer to a question whose process is gone", async () => {
+      // Arrange
+      const { file, wait } = resumed([48_000]);
+
+      // Act
+      const res = await request(ctx.app).post(`/v1/sessions/${file.sessionId}/waits/${wait.stamp}/answer`).send({ answers: { "Which colour?": "Blue" } });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(ctx.written.answerNames()).toEqual([]);
+    });
+
     it("keeps a waiting question asked after the run's last prompt and turn end", async () => {
       // Arrange
       passed(passedRun({ phase: "working" }), buildPendingFile({ at: at(85_000), waitUntil: at(655_000) }));

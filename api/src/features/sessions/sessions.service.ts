@@ -268,6 +268,11 @@ const isPassed = (wait: PendingFile, file: SessionFile | undefined) => {
     && (later(r.since) || (r.usage?.prompts ?? []).some((p) => later(p.at)) || r.trail.some((t) => t.phase !== "working" && later(t.at))));
 };
 
+// `session` BR-30: every live process of the session started after the wait: the one whose hook waited is gone (killed, the
+// PC shut down), its file left as it was, and the plugin writes the prompt that resumed it only at the turn's end.
+// shortcut: with no live process the dead wait holds the session again, its answer accepted; upgrade if one is ever seen.
+const isHookGone = (wait: PendingFile, processStartedAt: number | undefined) => processStartedAt !== undefined && processStartedAt > Date.parse(wait.at);
+
 const toWait = (wait: PendingFile, now: number): SessionWait => ({
   stamp: wait.stamp,
   kind: wait.kind,
@@ -973,7 +978,7 @@ export function createSessionService({
       const open = withRun.filter(({ file }) => file.status !== "ended").map(({ file: { sessionId, root, rootKey } }) => ({ sessionId, root, rootKey }));
       const closedAt = new Map(withRun.filter(({ file }) => file.status === "ended").map(({ file }) => [file.sessionId, Date.parse(file.writtenAt)]));
       const exported = await exportedIds(sessions, deletedSessionIds);
-      const { outside: running, permissionWaits, answerWaits, idleSince, heldElsewhere, inBackground } = outsideSessions.read({ exported, open, closedAt, now: clock.now().getTime() });
+      const { outside: running, permissionWaits, answerWaits, idleSince, heldElsewhere, inBackground, processStartedAt } = outsideSessions.read({ exported, open, closedAt, now: clock.now().getTime() });
       const isResumingOutside = ({ status: { sessionId } }: OutsideSession, runId: string) =>
         !exported.has(sessionId) && !running.some((o) => o.status.sessionId === sessionId) && repliedRuns[sessionId]?.isCopy === false && isRepliedTo(repliedRuns[sessionId], runId);
       const outside = [...running, ...outsideSeen.filter((o) => isResumingOutside(o, runIdOf(o)))];
@@ -1172,11 +1177,12 @@ export function createSessionService({
       const exportProjects = new Set(exportIds);
       const outsideGit = new Map(outside.filter((o) => !exportProjects.has(projectIdOfOutside(o))).map((o) => [projectIdOfOutside(o), o.git]));
       // `session` BR-30, BR-33: a wait Selo Ops answered no longer waits, though its hook has not swept it yet.
-      const liveOf = new Map(withRun.map(({ file }) => [file.sessionId, (pendingOf.get(file.sessionId) ?? []).filter((w) => !isPassed(w, file) && !waitFiles.hasAnswer(w.stamp))]));
+      const isOver = (w: PendingFile, file: SessionFile) => isPassed(w, file) || isHookGone(w, processStartedAt.get(file.sessionId)) || waitFiles.hasAnswer(w.stamp);
+      const liveOf = new Map(withRun.map(({ file }) => [file.sessionId, (pendingOf.get(file.sessionId) ?? []).filter((w) => !isOver(w, file))]));
       const isQuestion = (w: PendingFile) => w.kind === "question";
       // A question wait last read in this run whose file is gone, its deadline passed, Selo Ops never answering it: its hook gave up.
       const isGivenUp = (w: PendingFile, file: SessionFile, onFile: Set<string>) =>
-        !onFile.has(w.stamp) && w.waiting && w.waitUntil != null && Date.parse(w.waitUntil) <= now && !isPassed(w, file) && !waitFiles.hasAnswer(w.stamp);
+        !onFile.has(w.stamp) && w.waiting && w.waitUntil != null && Date.parse(w.waitUntil) <= now && !isOver(w, file);
       // Beside the waits on file, those their hook gave up on, read-only.
       const waitsOf = (file: SessionFile, current: ExportRun) => {
         const live = liveOf.get(file.sessionId) ?? [];
@@ -1403,7 +1409,8 @@ export function createSessionService({
     answerWait(id: string, stamp: string, body: WaitAnswerBody): void {
       const wait = waitFiles.pending(stamp);
       if (wait === null || wait.stamp !== stamp || wait.sessionId !== id || !isHeld(wait, clock.now().getTime()) || waitFiles.hasAnswer(stamp)
-        || isPassed(wait, opsExport.read().sessions.find((s) => s.sessionId === id))) {
+        || isPassed(wait, opsExport.read().sessions.find((s) => s.sessionId === id))
+        || isHookGone(wait, outsideSessions.liveStatusesOf(id).map((s) => s.startedAt).sort((a, b) => a - b)[0])) {
         throw new ConflictError("wait_resolved", "The wait is answered, gone, not held by its hook or past its deadline");
       }
       waitFiles.write(answerOf(wait, body));

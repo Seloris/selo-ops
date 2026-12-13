@@ -91,6 +91,8 @@ export interface ClaudeSessionsRead {
   heldElsewhere: Set<string>;
   // The open sessions of the export a live background process runs (`session` BR-34).
   inBackground: Set<string>;
+  // When the oldest live process of each session started, epoch milliseconds (`session` BR-30).
+  processStartedAt: Map<string, number>;
 }
 
 export interface OutsideSessionReader {
@@ -388,6 +390,7 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
       const bySession = new Map<string, RunningStatusFile>();
       const heldElsewhere = new Set<string>();
       const inBackground = new Set<string>();
+      const processStartedAt = new Map<string, number>();
       for (const status of readStatusFiles(statusDir)) {
         const isClosedExport = exported.has(status.sessionId) && !openIds.has(status.sessionId);
         const isLeftover = isClosedExport && status.startedAt <= (closedAt.get(status.sessionId) ?? Infinity);
@@ -397,6 +400,8 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
           continue;
         }
         if (openIds.has(status.sessionId)) (status.kind === BACKGROUND_KIND ? inBackground : heldElsewhere).add(status.sessionId);
+        // shortcut: isPidAlive knows the pid alone, so a leftover file whose pid Windows reused keeps a dead wait; compare the process's start if one is ever seen.
+        processStartedAt.set(status.sessionId, Math.min(status.startedAt, processStartedAt.get(status.sessionId) ?? Infinity));
         const other = bySession.get(status.sessionId);
         if (other === undefined || updatedAtOf(status) > updatedAtOf(other)) bySession.set(status.sessionId, status);
       }
@@ -425,7 +430,7 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
         if (stateOf(status) === "awaiting-answer") answerWaits.add(session.sessionId);
         if (status.status === "idle") idleSince.set(session.sessionId, status.statusUpdatedAt ?? updatedAtOf(status));
       }
-      return { outside, permissionWaits, answerWaits, idleSince, heldElsewhere, inBackground };
+      return { outside, permissionWaits, answerWaits, idleSince, heldElsewhere, inBackground, processStartedAt };
     },
     exportTranscript: (session) => exportTranscriptOf(projectsDir, session),
     liveStatusesOf: (sessionId) => readStatusFiles(statusDir).filter((status) => status.sessionId === sessionId && isPidAlive(status.pid)),
