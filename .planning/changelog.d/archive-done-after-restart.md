@@ -1,1 +1,0 @@
-- Corrigé — Une session enfant terminée est archivée automatiquement une fois son travail mergé et la session consultée, même si Selo Ops a redémarré entre-temps ; celles restées bloquées dans « Job done » le sont aussi.

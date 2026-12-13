@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.143 — 2026-12-13
+
+- Corrigé — Une session enfant terminée est archivée automatiquement une fois son travail mergé et la session consultée, même si Selo Ops a redémarré entre-temps ; celles restées bloquées dans « Job done » le sont aussi.
+
 ## 0.142 — 2026-12-11
 
 - Ajouté — La page Stats affiche l'espace disque occupé par Selo Ops, au total et par poste : pièces jointes, base de données, worktrees des projets, builds, installateurs et journaux.
