@@ -479,8 +479,8 @@ const usage = () => {
   process.exit(2);
 };
 
-// The footer's Review line without its "Review: ", `{kind}[ — {reason}]`.
-const REVIEW = /^(none|functional|code|functional\+code|plan)(?:\s+—\s+(.*))?$/;
+// The footer's Review line without its "Review: ", `{kind}[ — {reason}]`, the dash read as selo-feed's footer.mjs reads it.
+const REVIEW = /^(none|functional|code|functional\+code|plan)(?:\s+[—–-]\s*(.*?))?\s*$/;
 
 const options = (args) => {
   const o = {};
@@ -495,7 +495,7 @@ const options = (args) => {
   if (o.review) {
     const m = REVIEW.exec(o.review.trim());
     if (!m) usage();
-    o.review = { kind: m[1], reason: m[2]?.trim() ?? "", points };
+    o.review = { kind: m[1], reason: m[2]?.trim() || null, points };
   }
   return o;
 };

@@ -88,7 +88,14 @@ test("add stores the review its work asks, with its points; null when never give
     const e = json(run(main, "add", wt, "--base", "main", "--review", "functional+code — two choices taken alone, a migration", "--review-point", "Sort by date", "--review-point", "Hide archived"));
     assert.deepEqual(e.review, { kind: "functional+code", reason: "two choices taken alone, a migration", points: ["Sort by date", "Hide archived"] });
     const plan = json(run(main, "add", wt, "--base", "main", "--review", "plan"));
-    assert.deepEqual(plan.review, { kind: "plan", reason: "", points: [] }, "a reason is optional; a new review replaces the points");
+    assert.deepEqual(plan.review, { kind: "plan", reason: null, points: [] }, "a reason is optional, null as the export's; a new review replaces the points");
+  }));
+
+test("add reads the Review line with a hyphen or an en dash as footer.mjs does; an empty reason is null", () =>
+  withRepo(({ main, wt }) => {
+    assert.deepEqual(json(run(main, "add", wt, "--base", "main", "--review", "code - a migration")).review, { kind: "code", reason: "a migration", points: [] });
+    assert.deepEqual(json(run(main, "add", wt, "--base", "main", "--review", "functional – a choice taken alone")).review, { kind: "functional", reason: "a choice taken alone", points: [] });
+    assert.deepEqual(json(run(main, "add", wt, "--base", "main", "--review", "none —")).review, { kind: "none", reason: null, points: [] });
   }));
 
 test("a re-register keeps the review when no flag is given; a second pass's review replaces it, none included", () =>
