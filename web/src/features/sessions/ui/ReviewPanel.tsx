@@ -21,14 +21,14 @@ import styles from "./ReviewPanel.module.css";
 export interface ReviewPanelProps {
   session: Session;
   review: NonNullable<Session["review"]>;
-  // FR-188: « {i} sur {n} » with « Suivante »; null when it is the only review.
+  // FR-202: « {i} sur {n} » with « Suivante »; null when it is the only review.
   position: { index: number; count: number; onNext(): void } | null;
   onLater(): void;
-  // FR-188: « Ce qui change pour l'utilisateur », its changelog entry.
+  // FR-202: « Ce qui change pour l'utilisateur », its changelog entry.
   changelog: string[];
-  // FR-190: the blueprint's Business decisions and stages; null while unknown.
+  // FR-204: the blueprint's Business decisions and stages; null while unknown.
   plan: { decisions: string[]; stages: { number: number; component: string; commit: string }[] } | null;
-  // FR-188's « Le code »: the files with their lines, the one shown, its diff, the comments, « +a −b depuis ta review ».
+  // FR-202's « Le code »: the files with their lines, the one shown, its diff, the comments, « +a −b depuis ta review ».
   code: {
     files: FileStat[];
     file: string | null;
@@ -40,14 +40,14 @@ export interface ReviewPanelProps {
   onAddComment(comment: Pick<ReviewComment, "file" | "side" | "line" | "text">): void;
   onEditComment(id: string, text: string): void;
   onRemoveComment(id: string): void;
-  // FR-188: without « Le code », « Voir les {n} fichiers » opens FR-56.
+  // FR-202: without « Le code », « Voir les {n} fichiers » opens FR-56.
   onShowFiles(): void;
   isPending: boolean;
   onValidate(): void;
   onCorrections(points: string[], text: string, onSent: () => void): void;
 }
 
-// sessions-live FR-188 to FR-190, `session` BR-84: a session's review in « Ce qui est attendu ».
+// sessions-live FR-202 to FR-204, `session` BR-88: a session's review in « Ce qui est attendu ».
 export function ReviewPanel(p: ReviewPanelProps) {
   const { session: s, review } = p;
   const tabs = reviewTabsOf(review.kind);
@@ -94,7 +94,7 @@ export function ReviewPanel(p: ReviewPanelProps) {
           {t("sessions.review.later")}
         </Button>
       </div>
-      {/* FR-189: what came back, the run's recap standing for what changed. */}
+      {/* FR-203: what came back, the run's recap standing for what changed. */}
       {review.pass > 1 && s.recap && (
         <section className={styles.part}>
           <h5 className={styles.title}>{t("sessions.review.fixed")}</h5>
@@ -177,7 +177,7 @@ export function ReviewPanel(p: ReviewPanelProps) {
   );
 }
 
-// FR-190: the blueprint's Business decisions as written, and its stages.
+// FR-204: the blueprint's Business decisions as written, and its stages.
 function PlanParts({ plan }: { plan: ReviewPanelProps["plan"] }) {
   if (plan === null) return <p className={styles.muted}>{t("sessions.review.planUnknown")}</p>;
   return (
@@ -204,7 +204,7 @@ function PlanParts({ plan }: { plan: ReviewPanelProps["plan"] }) {
   );
 }
 
-// FR-188: the files changed, the one shown in « Unifié », a changed line taking the person's comment.
+// FR-202: the files changed, the one shown in « Unifié », a changed line taking the person's comment.
 function CodeTab({ code, comments, onAddComment, onEditComment, onRemoveComment }: ReviewPanelProps) {
   // The line edited: its file, the commit's diff it sits in (`part`), its side and number, so that another file, another
   // commit's diff or the other side's same number never shows its editor.
@@ -296,7 +296,7 @@ function CodeTab({ code, comments, onAddComment, onEditComment, onRemoveComment 
   );
 }
 
-// FR-189: the points checked, the line comments and a free text, sent as one reply (`session` BR-84); a plan's text alone.
+// FR-203: the points checked, the line comments and a free text, sent as one reply (`session` BR-88); a plan's text alone.
 function CorrectionsDialog({
   isPlan,
   points,

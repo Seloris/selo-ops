@@ -5,7 +5,7 @@ import { isAlwaysPinned, isClosedToValidate, isOpen, isResuming, stateOf, type S
 
 export type SoundEvent = "waiting" | "review" | "failed";
 
-// C1 (`session` BR-83): a review waiting rings, a « Terminé » never.
+// C1 (`session` BR-87): a review waiting rings, a « Terminé » never.
 const EVENT_OF: Partial<Record<ShownState, SoundEvent>> = {
   "awaiting-review": "review",
   stopped: "failed",

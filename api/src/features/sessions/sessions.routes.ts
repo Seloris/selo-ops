@@ -176,7 +176,7 @@ export function sessionsRoutes({
     const { params, query } = inputOf<typeof conversation>(res);
     res.json(await sessions.conversation(params.id, query));
   });
-  // `session` BR-84, sessions-live FR-188, FR-189.
+  // `session` BR-88, sessions-live FR-202, FR-203.
   router.post("/v1/sessions/:id/review/validate", validate(reviewValidate), async (_req, res) => {
     const { params, body } = inputOf<typeof reviewValidate>(res);
     res.json(await reviews.validate(params.id, body.runId, body.sha));

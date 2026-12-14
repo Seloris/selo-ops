@@ -1,1 +1,2 @@
 - Ajouté — Chaque projet a ses neuf réglages du flux et quatre préréglages dans « Réglages selo » ; choisir « Merge : Seul quand rien n'attend » fait merger Selo Ops lui-même chaque PR prête. ([blueprint](blueprints/2026-12-14-project-settings.md))
+- Ajouté — Une session ne t'arrête que si son travail le demande : « Review attendue » montre ce qui change et le code, tu valides et merges ou demandes des corrections en commentant les lignes ; sinon « Terminé » dit pourquoi aucune review n'était utile. ([blueprint](blueprints/2026-12-14-review-loop.md))

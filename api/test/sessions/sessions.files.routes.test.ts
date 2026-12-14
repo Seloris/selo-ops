@@ -70,7 +70,7 @@ describe("session file summary routes", () => {
     });
   });
 
-  // sessions-live FR-189: « depuis ta review ».
+  // sessions-live FR-203: « depuis ta review ».
   it("counts what changed since the reviewed commit, a re-squash included; a commit not recorded reads unavailable", async () => {
     // Arrange
     const root = ctx.code.folder("ledger");

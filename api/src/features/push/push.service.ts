@@ -14,7 +14,7 @@ const REVIEW_ADDED = "notifyReviewAdded";
 
 // `session` BR-02, `dev-agent` BR-09: an agent Selo Ops stopped reads « En pause », its open session whose turn ended
 // « En attente », a research whose proposals it asks the person (`session` BR-61, read or not: the raising stays as it was)
-// « Proposition à valider » (`researcher` BR-05), a « Job done » whose review waits « Review attendue » (`session` BR-83),
+// « Proposition à valider » (`researcher` BR-05), a « Job done » whose review waits « Review attendue » (`session` BR-87),
 // as web's `stateOf`; the raw state stays for the rules that act on it.
 type ShownState = SessionState | "paused" | "waiting" | "to-validate" | "awaiting-review";
 const shownStateOf = (s: Session): ShownState => (s.attention?.kind === "proposals" ? "to-validate" : isReviewPending(s) ? "awaiting-review" : agentOwnStateOf(s));

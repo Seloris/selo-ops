@@ -17,7 +17,7 @@ The only imports from another feature, by the page or feature that reads, then b
 ## Sessions page
 
 - **projects:**
-  - `useProjectsQuery`, whatever the list's width: the « Nouvelle session » window (sessions-live FR-44), a free session's « Orchestrer la suite » (FR-96), the project holding a session's folder, which « Faire un retour de bug » needs (FR-99), a session's landing entry (FR-105), each project block's « Dashboard Projet » (FR-106), a plan's review, its blueprint's decisions and stages (FR-190).
+  - `useProjectsQuery`, whatever the list's width: the « Nouvelle session » window (sessions-live FR-44), a free session's « Orchestrer la suite » (FR-96), the project holding a session's folder, which « Faire un retour de bug » needs (FR-99), a session's landing entry (FR-105), each project block's « Dashboard Projet » (FR-106), a plan's review, its blueprint's decisions and stages (FR-204).
   - `useFetchProjects`, read once when an « Action suivante » or « Faire un autre retour » starts a new session (sessions-live FR-66, FR-147).
   - The researcher's panel: `useQuestions` (`AskError`, `SettleError`), `AskForm`, `QuestionList`, and `askErrorText`, `settleErrorText` and `settlingKey` of `questions.ts` (sessions-live FR-130, FR-131).
 - **settings:**

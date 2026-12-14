@@ -146,7 +146,7 @@ export const landingReleaseSchema = z
   .object({ sha: z.string(), version: z.string(), at: z.iso.datetime().nullable() })
   .meta({ id: "LandingRelease" });
 
-// `session` BR-83, BR-84: the review the current run's done footer asks, on a « Job done » run only. « Review attendue »
+// `session` BR-87, BR-88: the review the current run's done footer asks, on a « Job done » run only. « Review attendue »
 // while its kind is not `none` and it is not validated; `none` reads « Terminé », its reason saying why.
 export const sessionReviewSchema = z
   .object({
@@ -155,9 +155,9 @@ export const sessionReviewSchema = z
     // `project` BR-19: the choices taken without the person, from its worktree's landing entry; empty without one.
     points: z.array(z.string()),
     isValidated: z.boolean(),
-    // sessions-live FR-189: 1, then 2 after the first corrections sent (« 2e passage »), and so on.
+    // sessions-live FR-203: 1, then 2 after the first corrections sent (« 2e passage »), and so on.
     pass: z.number().int().min(1),
-    // sessions-live FR-189: the session's last commit when the latest corrections were sent (« depuis ta review »); null before.
+    // sessions-live FR-203: the session's last commit when the latest corrections were sent (« depuis ta review »); null before.
     reviewedSha: z.string().nullable(),
   })
   .meta({ id: "SessionReview" });
@@ -236,7 +236,7 @@ export const sessionSchema = z
     // sessions-live FR-105: the « Prêt » or « Échec » entry of the session's worktree, landed or not (a landing that failed
     // keeps its « Échec »); null otherwise.
     // `isHeld`: « Retenu » by its review (`project` BR-19), `review` that review, `sha` its commit, which a validation
-    // names (`session` BR-84): the review panel shows a held entry whatever the session's run says.
+    // names (`session` BR-88): the review panel shows a held entry whatever the session's run says.
     landingEntry: z
       .object({
         worktree: z.string(),
@@ -469,7 +469,7 @@ export const waitAnswerBodySchema = z.union([
 export type WaitAnswerBody = z.infer<typeof waitAnswerBodySchema>;
 
 export const fileDiffQuerySchema = z.object({ file: z.string().min(1).max(1000) });
-// sessions-live FR-189: « depuis ta review », the recorded commits after this one only (`reviewedSha`).
+// sessions-live FR-203: « depuis ta review », the recorded commits after this one only (`reviewedSha`).
 export const fileSummaryQuerySchema = z.object({ since: z.string().regex(/^[0-9a-f]{4,40}$/i).optional() });
 
 // A byte offset into the transcript, as a query parameter: digits only (no sign, exponent nor space), a safe integer.
@@ -1041,10 +1041,10 @@ registry.registerPath({
   responses: { 200: logosResponse, 400: problem("Initials, a colour or a key not allowed") },
 });
 
-// `session` BR-83: a review waits while its kind is not `none` and it is not validated.
+// `session` BR-87: a review waits while its kind is not `none` and it is not validated.
 export const isReviewPending = (s: Pick<Session, "review">): boolean => s.review !== null && s.review.kind !== "none" && !s.review.isValidated;
 
-// sessions-live FR-188: a comment of the person on one changed line of the work's diff, Selo Ops' own, cleared once sent.
+// sessions-live FR-202: a comment of the person on one changed line of the work's diff, Selo Ops' own, cleared once sent.
 // `side`: `new`, a line numbered in the new file; `old`, a removed line, numbered in the old one.
 const commentSideSchema = z.enum(["old", "new"]);
 export const reviewCommentSchema = z
@@ -1057,15 +1057,15 @@ export const reviewCommentBodySchema = z.object({ file: z.string().trim().min(1)
 export const reviewCommentPatchSchema = z.object({ text: commentTextSchema });
 export const reviewCommentParamsSchema = z.object({ id: z.string().min(1), commentId: z.uuid() });
 const runIdSchema = z.object({ runId: z.string().min(1).max(200) });
-// `session` BR-84: the run the review was shown on, so that a click never lands on a later run; `sha`, the entry's commit
+// `session` BR-88: the run the review was shown on, so that a click never lands on a later run; `sha`, the entry's commit
 // shown, refused `409 entry_changed` once the entry was registered again.
 export const reviewValidateBodySchema = runIdSchema.extend({ sha: z.string().regex(/^[0-9a-f]{4,40}$/i).optional() });
-// `session` BR-84: the points checked, the free text; the line comments are the stored ones. A plan's takes the text alone.
+// `session` BR-88: the points checked, the free text; the line comments are the stored ones. A plan's takes the text alone.
 export const reviewCorrectionsBodySchema = runIdSchema.extend({
   points: z.array(z.string().trim().min(1).max(500)).max(20).default([]),
   text: z.string().trim().max(4000).default(""),
 });
-// `session` BR-84: `started`, the landing of its entry launched; `refused`, the launch refused (`refusal` its code, the review
+// `session` BR-88: `started`, the landing of its entry launched; `refused`, the launch refused (`refusal` its code, the review
 // still validated); `none`, no entry « Prêt » or a plan (its build sent as a reply).
 export const reviewValidatedSchema = z
   .object({ landing: z.enum(["started", "refused", "none"]), refusal: z.string().nullable() })
@@ -1075,7 +1075,7 @@ const reviewNotPending = "The session's current run is not that run (run_changed
 registry.registerPath({
   method: "post",
   path: "/v1/sessions/{id}/review/validate",
-  summary: "« Valider et merger »: record the review validated, then launch the landing of its worktree's « Prêt » entry; a plan's sends its build as a reply (`session` BR-84)",
+  summary: "« Valider et merger »: record the review validated, then launch the landing of its worktree's « Prêt » entry; a plan's sends its build as a reply (`session` BR-88)",
   request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: reviewValidateBodySchema } } } },
   responses: {
     200: { description: "Validated", content: { "application/json": { schema: reviewValidatedSchema } } },
@@ -1086,12 +1086,12 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/sessions/{id}/review/corrections",
-  summary: "« Demander des corrections »: send the points checked, the line comments and the text as `/selo-flow:pilot fix …` (a plan: `/selo-flow:blueprint revise …`), then clear the comments (`session` BR-84)",
+  summary: "« Demander des corrections »: send the points checked, the line comments and the text as `/selo-flow:pilot fix …` (a plan: `/selo-flow:blueprint revise …`), then clear the comments (`session` BR-88)",
   request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: reviewCorrectionsBodySchema } } } },
   responses: { 204: { description: "Sent" }, 404: problem("No such session"), 409: problem(reviewNotPending), 422: problem("Nothing to send (corrections_empty)") },
 });
 const commentsResponse = { description: "The session's line comments, oldest first", content: { "application/json": { schema: reviewCommentsSchema } } };
-registry.registerPath({ method: "get", path: "/v1/sessions/{id}/review/comments", summary: "The person's line comments on the session's review (sessions-live FR-188)", request: { params: sessionParamsSchema }, responses: { 200: commentsResponse } });
+registry.registerPath({ method: "get", path: "/v1/sessions/{id}/review/comments", summary: "The person's line comments on the session's review (sessions-live FR-202)", request: { params: sessionParamsSchema }, responses: { 200: commentsResponse } });
 registry.registerPath({
   method: "post",
   path: "/v1/sessions/{id}/review/comments",

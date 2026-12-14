@@ -284,7 +284,7 @@ export function LandingQueue({
     return null;
   }
   const train = trainOf(waiting, checked);
-  // « Merger la sélection » while two checked entries still wait, even every waiting one; a held one never counts (FR-69).
+  // « Merger la sélection » while two checked entries still wait, even every waiting one; a held one never counts (FR-71).
   const isSelection = waiting.filter((e) => checked.has(e.worktree) && !e.isHeld).length >= 2;
   const toggle = (worktree: string, isOn: boolean) =>
     setChecked((current) => {
@@ -353,7 +353,7 @@ export function LandingQueue({
                 <Tag size="sm" color={statusColor(statusOf(e))}>
                   {statusLabel(statusOf(e))}
                 </Tag>
-                {/* FR-69: a held entry says why, and « Relire » opens its session's review (`project` BR-19). */}
+                {/* FR-71: a held entry says why, and « Relire » opens its session's review (`project` BR-19). */}
                 {e.isHeld ? (
                   <span className={`${styles.queueSubject} ${styles.held}`}>{t("workbench.queue.held", { reason: e.review?.reason ?? t("workbench.queue.heldNoReason") })}</span>
                 ) : (

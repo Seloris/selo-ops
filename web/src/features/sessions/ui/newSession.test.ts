@@ -86,7 +86,7 @@ describe("commandOf in « Simple » (sessions-live FR-45, FR-47, FR-95)", () => 
     expect(commandOf({ ...EMPTY_FORM, request: "  Archiver en lot  " })).toBe("/selo-flow:pilot Archiver en lot --fastlane --worktree --questions all");
   });
 
-  it("adds « À relire » and « Relire le code » to the pilot only (FR-193)", () => {
+  it("adds « À relire » and « Relire le code » to the pilot only (FR-207)", () => {
     const form = { ...EMPTY_FORM, request: "x", review: true, codeReview: true };
     expect(commandOf(form)).toBe("/selo-flow:pilot x --fastlane --worktree --review --code-review --questions all");
     expect(commandOf({ ...form, resume: { kind: "blueprint", file: ".planning/blueprints/b.md", isWorktreeOnly: false } })).toBe("/selo-flow:pilot .planning/blueprints/b.md --review --code-review --questions all");

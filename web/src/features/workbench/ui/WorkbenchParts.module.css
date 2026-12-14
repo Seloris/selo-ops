@@ -293,7 +293,7 @@
   overflow-wrap: anywhere;
 }
 
-/* FR-69: a held entry waits on the person's review (`project` BR-19). */
+/* FR-71: a held entry waits on the person's review (`project` BR-19). */
 .held {
   color: var(--warn);
 }

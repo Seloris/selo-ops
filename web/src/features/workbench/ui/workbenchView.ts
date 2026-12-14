@@ -28,7 +28,7 @@ export const statusColor = (status: EntryStatus) => `var(--land-${status.replace
 // once a landing session was launched for its commit, or while another landing session of the project runs (`session` BR-49).
 export type LaunchAvailability = "hidden" | "launched" | "running" | "ready";
 
-// `project` BR-19: a held entry is never landed from here (its review validates it, sessions-live FR-188).
+// `project` BR-19: a held entry is never landed from here (its review validates it, sessions-live FR-202).
 export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "isHeld">, isLandingRunning = false): LaunchAvailability =>
   !isLandable(e) || e.isHeld ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : "ready";
 

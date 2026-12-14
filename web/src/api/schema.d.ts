@@ -2942,7 +2942,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** « Valider et merger »: record the review validated, then launch the landing of its worktree's « Prêt » entry; a plan's sends its build as a reply (`session` BR-84) */
+        /** « Valider et merger »: record the review validated, then launch the landing of its worktree's « Prêt » entry; a plan's sends its build as a reply (`session` BR-88) */
         post: {
             parameters: {
                 query?: never;
@@ -3005,7 +3005,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** « Demander des corrections »: send the points checked, the line comments and the text as `/selo-flow:pilot fix …` (a plan: `/selo-flow:blueprint revise …`), then clear the comments (`session` BR-84) */
+        /** « Demander des corrections »: send the points checked, the line comments and the text as `/selo-flow:pilot fix …` (a plan: `/selo-flow:blueprint revise …`), then clear the comments (`session` BR-88) */
         post: {
             parameters: {
                 query?: never;
@@ -3076,7 +3076,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The person's line comments on the session's review (sessions-live FR-188) */
+        /** The person's line comments on the session's review (sessions-live FR-202) */
         get: {
             parameters: {
                 query?: never;

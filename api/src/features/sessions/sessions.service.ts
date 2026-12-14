@@ -771,7 +771,7 @@ export function createSessionService({
   landingLinks: Pick<SessionLandingRepository, "list" | "setLanded">;
   // `session` BR-75, `ticket` BR-11: each session's ticket, read from the given base checkouts' tickets files.
   ticketLinks: TicketLinkReader;
-  // `session` BR-83, `project` BR-19: the reviews validated and their passes.
+  // `session` BR-87, `project` BR-19: the reviews validated and their passes.
   reviews: Pick<ReviewStore, "read">;
   // `session` BR-22: the research and recette sessions, and each research's proposals waiting (`researcher` BR-05), keyed
   // `{question id}:{index}`.
@@ -1036,7 +1036,7 @@ export function createSessionService({
         const entry = worktreeEntryOf(folder, projectId);
         return entry === undefined || entry.status === "landing" ? null : { worktree: entry.worktree, status: entry.status, isHeld: isEntryHeld(entry, validated), sha: entry.sha, review: entry.review };
       };
-      // `session` BR-83: the review of the run « Job done » shows, its points its worktree's entry's (`project` BR-19).
+      // `session` BR-87: the review of the run « Job done » shows, its points its worktree's entry's (`project` BR-19).
       const reviewOf = (session: Pick<Session, "id" | "runId" | "state" | "folder" | "projectId">): Session["review"] => {
         if (session.state !== "job-done") return null;
         const file = fileOf.get(session.id);
@@ -1479,7 +1479,7 @@ export function createSessionService({
         left.isSeeded ? left : { isSeeded: true, runs: { ...Object.fromEntries(list.filter((s) => s.isStopped && !s.isArchived && s.parentId !== null).map((s) => [s.id, s.runId])), ...left.runs } },
       );
       // A child Selo Ops stopped (BR-26) left « Job done » for « Arrêtée » on that same run: it waits on as in « Job done ».
-      // One whose review waits (BR-83) stays, so that the person still validates it.
+      // One whose review waits (BR-87) stays, so that the person still validates it.
       const done = list.filter((s) => (s.state === "job-done" || (s.state === "stopped" && s.isStopped)) && !s.isArchived && s.parentId !== null && !s.isOrchestrator && s.landingEntry === null && !isReviewPending(s) && leftListed[s.id] !== s.runId);
       if (done.length === 0) return;
       const consulted = new Map((await consultations.list()).map((c) => [c.sessionId, c.runId]));
@@ -1584,7 +1584,7 @@ export function createSessionService({
     },
 
     // `session` BR-01: each touched file's status and lines, over its recorded commits, then its uncommitted part.
-    // sessions-live FR-189: `since`, the commit the person reviewed: its tree against the working tree, since each pass
+    // sessions-live FR-203: `since`, the commit the person reviewed: its tree against the working tree, since each pass
     // re-squashes a worktree's branch (the commits after it would hold the whole work); a commit not recorded or gone
     // reads unavailable, so that no « depuis ta review » shows.
     async fileSummary(id: string, since?: string): Promise<FileSummary> {

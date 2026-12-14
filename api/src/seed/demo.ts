@@ -80,7 +80,7 @@ interface DemoSession {
   permission?: string;
   // Earlier free prompts, each a main run of its own before the current one (sessions-live FR-36); null when unreadable.
   earlier?: (string | null)[];
-  // `session` BR-83: the review its done footer asks.
+  // `session` BR-87: the review its done footer asks.
   review?: ExportReview;
 }
 
@@ -279,7 +279,7 @@ const SESSIONS: DemoSession[] = [
     next: "/selo-flow:fastlane Guide des tailles : ajouter les mesures en centimètres --worktree size-guide",
     commits: [{ sha: "3e8f1a6", subject: "feat(size-guide): size guide on the product page" }],
     files: ["web/src/features/catalog/ui/SizeGuide.tsx", ".planning/pages/product.md"] },
-  // `session` BR-83, sessions-live FR-188 to FR-191: two works « Review attendue » whose entries are « Retenu » (`project`
+  // `session` BR-87, sessions-live FR-202 to FR-205: two works « Review attendue » whose entries are « Retenu » (`project`
   // BR-19), one functional with its points, one with its code to read; a plan to read; a « Terminé » saying why.
   { id: REVIEW_FUNCTIONAL, project: "atelier-web", worktree: "tab-color", flow: "pilot", skill: "build", mode: "autonomous", phase: "job-done", age: 540, origin: "cli",
     request: "Couleur de la marque dans l’onglet du navigateur", model: OPUS, effort: "high", perms: "auto", blockers: [],
@@ -621,7 +621,7 @@ function writeDiffRepository(root: string, branch: string): Map<string, string> 
   }
 }
 
-// sessions-live FR-188: the work « Le code » reviews, a real worktree of atelier-web with its commit, so that its diff
+// sessions-live FR-202: the work « Le code » reviews, a real worktree of atelier-web with its commit, so that its diff
 // shows and takes line comments. Gives its real sha; null without git (then a recorded worktree with no diff).
 const RETURNS_LABEL_FILES: Record<string, string> = {
   "api/drizzle/0007_return_labels.sql": "CREATE TABLE return_labels (\n  id serial PRIMARY KEY,\n  order_id integer NOT NULL REFERENCES orders(id),\n  printed_at timestamptz NOT NULL DEFAULT now()\n);\n",
@@ -813,7 +813,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   });
   await notifications.add([
     notice("0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a", "atelier-web", "job-done", "Nettoyer les vieux worktrees", 86_400 + 3600),
-    // `session` BR-83: a review that waits notifies as « Review attendue ».
+    // `session` BR-87: a review that waits notifies as « Review attendue ».
     ...notified.map((s, i) => notice(s.id, s.project, s.review !== undefined && s.review.kind !== "none" ? "awaiting-review" : s.phase, titleOfDemo(s), (notified.length - i) * 1500)),
   ]);
   for (const { id } of (await notifications.list()).slice(3)) await notifications.markRead(id, new Date(now));

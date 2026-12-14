@@ -100,7 +100,7 @@ export interface NewSessionForm {
   grill: boolean;
   // FR-133: the paths of the files attached to the request and stored (`session` BR-55).
   attachments: string[];
-  // FR-193: « À relire » (`--review`) and « Relire le code » (`--code-review`), off at each opening.
+  // FR-207: « À relire » (`--review`) and « Relire le code » (`--code-review`), off at each opening.
   review: boolean;
   codeReview: boolean;
   // `workbench` FR-53: the Dashboard Projet launcher's menu, for a pilot card of « Simple », apart from « Avancé »'s.
@@ -165,7 +165,7 @@ export function offersNewWorktree(f: NewSessionForm): boolean {
 }
 export const isNewWorktree = (f: NewSessionForm) => f.newWorktree && offersNewWorktree(f);
 
-// FR-193: the review options go to `/selo-flow:pilot` only, the pilot passing them on to its lane.
+// FR-207: the review options go to `/selo-flow:pilot` only, the pilot passing them on to its lane.
 export const offersReview = (f: NewSessionForm) => (f.mode === "advanced" ? f.skill === "autonomous" || f.skill === "pilot" : isPilotCard(f.card));
 const reviewFlags = (f: NewSessionForm) => (offersReview(f) ? [...(f.review ? ["review"] : []), ...(f.codeReview ? ["code-review"] : [])] : []);
 

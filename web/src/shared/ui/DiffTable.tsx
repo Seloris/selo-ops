@@ -5,7 +5,7 @@ import styles from "./DiffTable.module.css";
 const SIGN = { add: "+", remove: "−", context: " " } as const;
 
 // What a changed line takes when `line` is given: its sign a button (`label` words it, `onPick` acts), and `below`, shown
-// under the line when not null (sessions-live FR-188's comments).
+// under the line when not null (sessions-live FR-202's comments).
 export interface DiffLineSlot {
   label: (row: CodeRow) => string;
   onPick: (row: CodeRow) => void;

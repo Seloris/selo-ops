@@ -347,7 +347,7 @@ export function NewSessionDialog({
   const worktreeOption = () =>
     offersNewWorktree(form) && option(t("sessions.new.worktree"), "--worktree", t("sessions.new.worktreeHint"), form.newWorktree, (on) => update({ newWorktree: on }));
 
-  // FR-193: « À relire » and « Relire le code », off at each opening.
+  // FR-207: « À relire » and « Relire le code », off at each opening.
   const reviewOptions = () =>
     offersReview(form) && [
       option(t("sessions.new.review"), "--review", t("sessions.new.reviewHint"), form.review, (on) => update({ review: on })),

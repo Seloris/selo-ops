@@ -100,7 +100,7 @@ export function FoldButton({
   archivedCount?: number;
   isArchivedShown?: boolean;
   onToggleArchived?: () => void;
-  // sessions-live FR-192: its sub-sessions whose review waits, on its card.
+  // sessions-live FR-206: its sub-sessions whose review waits, on its card.
   reviewCount?: number;
 }) {
   return (

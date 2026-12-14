@@ -13,7 +13,7 @@ export type ReviewValidated = components["schemas"]["ReviewValidated"];
 const commentsKey = (id: string) => [...sessionsKeys.all, "reviewComments", id] as const;
 const sinceKey = (id: string, sha: string) => [...sessionsKeys.all, "files", id, "since", sha] as const;
 
-// sessions-live FR-188, FR-189, `session` BR-84: what a session « Review attendue » reads and does: its line comments, the
+// sessions-live FR-202, FR-203, `session` BR-88: what a session « Review attendue » reads and does: its line comments, the
 // diff of the file its « Le code » shows, « +a −b depuis ta review » on a later pass, its validation and its corrections.
 // Read only while its review waits; « Le code » shows the file picked, else `firstFile`.
 export function useReview(session: Session | null, firstFile: string | null) {
@@ -33,7 +33,7 @@ export function useReview(session: Session | null, firstFile: string | null) {
     enabled: hasCode,
   });
   const diff = useFileDiffQuery(id, hasCode ? shownFile : null);
-  // FR-189: the lines changed since the commit the person reviewed, on a second pass and after.
+  // FR-203: the lines changed since the commit the person reviewed, on a second pass and after.
   const reviewedSha = review !== null && review.pass > 1 ? review.reviewedSha : null;
   const since = useQuery({
     queryKey: sinceKey(id, reviewedSha ?? ""),

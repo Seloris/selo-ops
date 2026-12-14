@@ -51,7 +51,7 @@ async function demoApp() {
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
 describe("demo", { timeout: 30_000 }, () => {
-  // `session` BR-83, `project` BR-19: the reviews the browser test reads.
+  // `session` BR-87, `project` BR-19: the reviews the browser test reads.
   it("seeds a functional review with its points, a code review, a plan, a « Terminé » with its reason, and two held entries", async () => {
     // Arrange
     const app = await demoApp();
@@ -67,7 +67,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(sessions.find((s) => s.review?.kind === "none")?.review?.reason).toMatch(/\S/);
     expect(entries.filter((e) => e.isHeld).map((e) => e.worktree).sort()).toEqual(["returns-label", "tab-color"]);
     expect(projects.length).toBeGreaterThan(0);
-    // sessions-live FR-188: the code review's work has a real diff, so that a line takes a comment.
+    // sessions-live FR-202: the code review's work has a real diff, so that a line takes a comment.
     const code = sessions.find((s) => s.review?.kind === "code")!;
     const summary = (await request(app).get(`/v1/sessions/${code.id}/files`).expect(200)).body as { files: { added: number | null }[] };
     expect(summary.files.length).toBe(3);

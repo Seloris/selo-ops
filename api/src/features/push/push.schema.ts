@@ -20,7 +20,7 @@ export const pushDeviceSchema = z
 const sessionIds = z.array(z.string().min(1).max(200)).max(2_000);
 
 // `to-validate`: « Proposition à valider », a research whose proposal waits (`researcher` BR-05); `awaiting-review`:
-// « Review attendue » (`session` BR-83).
+// « Review attendue » (`session` BR-87).
 const notifyStates = z.array(z.union([sessionStateSchema, z.enum(["to-validate", "awaiting-review"])])).max(20);
 
 // app FR-36: a project's own choice: « Personnalisé » (its states) or « Aucune » (its states kept for a later

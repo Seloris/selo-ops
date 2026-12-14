@@ -477,7 +477,7 @@ export function SessionsLivePage() {
   if (filesOpen !== null && filesOpen.sessionId !== selectedId) setFilesOpen(null);
   const fileSummary = useFileSummaryQuery(
     selected?.id ?? "",
-    // sessions-live FR-188: and for « Le code » of a review.
+    // sessions-live FR-202: and for « Le code » of a review.
     selected !== null && !selected.isOutsideSelo && selected.touchedFiles.length > 0 && (shownTab === "files" || filesWindow !== null || shownReviewOf(selected)?.kind.includes("code") === true),
   );
   // sessions-live FR-41: the earlier prompts' history, read while « Déroulé de la session » is unfolded.
@@ -485,7 +485,7 @@ export function SessionsLivePage() {
   const latestRun = selectedFull?.runs[selectedFull.runs.length - 1]?.since ?? "";
   const trails = useSessionTrailsQuery(selected?.id ?? "", latestRun, selectedFull !== null && !selectedFull.isOutsideSelo && selectedFull.runs.length > 1 && isTrailUnfolded && shownTab === "session");
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
-  // sessions-live FR-188, FR-189: the review of the selected session, while it waits.
+  // sessions-live FR-202, FR-203: the review of the selected session, while it waits.
   const review = useReview(selected, fileSummary.data?.isAvailable ? (fileSummary.data.files[0]?.file ?? null) : null);
   // sessions-live FR-68: the transcript is read while the centre shows it, « Fil » on a phone (a launch not yet seen by the
   // export has none, FR-80).
@@ -645,7 +645,7 @@ export function SessionsLivePage() {
   const errorText = archiveErrorText;
   const failed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: errorText(error), tone: "danger" });
 
-  // sessions-live FR-188 to FR-190, `session` BR-84: the review panel of a session « Review attendue »; null otherwise.
+  // sessions-live FR-202 to FR-204, `session` BR-88: the review panel of a session « Review attendue »; null otherwise.
   const reviewFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: reviewErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" });
   const shownReview = selected === null ? null : shownReviewOf(selected);
   const reviewing = selected !== null && shownReview !== null ? { session: selected, review: shownReview } : null;

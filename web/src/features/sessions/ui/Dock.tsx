@@ -60,7 +60,7 @@ export function Dock({
   tone: string | undefined;
   // It leads with what the session waits on: it may take more of a phone's screen.
   isAwaited: boolean;
-  // A review leads it (sessions-live FR-188): on a phone it takes the centre, the thread yielding.
+  // A review leads it (sessions-live FR-202): on a phone it takes the centre, the thread yielding.
   isTall?: boolean;
   isFolded: boolean;
   isExact: boolean;

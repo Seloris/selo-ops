@@ -8,7 +8,7 @@ import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { isReviewPending, type ReplyBody, type ReviewComment, type Session } from "./sessions.schema.js";
 
-// `session` BR-83, BR-84, `project` BR-19, app FR-40: Selo Ops' own data of the reviews, one row of `app_settings`.
+// `session` BR-87, BR-88, `project` BR-19, app FR-40: Selo Ops' own data of the reviews, one row of `app_settings`.
 const KEY = "reviews";
 // shortcut: the validations and reminders kept are the newest 500 of each; a review older than that reads unvalidated again.
 const KEPT = 500;
@@ -19,7 +19,7 @@ type CommentInput = Pick<ReviewComment, "file" | "side" | "line" | "text">;
 const storeSchema = z.object({
   // A run's key (`runKeyOf`) and an entry's commit (`entryKeyOf`), validated.
   validated: z.array(z.string()).catch([]),
-  // sessions-live FR-189: the corrections sent per session and its last commit then.
+  // sessions-live FR-203: the corrections sent per session and its last commit then.
   passes: z.record(z.string(), z.object({ count: z.number().int(), reviewedSha: z.string().nullable() })).catch({}),
   comments: z.record(z.string(), z.array(commentSchema)).catch({}),
   // app FR-40: the runs whose reminder was raised.
@@ -58,7 +58,7 @@ export function createReviewStore({ appSettings, clock }: { appSettings: Pick<Ap
         delete passes[sessionId];
         return { next: { ...s, passes, validated: kept([...s.validated, ...keys]) }, result: undefined };
       }),
-    // sessions-live FR-189: one more pass, its comments sent.
+    // sessions-live FR-203: one more pass, its comments sent.
     corrected: (sessionId: string, reviewedSha: string | null) =>
       change((s) => {
         const comments = { ...s.comments };
@@ -92,7 +92,7 @@ const TURN_OVER: ReadonlySet<Session["state"]> = new Set(["job-done", "turn-ende
 const WORKTREE = /\/\.claude\/worktrees\/([^/]+)/i;
 const worktreeOf = (folder: string) => WORKTREE.exec(folder.replace(/\\/g, "/"))?.[1] ?? null;
 
-// `session` BR-84: « Valider et merger », « Demander des corrections », and a plan's « Valider et lancer le build » and
+// `session` BR-88: « Valider et merger », « Demander des corrections », and a plan's « Valider et lancer le build » and
 // « Corriger le plan », each on the run the review was shown on.
 export function createReviewService({
   store,

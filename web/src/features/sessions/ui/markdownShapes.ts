@@ -14,7 +14,7 @@ export type DoneShape = {
   commits: DoneCommit[];
   changelog: string | null;
   next: { summary: string; prompt: string | null }[];
-  // `session` BR-83: the first `Review:` line of a known kind, else null.
+  // `session` BR-87: the first `Review:` line of a known kind, else null.
   review: { kind: ReviewKind; reason: string | null } | null;
 };
 

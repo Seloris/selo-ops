@@ -18,10 +18,10 @@ export type ShownState = SessionState | "paused" | "waiting" | "to-validate" | "
 
 type AgentFlags = "isBugMonitor" | "isDevAgent";
 
-// `session` BR-83: a « Job done » whose review is neither validated nor `none`; « Terminé » otherwise.
+// `session` BR-87: a « Job done » whose review is neither validated nor `none`; « Terminé » otherwise.
 export const isReviewWaiting = (s: Pick<Session, "state" | "review">) => s.state === "job-done" && s.review !== null && s.review.kind !== "none" && !s.review.isValidated;
 
-// `session` BR-84, `project` BR-19: the review the panel shows: the run's while it waits, else a held entry's whatever the
+// `session` BR-88, `project` BR-19: the review the panel shows: the run's while it waits, else a held entry's whatever the
 // run says (the person replied after the footer, a later footer with no Review line, a stopped session), so that a held
 // entry always has its answers, once the session's turn is over (never while a corrections pass works); null otherwise.
 export function shownReviewOf(s: Pick<Session, "state" | "review" | "landingEntry">): Session["review"] {
@@ -34,7 +34,7 @@ export function shownReviewOf(s: Pick<Session, "state" | "review" | "landingEntr
 // `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause »; its open session whose turn
 // ended, « En attente »; an error of its own stays « Arrêtée »; `researcher` BR-05: a research whose proposal waits,
 // « À valider » while it asks the person its proposals (`session` BR-61), until the person marks them read; `session`
-// BR-83: a review waiting, « Review attendue ».
+// BR-87: a review waiting, « Review attendue ».
 export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "attention" | "review" | AgentFlags>): ShownState {
   if (s.attention?.kind === "proposals" && !s.attention.isRead) return "to-validate";
   return isReviewWaiting(s) ? "awaiting-review" : agentOwnStateOf(s);
@@ -83,7 +83,7 @@ export const BUCKETS: Bucket[] = ["todo", "run", "rest", "done"];
 
 export const bucketOf = (state: ShownState): Bucket => BUCKET[state];
 // `session` BR-07: only a run that waits on nobody is archived without a question.
-// A review waiting (`session` BR-83) waits on the person.
+// A review waiting (`session` BR-87) waits on the person.
 export const isFinished = (s: Session) => !isReviewWaiting(s) && (bucketOf(s.state) === "rest" || bucketOf(s.state) === "done");
 export const isOpen = (s: Pick<Session, "isClosed" | "isArchived">) => !s.isClosed && !s.isArchived;
 // `session` BR-70: a reply stops and resumes the session, its new run not shown yet: it raises no notice nor sound, then or

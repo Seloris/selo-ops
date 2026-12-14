@@ -19,7 +19,7 @@ import styles from "./NotificationCenter.module.css";
 
 type State = NotifyChoice["states"][number];
 
-// app FR-36: those « à traiter » (`session` BR-04) first, then the ends of a run; « Review attendue » first (`session` BR-83).
+// app FR-36: those « à traiter » (`session` BR-04) first, then the ends of a run; « Review attendue » first (`session` BR-87).
 const TODO: State[] = ["awaiting-review", "awaiting-answer", "awaiting-permission", "awaiting-commit", "to-validate", "stopped"];
 const ENDED: State[] = ["turn-ended", "job-done"];
 

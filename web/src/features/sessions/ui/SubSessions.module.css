@@ -133,7 +133,7 @@
   }
 }
 
-/* sessions-live FR-192: « {n} review », its sub-sessions waiting on the person. */
+/* sessions-live FR-206: « {n} review », its sub-sessions waiting on the person. */
 .reviews {
   align-self: center;
   color: var(--warn);

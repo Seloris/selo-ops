@@ -73,7 +73,7 @@ describe("splitShapes, a done heading that ends nothing", () => {
     expect(splitShapes(text)).toEqual([{ kind: "done", recap: "x", commits: [], changelog: "Fixed — y.", next: [{ summary: "go on", prompt: null }], review: null }]);
   });
 
-  // selo-feed's footer-cases: the Review line (`session` BR-83).
+  // selo-feed's footer-cases: the Review line (`session` BR-87).
   it("reads a Review line after the commits, its kind and reason", () => {
     const text = "## ✅ JOB DONE\n> x\n`f677536` feat(a): b · branch `w` · not merged\nReview: functional+code — une migration, 2 choix pris sans toi\nChangelog: Ajouté — y.";
     expect(splitShapes(text)).toEqual([

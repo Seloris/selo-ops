@@ -92,7 +92,7 @@ describe("noticesOf", () => {
     expect([...resuming.raised, ...back.raised]).toEqual([]);
   });
 
-  it("raises « Review attendue » where it is checked, a « Terminé » only where « Terminé » is (`session` BR-83)", () => {
+  it("raises « Review attendue » where it is checked, a « Terminé » only where « Terminé » is (`session` BR-87)", () => {
     // Arrange
     const review: Session["review"] = { kind: "code", reason: "migration", points: [], isValidated: false, pass: 1, reviewedSha: null };
     const first = noticesOf(null, [session("a", "working"), session("b", "working")], choice({ states: ["awaiting-review"] }));

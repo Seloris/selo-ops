@@ -52,7 +52,7 @@ const trailEntrySchema = z.object({
 
 const nextStepSchema = z.object({ text: z.string(), prompt: z.string() });
 
-// `session` BR-83: the review a done footer asks, its `Review:` line; `none` reads « Terminé ».
+// `session` BR-87: the review a done footer asks, its `Review:` line; `none` reads « Terminé ».
 export const REVIEW_KINDS = ["none", "functional", "code", "functional+code", "plan"] as const;
 export const exportReviewSchema = z.object({ kind: z.enum(REVIEW_KINDS), reason: z.string().nullable() });
 
@@ -80,7 +80,7 @@ const runSchema = z.object({
   pendingCommit: z.object({ subject: z.string(), body: z.string().nullish() }).nullish(),
   question: z.string().nullish(),
   recap: z.object({ text: z.string().nullish(), commits: z.array(commitSchema).nullish() }).nullish(),
-  // `session` BR-83: set on a job-done run whose footer has a known `Review:` line; absent from an older export (read null).
+  // `session` BR-87: set on a job-done run whose footer has a known `Review:` line; absent from an older export (read null).
   review: exportReviewSchema.nullish().catch(null),
   commits: z.array(commitSchema).nullish(),
   resumePrompt: z.string().nullish(),

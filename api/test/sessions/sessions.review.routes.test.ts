@@ -12,7 +12,7 @@ import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
-// `session` BR-83, BR-84, `project` BR-19, app FR-36, FR-40: a work's review, its hold on the landing, its validation and
+// `session` BR-87, BR-88, `project` BR-19, app FR-36, FR-40: a work's review, its hold on the landing, its validation and
 // its corrections (a fake launcher here: the replies are recorded resumes, never `claude`).
 
 const WORK_ID = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
@@ -69,7 +69,7 @@ describe("reviews", () => {
   const notifications = async () => (await request(ctx.app).get("/v1/notifications").expect(200)).body.notifications as { sessionId: string; state: string }[];
 
   describe("GET /v1/sessions", () => {
-    it("reads a « Job done » whose footer asks a review as one waiting, its points from its held entry (`session` BR-83, `project` BR-19)", async () => {
+    it("reads a « Job done » whose footer asks a review as one waiting, its points from its held entry (`session` BR-87, `project` BR-19)", async () => {
       // Arrange
       heldEntry();
       await work("job-done", { kind: "functional", reason: "2 choix pris sans toi" });
@@ -161,7 +161,7 @@ describe("reviews", () => {
     });
   });
 
-  describe("POST /v1/sessions/:id/review/validate (`session` BR-84)", () => {
+  describe("POST /v1/sessions/:id/review/validate (`session` BR-88)", () => {
     it("records the review validated, lifts the hold and starts the landing of its entry", async () => {
       // Arrange
       heldEntry();
@@ -341,7 +341,7 @@ describe("reviews", () => {
     });
   });
 
-  describe("POST /v1/sessions/:id/review/corrections (`session` BR-84, sessions-live FR-189)", () => {
+  describe("POST /v1/sessions/:id/review/corrections (`session` BR-88, sessions-live FR-203)", () => {
     it("sends the points, the line comments and the text as a fix in its worktree, clears the comments, the entry still held", async () => {
       // Arrange
       heldEntry();
@@ -437,7 +437,7 @@ describe("reviews", () => {
     });
   });
 
-  describe("line comments (sessions-live FR-188)", () => {
+  describe("line comments (sessions-live FR-202)", () => {
     it("adds, edits and removes a comment, oldest first", async () => {
       // Arrange
       await work("job-done", { kind: "code", reason: "x" });
@@ -551,7 +551,7 @@ describe("reviews", () => {
     });
   });
 
-  // sessions-live FR-193: « À relire » and « Relire le code » stay options of the command.
+  // sessions-live FR-207: « À relire » and « Relire le code » stay options of the command.
   it("keeps --review and --code-review among a command's trailing options", () => {
     expect(optionsApart("/selo-flow:pilot Ajoute un tag --review --code-review --worktree --questions none")).toEqual({ request: "/selo-flow:pilot Ajoute un tag", options: "--review --code-review --worktree --questions none" });
   });

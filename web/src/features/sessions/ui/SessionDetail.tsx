@@ -184,7 +184,7 @@ export function SessionDetail({
   archiveMerge: { count: number; isPending: boolean; onArchive: () => void } | null;
   // sessions-live FR-116: the « Récap » card of the work it developed or lands, at the top of the centre; null when none.
   recapCard: ReactNode;
-  // sessions-live FR-188: its review in « Ce qui est attendu », while it waits; null otherwise.
+  // sessions-live FR-202: its review in « Ce qui est attendu », while it waits; null otherwise.
   reviewPanel?: ReactNode;
   // sessions-live FR-145: « Ticket #{n} » of the ticket it is linked to, under the « Récap » card; null when none.
   ticket: ReactNode;
@@ -867,7 +867,7 @@ export function SessionDetail({
   );
   // FR-86: the request under the title when the two differ; `session` BR-21: a note written before stays shown.
   const requestLine = requestLineOf(s);
-  // FR-191: a « Terminé » says why it asked no review.
+  // FR-205: a « Terminé » says why it asked no review.
   const noReview = noReviewReasonOf(s);
   const underTitle = (requestLine !== null || noReview !== null || s.note) && (
     <div className={styles.under}>
@@ -957,7 +957,7 @@ export function SessionDetail({
   );
   // sessions-live FR-19: the dock under the thread: what the session waits on, a landing's end or « Action suivante »,
   // then « Répondre »; folded to its head with its chevron.
-  // FR-188: a held entry's review leads the dock too, whatever the session's state.
+  // FR-202: a held entry's review leads the dock too, whatever the session's state.
   const dockKind = dockKindOf(s, { isAwaited: awaited !== null || Boolean(reviewPanel), hasNext: next.length > 0 });
   const dockHead = {
     awaited: { icon: awaited && <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />, hue: !isTodo(s) ? styles.dockCalm : awaited?.kind === "error" ? styles.dockDanger : styles.dockWarn, title: t("sessions.detail.awaited"), aside: awaited?.label },
@@ -987,7 +987,7 @@ export function SessionDetail({
           onSend: (text, _attachments, onSent) => waitAnswers.onSend(answersByWaitOf(answerSet, { answers: composerAnswersOf(setQuestions, answerDraft, text) }), onSent),
         };
   const waitReason = s.waits.length > 0 ? (shownReply?.reason ?? null) : null;
-  // A review folds « Répondre » to its line, so that its answers keep the dock's room on a phone (FR-188).
+  // A review folds « Répondre » to its line, so that its answers keep the dock's room on a phone (FR-202).
   const isReplyFolded = reply !== null && (dockKind === "next" || dockKind === "mergeDone" || waitReason !== null || Boolean(reviewPanel)) && replyHeld === null;
   const replyLineText = waitReason === null ? t("sessions.dock.replyLine") : t("sessions.reply.inlineOff", { reason: waitReason });
   const replyLine = isReplyFolded && (

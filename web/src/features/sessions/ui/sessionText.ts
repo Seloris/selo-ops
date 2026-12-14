@@ -160,7 +160,7 @@ export function awaitedOf(s: Session): Awaited | null {
     const text = tn("sessions.agent.proposalsWaiting", s.pendingProposals);
     return { kind: "question", label: t("sessions.awaited.proposals"), text, full: text, isCode: false };
   }
-  // `session` BR-83: the review says why it stops the person.
+  // `session` BR-87: the review says why it stops the person.
   if (shown === "awaiting-review" && s.review !== null) {
     const text = s.review.reason ?? t(`sessions.review.kind.${s.review.kind}` as MessageKey);
     return { kind: "review", label: t("sessions.state.awaiting-review"), text, full: text, isCode: false };

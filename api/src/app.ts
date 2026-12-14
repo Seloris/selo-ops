@@ -190,7 +190,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const sessionLandings = createSessionLandingRepository(db);
   // Claude Code's user settings: the settings window's file (`settings` BR-01), and each model's auto-compact threshold (`session` BR-52).
   const claudeSettings = createSettingsFile(claudeSettingsFile);
-  // `session` BR-83, BR-84, `project` BR-19: the reviews validated, their passes and line comments.
+  // `session` BR-87, BR-88, `project` BR-19: the reviews validated, their passes and line comments.
   const reviewStore = createReviewStore({ appSettings, clock });
   const sessions = createSessionService({
     opsExport,
