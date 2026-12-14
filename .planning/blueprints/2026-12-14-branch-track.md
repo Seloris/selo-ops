@@ -67,7 +67,9 @@ Ticket #259, part 4 of 5. Needs `project-settings` (`SELO_TARGET`) and `review-l
 - The train's merged line → « Mergé dans {branche} », the work's merged branch, else the landing checkout's branch (browser test).
 - A removed worktree (`worktreeState` `removed`) → no work branch in its chain, whatever its project file says (browser test).
 - « part seul » → only on an entry « Prêt » (browser test).
-- The board's columns → `minmax(0, 1fr)`, an empty column `minmax(40px, 0.35fr)`, a folded one 40 px, so that seven fit without sideways scroll (browser test).
+- The board's columns → a readable minimum (180 px), the board scrolling sideways inside its own area, never the page; cards never wider than their column (browser test, second round: shrunk columns spilled their cards).
+- The ticket detail → one column as wide as its pane; the branch chain and the head's buttons wrap in it, a label and its branch as one (browser test).
+- The delivered ticket's « Voir les fichiers » in the demo → not seeded: the demo's tour-notes commit is a fixed sha harbor-mobile's demo repository lacks, and a real commit on its target would thread through every seeded session (left).
 - The delivered ticket → « Pourquoi pas de review : {raison} » from its work's review of kind `none`, « Voir les fichiers » opening its landed commit's files in the explorer (mockup).
 
 ## Stages
@@ -86,5 +88,5 @@ Ticket #259, part 4 of 5. Needs `project-settings` (`SELO_TARGET`) and `review-l
 - [x] Stage 2 — api
 - [x] Stage 3 — web
 - [x] Review
-- [ ] Browser test
+- [x] Browser test
 - [ ] Spec merged

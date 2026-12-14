@@ -414,7 +414,7 @@ export function TicketBoard({
           </button>
         ))}
       </div>
-      <div className={styles.board} style={{ gridTemplateColumns: boardTemplate(folded, new Set(COLUMNS.filter((status) => columnOf(shown, status).length === 0))) }}>
+      <div className={styles.board} style={{ gridTemplateColumns: boardTemplate(folded) }}>
         {COLUMNS.map(column)}
       </div>
       <button type="button" className={styles.fab} aria-label={t("workbench.ticket.new")} title={t("workbench.ticket.new")} onClick={onNewEntry}>

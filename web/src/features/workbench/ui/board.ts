@@ -35,10 +35,10 @@ export const parseFoldedColumns = (value: unknown): TicketStatus[] =>
 export const toggleColumn = (folded: readonly TicketStatus[], status: TicketStatus): TicketStatus[] =>
   folded.includes(status) ? folded.filter((s) => s !== status) : [...folded, status];
 
-// The board's grid: a folded column takes a narrow strip, an empty one a third of a share, the others share the width,
-// so that the seven columns fit the board's area without scrolling sideways (the mockup's board).
-export const boardTemplate = (folded: ReadonlySet<TicketStatus>, empty: ReadonlySet<TicketStatus> = new Set()): string =>
-  COLUMNS.map((status) => (folded.has(status) ? "40px" : empty.has(status) ? "minmax(40px, 0.35fr)" : "minmax(0, 1fr)")).join(" ");
+// The board's grid: a folded column takes a narrow strip, the others share the width at a readable minimum; the board
+// scrolls sideways inside its own area when seven do not fit.
+export const boardTemplate = (folded: ReadonlySet<TicketStatus>): string =>
+  COLUMNS.map((status) => (folded.has(status) ? "40px" : "minmax(180px, 1fr)")).join(" ");
 
 export interface Card {
   // The address's key: the ticket's number, `e:{worktree}` or `pr:{sha}` for a card of its own (BR-08).

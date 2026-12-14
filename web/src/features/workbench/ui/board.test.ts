@@ -230,11 +230,9 @@ describe("folded columns (FR-56)", () => {
     expect(toggleColumn(["done", "new"], "done")).toEqual(["new"]);
   });
 
-  it("gives a folded column a narrow strip and an empty one a small share, so that the seven columns fit", () => {
-    const wide = "minmax(0, 1fr)";
-    const small = "minmax(40px, 0.35fr)";
+  it("gives a folded column a narrow strip, the others a readable minimum", () => {
+    const wide = "minmax(180px, 1fr)";
     expect(boardTemplate(new Set(["new", "archived"]))).toBe(["40px", wide, wide, wide, wide, wide, "40px"].join(" "));
     expect(boardTemplate(new Set())).toBe(Array(7).fill(wide).join(" "));
-    expect(boardTemplate(new Set(["new"]), new Set(["new", "accepted"]))).toBe(["40px", small, wide, wide, wide, wide, wide].join(" "));
   });
 });

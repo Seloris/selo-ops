@@ -84,6 +84,9 @@
   display: grid;
   gap: 10px;
   align-items: start;
+  /* Its own area scrolls, never the page: as a flex or grid child it may shrink below its columns' minimum. */
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
 }
 
@@ -430,8 +433,10 @@
 }
 
 /* The detail, in the journal's place (FR-48). */
+/* One column as wide as the pane, never its widest child's content: the branch chain and the head's buttons wrap in it. */
 .detail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 16px;
   min-width: 0;
@@ -439,12 +444,14 @@
 
 .detailTop {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
 }
 
 .detailTools {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

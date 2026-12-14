@@ -1,7 +1,9 @@
 .track {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .steps {
@@ -85,12 +87,17 @@
   min-width: 0;
 }
 
+/* A label and its branch wrap as one; a branch longer than the line breaks inside its pill. */
 .part {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
   max-width: 100%;
+}
+
+.part .branch {
+  min-width: 0;
 }
 
 .branch {
@@ -116,7 +123,10 @@
   color: var(--text-muted);
 }
 
+/* Its caption may wrap under the arrow, never widen the row. */
 .arrow {
+  min-width: 0;
+  max-width: 100%;
   color: var(--text-muted);
 }
 
