@@ -18373,7 +18373,7 @@
     },
     "/v1/agent-tools/read_conversation": {
       "post": {
-        "summary": "Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; another child is refused not_your_child.",
+        "summary": "Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch, or, when you are a project's dev agent, of any session of your project, a research included, whoever started it: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; any other session is refused not_your_child.",
         "parameters": [
           {
             "schema": {
@@ -18436,7 +18436,7 @@
             }
           },
           "403": {
-            "description": "The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)",
+            "description": "The caller is no orchestrator (not_orchestrator), or the session named is neither the free session attached to it nor a session of the project whose dev agent it is (not_your_child)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18688,7 +18688,7 @@
     },
     "/v1/agent-tools/ask_research": {
       "post": {
-        "summary": "Ask Selo Ops' research a question on a project (projectId from list_projects): text, the question with its context, 2000 characters at most; its answer comes in the project's « Recherches ».",
+        "summary": "Ask Selo Ops' research a question on a project (projectId from list_projects): text, the question with its context, 2000 characters at most; its answer comes in the project's « Recherches », which the project's dev agent also reads with read_conversation, its childId the agentSessionId answered.",
         "parameters": [
           {
             "schema": {

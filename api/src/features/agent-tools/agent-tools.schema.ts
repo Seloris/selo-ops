@@ -41,7 +41,7 @@ export const handOffSchema = devAgentWorkBodySchema.extend({ projectId });
 export const askResearchSchema = researchSchema.extend({ projectId });
 // `session` BR-81: a held work, by the id list_children gave.
 export const dropHeldSchema = z.strictObject({ heldId: z.string().min(1).max(100) });
-// `session` BR-81, BR-27: the free session attached to the caller, page by page, as GET /v1/sessions/{id}/conversation.
+// `session` BR-81, BR-27: the free session attached to the caller, or a session of its dev agent's project (`dev-agent` BR-18), page by page, as GET /v1/sessions/{id}/conversation.
 export const readConversationSchema = z
   .strictObject({ childId, before: z.number().int().nonnegative().optional(), from: z.number().int().nonnegative().optional() })
   .refine((q) => q.before === undefined || q.from === undefined, "before or from, not both");
@@ -123,9 +123,9 @@ export const AGENT_TOOLS = [
   { name: "answer_wait", method: "POST", input: answerWaitSchema, description: "Answer a wait of one of your children, named by the stamp list_children just gave (refused wait_changed once that wait no longer waits): answers for a question wait (each question's text to an option's label or a free text, a list of labels for a multiSelect one), behavior allow or deny (with an optional message) for a permission wait." },
   { name: "chain_after", method: "POST", input: chainAfterSchema, description: "Hold a work until one of your open children ends (childId): Selo Ops gives it back with that child's « Job done » or failure, and you launch it then." },
   { name: "drop_held", method: "POST", input: dropHeldSchema, description: "Drop a work Selo Ops holds for you (its heldId from list_children's held), only on the person's request: Selo Ops forgets it and never gives it back (held_unknown once gone)." },
-  { name: "read_conversation", method: "POST", input: readConversationSchema, description: "Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; another child is refused not_your_child." },
+  { name: "read_conversation", method: "POST", input: readConversationSchema, description: "Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch, or, when you are a project's dev agent, of any session of your project, a research included, whoever started it: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; any other session is refused not_your_child." },
   { name: "hand_off", method: "POST", input: handOffSchema, description: "Hand a work to another project's dev agent (projectId from list_projects): request, the work with its decisions; when it has one, title, ticketId (its ticket, originProjectId's when given), origin (the idea, bug or todo it comes from, its kind and its id as key; a bug refused bug_fix_elsewhere outside the project holding its defect), attachments (its files' ids, their references in the request), launch (the person's launch choices), folder (the checkout or worktree it goes on in) and source (the session and run whose next step it is). originProjectId, the project it is handed on from: only with it is a missing dev agent started, and a work refused agent_disabled (its dev agent off) or handoff_same_project; without it, a project with no dev agent is refused no_dev_agent." },
-  { name: "ask_research", method: "POST", input: askResearchSchema, description: "Ask Selo Ops' research a question on a project (projectId from list_projects): text, the question with its context, 2000 characters at most; its answer comes in the project's « Recherches »." },
+  { name: "ask_research", method: "POST", input: askResearchSchema, description: "Ask Selo Ops' research a question on a project (projectId from list_projects): text, the question with its context, 2000 characters at most; its answer comes in the project's « Recherches », which the project's dev agent also reads with read_conversation, its childId the agentSessionId answered." },
   { name: "list_tickets", method: "POST", input: listTicketsSchema, description: "Your project's tickets: id (its number), type, status, title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId; those neither done (« Livré ») nor archived (« Archivé ») unless status lists the statuses you want." },
   { name: "create_ticket", method: "POST", input: createTicketSchema, description: "Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« Accepté »)." },
   { name: "update_ticket", method: "POST", input: updateTicketSchema, description: "Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status, any of the six, set by hand as the person's drag: the links no longer move it until it is launched again." },
@@ -162,6 +162,7 @@ const json = (description: string, schema: z.ZodType) => ({ description, content
 const like = (route: string, statuses: number[]) => Object.fromEntries(statuses.map((s) => [s, problem(`As ${route}`)]));
 const notDevAgent = problem("The caller is no project's dev agent (not_dev_agent)");
 const refused = problem("The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)");
+const unreadable = problem("The caller is no orchestrator (not_orchestrator), or the session named is neither the free session attached to it nor a session of the project whose dev agent it is (not_your_child)");
 
 registry.registerPath({
   method: "get",
@@ -184,7 +185,7 @@ const responses: Record<AgentToolName, Record<number, unknown>> = {
   answer_wait: { 200: json("The wait answered", toolDoneSchema), 400: problem("An answer whose shape does not match its wait's kind (answer_kind_mismatch)"), 409: problem("The wait named no longer waits (wait_changed), or as POST /v1/sessions/{id}/waits/{stamp}/answer") },
   chain_after: { 200: json("The work chained", toolDoneSchema), 400: problem("childId and afterSessionId both, or neither"), 409: problem("As POST /v1/sessions/{id}/chained") },
   drop_held: { 200: json("The work forgotten", toolDoneSchema), 404: problem("No work of the caller held under this id (held_unknown)") },
-  read_conversation: { 200: json("A page of the conversation", conversationSchema), ...like("GET /v1/sessions/{id}/conversation", [400, 404]) },
+  read_conversation: { 200: json("A page of the conversation", conversationSchema), ...like("GET /v1/sessions/{id}/conversation", [400, 404]), 403: unreadable },
   hand_off: { 202: json("The work handed", handedWorkSchema), ...like("POST /v1/projects/{id}/dev-agent/work", [400, 404, 409, 422, 502]) },
   ask_research: { 201: json("The research asked", questionSchema), ...like("POST /v1/projects/{id}/research", [400, 404, 409, 502, 504]) },
   list_tickets: { 200: json("The caller's project's tickets", toolTicketsSchema), ...like("GET /v1/projects/{id}/tickets", [404, 503]) },
@@ -226,6 +227,6 @@ for (const tool of AGENT_TOOLS) {
     path: `/v1/agent-tools/${tool.name}`,
     summary: tool.description,
     request: tool.method === "GET" ? { headers } : { headers, body: { content: { "application/json": { schema: tool.input } } } },
-    responses: { ...responses[tool.name], 403: DEV_AGENT_TOOLS.includes(tool.name) ? notDevAgent : refused } as Parameters<typeof registry.registerPath>[0]["responses"],
+    responses: { 403: DEV_AGENT_TOOLS.includes(tool.name) ? notDevAgent : refused, ...responses[tool.name] } as Parameters<typeof registry.registerPath>[0]["responses"],
   });
 }

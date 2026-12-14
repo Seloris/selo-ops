@@ -256,6 +256,23 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("never deciding a business question in the person's place");
   });
 
+  // `dev-agent` BR-18, ticket #261: its project's sessions read by id, the ordinary orchestrator's limit unchanged.
+  it("reads a research or a session the person names by its id, then tickets and launches what it calls for, driving only its children", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("These rules come before steps 1 to 3:");
+    expect(text).toContain("read_conversation, its `childId` that id");
+    expect(text).toContain("`research-answer` block, its `answer` and its `proposals`");
+    expect(text).toContain("create_ticket then launch_ticket, this rule coming before the tickets' rule that a research creates none");
+    expect(text).toContain("First check list_tickets (in_progress, ready and done included) and list_children for the same work");
+    expect(text).toContain("one a child of yours already carries goes back to that child");
+    expect(text).toContain("still wait in « Recherches »: « Non » there, never « Oui »");
+    expect(text).toContain("never reply to it, answer its waits nor chain a work after it unless it is your child");
+    expect(orchestratorInstructionsOf(place)).not.toContain("research-answer");
+  });
+
   it("turns the person's own request to develop, fix or change into a ticket created then launched before any child (`dev-agent` BR-16)", () => {
     // Act
     const text = devAgentInstructionsOf(place);

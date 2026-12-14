@@ -214,10 +214,14 @@ export function createAgentToolService({
       return DONE;
     },
 
-    // `session` BR-81: the free session attached to the caller (BR-43) alone, archived or not; any other child refused.
+    // `session` BR-81, `dev-agent` BR-18: the free session attached to the caller (BR-43), and to a dev agent any session of
+    // its project, whoever started it, archived or not; any other refused.
     async readConversation(callerId: string | undefined, { childId, before, from }: ReadConversation) {
       const caller = await callerOf(callerId);
-      if (!(await parents.list()).some((p) => p.sessionId === childId && p.parentId === caller && p.how === "embedded")) throw new AppError(403, "not_your_child", "The session named is not the free session attached to the caller");
+      if (!(await parents.list()).some((p) => p.sessionId === childId && p.parentId === caller && p.how === "embedded")) {
+        const projectId = await devProjectOf(callerId);
+        if (projectId === null || !(await sessionsOf(projectId)).some((s) => s.id === childId)) throw new AppError(403, "not_your_child", "The session named is neither the free session attached to the caller nor a session of the project whose dev agent it is");
+      }
       return sessions.conversation(childId, { ...(before === undefined ? {} : { before }), ...(from === undefined ? {} : { from }) });
     },
 

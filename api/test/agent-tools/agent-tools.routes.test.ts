@@ -5,9 +5,10 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { agentToolsSchema, childrenSchema, toolLandingsSchema, toolProjectsSchema, toolTicketsSchema } from "../../src/features/agent-tools/agent-tools.schema.js";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
-import { landingCommandOf } from "../../src/features/launches/launches.prompt.js";
+import { landingCommandOf, RESEARCH_ANSWER_FENCE } from "../../src/features/launches/launches.prompt.js";
 import type { ExportRun, PendingFile, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { createSessionLandingRepository, createSessionParentRepository } from "../../src/features/sessions/sessions.repository.js";
+import type { Conversation } from "../../src/features/sessions/sessions.schema.js";
 import { sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
@@ -541,6 +542,106 @@ describe("agent tools", () => {
       expect([other.status, codeOf(other)]).toEqual([403, "not_your_child"]);
       expect(both.status).toBe(400);
     });
+
+    // `dev-agent` BR-18: ticket #261, a research refused to its project's dev agent.
+    describe("a project's dev agent", () => {
+      // A session with no parent whose last message is `text`.
+      const spoken = (sessionId: string, folder: string, text = "C'est fait.") => {
+        const transcriptPath = ctx.seed.transcript(`folder-${sessionId}`, sessionId, [
+          { type: "user", uuid: `u-${sessionId}`, message: { role: "user", content: "Pourquoi le total est faux ?" } },
+          { type: "assistant", uuid: `a-${sessionId}`, message: { id: `m-${sessionId}`, role: "assistant", content: [{ type: "text", text }] } },
+        ]);
+        ctx.seed.session({ ...buildSessionFile({ sessionId, root: folder, current: buildRun({ phase: "turn-ended" }) }), transcriptPath });
+      };
+
+      beforeEach(async () => {
+        await recordDevAgent(ORCHESTRATOR_ID, [PREDECESSOR_ID]);
+      });
+
+      it("reads a research of its project nobody launched for it, its answer and its proposals whole, through a predecessor's id too", async () => {
+        // Arrange
+        const answer = `\`\`\`${RESEARCH_ANSWER_FENCE}\n{"questionId": "q-1", "answer": "Le total ignore la TVA.", "proposals": [{"kind": "development", "title": "Compter la TVA", "text": "${"Détail. ".repeat(2000)}"}]}\n\`\`\``;
+        spoken(FREE_ID, root, answer);
+
+        // Act
+        const res = await tool("read_conversation", { childId: FREE_ID });
+        const throughPredecessor = await tool("read_conversation", { childId: FREE_ID }, PREDECESSOR_ID);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect((res.body as Conversation).messages.at(-1)?.parts).toEqual([{ kind: "text", text: answer }]);
+        expect(throughPredecessor.body).toEqual(res.body);
+      });
+
+      it("reads another orchestrator's child, an archived session and one of a worktree since removed", async () => {
+        // Arrange
+        await session(OTHER_CHILD_ID, "turn-ended", OTHER_ORCHESTRATOR_ID);
+        spoken(CHILD_ID, root);
+        await request(ctx.app).put(`/v1/sessions/${CHILD_ID}/archive`).expect(204);
+        spoken(FREE_ID, `${root}/.claude/worktrees/gone`);
+
+        // Act
+        const responses = [];
+        for (const childId of [OTHER_CHILD_ID, CHILD_ID, FREE_ID]) responses.push(await tool("read_conversation", { childId }));
+
+        // Assert
+        expect(responses.map((r) => r.status)).toEqual([200, 200, 200]);
+      });
+
+      it("refuses a session of another project, one in no project and one Selo Ops does not know", async () => {
+        // Arrange
+        const other = slash(ctx.code.repo("billing-web"));
+        ctx.seed.project(buildProjectFile({ root: other }));
+        spoken(FREE_ID, other);
+        spoken(CHILD_ID, `${root}-elsewhere`);
+
+        // Act
+        const responses = [];
+        for (const childId of [FREE_ID, CHILD_ID, OTHER_CHILD_ID]) responses.push(await tool("read_conversation", { childId }));
+
+        // Assert
+        for (const res of responses) expect([res.status, codeOf(res)]).toEqual([403, "not_your_child"]);
+      });
+
+      it("refuses a session of a project nested in its own project's folder", async () => {
+        // Arrange
+        ctx.seed.project(buildProjectFile({ root: `${root}/samples/todo-app` }));
+        spoken(FREE_ID, `${root}/samples/todo-app/web`);
+
+        // Act
+        const res = await tool("read_conversation", { childId: FREE_ID });
+
+        // Assert
+        expect([res.status, codeOf(res)]).toEqual([403, "not_your_child"]);
+      });
+
+      it("leaves a plain orchestrator its attached free session alone", async () => {
+        // Arrange
+        spoken(FREE_ID, root);
+
+        // Act
+        const res = await tool("read_conversation", { childId: FREE_ID }, OTHER_ORCHESTRATOR_ID);
+
+        // Assert
+        expect([res.status, codeOf(res)]).toEqual([403, "not_your_child"]);
+      });
+
+      it("still replies to, answers and chains after its own children alone", async () => {
+        // Arrange
+        const file = await session(FREE_ID, "turn-ended");
+
+        // Act
+        const responses = [
+          await tool("reply_child", { childId: FREE_ID, runId: runOf(file), prompt: "Continue" }),
+          await tool("answer_wait", { childId: FREE_ID, stamp: STAMP, behavior: "allow" }),
+          await tool("chain_after", { childId: FREE_ID, work: "Ajoute un export" }),
+        ];
+
+        // Assert
+        for (const res of responses) expect([res.status, codeOf(res)]).toEqual([403, "not_your_child"]);
+        expect(ctx.resumes).toEqual([]);
+      });
+    });
   });
 
   describe("hand_off and ask_research", () => {
@@ -564,6 +665,7 @@ describe("agent tools", () => {
       expect(res.status).toBe(201);
       expect(ctx.launches).toHaveLength(1);
       expect(ctx.launches[0]?.command).toContain("Où est calculé le total ?");
+      expect((res.body as { agentSessionId: string | null }).agentSessionId).toBe(LAUNCHED_SESSION_ID);
     });
   });
 
