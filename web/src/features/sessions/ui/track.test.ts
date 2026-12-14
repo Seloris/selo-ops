@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "../data/sessionView.ts";
-import { branchChainOf, doneWithoutYouToday, isCorrecting, isTrackWaiting, phoneSteps, reviewText, trackRowText, trackStepsOf } from "./track.ts";
+import { branchChainOf, doneWithoutYouToday, isCorrecting, isReflectionWaiting, isTrackWaiting, phoneSteps, reviewText, trackRowText, trackStepsOf } from "./track.ts";
 
 type Track = NonNullable<Session["track"]>;
 const track = (reached: Track["reached"], merged: Track["merged"] = null): Track => ({ reached, merged });
@@ -115,6 +115,10 @@ describe("trackRowText (sessions-live FR-209)", () => {
     const merged = work({ track: track("merged", { branch: "main", sha: "abc", at: null }), review: { ...code, kind: "none", reason: "rien" } });
     expect(trackRowText(merged, null, false, { state: "running", blockerCount: 1 })).toBe("Mergé dans main · Réflexion en cours");
     expect(trackRowText(merged, null, false, { state: "done", blockerCount: 2 })).toBe("Mergé dans main · 2 blocages relevés");
+    expect(trackRowText(merged, null, false, { state: "done", blockerCount: 2, waitingCount: 0 })).toBe("Mergé dans main · 2 blocages relevés");
+    expect(trackRowText(merged, null, false, { state: "done", blockerCount: 2, waitingCount: 1 })).toBe("Réflexion · 2 blocages");
+    expect(isReflectionWaiting(merged, { state: "done", blockerCount: 2, waitingCount: 1 })).toBe(true);
+    expect(isReflectionWaiting(work({}), { state: "done", blockerCount: 2, waitingCount: 1 })).toBe(false);
     expect(trackRowText(merged, null, false, { state: "none", blockerCount: 0 })).toBe("Mergé dans main · sans review : rien");
     expect(trackRowText(work({}), "Étape 2", false, { state: "done", blockerCount: 2 })).toBe("En cours · Étape 2");
   });

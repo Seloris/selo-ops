@@ -20,6 +20,18 @@ const DIFF = [
 ].join("\n");
 
 describe("diffRows", () => {
+  it("numbers no line under a hunk without numbers, as a proposed change may have", () => {
+    // Act
+    const rows = diffRows("@@ Conventions @@\n context\n+added");
+
+    // Assert
+    expect(rows).toEqual([
+      { kind: "hunk", text: "@@ Conventions @@" },
+      { kind: "context", text: "context", old: null, new: null },
+      { kind: "add", text: "added", old: null, new: null },
+    ]);
+  });
+
   it("numbers each line in the file before and after, without its sign", () => {
     // Act
     const rows = diffRows(DIFF);

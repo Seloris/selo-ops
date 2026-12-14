@@ -461,7 +461,6 @@
   "sessions.reflection.acceptedToastHint.project": "Confiée au dev agent du projet.",
   "sessions.reflection.acceptedToastHint.plugin": "Un ticket est créé dans selo-ops.",
   "sessions.reflection.refusedToast": "Proposition refusée",
-  "sessions.reflection.error.settled": "Cette proposition est déjà tranchée.",
   "sessions.reflection.error.noDevAgent": "Ce projet n’a pas de dev agent : démarre-le, puis réessaie.",
   "sessions.reflection.error.seloOpsUnknown": "Le projet selo-ops est introuvable : le ticket n’a pas pu être créé.",
   "sessions.track.inProgress": "En cours · {step}",

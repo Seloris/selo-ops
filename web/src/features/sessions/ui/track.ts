@@ -38,7 +38,10 @@ export const isTrackWaiting = (s: Pick<Session, "state" | "review" | "landingEnt
   !isCorrecting(s) && (isReviewWaiting(s) || s.landingEntry?.isHeld === true);
 
 // `reflection` BR-01, sessions-live FR-212: the work's reflection as the list sums it up.
-export type ReflectionShown = Pick<ReflectionSummary, "state" | "blockerCount">;
+export type ReflectionShown = Pick<ReflectionSummary, "state" | "blockerCount"> & Partial<Pick<ReflectionSummary, "waitingCount">>;
+// FR-209, the mockup's row: a reflection whose proposals wait on the person leads its row's line.
+export const isReflectionWaiting = (s: Pick<Session, "track">, reflection: ReflectionShown | null | undefined) =>
+  s.track?.merged != null && reflection?.state === "done" && (reflection.waitingCount ?? 0) > 0;
 const isReflecting = (track: Track, reflection: ReflectionShown | null | undefined) =>
   track.reached === "merged" && (reflection?.state === "running" || reflection?.state === "done");
 
@@ -112,8 +115,8 @@ export function reviewText(review: { kind: ReviewKind; reason: string | null }):
 }
 
 // FR-209: a row's line, its work's current step: « En review · code : {raison} », « Mergé dans {branche} · sans review :
-// {raison} », « En cours · {étape} »; once merged, its reflection: « · Réflexion en cours », « · {n} blocages relevés »;
-// null when it has none of these to say.
+// {raison} », « En cours · {étape} »; once merged, its reflection: « · Réflexion en cours », « · {n} blocages relevés »,
+// and « Réflexion · {n} blocages » alone while its proposals wait; null when it has none of these to say.
 export function trackRowText(
   s: Pick<Session, "track" | "branches" | "review" | "landingEntry">,
   step: string | null,
@@ -124,6 +127,7 @@ export function trackRowText(
   const review = workReviewOf(s);
   if (isReviewWaiting && review !== null) return reviewText(review);
   if (s.track.merged !== null) {
+    if (isReflectionWaiting(s, reflection)) return tn("sessions.track.reflectionBlockers", reflection?.blockerCount ?? 0);
     const head = t("sessions.track.mergedInto", { branch: s.track.merged.branch });
     if (isReflecting(s.track, reflection))
       return `${head} · ${reflection?.state === "done" ? tn("sessions.track.reflectionFound", reflection.blockerCount) : t("sessions.track.reflectionRunning")}`;

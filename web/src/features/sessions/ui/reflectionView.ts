@@ -12,9 +12,9 @@ export function proposalGroups<P extends Pick<ReflectionProposal, "status">>(pro
   return { waiting: proposals.filter((p) => p.status === "waiting"), settled: proposals.filter((p) => p.status !== "waiting") };
 }
 
-// BR-05: a « Oui » or « Non » refused, in the page's words by the problem's code, else the API's.
+// BR-05: a « Oui » or « Non » refused, in the page's words by the problem's code, else the API's; one settled already
+// (`proposal_settled`) is no failure: the panel reads it again.
 const REFUSALS: Record<string, MessageKey> = {
-  proposal_settled: "sessions.reflection.error.settled",
   no_dev_agent: "sessions.reflection.error.noDevAgent",
   selo_ops_unknown: "sessions.reflection.error.seloOpsUnknown",
 };

@@ -716,7 +716,7 @@ export function SessionsLivePage() {
       error={reflection.query.isError ? reflection.query.error.message : null}
       isPending={reflection.settle.isPending}
       onSettle={(proposal, isAccepted) =>
-        reflection.settle.mutate(
+        reflection.settleOnce(
           { index: proposal.index, isAccepted },
           {
             onSuccess: () =>
@@ -725,7 +725,11 @@ export function SessionsLivePage() {
                   ? { title: t("sessions.reflection.acceptedToast"), hint: t(`sessions.reflection.acceptedToastHint.${proposal.scope}`) }
                   : { title: t("sessions.reflection.refusedToast"), hint: proposal.title },
               ),
-            onError: (error) => showToast({ title: t("sessions.toast.failed"), hint: reflectionErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" }),
+            // Settled already (a twin's, another tab's): the panel reads it again, silently.
+            onError: (error) => {
+              const code = error instanceof ActionFailure ? error.code : null;
+              if (code !== "proposal_settled") showToast({ title: t("sessions.toast.failed"), hint: reflectionErrorText(code, error.message), tone: "danger" });
+            },
           },
         )
       }

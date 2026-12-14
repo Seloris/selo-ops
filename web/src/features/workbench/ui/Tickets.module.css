@@ -427,6 +427,13 @@
   min-width: 0;
 }
 
+/* A narrow column's card: its buttons tighter, so that « Lancer la correction » or « Ouvrir l’orchestrateur » fits it. */
+.cardActions button {
+  max-width: 100%;
+  padding-inline: 8px;
+  gap: 5px;
+}
+
 .phoneTabs,
 .fab {
   display: none;

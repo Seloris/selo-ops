@@ -52,9 +52,10 @@ export function diffRows(text: string): DiffRow[] {
       continue;
     }
     const body = line.text.slice(1);
-    if (line.kind === "add") rows.push({ kind: "add", text: body, old: null, new: newLine++ });
-    else if (line.kind === "remove") rows.push({ kind: "remove", text: body, old: oldLine++, new: null });
-    else rows.push({ kind: "context", text: body, old: oldLine++, new: newLine++ });
+    // A line under no numbered hunk (a proposed change written by hand, sessions-live FR-212) shows no number.
+    const old = isInHunk && line.kind !== "add" ? oldLine++ : null;
+    const next = isInHunk && line.kind !== "remove" ? newLine++ : null;
+    rows.push({ kind: line.kind, text: body, old, new: next });
   }
   return rows;
 }

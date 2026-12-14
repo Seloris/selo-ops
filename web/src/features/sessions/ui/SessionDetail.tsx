@@ -924,8 +924,9 @@ export function SessionDetail({
         <span className={styles.state}>{stateTags}</span>
         {line.map(lineButton)}
       </div>
-      {/* FR-202, FR-208: while a review waits, the head yields its room to the dock: the track on one line, no more. */}
-      {reviewPanel ? (
+      {/* FR-202, FR-208, FR-212: while a review waits, or a reflection's proposals, the head yields its room to the dock: the
+          track on one line, no more. */}
+      {reviewPanel || (reflectionPanel && (reflection?.waitingCount ?? 0) > 0) ? (
         <WorkTrack session={s} isPhone isCompact reflection={reflection} />
       ) : (
         <>

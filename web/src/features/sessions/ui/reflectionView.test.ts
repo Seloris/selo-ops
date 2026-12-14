@@ -32,7 +32,7 @@ describe("proposalGroups (sessions-live FR-212)", () => {
 
 describe("reflectionErrorText (`reflection` BR-05)", () => {
   it("words each refusal in French, else gives the API's words", () => {
-    for (const code of ["proposal_settled", "no_dev_agent", "selo_ops_unknown"]) expect(reflectionErrorText(code, "api")).not.toBe("api");
+    for (const code of ["no_dev_agent", "selo_ops_unknown"]) expect(reflectionErrorText(code, "api")).not.toBe("api");
     expect(reflectionErrorText("other", "api")).toBe("api");
     expect(reflectionErrorText(null, "api")).toBe("api");
   });
