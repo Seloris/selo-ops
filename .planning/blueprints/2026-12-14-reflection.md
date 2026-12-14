@@ -70,5 +70,5 @@ Ticket #259, part 5 of 5. Needs `project-settings` (`SELO_REFLECTION`), `review-
 - [x] Stage 2 — api
 - [x] Stage 3 — web
 - [x] Review
-- [ ] Browser test
-- [ ] Spec merged
+- [x] Browser test
+- [x] Spec merged
