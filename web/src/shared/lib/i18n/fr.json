@@ -401,6 +401,7 @@
   "sessions.review.validated": "Review validée",
   "sessions.review.validatedHint": "Rien à merger pour ce travail.",
   "sessions.review.landingStarted": "Le merge est lancé.",
+  "sessions.review.buildStarted": "Le build du plan est envoyé à la session.",
   "sessions.review.landingRefused": "Merge non lancé : {reason}. Lance-le depuis la file de merge.",
   "sessions.review.sent": "Corrections envoyées",
   "sessions.review.sentHint": "La session corrige dans son worktree, puis revient avec une nouvelle review.",

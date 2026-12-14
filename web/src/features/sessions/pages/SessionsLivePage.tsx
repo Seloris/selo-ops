@@ -680,7 +680,7 @@ export function SessionsLivePage() {
               showToast(
                 result.landing === "refused"
                   ? { title: t("sessions.review.validated"), hint: t("sessions.review.landingRefused", { reason: handOffErrorText(result.refusal) }), tone: "warn" }
-                  : { title: t("sessions.review.validated"), hint: t(result.landing === "started" ? "sessions.review.landingStarted" : "sessions.review.validatedHint") },
+                  : { title: t("sessions.review.validated"), hint: t(result.landing === "started" ? "sessions.review.landingStarted" : reviewing.review.kind === "plan" ? "sessions.review.buildStarted" : "sessions.review.validatedHint") },
               ),
             onError: reviewFailed,
           })

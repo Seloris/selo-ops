@@ -60,7 +60,8 @@ export function useReview(session: Session | null, firstFile: string | null) {
       const { error } = await api.POST("/v1/sessions/{id}/review/corrections", { params: { path: { id } }, body: { runId: session?.runId ?? "", points, text } });
       if (error !== undefined) throw actionFailureOf(error);
     },
-    onSettled: () => Promise.all([readAgain(), queryClient.invalidateQueries({ queryKey: commentsKey(id) })]),
+    // The next pass's files read again, its own and those since the review.
+    onSettled: () => Promise.all([readAgain(), queryClient.invalidateQueries({ queryKey: commentsKey(id) }), queryClient.invalidateQueries({ queryKey: sessionsKeys.files(id) })]),
   });
   const readComments = () => queryClient.invalidateQueries({ queryKey: commentsKey(id) });
   const addComment = useMutation({
