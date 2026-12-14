@@ -63,10 +63,10 @@
   color: var(--text-muted);
 }
 
+/* One row per setting, its name in a column of its own, the choices wrapping under it on a phone. */
 .seloSettingsRows {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 22px;
+  display: grid;
+  gap: 6px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -79,7 +79,7 @@
   color: var(--warn);
 }
 
-/* projects FR-27: an unreadable file leaves both choices disabled. */
+/* projects FR-27: an unreadable file leaves every choice disabled. */
 .seloSettingsRows:disabled {
   opacity: 0.5;
 }
@@ -94,6 +94,11 @@
 
 .seloSettingName {
   font-weight: 600;
+  min-width: 11em;
+}
+
+.seloSettingsNote {
+  color: var(--text-muted);
 }
 
 .worktrees {

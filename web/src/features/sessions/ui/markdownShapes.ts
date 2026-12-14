@@ -19,7 +19,8 @@ export type DoneShape = {
 export type Shape = { kind: "markdown"; text: string } | { kind: "status"; text: string } | { kind: "commit"; message: string } | DoneShape;
 
 const DONE_HEADING = /^##\s*(✅\s*)?JOB DONE\s*$/;
-const FOOTER_LINE = /^(>|`[0-9a-f]{7,40}`|Changelog:|Next:|$)/;
+// selo-feed's own: an unknown `{Word}: …` line is accepted and ignored, so a newer writer's line never voids the footer.
+const FOOTER_LINE = /^(?:>|`[0-9a-f]{7,40}`|[A-Z][A-Za-z-]*:(?:\s|$)|$)/;
 const COMMIT_SUBJECT = /^(feat|fix|refactor|perf|test|docs|style|tools|ops|chore)(\([^)]+\))?!?: \S/;
 const FENCE = /^\s*(```|~~~)/;
 const STATUS = /^Status:\s+(\S.*)$/;

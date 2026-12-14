@@ -26,6 +26,7 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 - app ~ FR-08 — « then the choices « Mode » (« Manuel · Supervisé · Auto ») and « Questions » (« Aucune · Imprévus · Métier · Toutes ») (`settings` BR-02) » → « then the flow settings of `settings` BR-22 but « Branche cible » (`settings` BR-02) »
 - sessions-live + FR-186 — « Nouvelle session » shows its project's preset (`settings` BR-24) in its header, and « Nouveau worktree » opens on when the project's own file sets « Worktree » to « Toujours », off when « Jamais » (`settings` BR-22), the person's change holding for this launch only; while neither file sets it, FR-49's last choice still applies.
 - sessions-live + FR-187 — A project block's header (FR-12) shows the project's preset (`settings` BR-24) as a tag, « Développeur » with a code icon.
+- workbench ~ FR-01 — « its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08) » → « its header names the project and its preset (« Préréglage : Développeur », `settings` BR-24) »
 
 ## Mockup
 [Sections 3 and 4, the settings and presets; plates « Les réglages du flux d'un projet » and « Les réglages » (360 px)](../mockups/2026-12-13-review-expected.html#reglages)
@@ -57,6 +58,12 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 - BR-25 loop → its own tick (`createAutoLanding`), run by `server.ts` every 10 s in Selo Ops' base checkout only, as the worktree sweep (a worktree's dev API has its own data: two APIs would land the same entry); oldest « Prêt » entry not orphan nor launched, while no landing of the project runs or starts, through `launchLanding` (Merger's refusals, the quota guard included); a refusal logged once per project and message, never retried for a commit already launched.
 - FR-186, FR-187's preset and worktree default → the web reads `GET /v1/projects/{id}/settings` once per project shown (cached, refreshed on its save, never polled: the call runs a git check), no list response changed.
 - Former « Merge automatique » → its routes, the dev agent's automerge wake and `AUTOMERGE_LINE`, `list_landings`' `automerge` removed; the dev agent's instructions say it lands on the person's request alone, Selo Ops landing the rest.
+- The Dashboard Projet's header « Mode : Manuel » (`workbench` FR-01), left without a mode by BR-22 → shows the preset, « Préréglage : Développeur » (`~ FR-01` line added; the delta had no line for it).
+- Projects' « Réglages selo » → only the key changed is sent (or `preset`), never the whole row set, so a value the panel does not know is never rewritten; a key the project's file holds with an unknown or empty value shows the default selected, as the API's effective read (not « Hérité »); « Personnalisé » a disabled option, the preset shown while another key saves staying the read one until the answer derives it; « Branche cible » a field saved when left or on Entrée, emptied for « Hérité », its placeholder « Hérité · {branch} » (« la base » while nothing is inherited), a refused name showing the save's error.
+- « Nouvelle session » (FR-186) → the preset as a tag beside « Fermer »; « Nouveau worktree » from the project's file over the user's (the user's raw `SELO_WORKTREE` from the user settings), an unknown value as « Jamais »; while a file sets it, the person's change is not remembered (FR-49), and the window waits for the user settings' read (or its failure) before presetting; the Dashboard Projet's launcher gets the same through the same hook.
+- The user's « Réglages » (app FR-08) → « Commits », « Worktree », « Review fonctionnelle », « Relecture du code », « Merge » and « Réflexion » as choices after « Questions », « Un seul commit par travail » keeping its switch; only « Questions » keeps a line of description per value.
+- A project's settings read → `staleTime: Infinity` (no refetch on focus or mount: the call runs a git check), still invalidated by a save of the user's settings; FR-187 reads one per listed project of the blocks shown, through the same cache.
+- Help FR-18 still describes `SELO_MODE` → left as it is (no delta line), an open point for the spec merge.
 
 ## Stages
 1. selo-flow — `feat(project-settings): selo-flow — nine flow settings read, SELO_MODE kept for compatibility`
@@ -75,7 +82,7 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 - [x] Stage 1 — selo-flow
 - [x] Stage 2 — selo-feed
 - [x] Stage 3 — api
-- [ ] Stage 4 — web
+- [x] Stage 4 — web
 - [ ] Review
 - [ ] Browser test
 - [ ] Spec merged

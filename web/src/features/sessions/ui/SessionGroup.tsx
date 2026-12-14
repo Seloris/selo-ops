@@ -5,6 +5,8 @@ import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { BranchIcon, ChevronRightIcon, PlusIcon, ServerIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import type { Bucket, Project } from "../data/sessionView.ts";
+import type { ProjectPreset } from "../../settings/ui/settingsForm.ts";
+import { PresetTag } from "./PresetTag.tsx";
 import { changedText } from "./sessionText.ts";
 import styles from "./SessionGroup.module.css";
 
@@ -35,8 +37,11 @@ export function ProjectHeader({
   workbench,
   server,
   logo,
+  preset,
 }: {
   project: Project;
+  // FR-187: the project's preset once read.
+  preset?: ProjectPreset | undefined;
   count: number;
   todoCount: number;
   onNewTicket?: () => void;
@@ -59,6 +64,7 @@ export function ProjectHeader({
       </button>
       {logo}
       <span className={styles.name}>{project.name}</span>
+      {preset !== undefined && <PresetTag preset={preset} />}
       <span className={styles.meta}>
         <BranchIcon />
         <span className={styles.mono}>{project.branch ?? t("sessions.group.noBranch")}</span>

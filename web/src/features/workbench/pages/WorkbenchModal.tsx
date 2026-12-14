@@ -42,12 +42,10 @@ import {
   useLaunchLandingMutation,
   useLaunchTrainMutation,
   useLaunchQaMutation,
-  useAutomergeQuery,
   useBaseBranchQuery,
   useCleanupMutation,
   useCleanupQuery,
   useOpenWorktreeMutation,
-  useSaveAutomergeMutation,
   useSaveBaseBranchMutation,
   useQaRunQuery,
   useQaRunsQuery,
@@ -141,9 +139,6 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const baseBranch = useBaseBranchQuery(projectId, isSettingsOpen);
   const saveBaseBranch = useSaveBaseBranchMutation(projectId);
-  // `workbench` FR-66: « Merge automatique », read only while « Réglages du projet » is open.
-  const automerge = useAutomergeQuery(projectId, isSettingsOpen);
-  const saveAutomerge = useSaveAutomergeMutation(projectId);
   // `workbench` FR-59: « Nettoyer les worktrees », its worktrees read only while it is open.
   const [isCleanupOpen, setCleanupOpen] = useState(false);
   const cleanupList = useCleanupQuery(projectId, isCleanupOpen);
@@ -168,7 +163,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
 
   const project = projects.data?.projects.find((p) => p.id === projectId) ?? null;
   const { createTicket, launchTicket, researchTicket, sendTicket, deepen, create: createAndThen, suggest } = useTicketCreation(projectId, project?.name ?? "", showToast);
-  const mode = settings.data?.effective.mode ?? null;
+  // `workbench` FR-01: the project's preset in the header (`settings` BR-24).
+  const preset = settings.data?.preset ?? null;
   const agent = sessions.data?.agents.find((a) => a.targetId === projectId && a.kind === "devAgent");
   const entries = landings.data?.entries ?? [];
   // `workbench` FR-42: « Livré » holds the landed works, read 30 at a time.
@@ -632,7 +628,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   return (
     <Modal
       title={t("workbench.page.title", { project: project?.name ?? "…" })}
-      subtitle={[mode === null ? null : t("workbench.page.mode", { mode: t(`settings.mode.${mode}`) }), autoCleanupText(project?.autoCleanup ?? null)].filter((s) => s !== null).join(" · ") || undefined}
+      subtitle={[preset === null ? null : t("workbench.page.preset", { preset: t(`projects.settings.preset.${preset}`) }), autoCleanupText(project?.autoCleanup ?? null)].filter((s) => s !== null).join(" · ") || undefined}
       aside={
         <>
           <Button size="sm" onClick={() => setCleanupOpen(true)}>
@@ -864,16 +860,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           saving={saveBaseBranch.isPending ? saveBaseBranch.variables : undefined}
           saveError={saveBaseBranch.isError ? errorText(codeOf(saveBaseBranch.error)) : null}
           onSave={(branch) => saveBaseBranch.mutate(branch, { onSuccess: () => showToast(t("workbench.settings.saved", { branch }), "done") })}
-          automerge={{
-            isOn: automerge.data?.isOn,
-            saving: saveAutomerge.isPending ? saveAutomerge.variables : undefined,
-            readError: automerge.isError ? errorText(codeOf(automerge.error)) : null,
-            saveError: saveAutomerge.isError ? errorText(codeOf(saveAutomerge.error)) : null,
-          }}
-          onAutomerge={(isOn) => saveAutomerge.mutate(isOn, { onSuccess: () => showToast(t(isOn ? "workbench.settings.automergeOn" : "workbench.settings.automergeOff"), "done") })}
           onClose={() => {
             saveBaseBranch.reset();
-            saveAutomerge.reset();
             setSettingsOpen(false);
           }}
         />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { QUESTIONS, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { FLOW, INHERIT, PROJECT_PRESETS, QUESTIONS, shownFlowOf, shownPresetOf, worktreeDefaultOf, type ProjectPreset, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -21,8 +21,13 @@ const empty: SettingValues = {
   SELO_MODEL_EXPLORER: null,
   SELO_ROUTING: null,
   SELO_SINGLE_COMMIT: null,
-  SELO_MODE: null,
   SELO_QUESTIONS: null,
+  SELO_COMMITS: null,
+  SELO_WORKTREE: null,
+  SELO_REVIEW: null,
+  SELO_CODE_REVIEW: null,
+  SELO_MERGE: null,
+  SELO_REFLECTION: null,
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
@@ -63,14 +68,14 @@ describe("changesOf", () => {
   });
 
   it("writes what moved and removes what came back to its default", () => {
-    const initial = choicesOf({ ...empty, SELO_MODE: "supervised", SELO_MODEL_RUNNER: "sonnet" }, catalog, off);
-    const current = { ...initial, preset: "lean", isRouting: true, mode: "manual" as const, roles: { ...initial.roles, reviewer: "fable", runner: "" } };
+    const initial = choicesOf({ ...empty, SELO_COMMITS: "auto", SELO_MODEL_RUNNER: "sonnet" }, catalog, off);
+    const current = { ...initial, preset: "lean", isRouting: true, flow: { ...initial.flow, SELO_COMMITS: "ask" }, roles: { ...initial.roles, reviewer: "fable", runner: "" } };
     expect(changesOf(initial, current, catalog)).toEqual({
       SELO_MODELS: "lean",
       SELO_MODEL_REVIEWER: "fable",
       SELO_MODEL_RUNNER: null,
       SELO_ROUTING: "on",
-      SELO_MODE: null,
+      SELO_COMMITS: null,
     });
   });
 
@@ -83,24 +88,26 @@ describe("changesOf", () => {
     expect(changesOf(on, { ...on, isSingleCommit: false }, catalog)).toEqual({ SELO_SINGLE_COMMIT: null });
   });
 
-  it("reads the mode and the questions, an unknown value as its default (settings BR-02)", () => {
-    expect(choicesOf({ ...empty, SELO_MODE: "auto", SELO_QUESTIONS: "business" }, catalog, off)).toMatchObject({ mode: "auto", questions: "business" });
-    expect(choicesOf({ ...empty, SELO_QUESTIONS: "unforeseen" }, catalog, off)).toMatchObject({ questions: "unforeseen" });
-    expect(choicesOf({ ...empty, SELO_MODE: "turbo", SELO_QUESTIONS: "some" }, catalog, off)).toMatchObject({ mode: "manual", questions: "all" });
-    expect(choicesOf(empty, catalog, off)).toMatchObject({ mode: "manual", questions: "all" });
+  it("reads each flow setting, an unknown or absent value as its default (settings BR-22)", () => {
+    const set = { ...empty, SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "off" };
+    expect(choicesOf(set, catalog, off).flow).toEqual({ SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "off" });
+    const defaults = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "open", SELO_MERGE: "ask", SELO_REFLECTION: "notes" };
+    expect(choicesOf(empty, catalog, off).flow).toEqual(defaults);
+    const unknown = { ...empty, SELO_QUESTIONS: "some", SELO_COMMITS: "yes", SELO_WORKTREE: "ALWAYS", SELO_REVIEW: "", SELO_CODE_REVIEW: "maybe", SELO_MERGE: "x", SELO_REFLECTION: "y" };
+    expect(choicesOf(unknown, catalog, off).flow).toEqual(defaults);
   });
 
   it("offers the questions from the fewest to the most (settings BR-02)", () => {
     expect(QUESTIONS).toEqual(["none", "unforeseen", "business", "all"]);
   });
 
-  it("writes SELO_MODE and SELO_QUESTIONS, and removes them when set back to Manuel and Toutes", () => {
-    const initial = choicesOf({ ...empty, SELO_MODE: "auto" }, catalog, off);
-    expect(changesOf(initial, { ...initial, mode: "supervised", questions: "none" }, catalog)).toEqual({ SELO_MODE: "supervised", SELO_QUESTIONS: "none" });
-    expect(changesOf(initial, { ...initial, questions: "unforeseen" }, catalog)).toEqual({ SELO_QUESTIONS: "unforeseen" });
-    expect(changesOf(initial, { ...initial, mode: "manual" }, catalog)).toEqual({ SELO_MODE: null });
+  it("writes a flow setting that moved, and removes it when set back to its default (settings BR-03)", () => {
+    const initial = choicesOf({ ...empty, SELO_MERGE: "auto" }, catalog, off);
+    const moved = { ...initial.flow, SELO_QUESTIONS: "none", SELO_WORKTREE: "always", SELO_CODE_REVIEW: "always", SELO_REFLECTION: "propose" };
+    expect(changesOf(initial, { ...initial, flow: moved }, catalog)).toEqual({ SELO_QUESTIONS: "none", SELO_WORKTREE: "always", SELO_CODE_REVIEW: "always", SELO_REFLECTION: "propose" });
+    expect(changesOf(initial, { ...initial, flow: { ...initial.flow, SELO_MERGE: "ask" } }, catalog)).toEqual({ SELO_MERGE: null });
     const business = choicesOf({ ...empty, SELO_QUESTIONS: "business" }, catalog, off);
-    expect(changesOf(business, { ...business, questions: "all" }, catalog)).toEqual({ SELO_QUESTIONS: null });
+    expect(changesOf(business, { ...business, flow: { ...business.flow, SELO_QUESTIONS: "all" } }, catalog)).toEqual({ SELO_QUESTIONS: null });
   });
 
   it("removes the preset's key when it is set back to the default", () => {
@@ -220,9 +227,9 @@ describe("changesOf", () => {
   });
 
   it("names the Whisper paths the API refused, from its field errors (app FR-21)", () => {
-    const sent = { SELO_MODE: "auto" as const, seloOps: { whisperProgram: "whisper-cli.exe", whisperModel: "D:/models/absent.bin" } };
+    const sent = { SELO_COMMITS: "auto" as const, seloOps: { whisperProgram: "whisper-cli.exe", whisperModel: "D:/models/absent.bin" } };
     expect(refusedPaths({ errors: { "body.seloOps.whisperModel": ["File not found: D:/models/absent.bin"] } }, sent)).toEqual({ whisperModel: "D:/models/absent.bin" });
-    expect(refusedPaths({ errors: { "body.seloOps.whisperProgram": ["File not found"], "body.SELO_MODE": ["bad"] } }, sent)).toEqual({ whisperProgram: "whisper-cli.exe" });
+    expect(refusedPaths({ errors: { "body.seloOps.whisperProgram": ["File not found"], "body.SELO_COMMITS": ["bad"] } }, sent)).toEqual({ whisperProgram: "whisper-cli.exe" });
     expect(refusedPaths({ detail: "The settings file could not be written" }, sent)).toEqual({});
     expect(refusedPaths(undefined, undefined)).toEqual({});
   });
@@ -246,15 +253,15 @@ describe("presetSummary", () => {
 
 describe("previewOf", () => {
   it("lists the keys env will hold, each marked new, changed or kept", () => {
-    const values = { ...empty, SELO_MODELS: "lean", SELO_MODE: "auto", SELO_MODEL_EXPLORER: "gpt" };
-    const preview = previewOf(values, { SELO_MODELS: null, SELO_MODEL_REVIEWER: "fable", SELO_MODE: "auto", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", SELO_QUESTIONS: "none" });
+    const values = { ...empty, SELO_MODELS: "lean", SELO_COMMITS: "auto", SELO_MODEL_EXPLORER: "gpt" };
+    const preview = previewOf(values, { SELO_MODELS: null, SELO_MODEL_REVIEWER: "fable", SELO_COMMITS: "auto", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", SELO_QUESTIONS: "none" });
     expect(preview).toEqual([
       { key: "SELO_MODEL_REVIEWER", value: "fable", mark: "add" },
       { key: "SELO_MODEL_EXPLORER", value: "gpt", mark: "same" },
       { key: "SELO_ROUTING", value: "on", mark: "add" },
       { key: "SELO_SINGLE_COMMIT", value: "on", mark: "add" },
-      { key: "SELO_MODE", value: "auto", mark: "same" },
       { key: "SELO_QUESTIONS", value: "none", mark: "add" },
+      { key: "SELO_COMMITS", value: "auto", mark: "same" },
     ]);
   });
 
@@ -295,5 +302,48 @@ describe("newSessionBlock (sessions-live FR-60)", () => {
   it("keeps the settings read before a later failed read", () => {
     expect(newSessionBlock(settings(true), true)).toBeNull();
     expect(newSessionBlock(settings(false), true)).toBe("cliOff");
+  });
+});
+
+describe("a project's flow settings (projects FR-26)", () => {
+  const flow = (key: string) => FLOW.find((f) => f.key === key)!;
+  const levels = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_SINGLE_COMMIT: "off", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "open", SELO_MERGE: "ask", SELO_TARGET: null, SELO_REFLECTION: "notes" } as const;
+  const none = { SELO_QUESTIONS: null, SELO_COMMITS: null, SELO_SINGLE_COMMIT: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_MERGE: null, SELO_REFLECTION: null, SELO_TARGET: null };
+  const project = (values: Partial<Record<keyof typeof none, string>>, preset: ProjectPreset = "custom") => ({ path: "p", state: "ok" as const, error: null, values: { ...none, ...values }, inherited: levels, effective: levels, preset, warning: null });
+
+  it("shows « Hérité » for a key the file lacks, its value, and an unknown or empty one as the default (settings BR-08, BR-22)", () => {
+    expect(shownFlowOf(flow("SELO_MERGE"), project({}), undefined)).toBe(INHERIT);
+    expect(shownFlowOf(flow("SELO_MERGE"), project({ SELO_MERGE: "auto" }), undefined)).toBe("auto");
+    expect(shownFlowOf(flow("SELO_MERGE"), project({ SELO_MERGE: "turbo" }), undefined)).toBe("ask");
+    expect(shownFlowOf(flow("SELO_REVIEW"), project({ SELO_REVIEW: "" }), undefined)).toBe("useful");
+  });
+
+  it("shows a choice being saved at once, « Hérité » for a key being removed", () => {
+    expect(shownFlowOf(flow("SELO_COMMITS"), project({ SELO_COMMITS: "ask" }), { SELO_COMMITS: "auto" })).toBe("auto");
+    expect(shownFlowOf(flow("SELO_COMMITS"), project({ SELO_COMMITS: "ask" }), { SELO_COMMITS: null })).toBe(INHERIT);
+    expect(shownFlowOf(flow("SELO_COMMITS"), project({ SELO_COMMITS: "ask" }), { SELO_MERGE: "auto" })).toBe("ask");
+  });
+
+  it("shows the preset read, a preset being saved at once, and keeps the read one while another key saves (settings BR-24)", () => {
+    expect(shownPresetOf(project({}, "developer"), undefined)).toBe("developer");
+    expect(shownPresetOf(project({}, "custom"), { preset: "careful" })).toBe("careful");
+    expect(shownPresetOf(project({}, "developer"), { SELO_MERGE: "ask" })).toBe("developer");
+    expect(PROJECT_PRESETS).toEqual(["fullAuto", "developer", "careful", "custom"]);
+  });
+});
+
+describe("worktreeDefaultOf (sessions-live FR-186)", () => {
+  it("follows the project's file, then the user's, else leaves FR-49's last choice", () => {
+    expect(worktreeDefaultOf("always", null)).toBe(true);
+    expect(worktreeDefaultOf("never", "always")).toBe(false);
+    expect(worktreeDefaultOf(null, "always")).toBe(true);
+    expect(worktreeDefaultOf(null, "never")).toBe(false);
+    expect(worktreeDefaultOf(null, null)).toBeNull();
+    expect(worktreeDefaultOf(null, undefined)).toBeNull();
+  });
+
+  it("reads an empty value as unset and an unknown one as « Jamais » (settings BR-22)", () => {
+    expect(worktreeDefaultOf(" ", "always")).toBe(true);
+    expect(worktreeDefaultOf("sometimes", null)).toBe(false);
   });
 });

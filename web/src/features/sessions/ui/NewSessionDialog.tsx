@@ -61,7 +61,8 @@ import {
   type LaunchQa,
   type RecetteMode,
 } from "./newSession.ts";
-import { QUESTIONS, type Questions } from "../../settings/ui/settingsForm.ts";
+import { QUESTIONS, type ProjectPreset, type Questions } from "../../settings/ui/settingsForm.ts";
+import { PresetTag } from "./PresetTag.tsx";
 import { ActionFailure } from "../data/actionFailure.ts";
 import type { Agent } from "../data/sessionView.ts";
 import { actionErrorText } from "./sessionText.ts";
@@ -166,8 +167,9 @@ export function NewSessionDialog({
   onRecapOpen(): void;
   onLaunch(request: LaunchRequest): void;
   onClose(): void;
-  // FR-45: the effective SELO_QUESTIONS of the project it names (`settings` BR-08), undefined while not read.
-  projectQuestions: { projectId: string; questions: Questions } | undefined;
+  // FR-45, FR-186: the effective SELO_QUESTIONS of the project it names (`settings` BR-08), its preset (BR-24) and its
+  // « Nouveau worktree » (null while no file sets « Worktree »), undefined while not read.
+  projectQuestions: { projectId: string; questions: Questions; preset: ProjectPreset; worktree: boolean | null } | undefined;
   // FR-45: the project « Dans » shows, so that the page reads its settings.
   onProjectShown(projectId: string | null): void;
   agents?: AgentPicker | undefined;
@@ -234,10 +236,13 @@ export function NewSessionDialog({
   const shownId = project?.id ?? null;
   const [presetFor, setPresetFor] = useState<string | null>(null);
   useEffect(() => onProjectShown(shownId), [shownId, onProjectShown]);
-  if (shownId !== null && projectQuestions?.projectId === shownId && presetFor !== shownId) {
+  // FR-186: « Nouveau worktree » too, from the project's « Worktree » while a file sets it, else FR-49's last choice.
+  const shown = projectQuestions?.projectId === shownId ? projectQuestions : undefined;
+  if (shownId !== null && shown !== undefined && presetFor !== shownId) {
     setPresetFor(shownId);
     // The Dashboard Projet's launcher's « Questions » (`workbench` FR-37) holds for the project the window opens on.
-    if (presetFor !== null || preset?.questions === undefined) setForm((f) => ({ ...f, questions: projectQuestions.questions }));
+    if (presetFor !== null || preset?.questions === undefined) setForm((f) => ({ ...f, questions: shown.questions }));
+    if (presetFor !== null || preset?.newWorktree === undefined) setForm((f) => ({ ...f, newWorktree: shown.worktree ?? prefs.newWorktree }));
   }
 
   // FR-135, FR-136: « Recherche » or « Recette » chosen reduces the form to its text, started at once, without the recap.
@@ -275,11 +280,13 @@ export function NewSessionDialog({
     // FR-49: only the choice the person changed is remembered, so that a preset's (FR-96, FR-102) never is.
     // FR-143: « Claude Code brut » never replaces the card remembered.
     const isCardChanged = next.card !== form.card && next.card !== "raw";
-    if (next.mode !== form.mode || isCardChanged || next.newWorktree !== form.newWorktree)
+    // FR-186: a « Nouveau worktree » the project's « Worktree » set holds for this launch only.
+    const isWorktreeChanged = next.newWorktree !== form.newWorktree && (shown?.worktree ?? null) === null;
+    if (next.mode !== form.mode || isCardChanged || isWorktreeChanged)
       onPrefs({
         ...(next.mode !== form.mode ? { mode: next.mode } : {}),
         ...(isCardChanged ? { card: next.card } : {}),
-        ...(next.newWorktree !== form.newWorktree ? { newWorktree: next.newWorktree } : {}),
+        ...(isWorktreeChanged ? { newWorktree: next.newWorktree } : {}),
       });
   };
   const openRecap = () => {
@@ -874,7 +881,14 @@ export function NewSessionDialog({
 
   return (
     <>
-      <Modal title={t("sessions.new.title")} closeLabel={t("sessions.new.close")} footer={foot} onClose={onClose}>
+      <Modal
+        title={t("sessions.new.title")}
+        closeLabel={t("sessions.new.close")}
+        footer={foot}
+        onClose={onClose}
+        // FR-186: the shown project's preset.
+        aside={shown !== undefined && <PresetTag preset={shown.preset} />}
+      >
         {error !== null && !projects ? (
           <ErrorMessage>{t("sessions.new.error", { message: error })}</ErrorMessage>
         ) : !projects ? (

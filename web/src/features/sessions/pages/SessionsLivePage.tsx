@@ -116,7 +116,7 @@ import { agentEntriesOf, agentName, autoUnfoldOf, FOLDED_KEY, parseFolded, toggl
 import { ResearcherPanel } from "../ui/ResearcherPanel.tsx";
 import { CategoryLine } from "../ui/CategoryLine.tsx";
 import { CATEGORY_AGENT, categoryAutoText, categoryBadges, categoryCalmText, categoryCount, categoryKey, isRecetteFull, splitCategories, underLine, UNFOLDED_KEY, type CategoryGroup } from "../ui/categories.ts";
-import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
+import { useProjectPresets, useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, canOrchestrateFrom, launchFailureText, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
 import { launchChoiceOf, launchedPlaceOf, nextTargetOf, type LaunchPlace } from "../ui/launchChoice.ts";
@@ -1242,6 +1242,13 @@ export function SessionsLivePage() {
   const grouped = groupSessions(withoutHidden(sessions, hiddenWorks), settings.grouping, filters, projectsById, pinnedIds, archivedShownIds);
   // The blocks not placed yet keep their pin and urgency order (FR-09).
   const blocks = settings.grouping === "project" ? orderedBy(grouped, (b) => b.key, settings.projectOrder) : grouped;
+  // sessions-live FR-106: the project as the projects list names it, from a selo session's folder.
+  const listedOf = (b: Block) => {
+    const selo = b.sessions.find((s) => !s.isOutsideSelo);
+    return selo && projectsQuery.data ? projectOfFolder(selo.folder, projectsQuery.data.projects) : null;
+  };
+  // sessions-live FR-187: the preset of each project a block shows.
+  const presets = useProjectPresets(blocks.flatMap((b) => (b.kind === "project" ? (listedOf(b)?.id ?? []) : [])));
   const closed = closedSessions(sessions, filters, projectsById, pinnedIds, archivedShownIds);
   const closedTotal = sessions.filter((s) => s.isClosed && !s.isArchived && !isClosedToValidate(s)).length;
   const hasArchives = sessions.some((s) => s.isArchived) || (query.data?.olderArchived.length ?? 0) > 0;
@@ -1529,8 +1536,7 @@ export function SessionsLivePage() {
     if (b.kind === "project" && project) {
       // sessions-live FR-12: a block only sessions outside selo show, or a folder that is no project, has no « + ».
       const selo = b.sessions.find((s) => !s.isOutsideSelo);
-      // sessions-live FR-106: the project as the projects list names it, from a session's folder.
-      const listed = selo && projectsQuery.data ? projectOfFolder(selo.folder, projectsQuery.data.projects) : null;
+      const listed = listedOf(b);
       // sessions-live FR-123: the Dashboard Projet already open behind the session comes back as it was left.
       const workbench = listed
         ? { readyCount: listed.landingReadyCount, onOpen: () => (isSwitching && listed.id === workbenchId ? showFront("workbench") : openWorkbench(listed.id, "landings")) }
@@ -1554,6 +1560,7 @@ export function SessionsLivePage() {
           onToggleFold={() => toggleProjectFold(b.key)}
           workbench={workbench}
           server={server}
+          preset={listed ? presets.get(listed.id) : undefined}
           logo={
             <LogoEditor
               name={project.name}

@@ -5171,97 +5171,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{id}/automerge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Whether the project's « Merge automatique » is on: its dev agent then lands its « Prêt » entries by itself */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The switch */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Automerge"];
-                    };
-                };
-                /** @description No such project */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        /** Switch the project's « Merge automatique » on or off, kept in Selo Ops' own data, a landing running or not */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["Automerge"];
-                };
-            };
-            responses: {
-                /** @description The switch saved */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Automerge"];
-                    };
-                };
-                /** @description Not a switch */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/projects/{id}/worktrees/cleanup": {
         parameters: {
             query?: never;
@@ -7120,7 +7029,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A project's own SELO_MODE and SELO_QUESTIONS (its .claude/settings.local.json), with what they inherit and the effective values */
+        /** A project's own flow settings (its .claude/settings.local.json), with what they inherit, the effective values and the preset */
         get: {
             parameters: {
                 query?: never;
@@ -7132,7 +7041,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The project's own selo settings, the inherited and the effective ones */
+                /** @description The project's own flow settings, the inherited and the effective ones, the preset */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7161,7 +7070,7 @@ export interface paths {
                 };
             };
         };
-        /** Save a project's own SELO_MODE and SELO_QUESTIONS: the file read again, only these keys of its env block written, null removing one */
+        /** Save a project's own flow settings, or a preset's: the file read again, only these keys of its env block written, null removing one, SELO_MODE converted */
         put: {
             parameters: {
                 query?: never;
@@ -7177,7 +7086,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The project's own selo settings, the inherited and the effective ones */
+                /** @description The project's own flow settings, the inherited and the effective ones, the preset */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -9690,7 +9599,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall), automerge (its « Merge automatique ») and mergedSessionCount (the merged sessions archive_merged_sessions would archive). */
+        /** Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall) and mergedSessionCount (the merged sessions archive_merged_sessions would archive). */
         get: {
             parameters: {
                 query?: never;
@@ -9739,7 +9648,6 @@ export interface paths {
                                 worktree: string;
                                 worktrees: string[];
                             } | null;
-                            automerge: boolean;
                             mergedSessionCount: number;
                         };
                     };
@@ -9781,7 +9689,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Land entries of your project's « File de merge », only on the person's explicit request or, while automerge is on, its « Prêt » entries by yourself (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks). */
+        /** Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks). */
         post: {
             parameters: {
                 query?: never;
@@ -11213,9 +11121,6 @@ export interface components {
         SaveBaseBranch: {
             branch: string;
         };
-        Automerge: {
-            isOn: boolean;
-        };
         CleanupPreview: {
             worktrees: components["schemas"]["CleanupWorktree"][];
         };
@@ -11618,8 +11523,13 @@ export interface components {
             SELO_MODEL_EXPLORER: string | null;
             SELO_ROUTING: string | null;
             SELO_SINGLE_COMMIT: string | null;
-            SELO_MODE: string | null;
             SELO_QUESTIONS: string | null;
+            SELO_COMMITS: string | null;
+            SELO_WORKTREE: string | null;
+            SELO_REVIEW: string | null;
+            SELO_CODE_REVIEW: string | null;
+            SELO_MERGE: string | null;
+            SELO_REFLECTION: string | null;
         };
         SeloOpsSettings: {
             cliLaunch: boolean;
@@ -11669,29 +11579,62 @@ export interface components {
                 column: number | null;
             } | null;
             values: {
-                SELO_MODE: string | null;
                 SELO_QUESTIONS: string | null;
+                SELO_COMMITS: string | null;
+                SELO_SINGLE_COMMIT: string | null;
+                SELO_WORKTREE: string | null;
+                SELO_REVIEW: string | null;
+                SELO_CODE_REVIEW: string | null;
+                SELO_MERGE: string | null;
+                SELO_REFLECTION: string | null;
+                SELO_TARGET: string | null;
             };
-            inherited: {
-                /** @enum {string} */
-                mode: "manual" | "supervised" | "auto";
-                /** @enum {string} */
-                questions: "all" | "business" | "unforeseen" | "none";
-            };
-            effective: {
-                /** @enum {string} */
-                mode: "manual" | "supervised" | "auto";
-                /** @enum {string} */
-                questions: "all" | "business" | "unforeseen" | "none";
-            };
+            inherited: components["schemas"]["FlowLevels"];
+            effective: components["schemas"]["FlowLevels"];
+            /** @enum {string} */
+            preset: "fullAuto" | "developer" | "careful" | "custom";
             /** @enum {string|null} */
             warning: "not_ignored" | null;
         };
+        FlowLevels: {
+            /** @enum {string} */
+            SELO_QUESTIONS: "all" | "business" | "unforeseen" | "none";
+            /** @enum {string} */
+            SELO_COMMITS: "ask" | "auto";
+            /** @enum {string} */
+            SELO_SINGLE_COMMIT: "off" | "on";
+            /** @enum {string} */
+            SELO_WORKTREE: "never" | "always";
+            /** @enum {string} */
+            SELO_REVIEW: "useful" | "always";
+            /** @enum {string} */
+            SELO_CODE_REVIEW: "open" | "no" | "useful" | "always";
+            /** @enum {string} */
+            SELO_MERGE: "ask" | "auto";
+            SELO_TARGET: string | null;
+            /** @enum {string} */
+            SELO_REFLECTION: "notes" | "propose" | "off";
+        };
         ProjectSeloSettingChanges: {
+            /** @enum {string} */
+            preset?: "fullAuto" | "developer" | "careful";
             /** @enum {string|null} */
-            SELO_MODE: "manual" | "supervised" | "auto" | null;
+            SELO_QUESTIONS?: "all" | "business" | "unforeseen" | "none" | null;
             /** @enum {string|null} */
-            SELO_QUESTIONS: "all" | "business" | "unforeseen" | "none" | null;
+            SELO_COMMITS?: "ask" | "auto" | null;
+            /** @enum {string|null} */
+            SELO_SINGLE_COMMIT?: "off" | "on" | null;
+            /** @enum {string|null} */
+            SELO_WORKTREE?: "never" | "always" | null;
+            /** @enum {string|null} */
+            SELO_REVIEW?: "useful" | "always" | null;
+            /** @enum {string|null} */
+            SELO_CODE_REVIEW?: "open" | "no" | "useful" | "always" | null;
+            /** @enum {string|null} */
+            SELO_MERGE?: "ask" | "auto" | null;
+            SELO_TARGET?: string | null;
+            /** @enum {string|null} */
+            SELO_REFLECTION?: "notes" | "propose" | "off" | null;
         };
         SeloSettingChanges: {
             /** @enum {string|null} */
@@ -11711,9 +11654,19 @@ export interface components {
             /** @enum {string|null} */
             SELO_SINGLE_COMMIT?: "on" | null;
             /** @enum {string|null} */
-            SELO_MODE?: "supervised" | "auto" | null;
-            /** @enum {string|null} */
             SELO_QUESTIONS?: "business" | "unforeseen" | "none" | null;
+            /** @enum {string|null} */
+            SELO_COMMITS?: "auto" | null;
+            /** @enum {string|null} */
+            SELO_WORKTREE?: "always" | null;
+            /** @enum {string|null} */
+            SELO_REVIEW?: "always" | null;
+            /** @enum {string|null} */
+            SELO_CODE_REVIEW?: "no" | "useful" | "always" | null;
+            /** @enum {string|null} */
+            SELO_MERGE?: "auto" | null;
+            /** @enum {string|null} */
+            SELO_REFLECTION?: "propose" | "off" | null;
             seloOps?: {
                 cliLaunch?: boolean;
                 bugMonitor?: boolean;

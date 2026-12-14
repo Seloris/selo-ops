@@ -62,6 +62,16 @@ describe("splitShapes, a done heading that ends nothing", () => {
     expect(splitShapes(middle)).toEqual([{ kind: "markdown", text: middle }]);
   });
 
+  it("keeps the footer whose unknown {Word}: line it ignores, its other lines read", () => {
+    const text = "## ✅ JOB DONE\n> x\n`f677536` fix(a): b · branch `main` · not pushed\nFoo: some later line\nChangelog: Fixed — y.";
+    expect(splitShapes(text)).toEqual([{ kind: "done", recap: "x", commits: [{ hash: "f677536", subject: "fix(a): b", where: "branch `main` · not pushed" }], changelog: "Fixed — y.", next: [] }]);
+  });
+
+  it("keeps a footer holding a sentence with a colon as Markdown", () => {
+    const text = "## ✅ JOB DONE\n> x\nAnd one more thing: why?";
+    expect(splitShapes(text)).toEqual([{ kind: "markdown", text }]);
+  });
+
   it("takes a style commit as a commit to approve", () => {
     expect(splitShapes("Ready:\n\n```\nstyle(app): tidy the header\n```")).toEqual([
       { kind: "markdown", text: "Ready:" },
