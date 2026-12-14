@@ -1,0 +1,70 @@
+/* sessions-live FR-212: a session's reflection, in the dock. */
+.panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.part {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.list {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+}
+
+/* A blocking point or a proposal: its line, then what explains it. */
+.lesson {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-left: 2px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+/* A proposal waiting on the person's « Oui » or « Non ». */
+.proposal {
+  border-left-color: var(--text-muted);
+  background: var(--surface-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.diff {
+  min-width: 0;
+  overflow: auto;
+  max-height: 40vh;
+}
+
+@media (max-width: 639px) {
+  .actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

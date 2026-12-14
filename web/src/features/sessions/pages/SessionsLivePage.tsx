@@ -67,6 +67,9 @@ import {
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
 import { useReview } from "../data/useReview.ts";
 import { ReviewPanel } from "../ui/ReviewPanel.tsx";
+import { ReflectionPanel } from "../ui/ReflectionPanel.tsx";
+import { improvementsToValidate, reflectionErrorText } from "../ui/reflectionView.ts";
+import { useReflection } from "../data/useReflection.ts";
 import { isBlueprintOf, lineTotals, reviewErrorText, reviewPositionOf } from "../ui/reviewView.ts";
 import { useRecreateSessionMutation } from "../data/useRecreateSessionMutation.ts";
 import { useConsultOnLeave } from "../data/useConsultOnLeave.ts";
@@ -488,6 +491,11 @@ export function SessionsLivePage() {
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
   // sessions-live FR-202, FR-203: the review of the selected session, while it waits.
   const review = useReview(selected, fileSummary.data?.isAvailable ? (fileSummary.data.files[0]?.file ?? null) : null);
+  // sessions-live FR-212, FR-213: each work's reflection as the list sums it up, and the selected one's once it ran.
+  const reflections = query.data?.reflections ?? [];
+  const reflectionSummaries = new Map(reflections.map((r) => [r.sessionId, r]));
+  const selectedReflection = selected === null ? undefined : reflectionSummaries.get(selected.id);
+  const reflection = useReflection(selected?.id ?? null, selectedReflection?.state === "done");
   // sessions-live FR-68: the transcript is read while the centre shows it, « Fil » on a phone (a launch not yet seen by the
   // export has none, FR-80).
   const conversation = useConversationQuery(selected?.id ?? "", selected !== null && !isLaunch(selected) && (!isNarrow || narrowTab === "thread"));
@@ -698,6 +706,30 @@ export function SessionsLivePage() {
           )
         }
       />
+  );
+
+  // sessions-live FR-212, `reflection` BR-05: the reflection's panel once it ran, a proposal's « Oui » or « Non ».
+  const reflectionPanel = selectedReflection?.state === "done" && (
+    <ReflectionPanel
+      reflection={reflection.query.data}
+      isLoading={reflection.query.isLoading}
+      error={reflection.query.isError ? reflection.query.error.message : null}
+      isPending={reflection.settle.isPending}
+      onSettle={(proposal, isAccepted) =>
+        reflection.settle.mutate(
+          { index: proposal.index, isAccepted },
+          {
+            onSuccess: () =>
+              showToast(
+                isAccepted
+                  ? { title: t("sessions.reflection.acceptedToast"), hint: t(`sessions.reflection.acceptedToastHint.${proposal.scope}`) }
+                  : { title: t("sessions.reflection.refusedToast"), hint: proposal.title },
+              ),
+            onError: (error) => showToast({ title: t("sessions.toast.failed"), hint: reflectionErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" }),
+          },
+        )
+      }
+    />
   );
 
   const archiveNow = (id: string) =>
@@ -1243,6 +1275,7 @@ export function SessionsLivePage() {
     landingWorksOf: (s) => landingWorksOf(s).map((w) => ({ ...w, isSelected: w.sessionId !== null && w.sessionId === selectedId && hiddenWorks.get(w.sessionId) === s.id })),
     mergeHintOf: (s) => mergeHintOf(s, sessions),
     sheetChips: (s) => <SheetChips summary={sheetSummaries.get(s.id)} onOpen={() => showSheet(s.id)} />,
+    reflectionOf: (s) => reflectionSummaries.get(s.id),
   };
   // sessions-live FR-165: the context menu open, on a session's row or card, or an agent's; none on a launch not seen yet, on
   // a session gone, nor on an agent whose switch or reset runs when no session's id is left to copy.
@@ -1787,7 +1820,7 @@ export function SessionsLivePage() {
                 {blocks.map((b) => (
                   <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))} tint={b.kind === "project" ? logoOf(projectName(b.key), logos?.[b.key]).background : undefined}>
                     {!isBlockFolded(b) && renderBlock(b)}
-                    {b.kind === "project" && !isBlockFolded(b) && <DoneWithoutYou sessions={doneWithoutYouToday(sessions.filter((s) => s.projectId === b.key), now)} onOpen={actions.onOpen} />}
+                    {b.kind === "project" && !isBlockFolded(b) && <DoneWithoutYou sessions={doneWithoutYouToday(sessions.filter((s) => s.projectId === b.key), now)} toValidate={improvementsToValidate(reflections, b.key)} onOpen={actions.onOpen} />}
                   </SessionGroup>
                 ))}
                 {showClosed && closed.sessions.length > 0 && (
@@ -1960,6 +1993,8 @@ export function SessionsLivePage() {
             landingWorks={selectedWorks}
             // FR-116: a release train's progress replaces the « Récap » card.
             reviewPanel={reviewPanel}
+            reflection={selectedReflection ?? null}
+            reflectionPanel={reflectionPanel}
             recapCard={
               recap !== null &&
               selectedWorks.length <= 1 &&

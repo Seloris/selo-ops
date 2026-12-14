@@ -15,6 +15,7 @@ import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineR
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
 import type { mergeHintOf, WorkView } from "./landingWorks.ts";
 import { endingText, fullTitleOf, laneColor, requestText, rowContext, stateLabel, toneOf, workLabel } from "./sessionText.ts";
+import type { ReflectionShown } from "./track.ts";
 import { PinButton } from "./PinControls.tsx";
 import { FoldButton } from "./SubSessions.tsx";
 import { NextButton } from "./NextAction.tsx";
@@ -71,6 +72,8 @@ export interface SessionActions {
   mergeHintOf: (s: Session) => MergeHintOf;
   // sessions-live FR-168: an open question sheet's counts on its session's row and card.
   sheetChips: (s: Session) => ReactNode;
+  // sessions-live FR-209, `reflection` BR-01: a merged work's reflection on its row's line.
+  reflectionOf: (s: Session) => ReflectionShown | undefined;
 }
 
 type MergeHintOf = ReturnType<typeof mergeHintOf>;
@@ -174,7 +177,7 @@ export function SessionList({
               <AgentMark session={s} />
               {s.title}
             </span>
-            <RowContext session={s} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} />
+            <RowContext session={s} reflection={actions.reflectionOf(s)} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} />
             <span className={styles.meta}>
               <span className={styles.lane} style={{ color: laneColor(s) }}>
                 {workLabel(s)}
@@ -347,7 +350,7 @@ function CompactDot({ session: s }: { session: Session }) {
 // sessions-live FR-11: what is awaited in its state's colour, else the step at work, else the next action in violet,
 // else nothing (its area kept, so that the row's layout holds);
 // FR-157: `lead`, the merge hint of a work's row, first.
-function RowContext({ session, lead }: { session: Session; lead?: ReactNode }) {
+function RowContext({ session, reflection, lead }: { session: Session; reflection?: ReflectionShown; lead?: ReactNode }) {
   // FR-178: a sub-session's « Job done » in place of its orchestrator's turn.
   const ending = session.parentId === null ? null : endingText(session);
   if (ending !== null) {
@@ -360,7 +363,7 @@ function RowContext({ session, lead }: { session: Session; lead?: ReactNode }) {
       </span>
     );
   }
-  const context = rowContext(session);
+  const context = rowContext(session, reflection);
   if (context.kind === "awaited") {
     const { kind, text } = context.awaited;
     return (

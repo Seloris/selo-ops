@@ -66,9 +66,11 @@ export function shownPanelTab(tabs: readonly PanelTab[], chosen: PanelTab): Pane
 
 // sessions-live FR-19: what the centre's dock leads with: what the session waits on, else a landing's end (FR-144),
 // else « Action suivante » (FR-21), else « Répondre » alone.
-export type DockKind = "awaited" | "mergeDone" | "next" | "reply";
-export function dockKindOf(s: Pick<Session, "isLanding" | "state">, has: { isAwaited: boolean; hasNext: boolean }): DockKind {
+export type DockKind = "awaited" | "reflection" | "mergeDone" | "next" | "reply";
+export function dockKindOf(s: Pick<Session, "isLanding" | "state">, has: { isAwaited: boolean; hasNext: boolean; isReflection?: boolean }): DockKind {
   if (has.isAwaited) return "awaited";
+  // FR-212: a merged work's reflection, once it ran, in the place of « Ce qui est attendu ».
+  if (has.isReflection) return "reflection";
   // FR-144: after « Job done » or « Tour terminé », never a stopped or failed train.
   if (s.isLanding && (s.state === "job-done" || s.state === "turn-ended")) return "mergeDone";
   return has.hasNext ? "next" : "reply";

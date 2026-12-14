@@ -56,6 +56,11 @@
   background: var(--done);
 }
 
+/* `reflection` BR-01: « Réflexion : rien », done but muted (a reflection that ran is the current step instead). */
+.steps li[data-step="reflection"][data-state="done"] {
+  color: var(--text-muted);
+}
+
 .steps li[data-state="now"] {
   --step: var(--working);
   font-weight: 600;

@@ -44,6 +44,11 @@ Ticket #259, part 5 of 5. Needs `project-settings` (`SELO_REFLECTION`), `review-
 - Contract → `GET /v1/sessions` adds `reflections` (state `none | running | done`, blocking points and proposals waiting counted, the list's project id for FR-213) and `GET /v1/sessions/{id}/reflection` the panel, as the question sheets; `Session`, `WorkTrack` and `trackOf` untouched: the web derives « Réflexion » from the summaries (stage 3).
 - Twins → same project, scope, file and title (case and spaces ignored), served as `alsoSeenOn` (the other works' titles); a « Oui » or « Non » settles the waiting twins with it, one hand-off.
 - Centre notification → `push.note`, a row in the centre with the existing state `to-validate` (« Proposition à valider »), never a push: no new notification state for the web to learn.
+- Track's « Réflexion » (web) → from the list's summary once merged: none or no summary « Réflexion : rien », done and muted, « Mergé dans » staying current (as the mockup draws it); `running` « Réflexion » current, « Mergé » done; `done` « Réflexion · {n} blocages » current in the done colour; before the merge, a summary is ignored.
+- Row's line (web, FR-209) → a merged work's « Mergé dans {branche} » ends « · Réflexion en cours » or « · {n} blocages relevés », in place of why no review was asked; no « Réflexion » state tag on the row (the session's state stays its own).
+- Panel's place (web) → the dock's own kind « Réflexion » (bulb icon, « {n} blocages relevés », the next action's hue as the mockup's dock), after what the session waits on and before « Action suivante », « Répondre » folded to its line; its proposals waiting first, then the settled ones with « Acceptée » (« · ticket #{n} ») or « Refusée »; « Voir le changement » unfolds the change in `DiffTable`; every model text rendered as text.
+- FR-213 (web) → the project block's quiet line shows « {n} amélioration(s) à valider » even with no work « terminée sans toi » that day (the line then without « Voir »).
+- Workbench's ticket track → left without the reflection (no summary passed): « Réflexion : rien » there once merged.
 - Worktree kept → a landing's stop of its worktree's idle sessions skips a work whose reflection will be due (a blocking point gathered or seen, « Réflexion » not « Non », none sent yet), so that `landing.mjs` keeps its worktree (`kept: live session`); a `due` or `sent` work's folder joins the cleanup's `liveFolders` (skip `live_session`), no new skip reason.
 
 ## Stages
@@ -60,7 +65,7 @@ Ticket #259, part 5 of 5. Needs `project-settings` (`SELO_REFLECTION`), `review-
 ## Progress
 - [x] Stage 1 — selo-flow
 - [x] Stage 2 — api
-- [ ] Stage 3 — web
+- [x] Stage 3 — web
 - [ ] Review
 - [ ] Browser test
 - [ ] Spec merged

@@ -126,18 +126,21 @@ export function ProjectHeader({
 }
 
 // sessions-live FR-210: under a project's rows, « {n} terminées sans toi aujourd'hui », « Voir » listing them, each opening
-// its session.
-export function DoneWithoutYou({ sessions, onOpen }: { sessions: readonly { id: string; title: string }[]; onOpen: (id: string) => void }) {
+// its session; FR-213: « {n} amélioration à valider » while reflection proposals of the project wait.
+export function DoneWithoutYou({ sessions, toValidate, onOpen }: { sessions: readonly { id: string; title: string }[]; toValidate: number; onOpen: (id: string) => void }) {
   const [isOpen, setOpen] = useState(false);
-  if (sessions.length === 0) return null;
+  if (sessions.length === 0 && toValidate === 0) return null;
   return (
     <div className={styles.quiet}>
       <span className={styles.quietHead}>
         <CheckIcon />
-        <b>{tn("sessions.group.doneWithoutYou", sessions.length)}</b>
-        <Button size="sm" variant="ghost" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
-          {t(isOpen ? "sessions.group.doneWithoutYouHide" : "sessions.group.doneWithoutYouShow")}
-        </Button>
+        {sessions.length > 0 && <b>{tn("sessions.group.doneWithoutYou", sessions.length)}</b>}
+        {toValidate > 0 && <span>{tn("sessions.group.toValidate", toValidate)}</span>}
+        {sessions.length > 0 && (
+          <Button size="sm" variant="ghost" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+            {t(isOpen ? "sessions.group.doneWithoutYouHide" : "sessions.group.doneWithoutYouShow")}
+          </Button>
+        )}
       </span>
       {isOpen && (
         <ul className={styles.quietList}>

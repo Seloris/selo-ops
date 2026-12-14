@@ -1,4 +1,5 @@
-import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import type { ReflectionSummary } from "../data/useReflection.ts";
 import { isReviewWaiting, type Session } from "../data/sessionView.ts";
 
 // `session` BR-89, BR-90, sessions-live FR-208 to FR-210, `workbench` FR-48: where a work stands and which branch goes
@@ -36,15 +37,24 @@ export const isCorrecting = (s: Pick<Session, "state" | "review" | "landingEntry
 export const isTrackWaiting = (s: Pick<Session, "state" | "review" | "landingEntry" | "track">): boolean =>
   !isCorrecting(s) && (isReviewWaiting(s) || s.landingEntry?.isHeld === true);
 
+// `reflection` BR-01, sessions-live FR-212: the work's reflection as the list sums it up.
+export type ReflectionShown = Pick<ReflectionSummary, "state" | "blockerCount">;
+const isReflecting = (track: Track, reflection: ReflectionShown | null | undefined) =>
+  track.reached === "merged" && (reflection?.state === "running" || reflection?.state === "done");
+
 // BR-89: every step up to the one reached done, the next one current; « Mergé » is itself the current step once reached;
 // a review of kind `none` reads « Sans review », struck through, one under corrections « Corrections · {kind} »;
-// « Réflexion » says « rien » until it runs.
-export function trackStepsOf(track: Track, reviewKind: ReviewKind | null, target: string, isCorrectingNow = false): ShownStep[] {
+// once merged, « Réflexion : rien » (done, muted) until a reflection runs, then « Réflexion » current, and once it ran
+// « Réflexion · {n} blocages », current in the done colour.
+export function trackStepsOf(track: Track, reviewKind: ReviewKind | null, target: string, isCorrectingNow = false, reflection: ReflectionShown | null = null): ShownStep[] {
   const reached = TRACK_STEPS.indexOf(track.reached);
-  const current = track.reached === "merged" ? reached : reached + 1;
+  const isRunning = isReflecting(track, reflection);
+  const isMergedNow = track.reached === "merged" && !isRunning;
+  const current = isMergedNow ? reached : reached + 1;
   return TRACK_STEPS.map((step, index) => {
     const isSkipped = step === "review" && reviewKind === "none";
-    const state: StepState = isSkipped ? "skip" : index === current ? "now" : index < current ? "done" : "todo";
+    const isNothing = step === "reflection" && isMergedNow;
+    const state: StepState = isSkipped ? "skip" : isNothing ? "done" : index === current ? "now" : index < current ? "done" : "todo";
     const label =
       step === "review"
         ? isSkipped
@@ -58,10 +68,13 @@ export function trackStepsOf(track: Track, reviewKind: ReviewKind | null, target
           ? index <= reached
             ? t("sessions.track.mergedInto", { branch: track.merged?.branch ?? target })
             : t("sessions.track.step.merged")
-          : step === "reflection" && reached >= TRACK_STEPS.indexOf("merged")
+          : isNothing
             ? t("sessions.track.reflectionNone")
-            : t(`sessions.track.step.${step}` as MessageKey);
-    return { step, label, state, isOk: step === "merged" && track.reached === "merged" };
+            : step === "reflection" && isRunning && reflection?.state === "done"
+              ? tn("sessions.track.reflectionBlockers", reflection.blockerCount)
+              : t(`sessions.track.step.${step}` as MessageKey);
+    const isOk = step === "merged" ? isMergedNow : step === "reflection" && isRunning && reflection?.state === "done";
+    return { step, label, state, isOk };
   });
 }
 
@@ -99,13 +112,21 @@ export function reviewText(review: { kind: ReviewKind; reason: string | null }):
 }
 
 // FR-209: a row's line, its work's current step: « En review · code : {raison} », « Mergé dans {branche} · sans review :
-// {raison} », « En cours · {étape} »; null when it has none of these to say.
-export function trackRowText(s: Pick<Session, "track" | "branches" | "review" | "landingEntry">, step: string | null, isReviewWaiting: boolean): string | null {
+// {raison} », « En cours · {étape} »; once merged, its reflection: « · Réflexion en cours », « · {n} blocages relevés »;
+// null when it has none of these to say.
+export function trackRowText(
+  s: Pick<Session, "track" | "branches" | "review" | "landingEntry">,
+  step: string | null,
+  isReviewWaiting: boolean,
+  reflection: ReflectionShown | null = null,
+): string | null {
   if (s.track === null) return null;
   const review = workReviewOf(s);
   if (isReviewWaiting && review !== null) return reviewText(review);
   if (s.track.merged !== null) {
     const head = t("sessions.track.mergedInto", { branch: s.track.merged.branch });
+    if (isReflecting(s.track, reflection))
+      return `${head} · ${reflection?.state === "done" ? tn("sessions.track.reflectionFound", reflection.blockerCount) : t("sessions.track.reflectionRunning")}`;
     if (review?.kind !== "none") return head;
     return `${head} · ${review.reason === null ? t("sessions.track.noReviewShort") : t("sessions.track.noReviewWhy", { reason: review.reason })}`;
   }

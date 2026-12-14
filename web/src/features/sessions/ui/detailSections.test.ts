@@ -87,6 +87,11 @@ describe("dockKindOf", () => {
     expect(dockKindOf(session({ state: "job-done" }), { isAwaited: false, hasNext: true })).toBe("next");
     expect(dockKindOf(session({ state: "turn-ended" }), { isAwaited: false, hasNext: false })).toBe("reply");
   });
+
+  it("shows a reflection that ran in the place of the next action, never over what the session waits on (sessions-live FR-212)", () => {
+    expect(dockKindOf(session({ state: "job-done" }), { isAwaited: false, hasNext: true, isReflection: true })).toBe("reflection");
+    expect(dockKindOf(session({ state: "job-done" }), { isAwaited: true, hasNext: false, isReflection: true })).toBe("awaited");
+  });
 });
 
 describe("isEndOfThread", () => {

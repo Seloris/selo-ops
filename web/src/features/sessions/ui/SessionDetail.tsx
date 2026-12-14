@@ -4,7 +4,7 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, BulbIcon, CheckIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
@@ -37,6 +37,7 @@ import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { answerSetOf, answersByWaitOf, composerAnswersOf, isAnswerComplete, type AnswerDraft } from "./waits.ts";
 import { noReviewReasonOf } from "./reviewView.ts";
 import { WorkTrack } from "./WorkTrack.tsx";
+import type { ReflectionShown } from "./track.ts";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, fullTitleOf, laneColor, nextCommands, requestLineOf, resumeCommand, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -107,6 +108,8 @@ export function SessionDetail({
   archiveMerge,
   recapCard,
   reviewPanel = null,
+  reflection = null,
+  reflectionPanel = null,
   ticket,
   notedBugs,
   newSessionOff,
@@ -187,6 +190,10 @@ export function SessionDetail({
   recapCard: ReactNode;
   // sessions-live FR-202: its review in « Ce qui est attendu », while it waits; null otherwise.
   reviewPanel?: ReactNode;
+  // sessions-live FR-212, `reflection` BR-01: its work's reflection as the list sums it up, for its track and the dock's
+  // head; the panel once it ran, null otherwise.
+  reflection?: ReflectionShown | null;
+  reflectionPanel?: ReactNode;
   // sessions-live FR-145: « Ticket #{n} » of the ticket it is linked to, under the « Récap » card; null when none.
   ticket: ReactNode;
   // sessions-live FR-150: the bugs a research noted, under its ticket; null when none.
@@ -878,7 +885,7 @@ export function SessionDetail({
     </div>
   );
   // FR-208: its work's track and branches, under the title.
-  const workTrack = <WorkTrack session={s} isPhone={isSmall} />;
+  const workTrack = <WorkTrack session={s} isPhone={isSmall} reflection={reflection} />;
   // FR-19: the title line, one meta line, one action line.
   const head = isColumns ? (
     <div className={styles.head}>
@@ -919,7 +926,7 @@ export function SessionDetail({
       </div>
       {/* FR-202, FR-208: while a review waits, the head yields its room to the dock: the track on one line, no more. */}
       {reviewPanel ? (
-        <WorkTrack session={s} isPhone isCompact />
+        <WorkTrack session={s} isPhone isCompact reflection={reflection} />
       ) : (
         <>
           {underTitle}
@@ -970,9 +977,11 @@ export function SessionDetail({
   // sessions-live FR-19: the dock under the thread: what the session waits on, a landing's end or « Action suivante »,
   // then « Répondre »; folded to its head with its chevron.
   // FR-202: a held entry's review leads the dock too, whatever the session's state.
-  const dockKind = dockKindOf(s, { isAwaited: awaited !== null || Boolean(reviewPanel), hasNext: next.length > 0 });
+  const dockKind = dockKindOf(s, { isAwaited: awaited !== null || Boolean(reviewPanel), hasNext: next.length > 0, isReflection: Boolean(reflectionPanel) });
   const dockHead = {
     awaited: { icon: awaited && <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />, hue: !isTodo(s) ? styles.dockCalm : awaited?.kind === "error" ? styles.dockDanger : styles.dockWarn, title: t("sessions.detail.awaited"), aside: awaited?.label },
+    // FR-212: the mockup's « Réflexion · {n} blocages relevés », on the next action's hue it stands in for.
+    reflection: { icon: <BulbIcon />, hue: styles.dockNext, title: t("sessions.reflection.title"), aside: tn("sessions.track.reflectionFound", reflection?.blockerCount ?? 0) },
     mergeDone: { icon: <CheckIcon />, hue: styles.dockLanding, title: t("sessions.dock.mergeDone"), aside: undefined },
     next: { icon: <PromptIcon />, hue: styles.dockNext, title: t("sessions.actions.next"), aside: undefined },
     reply: { icon: <ChatIcon />, hue: styles.dockCalm, title: calmText(s), aside: undefined },
@@ -1000,7 +1009,7 @@ export function SessionDetail({
         };
   const waitReason = s.waits.length > 0 ? (shownReply?.reason ?? null) : null;
   // A review folds « Répondre » to its line, so that its answers keep the dock's room on a phone (FR-202).
-  const isReplyFolded = reply !== null && (dockKind === "next" || dockKind === "mergeDone" || waitReason !== null || Boolean(reviewPanel)) && replyHeld === null;
+  const isReplyFolded = reply !== null && (dockKind === "next" || dockKind === "reflection" || dockKind === "mergeDone" || waitReason !== null || Boolean(reviewPanel)) && replyHeld === null;
   const replyLineText = waitReason === null ? t("sessions.dock.replyLine") : t("sessions.reply.inlineOff", { reason: waitReason });
   const replyLine = isReplyFolded && (
     <button type="button" className={styles.replyLine} title={waitReason ?? undefined} onClick={() => setReplyHeld("opened")}>
@@ -1018,6 +1027,7 @@ export function SessionDetail({
         )}
         {dockKind === "awaited" && commitBody && <pre className={styles.commitBody}>{commitBody}</pre>}
         {dockKind === "awaited" && reviewPanel}
+        {dockKind === "reflection" && reflectionPanel}
         {dockKind === "next" && nextBody}
         {dockKind === "mergeDone" && archiveMerge !== null && (
           <div className={styles.mergeDone}>
@@ -1052,7 +1062,7 @@ export function SessionDetail({
       label={dockHead.title}
       tone={dockHead.hue}
       isAwaited={dockKind === "awaited"}
-      isTall={Boolean(reviewPanel)}
+      isTall={Boolean(reviewPanel) || dockKind === "reflection"}
       isFolded={isDockFolded}
       isExact={isFieldOpen}
       height={isFieldOpen ? dockHeights.reply : dockHeights.content}
@@ -1073,7 +1083,7 @@ export function SessionDetail({
         </span>
         {/* sessions-live FR-153: « J'ai lu » on what the session asks, not read yet. */}
         {dockKind === "awaited" && isTodo(s) && s.attention?.isRead === false && <AttentionRead isPending={waitAnswers.isReadingAttention} onRead={waitAnswers.onReadAttention} />}
-        {(dockKind === "next" || dockKind === "mergeDone") && closeChip}
+        {(dockKind === "next" || dockKind === "reflection" || dockKind === "mergeDone") && closeChip}
         <IconButton label={t(isDockFolded ? "sessions.dock.unfold" : "sessions.dock.fold")} aria-expanded={!isDockFolded} aria-controls={dockId} onClick={() => onDockFolded(!isDockFolded)}>
           {isDockFolded ? <ChevronRightIcon /> : <ChevronDownIcon />}
         </IconButton>

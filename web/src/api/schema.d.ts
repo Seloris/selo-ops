@@ -1206,6 +1206,7 @@ export interface paths {
                             plugins: components["schemas"]["InstalledPlugin"][];
                             agents: components["schemas"]["Agent"][];
                             questionSheets: components["schemas"]["QuestionSheetSummary"][];
+                            reflections: components["schemas"]["ReflectionSummary"][];
                             olderArchived: {
                                 projectId: string;
                                 count: number;
@@ -3242,6 +3243,123 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/v1/sessions/{id}/reflection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reflection of the work the session developed, once merged (sessions-live FR-212) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The work's reflection */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reflection"];
+                    };
+                };
+                /** @description No reflection shown for the session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/reflection/proposals/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Settle a reflection's proposal: « Oui » hands a project's change to its dev agent, a plugin's to a « Dev » ticket of Selo Ops' project, its waiting twins with it; « Non » refuses it (`reflection` BR-05) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    index: number | null;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SettleReflectionProposal"];
+                };
+            };
+            responses: {
+                /** @description The work's reflection */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reflection"];
+                    };
+                };
+                /** @description No such reflection, or no such proposal */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The proposal is settled already (proposal_settled), or the project has no dev agent (no_dev_agent) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Selo Ops' own project is not in the export (selo_ops_unknown) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/sessions/{id}/recreate": {
@@ -10808,6 +10926,15 @@ export interface components {
             discussionCount: number;
             isDiscussionWorking: boolean;
         };
+        ReflectionSummary: {
+            sessionId: string;
+            projectId: string;
+            state: components["schemas"]["ReflectionState"];
+            blockerCount: number;
+            waitingCount: number;
+        };
+        /** @enum {string} */
+        ReflectionState: "none" | "running" | "done";
         OlderArchivedSessions: {
             sessions: components["schemas"]["SessionRow"][];
         };
@@ -11172,6 +11299,40 @@ export interface components {
             text: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        Reflection: {
+            sessionId: string;
+            state: components["schemas"]["ReflectionState"];
+            retro: string | null;
+            commit: string | null;
+            blockers: {
+                what: string;
+                cause: string | null;
+            }[];
+            done: {
+                /** @enum {string} */
+                destination: "memory" | "failing-test" | "debt";
+                file: string;
+                text: string;
+            }[];
+            proposals: components["schemas"]["ReflectionProposal"][];
+        };
+        ReflectionProposal: {
+            index: number;
+            /** @enum {string} */
+            scope: "project" | "plugin";
+            file: string;
+            title: string;
+            text: string;
+            change: string;
+            /** @enum {string} */
+            status: "waiting" | "accepted" | "refused";
+            settledAt: string | null;
+            ticketId: number | null;
+            alsoSeenOn: string[];
+        };
+        SettleReflectionProposal: {
+            isAccepted: boolean;
         };
         LaunchedSession: {
             id: string | null;

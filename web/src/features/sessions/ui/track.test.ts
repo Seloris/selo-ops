@@ -22,8 +22,27 @@ describe("trackStepsOf (`session` BR-89, sessions-live FR-208)", () => {
 
   it("strikes « Sans review » through and makes « Mergé dans {branche} » the current step once merged, « Réflexion : rien » after it", () => {
     const steps = trackStepsOf(track("merged", { branch: "feat/user/daniel", sha: "abc", at: null }), "none", "develop");
-    expect(states(steps)).toEqual(["Demandé:done", "Cadré:done", "Construit:done", "Vérifié:done", "Sans review:skip", "Mergé dans feat/user/daniel:now", "Réflexion : rien:todo"]);
+    expect(states(steps)).toEqual(["Demandé:done", "Cadré:done", "Construit:done", "Vérifié:done", "Sans review:skip", "Mergé dans feat/user/daniel:now", "Réflexion : rien:done"]);
     expect(steps[5]?.isOk).toBe(true);
+    expect(steps[6]?.isOk).toBe(false);
+  });
+
+  it("reads its reflection once merged: « rien » with none, current while it runs, « {n} blocages » once it ran (`reflection` BR-01)", () => {
+    const merged = track("merged", { branch: "main", sha: "abc", at: null });
+    const none = trackStepsOf(merged, "code", "main", false, { state: "none", blockerCount: 0 });
+    expect(states(none).slice(5)).toEqual(["Mergé dans main:now", "Réflexion : rien:done"]);
+    const running = trackStepsOf(merged, "code", "main", false, { state: "running", blockerCount: 1 });
+    expect(states(running).slice(5)).toEqual(["Mergé dans main:done", "Réflexion:now"]);
+    expect(running.map((s) => s.isOk)).toEqual([false, false, false, false, false, false, false]);
+    const done = trackStepsOf(merged, "code", "main", false, { state: "done", blockerCount: 2 });
+    expect(states(done).slice(5)).toEqual(["Mergé dans main:done", "Réflexion · 2 blocages:now"]);
+    expect(done[6]?.isOk).toBe(true);
+    expect(trackStepsOf(merged, "code", "main", false, { state: "done", blockerCount: 1 })[6]?.label).toBe("Réflexion · 1 blocage");
+    expect(phoneSteps(done).map((s) => s.step)).toEqual(["merged", "reflection"]);
+  });
+
+  it("ignores a reflection before the merge", () => {
+    expect(trackStepsOf(track("review"), "code", "main", false, { state: "done", blockerCount: 2 })[6]).toMatchObject({ label: "Réflexion", state: "todo", isOk: false });
   });
 
   it("reads « Sans review » before the merge too, and the target when git has not shown the merge's branch", () => {
@@ -90,6 +109,14 @@ describe("trackRowText (sessions-live FR-209)", () => {
     expect(trackRowText(work({ track: merged }), null, false)).toBe("Mergé dans feat/user/daniel");
     expect(trackRowText(work({ track: merged, review: { ...code, kind: "none", reason: "rien de risqué" } }), null, false)).toBe("Mergé dans feat/user/daniel · sans review : rien de risqué");
     expect(trackRowText(work({ track: merged, review: { ...code, kind: "none", reason: null } }), null, false)).toBe("Mergé dans feat/user/daniel · sans review");
+  });
+
+  it("says a merged work's reflection, running or with its blocking points, in place of why no review (`reflection` BR-01)", () => {
+    const merged = work({ track: track("merged", { branch: "main", sha: "abc", at: null }), review: { ...code, kind: "none", reason: "rien" } });
+    expect(trackRowText(merged, null, false, { state: "running", blockerCount: 1 })).toBe("Mergé dans main · Réflexion en cours");
+    expect(trackRowText(merged, null, false, { state: "done", blockerCount: 2 })).toBe("Mergé dans main · 2 blocages relevés");
+    expect(trackRowText(merged, null, false, { state: "none", blockerCount: 0 })).toBe("Mergé dans main · sans review : rien");
+    expect(trackRowText(work({}), "Étape 2", false, { state: "done", blockerCount: 2 })).toBe("En cours · Étape 2");
   });
 
   it("says « En cours · {étape} » at work, nothing otherwise nor for what is no work", () => {
