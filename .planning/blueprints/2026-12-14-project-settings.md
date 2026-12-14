@@ -42,6 +42,7 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 - `SELO_TARGET` → printed as the trimmed branch name, `null` when absent or not a git branch name (spaces, `..`, a leading `-`, `.lock`, a trailing `/`); `settings.mjs` never reads `selo.yaml`, `null` reading as the manifest's `baseBranch` (a value passed to git, validated at the boundary).
 - `pilot`'s `worktree: always` → adds ` --worktree` alone, never on `land`, nor when the session is already on a branch other than `baseBranch` (no nested worktree).
 - Docs → the settings documented in `rules.md` **Settings**, `docs/manifest.md` **Flow settings** and `docs/cheatsheet.md`; every rule that decided on `SELO_MODE` now names `commit` or `land` (`rules-worktree.md`, `rules-landing.md`, `rules-single-commit.md`, `rules-orchestrator.md`, `fastlane`, `README.md` too: `plugin.md`'s reference-in-sync rule).
+- Footer tolerance → an unknown line is `{Word}: …` with a capitalised word (letters and `-`) right before the colon and a space or the end after it; a sentence holding a colon (`And one more thing: why?`) still voids the footer.
 
 ## Stages
 1. selo-flow — `feat(project-settings): selo-flow — nine flow settings read, SELO_MODE kept for compatibility`
@@ -58,7 +59,7 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 
 ## Progress
 - [x] Stage 1 — selo-flow
-- [ ] Stage 2 — selo-feed
+- [x] Stage 2 — selo-feed
 - [ ] Stage 3 — api
 - [ ] Stage 4 — web
 - [ ] Review

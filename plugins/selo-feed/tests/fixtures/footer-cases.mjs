@@ -30,6 +30,20 @@ export const CASES = [
     status: null,
   },
   {
+    name: "an unknown {Word}: line keeps the footer, its other lines read",
+    message: "## ✅ JOB DONE\n> x\n`f677536` fix(a): b · branch `main` · not pushed\nFoo: some later line\nChangelog: Fixed — y.",
+    done: { recap: "x", commits: [{ sha: "f677536", subject: "fix(a): b" }], changelog: "Fixed — y.", next: [] },
+    commit: null,
+    status: null,
+  },
+  {
+    name: "a sentence with a colon is no footer line",
+    message: "## ✅ JOB DONE\n> x\nAnd one more thing: why?",
+    done: null,
+    commit: null,
+    status: null,
+  },
+  {
     name: "a heading inside a code block is no footer",
     message: "Example:\n```\n## ✅ JOB DONE\n> x\n```\nStatus: drafting the rules",
     done: null,
