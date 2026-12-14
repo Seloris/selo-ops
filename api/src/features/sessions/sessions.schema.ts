@@ -407,17 +407,31 @@ export const agentSchema = z
 // read by `GET /v1/sessions/{id}`).
 export const SESSION_DETAIL_ONLY = { runs: true, isRunListCut: true, runUsage: true, subagents: true, trail: true, isTrailCut: true } as const;
 export const sessionRowSchema = sessionSchema.omit(SESSION_DETAIL_ONLY).meta({ id: "SessionRow" });
+// `reflection` BR-01: « Réflexion : rien » (`none`), running (sent, or to send once the session takes a reply), `done`.
+export const reflectionStateSchema = z.enum(["none", "running", "done"]).meta({ id: "ReflectionState" });
+// sessions-live FR-212, FR-213: a work's reflection as the list counts it, whatever its session's state.
+export const reflectionSummarySchema = z
+  .object({
+    sessionId: z.string(),
+    projectId: z.string(),
+    state: reflectionStateSchema,
+    blockerCount: z.number().int().nonnegative(),
+    waitingCount: z.number().int().nonnegative(),
+  })
+  .meta({ id: "ReflectionSummary" });
+export type ReflectionSummary = z.infer<typeof reflectionSummarySchema>;
 export const sessionsListSchema = sessionsResponseSchema.extend({
   sessions: z.array(sessionRowSchema),
   agents: z.array(agentSchema),
   // Each question sheet's state and counts (sessions-live FR-166, FR-168), whatever its session's.
   questionSheets: z.array(sheetSummarySchema),
+  reflections: z.array(reflectionSummarySchema),
   // `session` BR-64: per project, the archived sessions older than « Archivées récentes » (`settings` BR-18), left out.
   olderArchived: z.array(z.object({ projectId: z.string(), count: z.number().int().positive() })),
 });
 export const olderArchivedSchema = z.object({ sessions: z.array(sessionRowSchema) }).meta({ id: "OlderArchivedSessions" });
 export type SessionRow = z.infer<typeof sessionRowSchema>;
-export type SessionsList = Omit<z.infer<typeof sessionsListSchema>, "agents" | "questionSheets">;
+export type SessionsList = Omit<z.infer<typeof sessionsListSchema>, "agents" | "questionSheets" | "reflections">;
 export type Agent = z.infer<typeof agentSchema>;
 export type AgentKind = z.infer<typeof agentKindSchema>;
 export const agentParamsSchema = z.object({ id: z.string().min(1), kind: agentKindSchema });
@@ -1134,4 +1148,56 @@ registry.registerPath({
   summary: "« Retirer »: a comment removed",
   request: { params: reviewCommentParamsSchema },
   responses: { 204: { description: "Removed" }, 404: problem("No such comment") },
+});
+
+// sessions-live FR-212, `reflection` BR-03 to BR-05: « Ce qui a freiné » (the session's own blocking points once read, Selo
+// Ops' before, `cause` null), « Fait seule », « À valider »; `alsoSeenOn`, the titles of the other works of the project
+// whose same proposal still waits (« Vu aussi sur … »); `ticketId`, the « Dev » ticket a plugin's « Oui » created.
+export const reflectionProposalSchema = z
+  .object({
+    index: z.number().int().nonnegative(),
+    scope: z.enum(["project", "plugin"]),
+    file: z.string(),
+    title: z.string(),
+    text: z.string(),
+    change: z.string(),
+    status: z.enum(["waiting", "accepted", "refused"]),
+    settledAt: z.string().nullable(),
+    ticketId: z.number().int().nullable(),
+    alsoSeenOn: z.array(z.string()),
+  })
+  .meta({ id: "ReflectionProposal" });
+export const reflectionSchema = z
+  .object({
+    sessionId: z.string(),
+    state: reflectionStateSchema,
+    retro: z.string().nullable(),
+    commit: z.string().nullable(),
+    blockers: z.array(z.object({ what: z.string(), cause: z.string().nullable() })),
+    done: z.array(z.object({ destination: z.enum(["memory", "failing-test", "debt"]), file: z.string(), text: z.string() })),
+    proposals: z.array(reflectionProposalSchema),
+  })
+  .meta({ id: "Reflection" });
+export type Reflection = z.infer<typeof reflectionSchema>;
+export const reflectionProposalParamsSchema = z.object({ id: z.string().min(1), index: z.coerce.number().int().min(0).max(99) });
+export const settleReflectionProposalSchema = z.strictObject({ isAccepted: z.boolean() }).meta({ id: "SettleReflectionProposal" });
+const reflectionResponse = { description: "The work's reflection", content: { "application/json": { schema: reflectionSchema } } };
+registry.registerPath({
+  method: "get",
+  path: "/v1/sessions/{id}/reflection",
+  summary: "The reflection of the work the session developed, once merged (sessions-live FR-212)",
+  request: { params: sessionParamsSchema },
+  responses: { 200: reflectionResponse, 404: problem("No reflection shown for the session") },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/reflection/proposals/{index}",
+  summary: "Settle a reflection's proposal: « Oui » hands a project's change to its dev agent, a plugin's to a « Dev » ticket of Selo Ops' project, its waiting twins with it; « Non » refuses it (`reflection` BR-05)",
+  request: { params: reflectionProposalParamsSchema, body: { content: { "application/json": { schema: settleReflectionProposalSchema } } } },
+  responses: {
+    200: reflectionResponse,
+    404: problem("No such reflection, or no such proposal"),
+    409: problem("The proposal is settled already (proposal_settled), or the project has no dev agent (no_dev_agent)"),
+    422: problem("Selo Ops' own project is not in the export (selo_ops_unknown)"),
+  },
 });

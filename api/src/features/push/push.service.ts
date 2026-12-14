@@ -206,6 +206,10 @@ export function createPushService({
       const payload = JSON.stringify({ title: label === null ? "Rappel" : `Rappel · ${label}`, body: title, tag: `reminder-${String(todoId)}`, url: `/life/todo?todo=${String(todoId)}` });
       await Promise.allSettled(targets.map((device) => send(device, payload, vapid)));
     },
+    // `reflection` BR-05: a reflection's proposals waiting, recorded in the centre only: never a push.
+    note: async ({ sessionId, projectId, projectName, title }: { sessionId: string; projectId: string; projectName: string; title: string }) => {
+      await notifications.add([{ sessionId, projectId, projectName, state: "to-validate", title, createdAt: clock.now() }]);
+    },
     markRead: (id: number) => notifications.markRead(id, clock.now()),
     markAllRead: () => notifications.markAllRead(clock.now()),
     // sessions-live FR-42: a dev agent, always pinned, keeps its switch with no stored pin (`dev-agent` BR-01).

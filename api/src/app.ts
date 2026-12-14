@@ -69,6 +69,7 @@ import { createAgents, devAgentResumePromptOf } from "./features/sessions/sessio
 import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
 import { createReplyQueue } from "./features/sessions/sessions.queue.js";
+import { createReflections } from "./features/sessions/sessions.reflection.js";
 import { createReviewService, createReviewStore } from "./features/sessions/sessions.review.js";
 import { DEV_AGENT_EVENTS_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
@@ -306,7 +307,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const cleanup = createCleanupService({
     projects,
     // A question sheet's discussion holds its folder too.
-    liveFolders: async () => (await sessions.all()).sessions.filter((s) => !s.isArchived && !s.isClosed).map((s) => s.folder),
+    // `reflection` BR-02: a work's folder whose reflection is due or running too.
+    liveFolders: async () => [...(await sessions.all()).sessions.filter((s) => !s.isArchived && !s.isClosed).map((s) => s.folder), ...(await reflections.dueFolders())],
     isLandingRunning,
   });
   // `project` BR-18: a fresh pass of the cleanup on its own, whose tick the server runs on a timer and the tests by hand.
@@ -402,9 +404,23 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const replyQueue = createReplyQueue({ appSettings, sessions: { list: sessions.all, reply: sessions.reply }, stops: sessionStops, attachments, clock, isHeld: isQuotaHeld, onSettled: (id, itemIds, isSent) => questionSheets.queueSettled(id, itemIds, isSent), isRotating: (id) => orchestratorEvents.isRotating(id) });
   // After the monitor, whose row they serve (sessions-live FR-103).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes(), replies: replyQueue });
+  // `reflection` BR-01 to BR-05: a merged work's reflection, sent to its own session, its proposals settled by the person.
+  const reflections = createReflections({
+    appSettings,
+    opsExport,
+    sessions,
+    projectIdOf: (folder) => projects.projectIdOf(folder),
+    reflectionOf: async (id) => (await settings.readProject(id)).effective.SELO_REFLECTION,
+    devAgents,
+    tickets,
+    seloOps,
+    notify: (row) => push.note({ ...row, projectName: projects.list().projects.find((p) => p.id === row.projectId)?.name ?? row.projectId }),
+    isHeld: isQuotaHeld,
+    clock,
+  });
   const questionSheets = createQuestionSheetService({ sheets: createQuestionSheetRepository(db), sessions, opsExport, replyQueue, launches, projects, apiUrl, clock });
   app.use(questionSheetsRoutes({ questionSheets }));
-  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews: createReviewService({ store: reviewStore, sessions, reply: (id, body) => replyQueue.reply(id, body), land, projects }) }));
+  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews: createReviewService({ store: reviewStore, sessions, reply: (id, body) => replyQueue.reply(id, body), land, projects }), reflections }));
   // `session` BR-76: the tools of the orchestrators and dev agents, relayed by the selo plugin's proxy.
   app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions, tickets, land, cleanup, pinnedIds: async () => new Set((await push.readChoice()).flagged) }) }));
   app.use(todosRoutes({ todos }));
@@ -447,6 +463,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
         await events.tick(list, changed);
         // `question-sheet` BR-03: the turn that ended, read before the queue starts another.
         await questionSheets.tick({ list, all });
+        // `reflection` BR-02: a merged work's reflection sent, a sent one read.
+        await reflections.tick(list);
         await replyQueue.tick(all);
         await monitor.tick(list, changed);
         await sessions.archiveDoneChildren(list.sessions);

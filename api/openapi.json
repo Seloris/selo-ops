@@ -2249,6 +2249,43 @@
           "isDiscussionWorking"
         ]
       },
+      "ReflectionSummary": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReflectionState"
+          },
+          "blockerCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "waitingCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "sessionId",
+          "projectId",
+          "state",
+          "blockerCount",
+          "waitingCount"
+        ]
+      },
+      "ReflectionState": {
+        "type": "string",
+        "enum": [
+          "none",
+          "running",
+          "done"
+        ]
+      },
       "OlderArchivedSessions": {
         "type": "object",
         "properties": {
@@ -3945,6 +3982,170 @@
           "text",
           "createdAt"
         ]
+      },
+      "Reflection": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReflectionState"
+          },
+          "retro": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "what": {
+                  "type": "string"
+                },
+                "cause": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "what",
+                "cause"
+              ]
+            }
+          },
+          "done": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "destination": {
+                  "type": "string",
+                  "enum": [
+                    "memory",
+                    "failing-test",
+                    "debt"
+                  ]
+                },
+                "file": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "destination",
+                "file",
+                "text"
+              ]
+            }
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReflectionProposal"
+            }
+          }
+        },
+        "required": [
+          "sessionId",
+          "state",
+          "retro",
+          "commit",
+          "blockers",
+          "done",
+          "proposals"
+        ]
+      },
+      "ReflectionProposal": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "project",
+              "plugin"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "accepted",
+              "refused"
+            ]
+          },
+          "settledAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ticketId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "alsoSeenOn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "index",
+          "scope",
+          "file",
+          "title",
+          "text",
+          "change",
+          "status",
+          "settledAt",
+          "ticketId",
+          "alsoSeenOn"
+        ]
+      },
+      "SettleReflectionProposal": {
+        "type": "object",
+        "properties": {
+          "isAccepted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isAccepted"
+        ],
+        "additionalProperties": false
       },
       "LaunchedSession": {
         "type": "object",
@@ -11050,6 +11251,12 @@
                         "$ref": "#/components/schemas/QuestionSheetSummary"
                       }
                     },
+                    "reflections": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReflectionSummary"
+                      }
+                    },
                     "olderArchived": {
                       "type": "array",
                       "items": {
@@ -11076,6 +11283,7 @@
                     "plugins",
                     "agents",
                     "questionSheets",
+                    "reflections",
                     "olderArchived"
                   ]
                 }
@@ -13155,6 +13363,124 @@
           },
           "404": {
             "description": "No such comment",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/reflection": {
+      "get": {
+        "summary": "The reflection of the work the session developed, once merged (sessions-live FR-212)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The work's reflection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reflection"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No reflection shown for the session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/reflection/proposals/{index}": {
+      "post": {
+        "summary": "Settle a reflection's proposal: « Oui » hands a project's change to its dev agent, a plugin's to a « Dev » ticket of Selo Ops' project, its waiting twins with it; « Non » refuses it (`reflection` BR-05)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 99
+            },
+            "required": false,
+            "name": "index",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleReflectionProposal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The work's reflection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reflection"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such reflection, or no such proposal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The proposal is settled already (proposal_settled), or the project has no dev agent (no_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Selo Ops' own project is not in the export (selo_ops_unknown)",
             "content": {
               "application/problem+json": {
                 "schema": {

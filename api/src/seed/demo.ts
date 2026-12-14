@@ -18,6 +18,7 @@ import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
 import { createNotificationRepository } from "../features/push/push.repository.js";
+import { seedReflections } from "./demo.reflections.js";
 import { createSessionArchiveRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
@@ -961,6 +962,12 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   await createSessionLandingRepository(db).save({
     sessionId: TRACK_LANDING, worktree: TRACK_WORKS[2].worktree, worktreePath: worktreeRootOf("harbor-mobile", TRACK_WORKS[2].worktree), sha: TRACK_WORKS[2].sha,
     landedSessionId: TRACK_MERGED, developingSessionId: TRACK_MERGED, changelog: null, subject: TRACK_WORKS[2].subject, baseBranch: TARGET_BRANCH, linkedAt: new Date(now - 2400 * 1000),
+  });
+  const workOf = (sessionId: string, project: string, worktree: string, title: string) => ({ sessionId, projectId: keyOf(`${ROOT}/${project}`), listProjectId: repoOf(project), worktree, folder: worktreeRootOf(project, worktree), title });
+  await seedReflections(appSettings, new Date(now - 2000 * 1000).toISOString(), {
+    done: workOf(TRACK_MERGED, "harbor-mobile", TRACK_WORKS[2].worktree, "Une note sur toute la tournée"),
+    none: workOf(TRAIN_LANDED[0].sessionId, "harbor-mobile", TRAIN_LANDED[0].worktree, "Ajouter une note libre sur chaque arrêt de tournée"),
+    running: workOf(STATS_DEVELOPER, "selo-ops", "stats", "Page « Statistiques »"),
   });
   const parents = createSessionParentRepository(db);
   await parents.save({ sessionId: TRAIN, parentId: ORCHESTRATOR, how: "named", linkedAt: new Date(now - 300 * 1000) });

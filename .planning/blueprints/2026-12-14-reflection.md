@@ -36,6 +36,15 @@ Ticket #259, part 5 of 5. Needs `project-settings` (`SELO_REFLECTION`), `review-
 - Retro sheet → `.planning/retros/{YYYY-MM-DD}-{work}.md`, Kookiz's retro format (Meant, Happened, Why they differ, Keep, Improve table with Status `written | proposed`, one section per lesson with Evidence, Change and the diff); the date as the blueprints'.
 - Landing of the retro → branch synced by `git merge refs/heads/{target}` (the work landed squashed), one `docs(retro): {work}` commit squashed onto the target, `landing.mjs add --review "none — …"` with no blueprint nor changelog (docs: no app entry); `landing.mjs` already keeps a live session's worktree (`kept: live session`), nothing to change there.
 - Setup templates → only `templates/rules/planning.md`'s tree gets `retros/`; no retro template file (setup copies none for it: the format lives in the skill); the template `CLAUDE.md` names no `reflect` (the person never types it).
+- API store → one `app_settings` row `reflections` (records by the session that developed the work, one change at a time as `reviews`), no table nor migration; a record per work blocks a second send, so the retro's own landing never asks a reflection of the reflection.
+- Works followed → those a landing session merged (`landingWorks` `merged`, the session that developed it); the very first tick records what merged before as `before`, never sent (no flood of reflections at the update). Shortcut: a work committed straight on its branch (no landing) gets none yet; the plugin's `reflect` handles it when sent by hand.
+- Blocking points gathered → from the export at the merge: each `awaiting-answer` trail entry and how long it waited (its question when the run asked one), a stop (with its error) or an error, each `/selo-flow:pilot fix` run's points and line comments; seen live on the tick: a permission wait, a landing work in `conflict` (both gone once over). Not gathered: a review finding left open (Selo Ops keeps none; the session adds what it saw); runs and trail entries the export dropped.
+- Send → a reply through `sessions.reply` once the session's `replyBlock` is null (CLI mode on, idle, its folder there) and the quota guard does not hold, not awaited, retried a minute after a failure; a session archived or gone gives the reflection up (`failed`, its worktree freed).
+- Reply read → the next ended run's last ```` ```reflection ```` block, zod non-strict (unknown keys dropped), texts and arrays capped, the block 100 KB at most, every `file` relative with no `..`; anything else shows no reflection (`failed`), never a throw.
+- Contract → `GET /v1/sessions` adds `reflections` (state `none | running | done`, blocking points and proposals waiting counted, the list's project id for FR-213) and `GET /v1/sessions/{id}/reflection` the panel, as the question sheets; `Session`, `WorkTrack` and `trackOf` untouched: the web derives « Réflexion » from the summaries (stage 3).
+- Twins → same project, scope, file and title (case and spaces ignored), served as `alsoSeenOn` (the other works' titles); a « Oui » or « Non » settles the waiting twins with it, one hand-off.
+- Centre notification → `push.note`, a row in the centre with the existing state `to-validate` (« Proposition à valider »), never a push: no new notification state for the web to learn.
+- Worktree kept → a `due` or `sent` work's folder joins the cleanup's `liveFolders` (skip `live_session`), no new skip reason.
 
 ## Stages
 1. selo-flow — `feat(reflection): selo-flow — reflect skill, retro sheet, notes alone or proposed per setting`
@@ -50,7 +59,7 @@ Ticket #259, part 5 of 5. Needs `project-settings` (`SELO_REFLECTION`), `review-
 
 ## Progress
 - [x] Stage 1 — selo-flow
-- [ ] Stage 2 — api
+- [x] Stage 2 — api
 - [ ] Stage 3 — web
 - [ ] Review
 - [ ] Browser test

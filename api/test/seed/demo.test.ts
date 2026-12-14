@@ -11,7 +11,7 @@ import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/q
 import { sheetThreadSchema } from "../../src/features/question-sheets/question-sheets.discussions.schema.js";
 import { questionSheetSchema } from "../../src/features/question-sheets/question-sheets.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
-import { conversationSchema, fileDiffSchema, olderArchivedSchema, sessionSchema, sessionScreenSchema, sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
+import { conversationSchema, fileDiffSchema, olderArchivedSchema, reflectionSchema, sessionSchema, sessionScreenSchema, sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
@@ -312,6 +312,21 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(sessions.find((s) => s.id === train?.parentId)?.isDevAgent).toBe(true);
     expect(train?.landingWorks.map((w) => w.step)).toEqual(["merged", "conflict", "waiting"]);
     expect(sessions.filter((s) => s.landedBy === train?.id).map((s) => s.parentId)).toEqual([null, null]);
+  });
+
+  it("holds a merged work's reflection read, one with no blocking point and one running, each on a listed session (sessions-live FR-212, FR-213)", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const { sessions, reflections } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
+
+    // Assert
+    expect(reflections.map((r) => [r.state, r.blockerCount, r.waitingCount]).sort()).toEqual([["done", 2, 2], ["none", 0, 0], ["running", 1, 0]]);
+    for (const r of reflections) expect(sessions.find((s) => s.id === r.sessionId)?.projectId).toBe(r.projectId);
+    const done = reflectionSchema.parse((await request(app).get(`/v1/sessions/${reflections.find((r) => r.state === "done")?.sessionId ?? ""}/reflection`).expect(200)).body);
+    expect(done.done).toHaveLength(2);
+    expect(done.proposals.map((p) => p.scope)).toEqual(["project", "plugin"]);
   });
 
   it("holds an orchestrator that is no dev agent, in ledger-api (`session` BR-39)", async () => {

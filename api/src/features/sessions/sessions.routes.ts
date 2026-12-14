@@ -6,8 +6,9 @@ import type { QuestionSheetService } from "../question-sheets/question-sheets.se
 import type { ProjectLogoService } from "./sessions.logos.js";
 import type { OrchestratorEvents } from "./sessions.orchestrators.js";
 import type { ReplyQueue } from "./sessions.queue.js";
+import type { Reflections } from "./sessions.reflection.js";
 import type { ReviewService } from "./sessions.review.js";
-import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, fileSummaryQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, fileSummaryQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, reflectionProposalParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, sessionParamsSchema, settleReflectionProposalSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
@@ -32,6 +33,7 @@ const reviewCorrections = { params: sessionParamsSchema, body: reviewCorrections
 const reviewComment = { params: sessionParamsSchema, body: reviewCommentBodySchema };
 const reviewCommentPatch = { params: reviewCommentParamsSchema, body: reviewCommentPatchSchema };
 const reviewCommentItem = { params: reviewCommentParamsSchema };
+const reflectionProposal = { params: reflectionProposalParamsSchema, body: settleReflectionProposalSchema };
 
 // Public, like the whole application (see app.ts).
 export function sessionsRoutes({
@@ -43,6 +45,7 @@ export function sessionsRoutes({
   questionSheets,
   logos,
   reviews,
+  reflections,
 }: {
   sessions: SessionService;
   devAgents: Pick<DevAgents, "open" | "handOff">;
@@ -52,6 +55,7 @@ export function sessionsRoutes({
   questionSheets: Pick<QuestionSheetService, "summaries">;
   logos: ProjectLogoService;
   reviews: ReviewService;
+  reflections: Pick<Reflections, "summaries" | "one" | "settle">;
 }): Router {
   const router = Router();
   router.get("/v1/project-logos", async (_req, res) => {
@@ -85,7 +89,7 @@ export function sessionsRoutes({
   router.get("/v1/sessions", async (_req, res) => {
     // `session` BR-64: the agents read from the whole list, the response cut to what the list shows.
     const { list, all } = await sessions.both();
-    res.json({ ...(await sessions.shown(list)), agents: await agents.listFor(list), questionSheets: await questionSheets.summaries(all.sessions) });
+    res.json({ ...(await sessions.shown(list)), agents: await agents.listFor(list), questionSheets: await questionSheets.summaries(all.sessions), reflections: await reflections.summaries() });
   });
   // Before `/v1/sessions/:id`, which would take « archived » as an id.
   router.get("/v1/sessions/archived", async (_req, res) => {
@@ -201,6 +205,14 @@ export function sessionsRoutes({
     const { params } = inputOf<typeof reviewCommentItem>(res);
     await reviews.removeComment(params.id, params.commentId);
     res.status(204).end();
+  });
+  // sessions-live FR-212, `reflection` BR-05.
+  router.get("/v1/sessions/:id/reflection", validate(byId), async (_req, res) => {
+    res.json(await reflections.one(inputOf<typeof byId>(res).params.id));
+  });
+  router.post("/v1/sessions/:id/reflection/proposals/:index", validate(reflectionProposal), async (_req, res) => {
+    const { params, body } = inputOf<typeof reflectionProposal>(res);
+    res.json(await reflections.settle(params.id, params.index, body.isAccepted));
   });
   return router;
 }
