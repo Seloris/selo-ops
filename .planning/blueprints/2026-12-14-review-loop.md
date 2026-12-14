@@ -2,10 +2,10 @@
 
 Pages: `sessions-live`, `workbench` · Domain: `session`, `project`, `settings`, `app` · Components: `selo-flow`, `selo-feed`, `api`, `web`
 
-Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_REVIEW`, « Merge » and BR-25's landing loop). Plugin changes are proven by the plugin's tests, not live (sessions run webapp-factory's copy until the person's switch).
+Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_REVIEW`, « Merge » and BR-25's landing loop). Plugin changes are proven by the plugin's tests, not live (sessions run webapp-factory's copy until the person's switch). Draft in the worktree `review-expected`: no squash, no landing registration, never pushed.
 
 ## Spec delta
-- session + BR-83 — A run that ends with a done footer whose `Review:` line names `functional`, `code`, `functional+code` or `plan` is « Review attendue » until the person validates it or asks for corrections (BR-84); a footer with `Review: none`, or with no `Review:` line, is « Terminé »; the line's reason shows with either, so that every review says why it stops the person and every « Terminé » why it did not.
+- session + BR-83 — A run that ends with a done footer whose `Review:` line names `functional`, `code`, `functional+code` or `plan` is « Review attendue » until the person validates it or asks for corrections (BR-84); a footer with `Review: none`, or with no `Review:` line, is « Terminé »; the line's reason shows with either, so that every review says why it stops the person and every « Terminé » why it did not; the state the specs call « Job done » reads « Terminé » wherever Selo Ops shows it.
 - session + BR-84 — « Valider et merger » records the review validated and starts the landing of its entry (`workbench` FR-11), « Valider » alone for a work with no entry; « Demander des corrections » sends the same session, as a reply, `/selo-flow:pilot fix {points checked, each line comment with its file:line, the free text} --worktree {worktree} --questions none`, the session « En cours » and its entry still held until its next footer; a plan's validation replies `/selo-flow:pilot {blueprint} --worktree {worktree} --questions none`, « Corriger le plan » `/selo-flow:blueprint revise {blueprint}: {text}`.
 - session ~ BR-04 — « « À valider » (`researcher` BR-05) or « Arrêtée »; » → « « À valider » (`researcher` BR-05), « Review attendue » (BR-83) or « Arrêtée »; »
 - project + BR-19 — A landing entry carries the review its work asks, as the plugin writes it (kind, reason, and its points: the choices taken without the person); while that review is neither validated nor `none`, the entry is « Retenu »: Selo Ops never lands it alone (`settings` BR-25) and « Tout merger » leaves it out (`workbench` FR-35).
@@ -33,21 +33,20 @@ Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_RE
 - A plan stopped for its choices (`rules-orchestrator.md`, a new UX feature) → « Review attendue · plan », no longer « Job done » (A1).
 
 ## Technical defaults
-- Footer → one line after the commit lines, `Review: {none|functional|code|functional+code|plan} — {reason, language.chat}`; readers first: `selo-feed`'s `footer.mjs`, its fixtures and the web's `markdownShapes.ts` accept it and ignore any other `{Word}: …` line they do not know, so that no new line ever voids a footer; the export keeps phase `job-done` and adds the run's `review`, so an older Selo Ops shows it done.
+- Footer → one line after the commit lines, `Review: {none|functional|code|functional+code|plan} — {reason, language.chat}`; readers first: `project-settings` already made `footer.mjs` and `markdownShapes.ts` ignore an unknown line, a version earlier; here they parse `Review:`; the export keeps phase `job-done` and adds the run's `review`, so an older Selo Ops shows it done.
 - Points → `landing.mjs add --review "{line}" --review-point "{text}"…` stored on the entry, re-registered on each re-squash; `land` itself unchanged: the hold is Selo Ops'.
-- Plugin triage → a step of `rules.md` « Every lane ends the same way », after the suites and the browser test, reading `settings.mjs`; `--review` and `--code-review` options on `pilot`, `fastlane`, `build` (their `argument-hint`); `rules-ops.md` footer and Selo Ops paragraph; fragments for both plugins.
+- Plugin triage → a step of `rules.md` « Every lane ends the same way », after the suites and the browser test, reading `settings.mjs`; `--review` and `--code-review` options on `pilot`, `fastlane`, `build` (their `argument-hint`); `rules-ops.md` footer and Selo Ops paragraph; fragments `changelog.d/review-loop.md` in both plugins.
 - Line comments → Selo Ops' own data, per session, cleared once sent.
-- Specs → at the merge, every other « Job done » of `pages/` and `domain/` reads « Terminé » (the label only, ids kept).
 
 ## Stages
 1. selo-flow — `feat(review-loop): selo-flow — triage at the end of a work, Review line in the footer and on the landing entry`
-2. selo-feed — `feat(review-loop): selo-feed — footer reads the Review line, unknown lines never void it`
+2. selo-feed — `feat(review-loop): selo-feed — footer and export read the Review line`
 3. api — `feat(review-loop): api — Review attendue, held entries, validation and corrections, notifications`
 4. web — `feat(review-loop): web — review panel, code tab with line comments, corrections, merge queue hold`
 
 ## Tests
 - selo-flow: `landing.test.mjs` (review and points stored, kept on re-register); `settings.test.mjs` unchanged; `rules.test.mjs` if it checks option lists.
-- selo-feed: `footer-cases`: a footer with `Review:` (each kind), with an unknown `Foo:` line, still done; the export's `review`.
+- selo-feed: `footer-cases`: a footer with `Review:` (each kind) done, its kind and reason read; the export's `review`.
 - api: BR-83 states from the run's review; BR-04 « à traiter »; BR-19 hold vs BR-25 loop and train; BR-84 validation, corrections reply text, plan replies, a second pass; FR-40 reminder once; default notification states; sounds' event renamed, an old saved « Job done » switch read for it.
 - web: `markdownShapes` mirror on the same cases; review view helpers (tabs per kind, counts, « {i} sur {n} »).
 - browser: a session in review at 1280 px (both tabs, a line comment, corrections sent) and 360 px (Unifié only); a held entry in « File de merge »; a « Terminé » detail with its reason.
