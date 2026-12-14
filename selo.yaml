@@ -6,6 +6,8 @@ language:
   chat: fr
   repo: en
 components:
+  - name: selo-flow
+    path: plugins/selo-flow
   - name: api
     path: api
     handoff: api/openapi.json

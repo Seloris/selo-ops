@@ -1,0 +1,15 @@
+selo: 2.0.0
+name: two-components
+base_branch: main
+language:
+  chat: fr
+  repo: en
+components:
+  - name: api
+    path: api
+    handoff: api/openapi.json
+  - name: web
+    path: web
+    needs: [api]
+    port: 4200
+    demo_port: 5181

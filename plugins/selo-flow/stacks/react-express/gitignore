@@ -1,0 +1,4 @@
+# react-express pack
+node_modules/
+dist/
+**/.data/pglite/

@@ -1,0 +1,9 @@
+{
+  "name": "selo-flow",
+  "version": "3.21.0",
+  "description": "Fastlane, blueprint and build, one review at the end: the workflow for web applications, driven by the project's selo.yaml manifest. Skills: setup, mockup, blueprint, build, fastlane, pilot, grill, review, try, run. Agents: reviewer, runner.",
+  "author": {
+    "name": "Daniel Djordjevic"
+  },
+  "keywords": ["workflow", "spec", "plan", "review", "web", "selo"]
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "selo-ops": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/selo-ops-mcp.mjs"]
+    }
+  }
+}
