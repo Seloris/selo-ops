@@ -1,8 +1,8 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { BranchIcon, ChevronRightIcon, PlusIcon, ServerIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, CheckIcon, ChevronRightIcon, PlusIcon, ServerIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import type { Bucket, Project } from "../data/sessionView.ts";
 import type { ProjectPreset } from "../../settings/ui/settingsForm.ts";
@@ -38,10 +38,13 @@ export function ProjectHeader({
   server,
   logo,
   preset,
+  target,
 }: {
   project: Project;
   // FR-201: the project's preset once read.
   preset?: ProjectPreset | undefined;
+  // FR-210: the branch its works land on once read, its own tint unless it is the base (`session` BR-90).
+  target?: { name: string; isBase: boolean } | undefined;
   count: number;
   todoCount: number;
   onNewTicket?: () => void;
@@ -65,6 +68,11 @@ export function ProjectHeader({
       {logo}
       <span className={styles.name}>{project.name}</span>
       {preset !== undefined && <PresetTag preset={preset} />}
+      {target !== undefined && (
+        <span className={`${styles.mono} ${target.isBase ? styles.meta : styles.target}`} title={t("sessions.group.targetHint")}>
+          {t("sessions.group.target", { branch: target.name })}
+        </span>
+      )}
       <span className={styles.meta}>
         <BranchIcon />
         <span className={styles.mono}>{project.branch ?? t("sessions.group.noBranch")}</span>
@@ -117,7 +125,36 @@ export function ProjectHeader({
   );
 }
 
-const BUCKET_TONE = { todo: "warn", run: "pulse", rest: "turn", done: "done" } as const;
+// sessions-live FR-210: under a project's rows, « {n} terminées sans toi aujourd'hui », « Voir » listing them, each opening
+// its session.
+export function DoneWithoutYou({ sessions, onOpen }: { sessions: readonly { id: string; title: string }[]; onOpen: (id: string) => void }) {
+  const [isOpen, setOpen] = useState(false);
+  if (sessions.length === 0) return null;
+  return (
+    <div className={styles.quiet}>
+      <span className={styles.quietHead}>
+        <CheckIcon />
+        <b>{tn("sessions.group.doneWithoutYou", sessions.length)}</b>
+        <Button size="sm" variant="ghost" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+          {t(isOpen ? "sessions.group.doneWithoutYouHide" : "sessions.group.doneWithoutYouShow")}
+        </Button>
+      </span>
+      {isOpen && (
+        <ul className={styles.quietList}>
+          {sessions.map((s) => (
+            <li key={s.id}>
+              <button type="button" className={styles.quietItem} onClick={() => onOpen(s.id)}>
+                {s.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const BUCKET_TONE ={ todo: "warn", run: "pulse", rest: "turn", done: "done" } as const;
 
 export function StatusHeader({ bucket, count }: { bucket: Bucket; count: number }) {
   return (

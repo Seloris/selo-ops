@@ -2,7 +2,7 @@ import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { Agent, Session } from "../data/sessionView.ts";
 import { agentName, isTaskKind } from "./agentsStrip.ts";
-import type { Questions } from "../../settings/ui/settingsForm.ts";
+import { isBranchName, type Questions } from "../../settings/ui/settingsForm.ts";
 import type { LaunchModel } from "../../settings/ui/launchModels.ts";
 
 export type ProjectOverview = components["schemas"]["ProjectOverview"];
@@ -103,6 +103,10 @@ export interface NewSessionForm {
   // FR-207: « À relire » (`--review`) and « Relire le code » (`--code-review`), off at each opening.
   review: boolean;
   codeReview: boolean;
+  // FR-211: « Branche cible » for this launch, null for the project's own (no option sent); `isTargetOther` while
+  // « Autre… » is chosen, its name typed in `target`.
+  target: string | null;
+  isTargetOther: boolean;
   // `workbench` FR-53: the Dashboard Projet launcher's menu, for a pilot card of « Simple », apart from « Avancé »'s.
 }
 
@@ -131,6 +135,8 @@ export const EMPTY_FORM: NewSessionForm = {
   attachments: [],
   review: false,
   codeReview: false,
+  target: null,
+  isTargetOther: false,
 };
 
 // sessions-live FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last,
@@ -167,7 +173,11 @@ export const isNewWorktree = (f: NewSessionForm) => f.newWorktree && offersNewWo
 
 // FR-207: the review options go to `/selo-flow:pilot` only, the pilot passing them on to its lane.
 export const offersReview = (f: NewSessionForm) => (f.mode === "advanced" ? f.skill === "autonomous" || f.skill === "pilot" : isPilotCard(f.card));
-const reviewFlags = (f: NewSessionForm) => (offersReview(f) ? [...(f.review ? ["review"] : []), ...(f.codeReview ? ["code-review"] : [])] : []);
+// FR-211: « Branche cible » too, `--target` after them and before `--worktree`, as the pilot reads its options.
+const reviewFlags = (f: NewSessionForm) =>
+  offersReview(f) ? [...(f.review ? ["review"] : []), ...(f.codeReview ? ["code-review"] : []), ...(f.target === null ? [] : [`target ${f.target}`])] : [];
+// FR-211: a branch typed in « Autre… » is one git takes (`settings` BR-27), else the window does not start.
+export const isTargetValid = (f: NewSessionForm) => !offersReview(f) || f.target === null || isBranchName(f.target);
 
 // FR-46, FR-95: « Partir d'une maquette », remembering whether only a worktree holds the mockup chosen.
 export const mockupChoiceOf = (mockups: Mockup[], file: string | null) => ({
@@ -189,8 +199,7 @@ function flagsOf(f: NewSessionForm): string[] {
   if (f.skill === "fastlane" && f.iterate) flags.push("iterate");
   if (f.skill === "build" && f.stage !== null) flags.push(`stage ${f.stage}`);
   if (hasNoBrowser(f.skill) && f.noBrowser) flags.push("no-browser");
-  if (isNewWorktree(f)) flags.push("worktree");
-  return [...flags, ...reviewFlags(f)];
+  return [...flags, ...reviewFlags(f), ...(isNewWorktree(f) ? ["worktree"] : [])];
 }
 
 const joined = (parts: string[]) => parts.filter((part) => part !== "").join(" ");
@@ -213,7 +222,7 @@ function pilotCommand(f: NewSessionForm): string {
   const mockup = mockupFile === null ? [] : [`--mockup ${mockupFile}`];
   const flags = lane === "mockup" ? (mockupFile === null ? ["--mockup"] : mockup) : [...mockup, `--${lane}`];
   const worktree = isNewWorktree(f) ? ["--worktree"] : [];
-  return joined(["/selo-flow:pilot", request, ...flags, ...worktree, ...review, questions]);
+  return joined(["/selo-flow:pilot", request, ...flags, ...review, ...worktree, questions]);
 }
 
 // FR-90: an orchestrator, whose instructions Selo Ops adds after its request (`session` BR-39).
@@ -313,6 +322,7 @@ export function commandOf(f: NewSessionForm): string {
 }
 
 export function canOpen(f: NewSessionForm): boolean {
+  if (!isTargetValid(f)) return false;
   if (f.mode === "simple") return (isPilotCard(f.card) && f.resume?.kind === "blueprint") || f.request.trim() !== "";
   if (usesBlueprint(f)) return f.blueprintFile !== null;
   // `session` BR-55: files go with a text only.

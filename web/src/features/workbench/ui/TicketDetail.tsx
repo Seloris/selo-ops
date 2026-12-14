@@ -6,7 +6,10 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
 import { ArchiveIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, RobotIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
-import { actionsOf, dueOf, isOrchestrated, isStalled, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
+import { actionsOf, dueOf, isOrchestrated, isStalled, COLUMNS, FIELDS_OF, MULTILINE, SETTABLE_COLUMNS, type Card, type SettableStatus, type TicketAction, type TicketStatus } from "./board.ts";
+import { reviewText } from "../../sessions/ui/track.ts";
+import { WorkTrack } from "../../sessions/ui/WorkTrack.tsx";
+import { useIsSmall } from "../../sessions/ui/SessionDetail.tsx";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { columnLabel, stallText } from "./TicketBoard.tsx";
@@ -22,7 +25,6 @@ import styles from "./Tickets.module.css";
 
 type Session = components["schemas"]["SessionRow"];
 const AGE_UNITS = { s: "s", min: "min", h: "h", d: "j" };
-const TRACK: readonly TicketStatus[] = ["new", "accepted", "in_progress", "ready", "done"];
 const sessionLink = (id: string) => `/?session=${encodeURIComponent(id)}`;
 
 const ACTION_ICONS: Record<TicketAction, ReactNode> = {
@@ -39,7 +41,7 @@ const ACTION_ICONS: Record<TicketAction, ReactNode> = {
 };
 
 // `workbench` FR-48, FR-49, FR-52: one detail for the three types: its head (type, number, status menu, title), its
-// sessions, the track of the statuses, the actions of its status, its fiche, then its links and its history; a card of its
+// sessions, its work's track and branches, the actions of its status, its fiche, then its links and its history; a card of its
 // own (`ticket` BR-08) its head alone; `pr` the PR's own detail below (FR-03, FR-27).
 export function TicketDetail({
   card,
@@ -78,7 +80,7 @@ export function TicketDetail({
   onClose(): void;
   // FR-53: a launch's choices, undefined for the defaults and for every other action; FR-67: `mode`, to an orchestrator.
   onAction(action: TicketAction, launch?: DevLaunch, mode?: "orchestrator"): void;
-  onStatus(status: TicketStatus): void;
+  onStatus(status: SettableStatus): void;
   onSave(draft: TicketDraft, onDone: () => void): void;
   onSize(size: TodoSize): void;
   // FR-54: asks to delete the ticket.
@@ -90,7 +92,10 @@ export function TicketDetail({
   const [isStatusOpen, setStatusOpen] = useState(false);
   const [draft, setDraft] = useState<TicketDraft | null>(null);
   const ticket = card.ticket;
-  const nowIndex = TRACK.indexOf(card.status);
+  // FR-48: the session holding its work, once the export lists it.
+  const workId = ticket?.sessionId ?? card.entry?.sessionId ?? null;
+  const work = workId === null ? undefined : sessions?.find((s) => s.id === workId);
+  const isSmall = useIsSmall();
   const age = (iso: string) => formatAge(now - new Date(iso).getTime(), AGE_UNITS);
   const isLaunch = (a: TicketAction) => a === "launchDev" || a === "launchFix";
   const intakeTokens = intakeTokensText(ticket?.intakeTokens);
@@ -133,7 +138,7 @@ export function TicketDetail({
               panelLabel={t("workbench.ticket.statusMenu")}
               triggerLabel={t("workbench.ticket.statusMenu")}
             >
-              {COLUMNS.map((status) => (
+              {SETTABLE_COLUMNS.map((status) => (
                 <DropdownItem
                   key={status}
                   icon={status === card.status ? <CheckIcon /> : null}
@@ -160,14 +165,20 @@ export function TicketDetail({
         )}
       </header>
       {ticket !== null && <TicketSessions links={sessionLinks}sessions={sessions} linkOf={sessionLink} />}
-      {card.status !== "archived" && (
-        <ol className={styles.track} aria-label={t("workbench.ticket.track")}>
-          {TRACK.map((status, index) => (
-            <li key={status} data-now={index === nowIndex || undefined} data-past={index < nowIndex || undefined}>
-              {columnLabel(status)}
-            </li>
-          ))}
-        </ol>
+      {/* FR-48: its work's track and branches; while « En review », its reason, the review and the session a click away. */}
+      {work !== undefined && card.status !== "archived" && <WorkTrack session={work} isPhone={isSmall} />}
+      {card.status === "in_review" && card.review !== null && <p className={styles.reviewLine}>{reviewText(card.review)}</p>}
+      {work !== undefined && (
+        <div className={styles.detailActions}>
+          {card.status === "in_review" && (
+            <Link className={styles.link} to={sessionLink(work.id)}>
+              {t("workbench.ticket.reviewOpen")}
+            </Link>
+          )}
+          <Link className={styles.link} to={sessionLink(work.id)}>
+            {t("workbench.ticket.sessionOpen")}
+          </Link>
+        </div>
       )}
       {stallText(card, now, sessions) !== null && draft === null && <p className={styles.detailMeta}>{stallText(card, now, sessions)}</p>}
       {ticket !== null && draft === null && (

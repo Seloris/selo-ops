@@ -45,6 +45,15 @@ Ticket #259, part 4 of 5. Needs `project-settings` (`SELO_TARGET`) and `review-l
 - `--target` in a launch → checked as a branch name wherever it sits in the command (the settings' rule), else `400` (stage 2).
 - Track and branch chain → computed by the api on each session row (`track`: the step reached and the merge; `branches`: work, target, base), the branch's target read from `.git/config` by fs; « Réflexion » never reached yet (stage 2).
 - `in_review` → never stored nor set by hand (`PATCH` refuses it); the board derives it from the ticket's session as it derives « Prêt » (stage 2).
+- The board's « En review » → after the person's status and « Livré », before « Prêt »: its session's review waiting (`isReviewWaiting`) or its entry held; an unclaimed held entry's own card too; the status menu and the drag never offer it (stage 3).
+- The track's current step → the one after `reached`, « Mergé dans » itself once reached; amber only for a review waiting, `--working` otherwise, `--done` once merged; « Réflexion : rien » after a merge (stage 3).
+- The target branch's tint → its own jade token `--branch-target` (light and dark), not the mockup's mint (`--accent` is reserved); the block header's « → {base} » stays neutral (stage 3).
+- « Branche cible » → only where `--review` is offered (the pilot's launches); the project's own target sends no option; the pilot's options order: `--review`, `--code-review`, `--target`, `--worktree`, so `--worktree` moved after the review options; « Autre… » blocks the launch until `isBranchName` holds; another project in « Dans » resets it (stage 3).
+- A row's line (FR-209) → a review waiting reads « En review · {kind} : {raison} », a merge « Mergé dans {branche} » over the next action, a run « En cours · {étape} »; « Réflexion · {n} blocages » waits for `reflection` (stage 3).
+- A ticket's detail → the old status track gives way to its work's track (its session from the export, `sessionId` else its entry's); « Ouvrir la review » and « Ouvrir la session » both open the session in Sessions live, where its review leads the dock (stage 3).
+- « {n} terminées sans toi aujourd'hui » → the project's sessions « Terminé » with a review of kind `none` updated since local midnight; « Voir » unfolds them as links to their sessions (stage 3).
+- BR-31's refusal → worded by the web from its code with the project's name and the entry's `baseBranch` (stage 3).
+- `api/test/push/push.ending.test.ts`'s fixture left by `review-loop` (`isHeld`, `sha`, `review`) → filled in this stage, so the api type-checks (stage 3).
 
 ## Stages
 1. selo-flow — `feat(branch-track): selo-flow — a work branches from and lands on its target branch`
@@ -60,7 +69,7 @@ Ticket #259, part 4 of 5. Needs `project-settings` (`SELO_TARGET`) and `review-l
 ## Progress
 - [x] Stage 1 — selo-flow
 - [x] Stage 2 — api
-- [ ] Stage 3 — web
+- [x] Stage 3 — web
 - [ ] Review
 - [ ] Browser test
 - [ ] Spec merged

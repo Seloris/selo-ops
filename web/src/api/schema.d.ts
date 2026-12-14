@@ -9531,7 +9531,8 @@ export interface paths {
                         type?: components["schemas"]["TicketType"];
                         title?: string;
                         fields?: components["schemas"]["TicketFields"];
-                        status?: components["schemas"]["TicketStatus"];
+                        /** @enum {string} */
+                        status?: "new" | "accepted" | "in_progress" | "ready" | "done" | "archived";
                         /** @enum {string} */
                         size?: "S" | "M" | "L" | "XL";
                         /** Format: date */
@@ -9826,6 +9827,7 @@ export interface paths {
                             landed: {
                                 sha: string;
                                 at: string | null;
+                                branch?: string | null;
                             } | null;
                             researchSessionId: string | null;
                             reportedSessionId?: string | null;
@@ -10625,6 +10627,8 @@ export interface components {
             error: string | null;
             recap: string | null;
             review: components["schemas"]["SessionReview"];
+            track: components["schemas"]["WorkTrack"];
+            branches: components["schemas"]["WorkBranches"];
             commits: {
                 sha: string;
                 subject: string;
@@ -10723,6 +10727,21 @@ export interface components {
             isValidated: boolean;
             pass: number;
             reviewedSha: string | null;
+        } | null;
+        WorkTrack: {
+            /** @enum {string} */
+            reached: "asked" | "framed" | "built" | "verified" | "review" | "merged" | "reflection";
+            merged: {
+                branch: string;
+                sha: string | null;
+                /** Format: date-time */
+                at: string | null;
+            } | null;
+        } | null;
+        WorkBranches: {
+            work: string | null;
+            target: string;
+            base: string;
         } | null;
         /** @enum {string} */
         CloseBlocker: "not-done" | "pending-commit" | "question" | "dirty-files" | "background-tasks" | "subagents";
@@ -10863,6 +10882,8 @@ export interface components {
             error: string | null;
             recap: string | null;
             review: components["schemas"]["SessionReview"];
+            track: components["schemas"]["WorkTrack"];
+            branches: components["schemas"]["WorkBranches"];
             commits: {
                 sha: string;
                 subject: string;
@@ -12151,6 +12172,7 @@ export interface components {
             landed: {
                 sha: string;
                 at: string | null;
+                branch?: string | null;
             } | null;
             researchSessionId: string | null;
             reportedSessionId?: string | null;
@@ -12168,7 +12190,7 @@ export interface components {
         /** @enum {string} */
         TicketType: "dev" | "idea" | "bug";
         /** @enum {string} */
-        TicketStatus: "new" | "accepted" | "in_progress" | "ready" | "done" | "archived";
+        TicketStatus: "new" | "accepted" | "in_progress" | "in_review" | "ready" | "done" | "archived";
         TicketFields: {
             description?: string;
             text?: string;
@@ -12256,7 +12278,8 @@ export interface components {
             title?: string;
             type?: components["schemas"]["TicketType"];
             fields?: components["schemas"]["TicketFields"];
-            status?: components["schemas"]["TicketStatus"];
+            /** @enum {string} */
+            status?: "new" | "accepted" | "in_progress" | "ready" | "done" | "archived";
             /** @enum {string} */
             size?: "S" | "M" | "L" | "XL";
             attachments?: string[];

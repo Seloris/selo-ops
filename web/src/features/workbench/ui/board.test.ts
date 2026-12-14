@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, boardTemplate, cardsOf, columnOf, dueOf, filterCards, parseFoldedColumns, selectedKeyOf, toggleColumn, typeCounts, type Ticket } from "./board.ts";
+import { actionsOf, boardTemplate, cardsOf, columnOf, COLUMNS, dueOf, filterCards, parseFoldedColumns, selectedKeyOf, SETTABLE_COLUMNS, toggleColumn, typeCounts, type Ticket } from "./board.ts";
 import type { LandingEntry } from "./workbenchView.ts";
+import type { Session } from "../../sessions/data/sessionView.ts";
 import type { components } from "../../../api/schema.d.ts";
 
 const ticket = (overrides: Partial<Ticket> = {}): Ticket => ({
@@ -53,6 +54,30 @@ describe("cardsOf (workbench FR-42, `ticket` BR-07, BR-08)", () => {
   it("keeps the person's status over the derived one", () => {
     const [card] = cardsOf([ticket({ status: "archived", isStatusManual: true, sessionId: "s1", landingWorktree: "wt1" })], [entry("wt1", "s1")], []);
     expect(card?.status).toBe("archived");
+  });
+
+  it("reads « En review » while its session's review waits or its entry is held, with the review's kind and reason, and lets it go once validated", () => {
+    const waiting = { id: "s1", state: "job-done", review: { kind: "code", reason: "migration", points: [], isValidated: false, pass: 1, reviewedSha: null } } as unknown as Session;
+    const [bySession] = cardsOf([ticket({ status: "in_progress", sessionId: "s1" })], [], [], [waiting]);
+    expect(bySession).toMatchObject({ status: "in_review", review: { kind: "code", reason: "migration" } });
+    const validated = { ...waiting, review: { ...waiting.review, isValidated: true } } as Session;
+    expect(cardsOf([ticket({ status: "in_progress", sessionId: "s1" })], [], [], [validated])[0]?.status).toBe("in_progress");
+    // A review of kind « none » never waits.
+    const none = { ...waiting, review: { ...waiting.review, kind: "none" } } as Session;
+    expect(cardsOf([ticket({ status: "in_progress", sessionId: "s1" })], [], [], [none])[0]?.status).toBe("in_progress");
+    const held = { ...entry("wt1", "s1"), isHeld: true, review: { kind: "functional", reason: "2 choix", points: [] } } as LandingEntry;
+    const [byEntry] = cardsOf([ticket({ status: "in_progress", sessionId: "s1", landingWorktree: "wt1" })], [held], []);
+    expect(byEntry).toMatchObject({ status: "in_review", review: { kind: "functional", reason: "2 choix" } });
+    expect(cardsOf([], [held], [])[0]).toMatchObject({ key: "e:wt1", status: "in_review" });
+    // The person's status and a landing win.
+    expect(cardsOf([ticket({ status: "archived", isStatusManual: true, sessionId: "s1" })], [], [], [waiting])[0]?.status).toBe("archived");
+    expect(cardsOf([ticket({ sessionId: "s1", landed: { sha: "abc", at: null, branch: "feat/x" } })], [], [], [waiting])[0]).toMatchObject({ status: "done", review: null, landed: { branch: "feat/x" } });
+  });
+
+  it("puts « En review » between « En cours » and « Prêt à merger », never in the status menu (FR-42, BR-07)", () => {
+    expect(COLUMNS).toEqual(["new", "accepted", "in_progress", "in_review", "ready", "done", "archived"]);
+    expect(SETTABLE_COLUMNS).not.toContain("in_review");
+    expect(SETTABLE_COLUMNS).toHaveLength(6);
   });
 
   it("makes an unclaimed entry or landed work a Dev card of its own, newest first", () => {
@@ -191,7 +216,7 @@ describe("folded columns (FR-56)", () => {
 
   it("gives a folded column a narrow strip in the grid", () => {
     const wide = "minmax(180px, 1fr)";
-    expect(boardTemplate(new Set(["new", "archived"]))).toBe(["40px", wide, wide, wide, wide, "40px"].join(" "));
-    expect(boardTemplate(new Set())).toBe(Array(6).fill(wide).join(" "));
+    expect(boardTemplate(new Set(["new", "archived"]))).toBe(["40px", wide, wide, wide, wide, wide, "40px"].join(" "));
+    expect(boardTemplate(new Set())).toBe(Array(7).fill(wide).join(" "));
   });
 });

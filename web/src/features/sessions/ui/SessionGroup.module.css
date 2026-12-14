@@ -93,6 +93,65 @@
   font-family: var(--font-mono);
 }
 
+/* sessions-live FR-210: the target branch, in its own tint when it is not the base. */
+.target {
+  font-size: 0.83em;
+  padding: 0 8px;
+  border: var(--border-width) solid color-mix(in srgb, var(--branch-target) 50%, var(--border));
+  border-radius: var(--radius-pill);
+  color: var(--branch-target);
+  background: var(--branch-target-soft);
+}
+
+.quiet {
+  display: grid;
+  gap: 4px;
+  padding: 4px 8px 6px;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.quietHead {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quietHead svg {
+  width: 14px;
+  height: 14px;
+  color: var(--done);
+}
+
+.quietHead b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.quietList {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 22px;
+  list-style: none;
+}
+
+.quietItem {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quietItem:hover,
+.quietItem:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
+
 .count {
   display: inline-flex;
   align-items: center;

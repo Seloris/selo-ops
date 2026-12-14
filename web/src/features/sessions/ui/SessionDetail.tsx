@@ -36,6 +36,7 @@ import { Dock } from "./Dock.tsx";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { answerSetOf, answersByWaitOf, composerAnswersOf, isAnswerComplete, type AnswerDraft } from "./waits.ts";
 import { noReviewReasonOf } from "./reviewView.ts";
+import { WorkTrack } from "./WorkTrack.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, fullTitleOf, laneColor, nextCommands, requestLineOf, resumeCommand, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -876,6 +877,8 @@ export function SessionDetail({
       {s.note && <NoteText note={s.note} />}
     </div>
   );
+  // FR-208: its work's track and branches, under the title.
+  const workTrack = <WorkTrack session={s} isPhone={isSmall} />;
   // FR-19: the title line, one meta line, one action line.
   const head = isColumns ? (
     <div className={styles.head}>
@@ -887,6 +890,7 @@ export function SessionDetail({
         {headButtons}
       </div>
       {underTitle}
+      {workTrack}
       {meta}
       <div className={styles.actions}>
         {line.filter((a) => a !== "archive" && a !== "unarchive").map(lineButton)}
@@ -914,6 +918,7 @@ export function SessionDetail({
         {line.map(lineButton)}
       </div>
       {underTitle}
+      {workTrack}
       {meta}
     </div>
   );

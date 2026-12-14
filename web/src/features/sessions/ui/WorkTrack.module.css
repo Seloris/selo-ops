@@ -1,0 +1,101 @@
+.track {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  font-size: 0.8em;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--text-muted);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.steps li[data-state="done"] {
+  color: var(--text);
+}
+
+.steps li[data-state="done"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--done);
+}
+
+.steps li[data-state="now"] {
+  --step: var(--working);
+  font-weight: 600;
+  color: var(--step);
+  border-color: color-mix(in srgb, var(--step) 55%, var(--border));
+  background: color-mix(in srgb, var(--step) 12%, transparent);
+}
+
+/* `session` BR-87: a review waiting waits on the person. */
+.steps li[data-state="now"][data-waiting] {
+  --step: var(--warn);
+}
+
+.steps li[data-state="now"][data-ok] {
+  --step: var(--done);
+}
+
+.steps li[data-state="skip"] {
+  border-style: dashed;
+  text-decoration: line-through;
+}
+
+.branches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  font-size: 0.86em;
+  min-width: 0;
+}
+
+.branch {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 0 8px;
+  line-height: 1.8;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.target {
+  color: var(--branch-target);
+  border-color: color-mix(in srgb, var(--branch-target) 50%, var(--border));
+  background: var(--branch-target-soft);
+}
+
+.role {
+  font-size: 0.82em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.arrow {
+  color: var(--text-muted);
+}
+
+.arrow small {
+  font-size: 0.9em;
+}

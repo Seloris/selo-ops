@@ -100,6 +100,10 @@ const REFUSALS: Record<string, MessageKey> = {
   git_failed: "workbench.error.gitFailed",
   // `session` BR-68: a start held by the quota.
   quota_near: "workbench.error.quotaNear",
+  // `settings` BR-31: no checkout holds the branch the entry lands on, or a train's entries land on several.
+  target_not_checked_out: "workbench.error.targetNotCheckedOut",
+  landing_targets_differ: "workbench.error.targetsDiffer",
 };
 
-export const errorText = (code: string | null) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown");
+// `vars`: what a refusal's words name (`target_not_checked_out`: the project and the branch).
+export const errorText = (code: string | null, vars?: Record<string, string>) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown", vars);

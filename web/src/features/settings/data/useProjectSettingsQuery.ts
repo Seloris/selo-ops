@@ -25,15 +25,16 @@ export function useProjectSettingsQuery(projectId: string | null) {
   return useQuery({ ...projectSettingsQuery(projectId ?? ""), enabled: projectId !== null });
 }
 
-// sessions-live FR-201: the preset of each project a block shows, by project id, once read.
-export function useProjectPresets(projectIds: string[]): Map<string, ProjectSettings["preset"]> {
+// sessions-live FR-201, FR-210: the preset and the target branch (null: the base) of each project a block shows, by
+// project id, once read.
+export function useProjectPresets(projectIds: string[]): Map<string, { preset: ProjectSettings["preset"]; target: string | null }> {
   const queries = useQueries({ queries: projectIds.map(projectSettingsQuery) });
-  return new Map(projectIds.flatMap((id, i) => (queries[i]?.data ? [[id, queries[i].data.preset] as const] : [])));
+  return new Map(projectIds.flatMap((id, i) => (queries[i]?.data ? [[id, { preset: queries[i].data.preset, target: queries[i].data.effective.SELO_TARGET }] as const] : [])));
 }
 
 // sessions-live FR-45, FR-200: the « Nouvelle session » window's presets from the project it shows: its effective
 // SELO_QUESTIONS, its preset, and « Nouveau worktree » while the project's or the user's file sets « Worktree » (null:
-// FR-49's last choice); read while it is open, tagged with that project, so that a window never takes another project's.
+// FR-49's last choice), and its target branch (FR-211, null: the base); read while it is open, tagged with that project, so that a window never takes another project's.
 export function useShownProjectQuestions(isOpen: boolean) {
   const [projectId, setProjectId] = useState<string | null>(null);
   const query = useProjectSettingsQuery(isOpen ? projectId : null);
@@ -42,7 +43,7 @@ export function useShownProjectQuestions(isOpen: boolean) {
   const projectQuestions =
     // The user's settings unreadable: the project's file alone decides.
     projectId !== null && data !== undefined && !user.isPending
-      ? { projectId, questions: data.effective.SELO_QUESTIONS, preset: data.preset, worktree: worktreeDefaultOf(data.values.SELO_WORKTREE, user.data?.values.SELO_WORKTREE) }
+      ? { projectId, questions: data.effective.SELO_QUESTIONS, preset: data.preset, worktree: worktreeDefaultOf(data.values.SELO_WORKTREE, user.data?.values.SELO_WORKTREE), target: data.effective.SELO_TARGET }
       : undefined;
   return { projectQuestions, onProjectShown: setProjectId };
 }

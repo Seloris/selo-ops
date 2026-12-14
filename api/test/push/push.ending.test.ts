@@ -11,8 +11,9 @@ describe("endingOf", () => {
   });
 
   it("adds « en file de merge » once its work waits for its landing, and not after a failed one", () => {
-    expect(endingOf({ ...done, landingEntry: { worktree: "tags", status: "ready" } })).toBe("Tag ajouté au filtre · a1b2c3d4 fix(home): review · en file de merge");
-    expect(endingOf({ ...done, landingEntry: { worktree: "tags", status: "failed" } })).toBe("Tag ajouté au filtre · a1b2c3d4 fix(home): review");
+    const entry = { worktree: "tags", isHeld: false, sha: "a1b2c3d4e5f6", review: null };
+    expect(endingOf({ ...done, landingEntry: { ...entry, status: "ready" } })).toBe("Tag ajouté au filtre · a1b2c3d4 fix(home): review · en file de merge");
+    expect(endingOf({ ...done, landingEntry: { ...entry, status: "failed" } })).toBe("Tag ajouté au filtre · a1b2c3d4 fix(home): review");
   });
 
   it("gives the recap alone with no commit, and nothing with no recap or in another state", () => {

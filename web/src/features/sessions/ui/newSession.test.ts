@@ -88,11 +88,26 @@ describe("commandOf in « Simple » (sessions-live FR-45, FR-47, FR-95)", () => 
 
   it("adds « À relire » and « Relire le code » to the pilot only (FR-207)", () => {
     const form = { ...EMPTY_FORM, request: "x", review: true, codeReview: true };
-    expect(commandOf(form)).toBe("/selo-flow:pilot x --fastlane --worktree --review --code-review --questions all");
+    expect(commandOf(form)).toBe("/selo-flow:pilot x --fastlane --review --code-review --worktree --questions all");
     expect(commandOf({ ...form, resume: { kind: "blueprint", file: ".planning/blueprints/b.md", isWorktreeOnly: false } })).toBe("/selo-flow:pilot .planning/blueprints/b.md --review --code-review --questions all");
     expect(commandOf({ ...form, mode: "advanced", skill: "pilot", newWorktree: false })).toBe("/selo-flow:pilot x --review --code-review");
     expect(commandOf({ ...form, mode: "advanced", skill: "fastlane", newWorktree: false })).toBe("/selo-flow:fastlane x");
     expect(EMPTY_FORM.review || EMPTY_FORM.codeReview).toBe(false);
+  });
+
+  it("puts « Branche cible » after the review options and before `--worktree`, on the pilot only, a bad name refused (FR-211)", () => {
+    const form = { ...EMPTY_FORM, request: "x", codeReview: true, target: "feat/user/daniel" };
+    expect(commandOf(form)).toBe("/selo-flow:pilot x --fastlane --code-review --target feat/user/daniel --worktree --questions all");
+    expect(commandOf({ ...form, mode: "advanced", skill: "pilot", newWorktree: true })).toBe("/selo-flow:pilot x --code-review --target feat/user/daniel --worktree");
+    expect(commandOf({ ...form, mode: "advanced", skill: "fastlane", newWorktree: false })).toBe("/selo-flow:fastlane x");
+    // The project's own target sends no option.
+    expect(commandOf({ ...form, target: null })).toBe("/selo-flow:pilot x --fastlane --code-review --worktree --questions all");
+    expect(canOpen(form)).toBe(true);
+    expect(canOpen({ ...form, isTargetOther: true, target: "" })).toBe(false);
+    expect(canOpen({ ...form, isTargetOther: true, target: "--force" })).toBe(false);
+    expect(canOpen({ ...form, isTargetOther: true, target: "a..b" })).toBe(false);
+    // A bad name left behind a lane that takes no target does not block it.
+    expect(canOpen({ ...form, mode: "advanced", skill: "fastlane", target: "--force" })).toBe(true);
   });
 
   it("drops `--worktree` with « Nouveau worktree » off, and writes each « Questions » choice", () => {

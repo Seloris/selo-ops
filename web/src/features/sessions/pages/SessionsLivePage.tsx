@@ -137,7 +137,8 @@ import { SheetChips } from "../../question-sheets/ui/SheetEntry.tsx";
 import { NoteText } from "../ui/SessionBits.tsx";
 import { LogoEditor, LogoTile } from "../ui/ProjectLogo.tsx";
 import { logoOf } from "../ui/projectLogo.ts";
-import { ArchivedToggle, ClosedHeader, ProjectHeader, SessionGroup, StatusHeader } from "../ui/SessionGroup.tsx";
+import { ArchivedToggle, ClosedHeader, DoneWithoutYou, ProjectHeader, SessionGroup, StatusHeader } from "../ui/SessionGroup.tsx";
+import { doneWithoutYouToday } from "../ui/track.ts";
 import { SessionList, type SessionActions } from "../ui/SessionList.tsx";
 import { SessionMenu } from "../ui/SessionMenu.tsx";
 import { sessionMenuOf } from "../ui/sessionMenu.ts";
@@ -1593,6 +1594,13 @@ export function SessionsLivePage() {
 
   // An agent « à traiter » whose session the block does not hold counts too.
   const agentsTodoOutside = (b: Block) => strips.get(b.key)?.entries.filter((e) => e.isTodo && !b.sessions.some((s) => s.id === e.session?.id)).length ?? 0;
+  // sessions-live FR-210: the branch the project's works land on, its target (`settings` BR-27), else its base.
+  const targetOf = (listed: { id: string; baseBranch: string | null; branch: string | null }) => {
+    const read = presets.get(listed.id);
+    const base = listed.baseBranch ?? listed.branch;
+    const name = read?.target ?? base;
+    return read === undefined || name === null ? undefined : { name, isBase: name === base };
+  };
   const blockHeader = (b: Block, project: Project | undefined) => {
     if (b.kind === "project" && project) {
       // sessions-live FR-12: a block only sessions outside selo show, or a folder that is no project, has no « + ».
@@ -1621,7 +1629,8 @@ export function SessionsLivePage() {
           onToggleFold={() => toggleProjectFold(b.key)}
           workbench={workbench}
           server={server}
-          preset={listed ? presets.get(listed.id) : undefined}
+          preset={listed ? presets.get(listed.id)?.preset : undefined}
+          target={listed ? targetOf(listed) : undefined}
           logo={
             <LogoEditor
               name={project.name}
@@ -1778,6 +1787,7 @@ export function SessionsLivePage() {
                 {blocks.map((b) => (
                   <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))} tint={b.kind === "project" ? logoOf(projectName(b.key), logos?.[b.key]).background : undefined}>
                     {!isBlockFolded(b) && renderBlock(b)}
+                    {b.kind === "project" && !isBlockFolded(b) && <DoneWithoutYou sessions={doneWithoutYouToday(sessions.filter((s) => s.projectId === b.key), now)} onOpen={actions.onOpen} />}
                   </SessionGroup>
                 ))}
                 {showClosed && closed.sessions.length > 0 && (

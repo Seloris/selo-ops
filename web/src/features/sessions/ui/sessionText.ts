@@ -4,6 +4,7 @@ import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { ageMs, bucketOf, isAttentionRead, isFinished, isLaunch, isOpen, isTodo, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
+import { trackRowText } from "./track.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import type { BulkArchiveResult } from "../data/useArchiveSessionsMutation.ts";
 
@@ -206,10 +207,14 @@ export function stepText(s: Pick<Session, "step" | "substep">): string | null {
 export type RowContext = { kind: "awaited"; awaited: Awaited } | { kind: "step"; text: string } | { kind: "next"; command: string } | { kind: "none" };
 
 // sessions-live FR-11: the second line of a row says what is awaited, else the step at work, else the next action.
+// FR-209: a work's row says its current step: a review its kind and reason, a merge its branch, a run « En cours ».
 export function rowContext(s: Session): RowContext {
   const awaited = isTodo(s) ? awaitedOf(s) : null;
-  if (awaited) return { kind: "awaited", awaited };
+  const inReview = awaited?.kind === "review" ? trackRowText(s, null, true) : null;
+  if (awaited) return { kind: "awaited", awaited: inReview === null ? awaited : { ...awaited, text: inReview, full: inReview } };
   const step = s.state === "working" && isOpen(s) ? stepText(s) : null;
+  const tracked = trackRowText(s, step, false);
+  if (tracked !== null) return { kind: "step", text: tracked };
   if (step) return { kind: "step", text: step };
   const next = nextCommand(s);
   if (next) return { kind: "next", command: next };

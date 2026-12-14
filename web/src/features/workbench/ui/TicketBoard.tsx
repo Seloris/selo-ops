@@ -4,6 +4,7 @@ import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { toneOf } from "../../sessions/ui/sessionText.ts";
+import { reviewText } from "../../sessions/ui/track.ts";
 import { childSessionsOf, stateCounts } from "./ticketSessions.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
@@ -29,6 +30,7 @@ import {
   typeCounts,
   type BoardFilter,
   type Card,
+  type SettableStatus,
   type TicketStatus,
 } from "./board.ts";
 import { localDay } from "../../projects/ui/changelog.ts";
@@ -85,6 +87,7 @@ export function TicketBoard({
   launchBlock,
   launchDefaults,
   checkoutBranch,
+  isMergeAlone,
   onOpenAgent,
   sessions,
   orchestratorBlock,
@@ -116,6 +119,8 @@ export function TicketBoard({
   launchDefaults: DevLaunchDefaults | undefined;
   // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
   checkoutBranch: string | undefined;
+  // FR-72: the project's « Merge : Seul » (`settings` BR-30).
+  isMergeAlone: boolean;
   // `ticket` BR-15: opens the project's dev agent, which holds a ticket's work; none while it has no dev agent.
   onOpenAgent?: (() => void) | undefined;
   // FR-67, FR-68: the export's sessions (undefined while unread), why no orchestrator can start, the project's name, and
@@ -132,7 +137,7 @@ export function TicketBoard({
   onNew(status: "new" | "accepted"): void;
   // FR-45: the phone's round button goes to the « Nouveau ticket » entry.
   onNewEntry(): void;
-  onMove(card: Card, status: TicketStatus): void;
+  onMove(card: Card, status: SettableStatus): void;
   onLaunch(card: Card, launch: DevLaunch | undefined, mode?: "orchestrator"): void;
   // FR-54: asks to delete a ticket's card, a work of its own having none.
   onDelete(card: Card): void;
@@ -170,7 +175,7 @@ export function TicketBoard({
     event.preventDefault();
     setDragOver(null);
     const card = shown.find((c) => c.key === event.dataTransfer.getData("text/plain"));
-    if (card !== undefined && card.status !== status) onMove(card, status);
+    if (card !== undefined && card.status !== status && status !== "in_review") onMove(card, status);
   };
   const dropProps = (status: TicketStatus) =>
     DRAG_COLUMNS.has(status)
@@ -243,10 +248,13 @@ export function TicketBoard({
                   {statusLabel(entryStatus)}
                 </span>
                 <code>{c.entry?.worktree}</code>
+                {/* FR-72: under « Merge : Seul » (`settings` BR-30), it lands on its own. */}
+                {isMergeAlone && <span>{t("workbench.ticket.readyAlone")}</span>}
               </>
             )}
             {c.landed !== null && c.status === "done" && (
               <>
+                {(c.landed.branch ?? checkoutBranch) !== undefined && <span>{t("workbench.ticket.doneInto", { branch: c.landed.branch ?? checkoutBranch ?? "" })}</span>}
                 {c.landed.version !== null && <span>{t("workbench.landed.version", { version: c.landed.version })}</span>}
                 {c.landed.date !== null && <span>{formatAge(now - new Date(c.landed.date).getTime(), AGE_UNITS)}</span>}
               </>
@@ -257,6 +265,8 @@ export function TicketBoard({
             {c.ticket?.fields.where !== undefined && <span>{c.ticket.fields.where}</span>}
           </span>
           {reason !== null && <span className={styles.stallReason}>{reason}</span>}
+          {/* FR-72: « En review », its kind and reason, in amber: it waits on the person. */}
+          {c.status === "in_review" && c.review !== null && <span className={styles.reviewLine}>{reviewText(c.review)}</span>}
           {c.status === "in_progress" && <ChildCounts children={children} />}
         </button>
         {c.ticket !== null && (

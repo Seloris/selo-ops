@@ -43,6 +43,8 @@ function buildSession(overrides: Partial<Session> = {}): Session {
   return {
     id: "s1",
     review: null,
+    track: null,
+    branches: null,
     projectId: "p",
     branch: null,
     folder: "~/code/p",
@@ -294,6 +296,16 @@ describe("rowContext", () => {
     expect(rowContext(buildSession({ state: "job-done", nextAction: "/selo-flow:review", isArchived: true }))).toEqual({ kind: "none" });
     expect(rowContext(buildSession({ state: "awaiting-answer", question: "A?", isClosed: true }))).toEqual({ kind: "none" });
     expect(rowContext(buildSession({ state: "turn-ended" }))).toEqual({ kind: "none" });
+  });
+
+  // sessions-live FR-209: a work's row says its current step only.
+  it("gives a work's current step: its review waiting, its merge over the next action, « En cours » at work", () => {
+    const review = { kind: "code" as const, reason: "migration", points: [], isValidated: false, pass: 1, reviewedSha: null };
+    const verified = { reached: "verified" as const, merged: null };
+    expect(rowContext(buildSession({ state: "job-done", review, track: verified }))).toMatchObject({ kind: "awaited", awaited: { kind: "review", text: "En review · code : migration" } });
+    const merged = { reached: "merged" as const, merged: { branch: "feat/user/daniel", sha: "abc", at: null } };
+    expect(rowContext(buildSession({ state: "job-done", nextAction: "/selo-flow:review", track: merged }))).toEqual({ kind: "step", text: "Mergé dans feat/user/daniel" });
+    expect(rowContext(buildSession({ state: "working", step: "stage:2", substep: "tests", track: verified }))).toEqual({ kind: "step", text: "En cours · Étape 2 · tests" });
   });
 });
 

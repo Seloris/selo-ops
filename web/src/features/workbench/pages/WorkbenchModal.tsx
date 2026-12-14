@@ -71,7 +71,7 @@ import { QaTicketsDialog } from "../ui/QaTicketsDialog.tsx";
 import { explorerDiff, explorerSummary } from "../ui/prFiles.ts";
 import { RecapCard } from "../ui/RecapCard.tsx";
 import { factsOfWork, recapCardOf, workOfSession, type RecapFacts, type Work } from "../ui/recapCard.ts";
-import { cardsOf, filterCards, selectedKeyOf, type BoardFilter, type Card, type TicketAction, type TicketStatus } from "../ui/board.ts";
+import { cardsOf, filterCards, selectedKeyOf, type BoardFilter, type Card, type SettableStatus, type TicketAction } from "../ui/board.ts";
 import { NewTicketDialog, type CreateThen, type NewTicket } from "../ui/NewTicketDialog.tsx";
 import { TicketBoard } from "../ui/TicketBoard.tsx";
 import { TicketDetail } from "../ui/TicketDetail.tsx";
@@ -170,13 +170,13 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `workbench` FR-42: « Livré » holds the landed works, read 30 at a time.
   const landed = useLandedPrsQuery(projectId, tab === "board", undefined);
   const landedPrs = landed.data?.pages.flatMap((page) => page.prs) ?? [];
-  const cards = cardsOf(tickets.data?.tickets ?? [], entries, landedPrs);
+  const cards = cardsOf(tickets.data?.tickets ?? [], entries, landedPrs, knownSessions);
   const shownCards = filterCards(cards, filter, search, localDay(now));
   const selectedKey = tab === "board" ? selectedKeyOf({ ticket: params.get("ticket"), entry: params.get("entry"), pr: params.get("pr") }, cards) : null;
   // FR-27: a landed PR opened from the journal shows whether or not its row is loaded.
   const selectedCard: Card | null =
     cards.find((c) => c.key === selectedKey) ??
-    (selectedKey?.startsWith("pr:") ? { key: selectedKey, ticket: null, type: "dev", number: null, title: "", status: "done", entry: null, landed: { sha: selectedKey.slice(3), version: null, date: null }, at: "" } : null);
+    (selectedKey?.startsWith("pr:") ? { key: selectedKey, ticket: null, type: "dev", number: null, title: "", status: "done", entry: null, review: null, landed: { sha: selectedKey.slice(3), version: null, date: null }, at: "" } : null);
   const selectedEntry = selectedCard?.entry ?? null;
   const landedSha = selectedCard?.landed?.sha ?? null;
   const entryFiles = useEntryFilesQuery(projectId, selectedEntry);
@@ -300,17 +300,19 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   };
 
   // `workbench` FR-11: the landing session started says so; a refusal is worded by its code.
+  // `settings` BR-31: a refusal for want of a checkout holding the branch names the project and that branch.
+  const landingErrorText = (error: Error, worktree: string) => errorText(codeOf(error), { project: project?.name ?? "", branch: entries.find((e) => e.worktree === worktree)?.baseBranch ?? "" });
   const startLanding = (worktree: string) =>
     launchLanding.mutate(worktree, {
       onSuccess: () => showToast(t("workbench.launch.toast"), "done"),
-      onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
+      onError: (error) => showToast(t("workbench.launch.failed", { reason: landingErrorText(error, worktree) }), "danger"),
     });
   // `workbench` FR-35: the release train started says so, a single entry landed on its own (FR-11); a refusal is worded by
   // its code, as FR-11's.
   const startTrain = (worktrees: string[]) =>
     worktrees.length === 1 ? startLanding(worktrees[0] ?? "") : launchTrain.mutate(worktrees, {
       onSuccess: () => showToast(t("workbench.train.toast", { count: worktrees.length }), "done"),
-      onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
+      onError: (error) => showToast(t("workbench.launch.failed", { reason: landingErrorText(error, worktrees[0] ?? "") }), "danger"),
     });
   // `workbench` FR-51: the project's merged sessions (`session` BR-58), archived at once, no confirmation.
   const merged = mergedSessionsOf(sessions.data?.sessions.filter((s) => s.projectId === projectId) ?? [], flags.isPinned);
@@ -416,7 +418,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         return false;
       },
     );
-  const moveTo = (card: Card, status: TicketStatus) => {
+  const moveTo = (card: Card, status: SettableStatus) => {
     if (card.ticket !== null) patchTicket(card.ticket.id, { status });
   };
   // `ticket` BR-15: a ticket held behind its dev agent's question or pause opens that agent in Sessions live.
@@ -484,6 +486,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           launchBlock={ticketLaunchBlock}
           launchDefaults={launchDefaults}
           checkoutBranch={checkoutBranch}
+          isMergeAlone={settings.data?.effective.SELO_MERGE === "auto"}
           onOpenAgent={openAgent}
           sessions={knownSessions}
           orchestratorBlock={block}

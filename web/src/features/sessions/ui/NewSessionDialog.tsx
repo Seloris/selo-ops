@@ -42,6 +42,7 @@ import {
   NAME_MAX,
   offersNewWorktree,
   offersReview,
+  isTargetValid,
   mockupChoiceOf,
   isOwnRefusal,
   launchErrorKey,
@@ -108,6 +109,9 @@ const CARD_GROUPS: { group: MessageKey; isSmall: boolean; cards: Card[] }[] = [
 const isPage = (s: SpecSheet) => s.kind === "page";
 const sheetColor = (s: SpecSheet) => (isPage(s) ? "var(--spec-page)" : "var(--spec-domain)");
 const sheetIcon = (s: SpecSheet) => (isPage(s) ? <PageIcon /> : <DomainIcon />);
+// FR-211: « Branche cible »'s choices apart from a branch name.
+const PROJECT_TARGET = "\u0000project";
+const OTHER_TARGET = "\u0000other";
 
 // FR-108: the agents « Agent » offers and their activation; absent, the field is left out.
 export interface AgentPicker {
@@ -170,7 +174,8 @@ export function NewSessionDialog({
   onClose(): void;
   // FR-45, FR-200: the effective SELO_QUESTIONS of the project it names (`settings` BR-08), its preset (BR-29) and its
   // « Nouveau worktree » (null while no file sets « Worktree »), undefined while not read.
-  projectQuestions: { projectId: string; questions: Questions; preset: ProjectPreset; worktree: boolean | null } | undefined;
+  // FR-211: its target branch, null for its base.
+  projectQuestions: { projectId: string; questions: Questions; preset: ProjectPreset; worktree: boolean | null; target: string | null } | undefined;
   // FR-45: the project « Dans » shows, so that the page reads its settings.
   onProjectShown(projectId: string | null): void;
   agents?: AgentPicker | undefined;
@@ -244,6 +249,8 @@ export function NewSessionDialog({
     // The Dashboard Projet's launcher's « Questions » (`workbench` FR-37) holds for the project the window opens on.
     if (presetFor !== null || preset?.questions === undefined) setForm((f) => ({ ...f, questions: shown.questions }));
     if (presetFor !== null || preset?.newWorktree === undefined) setForm((f) => ({ ...f, newWorktree: shown.worktree ?? prefs.newWorktree }));
+    // FR-211: another project's branches: back to its own target.
+    if (presetFor !== null) setForm((f) => ({ ...f, target: null, isTargetOther: false }));
   }
 
   // FR-135, FR-136: « Recherche » or « Recette » chosen reduces the form to its text, started at once, without the recap.
@@ -352,7 +359,40 @@ export function NewSessionDialog({
     offersReview(form) && [
       option(t("sessions.new.review"), "--review", t("sessions.new.reviewHint"), form.review, (on) => update({ review: on })),
       option(t("sessions.new.codeReview"), "--code-review", t("sessions.new.codeReviewHint"), form.codeReview, (on) => update({ codeReview: on })),
+      targetOption(),
     ];
+
+  // FR-211: « Branche cible », the project's target first, its base, then « Autre… », a name typed; the project's own
+  // sends no option.
+  const baseBranch = project?.baseBranch ?? project?.branch ?? null;
+  const projectTarget = shown?.target ?? baseBranch;
+  const targetValue = form.isTargetOther ? OTHER_TARGET : (form.target ?? PROJECT_TARGET);
+  const targetOption = () => (
+    <div key="--target" className={styles.option}>
+      <span className={styles.optionName}>{t("sessions.new.target")}</span>
+      <code className={styles.flag}>{form.target === null ? "--target" : `--target ${form.target}`}</code>
+      <span className={styles.hint}>{t("sessions.new.targetHint")}</span>
+      <span className={styles.wide}>
+        <Select
+          aria-label={t("sessions.new.target")}
+          value={targetValue}
+          onChange={(event) => {
+            const value = event.target.value;
+            update(value === OTHER_TARGET ? { isTargetOther: true, target: "" } : { isTargetOther: false, target: value === PROJECT_TARGET ? null : value });
+          }}
+        >
+          <option value={PROJECT_TARGET}>{projectTarget === null ? t("sessions.new.target") : t("sessions.new.targetProject", { branch: projectTarget })}</option>
+          {baseBranch !== null && baseBranch !== projectTarget && <option value={baseBranch}>{t("sessions.new.targetBase", { branch: baseBranch })}</option>}
+          <option value={OTHER_TARGET}>{t("sessions.new.targetOther")}</option>
+        </Select>
+        {form.isTargetOther && (
+          <Field label={t("sessions.new.targetName")} error={form.target === "" || isTargetValid(form) ? null : t("sessions.new.targetInvalid")}>
+            {(control) => <TextInput {...control} value={form.target ?? ""} onChange={(event) => update({ target: event.target.value.trim() })} />}
+          </Field>
+        )}
+      </span>
+    </div>
+  );
 
   // ---- « Simple » (FR-45) ----
 

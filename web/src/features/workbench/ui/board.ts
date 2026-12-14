@@ -1,5 +1,6 @@
 import type { components } from "../../../api/schema.d.ts";
 import { localDay } from "../../projects/ui/changelog.ts";
+import { isReviewWaiting, type Session } from "../../sessions/data/sessionView.ts";
 import type { LandingEntry } from "./workbenchView.ts";
 
 // `workbench` FR-42 to FR-45, `ticket` BR-07, BR-08: the board's cards, from the tickets, the landing entries and the
@@ -11,10 +12,14 @@ export type TicketStatus = Ticket["status"];
 export type TicketFields = Ticket["fields"];
 export type TicketTokens = NonNullable<Ticket["intakeTokens"]>;
 type LandedPr = components["schemas"]["LandedPr"];
+type ReviewKind = NonNullable<LandingEntry["review"]>["kind"];
 
 export const TICKET_TYPES: readonly TicketType[] = ["dev", "idea", "bug"];
 // FR-42: the columns in order, « Archivé » folded at the right.
-export const COLUMNS: readonly TicketStatus[] = ["new", "accepted", "in_progress", "ready", "done", "archived"];
+export const COLUMNS: readonly TicketStatus[] = ["new", "accepted", "in_progress", "in_review", "ready", "done", "archived"];
+// BR-07: « En review » is read from the ticket's work, never set by hand.
+export type SettableStatus = Exclude<TicketStatus, "in_review">;
+export const SETTABLE_COLUMNS = COLUMNS.filter((s): s is SettableStatus => s !== "in_review");
 // FR-44: the only columns a card is dragged between.
 export const DRAG_COLUMNS: ReadonlySet<TicketStatus> = new Set(["new", "accepted", "archived"]);
 // FR-42: « Livré » shows its newest three first.
@@ -43,15 +48,19 @@ export interface Card {
   title: string;
   status: TicketStatus;
   entry: LandingEntry | null;
-  landed: { sha: string; version: string | null; date: string | null } | null;
+  // FR-72: while « En review », its review's kind and reason (`session` BR-87, `project` BR-19).
+  review: { kind: ReviewKind; reason: string | null } | null;
+  // `branch`: the target it landed on, absent for the base (`session` BR-90).
+  landed: { sha: string; version: string | null; date: string | null; branch?: string | null } | null;
   // Its age's start, the newest first in a column.
   at: string;
 }
 
 const sameSha = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
 
-// BR-07: the person's status wins; else a landing recorded, else the entry holding its work (BR-18) waiting, else its own.
-export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEntry[], landedPrs: readonly LandedPr[]): Card[] {
+// BR-07: the person's status wins; else a landing recorded, else « En review » while its work's session waits on its review
+// or its entry is held, else the entry holding its work (BR-18) waiting, else its own. `sessions`: the export's.
+export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEntry[], landedPrs: readonly LandedPr[], sessions: readonly Session[] = []): Card[] {
   const claimed = new Set<string>();
   const cards: Card[] = tickets.map((t) => {
     // `ticket` BR-19: an entry of the project it was handed on to waits in that project's queue, never one of this board.
@@ -60,7 +69,10 @@ export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEnt
     if (entry !== undefined) claimed.add(entry.worktree);
     // shortcut: a ticket landed in another project finds no PR here, so its card shows no version; upgrade if asked.
     const pr = t.landed === null ? undefined : landedPrs.find((p) => sameSha(p.sha, t.landed?.sha ?? ""));
-    const status: TicketStatus = t.isStatusManual ? t.status : t.landed !== null ? "done" : entry !== undefined || isWaitingElsewhere ? "ready" : t.status;
+    const session = t.sessionId === null ? undefined : sessions.find((s) => s.id === t.sessionId);
+    const isInReview = (session !== undefined && isReviewWaiting(session)) || entry?.isHeld === true;
+    const status: TicketStatus = t.isStatusManual ? t.status : t.landed !== null ? "done" : isInReview ? "in_review" : entry !== undefined || isWaitingElsewhere ? "ready" : t.status;
+    const review = status === "in_review" ? (session?.review ?? entry?.review ?? null) : null;
     return {
       key: String(t.id),
       ticket: t,
@@ -69,17 +81,18 @@ export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEnt
       title: t.title,
       status,
       entry: entry ?? null,
-      landed: t.landed === null ? null : { sha: t.landed.sha, version: pr?.version ?? null, date: pr?.date ?? t.landed.at },
+      review: review === null ? null : { kind: review.kind, reason: review.reason },
+      landed: t.landed === null ? null : { sha: t.landed.sha, version: pr?.version ?? null, date: pr?.date ?? t.landed.at, branch: t.landed.branch ?? null },
       at: status === "done" ? (pr?.date ?? t.landed?.at ?? t.createdAt) : t.createdAt,
     };
   });
   // BR-08: an entry or a landed work no ticket claims is a Dev card of its own.
   for (const e of entries) {
-    if (!claimed.has(e.worktree)) cards.push({ key: `e:${e.worktree}`, ticket: null, type: "dev", number: null, title: e.subject, status: "ready", entry: e, landed: null, at: e.readyAt });
+    if (!claimed.has(e.worktree)) cards.push({ key: `e:${e.worktree}`, ticket: null, type: "dev", number: null, title: e.subject, status: e.isHeld ? "in_review" : "ready", entry: e, review: e.isHeld ? e.review : null, landed: null, at: e.readyAt });
   }
   for (const p of landedPrs) {
     if (!tickets.some((t) => t.landed !== null && sameSha(t.landed.sha, p.sha)))
-      cards.push({ key: `pr:${p.sha}`, ticket: null, type: "dev", number: null, title: p.subject, status: "done", entry: null, landed: { sha: p.sha, version: p.version, date: p.date }, at: p.date });
+      cards.push({ key: `pr:${p.sha}`, ticket: null, type: "dev", number: null, title: p.subject, status: "done", entry: null, review: null, landed: { sha: p.sha, version: p.version, date: p.date }, at: p.date });
   }
   return cards.sort((a, b) => b.at.localeCompare(a.at));
 }

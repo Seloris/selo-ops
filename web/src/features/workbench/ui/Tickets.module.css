@@ -331,6 +331,13 @@
   color: var(--text-muted);
 }
 
+/* workbench FR-72: a ticket « En review » waits on the person. */
+.reviewLine {
+  margin: 0;
+  font-size: 0.75em;
+  color: var(--warn);
+}
+
 .cardMeta code {
   font-family: var(--font-mono);
   font-size: 0.95em;
@@ -455,42 +462,6 @@
   margin: 0;
   font-size: 0.82em;
   color: var(--text-muted);
-}
-
-.track {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.track li {
-  display: grid;
-  gap: 5px;
-  font-size: 0.72em;
-  color: var(--text-muted);
-}
-
-.track li::before {
-  height: 4px;
-  content: "";
-  background: var(--border);
-  border-radius: 2px;
-}
-
-.track li[data-past]::before {
-  background: color-mix(in srgb, var(--text) 45%, transparent);
-}
-
-.track li[data-now] {
-  font-weight: 600;
-  color: var(--text);
-}
-
-.track li[data-now]::before {
-  background: var(--text);
 }
 
 .detailActions {

@@ -21,8 +21,8 @@ The only imports from another feature, by the page or feature that reads, then b
   - `useFetchProjects`, read once when an « Action suivante » or « Faire un autre retour » starts a new session (sessions-live FR-66, FR-147).
   - The researcher's panel: `useQuestions` (`AskError`, `SettleError`), `AskForm`, `QuestionList`, and `askErrorText`, `settleErrorText` and `settlingKey` of `questions.ts` (sessions-live FR-130, FR-131).
 - **settings:**
-  - `useShownProjectQuestions` and the `QUESTIONS` choices of `settingsForm.ts`: the project's « Questions », preset and « Nouveau worktree » in the « Nouvelle session » window (sessions-live FR-45, FR-200).
-  - `useProjectPresets` and the `ProjectPreset` type of `settingsForm.ts`: each project block's preset (sessions-live FR-201).
+  - `useShownProjectQuestions` and the `QUESTIONS` choices of `settingsForm.ts`: the project's « Questions », preset, « Nouveau worktree » and target branch in the « Nouvelle session » window (sessions-live FR-45, FR-200, FR-211); `isBranchName` of `settingsForm.ts`, « Branche cible »'s « Autre… » (FR-211).
+  - `useProjectPresets` and the `ProjectPreset` type of `settingsForm.ts`: each project block's preset and target branch (sessions-live FR-201, FR-210).
   - `useCliLaunchQuery` and `newSessionBlock`: the CLI mode (sessions-live FR-60, FR-66, FR-71, FR-99, FR-147). The same query through `comboOf`, `shortcutOf` and `shortcutParts` of `shortcut.ts`: the swap's combination (FR-124).
   - `useCliLaunchQuery` and `launchModelsOf` of `launchModels.ts`: the launch models, also for « Faire un autre retour », the agent rows' « Modèle » and the model tag (sessions-live FR-11, FR-61, FR-66, FR-103, FR-147).
   - `useNotifyChoice`, behind its `useSessionFlags` (sessions-live FR-42).
@@ -57,6 +57,7 @@ The only imports from another feature, by the page or feature that reads, then b
   - `useSessionFlags`, `useArchiveSessionsMutation`, `mergedSessionsOf` and `mergeArchiveBatchesOf` of `sessionView.ts`, and `mergeArchiveToastOf` of `sessionText.ts`: archiving a project's merged sessions (workbench FR-51).
   - `FilesWindow`, with `buildFileTree` and `orderedFiles` of `fileTree.ts` and the `FileSummary` and `FileDiff` types: a PR's changes (workbench FR-33).
   - `usage.ts`: a ticket's analysis tokens (workbench FR-49). `panelWidth.ts`: the ticket detail's width (workbench FR-57).
+  - `isReviewWaiting` of `sessionView.ts`: a ticket « En review » on the board (`ticket` BR-07); `WorkTrack`, `useIsSmall` of `SessionDetail.tsx` and `reviewText` of `track.ts`: a ticket's work track, branches and review in its detail and on its card (workbench FR-48, FR-72).
   - `StateLabel` of `SessionBits.tsx`: a ticket's sessions in its detail; `workLabel` and `laneColor` of `sessionText.ts`: the lane of an orchestrator's children there (workbench FR-52); `toneOf` of `sessionText.ts`: those children counted by state on the board (workbench FR-68).
   - `useQuotaConfirm` and `sendAskingQuota`: its landing mutations ask the quota's question. `sessionsKeys`: a research it starts reads the sessions' list again.
 
