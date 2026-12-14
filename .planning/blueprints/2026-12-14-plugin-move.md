@@ -50,4 +50,4 @@ Ticket #259, part 1 of 5. The plugins `selo-flow` 3.21.0 and `selo-feed` 3.11.0,
 - [x] Stage 1 — selo-flow
 - [x] Stage 2 — selo-feed
 - [x] Review
-- [ ] Spec merged
+- [x] Spec merged
