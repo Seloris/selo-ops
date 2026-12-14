@@ -11,7 +11,7 @@ export const FOOTER_LINE = /^(?:>|`[0-9a-f]{7,40}`|Changelog:|Next:|[A-Z][A-Za-z
 export const COMMIT_LINE = /^`([0-9a-f]{7,40})`\s+(.*)$/;
 export const CHANGELOG_LINE = /^Changelog:\s*(.+)$/;
 // Review: {kind} — {reason}, the triage of the work (selo-flow's rules.md); an unknown kind is an unknown line, ignored.
-export const REVIEW_LINE = /^Review:\s*(none|functional|code|functional\+code|plan)\s*(?:—\s*(.*))?$/;
+export const REVIEW_LINE = /^Review:\s*(none|functional|code|functional\+code|plan)(?:\s+[—–-]\s*(.*?))?\s*$/;
 // Next: {summary} · `{prompt}`, the prompt optional.
 export const NEXT_LINE = /^Next:\s*(.*?)(?:\s*·\s*`([^`]+)`)?\s*$/;
 // The scope is optional (`chore: …`); the type from the known list, so a yaml or code block is no commit.

@@ -65,6 +65,13 @@ export const CASES = [
     status: null,
   },
   {
+    name: "a Review line with a hyphen for its dash still reads",
+    message: "## ✅ JOB DONE\n> x\nReview: code - une migration",
+    done: { recap: "x", commits: [], changelog: null, next: [], review: { kind: "code", reason: "une migration" } },
+    commit: null,
+    status: null,
+  },
+  {
     name: "a Review line of an unknown kind is ignored, the footer kept",
     message: "## ✅ JOB DONE\n> x\nReview: maybe — r",
     done: { recap: "x", commits: [], changelog: null, next: [], review: null },
