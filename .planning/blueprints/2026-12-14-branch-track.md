@@ -2,7 +2,7 @@
 
 Pages: `sessions-live`, `workbench` · Domain: `session`, `ticket`, `settings` · Components: `selo-flow`, `api`, `web`
 
-Ticket #259, part 4 of 5. Needs `project-settings` (`SELO_TARGET`) and `review-loop` (« Review attendue », the held entry). The target-branch setting is generic: the mockup's reading « Featuser Daniel » = Kookiz's `feat/user/daniel` is unconfirmed and changes nothing here.
+Ticket #259, part 4 of 5. Needs `project-settings` (`SELO_TARGET`) and `review-loop` (« Review attendue », the held entry). The target-branch setting is generic: the mockup's reading « Featuser Daniel » = Kookiz's `feat/user/daniel` is unconfirmed and changes nothing here. Draft in the worktree `review-expected`: no squash, no landing registration, never pushed.
 
 ## Spec delta
 - session + BR-85 — A work's track is seven steps: « Demandé » (launched), « Cadré » (its questions answered, its blueprint committed), « Construit » (its code committed), « Vérifié » (its review, suites and browser test run, as the export's steps give them), « En review · {fonctionnelle | code | fonctionnelle et code | plan} » or « Sans review » struck through (BR-83), « Mergé dans {branche cible} » (BR-63), « Réflexion »; a step with no event of its own is done once a later one is.
@@ -26,7 +26,7 @@ Ticket #259, part 4 of 5. Needs `project-settings` (`SELO_TARGET`) and `review-l
 - No target checkout → refused with its reason, never a checkout switched behind the person's back.
 
 ## Technical defaults
-- Plugin → `pilot … --target {branch}` (else `settings.mjs` `target`, else `baseBranch`) creates the worktree from `refs/heads/{target}`, syncs and squashes on it, `landing.mjs add --base {target}`; `landing.mjs land` already refuses outside the checkout of the entry's base, so Selo Ops launches the landing in the project's checkout holding the target (BR-26); `rules-worktree.md` and `rules-landing.md` name the target where they say `baseBranch` for a work's branch; fragment `minor`.
+- Plugin → `pilot … --target {branch}` (else `settings.mjs` `target`, else `baseBranch`) creates the worktree from `refs/heads/{target}`, syncs and squashes on it, `landing.mjs add --base {target}`; `landing.mjs land` already refuses outside the checkout of the entry's base, so Selo Ops launches the landing in the project's checkout holding the target (BR-26); `rules-worktree.md` and `rules-landing.md` name the target where they say `baseBranch` for a work's branch; fragment `plugins/selo-flow/changelog.d/branch-track.md` (`minor`).
 - Ticket status → a new `in_review` between `in_progress` and `ready`, derived, never dragged to.
 - Track steps → from the export's run steps and marks, the review of `review-loop`, the landing entry and BR-63; « Réflexion » shows « rien » until `reflection` fills it.
 - selo-ops itself → its own `land.mjs` steps (bump, rebuild) run only for landings on `main`; a target other than `main` here gets no version.
