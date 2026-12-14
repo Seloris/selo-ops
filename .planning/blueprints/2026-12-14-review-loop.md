@@ -1,0 +1,62 @@
+# « Review attendue » or « Terminé »: a review only when useful
+
+Pages: `sessions-live`, `workbench` · Domain: `session`, `project`, `settings`, `app` · Components: `selo-flow`, `selo-feed`, `api`, `web`
+
+Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_REVIEW`, « Merge » and BR-25's landing loop). Plugin changes are proven by the plugin's tests, not live (sessions run webapp-factory's copy until the person's switch).
+
+## Spec delta
+- session + BR-83 — A run that ends with a done footer whose `Review:` line names `functional`, `code`, `functional+code` or `plan` is « Review attendue » until the person validates it or asks for corrections (BR-84); a footer with `Review: none`, or with no `Review:` line, is « Terminé »; the line's reason shows with either, so that every review says why it stops the person and every « Terminé » why it did not.
+- session + BR-84 — « Valider et merger » records the review validated and starts the landing of its entry (`workbench` FR-11), « Valider » alone for a work with no entry; « Demander des corrections » sends the same session, as a reply, `/selo-flow:pilot fix {points checked, each line comment with its file:line, the free text} --worktree {worktree} --questions none`, the session « En cours » and its entry still held until its next footer; a plan's validation replies `/selo-flow:pilot {blueprint} --worktree {worktree} --questions none`, « Corriger le plan » `/selo-flow:blueprint revise {blueprint}: {text}`.
+- session ~ BR-04 — « « À valider » (`researcher` BR-05) or « Arrêtée »; » → « « À valider » (`researcher` BR-05), « Review attendue » (BR-83) or « Arrêtée »; »
+- project + BR-19 — A landing entry carries the review its work asks, as the plugin writes it (kind, reason, and its points: the choices taken without the person); while that review is neither validated nor `none`, the entry is « Retenu »: Selo Ops never lands it alone (`settings` BR-25) and « Tout merger » leaves it out (`workbench` FR-35).
+- workbench + FR-69 — In « File de merge », a held entry (`project` BR-19) shows « Retenu : {raison} » in amber, its checkbox disabled, and « Relire », which opens its session's review in Sessions live.
+- sessions-live + FR-188 — A session « Review attendue » shows in « Ce qui est attendu » its review: « Review attendue », its reason, « Plus tard », « {i} sur {n} » with « Suivante » to the next session in review; the tab « Ce qui change » (its points as checkboxes under « Coche ce que tu veux changer », then « Ce qui change pour l'utilisateur », its changelog entry) and, when the kind holds `code`, the tab « Le code » (the work's diff as FR-51 draws it, a changed line taking a comment of the person, « Modifier », « Retirer »); without that tab, « Voir les {n} fichiers » opens FR-56; then « Valider et merger » and « Demander des corrections ({n} commentaires) » (`session` BR-84).
+- sessions-live + FR-189 — « Demander des corrections » opens its window over the review: the points checked, the line comments, a free text, « Envoyer » and « Annuler »; the review that comes back after it reads « 2e passage » (and so on), « Corrigé » listing what changed, and « Le code » « +{a} −{b} depuis ta review ».
+- sessions-live + FR-190 — A plan's review (`Review: plan`) reads « plan à relire, aucun code écrit », the blueprint's Business decisions as written and its stages, with « Valider et lancer le build » and « Corriger le plan » (`session` BR-84).
+- sessions-live + FR-191 — A « Terminé » session's detail says « Pourquoi pas de review : {raison} », the reason of its footer (`session` BR-83).
+- sessions-live + FR-192 — A parent whose sub-session is « Review attendue » shows « {n} review » on its card; the sub-session notifies by itself (`app` FR-36).
+- sessions-live + FR-193 — « Nouvelle session » offers « À relire » (`--review`: a functional review even with no signal) and « Relire le code » (`--code-review`: a code review even when not judged risky), off at each opening.
+- sessions-live ~ FR-10 — « « Bloquée au démarrage » and « À valider » (`researcher` BR-05) » → « « Bloquée au démarrage », « À valider » (`researcher` BR-05) and « Review attendue » (`session` BR-83) »
+- app ~ FR-36 — « then « Tour terminé » and « Job done », none checked by default » → « then « Review attendue » (`session` BR-83), checked by default, then « Tour terminé » and « Terminé », none checked by default »
+- app + FR-40 — A review still waiting raises one more notification, centre and push only, once, the first time another « Prêt » entry of its project waits while its own entry is held (`project` BR-19).
+- settings ~ BR-17 — « « Job done » (a session whose job is done) » → « « Review attendue » (a session whose work waits for a review, `session` BR-83) »
+- app ~ FR-32 — « « Job done » and « Arrêtée ou bloquée », each with its switch » → « « Review attendue » and « Arrêtée ou bloquée », each with its switch »
+
+## Mockup
+[Sections 2, 5 and 9: the loop, who notifies, the review plates (« Ce qui change », « Le code », the plan, the corrections, the merge queue, the notification)](../mockups/2026-12-13-review-expected.html#ecrans)
+
+## Business decisions
+- Who decides a review is useful → fixed signals for « Ce qui change » (a choice taken without the person, a review finding left open, a browser-test gap, a plan to read, « À relire », `SELO_REVIEW=always`); the model's judgement for « Le code » under « Si utile » (a migration, rights or security, data deleted, an API contract changed, a very large change), always under « Toujours » or « Relire le code », never under « Non » or « Possible sans bloquer » (mockup 3a, 2a).
+- Never systematic → « Si utile » by default; nothing to show: no review, no notification, the work merges under « Merge : Seul ».
+- Corrections → back to the same session in its worktree, verified again, then a new review; an unanswered review waits without merging, one reminder only (D1, G1).
+- « Job done » → « Terminé », notifying nobody by default and with no sound; « Review attendue » checked by default, with the sound of « Attend ta réponse » (C1).
+- A plan stopped for its choices (`rules-orchestrator.md`, a new UX feature) → « Review attendue · plan », no longer « Job done » (A1).
+
+## Technical defaults
+- Footer → one line after the commit lines, `Review: {none|functional|code|functional+code|plan} — {reason, language.chat}`; readers first: `selo-feed`'s `footer.mjs`, its fixtures and the web's `markdownShapes.ts` accept it and ignore any other `{Word}: …` line they do not know, so that no new line ever voids a footer; the export keeps phase `job-done` and adds the run's `review`, so an older Selo Ops shows it done.
+- Points → `landing.mjs add --review "{line}" --review-point "{text}"…` stored on the entry, re-registered on each re-squash; `land` itself unchanged: the hold is Selo Ops'.
+- Plugin triage → a step of `rules.md` « Every lane ends the same way », after the suites and the browser test, reading `settings.mjs`; `--review` and `--code-review` options on `pilot`, `fastlane`, `build` (their `argument-hint`); `rules-ops.md` footer and Selo Ops paragraph; fragments for both plugins.
+- Line comments → Selo Ops' own data, per session, cleared once sent.
+- Specs → at the merge, every other « Job done » of `pages/` and `domain/` reads « Terminé » (the label only, ids kept).
+
+## Stages
+1. selo-flow — `feat(review-loop): selo-flow — triage at the end of a work, Review line in the footer and on the landing entry`
+2. selo-feed — `feat(review-loop): selo-feed — footer reads the Review line, unknown lines never void it`
+3. api — `feat(review-loop): api — Review attendue, held entries, validation and corrections, notifications`
+4. web — `feat(review-loop): web — review panel, code tab with line comments, corrections, merge queue hold`
+
+## Tests
+- selo-flow: `landing.test.mjs` (review and points stored, kept on re-register); `settings.test.mjs` unchanged; `rules.test.mjs` if it checks option lists.
+- selo-feed: `footer-cases`: a footer with `Review:` (each kind), with an unknown `Foo:` line, still done; the export's `review`.
+- api: BR-83 states from the run's review; BR-04 « à traiter »; BR-19 hold vs BR-25 loop and train; BR-84 validation, corrections reply text, plan replies, a second pass; FR-40 reminder once; default notification states; sounds' event renamed, an old saved « Job done » switch read for it.
+- web: `markdownShapes` mirror on the same cases; review view helpers (tabs per kind, counts, « {i} sur {n} »).
+- browser: a session in review at 1280 px (both tabs, a line comment, corrections sent) and 360 px (Unifié only); a held entry in « File de merge »; a « Terminé » detail with its reason.
+
+## Progress
+- [ ] Stage 1 — selo-flow
+- [ ] Stage 2 — selo-feed
+- [ ] Stage 3 — api
+- [ ] Stage 4 — web
+- [ ] Review
+- [ ] Browser test
+- [ ] Spec merged
