@@ -18,6 +18,8 @@ paths:
     assets/                 images a blueprint cites (mockups, screenshots)
   mockups/
     {YYYY-MM-DD}-{name}.html  a static mockup on the front's skin (`/selo-flow:mockup`), committed by the lane that builds it
+  retros/
+    {YYYY-MM-DD}-{work}.md  a work's reflection after a blocking point (`/selo-flow:reflect`), never edited after its commit
   changelog.md              what changed in the app, one entry per work landed
   ideas.md
   technical-debt.md

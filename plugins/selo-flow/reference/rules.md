@@ -72,6 +72,8 @@ Every lane ends the same way: one review of the whole work, the full suites of t
     assets/
   mockups/
     2026-10-21-due-date.html  a static mockup on the front's skin, marked validated, committed by the lane that builds it
+  retros/
+    2026-10-22-due-date.md  a work's reflection after a blocking point (`/selo-flow:reflect`), never edited after its commit
   changelog.md              what changed in the app, one entry per work landed
   ideas.md
   technical-debt.md
@@ -133,7 +135,7 @@ Before a commit that changes a spec, run `spec-check {slug} --cite "{ids of its 
 
 ## Settings
 
-The person's flow settings are keys of the `env` block, a project's `.claude/settings.local.json` over their `~/.claude/settings.json`; `node ${CLAUDE_PLUGIN_ROOT}/scripts/settings.mjs` prints them (never guessed, never parsed by hand), each absent or unknown value reading as its default: `commit` (`SELO_COMMITS`: `auto` · `ask`, the default), `land` (`SELO_MERGE`: `auto` · `ask`, the default), `questions` (`SELO_QUESTIONS`, `rules-autonomous.md`), `singleCommit` (`SELO_SINGLE_COMMIT`, `rules-single-commit.md`), `worktree` (`SELO_WORKTREE`: `always` · `never`, the default; `always` makes `pilot` add ` --worktree`), `review` (`SELO_REVIEW`: `useful`, the default · `always`), `codeReview` (`SELO_CODE_REVIEW`: `no` · `open`, the default · `useful` · `always`), `target` (`SELO_TARGET`, a branch name; `null`: `baseBranch`; the branch a new worktree branches from and lands on, `rules-worktree.md` **The target branch**) and `reflection` (`SELO_REFLECTION`: `notes`, the default · `propose` · `off`). While a file holds no `SELO_COMMITS` or `SELO_MERGE`, that file's former `SELO_MODE` reads for it, per file before the overlay (a project's `SELO_MODE` beats the user file's `SELO_COMMITS`): `manual` (the default) asks both, `supervised` commits without asking, `auto` asks neither. `pilot` reads them once and passes them to its steps as options.
+The person's flow settings are keys of the `env` block, a project's `.claude/settings.local.json` over their `~/.claude/settings.json`; `node ${CLAUDE_PLUGIN_ROOT}/scripts/settings.mjs` prints them (never guessed, never parsed by hand), each absent or unknown value reading as its default: `commit` (`SELO_COMMITS`: `auto` · `ask`, the default), `land` (`SELO_MERGE`: `auto` · `ask`, the default), `questions` (`SELO_QUESTIONS`, `rules-autonomous.md`), `singleCommit` (`SELO_SINGLE_COMMIT`, `rules-single-commit.md`), `worktree` (`SELO_WORKTREE`: `always` · `never`, the default; `always` makes `pilot` add ` --worktree`), `review` (`SELO_REVIEW`: `useful`, the default · `always`), `codeReview` (`SELO_CODE_REVIEW`: `no` · `open`, the default · `useful` · `always`), `target` (`SELO_TARGET`, a branch name; `null`: `baseBranch`; the branch a new worktree branches from and lands on, `rules-worktree.md` **The target branch**) and `reflection` (`SELO_REFLECTION`: `notes`, the default · `propose` · `off`; read by `reflect`, which Selo Ops sends to a work's session once it landed after a blocking point: `notes` writes the memory, debt and known-failing-test notes alone, `propose` proposes them too, `off` runs none). While a file holds no `SELO_COMMITS` or `SELO_MERGE`, that file's former `SELO_MODE` reads for it, per file before the overlay (a project's `SELO_MODE` beats the user file's `SELO_COMMITS`): `manual` (the default) asks both, `supervised` commits without asking, `auto` asks neither. `pilot` reads them once and passes them to its steps as options.
 
 ## Where commits go
 

@@ -15,6 +15,19 @@ test("rules: a turn answering a side question during a paused work never ends wi
   assert.match(endOfTurn, /A free request answered without a commit, with no work paused in the session/);
 });
 
+// Selo Ops #259: Selo Ops reads the reflection block of `reflect`; its example is the contract.
+test("reflect: its argument-hint, its cheatsheet line and its reflection block's keys", () => {
+  const skill = read("skills/reflect/SKILL.md");
+  assert.match(skill, /^argument-hint: "\{work\} \{blocking points\}"$/m);
+  assert.ok(read("docs/cheatsheet.md").includes("/selo-flow:reflect {work} {blocking points}"));
+  const block = JSON.parse(skill.match(/```reflection\n(.+)\n```/)[1]);
+  assert.deepEqual(Object.keys(block), ["work", "retro", "commit", "blockers", "done", "proposals"]);
+  assert.deepEqual(Object.keys(block.blockers[0]), ["what", "cause"]);
+  assert.deepEqual(Object.keys(block.done[0]), ["destination", "file", "text"]);
+  assert.deepEqual(Object.keys(block.proposals[0]), ["scope", "file", "title", "text", "change"]);
+  assert.match(block.retro, /^\.planning\/retros\/\d{4}-\d{2}-\d{2}-[\w-]+\.md$/);
+});
+
 test("rules: the skills that pause a work point to the paused-work rule", () => {
   // pilot's autonomous mockup loop lives in the orchestrator sheet, fastlane's iterate loop beside its skill.
   const homes = {

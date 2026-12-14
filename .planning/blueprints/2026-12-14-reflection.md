@@ -5,13 +5,13 @@ Pages: `sessions-live` · Domain: `reflection` (new) · Components: `selo-flow`,
 Ticket #259, part 5 of 5. Needs `project-settings` (`SELO_REFLECTION`), `review-loop` (corrections and line comments) and `branch-track` (the « Réflexion » step, a work landed on its target). Draft in the worktree `review-expected`: no squash, no landing registration, never pushed.
 
 ## Spec delta
-- reflection + BR-01 — A work gets one reflection once it is on its target branch, only when it met a blocking point (a question and how long it waited, a permission, a stop or an error, corrections or line comments asked in its review, a review finding left open, a conflict at its merge) and its project's « Réflexion » is not « Non » (`settings` BR-22); with none, no reflection runs and nothing is written, the track's « Réflexion » reading « Réflexion : rien » (`session` BR-85).
-- reflection + BR-02 — Selo Ops sends the reflection, with the blocking points it knows, to the work's own session once the work is on its target, its worktree and branch kept while that session lives; the session adds what it saw itself (red suites, a command run again, a call a hook refused) and nothing it did not; what it writes reaches the target as a landing of its own with `Review: none`, landed as any entry (`settings` BR-25), or straight for a work committed on its branch; Selo Ops removes no worktree whose reflection is still due.
+- reflection + BR-01 — A work gets one reflection once it is on its target branch, only when it met a blocking point (a question and how long it waited, a permission, a stop or an error, corrections or line comments asked in its review, a review finding left open, a conflict at its merge) and its project's « Réflexion » is not « Non » (`settings` BR-27); with none, no reflection runs and nothing is written, the track's « Réflexion » reading « Réflexion : rien » (`session` BR-89).
+- reflection + BR-02 — Selo Ops sends the reflection, with the blocking points it knows, to the work's own session once the work is on its target, its worktree and branch kept while that session lives; the session adds what it saw itself (red suites, a command run again, a call a hook refused) and nothing it did not; what it writes reaches the target as a landing of its own with `Review: none`, landed as any entry (`settings` BR-30), or straight for a work committed on its branch; Selo Ops removes no worktree whose reflection is still due.
 - reflection + BR-03 — A reflection writes one sheet under `.planning/retros/`, what was meant, what happened, why they differ, what to keep and what to improve, each lesson with its evidence, its one destination and its status, committed with what it did alone, so that a blocking point that comes back shows in the history.
 - reflection + BR-04 — Under « Notes seule », a lesson that is only a note (the team memory, the technical debt, a known failing test) is written by the reflection itself, removing a stale memory entry when the file passes about 50; under « Tout proposé », those too are proposed; a lesson that changes what an agent does (a `CLAUDE.md`, a rule, a setting, a skill of the plugin) is always proposed.
 - reflection + BR-05 — A proposal waits for the person's « Oui » or « Non », as a research's (`researcher` BR-04, BR-05: its session « À valider », « à traiter »): « Oui » on a change of the project hands it to the project's dev agent (`dev-agent` BR-10), on a change of the plugin creates a « Dev » ticket in Selo Ops' own project (`ticket` BR-02), its fiche the proposal's text; a proposal the same as one still waiting from another work of the project is grouped with it (« Vu aussi sur {travail} »); it notifies the centre only, never by push, Windows nor sound.
-- sessions-live + FR-198 — Once its reflection ran, a session's « Ce qui est attendu » shows « Réflexion » with « {n} blocages relevés »: « Ce qui a freiné » (each blocking point and its cause), « Fait seule » (what it wrote alone, already committed), and « À valider · {n} », each proposal with « Oui », « Non » and « Voir le changement » (the lines it would change).
-- sessions-live + FR-199 — A project block's « {n} terminées sans toi aujourd'hui » (FR-196) adds « {n} amélioration à valider » while reflection proposals of the project wait.
+- sessions-live + FR-212 — Once its reflection ran, a session's « Ce qui est attendu » shows « Réflexion » with « {n} blocages relevés »: « Ce qui a freiné » (each blocking point and its cause), « Fait seule » (what it wrote alone, already committed), and « À valider · {n} », each proposal with « Oui », « Non » and « Voir le changement » (the lines it would change).
+- sessions-live + FR-213 — A project block's « {n} terminées sans toi aujourd'hui » (FR-210) adds « {n} amélioration à valider » while reflection proposals of the project wait.
 
 ## Mockup
 [Section 6 « La réflexion », plates « Le résultat de la réflexion » and the phone's « La réflexion »](../mockups/2026-12-13-review-expected.html#reflexion)
@@ -28,6 +28,15 @@ Ticket #259, part 5 of 5. Needs `project-settings` (`SELO_REFLECTION`), `review-
 - API → the blocking points gathered from what Selo Ops already keeps (waits, permissions, stops, review corrections and comments, landing conflicts); the reflection sent as a reply to the work's session once its entry landed (`landing.mjs` keeps a live session's worktree: `kept: live session`); the worktree cleanup (`project` BR-18) skips it until its reflection ran; proposals stored and settled as a research's, with a `plugin` kind.
 - Measuring the loop (blocking points per work in Stats) → not in this work (mockup section 11).
 
+### Decided during build
+- Citations written before the earlier builds of #259 → fixed to the merged specs: `settings` BR-22 → BR-27 (« Réflexion » among the nine flow settings), BR-25 → BR-30 (an entry landed by Selo Ops), `session` BR-85 → BR-89 (the track), `sessions-live` FR-196 → FR-210 (« terminées sans toi »); `+` ids FR-198, FR-199 → FR-212, FR-213 (spec-check's next, sessions-live runs to FR-211); `SELO_REFLECTION` values are `notes | propose | off` (settings.mjs).
+- Skill's argument → `/selo-flow:reflect {work} {blocking points}`, `{work}` the worktree's name, or the work's name on `baseBranch` (the branch decides the variant, as every skill).
+- The reply's shape → one fenced block ```` ```reflection ```` with one JSON object `{work, retro, commit, blockers: [{what, cause}], done: [{destination: memory|failing-test|debt, file, text}], proposals: [{scope: project|plugin, file, title, text, change}]}`, as a research's `research-answer` (the precedent Selo Ops already parses); texts in `language.chat`.
+- Proposals-shape test → the plugin has no parser (Selo Ops parses, stage 2): `rules.test.mjs` parses the skill's example block and pins its keys, so the contract cannot drift silently.
+- Retro sheet → `.planning/retros/{YYYY-MM-DD}-{work}.md`, Kookiz's retro format (Meant, Happened, Why they differ, Keep, Improve table with Status `written | proposed`, one section per lesson with Evidence, Change and the diff); the date as the blueprints'.
+- Landing of the retro → branch synced by `git merge refs/heads/{target}` (the work landed squashed), one `docs(retro): {work}` commit squashed onto the target, `landing.mjs add --review "none — …"` with no blueprint nor changelog (docs: no app entry); `landing.mjs` already keeps a live session's worktree (`kept: live session`), nothing to change there.
+- Setup templates → only `templates/rules/planning.md`'s tree gets `retros/`; no retro template file (setup copies none for it: the format lives in the skill); the template `CLAUDE.md` names no `reflect` (the person never types it).
+
 ## Stages
 1. selo-flow — `feat(reflection): selo-flow — reflect skill, retro sheet, notes alone or proposed per setting`
 2. api — `feat(reflection): api — reflection sent after the merge, blocking points, proposals settled`
@@ -40,7 +49,7 @@ Ticket #259, part 5 of 5. Needs `project-settings` (`SELO_REFLECTION`), `review-
 - browser: a session's « Réflexion » panel at 1280 and 360 px, a proposal accepted and refused.
 
 ## Progress
-- [ ] Stage 1 — selo-flow
+- [x] Stage 1 — selo-flow
 - [ ] Stage 2 — api
 - [ ] Stage 3 — web
 - [ ] Review
