@@ -3,9 +3,12 @@
 // in the base checkout lands it. {git-common-dir}/selo/landings/{worktree name}.json, one per worktree, shared by every
 // worktree, never versioned; each read-modify-write, and land's merge and commit, under withLock on that folder.
 // Selo Ops reads the entries.
-//   add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}]
+//   add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}] [--review "{kind} — {reason}"
+//       [--review-point {text}]…]
 //       the entry from the worktree's HEAD (the squashed commit), status ready; overwrites the worktree's entry,
-//       keeping its blueprint and changelog when the flag is absent (a re-squash registers again with no flag);
+//       keeping its blueprint, changelog and review when the flag is absent (a re-squash registers again with no flag);
+//       review: {kind (none, functional, code, functional+code, plan), reason, points}, the footer's Review line, a
+//       new one replacing the old with its points; an unknown kind, or a point without --review: exit 2;
 //       under the manifest's `changelog: fragments | fragments-keep`, the changelog is the entries of the worktree's
 //       fragment (.planning/changelog.d/{worktree}.md) at HEAD when it has one; refused on the checkout of the base branch
 //   list                      every entry, as a JSON array
@@ -132,7 +135,7 @@ const today = () => {
 };
 const TEMPLATE = fileURLToPath(new URL("../templates/changelog.md", import.meta.url));
 
-export const add = (path, { base, blueprint, changelog }) => {
+export const add = (path, { base, blueprint, changelog, review }) => {
   const top = git(path, "rev-parse", "--show-toplevel");
   const branch = git(top, "branch", "--show-current");
   if (!branch) throw new Error(`${path} has no branch checked out`);
@@ -157,7 +160,7 @@ export const add = (path, { base, blueprint, changelog }) => {
   const fromFragment = fragment?.status === 0 ? fragmentEntries(fragment.stdout, cl.fragment(entry.worktree)).join("\n") : null;
   return lock(dir, () => {
     const old = existsSync(file(dir, entry.worktree)) ? read(dir, entry.worktree) : {};
-    return write(dir, { ...entry, changelog: fromFragment ?? changelog ?? old.changelog ?? null, blueprint: blueprint ?? old.blueprint ?? null });
+    return write(dir, { ...entry, changelog: fromFragment ?? changelog ?? old.changelog ?? null, blueprint: blueprint ?? old.blueprint ?? null, review: review ?? old.review ?? null });
   });
 };
 
@@ -472,18 +475,28 @@ export const land = async (names, options = {}) => {
 };
 
 const usage = () => {
-  process.stderr.write("usage: node landing.mjs add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}] | list | show {worktree} | landing {worktree} | remove {worktree} | fail {worktree} {reason} | prune | resync {worktree} [--note {text}] | land {worktree}… [--yes]\n");
+  process.stderr.write("usage: node landing.mjs add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}] [--review \"{kind} — {reason}\" [--review-point {text}]…] | list | show {worktree} | landing {worktree} | remove {worktree} | fail {worktree} {reason} | prune | resync {worktree} [--note {text}] | land {worktree}… [--yes]\n");
   process.exit(2);
 };
 
+// The footer's Review line without its "Review: ", `{kind}[ — {reason}]`.
+const REVIEW = /^(none|functional|code|functional\+code|plan)(?:\s+—\s+(.*))?$/;
+
 const options = (args) => {
   const o = {};
+  const points = [];
   for (let i = 0; i < args.length; i += 2) {
-    const key = { "--base": "base", "--blueprint": "blueprint", "--changelog": "changelog" }[args[i]];
+    const key = { "--base": "base", "--blueprint": "blueprint", "--changelog": "changelog", "--review": "review", "--review-point": "point" }[args[i]];
     if (!key || args[i + 1] === undefined) usage();
-    o[key] = args[i + 1];
+    if (key === "point") points.push(args[i + 1]);
+    else o[key] = args[i + 1];
   }
-  if (!o.base) usage();
+  if (!o.base || (points.length && !o.review)) usage();
+  if (o.review) {
+    const m = REVIEW.exec(o.review.trim());
+    if (!m) usage();
+    o.review = { kind: m[1], reason: m[2]?.trim() ?? "", points };
+  }
   return o;
 };
 

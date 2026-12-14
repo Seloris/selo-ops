@@ -50,6 +50,13 @@ Two ways for the person to see a change before it is final; both need the person
 
 Every lane ends the same way: one review of the whole work, the full suites of the touched components (through `runner`), the browser test of a touched front (`rules-run.md`; only the person skips it: ` --no-browser`), the commit(s). After the review's fixes, the full suites run again only for the components the fixes changed.
 
+**The triage**, after the suites and the browser test, before the last commit (in a worktree, before `landing.mjs add`): does the person need to look at the work before it lands? It reads the person's `review` and `codeReview` (`node ${CLAUDE_PLUGIN_ROOT}/scripts/settings.mjs`, **Settings**) and gives one line, `Review: {kind} — {reason, in language.chat}`:
+
+- **Functional** (« Ce qui change »), on these signals only: a business choice taken without the person (a Business decision of an autonomous run, a departure recorded under `### Decided during build`), a review finding left open, a browser-test gap left open, ` --force-review` (from `pilot`'s ` --review`), `review: always`.
+- **Code** (« Le code »): under `codeReview: useful`, when the agent judges the change risky: a migration, rights or security, data deleted, an API contract changed, a very large change; under `always` or ` --code-review`, always; under `no` or `open`, never.
+- `{kind}`: `functional`, `code`, `functional+code`, or `none` when nothing calls for one; `plan` only for a plan stopped for its choices (`rules-orchestrator.md`, **Lane choice**). The reason names the signals, or, for `none`, why nothing stops the person (« rien de pris sans toi, revue et test navigateur propres »).
+- The line goes in the done footer (`rules-ops.md`, **End of turn**) and, in a worktree, on the landing entry with its points, the business choices taken without the person, one ` --review-point "{text}"` each (`rules-landing.md`, step 3). A corrections pass (`/selo-flow:pilot fix …` on a reviewed work) triages again: its new line replaces the old one.
+
 ## Specs: pages and domains
 
 ```

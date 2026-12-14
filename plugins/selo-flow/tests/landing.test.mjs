@@ -82,6 +82,33 @@ test("a second add overwrites the entry with the new sha, keeping blueprint and 
     assert.equal(json(run(main, "list")).length, 1);
   }));
 
+test("add stores the review its work asks, with its points; null when never given", () =>
+  withRepo(({ main, wt }) => {
+    assert.equal(json(run(main, "add", wt, "--base", "main")).review, null);
+    const e = json(run(main, "add", wt, "--base", "main", "--review", "functional+code — two choices taken alone, a migration", "--review-point", "Sort by date", "--review-point", "Hide archived"));
+    assert.deepEqual(e.review, { kind: "functional+code", reason: "two choices taken alone, a migration", points: ["Sort by date", "Hide archived"] });
+    const plan = json(run(main, "add", wt, "--base", "main", "--review", "plan"));
+    assert.deepEqual(plan.review, { kind: "plan", reason: "", points: [] }, "a reason is optional; a new review replaces the points");
+  }));
+
+test("a re-register keeps the review when no flag is given; a second pass's review replaces it, none included", () =>
+  withRepo(({ main, wt }) => {
+    json(run(main, "add", wt, "--base", "main", "--review", "functional — a choice taken alone", "--review-point", "Sort by date"));
+    git(wt, "commit", "-q", "--allow-empty", "-m", "feat(x): two");
+    assert.deepEqual(json(run(main, "add", wt, "--base", "main")).review, { kind: "functional", reason: "a choice taken alone", points: ["Sort by date"] });
+    git(wt, "commit", "-q", "--allow-empty", "-m", "feat(x): three");
+    assert.deepEqual(json(run(main, "add", wt, "--base", "main", "--review", "none — corrections applied, nothing left to check")).review, { kind: "none", reason: "corrections applied, nothing left to check", points: [] });
+  }));
+
+test("add refuses an unknown review kind, or points without a review: exit 2, nothing registered", () =>
+  withRepo(({ main, wt }) => {
+    for (const args of [["--review", "maybe — why not"], ["--review-point", "Sort by date"], ["--review"]]) {
+      const out = run(main, "add", wt, "--base", "main", ...args);
+      assert.equal(out.status, 2, args.join(" "));
+    }
+    assert.deepEqual(json(run(main, "list")), []);
+  }));
+
 test("list returns every entry and skips the lock folder", () =>
   withRepo(({ main, wt }) => {
     assert.deepEqual(json(run(main, "list")), []);
@@ -535,7 +562,7 @@ test("prune removes the entries whose branch is gone or whose work is already in
 
 test("resync: the base merged into the branch, squashed again onto it with the note, registered again", () =>
   withLand(({ main, wt, land }) => {
-    json(run(main, "add", wt, "--base", "main", "--changelog", "Added — x."));
+    json(run(main, "add", wt, "--base", "main", "--changelog", "Added — x.", "--review", "functional — a choice taken alone", "--review-point", "Sort by date"));
     writeFileSync(join(main, "d.txt"), "d\n");
     git(main, "add", "d.txt");
     git(main, "commit", "-q", "-m", "base moved");
@@ -544,6 +571,7 @@ test("resync: the base merged into the branch, squashed again onto it with the n
     const e = JSON.parse(out.stdout);
     assert.equal(e.sha, git(wt, "rev-parse", "--short", "HEAD").stdout.trim());
     assert.equal(e.changelog, "Added — x.", "kept");
+    assert.deepEqual(e.review, { kind: "functional", reason: "a choice taken alone", points: ["Sort by date"] }, "kept");
     assert.equal(git(wt, "rev-parse", "HEAD~1").stdout.trim(), head(main), "one commit on top of the base");
     assert.equal(git(wt, "log", "-1", "--format=%s%n%b").stdout.trim(), "feat(x): one\nSpec: none (test)\n\nResynced after the base moved.");
     assert.deepEqual(e.files, ["b.txt"]);
