@@ -20,16 +20,28 @@ const PROMPT_MAX = 4000;
 const SEEN_WORKS = 200;
 const SEEN_PER_WORK = 20;
 const RETRY_MS = 60_000;
+// A reflection due or sent past these is given up (`failed`), its worktree freed.
+const TRIES_MAX = 5;
+const AGE_MAX_MS = 24 * 3_600_000;
+// The newest 500 records kept, as `reviews`.
+const RECORDS_MAX = 500;
 // A turn that ended: its reply is there to read.
 const ENDED = new Set<Session["state"]>(["turn-ended", "job-done", "awaiting-commit", "stopped"]);
 
-// A proposal's or a note's path, as the model wrote it: inside the project, never absolute nor climbing out.
+// A proposal's or a note's path, as the model wrote it: inside the project, never absolute nor climbing out, never git's
+// own folder, a secrets file or a settings file.
 const relativePath = z
   .string()
   .trim()
   .min(1)
   .max(300)
-  .refine((p) => !/^([\\/]|[A-Za-z]:)/.test(p) && !p.split(/[\\/]/).includes(".."));
+  .refine((p) => {
+    const parts = p.split(/[\\/]/);
+    const name = (parts.at(-1) ?? "").toLowerCase();
+    return !/^([\\/~]|[A-Za-z]:)/.test(p) && !parts.includes("..") && !parts.some((part) => part.toLowerCase() === ".git") && !name.startsWith(".env") && !/^settings.*\.json$/.test(name);
+  });
+// `reflection` BR-04: the only files a reflection writes alone.
+const NOTE_FILES = [".claude/rules/memory.md", ".planning/technical-debt.md"];
 const text = (max: number) => z.string().trim().min(1).max(max);
 
 // `reflection` BR-03, BR-04: the skill's reply block; non-strict, so that an unknown key is dropped, never refused.
@@ -38,7 +50,9 @@ export const reflectionBlockSchema = z.object({
   retro: relativePath,
   commit: z.string().trim().regex(/^[0-9a-f]{4,40}$/i),
   blockers: z.array(z.object({ what: text(TEXT_MAX), cause: text(TEXT_MAX) })).max(ITEMS_MAX),
-  done: z.array(z.object({ destination: z.enum(["memory", "failing-test", "debt"]), file: relativePath, text: text(TEXT_MAX) })).max(ITEMS_MAX),
+  done: z
+    .array(z.object({ destination: z.enum(["memory", "failing-test", "debt"]), file: relativePath.refine((f) => NOTE_FILES.includes(f.replace(/\\/g, "/"))), text: text(TEXT_MAX) }))
+    .max(ITEMS_MAX),
   proposals: z.array(z.object({ scope: z.enum(["project", "plugin"]), file: relativePath, title: text(200), text: text(TEXT_MAX), change: z.string().max(CHANGE_MAX) })).max(ITEMS_MAX),
 });
 type Block = z.infer<typeof reflectionBlockSchema>;
@@ -59,8 +73,8 @@ const proposalSchema = reflectionBlockSchema.shape.proposals.element.extend({
   ticketId: z.number().int().nullable(),
 });
 // `before`: merged before Selo Ops followed the reflections (never sent); `off`: « Réflexion » « Non »; `none`: no
-// blocking point (« Réflexion : rien »); `due`: to send; `sent`: running; `done`: its block read; `failed`: none read.
-// shortcut: a record is kept for good (one small row per merged work); prune the oldest settled ones if the row grows.
+// blocking point (« Réflexion : rien »); `due`: to send; `sent`: running; `done`: its block read; `failed`: none read, or
+// given up (`TRIES_MAX`, `AGE_MAX_MS`).
 const recordSchema = z.object({
   // The project as `/v1/projects` names it (its dev agent, its settings), and as the sessions list does.
   projectId: z.string(),
@@ -72,13 +86,25 @@ const recordSchema = z.object({
   // What Selo Ops knew, sent with the prompt.
   known: z.array(z.string()),
   sentRunId: z.string().nullable(),
+  // When it was recorded, which its age counts from.
   at: z.string(),
+  // The sends tried, and when a failed one may go again: kept in the row, so that a restart never sends it twice.
+  tries: z.number().int().default(0),
+  retryAt: z.string().nullable().default(null),
   result: reflectionBlockSchema.pick({ retro: true, commit: true, blockers: true, done: true }).nullable(),
   proposals: z.array(proposalSchema),
 });
 type ReflectionRecord = z.infer<typeof recordSchema>;
 const storeSchema = z.object({
-  records: z.record(z.string(), recordSchema).catch({}),
+  // A record that cannot be read is dropped alone, the others kept.
+  records: z.record(z.string(), z.unknown()).transform((all) => {
+    const records: Record<string, ReflectionRecord> = {};
+    for (const [id, value] of Object.entries(all)) {
+      const parsed = recordSchema.safeParse(value);
+      if (parsed.success) records[id] = parsed.data;
+    }
+    return records;
+  }),
   // The blocking points only seen while they last (a permission, a conflict at the merge), by session, keyed once each.
   seen: z.record(z.string(), z.record(z.string(), z.string())).catch({}),
 });
@@ -164,8 +190,10 @@ export function createReflections({
 }) {
   const read = async (): Promise<Store | null> => {
     const raw = await appSettings.read(KEY);
-    return raw === null || raw === undefined ? null : (storeSchema.safeParse(raw).data ?? { records: {}, seen: {} });
+    // A row that cannot be read reads as none: the next tick takes what merged before as history, never sent again.
+    return raw === null || raw === undefined ? null : (storeSchema.safeParse(raw).data ?? null);
   };
+  const withRecord = (st: Store, id: string, r: ReflectionRecord): Store => ({ ...st, records: { ...st.records, [id]: r } });
   // One change at a time, so that the tick and a click never lose each other's write.
   let chain: Promise<unknown> = Promise.resolve();
   const change = <T>(fn: (s: Store | null) => { next: Store | null; result: T }): Promise<T> => {
@@ -178,17 +206,22 @@ export function createReflections({
     chain = run.catch(() => undefined);
     return run;
   };
-  const inFlight = new Set<string>();
-  const retryAt = new Map<string, number>();
+  // A due or sent record whose state still is `state`, given up: no reply will read it, its worktree freed.
+  const fail = (id: string, state: ReflectionRecord["state"]) =>
+    change((st) => {
+      const now = st?.records[id];
+      return { next: st === null || now?.state !== state ? st : withRecord(st, id, { ...now, state: "failed", retryAt: null }), result: undefined };
+    });
   // One settling at a time per session: its proposals are written back whole, and a double « Oui » hands its work once.
   const settlings = new Map<string, Promise<unknown>>();
 
   const waitingTwins = (records: Store["records"], sessionId: string, r: ReflectionRecord, p: ReflectionRecord["proposals"][number]) =>
     Object.entries(records).filter(([id, o]) => id !== sessionId && o.state === "done" && o.proposals.some((q) => q.status === "waiting" && twinKey(o.projectId, q) === twinKey(r.projectId, p)));
 
+  const stateOf = (r: ReflectionRecord) => (r.state === "done" ? "done" : r.state === "none" ? "none" : "running");
   const view = (records: Store["records"], sessionId: string, r: ReflectionRecord): Reflection => ({
     sessionId,
-    state: r.state === "done" ? "done" : r.state === "none" ? "none" : "running",
+    state: stateOf(r),
     retro: r.result?.retro ?? null,
     commit: r.result?.commit ?? null,
     blockers: r.result?.blockers ?? r.known.map((what) => ({ what, cause: null })),
@@ -212,20 +245,24 @@ export function createReflections({
   };
 
   const send = async (s: Session, r: ReflectionRecord) => {
-    inFlight.add(s.id);
+    // Marked `sent` before the reply, so that neither the next tick nor a restart meanwhile sends it twice.
+    const isMarked = await change((st) => {
+      const now = st?.records[s.id];
+      if (st === null || now?.state !== "due") return { next: st, result: false };
+      return { next: withRecord(st, s.id, { ...now, state: "sent", sentRunId: s.runId, tries: now.tries + 1, retryAt: null }), result: true };
+    });
+    if (!isMarked) return;
     try {
-      const prompt = cut(`/selo-flow:reflect ${r.worktree} ${r.known.join(" ; ")}`, PROMPT_MAX);
-      await sessions.reply(s.id, { prompt, runId: s.runId });
+      await sessions.reply(s.id, { prompt: cut(`/selo-flow:reflect ${r.worktree} ${r.known.join(" ; ")}`, PROMPT_MAX), runId: s.runId });
+    } catch (error) {
+      console.error(`session ${s.id} not sent its reflection:`, messageOf(error));
+      // Due again a minute later, given up after `TRIES_MAX` sends.
       await change((st) => {
         const now = st?.records[s.id];
-        if (st === null || now?.state !== "due") return { next: st, result: undefined };
-        return { next: { ...st, records: { ...st.records, [s.id]: { ...now, state: "sent", sentRunId: s.runId, at: clock.now().toISOString() } } }, result: undefined };
+        if (st === null || now?.state !== "sent" || now.sentRunId !== s.runId) return { next: st, result: undefined };
+        const isLast = now.tries >= TRIES_MAX;
+        return { next: withRecord(st, s.id, { ...now, state: isLast ? "failed" : "due", sentRunId: null, retryAt: isLast ? null : new Date(clock.now().getTime() + RETRY_MS).toISOString() }), result: undefined };
       });
-    } catch (error) {
-      retryAt.set(s.id, clock.now().getTime() + RETRY_MS);
-      console.error(`session ${s.id} not sent its reflection:`, messageOf(error));
-    } finally {
-      inFlight.delete(s.id);
     }
   };
 
@@ -240,12 +277,14 @@ export function createReflections({
     }
     const block = parseReflectionBlock(body);
     const waiting = block?.proposals.length ?? 0;
+    // `reflection` BR-04: under « Tout proposé » nothing is written alone; a note it says it wrote is not shown.
+    const done = block === null || (await service.settingOf(r.projectId)) === "propose" ? [] : block.done;
     await change((st) => {
       if (st === null || st.records[s.id]?.state !== "sent") return { next: st, result: undefined };
       const next: ReflectionRecord =
         block === null
           ? { ...r, state: "failed" }
-          : { ...r, state: "done", result: { retro: block.retro, commit: block.commit, blockers: block.blockers, done: block.done }, proposals: block.proposals.map((p) => ({ ...p, status: "waiting", settledAt: null, ticketId: null })) };
+          : { ...r, state: "done", result: { retro: block.retro, commit: block.commit, blockers: block.blockers, done }, proposals: block.proposals.map((p) => ({ ...p, status: "waiting", settledAt: null, ticketId: null })) };
       return { next: { ...st, records: { ...st.records, [s.id]: next } }, result: undefined };
     });
     if (waiting > 0) {
@@ -257,7 +296,8 @@ export function createReflections({
 
   const service = {
     // On the watch's tick: what is seen live recorded, each work merged since given its reflection once, each sent one read.
-    async tick(list: SessionsResponse): Promise<void> {
+    // Gives the sessions whose reflection is due or sent, which raise no push, event nor archive meanwhile.
+    async tick(list: SessionsResponse): Promise<Set<string>> {
       try {
         const { merged, conflicts } = mergedOf(list);
         const byId = new Map(list.sessions.map((s) => [s.id, s]));
@@ -270,7 +310,7 @@ export function createReflections({
         const files = new Map(opsExport.read().sessions.map((f) => [f.sessionId, f]));
         const selfStopped = await selfStops();
         const now = clock.now().toISOString();
-        await change((st) => {
+        const store = await change((st) => {
           // The first tick ever: what merged before is history, never sent a reflection.
           const isBaseline = st === null;
           const records = { ...(st?.records ?? {}) };
@@ -279,7 +319,8 @@ export function createReflections({
           for (const s of list.sessions) {
             if (records[s.id] !== undefined || s.isArchived) continue;
             const fresh = seenOf(s, conflicts).filter(([key]) => seen[s.id]?.[key] === undefined);
-            if (fresh.length === 0) continue;
+            // Full, it takes no more: rewritten on no tick.
+            if (fresh.length === 0 || Object.keys(seen[s.id] ?? {}).length >= SEEN_PER_WORK) continue;
             const kept = Object.entries({ ...seen[s.id], ...Object.fromEntries(fresh) }).slice(0, SEEN_PER_WORK);
             delete seen[s.id];
             seen[s.id] = Object.fromEntries(kept);
@@ -292,36 +333,51 @@ export function createReflections({
             const projectId = projectIdOf(s.folder) ?? s.projectId;
             const setting = settingOf.get(projectId) ?? "notes";
             const state = isBaseline ? "before" : setting === "off" ? "off" : known.length === 0 ? "none" : "due";
-            records[id] = { projectId, listProjectId: s.projectId, worktree, folder: s.folder, title: s.title, state, known, sentRunId: null, at: now, result: null, proposals: [] };
+            records[id] = { projectId, listProjectId: s.projectId, worktree, folder: s.folder, title: s.title, state, known, sentRunId: null, at: now, tries: 0, retryAt: null, result: null, proposals: [] };
             delete seen[id];
+            isChanged = true;
+          }
+          // The newest records kept, never one still due or sent, nor one a listed landing still shows merged (it would be
+          // recorded again).
+          const settled = Object.entries(records)
+            .filter(([id, r]) => r.state !== "due" && r.state !== "sent" && !merged.has(id))
+            .sort(([, a], [, b]) => b.at.localeCompare(a.at));
+          for (const [id] of settled.slice(RECORDS_MAX)) {
+            delete records[id];
             isChanged = true;
           }
           const works = Object.keys(seen);
           for (const id of works.slice(0, Math.max(0, works.length - SEEN_WORKS))) delete seen[id];
-          return { next: isChanged ? { records, seen } : st, result: undefined };
+          const next = isChanged ? { records, seen } : st;
+          return { next, result: next };
         });
-        const st = await read();
-        if (st === null) return;
+        const reflecting = new Set<string>();
+        if (store === null) return reflecting;
         const isQuotaHeld = await isHeld();
-        for (const [id, r] of Object.entries(st.records)) {
+        const nowMs = clock.now().getTime();
+        for (const [id, r] of Object.entries(store.records)) {
           if (r.state !== "due" && r.state !== "sent") continue;
           const s = byId.get(id);
-          if (s === undefined) continue;
-          // A session no reply will ever reach: its reflection is given up, its worktree freed.
-          if (s.isArchived || s.replyBlock === "archived" || s.replyBlock === "gone") {
-            await change((cur) => (cur === null || cur.records[id]?.state !== r.state ? { next: cur, result: undefined } : { next: { ...cur, records: { ...cur.records, [id]: { ...r, state: "failed" } } }, result: undefined }));
+          reflecting.add(id);
+          // A session no reply will ever reach, or a reflection that never went or never ended: given up, its worktree freed.
+          if (s?.isArchived === true || s?.replyBlock === "archived" || s?.replyBlock === "gone" || nowMs - Date.parse(r.at) > AGE_MAX_MS) {
+            await fail(id, r.state);
+            reflecting.delete(id);
             continue;
           }
+          if (s === undefined) continue;
           if (r.state === "due") {
-            if (s.replyBlock !== null || isQuotaHeld || inFlight.has(id) || clock.now().getTime() < (retryAt.get(id) ?? 0)) continue;
+            if (s.replyBlock !== null || isQuotaHeld || (r.retryAt !== null && nowMs < Date.parse(r.retryAt))) continue;
             // Not awaited: a reply waits for the session's process to end.
             void send(s, r);
           } else if (s.runId !== r.sentRunId && ENDED.has(s.state)) {
             await settleRun(s, r);
           }
         }
+        return reflecting;
       } catch (error) {
         console.error("reflections failed:", messageOf(error));
+        return new Set();
       }
     },
 
@@ -338,8 +394,7 @@ export function createReflections({
       const st = await read();
       return Object.entries(st?.records ?? {}).flatMap(([sessionId, r]) => {
         if (!isShown(r)) return [];
-        const v = view(st?.records ?? {}, sessionId, r);
-        return [{ sessionId, projectId: r.listProjectId, state: v.state, blockerCount: v.blockers.length, waitingCount: r.proposals.filter((p) => p.status === "waiting").length }];
+        return [{ sessionId, projectId: r.listProjectId, state: stateOf(r), blockerCount: (r.result?.blockers ?? r.known).length, waitingCount: r.proposals.filter((p) => p.status === "waiting").length }];
       });
     },
 
@@ -370,7 +425,8 @@ export function createReflections({
           if (own === null) throw new BusinessRuleError("selo_ops_unknown", "Selo Ops' own project is not in the export");
           ticketId = tickets.create(own.id, { type: "dev", title: p.title, fields: { description: cut(`${p.text}\n\nFichier du plugin : ${p.file}`, 4000), ...(p.change.trim() === "" ? {} : { evidence: cut(p.change, 8000) }) } }).id;
         }
-        const settled = { status: isAccepted ? ("accepted" as const) : ("refused" as const), settledAt: clock.now().toISOString(), ticketId };
+        // Its change dropped once settled: the dev agent or the ticket holds it.
+        const settled = { status: isAccepted ? ("accepted" as const) : ("refused" as const), settledAt: clock.now().toISOString(), ticketId, change: "" };
         const key = twinKey(r.projectId, p);
         return change((cur) => {
           if (cur === null) return { next: cur, result: undefined };

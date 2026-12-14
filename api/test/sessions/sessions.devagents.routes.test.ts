@@ -1414,6 +1414,29 @@ describe("dev agent", () => {
           await vi.waitFor(() => expect([...ctx.stops].sort()).toEqual(["bg-8f2d", "bg-9b3e"]));
         });
 
+        // `reflection` BR-02: a work whose reflection will be due keeps its session, so that the landing keeps its worktree.
+        it("leaves alive a worktree's session whose reflection will be due", async () => {
+          // Arrange
+          const OTHER_ID = "8f2d6a91-3c4b-4e57-b8a0-6e1d9c7f3b24";
+          twoEntries();
+          await ctx.db.insert(appSettings).values({ key: "reflections", value: { records: {}, seen: {} } });
+          for (const [id, job, folder, error] of [[FREE_ID, "bg-9b3e", worktree(), undefined], [OTHER_ID, "bg-8f2d", pathOf(OTHER), "Tests rouges"]] as const) {
+            ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: job, sessionId: id }));
+            await request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "/selo-flow:pilot Ajoute un tag --worktree", title: "Ajoute un tag", isAutoMode: true }).expect(201);
+            const current = buildRun({ phase: "job-done", request: "Ajoute un tag", ...(error === undefined ? {} : { error }) });
+            file(id, "job-done", { root: folder, current, runs: [current] });
+          }
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-7e3a", sessionId: TRAIN_ID }));
+
+          // Act
+          await launchTrain([WORKTREE, OTHER]).expect(201);
+
+          // Assert
+          await vi.waitFor(() => expect(ctx.stops).toEqual(["bg-9b3e"]));
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          expect(ctx.stops).toEqual(["bg-9b3e"]);
+        });
+
         it("starts one landing session for the entries, oldest first, recorded as the landing of each, with no developing parent", async () => {
           // Arrange
           twoEntries();

@@ -31,11 +31,11 @@ export async function seedReflections(appSettings: Pick<AppSettingsRepository, "
         proposals: [
           {
             scope: "project", file: "mobile/CLAUDE.md", title: "Lire le gabarit d'impression avec l'écran", text: "Un changement de l'écran de tournée relit aussi son gabarit d'impression, et vérifie la feuille imprimée.",
-            change: "@@ Conventions @@\n+- A change to the round screen also reads mobile/src/print/round.html and checks the printed sheet.", status: "waiting", settledAt: null, ticketId: null,
+            change: "@@ -41,2 +41,3 @@ ## Conventions\n - Screens live in mobile/src/screens/, one folder per round step.\n+- A change to the round screen also reads mobile/src/print/round.html and checks the printed sheet.\n - Labels go through the i18n keys.", status: "waiting", settledAt: null, ticketId: null,
           },
           {
             scope: "plugin", file: "skills/fastlane/SKILL.md", title: "Relire les fiches avant toute question", text: "Avant de poser une question, le travail relit les fiches de la page touchée et de son domaine.",
-            change: "@@ Explore @@\n+- Before any question, read the page's and its domain's sheets.", status: "waiting", settledAt: null, ticketId: null,
+            change: "@@ -30,1 +30,2 @@ ## Steps\n 2. **Explore** the code the change touches.\n+   Before any question, read the page's and its domain's sheets.", status: "waiting", settledAt: null, ticketId: null,
           },
         ],
       },

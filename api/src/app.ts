@@ -451,11 +451,15 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     const devAgentWatch = devAgents.watch();
     const questionWatch = questions.watch();
     const qaWatch = qa.watch();
+    // `reflection` BR-02: the sessions whose reflection is due or sent, as the last tick left them.
+    let reflecting = new Set<string>();
     return {
       async tick(): Promise<void> {
         // `question-sheet` BR-13: a discussion reaches its sheet and its queued messages alone.
         const { list, all } = await sessions.both();
-        const changed = await pushes.tick(list);
+        // `reflection` BR-05: a reflection's run raises no push nor child's event; its end, its centre row alone. Left out
+        // of the read, a session keeps its last state there.
+        const changed = await pushes.tick({ ...list, sessions: list.sessions.filter((s) => !reflecting.has(s.id)) });
         // `dev-agent` BR-02, BR-05: its successor and its forgetting first, so that its events go to the right session.
         await devAgentWatch.tick(list);
         // `researcher` BR-06, `qa` BR-05: the researches' answers and the recettes' reports.
@@ -465,10 +469,11 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
         // `question-sheet` BR-03: the turn that ended, read before the queue starts another.
         await questionSheets.tick({ list, all });
         // `reflection` BR-02: a merged work's reflection sent, a sent one read.
-        await reflections.tick(list);
+        reflecting = await reflections.tick(list);
         await replyQueue.tick(all);
         await monitor.tick(list, changed);
-        await sessions.archiveDoneChildren(list.sessions);
+        // `reflection` BR-02: a child whose reflection is due or sent is kept, so that its session gets it.
+        await sessions.archiveDoneChildren(list.sessions.filter((s) => !reflecting.has(s.id)));
       },
     };
   };
