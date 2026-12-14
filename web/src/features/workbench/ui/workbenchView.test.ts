@@ -21,7 +21,7 @@ describe("workbenchView", () => {
   });
 
   it("reads a stalled entry interrupted, launched as a « Prêt » one, or already landed, never launched (project BR-17)", () => {
-    const stalled = { status: "landing" as const, isOrphan: false, isLaunched: false };
+    const stalled = { status: "landing" as const, isOrphan: false, isLaunched: false, isHeld: false };
     expect(statusOf({ ...stalled, stall: "interrupted" })).toBe("interrupted");
     expect(launchAvailability({ ...stalled, stall: "interrupted" })).toBe("ready");
     expect(launchAvailability({ ...stalled, stall: "interrupted" }, true)).toBe("running");
@@ -31,7 +31,7 @@ describe("workbenchView", () => {
   });
 
   it("shows « Lancer le merge » for a « Prêt » entry not orphan, disabled once launched for its commit", () => {
-    const ready = { status: "ready" as const, isOrphan: false, stall: null, isLaunched: false };
+    const ready = { status: "ready" as const, isOrphan: false, stall: null, isLaunched: false, isHeld: false };
     expect(launchAvailability(ready)).toBe("ready");
     expect(launchAvailability({ ...ready, isLaunched: true })).toBe("launched");
     // `session` BR-49: another landing of the project runs.
@@ -70,10 +70,10 @@ describe("waitingOf (workbench FR-25)", () => {
 });
 
 describe("trainOf (workbench FR-35)", () => {
-  const waiting = [{ worktree: "a" }, { worktree: "b" }, { worktree: "c" }];
+  const waiting = [{ worktree: "a", isHeld: false }, { worktree: "b", isHeld: false }, { worktree: "c", isHeld: false }];
 
   it("leaves a held entry out, checked or not, and never launches it (`project` BR-19)", () => {
-    const queue = [{ worktree: "a" }, { worktree: "held", isHeld: true }, { worktree: "c" }];
+    const queue = [{ worktree: "a", isHeld: false }, { worktree: "held", isHeld: true }, { worktree: "c", isHeld: false }];
     expect(trainOf(queue, new Set())).toEqual(["a", "c"]);
     expect(trainOf(queue, new Set(["a", "held"]))).toEqual(["a", "c"]);
     expect(trainOf([{ worktree: "held", isHeld: true }], new Set())).toEqual([]);
@@ -85,7 +85,7 @@ describe("trainOf (workbench FR-35)", () => {
     expect(trainOf(waiting, new Set())).toEqual(["a", "b", "c"]);
     expect(trainOf(waiting, new Set(["b"]))).toEqual(["a", "b", "c"]);
     // A single entry waiting is landed on its own (FR-11).
-    expect(trainOf([{ worktree: "a" }], new Set(["a"]))).toEqual(["a"]);
+    expect(trainOf([{ worktree: "a", isHeld: false }], new Set(["a"]))).toEqual(["a"]);
   });
 
   it("takes the checked entries still waiting, in the queue's order, once two are", () => {

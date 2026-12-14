@@ -6,6 +6,10 @@ import { isOpen, isReviewWaiting, sortSessions, type Session } from "../data/ses
 type Review = NonNullable<Session["review"]>;
 export type ReviewTab = "changes" | "code";
 
+// FR-190: the session names its blueprint by its path (`.planning/blueprints/{name}.md`), the project by its name and file.
+const stemOf = (path: string) => (path.split("/").pop() ?? path).replace(/\.md$/, "");
+export const isBlueprintOf = (b: { name: string; file: string }, path: string) => b.name === stemOf(path) || stemOf(b.file) === stemOf(path);
+
 // FR-188: « Ce qui change » always, « Le code » when the kind holds `code`; FR-190: a plan has its own view, no tab.
 export const reviewTabsOf = (kind: Review["kind"]): ReviewTab[] | null => (kind === "plan" ? null : kind.includes("code") ? ["changes", "code"] : ["changes"]);
 
@@ -33,6 +37,7 @@ const REVIEW_REFUSALS: Record<string, MessageKey> = {
   run_changed: "sessions.review.error.runChanged",
   review_not_pending: "sessions.review.error.notPending",
   corrections_empty: "sessions.review.error.empty",
+  entry_changed: "sessions.review.error.entryChanged",
 };
 export const reviewErrorText = (code: string | null, message: string) => {
   const key = code === null ? undefined : REVIEW_REFUSALS[code];

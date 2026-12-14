@@ -29,8 +29,8 @@ export const statusColor = (status: EntryStatus) => `var(--land-${status.replace
 export type LaunchAvailability = "hidden" | "launched" | "running" | "ready";
 
 // `project` BR-19: a held entry is never landed from here (its review validates it, sessions-live FR-188).
-export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched"> & { isHeld?: boolean }, isLandingRunning = false): LaunchAvailability =>
-  !isLandable(e) || e.isHeld === true ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : "ready";
+export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "isHeld">, isLandingRunning = false): LaunchAvailability =>
+  !isLandable(e) || e.isHeld ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : "ready";
 
 // `workbench` FR-25: the « Prêt » and interrupted entries not orphan whose landing session was not launched, oldest first.
 export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "readyAt">>(entries: E[]): E[] =>
@@ -38,8 +38,8 @@ export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "
 
 // `workbench` FR-35: what « Tout merger » or « Merger la sélection » lands: the checked entries still waiting once two are,
 // else every waiting one, in the queue's order; a single one is landed on its own (FR-11); a held one never (`project` BR-19).
-export function trainOf<E extends Pick<LandingEntry, "worktree"> & { isHeld?: boolean }>(waiting: E[], checked: ReadonlySet<string>): string[] {
-  const free = waiting.filter((e) => e.isHeld !== true);
+export function trainOf<E extends Pick<LandingEntry, "worktree" | "isHeld">>(waiting: E[], checked: ReadonlySet<string>): string[] {
+  const free = waiting.filter((e) => !e.isHeld);
   const picked = free.filter((e) => checked.has(e.worktree)).map((e) => e.worktree);
   return picked.length >= 2 ? picked : free.map((e) => e.worktree);
 }

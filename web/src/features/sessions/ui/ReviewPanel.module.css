@@ -68,6 +68,16 @@
   gap: 8px;
 }
 
+/* The answers stay at the bottom of the dock while its review scrolls (a phone's narrow dock above all). */
+.panel > .actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 6px 0 2px;
+  background: var(--surface-2);
+  backdrop-filter: blur(6px);
+}
+
 /* « Le code »: the files on the left, the diff beside them; one under the other below 640 px. */
 .code {
   display: grid;

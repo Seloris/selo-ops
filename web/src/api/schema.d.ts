@@ -2956,6 +2956,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         runId: string;
+                        sha?: string;
                     };
                 };
             };
@@ -2978,7 +2979,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The session's current run is not that run (run_changed), or no review waits on it (review_not_pending) */
+                /** @description The session's current run is not that run (run_changed), or no review waits on it (review_not_pending), or the entry was registered again since the commit sent (entry_changed); a held entry takes a validation whatever its session's run */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3113,6 +3114,11 @@ export interface paths {
                 content: {
                     "application/json": {
                         file: string;
+                        /**
+                         * @default new
+                         * @enum {string}
+                         */
+                        side?: "old" | "new";
                         line: number;
                         text: string;
                     };
@@ -10595,6 +10601,13 @@ export interface components {
                 /** @enum {string} */
                 status: "ready" | "failed";
                 isHeld: boolean;
+                sha: string;
+                review: {
+                    /** @enum {string} */
+                    kind: "none" | "functional" | "code" | "functional+code" | "plan";
+                    reason: string | null;
+                    points: string[];
+                } | null;
             } | null;
             landingVersion: {
                 version: string;
@@ -10826,6 +10839,13 @@ export interface components {
                 /** @enum {string} */
                 status: "ready" | "failed";
                 isHeld: boolean;
+                sha: string;
+                review: {
+                    /** @enum {string} */
+                    kind: "none" | "functional" | "code" | "functional+code" | "plan";
+                    reason: string | null;
+                    points: string[];
+                } | null;
             } | null;
             landingVersion: {
                 version: string;
@@ -11125,6 +11145,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             file: string;
+            /** @enum {string} */
+            side: "old" | "new";
             line: number;
             text: string;
             /** Format: date-time */

@@ -10,7 +10,7 @@ import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
-import type { Session } from "../data/sessionView.ts";
+import { stateOf, type Session } from "../data/sessionView.ts";
 import type { FileDiff } from "../data/useFileDiffQuery.ts";
 import type { FileStat } from "../data/useFileSummaryQuery.ts";
 import type { ReviewComment } from "../data/useReview.ts";
@@ -37,7 +37,7 @@ export interface ReviewPanelProps {
     since: { added: number; removed: number } | null;
   };
   comments: ReviewComment[];
-  onAddComment(file: string, line: number, text: string): void;
+  onAddComment(comment: Pick<ReviewComment, "file" | "side" | "line" | "text">): void;
   onEditComment(id: string, text: string): void;
   onRemoveComment(id: string): void;
   // FR-188: without « Le code », « Voir les {n} fichiers » opens FR-56.
@@ -68,11 +68,18 @@ export function ReviewPanel(p: ReviewPanelProps) {
     : p.comments.length > 0
       ? tn("sessions.review.askWithComments", p.comments.length)
       : t("sessions.review.ask");
+  // The dock's head says a waiting review's reason (`awaitedOf`); a held entry's panel says it itself, a plan what it is,
+  // each once.
+  const headText = stateOf(s) === "awaiting-review" ? review.reason : null;
+  const notes = [...new Set([headText === null ? review.reason : null, isPlan ? t("sessions.review.planReason") : null])].filter((n): n is string => n !== null && n !== headText);
   return (
     <div className={styles.panel}>
       <div className={styles.head}>
-        {/* The dock's head already says the reason (`awaitedOf`); a plan says what it is. */}
-        {isPlan && <span className={styles.reason}>{t("sessions.review.planReason")}</span>}
+        {notes.map((note) => (
+          <span key={note} className={styles.reason}>
+            {note}
+          </span>
+        ))}
         {review.pass > 1 && <span className={styles.pass}>{t("sessions.review.pass", { pass: review.pass })}</span>}
         <span className={styles.spacer} />
         {p.position && (
@@ -197,12 +204,16 @@ function PlanParts({ plan }: { plan: ReviewPanelProps["plan"] }) {
 
 // FR-188: the files changed, the one shown in « Unifié », a changed line taking the person's comment.
 function CodeTab({ code, comments, onAddComment, onEditComment, onRemoveComment }: ReviewPanelProps) {
-  const [editing, setEditing] = useState<{ line: number; id: string | null; text: string } | null>(null);
+  // The line edited: its file, the commit's diff it sits in (`part`), its side and number, so that another file, another
+  // commit's diff or the other side's same number never shows its editor.
+  const [editing, setEditing] = useState<{ file: string; part: number; side: ReviewComment["side"]; line: number; id: string | null; text: string } | null>(null);
   const file = code.file;
+  const sideOf = (row: CodeRow): ReviewComment["side"] => (row.new === null ? "old" : "new");
   const lineOf = (row: CodeRow) => row.new ?? row.old ?? 0;
+  const isEditing = (part: number, side: ReviewComment["side"], line: number) => editing !== null && editing.file === file && editing.part === part && editing.side === side && editing.line === line;
   const save = () => {
-    if (editing === null || file === null || editing.text.trim() === "") return;
-    if (editing.id === null) onAddComment(file, editing.line, editing.text.trim());
+    if (editing === null || editing.text.trim() === "") return;
+    if (editing.id === null) onAddComment({ file: editing.file, side: editing.side, line: editing.line, text: editing.text.trim() });
     else onEditComment(editing.id, editing.text.trim());
     setEditing(null);
   };
@@ -243,23 +254,25 @@ function CodeTab({ code, comments, onAddComment, onEditComment, onRemoveComment 
               rows={diffRows(text)}
               gapLabel={(count) => tn("sessions.files.gap", count)}
               line={{
-                label: (row) => t("sessions.review.commentLine", { line: lineOf(row) }),
-                onPick: (row) => setEditing({ line: lineOf(row), id: null, text: "" }),
+                label: (row) => t(sideOf(row) === "old" ? "sessions.review.commentLineOld" : "sessions.review.commentLine", { line: lineOf(row) }),
+                onPick: (row) => setEditing({ file, part: i, side: sideOf(row), line: lineOf(row), id: null, text: "" }),
                 below: (row) => {
+                  const side = sideOf(row);
                   const line = lineOf(row);
-                  const own = comments.filter((c) => c.file === file && c.line === line);
-                  if (own.length === 0 && editing?.line !== line) return null;
+                  const own = comments.filter((c) => c.file === file && c.side === side && c.line === line);
+                  const isHere = isEditing(i, side, line);
+                  if (own.length === 0 && !isHere) return null;
                   return (
                     <>
                       {own.map((c) =>
-                        editing?.id === c.id ? (
+                        isHere && editing?.id === c.id ? (
                           <div key={c.id}>{editor}</div>
                         ) : (
                           <div key={c.id} className={styles.comment}>
                             <b>{t("sessions.review.yourComment")}</b>
                             <span>{c.text}</span>
                             <span className={styles.commentActions}>
-                              <Button size="sm" onClick={() => setEditing({ line, id: c.id, text: c.text })}>
+                              <Button size="sm" onClick={() => setEditing({ file, part: i, side, line, id: c.id, text: c.text })}>
                                 {t("sessions.review.commentEdit")}
                               </Button>
                               <Button size="sm" variant="ghost" onClick={() => onRemoveComment(c.id)}>
@@ -269,7 +282,7 @@ function CodeTab({ code, comments, onAddComment, onEditComment, onRemoveComment 
                           </div>
                         ),
                       )}
-                      {editing?.line === line && editing.id === null && editor}
+                      {isHere && editing?.id === null && editor}
                     </>
                   );
                 },
@@ -327,7 +340,7 @@ function CorrectionsDialog({
           <ul className={styles.list}>
             {comments.map((c) => (
               <li key={c.id}>
-                <span className={styles.mono}>{t("sessions.review.commentAt", { file: c.file, line: c.line })}</span> — {c.text}
+                <span className={styles.mono}>{t(c.side === "old" ? "sessions.review.commentAtOld" : "sessions.review.commentAt", { file: c.file, line: c.line })}</span> — {c.text}
               </li>
             ))}
           </ul>

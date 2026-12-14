@@ -5,7 +5,7 @@ import type { components } from "../../../api/schema.d.ts";
 import { actionFailureOf } from "./actionFailure.ts";
 import { sessionsKeys } from "./sessionsKeys.ts";
 import { useFileDiffQuery } from "./useFileDiffQuery.ts";
-import { isReviewWaiting, type Session } from "./sessionView.ts";
+import { shownReviewOf, type Session } from "./sessionView.ts";
 
 export type ReviewComment = components["schemas"]["ReviewComment"];
 export type ReviewValidated = components["schemas"]["ReviewValidated"];
@@ -19,7 +19,7 @@ const sinceKey = (id: string, sha: string) => [...sessionsKeys.all, "files", id,
 export function useReview(session: Session | null, firstFile: string | null) {
   const queryClient = useQueryClient();
   const id = session?.id ?? "";
-  const review = session !== null && isReviewWaiting(session) ? session.review : null;
+  const review = session === null ? null : shownReviewOf(session);
   const hasCode = review !== null && review.kind.includes("code");
   const [file, setFile] = useState<{ sessionId: string; path: string } | null>(null);
   const shownFile = file !== null && file.sessionId === id ? file.path : firstFile;
@@ -48,7 +48,7 @@ export function useReview(session: Session | null, firstFile: string | null) {
   const readAgain = () => queryClient.invalidateQueries({ queryKey: sessionsKeys.list() });
   const validate = useMutation({
     mutationFn: async (): Promise<ReviewValidated> => {
-      const { data, error } = await api.POST("/v1/sessions/{id}/review/validate", { params: { path: { id } }, body: { runId: session?.runId ?? "" } });
+      const { data, error } = await api.POST("/v1/sessions/{id}/review/validate", { params: { path: { id } }, body: { runId: session?.runId ?? "", sha: session?.landingEntry?.sha } });
       if (error !== undefined) throw actionFailureOf(error);
       return data;
     },
@@ -65,7 +65,7 @@ export function useReview(session: Session | null, firstFile: string | null) {
   });
   const readComments = () => queryClient.invalidateQueries({ queryKey: commentsKey(id) });
   const addComment = useMutation({
-    mutationFn: async (body: { file: string; line: number; text: string }) => {
+    mutationFn: async (body: Pick<ReviewComment, "file" | "side" | "line" | "text">) => {
       const { error } = await api.POST("/v1/sessions/{id}/review/comments", { params: { path: { id } }, body });
       if (error !== undefined) throw new Error(problemMessage(error));
     },

@@ -21,6 +21,16 @@ type AgentFlags = "isBugMonitor" | "isDevAgent";
 // `session` BR-83: a « Job done » whose review is neither validated nor `none`; « Terminé » otherwise.
 export const isReviewWaiting = (s: Pick<Session, "state" | "review">) => s.state === "job-done" && s.review !== null && s.review.kind !== "none" && !s.review.isValidated;
 
+// `session` BR-84, `project` BR-19: the review the panel shows: the run's while it waits, else a held entry's whatever the
+// run says (the person replied after the footer, a later footer with no Review line, a stopped session), so that a held
+// entry always has its answers; null otherwise.
+export function shownReviewOf(s: Pick<Session, "state" | "review" | "landingEntry">): Session["review"] {
+  if (isReviewWaiting(s)) return s.review;
+  const entry = s.landingEntry;
+  if (entry?.isHeld !== true) return null;
+  return s.review ?? (entry.review && { ...entry.review, isValidated: false, pass: 1, reviewedSha: null });
+}
+
 // `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause »; its open session whose turn
 // ended, « En attente »; an error of its own stays « Arrêtée »; `researcher` BR-05: a research whose proposal waits,
 // « À valider » while it asks the person its proposals (`session` BR-61), until the person marks them read; `session`

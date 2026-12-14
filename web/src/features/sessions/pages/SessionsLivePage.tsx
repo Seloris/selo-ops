@@ -46,7 +46,7 @@ import {
   agentKeyOf,
   isLaunch,
   isOpen,
-  isReviewWaiting,
+  shownReviewOf,
   landingLineOf,
   mergeArchiveBatchesOf,
   matches,
@@ -67,7 +67,7 @@ import {
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
 import { useReview } from "../data/useReview.ts";
 import { ReviewPanel } from "../ui/ReviewPanel.tsx";
-import { lineTotals, reviewErrorText, reviewPositionOf } from "../ui/reviewView.ts";
+import { isBlueprintOf, lineTotals, reviewErrorText, reviewPositionOf } from "../ui/reviewView.ts";
 import { useRecreateSessionMutation } from "../data/useRecreateSessionMutation.ts";
 import { useConsultOnLeave } from "../data/useConsultOnLeave.ts";
 import { useUsageQuotasQuery } from "../data/useUsageQuotasQuery.ts";
@@ -478,7 +478,7 @@ export function SessionsLivePage() {
   const fileSummary = useFileSummaryQuery(
     selected?.id ?? "",
     // sessions-live FR-188: and for « Le code » of a review.
-    selected !== null && !selected.isOutsideSelo && selected.touchedFiles.length > 0 && (shownTab === "files" || filesWindow !== null || (isReviewWaiting(selected) && selected.review?.kind.includes("code") === true)),
+    selected !== null && !selected.isOutsideSelo && selected.touchedFiles.length > 0 && (shownTab === "files" || filesWindow !== null || shownReviewOf(selected)?.kind.includes("code") === true),
   );
   // sessions-live FR-41: the earlier prompts' history, read while « Déroulé de la session » is unfolded.
   const isTrailUnfolded = !folded.includes("trail");
@@ -647,12 +647,11 @@ export function SessionsLivePage() {
 
   // sessions-live FR-188 to FR-190, `session` BR-84: the review panel of a session « Review attendue »; null otherwise.
   const reviewFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: reviewErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" });
-  const reviewing = selected !== null && isReviewWaiting(selected) && selected.review !== null ? { session: selected, review: selected.review } : null;
+  const shownReview = selected === null ? null : shownReviewOf(selected);
+  const reviewing = selected !== null && shownReview !== null ? { session: selected, review: shownReview } : null;
   const reviewPosition = reviewing && reviewPositionOf(sessions, reviewing.session.id);
-  const reviewBlueprint =
-    reviewing?.session.blueprint == null
-      ? undefined
-      : projectsQuery.data?.projects.find((p) => p.id === recapProjectId)?.blueprints.find((b) => b.name === reviewing.session.blueprint || b.file.endsWith(`/${reviewing.session.blueprint ?? ""}.md`));
+  const reviewBlueprintPath = reviewing?.session.blueprint ?? null;
+  const reviewBlueprint = reviewBlueprintPath === null ? undefined : projectsQuery.data?.projects.find((p) => p.id === recapProjectId)?.blueprints.find((b) => isBlueprintOf(b, reviewBlueprintPath));
   const reviewPanel = reviewing && (
       <ReviewPanel
         session={reviewing.session}
@@ -669,7 +668,7 @@ export function SessionsLivePage() {
           since: review.since && lineTotals(review.since),
         }}
         comments={review.comments}
-        onAddComment={(file, line, text) => review.addComment.mutate({ file, line, text }, { onError: failed })}
+        onAddComment={(comment) => review.addComment.mutate(comment, { onError: failed })}
         onEditComment={(commentId, text) => review.editComment.mutate({ commentId, text }, { onError: failed })}
         onRemoveComment={(commentId) => review.removeComment.mutate(commentId, { onError: failed })}
         onShowFiles={() => openFiles(null)}

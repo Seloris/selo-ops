@@ -957,7 +957,8 @@ export function SessionDetail({
   );
   // sessions-live FR-19: the dock under the thread: what the session waits on, a landing's end or « Action suivante »,
   // then « Répondre »; folded to its head with its chevron.
-  const dockKind = dockKindOf(s, { isAwaited: awaited !== null, hasNext: next.length > 0 });
+  // FR-188: a held entry's review leads the dock too, whatever the session's state.
+  const dockKind = dockKindOf(s, { isAwaited: awaited !== null || Boolean(reviewPanel), hasNext: next.length > 0 });
   const dockHead = {
     awaited: { icon: awaited && <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />, hue: !isTodo(s) ? styles.dockCalm : awaited?.kind === "error" ? styles.dockDanger : styles.dockWarn, title: t("sessions.detail.awaited"), aside: awaited?.label },
     mergeDone: { icon: <CheckIcon />, hue: styles.dockLanding, title: t("sessions.dock.mergeDone"), aside: undefined },
@@ -986,7 +987,8 @@ export function SessionDetail({
           onSend: (text, _attachments, onSent) => waitAnswers.onSend(answersByWaitOf(answerSet, { answers: composerAnswersOf(setQuestions, answerDraft, text) }), onSent),
         };
   const waitReason = s.waits.length > 0 ? (shownReply?.reason ?? null) : null;
-  const isReplyFolded = reply !== null && (dockKind === "next" || dockKind === "mergeDone" || waitReason !== null) && replyHeld === null;
+  // A review folds « Répondre » to its line, so that its answers keep the dock's room on a phone (FR-188).
+  const isReplyFolded = reply !== null && (dockKind === "next" || dockKind === "mergeDone" || waitReason !== null || Boolean(reviewPanel)) && replyHeld === null;
   const replyLineText = waitReason === null ? t("sessions.dock.replyLine") : t("sessions.reply.inlineOff", { reason: waitReason });
   const replyLine = isReplyFolded && (
     <button type="button" className={styles.replyLine} title={waitReason ?? undefined} onClick={() => setReplyHeld("opened")}>

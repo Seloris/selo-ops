@@ -900,7 +900,7 @@ describe("endingText", () => {
 
   it("gives the recap's first line and the last commit, then « en file de merge » once registered", () => {
     expect(endingText(done)).toBe("a1b2c3d4 · Tag ajouté · feat(home): tag");
-    expect(endingText({ ...done, landingEntry: { worktree: "tags", status: "ready", isHeld: false } })).toBe("en file de merge · a1b2c3d4 · Tag ajouté · feat(home): tag");
+    expect(endingText({ ...done, landingEntry: { worktree: "tags", status: "ready", isHeld: false, sha: "a1b2c3d", review: null } })).toBe("en file de merge · a1b2c3d4 · Tag ajouté · feat(home): tag");
   });
 
   it("gives nothing with no recap, or in another state", () => {

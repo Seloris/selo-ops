@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isTodo, stateOf, type Session } from "../data/sessionView.ts";
-import { childReviewCount, lineTotals, noReviewReasonOf, reviewErrorText, reviewPositionOf, reviewTabsOf } from "./reviewView.ts";
+import { isTodo, shownReviewOf, stateOf, type Session } from "../data/sessionView.ts";
+import { childReviewCount, isBlueprintOf, lineTotals, noReviewReasonOf, reviewErrorText, reviewPositionOf, reviewTabsOf } from "./reviewView.ts";
 
 const REVIEW: NonNullable<Session["review"]> = { kind: "functional", reason: "2 choix pris sans toi", points: ["a"], isValidated: false, pass: 1, reviewedSha: null };
 const session = (id: string, extra: Partial<Session> = {}) =>
@@ -17,6 +17,29 @@ describe("the shown state of a review (`session` BR-83)", () => {
     expect(isTodo(session("a", { review: null }))).toBe(false);
     // A run that resumed after corrections is no longer « Job done »: its review waits on nobody.
     expect(stateOf(session("a", { state: "working" }))).toBe("working");
+  });
+});
+
+describe("shownReviewOf (`session` BR-84, `project` BR-19)", () => {
+  const ENTRY = { worktree: "w", status: "ready" as const, isHeld: true, sha: "a1b2c3d", review: { kind: "code" as const, reason: "migration", points: [] } };
+
+  it("gives the run's review while it waits, else a held entry's whatever the run, else none", () => {
+    expect(shownReviewOf(session("a"))).toEqual(REVIEW);
+    // The person replied after the footer: the run moved on with no review, the entry still held.
+    expect(shownReviewOf(session("a", { state: "turn-ended", review: null, landingEntry: ENTRY }))).toEqual({ kind: "code", reason: "migration", points: [], isValidated: false, pass: 1, reviewedSha: null });
+    // A run validated whose entry a resync held again keeps its own review.
+    expect(shownReviewOf(session("a", { review: { ...REVIEW, isValidated: true }, landingEntry: ENTRY }))).toEqual({ ...REVIEW, isValidated: true });
+    expect(shownReviewOf(session("a", { review: { ...REVIEW, isValidated: true }, landingEntry: { ...ENTRY, isHeld: false } }))).toBeNull();
+    expect(shownReviewOf(session("a", { state: "stopped", review: null, landingEntry: null }))).toBeNull();
+  });
+});
+
+describe("isBlueprintOf (sessions-live FR-190)", () => {
+  it("finds the project's blueprint from the session's path, by its name or its file", () => {
+    const path = ".planning/blueprints/2026-12-10-loyalty-points.md";
+    expect(isBlueprintOf({ name: "2026-12-10-loyalty-points", file: "x" }, path)).toBe(true);
+    expect(isBlueprintOf({ name: "Loyalty", file: "C:/code/atelier/.planning/blueprints/2026-12-10-loyalty-points.md" }, path)).toBe(true);
+    expect(isBlueprintOf({ name: "2026-12-10-tags", file: ".planning/blueprints/2026-12-10-tags.md" }, path)).toBe(false);
   });
 });
 
