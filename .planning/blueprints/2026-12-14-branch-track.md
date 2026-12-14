@@ -1,0 +1,51 @@
+# Where a work stands, and which branch goes where
+
+Pages: `sessions-live`, `workbench` · Domain: `session`, `ticket`, `settings` · Components: `selo-flow`, `api`, `web`
+
+Ticket #259, part 4 of 5. Needs `project-settings` (`SELO_TARGET`) and `review-loop` (« Review attendue », the held entry). The target-branch setting is generic: the mockup's reading « Featuser Daniel » = Kookiz's `feat/user/daniel` is unconfirmed and changes nothing here.
+
+## Spec delta
+- session + BR-85 — A work's track is seven steps: « Demandé » (launched), « Cadré » (its questions answered, its blueprint committed), « Construit » (its code committed), « Vérifié » (its review, suites and browser test run, as the export's steps give them), « En review · {fonctionnelle | code | fonctionnelle et code | plan} » or « Sans review » struck through (BR-83), « Mergé dans {branche cible} » (BR-63), « Réflexion »; a step with no event of its own is done once a later one is.
+- session + BR-86 — A work's branches are its worktree's branch, its target branch (`settings` BR-22, or the one its launch chose) and the project's base branch, read « travail → cible → base », « travail → base » when the target is the base; the work branches from its target and lands on it; Selo Ops never moves a target onto the base, the last arrow reading « toi, plus tard » before its merge and « pas encore » after it.
+- settings + BR-26 — A work lands on its target branch only from a checkout of the project that holds that branch; with none, its landing is refused with « Aucun dossier de {projet} n'a {branche} d'extraite. », so that Selo Ops never switches the person's checkout.
+- ticket ~ BR-07 — « « Prêt à merger » while a landing entry (`project` BR-07) holding its work (BR-18) waits, « Échec », « Orphelin », « Merge interrompu » and « Déjà mergé » (`project` BR-17) included, « Livré » once its work is in the changelog (`project` BR-11's link) » → « « En review » while its work's session is « Review attendue » (`session` BR-83) or its entry is held (`project` BR-19), « Prêt à merger » while a landing entry (`project` BR-07) holding its work (BR-18) waits, « Échec », « Orphelin », « Merge interrompu » and « Déjà mergé » (`project` BR-17) included, « Livré » once its work is in the changelog (`project` BR-11's link) or, for a target other than the base, once landed on it (`session` BR-86) »
+- workbench ~ FR-42 — « in six columns, « À trier », « Accepté », « En cours », « Prêt à merger », « Livré » and « Archivé » » → « in seven columns, « À trier », « Accepté », « En cours », « En review », « Prêt à merger », « Livré » and « Archivé » »
+- workbench ~ FR-48 — « the track of its first five statuses » → « its work's track and branches (`session` BR-85, BR-86), and, while « En review », the review's reason with « Ouvrir la review » and « Ouvrir la session » »
+- workbench + FR-70 — A card's second line says where its work stands: « En review » its kind and reason in amber, « Prêt à merger » « part seul » under « Merge : Seul » (`settings` BR-25), « Livré » « dans {branche cible} ».
+- sessions-live + FR-194 — Under a session detail's head, its work's track (`session` BR-85), done steps checked, the current one marked, and its branches (`session` BR-86), the target in its own tint; below 640 px the track keeps the step before the current one, the current one and the next.
+- sessions-live + FR-195 — A session's row and compact row show its work's current step only, in its state's colour: « En review · code : {raison} », « Mergé dans {branche} · sans review : {raison} », « Réflexion · {n} blocages », « En cours · {étape} ».
+- sessions-live + FR-196 — A project block's header (FR-12) shows « → {branche cible} » after its preset, and under its rows « {n} terminées sans toi aujourd'hui » with « Voir », listing the works « Terminé » with no review since midnight.
+- sessions-live + FR-197 — « Nouvelle session » offers « Branche cible », the project's target first, its base branch, then « Autre… », a branch name typed, for this launch only (`--target {branche}`).
+
+## Mockup
+[Section 7, the track and the branches; plates « La liste », « Un ticket livré », « Le tableau et le détail d'un ticket en review »](../mockups/2026-12-13-review-expected.html#etat)
+
+## Business decisions
+- Where a work merges → a target branch per project in the person's settings (default the base), changeable at launch (mockup 8a); the target → base step stays the person's, outside Selo Ops.
+- « En review » column → between « En cours » and « Prêt à merger »; « Livré » says into which branch (mockup 9a).
+- No target checkout → refused with its reason, never a checkout switched behind the person's back.
+
+## Technical defaults
+- Plugin → `pilot … --target {branch}` (else `settings.mjs` `target`, else `baseBranch`) creates the worktree from `refs/heads/{target}`, syncs and squashes on it, `landing.mjs add --base {target}`; `landing.mjs land` already refuses outside the checkout of the entry's base, so Selo Ops launches the landing in the project's checkout holding the target (BR-26); `rules-worktree.md` and `rules-landing.md` name the target where they say `baseBranch` for a work's branch; fragment `minor`.
+- Ticket status → a new `in_review` between `in_progress` and `ready`, derived, never dragged to.
+- Track steps → from the export's run steps and marks, the review of `review-loop`, the landing entry and BR-63; « Réflexion » shows « rien » until `reflection` fills it.
+- selo-ops itself → its own `land.mjs` steps (bump, rebuild) run only for landings on `main`; a target other than `main` here gets no version.
+
+## Stages
+1. selo-flow — `feat(branch-track): selo-flow — a work branches from and lands on its target branch`
+2. api — `feat(branch-track): api — work track, branch chain, target checkout, ticket En review`
+3. web — `feat(branch-track): web — track and branches on session and ticket, list steps, En review column`
+
+## Tests
+- selo-flow: `landing.test.mjs`: an entry on a target branch, landed from a checkout holding it, refused from one that does not; worktree created from the target in `run`/pilot fixtures where testable.
+- api: each track step from fixture runs, a fastlane with no blueprint, « Sans review »; branch chain with target = base and ≠ base; BR-26 refusal; ticket `in_review` set and cleared, « Livré » on a target.
+- web: track helpers (current step, phone cut), row labels, board's seven columns and phone chips.
+- browser: Sessions live list and detail at 1280 and 360 px; Dashboard Projet board with « En review » and a ticket's detail; « Nouvelle session » « Branche cible ».
+
+## Progress
+- [ ] Stage 1 — selo-flow
+- [ ] Stage 2 — api
+- [ ] Stage 3 — web
+- [ ] Review
+- [ ] Browser test
+- [ ] Spec merged
