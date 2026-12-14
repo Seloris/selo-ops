@@ -43,4 +43,10 @@ first, « Répondre » and the buttons never. */
   .awaited:not([data-sized]) {
     max-height: 85%;
   }
+
+  /* A review takes the centre, as the mockup's phone plate: the thread yields (the dock folds to give it back), so that
+     its points read whole above its answers. */
+  .tall:not([data-sized]) {
+    max-height: 100%;
+  }
 }

@@ -142,6 +142,14 @@ export function ReviewPanel(p: ReviewPanelProps) {
           )}
         </>
       )}
+      {tabs?.length === 1 && s.touchedFiles.length > 0 && (
+        <span>
+          <Button size="sm" variant="ghost" onClick={p.onShowFiles}>
+            <FileIcon />
+            {tn("sessions.review.showFiles", s.touchedFiles.length)}
+          </Button>
+        </span>
+      )}
       <div className={styles.actions}>
         <Button variant="primary" size="sm" disabled={p.isPending} onClick={p.onValidate}>
           {t(isPlan ? "sessions.review.validatePlan" : s.landingEntry?.isHeld ? "sessions.review.validateMerge" : "sessions.review.validate")}
@@ -149,12 +157,6 @@ export function ReviewPanel(p: ReviewPanelProps) {
         <Button size="sm" disabled={p.isPending} onClick={() => setAsking(true)}>
           {askLabel}
         </Button>
-        {tabs?.length === 1 && s.touchedFiles.length > 0 && (
-          <Button size="sm" variant="ghost" onClick={p.onShowFiles}>
-            <FileIcon />
-            {tn("sessions.review.showFiles", s.touchedFiles.length)}
-          </Button>
-        )}
       </div>
       {isAsking && (
         <CorrectionsDialog

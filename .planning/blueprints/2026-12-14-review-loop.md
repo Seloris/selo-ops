@@ -74,7 +74,7 @@ Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_RE
 - Line comments → keyed on file, side (`new`, else `old` for a removed line) and line; a removed line's reads `{file}:{line} (removed line)` in the reply; one stored before reads `new` (finding 5).
 - « depuis ta review » → the reviewed commit's tree against the working tree (each pass re-squashes a worktree's branch); a commit not recorded or gone reads unavailable, the label hidden (finding 7; replaces the decision above).
 - Demo → returns-label is a real worktree of atelier-web with its commit, so that « Le code » shows its diff.
-- Review in the dock (web) → it folds « Répondre » to its line and keeps « Valider et merger » and « Demander des corrections » at its bottom while it scrolls (360 px); its reason shows once (the dock's head for a review waiting, the panel for a held entry's); a plan's blueprint found by its file name (browser gaps 1 to 3).
+- Review in the dock (web) → it folds « Répondre » to its line and keeps « Valider et merger » and « Demander des corrections » under its points, at its bottom while it scrolls, on an opaque ground; below 640 px it takes the centre (the thread yields) and its answers go one per line, as the mockup's phone plate; its reason shows once (the dock's head for a review waiting, the panel for a held entry's); a plan's blueprint found by its file name (browser gaps 1 to 3).
 
 ## Stages
 1. selo-flow — `feat(review-loop): selo-flow — triage at the end of a work, Review line in the footer and on the landing entry`

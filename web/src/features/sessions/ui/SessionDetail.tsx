@@ -1040,6 +1040,7 @@ export function SessionDetail({
       label={dockHead.title}
       tone={dockHead.hue}
       isAwaited={dockKind === "awaited"}
+      isTall={Boolean(reviewPanel)}
       isFolded={isDockFolded}
       isExact={isFieldOpen}
       height={isFieldOpen ? dockHeights.reply : dockHeights.content}

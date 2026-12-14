@@ -68,14 +68,13 @@
   gap: 8px;
 }
 
-/* The answers stay at the bottom of the dock while its review scrolls (a phone's narrow dock above all). */
+/* The answers come below the points and stay at the dock's bottom while its review scrolls, on an opaque ground. */
 .panel > .actions {
   position: sticky;
   bottom: 0;
   z-index: 1;
   padding: 6px 0 2px;
-  background: var(--surface-2);
-  backdrop-filter: blur(6px);
+  background: var(--bg);
 }
 
 /* « Le code »: the files on the left, the diff beside them; one under the other below 640 px. */
@@ -141,6 +140,12 @@
 
 @media (max-width: 639px) {
   .code {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The phone plate: one answer per line, the whole width, under the thumb. */
+  .panel > .actions {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
 }

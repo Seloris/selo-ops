@@ -48,6 +48,7 @@ export function Dock({
   label,
   tone,
   isAwaited,
+  isTall = false,
   isFolded,
   isExact,
   height,
@@ -59,6 +60,8 @@ export function Dock({
   tone: string | undefined;
   // It leads with what the session waits on: it may take more of a phone's screen.
   isAwaited: boolean;
+  // A review leads it (sessions-live FR-188): on a phone it takes the centre, the thread yielding.
+  isTall?: boolean;
   isFolded: boolean;
   isExact: boolean;
   height: number | null;
@@ -137,7 +140,7 @@ export function Dock({
           onReset={() => onHeight(null)}
         />
       )}
-      <section ref={ref} className={`${styles.dock} ${tone} ${isAwaited ? styles.awaited : ""} ${isFolded ? styles.folded : ""}`} aria-label={label}>
+      <section ref={ref} className={`${styles.dock} ${tone} ${isAwaited ? styles.awaited : ""} ${isTall ? styles.tall : ""} ${isFolded ? styles.folded : ""}`} aria-label={label}>
         {children}
       </section>
     </>
