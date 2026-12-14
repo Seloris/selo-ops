@@ -13,7 +13,7 @@ export const TICKET_STATUSES = ["new", "accepted", "in_progress", "in_review", "
 export const ticketTypeSchema = z.enum(TICKET_TYPES).meta({ id: "TicketType" });
 export const ticketStatusSchema = z.enum(TICKET_STATUSES).meta({ id: "TicketStatus" });
 // BR-23, `workbench` FR-44: the statuses the person, or the dev agent, sets by hand.
-const settableStatusSchema = ticketStatusSchema.exclude(["in_review"]);
+export const settableStatusSchema = ticketStatusSchema.exclude(["in_review"]);
 
 const text = (max: number) => z.string().trim().max(max);
 // `ticket` BR-21: a due date, a day with no time (YYYY-MM-DD, a real calendar day).

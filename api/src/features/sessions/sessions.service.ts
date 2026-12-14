@@ -1309,7 +1309,8 @@ export function createSessionService({
         const isWorktree = WORKTREE_ROOT.test(s.folder.replace(/\\/g, "/"));
         if (!isWorktree) return { work: null, target: s.branch ?? base, base };
         const target = (s.branch === null ? undefined : targetsOf(s.projectId).get(s.branch)) ?? mergedOf.get(s.id)?.branch ?? linkOfLanded.get(s.id)?.baseBranch ?? worktreeEntryOf(s.folder, s.projectId)?.baseBranch ?? base;
-        return { work: s.branch, target, base };
+        // A removed worktree's branch is gone with it (sessions-live FR-159), whatever its project file still says.
+        return { work: s.worktreeState === "removed" ? null : s.branch, target, base };
       };
       return {
         sessions: followedSessions.map((s) => ({ ...s, track: trackOf(s, mergedOf.get(s.id) ?? null), branches: branchesOf(s) })),

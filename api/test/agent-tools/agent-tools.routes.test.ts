@@ -635,6 +635,7 @@ describe("agent tools", () => {
         await tool("delete_ticket", { ticketId: 1, projectId }),
         await tool("list_tickets", { status: [] }),
         await tool("list_tickets", { status: ["open"] }),
+        await tool("list_tickets", { status: ["in_review"] }),
       ];
 
       // Assert

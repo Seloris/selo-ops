@@ -89,6 +89,19 @@ describe("landing on a target branch", () => {
     expect(ctx.launches).toEqual([]);
   });
 
+  it("refuses an entry whose branch is no branch name, before looking for its checkout, starting nothing", async () => {
+    // Arrange
+    entry("allergens", "feat;$(rm)");
+
+    // Act
+    const res = await launch("allergens");
+
+    // Assert
+    expect(res.status).toBe(409);
+    expect((res.body as ProblemDetails).code).toBe("landing_branch_invalid");
+    expect(ctx.launches).toEqual([]);
+  });
+
   it("refuses a train whose works go to different branches", async () => {
     // Arrange
     entry("allergens", TARGET);
@@ -108,6 +121,19 @@ describe("landing on a target branch", () => {
     // Arrange
     await request(ctx.app).put(`/v1/projects/${id}/settings`).send({ SELO_MERGE: "auto" }).expect(200);
     entry("allergens", TARGET, "2026-12-14T09:00:00.000Z");
+    entry("prices", "develop", "2026-12-14T10:00:00.000Z");
+
+    // Act
+    await ctx.app.autoLanding().tick();
+
+    // Assert
+    expect(ctx.launches.map((l) => l.command)).toEqual([landingCommandOf("prices")]);
+  });
+
+  it("lands on its own the next entry while the oldest's branch is no branch name", async () => {
+    // Arrange
+    await request(ctx.app).put(`/v1/projects/${id}/settings`).send({ SELO_MERGE: "auto" }).expect(200);
+    entry("allergens", "feat;$(rm)", "2026-12-14T09:00:00.000Z");
     entry("prices", "develop", "2026-12-14T10:00:00.000Z");
 
     // Act

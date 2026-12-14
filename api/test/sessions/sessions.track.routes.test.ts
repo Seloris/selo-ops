@@ -43,6 +43,7 @@ describe("a work's track and branches", () => {
   // The worktree as git records it, with its project file, its branch and its work's session.
   const worktree = (run: Parameters<typeof buildRun>[0] = {}) => {
     write(`.git/worktrees/${WORKTREE}/gitdir`, `${pathOf()}/.git\n`);
+    mkdirSync(pathOf(), { recursive: true });
     ctx.seed.project(buildProjectFile({ root: pathOf(), repo: `${root}/.git`, branch: BRANCH, baseBranch: "develop" }));
     const current = buildRun({ flow: "pilot", skill: "build", phase: "job-done", commits: [{ sha: SHA, subject: "fix(menu): allergens" }], ...run });
     ctx.seed.session(buildSessionFile({ sessionId: WORK, root: pathOf(), repo: `${root}/.git`, status: "ended", current, runs: [current] }));
@@ -101,6 +102,19 @@ describe("a work's track and branches", () => {
     expect(after?.branches).toEqual({ work: BRANCH, target: TARGET, base: "develop" });
   });
 
+  it("drops the work's branch once its worktree is removed, whatever its project file says", async () => {
+    // Arrange
+    worktree();
+    target();
+    rmSync(pathOf(), { recursive: true });
+
+    // Act
+    const work = await one();
+
+    // Assert
+    expect(work?.branches).toEqual({ work: null, target: TARGET, base: "develop" });
+  });
+
   it("reads a landing recorded before its branch was kept as merged into the base", async () => {
     // Arrange
     worktree();
@@ -127,6 +141,34 @@ describe("a work's track and branches", () => {
 
       // Assert
       expect(delivered).toMatchObject({ status: "done", landed: { sha: SHA, branch: TARGET } });
+    });
+
+    it("is not « Livré » while its landing runs, its entry still there", async () => {
+      // Arrange
+      worktree();
+      entry();
+      await landed(TARGET);
+      write(".planning/tickets.json", JSON.stringify({ next: 2, tickets: [ticket] }));
+
+      // Act
+      const [waiting] = await tickets();
+
+      // Assert
+      expect(waiting).toMatchObject({ landed: null });
+      expect(waiting?.status).not.toBe("done");
+    });
+
+    it("is not « Livré » from a landing on the base, which the changelog gives", async () => {
+      // Arrange
+      worktree();
+      await landed("develop");
+      write(".planning/tickets.json", JSON.stringify({ next: 2, tickets: [ticket] }));
+
+      // Act
+      const [waiting] = await tickets();
+
+      // Assert
+      expect(waiting).toMatchObject({ landed: null });
     });
 
     it("is never set « En review » by hand", async () => {

@@ -10,10 +10,12 @@ type TrackFacts = Pick<
 >;
 
 const VERIFIED = new Set(["review", "suites", "try", "merge"]);
-const BUILT = new Set(["tests", "code", "commit"]);
+// A `commit` mark is no code of its own (a mockup's, a blueprint's): the commits, `docs(` left out, say it.
+const BUILT = new Set(["tests", "code"]);
 
 // `session` BR-89: the furthest step a work reached, from its run's steps and marks, its review and its landing; a step
-// with no event of its own (a fastlane's « Cadré ») is done once a later one is. Null for what is no work.
+// with no event of its own (a fastlane's « Cadré ») is done once a later one is. Null for what is no work. A `docs(`
+// commit (the blueprint's own, a mockup, a bootstrap spec) is no code: it never makes « Construit ».
 export function trackOf(s: TrackFacts, merged: WorkTrack["merged"]): WorkTrack | null {
   if (s.isOutsideSelo || s.isLanding || s.isOrchestrator || s.isDevAgent || s.isBugMonitor || s.isResearch || s.isRecette) return null;
   if (s.flow === "free" && s.blueprint === null && s.review === null && s.landingEntry === null && merged === null) return null;
@@ -24,7 +26,7 @@ export function trackOf(s: TrackFacts, merged: WorkTrack["merged"]): WorkTrack |
     merged !== null ? "merged"
     : isReviewDone ? "review"
     : review !== null || s.landingEntry !== null || marks.some((m) => m.substep !== null && VERIFIED.has(m.substep)) ? "verified"
-    : (s.skill !== "blueprint" && s.commits.length > 0) || marks.some((m) => m.skill !== "blueprint" && m.substep !== null && BUILT.has(m.substep)) ? "built"
+    : (s.skill !== "blueprint" && s.commits.some((c) => !c.subject.startsWith("docs("))) || marks.some((m) => m.skill !== "blueprint" && m.substep !== null && BUILT.has(m.substep)) ? "built"
     : marks.some((m) => m.skill === "build" || (m.skill === "blueprint" && m.substep === "commit")) ? "framed"
     : "asked";
   return { reached, merged };

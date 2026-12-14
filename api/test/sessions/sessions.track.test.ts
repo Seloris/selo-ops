@@ -22,7 +22,9 @@ describe("trackOf", () => {
     ["a work just launched", { skill: "pilot" }, "asked"],
     ["a blueprint committed, its build started", { trail: [mark("blueprint", "commit"), mark("build", null)], blueprint: "2026-12-14-x" }, "framed"],
     ["a blueprint alone, its own commit made", { flow: "blueprint", skill: "blueprint", substep: "commit", commits: [{ sha: "a1b2c3d", subject: "docs(x): blueprint" }] }, "framed"],
-    ["its code marked", { trail: [mark("build", "tests"), mark("build", "code")] }, "built"],
+    ["a blueprint committed, its build started, its only commit the blueprint's", { trail: [mark("blueprint", "commit")], skill: "build", blueprint: "2026-12-14-x", commits: [{ sha: "a1b2c3d", subject: "docs(x): blueprint — y" }] }, "framed"],
+    ["a mockup committed, its fastlane started, its only commit the mockup's", { trail: [mark("mockup", "commit")], flow: "fastlane", skill: "fastlane", commits: [{ sha: "a1b2c3d", subject: "docs(home): mockup — x" }] }, "asked"],
+    ["its code marked",{ trail: [mark("build", "tests"), mark("build", "code")] }, "built"],
     ["a fastlane with no blueprint, its first commit made", { flow: "fastlane", skill: "fastlane", commits: [{ sha: "a1b2c3d", subject: "fix(home): x" }] }, "built"],
     ["its suites run", { trail: [mark("build", "code"), mark("build", "suites")] }, "verified"],
     ["its browser test run", { skill: "build", substep: "try" }, "verified"],
@@ -37,6 +39,15 @@ describe("trackOf", () => {
     const entry = (isHeld: boolean): Session["landingEntry"] => ({ worktree: "menu", status: "ready", isHeld, sha: "a1b2c3d", review: { kind: "code", reason: "migration", points: [] } });
     expect(trackOf(work({ landingEntry: entry(true) }), null)?.reached).toBe("verified");
     expect(trackOf(work({ landingEntry: entry(false) }), null)?.reached).toBe("review");
+  });
+
+  it("reads an entry with no review, written before reviews, as verified", () => {
+    const entry: Session["landingEntry"] = { worktree: "menu", status: "ready", isHeld: false, sha: "a1b2c3d", review: null };
+    expect(trackOf(work({ landingEntry: entry }), null)?.reached).toBe("verified");
+  });
+
+  it("gives a track to a free session once it has a blueprint", () => {
+    expect(trackOf(work({ flow: "free", blueprint: "2026-12-14-x" }), null)?.reached).toBe("asked");
   });
 
   it("reads a work merged into its branch as merged, with that branch", () => {

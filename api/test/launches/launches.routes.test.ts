@@ -150,6 +150,19 @@ describe("POST /v1/projects/:id/sessions", () => {
       expect(res.status).toBe(400);
       expect(ctx.launches).toEqual([]);
     });
+
+    it("starts a request that mentions --targets or --target-dir, which are no target", async () => {
+      // Arrange
+      const { root, id } = seedProject();
+      await turnCliOn();
+      const command = "/selo-flow:pilot Accept --targets and --target-dir ; in the CLI --worktree";
+
+      // Act
+      const res = await launch(id, body(root, { command }));
+
+      // Assert
+      expect(res.status).toBe(201);
+    });
   });
 
   it("knows no folder without selo planning (`project` BR-04)", async () => {

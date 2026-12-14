@@ -18,7 +18,7 @@ const WITH_OPTIONS = new RegExp(String.raw`^(/selo-flow:\S+[\s\S]*?)((?:${OPTION
 
 // sessions-live FR-211: every ` --target {branch}` of a command, which selo puts in git commands: each must be a branch
 // name git takes, never an option (`settings` BR-27, as settings.mjs reads SELO_TARGET).
-export const targetsOf = (command: string): string[] => [...command.matchAll(/ --target(?:\s+(\S*))?/g)].map((m) => m[1] ?? "");
+export const targetsOf = (command: string): string[] => [...command.matchAll(/ --target(?=\s|$)(?:\s+(\S*))?/g)].map((m) => m[1] ?? "");
 
 // `session` BR-43: a selo command's request and its trailing options apart, so that the exchange goes between them and
 // the skill still finds its options at the end of its prompt; any other command is all request.

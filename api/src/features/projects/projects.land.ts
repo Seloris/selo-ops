@@ -3,6 +3,7 @@ import { ConflictError } from "../../shared/errors.js";
 import { landingCommandOf, trainTitleOf } from "../launches/launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "../launches/launches.schema.js";
 import type { SessionsResponse } from "../sessions/sessions.schema.js";
+import { isBranchName } from "../settings/settings.models.js";
 import { isLanded } from "./projects.cleanup.js";
 import { isEntryHeld, isLandingStalled } from "./projects.landings.js";
 import { landingEntrySchema, type LandingEntry, type LandingsResponse } from "./projects.schema.js";
@@ -85,6 +86,8 @@ export function createLandService({
     // landing.mjs refuses to land an entry outside the checkout of its own `baseBranch`.
     const branch = entries[0]?.baseBranch ?? "";
     if (entries.some((e) => e.baseBranch !== branch)) throw new ConflictError("landing_targets_differ", "Ces travaux ne vont pas dans la même branche : merge-les un par un.");
+    // The branch comes from a landing file and goes into the landing request's prompt: a name git takes, never `;`, `$`…
+    if (!isBranchName(branch)) throw new ConflictError("landing_branch_invalid", `La branche de ${entries[0]?.worktree ?? ""} n'est pas un nom de branche valide.`);
     const { name, root } = projects.checkoutOn(projectId, branch);
     if (root === null) throw new ConflictError("target_not_checked_out", `Aucun dossier de ${name} n'a ${branch} d'extraite.`);
     const { baseBranch } = projects.baseOf(projectId);
@@ -172,7 +175,7 @@ export function createAutoLanding({
               lastFailure.delete(id);
               break;
             } catch (error) {
-              if (!(error instanceof ConflictError && error.code === "target_not_checked_out") || index === ready.length - 1) throw error;
+              if (!(error instanceof ConflictError && (error.code === "target_not_checked_out" || error.code === "landing_branch_invalid")) || index === ready.length - 1) throw error;
             }
           }
         } catch (error) {

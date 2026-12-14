@@ -19736,10 +19736,18 @@
                   "status": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/TicketStatus"
+                      "type": "string",
+                      "enum": [
+                        "new",
+                        "accepted",
+                        "in_progress",
+                        "ready",
+                        "done",
+                        "archived"
+                      ]
                     },
                     "minItems": 1,
-                    "maxItems": 7
+                    "maxItems": 6
                   }
                 },
                 "additionalProperties": false

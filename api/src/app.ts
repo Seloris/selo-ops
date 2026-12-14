@@ -32,6 +32,7 @@ import type { AutoCleanup } from "./features/projects/projects.schema.js";
 import { createAutoLanding, createLandService } from "./features/projects/projects.land.js";
 import { createJournalService } from "./features/projects/projects.journal.js";
 import { createLandingReader } from "./features/projects/projects.landings.js";
+import { DEFAULT_BASE_BRANCH } from "./features/projects/projects.manifest.js";
 import type { Pusher } from "./features/push/push.pusher.js";
 import { createNotificationRepository, createPushDeviceRepository } from "./features/push/push.repository.js";
 import { pushRoutes } from "./features/push/push.routes.js";
@@ -353,14 +354,16 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   app.use(questionsRoutes({ questions }));
   // `ticket` BR-07, `session` BR-90: the works a landing merged into a target other than the base, which the base's
-  // changelog never shows, with their landing's commit.
+  // changelog never shows: the landing rows on another branch whose entry is gone (landing.mjs removes it once its commit
+  // is made, as `landingWorksOf` reads it), from the database and the entry files, never the polled sessions list.
   const targetLinksOf = async (projectId: string) => {
-    const merged = (await sessions.list()).sessions.flatMap((s) => {
-      const m = s.track?.merged;
-      return m == null || m.sha === null || m.branch === s.branches?.base ? [] : [{ folder: s.folder, link: { sha: m.sha, sessionId: s.id, at: m.at, branch: m.branch } }];
-    });
-    const holders = projects.projectIdsHolding(merged.map((m) => m.folder));
-    return merged.filter((_, i) => holders[i] === projectId).map((m) => m.link);
+    const base = projects.baseOf(projectId).baseBranch ?? DEFAULT_BASE_BRANCH;
+    const rows = (await sessionLandings.list()).filter((r) => r.baseBranch !== null && r.baseBranch !== base);
+    const holders = projects.projectIdsHolding(rows.map((r) => r.worktreePath));
+    const { entries, skippedFiles } = projects.landings(projectId);
+    return rows
+      .filter((r, i) => holders[i] === projectId && !entries.some((e) => e.worktree === r.worktree) && !skippedFiles.includes(`${r.worktree}.json`))
+      .map((r) => ({ sha: r.sha, sessionId: r.developingSessionId ?? r.landedSessionId, at: r.linkedAt.toISOString(), branch: r.baseBranch ?? base }));
   };
   // `ticket` BR-01 to BR-10: the board's tickets, read from the project's files and its bug list, moved by its sessions.
   const tickets = createTicketService({

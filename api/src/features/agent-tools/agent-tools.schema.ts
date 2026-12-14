@@ -7,7 +7,7 @@ import { questionSchema, researchSchema } from "../questions/questions.schema.js
 import { WORKTREE_NAME } from "../projects/projects.landings.js";
 import { cleanupPreviewSchema, cleanupRequestSchema, cleanupResultSchema, landingEntrySchema, landingsResponseSchema } from "../projects/projects.schema.js";
 import { chainedWorkBodySchema, conversationSchema, devAgentWorkBodySchema, devLaunchSchema, handedWorkSchema, replyBodySchema, sessionSchema, waitAnswerBodySchema, waitParamsSchema } from "../sessions/sessions.schema.js";
-import { TICKET_STATUSES, ticketEstimateSchema, ticketInputSchema, ticketPatchSchema, ticketStatusSchema, ticketViewSchema } from "../tickets/tickets.schema.js";
+import { settableStatusSchema, ticketEstimateSchema, ticketInputSchema, ticketPatchSchema, ticketViewSchema } from "../tickets/tickets.schema.js";
 
 // `session` BR-76: the tools Selo Ops gives an orchestrator, a dev agent included, through the selo plugin's proxy, which
 // knows no tool and relays this catalogue; the caller is the session the proxy runs in.
@@ -48,7 +48,8 @@ export const readConversationSchema = z
 
 // `ticket` BR-22: no projectId, the caller's own project alone; BR-23: any status, set by hand as the person's.
 const ticketId = z.number().int().positive();
-export const listTicketsSchema = z.strictObject({ status: z.array(ticketStatusSchema).min(1).max(TICKET_STATUSES.length).optional() });
+// The stored statuses only: `in_review` is never stored (`ticket` BR-07), so no ticket would match it.
+export const listTicketsSchema = z.strictObject({ status: z.array(settableStatusSchema).min(1).max(settableStatusSchema.options.length).optional() });
 export const createTicketSchema = ticketInputSchema.pick({ type: true, title: true, fields: true, status: true, dueDate: true }).extend({ size: ticketPatchSchema.shape.size });
 export const updateTicketSchema = ticketPatchSchema
   .pick({ type: true, title: true, fields: true, status: true, size: true, dueDate: true })
