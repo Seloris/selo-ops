@@ -2,7 +2,7 @@
 
 Pages: none · Domain: none · Components: `selo-flow` (new, `plugins/selo-flow`), `selo-feed` (new, `plugins/selo-feed`)
 
-Ticket #259, part 1 of 5. The plugins `selo-flow` 3.21.0 and `selo-feed` 3.11.0, their marketplace `selo` and their version script are copied from webapp-factory at commit `c08029a`, behaviour unchanged, and declared as two components of `selo.yaml` with their tests. Sessions keep running the plugin from webapp-factory until the person switches the marketplace (below).
+Ticket #259, part 1 of 5. The plugins `selo-flow` 3.21.0 and `selo-feed` 3.11.0, their marketplace `selo` and their version script are copied from webapp-factory at commit `c08029a`, behaviour unchanged, and declared as two components of `selo.yaml` with their tests. Sessions keep running the plugin from webapp-factory until the person switches the marketplace (below). Built in the worktree `review-expected` as a draft with parts 2 to 5: no squash, no landing registration, never pushed; the person lands it later.
 
 ## Mockup
 [Section 10, « Tout dans selo-ops »: the facts, the target layout, the steps](../mockups/2026-12-13-review-expected.html#demenagement)
@@ -30,6 +30,7 @@ Ticket #259, part 1 of 5. The plugins `selo-flow` 3.21.0 and `selo-feed` 3.11.0,
 - api, web, desktop: none (untouched); their suites still run at the end (a `plugins/` folder must not enter their globs).
 
 ## After landing, by the person (never stages)
+- Update selo-feed (user scope) and let Selo Ops rebuild before selo-flow is updated anywhere, so that the readers of a new footer line come before its writer.
 - Point the marketplace `selo` at a clean checkout of selo-ops reserved for releases (never the shared main), at equal versions; then `claude plugin update` in selo-ops, ariastore, tools-factory and a new session in each (mockup step 4; unverified: that a directory marketplace accepts a worktree).
 - `~/.claude/settings.json`, selo-ops' `.claude/settings.json` marketplace path, the stale `plugins/selo/` permissions of the personal `settings.local.json` files (selo-ops, tools-factory).
 - Freeze webapp-factory (a word in its README, no more commits); then a fastlane updating the two prompts naming webapp-factory.
