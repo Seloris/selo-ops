@@ -822,6 +822,43 @@ test("land --yes: a work that touches no land command's folder runs none", () =>
     assert.equal(git(main, "show", "HEAD:plg/version.txt").stdout, "1");
   }));
 
+// A target branch `develop` (`session` BR-90), held by the checkout `dev`, made from main as it stands.
+const withTarget = (t) => {
+  const dev = join(t.dir, "dev");
+  assert.equal(git(t.main, "worktree", "add", "-q", dev, "-b", "develop", "refs/heads/main").status, 0);
+  return dev;
+};
+
+test("land: an entry on a target branch lands from the checkout holding it, refused from the base's", () =>
+  withLand((t) => {
+    const { main, wt, home, land } = t;
+    const dev = withTarget(t);
+    json(run(main, "add", wt, "--base", "develop"));
+    const mainHead = head(main);
+    const refused = land("wt", "--yes");
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /run from the checkout of develop, not main/);
+    assert.equal(statusOf(main), "ready");
+    const [r] = json(landRun(dev, home, "wt", "--yes"));
+    assert.equal(r.action, "landed");
+    assert.equal(git(dev, "log", "-1", "--format=%s").stdout.trim(), "feat(x): one");
+    assert.ok(existsSync(join(dev, "b.txt")));
+    assert.equal(head(main), mainHead, "the base branch never moves");
+    assert.deepEqual(json(run(main, "list")), []);
+  }));
+
+test("land --yes on a target branch runs no land command: the version is the base branch's", () =>
+  withLandCommand((t) => {
+    const { main, wt, home } = t;
+    const dev = withTarget(t);
+    json(run(main, "add", wt, "--base", "develop"));
+    assert.deepEqual(json(landRun(dev, home, "wt"))[0].land, []);
+    assert.equal(json(landRun(dev, home, "wt", "--yes"))[0].action, "landed");
+    assert.equal(git(dev, "show", "HEAD:plg/version.txt").stdout, "1");
+    assert.equal(git(dev, "show", "HEAD:plg/changelog.d/wt.md").stdout, "minor: x\n", "the fragment rides to the base");
+    assert.equal(git(dev, "status", "--porcelain").stdout, "");
+  }));
+
 test("land --yes: the land command is read from the base checkout before the squash: a work that adds it runs none at its own landing", () =>
   withLand(({ main, wt, land }) => {
     writeFileSync(join(main, "selo.yaml"), "name: x\ncomponents:\n  - {name: plg, path: plg}\n");

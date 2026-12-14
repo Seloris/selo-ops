@@ -8,7 +8,7 @@ argument-hint: "[range | files | {blueprint} | blueprint {blueprint} | {slug}] [
 
 Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` and `rules-ops.md` first, plus `rules-blueprint.md` for a blueprint's work or a blueprint, `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-single-commit.md` for a work built with ` --single-commit`.
 
-The prompt gives the scope, and may end with ` --model {model}` (`rules.md`, **A model the person asks for a review**) and ` --worktree {name}` (`rules-worktree.md`, **Choosing the checkout**; the work of a blueprint committed on its branch is reviewed there, `{baseBranch}..HEAD`):
+The prompt gives the scope, and may end with ` --model {model}` (`rules.md`, **A model the person asks for a review**) and ` --worktree {name}` (`rules-worktree.md`, **Choosing the checkout**; the work of a blueprint committed on its branch is reviewed there, `{target}..HEAD` (`rules-worktree.md`, **The target branch**)):
 
 - `/selo-flow:review`: the uncommitted changes and the last commits of this work.
 - `/selo-flow:review {range or files}`.

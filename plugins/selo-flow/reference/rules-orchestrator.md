@@ -53,7 +53,7 @@ When it finds a new page or entity, or a second page (a fix may span several), t
 
 ## Worktree landing
 
-On a branch other than `baseBranch`, the last step ends with its landing registered (`rules-landing.md`, **The landing**, steps 1 to 3), once, after the review's and the browser test's fixes. The orchestrator relays the landing shown and says it is registered, then the done footer: the worktree session never lands (`rules-landing.md`, **Who lands**); a session in the base checkout does, with `/selo-flow:pilot land {worktree}`.
+On a branch other than `baseBranch`, the last step ends with its landing registered (`rules-landing.md`, **The landing**, steps 1 to 3), once, after the review's and the browser test's fixes. The orchestrator relays the landing shown and says it is registered, then the done footer: the worktree session never lands (`rules-landing.md`, **Who lands**); a session in the checkout holding its target does, with `/selo-flow:pilot land {worktree}`.
 
 ## Report
 

@@ -35,7 +35,8 @@
 //       checked against the tree the names before it would leave (commit objects only, no ref moved). With --yes:
 //       status landing, a failed check `fail`s the entry; then `merge --squash`, under `changelog: fragments` the
 //       fragment folded into changelog.md (under today's heading) and deleted, each touched component's `land` command
-//       (read from the base checkout before the squash) run in its folder with the entry's files under it as arguments
+//       (read from the base checkout before the squash; none when the entry's base is a target branch, not the
+//       manifest's base branch) run in its folder with the entry's files under it as arguments
 //       (the files it prints staged; one another session had dirty before: exit 5, their content put back), and
 //       `commit --only` of the entry's files it staged (and changelog.md, and the land commands' files), with the
 //       entry's message, checks included in one lock (a failed merge or commit: those staged files restored from HEAD,
@@ -96,11 +97,14 @@ const changelogOf = (top, cwd) => {
   const at = (p) => [relative(top, root ?? top).replace(/\\/g, "/"), p].filter(Boolean).join("/");
   const manifest = root ? readManifest(root) : null;
   const land = (manifest?.components ?? []).filter((c) => c.commands.land).map((c) => ({ name: c.name, path: at(c.path), dir: join(root, c.path), command: c.commands.land }));
-  return { mode: manifest?.changelog ?? "file", file: at(".planning/changelog.md"), fragment: (worktree) => at(`.planning/changelog.d/${worktree}.md`), land };
+  return { mode: manifest?.changelog ?? "file", file: at(".planning/changelog.md"), fragment: (worktree) => at(`.planning/changelog.d/${worktree}.md`), land, base: manifest?.baseBranch };
 };
 
-// The `land` commands of the components the entry's files touch.
-const landHooks = (entry, cl) => cl.land.filter((h) => entry.files.some((f) => f.startsWith(`${h.path}/`)));
+// The `land` commands of the components the entry's files touch; none on a target branch other than the base (a
+// version is the base branch's).
+// shortcut: a fragment a land command would fold rides to the base unfolded with the target's merge, and no later
+// landing folds it (land commands get their entry's files only); fold it by hand on the base until one does.
+const landHooks = (entry, cl) => (entry.baseBranch !== cl.base ? [] : cl.land.filter((h) => entry.files.some((f) => f.startsWith(`${h.path}/`))));
 
 // A fragment holds entry lines only, `- {Kind} — {text}` (any kind word: Added, Ajouté…), blank lines allowed, one
 // entry at least. Its entries, without their "- "; a malformed fragment throws.
