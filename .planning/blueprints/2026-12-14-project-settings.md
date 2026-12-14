@@ -1,8 +1,8 @@
 # A project's selo settings: nine settings, four presets
 
-Pages: `projects`, `workbench`, `sessions-live` · Domain: `settings`, `dev-agent`, `session`, `app` · Components: `selo-flow`, `api`, `web`
+Pages: `projects`, `workbench`, `sessions-live` · Domain: `settings`, `dev-agent`, `session`, `app` · Components: `selo-flow`, `selo-feed`, `api`, `web`
 
-Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). The review, target-branch and reflection settings are stored and shown here; `review-loop`, `branch-track` and `reflection` honour them.
+Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). The review, target-branch and reflection settings are stored and shown here; `review-loop`, `branch-track` and `reflection` honour them. Draft in the worktree `review-expected`: no squash, no landing registration, never pushed.
 
 ## Spec delta
 - settings + BR-22 — A project's flow settings are nine keys of the `env` block, each a value or « Hérité » (BR-08): « Questions en route » `SELO_QUESTIONS` (BR-02's values), « Commits » `SELO_COMMITS` (« Seuls » `auto` · « Je valide » `ask`), « Un seul commit » `SELO_SINGLE_COMMIT` (« Oui » `on` · « Non » `off`), « Worktree » `SELO_WORKTREE` (« Toujours » `always` · « Jamais » `never`), « Review fonctionnelle » `SELO_REVIEW` (« Si utile » `useful` · « Toujours » `always`), « Relecture du code » `SELO_CODE_REVIEW` (« Non » `no` · « Possible sans bloquer » `open` · « Si utile » `useful` · « Toujours » `always`), « Merge » `SELO_MERGE` (« Seul quand rien n'attend » `auto` · « Je le lance » `ask`), « Branche cible » `SELO_TARGET` (a branch name; absent: the base branch of `selo.yaml`) and « Réflexion » `SELO_REFLECTION` (« Notes seule, le reste proposé » `notes` · « Tout proposé » `propose` · « Non » `off`); set nowhere, each takes its default: « Toutes », « Je valide », « Non », « Jamais », « Si utile », « Possible sans bloquer », « Je le lance », the base branch, « Notes seule, le reste proposé », an unknown value reading as its default.
@@ -18,8 +18,7 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 - projects ~ FR-27 — « disables both selectors » → « disables every selector »
 - workbench - FR-66 — « « Réglages du projet » (FR-58) also offers « Merge automatique », a switch (`settings` BR-21), … a failed read or save putting it back with its reason (FR-10). »
 - app ~ FR-08 — « then the choices « Mode » (« Manuel · Supervisé · Auto ») and « Questions » (« Aucune · Imprévus · Métier · Toutes ») (`settings` BR-02) » → « then the flow settings of `settings` BR-22 but « Branche cible » (`settings` BR-02) »
-- sessions-live + FR-186 — « Nouvelle session » shows its project's preset (`settings` BR-24) in its header, and « Nouveau worktree » opens on when the project's « Worktree » is « Toujours », off when « Jamais » (`settings` BR-22), the person's change holding for this launch only.
-- sessions-live ~ FR-49 — « « Questions » comes from the project instead (FR-45) » → « « Questions » and « Nouveau worktree » come from the project instead (FR-45, FR-186) »
+- sessions-live + FR-186 — « Nouvelle session » shows its project's preset (`settings` BR-24) in its header, and « Nouveau worktree » opens on when the project's own file sets « Worktree » to « Toujours », off when « Jamais » (`settings` BR-22), the person's change holding for this launch only; while neither file sets it, FR-49's last choice still applies.
 - sessions-live + FR-187 — A project block's header (FR-12) shows the project's preset (`settings` BR-24) as a tag, « Développeur » with a code icon.
 
 ## Mockup
@@ -33,24 +32,28 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 - The dev agent keeps `--questions none` and `--worktree` as `dev-agent` BR-03 and BR-12 say: a project's « Questions » and « Worktree » apply to the works the person launches.
 
 ## Technical defaults
-- Plugin → `settings.mjs` reads the new keys (`commit` from `SELO_COMMITS`, `land` from `SELO_MERGE`, `SELO_MODE` for either while absent) and prints `worktree`, `review`, `codeReview`, `target`, `reflection` too; `pilot` adds `--worktree` when `worktree` is `always` and the prompt has none; `rules.md`, `rules-autonomous.md` and `docs/manifest.md` say so; a fragment `plugins/selo-flow/changelog.d/review-expected.md` (`minor`).
+- Plugin → `settings.mjs` reads the new keys (`commit` from `SELO_COMMITS`, `land` from `SELO_MERGE`, `SELO_MODE` for either while absent) and prints `worktree`, `review`, `codeReview`, `target`, `reflection` too; `pilot` adds `--worktree` when `worktree` is `always` and the prompt has none; `rules.md`, `rules-autonomous.md` and `docs/manifest.md` say so; a fragment `plugins/selo-flow/changelog.d/project-settings.md` (`minor`; each blueprint of #259 names its fragments after itself). `pilot` reads the settings once at its start and passes them to its steps as options, so a step never reads another copy.
+- Footer tolerance, shipped here, a version before any writer (`review-loop`) → `selo-feed`'s `footer.mjs` and the web's `markdownShapes.ts` accept and ignore any `{Word}: …` line they do not know after the heading, one fixture case each; fragment `plugins/selo-feed/changelog.d/project-settings.md` (`patch`).
 - API → the project settings route takes the nine keys, the preset computed server-side; the old `automerge` data read only for BR-23; Selo Ops' own landing loop beside the dev agent's watch.
 
 ## Stages
 1. selo-flow — `feat(project-settings): selo-flow — nine flow settings read, SELO_MODE kept for compatibility`
-2. api — `feat(project-settings): api — flow settings and presets of a project, Selo Ops lands under Merge: Seul`
-3. web — `feat(project-settings): web — Réglages selo panel with presets, launch window and project header`
+2. selo-feed — `fix(project-settings): selo-feed — an unknown footer line never voids the footer`
+3. api — `feat(project-settings): api — flow settings and presets of a project, Selo Ops lands under Merge: Seul`
+4. web — `feat(project-settings): web — Réglages selo panel with presets, launch window, project header, footer tolerance`
 
 ## Tests
 - selo-flow: `settings.test.mjs`: each key's values, unknown and absent; every `SELO_MODE` value mapped when the new keys are absent, a new key winning; `SELO_LAND` migration still read.
+- selo-feed: `footer-cases`: a footer with an unknown `Foo: …` line is still done, its other lines read; a line that is not `{Word}:` still voids it.
 - api: each key saved and « Hérité » removing it; preset derived for the three presets and « Personnalisé »; choosing a preset writes its values; `SELO_MODE` and the former « Merge automatique » read, then converted on first save; symlink and unreadable file refused as today; BR-25: one landing at a time, oldest first, none under « Je le lance ».
-- web: panel's rows, a change turning the preset to « Personnalisé »; launch window's worktree default from the setting.
+- web: panel's rows, a change turning the preset to « Personnalisé »; launch window's worktree default from the setting, FR-49's choice while unset; `markdownShapes` on the same footer cases.
 - browser: Projects page « Réglages selo » at 1280 and 360 px, a preset chosen and saved; « Nouvelle session » shows the preset.
 
 ## Progress
 - [ ] Stage 1 — selo-flow
-- [ ] Stage 2 — api
-- [ ] Stage 3 — web
+- [ ] Stage 2 — selo-feed
+- [ ] Stage 3 — api
+- [ ] Stage 4 — web
 - [ ] Review
 - [ ] Browser test
 - [ ] Spec merged
