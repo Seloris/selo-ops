@@ -67,6 +67,12 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(sessions.find((s) => s.review?.kind === "none")?.review?.reason).toMatch(/\S/);
     expect(entries.filter((e) => e.isHeld).map((e) => e.worktree).sort()).toEqual(["returns-label", "tab-color"]);
     expect(projects.length).toBeGreaterThan(0);
+    // sessions-live FR-188: the code review's work has a real diff, so that a line takes a comment.
+    const code = sessions.find((s) => s.review?.kind === "code")!;
+    const summary = (await request(app).get(`/v1/sessions/${code.id}/files`).expect(200)).body as { files: { added: number | null }[] };
+    expect(summary.files.length).toBe(3);
+    expect(summary.files.every((f) => (f.added ?? 0) > 0)).toBe(true);
+    expect(code.landingEntry?.sha).toBe(code.commits.at(-1)?.sha);
   });
 
   it("seeds an open question sheet, a closed one, an unreadable one and a dev agent's, each on a session it lists", async () => {

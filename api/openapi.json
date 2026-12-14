@@ -1194,12 +1194,52 @@
               },
               "isHeld": {
                 "type": "boolean"
+              },
+              "sha": {
+                "type": "string"
+              },
+              "review": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "functional",
+                      "code",
+                      "functional+code",
+                      "plan"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reason",
+                  "points"
+                ]
               }
             },
             "required": [
               "worktree",
               "status",
-              "isHeld"
+              "isHeld",
+              "sha",
+              "review"
             ]
           },
           "landingVersion": {
@@ -2333,12 +2373,52 @@
               },
               "isHeld": {
                 "type": "boolean"
+              },
+              "sha": {
+                "type": "string"
+              },
+              "review": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "functional",
+                      "code",
+                      "functional+code",
+                      "plan"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reason",
+                  "points"
+                ]
               }
             },
             "required": [
               "worktree",
               "status",
-              "isHeld"
+              "isHeld",
+              "sha",
+              "review"
             ]
           },
           "landingVersion": {
@@ -3744,6 +3824,13 @@
           "file": {
             "type": "string"
           },
+          "side": {
+            "type": "string",
+            "enum": [
+              "old",
+              "new"
+            ]
+          },
           "line": {
             "type": "integer",
             "exclusiveMinimum": 0
@@ -3759,6 +3846,7 @@
         "required": [
           "id",
           "file",
+          "side",
           "line",
           "text",
           "createdAt"
@@ -12621,6 +12709,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "sha": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{4,40}$/i"
                   }
                 },
                 "required": [
@@ -12652,7 +12744,7 @@
             }
           },
           "409": {
-            "description": "The session's current run is not that run (run_changed), or no review waits on it (review_not_pending)",
+            "description": "The session's current run is not that run (run_changed), or no review waits on it (review_not_pending), or the entry was registered again since the commit sent (entry_changed); a held entry takes a validation whatever its session's run",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12799,6 +12891,14 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 1000
+                  },
+                  "side": {
+                    "type": "string",
+                    "enum": [
+                      "old",
+                      "new"
+                    ],
+                    "default": "new"
                   },
                   "line": {
                     "type": "integer",

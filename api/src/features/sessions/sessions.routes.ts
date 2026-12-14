@@ -179,7 +179,7 @@ export function sessionsRoutes({
   // `session` BR-84, sessions-live FR-188, FR-189.
   router.post("/v1/sessions/:id/review/validate", validate(reviewValidate), async (_req, res) => {
     const { params, body } = inputOf<typeof reviewValidate>(res);
-    res.json(await reviews.validate(params.id, body.runId));
+    res.json(await reviews.validate(params.id, body.runId, body.sha));
   });
   router.post("/v1/sessions/:id/review/corrections", validate(reviewCorrections), async (_req, res) => {
     const { params, body } = inputOf<typeof reviewCorrections>(res);

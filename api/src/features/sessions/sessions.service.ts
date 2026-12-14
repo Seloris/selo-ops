@@ -1034,7 +1034,7 @@ export function createSessionService({
       };
       const landingEntryOf = (folder: string, projectId: string): Session["landingEntry"] => {
         const entry = worktreeEntryOf(folder, projectId);
-        return entry === undefined || entry.status === "landing" ? null : { worktree: entry.worktree, status: entry.status, isHeld: isEntryHeld(entry, validated) };
+        return entry === undefined || entry.status === "landing" ? null : { worktree: entry.worktree, status: entry.status, isHeld: isEntryHeld(entry, validated), sha: entry.sha, review: entry.review };
       };
       // `session` BR-83: the review of the run « Job done » shows, its points its worktree's entry's (`project` BR-19).
       const reviewOf = (session: Pick<Session, "id" | "runId" | "state" | "folder" | "projectId">): Session["review"] => {
@@ -1584,15 +1584,22 @@ export function createSessionService({
     },
 
     // `session` BR-01: each touched file's status and lines, over its recorded commits, then its uncommitted part.
-    // sessions-live FR-189: `since`, the commit the person reviewed: only the recorded commits after it.
+    // sessions-live FR-189: `since`, the commit the person reviewed: its tree against the working tree, since each pass
+    // re-squashes a worktree's branch (the commits after it would hold the whole work); a commit not recorded or gone
+    // reads unavailable, so that no « depuis ta review » shows.
     async fileSummary(id: string, since?: string): Promise<FileSummary> {
       const session = opsExport.read().sessions.find((s) => s.sessionId === id);
       if (!session) throw new NotFoundError("Session", id);
       if (!(await git.isCheckout(session.root))) return { isAvailable: false, files: [] };
       const touched = session.touchedFiles ?? [];
       const recorded = [...recordedCommits(session).keys()];
-      const reviewed = since === undefined ? -1 : recorded.findIndex((sha) => sameCommit(sha, since));
-      const shas = recorded.slice(reviewed + 1);
+      if (since !== undefined) {
+        const reviewed = recorded.find((sha) => sameCommit(sha, since));
+        if (reviewed === undefined || (await git.commitStats(session.root, reviewed, touched)) === null) return { isAvailable: false, files: [] };
+        const changed = await git.uncommittedStats(session.root, touched, reviewed);
+        return { isAvailable: true, files: touched.map((file) => summarize(file, [changed], [])) };
+      }
+      const shas = recorded;
       const parts: FileStat[][] = [];
       for (let i = 0; i < shas.length; i += GIT_PARALLEL) {
         const read = await Promise.all(shas.slice(i, i + GIT_PARALLEL).map((sha) => git.commitStats(session.root, sha, touched)));

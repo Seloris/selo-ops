@@ -621,6 +621,30 @@ function writeDiffRepository(root: string, branch: string): Map<string, string> 
   }
 }
 
+// sessions-live FR-188: the work « Le code » reviews, a real worktree of atelier-web with its commit, so that its diff
+// shows and takes line comments. Gives its real sha; null without git (then a recorded worktree with no diff).
+const RETURNS_LABEL_FILES: Record<string, string> = {
+  "api/drizzle/0007_return_labels.sql": "CREATE TABLE return_labels (\n  id serial PRIMARY KEY,\n  order_id integer NOT NULL REFERENCES orders(id),\n  printed_at timestamptz NOT NULL DEFAULT now()\n);\n",
+  "api/src/features/returns/returns.service.ts": "export function createReturnService({ labels }: { labels: { insert(orderId: number): Promise<void> } }) {\n  return {\n    async printLabel(orderId: number) {\n      await labels.insert(orderId);\n      return { orderId, url: `/returns/${orderId}/label.pdf` };\n    },\n  };\n}\n",
+  "web/src/features/orders/ui/ReturnLabel.tsx": "export function ReturnLabel({ orderId, onPrint }: { orderId: number; onPrint(id: number): void }) {\n  return (\n    <button type=\"button\" onClick={() => onPrint(orderId)}>\n      Imprimer l’étiquette de retour\n    </button>\n  );\n}\n",
+};
+
+function writeReviewWorktree(repository: string, path: string, name: string): string | null {
+  try {
+    const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=Demo", "-c", "user.email=demo@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    git(repository, "worktree", "add", "-q", "-b", `claude/${name}`, path);
+    for (const [file, content] of Object.entries(RETURNS_LABEL_FILES)) {
+      mkdirSync(dirname(join(path, file)), { recursive: true });
+      writeFileSync(join(path, file), content);
+    }
+    git(path, "add", "--", ...Object.keys(RETURNS_LABEL_FILES));
+    git(path, "commit", "-q", "-m", "feat(returns-label): printable return label");
+    return git(path, "rev-parse", "--short", "HEAD");
+  } catch {
+    return null;
+  }
+}
+
 export interface DemoFolders {
   // The ops export the demo writes.
   opsDir: string;
@@ -653,6 +677,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
 
   // `project` BR-01: each project's planning, its worktrees' own blueprints in their folder.
   const worktreeRootOf = (project: string, name: string) => `${ROOT}/${project}/.claude/worktrees/${name}`;
+  const returnsLabelSha = writeReviewWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", "returns-label"), "returns-label");
+  if (returnsLabelSha !== null) realShas.set("8c2f0a5", returnsLabelSha);
   const planning = new Map(Object.keys(PROJECTS).map((name) => [name, seedPlanning(name, `${ROOT}/${name}`, (w) => worktreeRootOf(name, w), at)]));
   // projects FR-18: selo-ops' changelog committed, so that its Journal's entries show their commit and session.
   if (realShas.size > 0) {
@@ -746,14 +772,14 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     review: { kind: "functional", reason: "2 choix pris sans toi", points: ["L’onglet prend la couleur du logo de la marque, pas celle de l’état de la page", "Sans marque choisie, l’onglet garde l’icône du site"] },
   });
   landing("returns-label", {
-    sha: "8c2f0a5", subject: "feat(returns-label): printable return label", readyAt: at(320), status: "ready", body: "", files: ["api/drizzle/0007_return_labels.sql", "web/src/features/orders/ui/ReturnLabel.tsx"],
+    sha: returnsLabelSha ?? "8c2f0a5", subject: "feat(returns-label): printable return label", readyAt: at(320), status: "ready", body: "", files: ["api/drizzle/0007_return_labels.sql", "web/src/features/orders/ui/ReturnLabel.tsx"],
     changelog: "- Ajouté — Une étiquette de retour s’imprime depuis le détail de la commande.",
     review: { kind: "code", reason: "Code à relire : migration de base (table des retours)", points: [] },
   });
   mkdirSync(landingsDir, { recursive: true });
   writeFileSync(join(landingsDir, "broken.json"), "{ \"worktree\": ");
   // git records the worktrees still there; wishlist-v1's is gone, so its entry reads « Orphelin ».
-  for (const name of ["size-guide", "one-step-checkout", "gift-cards", "dark-mode", "stock-alerts", "tab-color", "returns-label"]) writeWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", name), name);
+  for (const name of ["size-guide", "one-step-checkout", "gift-cards", "dark-mode", "stock-alerts", "tab-color", ...(returnsLabelSha === null ? ["returns-label"] : [])]) writeWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", name), name);
 
   // app FR-21: a program and a model saved, so that « Dicter » runs at once: empty files, the demo's transcriber being a fake.
   const whisperDir = join(folders.scratchDir, "whisper");

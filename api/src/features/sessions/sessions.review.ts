@@ -13,7 +13,9 @@ const KEY = "reviews";
 // shortcut: the validations and reminders kept are the newest 500 of each; a review older than that reads unvalidated again.
 const KEPT = 500;
 
-const commentSchema = z.object({ id: z.string(), file: z.string(), line: z.number().int(), text: z.string(), createdAt: z.string() });
+// A comment stored before its side was kept reads `new`.
+const commentSchema = z.object({ id: z.string(), file: z.string(), side: z.enum(["old", "new"]).catch("new"), line: z.number().int(), text: z.string(), createdAt: z.string() });
+type CommentInput = Pick<ReviewComment, "file" | "side" | "line" | "text">;
 const storeSchema = z.object({
   // A run's key (`runKeyOf`) and an entry's commit (`entryKeyOf`), validated.
   validated: z.array(z.string()).catch([]),
@@ -64,7 +66,7 @@ export function createReviewStore({ appSettings, clock }: { appSettings: Pick<Ap
         return { next: { ...s, comments, passes: { ...s.passes, [sessionId]: { count: (s.passes[sessionId]?.count ?? 0) + 1, reviewedSha } } }, result: undefined };
       }),
     comments: async (sessionId: string): Promise<ReviewComment[]> => (await read()).comments[sessionId] ?? [],
-    addComment: (sessionId: string, input: { file: string; line: number; text: string }) =>
+    addComment: (sessionId: string, input: CommentInput) =>
       change((s) => {
         const comment: ReviewComment = { id: randomUUID(), ...input, createdAt: clock.now().toISOString() };
         return { next: { ...s, comments: { ...s.comments, [sessionId]: [...(s.comments[sessionId] ?? []), comment] } }, result: comment };
@@ -104,30 +106,42 @@ export function createReviewService({
   land: Pick<LandService, "launchLanding">;
   projects: Pick<ProjectService, "projectIdsHolding" | "landingEntry">;
 }) {
+  // A held entry (`project` BR-19) takes its review whatever the session's run says (the person replied after the
+  // footer, a later footer with no Review line, a stopped session, a resync holding it again), so that no entry stays
+  // « Retenu » with no way out; else the review of the run shown.
   const pendingOf = async (id: string, runId: string) => {
     const s = await sessions.one(id);
-    if (s.runId !== runId) throw new ConflictError("run_changed", "The session moved on to another run");
-    // A run validated whose entry is held again (a resync gave it a new commit, its review kept) takes a validation too.
-    const isHeldAgain = s.review !== null && s.review.kind !== "none" && s.landingEntry?.isHeld === true;
-    if ((!isReviewPending(s) && !isHeldAgain) || s.review === null) throw new ConflictError("review_not_pending", "No review waits on this run");
+    const isHeld = s.landingEntry?.isHeld === true;
+    if (!isHeld && s.runId !== runId) throw new ConflictError("run_changed", "The session moved on to another run");
+    if (!isHeld && !isReviewPending(s)) throw new ConflictError("review_not_pending", "No review waits on this run");
     const worktree = worktreeOf(s.folder);
-    return { s, review: s.review, options: `${worktree === null ? "" : ` --worktree ${worktree}`} --questions none` };
+    return {
+      s,
+      isPlan: !isHeld && s.review?.kind === "plan",
+      // A held entry's reply goes on the session's current run (`session` BR-28).
+      replyRunId: isHeld ? s.runId : runId,
+      options: `${worktree === null ? "" : ` --worktree ${worktree}`} --questions none`,
+    };
   };
   const blueprintOf = (s: Session) => {
     if (s.blueprint === null) throw new ConflictError("review_not_pending", "A plan's review names no blueprint");
     return s.blueprint;
   };
   return {
-    async validate(id: string, runId: string): Promise<{ landing: "started" | "refused" | "none"; refusal: string | null }> {
-      const { s, review, options } = await pendingOf(id, runId);
-      if (review.kind === "plan") {
-        await reply(id, { prompt: `/selo-flow:pilot ${blueprintOf(s)}${options}`, runId });
+    // `sha`: the entry's commit the page showed, so that a re-squash meanwhile is never validated unseen.
+    async validate(id: string, runId: string, sha?: string): Promise<{ landing: "started" | "refused" | "none"; refusal: string | null }> {
+      const { s, isPlan, replyRunId, options } = await pendingOf(id, runId);
+      if (isPlan) {
+        await reply(id, { prompt: `/selo-flow:pilot ${blueprintOf(s)}${options}`, runId: replyRunId });
         await store.validate(id, [runKeyOf(id, runId)]);
         return { landing: "none", refusal: null };
       }
       const projectId = projects.projectIdsHolding([s.folder])[0] ?? null;
       const entry = s.landingEntry === null || projectId === null ? null : projects.landingEntry(projectId, s.landingEntry.worktree);
-      await store.validate(id, [runKeyOf(id, runId), ...(entry === null ? [] : [entryKeyOf(entry.path, entry.sha)])]);
+      if (entry !== null && sha !== undefined && entry.sha !== sha) throw new ConflictError("entry_changed", "The entry was registered again since the review shown");
+      // The run shown, and the current one when its own review waits: the person validated the work.
+      const runs = [runKeyOf(id, runId), ...(isReviewPending(s) ? [runKeyOf(id, s.runId)] : [])];
+      await store.validate(id, [...runs, ...(entry === null ? [] : [entryKeyOf(entry.path, entry.sha)])]);
       if (entry === null || projectId === null || entry.status !== "ready") return { landing: "none", refusal: null };
       try {
         await land.launchLanding(projectId, entry.worktree);
@@ -139,22 +153,23 @@ export function createReviewService({
       }
     },
     async corrections(id: string, { runId, points, text }: { runId: string; points: string[]; text: string }): Promise<void> {
-      const { s, review, options } = await pendingOf(id, runId);
+      const { s, isPlan, replyRunId, options } = await pendingOf(id, runId);
       let prompt: string;
-      if (review.kind === "plan") {
+      if (isPlan) {
         if (text === "") throw new BusinessRuleError("corrections_empty", "A plan's correction needs its text");
         prompt = `/selo-flow:blueprint revise ${blueprintOf(s)}: ${text}`;
       } else {
         const comments = await store.comments(id);
-        const items = [...points, ...comments.map((c) => `${c.file}:${String(c.line)} — ${c.text}`), ...(text === "" ? [] : [text])];
+        const items = [...points, ...comments.map((c) => `${c.file}:${String(c.line)}${c.side === "old" ? " (removed line)" : ""} — ${c.text}`), ...(text === "" ? [] : [text])];
         if (items.length === 0) throw new BusinessRuleError("corrections_empty", "No point checked, no comment, no text");
-        prompt = `/selo-flow:pilot fix ${items.join("; ")}${options}`;
+        // ` --review`: the corrections pass is reviewed again (selo-flow's triage), never landed unseen.
+        prompt = `/selo-flow:pilot fix ${items.join("; ")} --review${options}`;
       }
-      await reply(id, { prompt, runId });
+      await reply(id, { prompt, runId: replyRunId });
       await store.corrected(id, s.commits.at(-1)?.sha ?? null);
     },
     comments: (id: string) => store.comments(id),
-    async addComment(id: string, input: { file: string; line: number; text: string }) {
+    async addComment(id: string, input: CommentInput) {
       await sessions.one(id);
       return store.addComment(id, input);
     },

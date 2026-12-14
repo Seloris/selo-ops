@@ -235,8 +235,17 @@ export const sessionSchema = z
     landedBy: z.string().nullable(),
     // sessions-live FR-105: the « Prêt » or « Échec » entry of the session's worktree, landed or not (a landing that failed
     // keeps its « Échec »); null otherwise.
-    // `isHeld`: « Retenu » by its review (`project` BR-19).
-    landingEntry: z.object({ worktree: z.string(), status: z.enum(["ready", "failed"]), isHeld: z.boolean() }).nullable(),
+    // `isHeld`: « Retenu » by its review (`project` BR-19), `review` that review, `sha` its commit, which a validation
+    // names (`session` BR-84): the review panel shows a held entry whatever the session's run says.
+    landingEntry: z
+      .object({
+        worktree: z.string(),
+        status: z.enum(["ready", "failed"]),
+        isHeld: z.boolean(),
+        sha: z.string(),
+        review: z.object({ kind: z.enum(REVIEW_KINDS), reason: z.string().nullable(), points: z.array(z.string()) }).nullable(),
+      })
+      .nullable(),
     // sessions-live FR-105: the version the landing gives, on the landing session and the session it lands once linked; planned
     // until the landing wrote its changelog heading; null when the entry has no changelog line or VERSION cannot be read.
     landingVersion: z.object({ version: z.string(), isPlanned: z.boolean() }).nullable(),
@@ -1036,19 +1045,23 @@ registry.registerPath({
 export const isReviewPending = (s: Pick<Session, "review">): boolean => s.review !== null && s.review.kind !== "none" && !s.review.isValidated;
 
 // sessions-live FR-188: a comment of the person on one changed line of the work's diff, Selo Ops' own, cleared once sent.
+// `side`: `new`, a line numbered in the new file; `old`, a removed line, numbered in the old one.
+const commentSideSchema = z.enum(["old", "new"]);
 export const reviewCommentSchema = z
-  .object({ id: z.uuid(), file: z.string(), line: z.number().int().positive(), text: z.string(), createdAt: z.iso.datetime() })
+  .object({ id: z.uuid(), file: z.string(), side: commentSideSchema, line: z.number().int().positive(), text: z.string(), createdAt: z.iso.datetime() })
   .meta({ id: "ReviewComment" });
 export type ReviewComment = z.infer<typeof reviewCommentSchema>;
 export const reviewCommentsSchema = z.object({ comments: z.array(reviewCommentSchema) }).meta({ id: "ReviewComments" });
 const commentTextSchema = z.string().trim().min(1).max(1000);
-export const reviewCommentBodySchema = z.object({ file: z.string().trim().min(1).max(1000), line: z.number().int().positive(), text: commentTextSchema });
+export const reviewCommentBodySchema = z.object({ file: z.string().trim().min(1).max(1000), side: commentSideSchema.default("new"), line: z.number().int().positive(), text: commentTextSchema });
 export const reviewCommentPatchSchema = z.object({ text: commentTextSchema });
 export const reviewCommentParamsSchema = z.object({ id: z.string().min(1), commentId: z.uuid() });
-// `session` BR-84: the run the review was shown on, so that a click never lands on a later run.
-export const reviewValidateBodySchema = z.object({ runId: z.string().min(1).max(200) });
+const runIdSchema = z.object({ runId: z.string().min(1).max(200) });
+// `session` BR-84: the run the review was shown on, so that a click never lands on a later run; `sha`, the entry's commit
+// shown, refused `409 entry_changed` once the entry was registered again.
+export const reviewValidateBodySchema = runIdSchema.extend({ sha: z.string().regex(/^[0-9a-f]{4,40}$/i).optional() });
 // `session` BR-84: the points checked, the free text; the line comments are the stored ones. A plan's takes the text alone.
-export const reviewCorrectionsBodySchema = reviewValidateBodySchema.extend({
+export const reviewCorrectionsBodySchema = runIdSchema.extend({
   points: z.array(z.string().trim().min(1).max(500)).max(20).default([]),
   text: z.string().trim().max(4000).default(""),
 });
@@ -1064,7 +1077,11 @@ registry.registerPath({
   path: "/v1/sessions/{id}/review/validate",
   summary: "« Valider et merger »: record the review validated, then launch the landing of its worktree's « Prêt » entry; a plan's sends its build as a reply (`session` BR-84)",
   request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: reviewValidateBodySchema } } } },
-  responses: { 200: { description: "Validated", content: { "application/json": { schema: reviewValidatedSchema } } }, 404: problem("No such session"), 409: problem(reviewNotPending) },
+  responses: {
+    200: { description: "Validated", content: { "application/json": { schema: reviewValidatedSchema } } },
+    404: problem("No such session"),
+    409: problem(`${reviewNotPending}, or the entry was registered again since the commit sent (entry_changed); a held entry takes a validation whatever its session's run`),
+  },
 });
 registry.registerPath({
   method: "post",

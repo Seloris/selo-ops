@@ -44,8 +44,8 @@ export interface GitDiffReader {
   uncommittedDiff(root: string, file: string): Promise<DiffText | null>;
   // The files of `files` the commit changes; null when git does not have the commit.
   commitStats(root: string, sha: string, files: readonly string[]): Promise<FileStat[] | null>;
-  // The files of `files` changed against HEAD, then those git does not track yet, counted in full.
-  uncommittedStats(root: string, files: readonly string[]): Promise<FileStat[]>;
+  // The files of `files` changed against HEAD (or `base`, a commit git has), then those git does not track yet, counted in full.
+  uncommittedStats(root: string, files: readonly string[], base?: string): Promise<FileStat[]>;
   // The recorded commits no longer on HEAD's branch (a rebase rewrote them), old sha to the sha of the branch's commit of the same subject, each used once.
   followRewrite(root: string, commits: readonly { sha: string; subject: string }[]): Promise<Map<string, string>>;
   // `session` BR-56: the latest 500 first-parent commits of `ref` (a full ref or HEAD), newest first, each with its committer time.
@@ -246,8 +246,8 @@ export function createGitDiffReader(): GitDiffReader {
       throw new GitFailedError();
     },
 
-    async uncommittedStats(root, files) {
-      const tracked = await git(root, ["diff", ...STAT_FLAGS, "HEAD", ...pathspec(files)]);
+    async uncommittedStats(root, files, base = "HEAD") {
+      const tracked = await git(root, ["diff", ...STAT_FLAGS, base, ...pathspec(files)]);
       if (tracked.code !== 0 && tracked.code !== UNKNOWN_REVISION) throw new GitFailedError();
       const stats = tracked.code === 0 ? parseStats(wholeLines(tracked)) : [];
       const listed = await git(root, ["ls-files", "--others", "--exclude-standard", ...pathspec(files)]);

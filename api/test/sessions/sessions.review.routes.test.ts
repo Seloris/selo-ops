@@ -80,7 +80,7 @@ describe("reviews", () => {
       // Assert
       expect(session.state).toBe("job-done");
       expect(session.review).toEqual({ kind: "functional", reason: "2 choix pris sans toi", points: POINTS, isValidated: false, pass: 1, reviewedSha: null });
-      expect(session.landingEntry).toEqual({ worktree: WORKTREE, status: "ready", isHeld: true });
+      expect(session.landingEntry).toEqual({ worktree: WORKTREE, status: "ready", isHeld: true, sha: SHA, review: { kind: "functional", reason: "2 choix pris sans toi", points: POINTS } });
     });
 
     it("reads `none` with its reason, its entry not held", async () => {
@@ -261,6 +261,70 @@ describe("reviews", () => {
       expect(ctx.resumes.map((r) => r.prompt)).toEqual(["/selo-flow:pilot .planning/blueprints/2026-12-10-tags.md --questions none"]);
       expect(ctx.launches).toEqual([]);
     });
+
+    it("validates a held entry whose session's run moved on with no review, lifting the hold", async () => {
+      // Arrange
+      heldEntry();
+      const file = await work("job-done", { kind: "functional", reason: "x" });
+      // The person replied after the footer: a later run, its footer with no Review line.
+      await work("job-done", undefined, { run: { id: "run-second" } });
+      const before = await one();
+
+      // Act
+      const res = await validate(file.current!.id).expect(200);
+
+      // Assert
+      expect(before.review).toBeNull();
+      expect(before.landingEntry?.isHeld).toBe(true);
+      expect(res.body).toEqual({ landing: "started", refusal: null });
+      expect((await one()).landingEntry?.isHeld).toBe(false);
+    });
+
+    it("sends a held entry's corrections on the session's current run", async () => {
+      // Arrange
+      heldEntry();
+      const file = await work("job-done", { kind: "functional", reason: "x" });
+      await work("turn-ended", undefined, { run: { id: "run-second" } });
+
+      // Act
+      await corrections({ runId: file.current!.id, text: "Renommer" }).expect(204);
+
+      // Assert
+      expect(ctx.resumes.map((r) => r.prompt)).toEqual([`/selo-flow:pilot fix Renommer --review --worktree ${WORKTREE} --questions none`]);
+    });
+
+    it("refuses an entry registered again since the commit shown, 409 entry_changed, nothing validated", async () => {
+      // Arrange
+      heldEntry();
+      const file = await work("job-done", { kind: "functional", reason: "x" });
+
+      // Act
+      const res = await request(ctx.app).post(`/v1/sessions/${WORK_ID}/review/validate`).send({ runId: file.current!.id, sha: "b2c3d4e" });
+
+      // Assert
+      expect([res.status, codeOf(res)]).toEqual([409, "entry_changed"]);
+      expect((await one()).landingEntry?.isHeld).toBe(true);
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it("keeps the validation when the landing's launch is refused, its code returned", async () => {
+      // Arrange
+      heldEntry();
+      const file = await work("job-done", { kind: "functional", reason: "x" });
+      // Another landing of the project starts first (`session` BR-49).
+      entry("other", { sha: "e5f6a7b" });
+      await request(ctx.app).post(`/v1/projects/${projectId}/landings/other/launch`).send({}).expect(201);
+
+      // Act
+      const res = await request(ctx.app).post(`/v1/sessions/${WORK_ID}/review/validate`).send({ runId: file.current!.id, sha: SHA }).expect(200);
+
+      // Assert
+      expect(res.body).toEqual({ landing: "refused", refusal: "landing_running" });
+      expect(ctx.launches.map((l) => l.command)).toEqual([landingCommandOf("other")]);
+      const session = await one();
+      expect(session.review?.isValidated).toBe(true);
+      expect(session.landingEntry?.isHeld).toBe(false);
+    });
   });
 
   describe("POST /v1/sessions/:id/review/corrections (`session` BR-84, sessions-live FR-189)", () => {
@@ -274,7 +338,7 @@ describe("reviews", () => {
       await corrections({ runId: file.current!.id, points: [POINTS[0]], text: "Garder le filtre par projet" }).expect(204);
 
       // Assert
-      expect(ctx.resumes.map((r) => r.prompt)).toEqual([`/selo-flow:pilot fix ${POINTS[0]!}; src/a.ts:12 — « À vérifier » si vide; Garder le filtre par projet --worktree ${WORKTREE} --questions none`]);
+      expect(ctx.resumes.map((r) => r.prompt)).toEqual([`/selo-flow:pilot fix ${POINTS[0]!}; src/a.ts:12 — « À vérifier » si vide; Garder le filtre par projet --review --worktree ${WORKTREE} --questions none`]);
       expect((await request(ctx.app).get(`/v1/sessions/${WORK_ID}/review/comments`).expect(200)).body).toEqual({ comments: [] });
       expect((await landings())[0]?.isHeld).toBe(true);
     });
@@ -290,6 +354,35 @@ describe("reviews", () => {
 
       // Assert
       expect(session.review).toMatchObject({ pass: 2, reviewedSha: SHA, isValidated: false });
+    });
+
+    it("reads a second pass coming back `none` as « Terminé », its re-registered entry no longer held", async () => {
+      // Arrange
+      heldEntry();
+      const file = await work("job-done", { kind: "functional", reason: "x" });
+      await corrections({ runId: file.current!.id, text: "Renommer" }).expect(204);
+
+      // Act
+      entry(WORKTREE, { sha: "f0e1d2c", review: { kind: "none", reason: "corrections faites", points: [] } });
+      await work("job-done", { kind: "none", reason: "corrections faites" }, { run: { id: "run-second", commits: [{ sha: "f0e1d2c", subject: "feat(home): tag filter" }] } });
+      const session = await one();
+
+      // Assert
+      expect(session.review).toMatchObject({ kind: "none", pass: 2 });
+      expect(session.landingEntry?.isHeld).toBe(false);
+    });
+
+    it("names a removed line's comment by its side", async () => {
+      // Arrange
+      const file = await work("job-done", { kind: "code", reason: "x" });
+      await comment({ file: "src/a.ts", side: "old", line: 12, text: "Garder" }).expect(201);
+      await comment({ file: "src/a.ts", side: "new", line: 12, text: "Renommer" }).expect(201);
+
+      // Act
+      await corrections({ runId: file.current!.id }).expect(204);
+
+      // Assert
+      expect(ctx.resumes.map((r) => r.prompt)).toEqual([`/selo-flow:pilot fix src/a.ts:12 (removed line) — Garder; src/a.ts:12 — Renommer --review --worktree ${WORKTREE} --questions none`]);
     });
 
     it("starts the passes again once the review is validated", async () => {

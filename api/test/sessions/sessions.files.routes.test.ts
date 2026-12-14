@@ -71,14 +71,17 @@ describe("session file summary routes", () => {
   });
 
   // sessions-live FR-189: « depuis ta review ».
-  it("sums over the recorded commits after `since` only, all of them when it is not recorded", async () => {
+  it("counts what changed since the reviewed commit, a re-squash included; a commit not recorded reads unavailable", async () => {
     // Arrange
     const root = ctx.code.folder("ledger");
     const repo = createRepository(root);
-    repo.commit("chore: start", { "src/balance.ts": "a\nb\nc\n" });
+    const start = repo.commit("chore: start", { "src/balance.ts": "a\nb\nc\n" });
     const reviewed = repo.commit("feat: balance", { "src/balance.ts": "a\nB\nc\nd\n" });
     const fix = repo.commit("fix: balance", { "src/balance.ts": "a\nB\nc\nD\ne\n" });
-    const current = buildRun({ commits: [{ sha: reviewed, subject: "feat: balance" }, { sha: fix, subject: "fix: balance" }] });
+    // The pass's landing squashes the branch again: one commit holding the whole work.
+    execFileSync("git", ["reset", "-q", "--soft", start], { cwd: root });
+    const squash = repo.commit("feat: balance", {});
+    const current = buildRun({ commits: [{ sha: reviewed, subject: "feat: balance" }, { sha: fix, subject: "fix: balance" }, { sha: squash, subject: "feat: balance" }] });
     ctx.seed.session(buildSessionFile({ sessionId: "s1", root, touchedFiles: ["src/balance.ts"], current }));
 
     // Act
@@ -87,8 +90,8 @@ describe("session file summary routes", () => {
     const invalid = await request(ctx.app).get("/v1/sessions/s1/files?since=HEAD~1");
 
     // Assert
-    expect(fileSummarySchema.parse(since.body).files).toEqual([{ file: "src/balance.ts", status: "modified", added: 2, removed: 1, isUncommitted: false }]);
-    expect(fileSummarySchema.parse(unknown.body).files).toEqual([{ file: "src/balance.ts", status: "modified", added: 4, removed: 2, isUncommitted: false }]);
+    expect(fileSummarySchema.parse(since.body)).toEqual({ isAvailable: true, files: [{ file: "src/balance.ts", status: "modified", added: 2, removed: 1, isUncommitted: false }] });
+    expect(fileSummarySchema.parse(unknown.body)).toEqual({ isAvailable: false, files: [] });
     expect(invalid.status).toBe(400);
   });
 
