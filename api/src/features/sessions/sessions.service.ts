@@ -134,11 +134,29 @@ const EXPORT_MAX_RUNS = 100;
 // A recorded sha as git prints it; anything else never reaches git.
 const SHA = /^[0-9a-f]{4,40}$/i;
 const GIT_PARALLEL = 4;
+// The commits one log of `commitPaths` reads.
+const PATHS_BATCH = 50;
+
+// `session` BR-82: where git reads the files of a session's commits: a worktree's in its base checkout, which holds them
+// before and after the worktree is removed, for the session's subfolder of it; any other session's in its folder; null once
+// that place is gone.
+interface CommitsPlace {
+  cwd: string;
+  within: string;
+}
+function commitsPlaceOf({ root, repo }: SessionFile): CommitsPlace | null {
+  const folder = root.replace(/\\/g, "/");
+  const worktree = WORKTREE_ROOT.exec(folder)?.[0];
+  if (worktree === undefined) return existsSync(root) ? { cwd: root, within: "" } : null;
+  const base = mainRootOf(repo ?? worktree.replace(/\.claude\/worktrees\/[^/]+$/i, ".git"));
+  return existsSync(join(base, ".git")) ? { cwd: base, within: folder.slice(worktree.length).replace(/^\/+|\/+$/g, "") } : null;
+}
 
 // The commits the export recorded for the session's runs, oldest run first, each sha once: only a hex sha reaches git.
 function recordedCommits(session: SessionFile): Map<string, string> {
   const commits = new Map<string, string>();
-  const runs = [...session.runs, ...(session.current ? [session.current] : [])].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
+  // Filtered before the sort: every refresh asks for every session's.
+  const runs = [...session.runs, ...(session.current ? [session.current] : [])].filter((r) => r.commits?.length).sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
   for (const run of runs) for (const c of run.commits ?? []) if (SHA.test(c.sha) && !commits.has(c.sha)) commits.set(c.sha, c.subject);
   return commits;
 }
@@ -830,6 +848,63 @@ export function createSessionService({
     return moved.size === 0 ? commits : commits.map((c) => ({ ...c, sha: moved.get(c.sha) ?? c.sha }));
   };
 
+  // `session` BR-82: the recorded commits' files, by the place they are read in (`commitsPlaceOf`) then sha. A commit never
+  // changes: each is read once, by one git log per place and batch, so that the refresh runs git for a new commit only.
+  const commitPaths = new Map<string, Map<string, string[]>>();
+  const pathsFailedAt = new Map<string, number>();
+  const pendingPaths = new Map<string, Promise<void>>();
+  const readPlace = async (key: string, { cwd, within }: CommitsPlace, shas: Set<string>, isAsked: boolean) => {
+    const known = commitPaths.get(key) ?? new Map<string, string[]>();
+    commitPaths.set(key, known);
+    // One read per place at a time: another caller waits for it, then reads what it left.
+    for (let pending = pendingPaths.get(key); pending !== undefined; pending = pendingPaths.get(key)) await pending.catch(() => undefined);
+    const missing = [...shas].filter((sha) => !known.has(sha));
+    const now = clock.now().getTime();
+    if (missing.length === 0 || (!isAsked && now - (pathsFailedAt.get(key) ?? -Infinity) <= FOLLOW_MS)) return;
+    const read = (async () => {
+      for (let i = 0; i < missing.length; i += PATHS_BATCH) {
+        for (const [sha, paths] of await git.commitPaths(cwd, missing.slice(i, i + PATHS_BATCH), within)) known.set(sha, paths);
+      }
+    })();
+    pendingPaths.set(key, read);
+    try {
+      await read;
+      pathsFailedAt.delete(key);
+    } catch (error) {
+      pathsFailedAt.set(key, now);
+      if (isAsked) throw error;
+    } finally {
+      pendingPaths.delete(key);
+    }
+  };
+  // The one set the list, the summary and the diff share, as `filesOf` a session. `isAsked`: the person asked for the files,
+  // so git is tried whenever it last failed, and its failure is theirs to see; the refresh tries again after 30 s, never fails.
+  const sessionFiles = async (files: SessionFile[], isAsked = false) => {
+    const places = new Map<string, { key: string; place: CommitsPlace } | null>();
+    const wanted = new Map<string, { place: CommitsPlace; shas: Set<string> }>();
+    for (const file of files) {
+      const shas = [...recordedCommits(file).keys()];
+      if (shas.length === 0) continue;
+      if (!places.has(file.root)) {
+        const place = commitsPlaceOf(file);
+        places.set(file.root, place && { key: `${place.cwd}\n${place.within}`, place });
+      }
+      const at = places.get(file.root);
+      if (!at || shas.every((sha) => commitPaths.get(at.key)?.has(sha))) continue;
+      const entry = wanted.get(at.key) ?? { place: at.place, shas: new Set() };
+      for (const sha of shas) entry.shas.add(sha);
+      wanted.set(at.key, entry);
+    }
+    const reads = [...wanted];
+    for (let i = 0; i < reads.length; i += GIT_PARALLEL) {
+      await Promise.all(reads.slice(i, i + GIT_PARALLEL).map(([key, { place, shas }]) => readPlace(key, place, shas, isAsked)));
+    }
+    return (file: SessionFile) => {
+      const read = commitPaths.get(places.get(file.root)?.key ?? "");
+      return [...new Set([...(file.touchedFiles ?? []), ...[...recordedCommits(file).keys()].flatMap((sha) => read?.get(sha) ?? [])])];
+    };
+  };
+
   // `session` BR-56: a project's base branch log, read for its landings' commits, git failing reading as none. shortcut:
   // cached 30 s per checkout and branch, the latest 500 commits; a landing older than that keeps the commits recorded.
   const baseLogs = new Map<string, { at: number; log: Promise<{ sha: string; subject: string; at: string }[]> }>();
@@ -960,6 +1035,7 @@ export function createSessionService({
 
     async all(): Promise<SessionsResponse> {
       const { sessions, projects: presentProjects, goneProjects, deletedSessionIds, transcriptStarts, contextTokens, imageRequestRunIds, pending } = opsExport.read();
+      const filesOf = await sessionFiles(sessions);
       // `project` BR-10: a session in a removed folder keeps the project, branch and repository its project file names.
       const projects = [...presentProjects, ...goneProjects];
       const now = clock.now().getTime();
@@ -1194,7 +1270,7 @@ export function createSessionService({
       };
       const exportSession = ({ file, current }: (typeof withRun)[number], isRelayAnswered = false) =>
         withNote(shownResuming(toSession(
-            file,
+            { ...file, touchedFiles: filesOf(file) },
             current,
             byId.get(file.sessionId),
             landedStopOf(stopOf.get(file.sessionId), linkOfLanded.get(file.sessionId)?.linkedAt, current.phase),
@@ -1570,12 +1646,12 @@ export function createSessionService({
       };
     },
 
-    // `session` BR-01: each touched file's status and lines, over its recorded commits, then its uncommitted part.
+    // `session` BR-01: each of the session's files' (BR-82) status and lines, over its recorded commits, then its uncommitted part.
     async fileSummary(id: string): Promise<FileSummary> {
       const session = opsExport.read().sessions.find((s) => s.sessionId === id);
       if (!session) throw new NotFoundError("Session", id);
       if (!(await git.isCheckout(session.root))) return { isAvailable: false, files: [] };
-      const touched = session.touchedFiles ?? [];
+      const touched = (await sessionFiles([session], true))(session);
       const shas = [...recordedCommits(session).keys()];
       const parts: FileStat[][] = [];
       for (let i = 0; i < shas.length; i += GIT_PARALLEL) {
@@ -1586,13 +1662,13 @@ export function createSessionService({
       return { isAvailable: true, files: touched.map((file) => summarize(file, [...parts, uncommitted], uncommitted)) };
     },
 
-    // `session` BR-01: only a file the session touched, only commits the export recorded, so nothing the caller
+    // `session` BR-01: only one of the session's files (BR-82), only commits the export recorded, so nothing the caller
     // sends reaches git but a path and a sha it already holds.
     async fileDiff(id: string, file: string): Promise<FileDiff> {
       const session = opsExport.read().sessions.find((s) => s.sessionId === id);
       if (!session) throw new NotFoundError("Session", id);
-      if (!(session.touchedFiles ?? []).includes(file)) throw new NotFoundError("Touched file", file);
       if (!(await git.isCheckout(session.root))) return { file, isAvailable: false, commits: [], uncommitted: null };
+      if (!(await sessionFiles([session], true))(session).includes(file)) throw new NotFoundError("Session file", file);
       const commits = recordedCommits(session);
       // A few git processes at once: a long session's commits neither queue for minutes nor flood the machine.
       const entries = [...commits];

@@ -2,8 +2,9 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { AppError } from "../../shared/errors.js";
 
-// `session` BR-01: git runs read-only in a session's folder, when the person asks for its files, never on the 5 s poll; the one
-// exception is `followRewrite` (BR-46), a single log of an open worktree session's folder, its failure never an error.
+// `session` BR-01: git runs read-only in a session's folder, when the person asks for its files, never on the 5 s poll; the
+// exceptions are `followRewrite` (BR-46), a single log of an open worktree session's folder, and `commitPaths` (BR-82),
+// each recorded commit read once, a worktree's in its base checkout; their failure is never an error there.
 
 const TIMEOUT_MS = 5000;
 // A recorded sha as git prints it; anything else never reaches git.
@@ -42,6 +43,9 @@ export interface GitDiffReader {
   commitDiff(root: string, sha: string, file: string): Promise<DiffText | null>;
   // The file against HEAD, an untracked file in full; null when it has no uncommitted change.
   uncommittedDiff(root: string, file: string): Promise<DiffText | null>;
+  // `session` BR-82: each sha's files, relative to `root`, or to its subfolder `within` (then `root` is the repository's top),
+  // a merge's only where it differs from all its parents; none for a commit git does not have.
+  commitPaths(root: string, shas: readonly string[], within?: string): Promise<Map<string, string[]>>;
   // The files of `files` the commit changes; null when git does not have the commit.
   commitStats(root: string, sha: string, files: readonly string[]): Promise<FileStat[] | null>;
   // The files of `files` changed against HEAD, then those git does not track yet, counted in full.
@@ -209,6 +213,25 @@ const wholeLines = ({ stdout, isCut }: GitResult) => (isCut ? stdout.slice(0, st
 const toText = ({ stdout, isCut }: GitResult): DiffText =>
   stdout.length > DIFF_MAX || isCut ? { diff: stdout.slice(0, DIFF_MAX), isCut: true } : { diff: stdout, isCut: false };
 
+async function commitPaths(root: string, shas: readonly string[], within = ""): Promise<Map<string, string[]>> {
+  const relative = within === "" ? "--relative" : `--relative=${within}/`;
+  const res = await git(root, ["log", "--no-walk=unsorted", "--ignore-missing", "--no-show-signature", "--format=%x1e%H", "--name-only", "--cc", "--no-renames", relative, ...DIFF_FLAGS, ...shas, "--"]);
+  if (res.code !== 0) throw new GitFailedError();
+  // Cut, the output misses commits, and the last one's paths: read again by halves. shortcut: one commit past 1 MB of
+  // paths keeps its first ones.
+  if (res.isCut && shas.length > 1) {
+    const half = Math.ceil(shas.length / 2);
+    return new Map([...(await commitPaths(root, shas.slice(0, half), within)), ...(await commitPaths(root, shas.slice(half), within))]);
+  }
+  const paths = new Map<string, string[]>(shas.map((sha) => [sha, []]));
+  for (const record of wholeLines(res).split("\x1e")) {
+    const [full = "", ...files] = record.split(/\r?\n/).filter((line) => line !== "");
+    // A path git still quotes (a tab, a quote) is none that the diff could ask for.
+    for (const sha of shas) if (full.startsWith(sha.toLowerCase())) paths.set(sha, files.filter((file) => !file.startsWith('"')));
+  }
+  return paths;
+}
+
 export function createGitDiffReader(): GitDiffReader {
   return {
     async isCheckout(root) {
@@ -238,6 +261,8 @@ export function createGitDiffReader(): GitDiffReader {
       if (added.code !== 0 && added.code !== 1) throw new GitFailedError();
       return added.stdout === "" ? null : toText(added);
     },
+
+    commitPaths,
 
     async commitStats(root, sha, files) {
       const res = await git(root, ["show", "--format=", ...STAT_FLAGS, sha, ...pathspec(files)]);

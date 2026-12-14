@@ -264,6 +264,7 @@ export const sessionSchema = z
     runs: z.array(runSummarySchema),
     // True once the export holds its 100 runs, subagents included: the oldest ones may be gone.
     isRunListCut: z.boolean(),
+    // `session` BR-82: the files it wrote, then those of its recorded commits, each once.
     touchedFiles: z.array(z.string()),
     // `claude://claude.ai/epitaxy/local_{uuid}`, opening the session in the Claude desktop app; null for a session
     // the desktop app did not start, or that Selo Ops never saw running (`session` BR-11).
@@ -520,7 +521,7 @@ export const conversationSchema = z
 // A part of a diff, cut at 200 000 characters.
 const diffTextSchema = z.object({ diff: z.string(), isCut: z.boolean() });
 
-// What one touched file went through, read from git on a click (`session` BR-01).
+// What one of the session's files (`session` BR-82) went through, read from git on a click (`session` BR-01).
 export const fileDiffSchema = z
   .object({
     file: z.string(),
@@ -534,13 +535,13 @@ export const fileDiffSchema = z
   })
   .meta({ id: "FileDiff" });
 
-// What each touched file went through, summed over the session's recorded commits and its uncommitted part, read from
-// git when the person asks for the files (`session` BR-01).
+// What each of the session's files (`session` BR-82) went through, summed over the session's recorded commits and its
+// uncommitted part, read from git when the person asks for the files (`session` BR-01).
 export const fileSummarySchema = z
   .object({
     // False when the session's folder is gone or is no git checkout: nothing else is read.
     isAvailable: z.boolean(),
-    // One entry per touched file, in the export's order.
+    // One entry per file, in the order of the session's `touchedFiles`.
     files: z.array(
       z.object({
         file: z.string(),
@@ -927,7 +928,7 @@ registry.registerPath({
 registry.registerPath({
   method: "get",
   path: "/v1/sessions/{id}/files",
-  summary: "Each file the session touched, with its status and lines added and removed over its recorded commits and its uncommitted part, read from git",
+  summary: "Each of the session's files (those it wrote and those of its recorded commits), with its status and lines added and removed over its recorded commits and its uncommitted part, read from git",
   request: { params: sessionParamsSchema },
   responses: {
     200: { description: "The files, or isAvailable false when the session's folder holds no git checkout", content: { "application/json": { schema: fileSummarySchema } } },
@@ -950,12 +951,12 @@ registry.registerPath({
 registry.registerPath({
   method: "get",
   path: "/v1/sessions/{id}/diff",
-  summary: "The diff of one file the session touched: each recorded commit's part, then the uncommitted part, read from git",
+  summary: "The diff of one of the session's files: each recorded commit's part, then the uncommitted part, read from git",
   request: { params: sessionParamsSchema, query: fileDiffQuerySchema },
   responses: {
     200: { description: "The file's diff, or isAvailable false when the session's folder holds no git checkout", content: { "application/json": { schema: fileDiffSchema } } },
     400: problem("The file is missing"),
-    404: problem("The session is not in the export, or did not touch the file"),
+    404: problem("The session is not in the export, or the file is none of its files"),
     502: problem("git did not answer: timed out, missing or killed"),
   },
 });

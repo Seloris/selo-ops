@@ -2575,7 +2575,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Each file the session touched, with its status and lines added and removed over its recorded commits and its uncommitted part, read from git */
+        /** Each of the session's files (those it wrote and those of its recorded commits), with its status and lines added and removed over its recorded commits and its uncommitted part, read from git */
         get: {
             parameters: {
                 query?: never;
@@ -2678,7 +2678,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The diff of one file the session touched: each recorded commit's part, then the uncommitted part, read from git */
+        /** The diff of one of the session's files: each recorded commit's part, then the uncommitted part, read from git */
         get: {
             parameters: {
                 query: {
@@ -2710,7 +2710,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The session is not in the export, or did not touch the file */
+                /** @description The session is not in the export, or the file is none of its files */
                 404: {
                     headers: {
                         [name: string]: unknown;

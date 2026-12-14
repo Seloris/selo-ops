@@ -1,0 +1,1 @@
+- Modifié — Les fichiers d'une session comptent aussi ceux de ses commits, et plus seulement ceux écrits par Write ou Edit : l'onglet « Fichiers », son compteur, la liste des sessions et les diffs montrent le même ensemble.
