@@ -46,6 +46,7 @@ import {
   agentKeyOf,
   isLaunch,
   isOpen,
+  isReviewWaiting,
   landingLineOf,
   mergeArchiveBatchesOf,
   matches,
@@ -64,6 +65,9 @@ import {
   type Session,
 } from "../data/sessionView.ts";
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
+import { useReview } from "../data/useReview.ts";
+import { ReviewPanel } from "../ui/ReviewPanel.tsx";
+import { lineTotals, reviewErrorText, reviewPositionOf } from "../ui/reviewView.ts";
 import { useRecreateSessionMutation } from "../data/useRecreateSessionMutation.ts";
 import { useConsultOnLeave } from "../data/useConsultOnLeave.ts";
 import { useUsageQuotasQuery } from "../data/useUsageQuotasQuery.ts";
@@ -473,13 +477,16 @@ export function SessionsLivePage() {
   if (filesOpen !== null && filesOpen.sessionId !== selectedId) setFilesOpen(null);
   const fileSummary = useFileSummaryQuery(
     selected?.id ?? "",
-    selected !== null && !selected.isOutsideSelo && selected.touchedFiles.length > 0 && (shownTab === "files" || filesWindow !== null),
+    // sessions-live FR-188: and for « Le code » of a review.
+    selected !== null && !selected.isOutsideSelo && selected.touchedFiles.length > 0 && (shownTab === "files" || filesWindow !== null || (isReviewWaiting(selected) && selected.review?.kind.includes("code") === true)),
   );
   // sessions-live FR-41: the earlier prompts' history, read while « Déroulé de la session » is unfolded.
   const isTrailUnfolded = !folded.includes("trail");
   const latestRun = selectedFull?.runs[selectedFull.runs.length - 1]?.since ?? "";
   const trails = useSessionTrailsQuery(selected?.id ?? "", latestRun, selectedFull !== null && !selectedFull.isOutsideSelo && selectedFull.runs.length > 1 && isTrailUnfolded && shownTab === "session");
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
+  // sessions-live FR-188, FR-189: the review of the selected session, while it waits.
+  const review = useReview(selected, fileSummary.data?.isAvailable ? (fileSummary.data.files[0]?.file ?? null) : null);
   // sessions-live FR-68: the transcript is read while the centre shows it, « Fil » on a phone (a launch not yet seen by the
   // export has none, FR-80).
   const conversation = useConversationQuery(selected?.id ?? "", selected !== null && !isLaunch(selected) && (!isNarrow || narrowTab === "thread"));
@@ -637,6 +644,61 @@ export function SessionsLivePage() {
   // A stop refused or failed says why in the page's words (sessions-live FR-64, FR-65).
   const errorText = archiveErrorText;
   const failed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: errorText(error), tone: "danger" });
+
+  // sessions-live FR-188 to FR-190, `session` BR-84: the review panel of a session « Review attendue »; null otherwise.
+  const reviewFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: reviewErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" });
+  const reviewing = selected !== null && isReviewWaiting(selected) && selected.review !== null ? { session: selected, review: selected.review } : null;
+  const reviewPosition = reviewing && reviewPositionOf(sessions, reviewing.session.id);
+  const reviewBlueprint =
+    reviewing?.session.blueprint == null
+      ? undefined
+      : projectsQuery.data?.projects.find((p) => p.id === recapProjectId)?.blueprints.find((b) => b.name === reviewing.session.blueprint || b.file.endsWith(`/${reviewing.session.blueprint ?? ""}.md`));
+  const reviewPanel = reviewing && (
+      <ReviewPanel
+        session={reviewing.session}
+        review={reviewing.review}
+        position={reviewPosition && { index: reviewPosition.index, count: reviewPosition.count, onNext: () => actions.onOpen(reviewPosition.nextId) }}
+        onLater={() => updateSettings({ isDockFolded: true })}
+        changelog={recap?.changelog ?? []}
+        plan={reviewBlueprint ? { decisions: reviewBlueprint.decisions, stages: reviewBlueprint.stages } : null}
+        code={{
+          files: fileSummary.data?.isAvailable ? fileSummary.data.files : [],
+          file: review.file,
+          onFile: review.onFile,
+          diff: { data: review.diff.data, isLoading: review.diff.isFetching, error: review.diff.isError ? review.diff.error.message : null },
+          since: review.since && lineTotals(review.since),
+        }}
+        comments={review.comments}
+        onAddComment={(file, line, text) => review.addComment.mutate({ file, line, text }, { onError: failed })}
+        onEditComment={(commentId, text) => review.editComment.mutate({ commentId, text }, { onError: failed })}
+        onRemoveComment={(commentId) => review.removeComment.mutate(commentId, { onError: failed })}
+        onShowFiles={() => openFiles(null)}
+        isPending={review.validate.isPending || review.corrections.isPending}
+        onValidate={() =>
+          review.validate.mutate(undefined, {
+            onSuccess: (result) =>
+              showToast(
+                result.landing === "refused"
+                  ? { title: t("sessions.review.validated"), hint: t("sessions.review.landingRefused", { reason: handOffErrorText(result.refusal) }), tone: "warn" }
+                  : { title: t("sessions.review.validated"), hint: t(result.landing === "started" ? "sessions.review.landingStarted" : "sessions.review.validatedHint") },
+              ),
+            onError: reviewFailed,
+          })
+        }
+        onCorrections={(points, text, onSent) =>
+          review.corrections.mutate(
+            { points, text },
+            {
+              onSuccess: () => {
+                onSent();
+                showToast({ title: t("sessions.review.sent"), hint: t("sessions.review.sentHint") });
+              },
+              onError: reviewFailed,
+            },
+          )
+        }
+      />
+  );
 
   const archiveNow = (id: string) =>
     archive.mutate(id, {
@@ -1888,6 +1950,7 @@ export function SessionsLivePage() {
             archiveMerge={mergedOfSelected.length === 0 ? null : { count: mergedOfSelected.length, isPending: archiveMany.isPending, onArchive: () => archiveMerge(mergedOfSelected) }}
             landingWorks={selectedWorks}
             // FR-116: a release train's progress replaces the « Récap » card.
+            reviewPanel={reviewPanel}
             recapCard={
               recap !== null &&
               selectedWorks.length <= 1 &&

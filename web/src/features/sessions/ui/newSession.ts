@@ -100,6 +100,9 @@ export interface NewSessionForm {
   grill: boolean;
   // FR-133: the paths of the files attached to the request and stored (`session` BR-55).
   attachments: string[];
+  // FR-193: « À relire » (`--review`) and « Relire le code » (`--code-review`), off at each opening.
+  review: boolean;
+  codeReview: boolean;
   // `workbench` FR-53: the Dashboard Projet launcher's menu, for a pilot card of « Simple », apart from « Avancé »'s.
 }
 
@@ -126,6 +129,8 @@ export const EMPTY_FORM: NewSessionForm = {
   agent: null,
   grill: false,
   attachments: [],
+  review: false,
+  codeReview: false,
 };
 
 // sessions-live FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last,
@@ -160,6 +165,10 @@ export function offersNewWorktree(f: NewSessionForm): boolean {
 }
 export const isNewWorktree = (f: NewSessionForm) => f.newWorktree && offersNewWorktree(f);
 
+// FR-193: the review options go to `/selo-flow:pilot` only, the pilot passing them on to its lane.
+export const offersReview = (f: NewSessionForm) => (f.mode === "advanced" ? f.skill === "autonomous" || f.skill === "pilot" : isPilotCard(f.card));
+const reviewFlags = (f: NewSessionForm) => (offersReview(f) ? [...(f.review ? ["review"] : []), ...(f.codeReview ? ["code-review"] : [])] : []);
+
 // FR-46, FR-95: « Partir d'une maquette », remembering whether only a worktree holds the mockup chosen.
 export const mockupChoiceOf = (mockups: Mockup[], file: string | null) => ({
   mockupFile: file,
@@ -181,7 +190,7 @@ function flagsOf(f: NewSessionForm): string[] {
   if (f.skill === "build" && f.stage !== null) flags.push(`stage ${f.stage}`);
   if (hasNoBrowser(f.skill) && f.noBrowser) flags.push("no-browser");
   if (isNewWorktree(f)) flags.push("worktree");
-  return flags;
+  return [...flags, ...reviewFlags(f)];
 }
 
 const joined = (parts: string[]) => parts.filter((part) => part !== "").join(" ");
@@ -197,13 +206,14 @@ function pilotCommand(f: NewSessionForm): string {
   const lane = PILOT_FLAGS[f.card];
   if (lane === undefined) return request;
   const questions = `--questions ${f.questions}`;
-  if (f.resume?.kind === "blueprint") return joined(["/selo-flow:pilot", f.resume.file, questions]);
+  const review = reviewFlags(f).map((flag) => `--${flag}`);
+  if (f.resume?.kind === "blueprint") return joined(["/selo-flow:pilot", f.resume.file, ...review, questions]);
   const mockupFile = f.resume?.kind === "mockup" ? f.resume.file : null;
   // A chosen mockup is drawn already: « Maquetter d'abord » then builds it, the other cards keep their lane after it.
   const mockup = mockupFile === null ? [] : [`--mockup ${mockupFile}`];
   const flags = lane === "mockup" ? (mockupFile === null ? ["--mockup"] : mockup) : [...mockup, `--${lane}`];
   const worktree = isNewWorktree(f) ? ["--worktree"] : [];
-  return joined(["/selo-flow:pilot", request, ...flags, ...worktree, questions]);
+  return joined(["/selo-flow:pilot", request, ...flags, ...worktree, ...review, questions]);
 }
 
 // FR-90: an orchestrator, whose instructions Selo Ops adds after its request (`session` BR-39).

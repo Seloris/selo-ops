@@ -14,15 +14,20 @@ export type Grouping = "project" | "status" | "none";
 
 // `session` BR-02: what a session reads; an agent's own states (`dev-agent` BR-09, `bug-monitor` BR-13) stay on the page,
 // the API keeping its raw state for the rules that act on it (resume, events).
-export type ShownState = SessionState | "paused" | "waiting" | "to-validate";
+export type ShownState = SessionState | "paused" | "waiting" | "to-validate" | "awaiting-review";
 
 type AgentFlags = "isBugMonitor" | "isDevAgent";
 
+// `session` BR-83: a « Job done » whose review is neither validated nor `none`; « Terminé » otherwise.
+export const isReviewWaiting = (s: Pick<Session, "state" | "review">) => s.state === "job-done" && s.review !== null && s.review.kind !== "none" && !s.review.isValidated;
+
 // `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause »; its open session whose turn
 // ended, « En attente »; an error of its own stays « Arrêtée »; `researcher` BR-05: a research whose proposal waits,
-// « À valider » while it asks the person its proposals (`session` BR-61), until the person marks them read.
-export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "attention" | AgentFlags>): ShownState {
-  return s.attention?.kind === "proposals" && !s.attention.isRead ? "to-validate" : agentOwnStateOf(s);
+// « À valider » while it asks the person its proposals (`session` BR-61), until the person marks them read; `session`
+// BR-83: a review waiting, « Review attendue ».
+export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "attention" | "review" | AgentFlags>): ShownState {
+  if (s.attention?.kind === "proposals" && !s.attention.isRead) return "to-validate";
+  return isReviewWaiting(s) ? "awaiting-review" : agentOwnStateOf(s);
 }
 
 function agentOwnStateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | AgentFlags>): ShownState {
@@ -37,14 +42,15 @@ export const STATE_ORDER: Record<ShownState, number> = {
   "awaiting-permission": 2,
   "awaiting-commit": 3,
   "to-validate": 4,
-  "start-blocked": 5,
-  stopped: 6,
-  working: 7,
-  starting: 8,
-  "turn-ended": 9,
-  waiting: 10,
-  "job-done": 11,
-  paused: 12,
+  "awaiting-review": 5,
+  "start-blocked": 6,
+  stopped: 7,
+  working: 8,
+  starting: 9,
+  "turn-ended": 10,
+  waiting: 11,
+  "job-done": 12,
+  paused: 13,
 };
 
 const BUCKET: Record<ShownState, Bucket> = {
@@ -52,6 +58,7 @@ const BUCKET: Record<ShownState, Bucket> = {
   "awaiting-permission": "todo",
   "awaiting-commit": "todo",
   "to-validate": "todo",
+  "awaiting-review": "todo",
   "start-blocked": "todo",
   stopped: "todo",
   working: "run",
@@ -66,7 +73,8 @@ export const BUCKETS: Bucket[] = ["todo", "run", "rest", "done"];
 
 export const bucketOf = (state: ShownState): Bucket => BUCKET[state];
 // `session` BR-07: only a run that waits on nobody is archived without a question.
-export const isFinished = (s: Session) => bucketOf(s.state) === "rest" || bucketOf(s.state) === "done";
+// A review waiting (`session` BR-83) waits on the person.
+export const isFinished = (s: Session) => !isReviewWaiting(s) && (bucketOf(s.state) === "rest" || bucketOf(s.state) === "done");
 export const isOpen = (s: Pick<Session, "isClosed" | "isArchived">) => !s.isClosed && !s.isArchived;
 // `session` BR-70: a reply stops and resumes the session, its new run not shown yet: it raises no notice nor sound, then or
 // back in its state when the resume fails.

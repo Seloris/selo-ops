@@ -9,7 +9,7 @@ const at = (minutes: number) => new Date(Date.parse(T0) + minutes * 60_000).toIS
 const session = (overrides: Partial<Session>): Session =>
   ({
     id: "s", name: null, request: "Work", isRequestCut: false, isRequestImage: false, isLanding: false, isClosed: false, isArchived: false, state: "working",
-    error: null, trail: [], landingWorks: [], landingRelease: null, landingVersion: null, createdAt: T0, updatedAt: at(1), ...overrides,
+    error: null, trail: [], landingWorks: [], landingRelease: null, landingVersion: null, review: null, createdAt: T0, updatedAt: at(1), ...overrides,
   }) as Session;
 const work = (worktree: string, step: LandingWork["step"], over: Partial<LandingWork> = {}): LandingWork => ({ worktree, sessionId: `dev-${worktree}`, step, commit: null, reason: null, ...over });
 const merged = (worktree: string, minutes: number) => work(worktree, "merged", { commit: { sha: `${worktree}1234`, subject: `feat(${worktree}): x`, at: at(minutes) } });

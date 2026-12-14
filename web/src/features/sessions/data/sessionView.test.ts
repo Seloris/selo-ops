@@ -44,6 +44,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
   counter += 1;
   return {
     id: `s${counter}`,
+    review: null,
     projectId: "p-ledger",
     branch: "main",
     folder: "~/code/ledger-api",
@@ -915,17 +916,17 @@ describe("landingLineOf (sessions-live FR-105)", () => {
 
   it("reads « en cours » until the landing session is done, then « mergé », an « Échec » left winning", () => {
     const landing = buildSession({ isLanding: true, state: "working" });
-    const landed = buildSession({ landedBy: landing.id, landingEntry: { worktree: "w", status: "ready" } });
+    const landed = buildSession({ landedBy: landing.id, landingEntry: { worktree: "w", status: "ready", isHeld: false } });
     expect(landingLineOf(landed, [landed, landing])?.kind).toBe("landing");
     expect(landingLineOf(landed, [landed, { ...landing, state: "awaiting-answer" }])?.kind).toBe("landing");
     expect(landingLineOf(landed, [landed, { ...landing, state: "job-done" }])?.kind).toBe("landed");
     expect(landingLineOf({ ...landed, landingEntry: null }, [landed, { ...landing, isClosed: true, state: "stopped" }])?.kind).toBe("landed");
-    expect(landingLineOf({ ...landed, landingEntry: { worktree: "w", status: "failed" } }, [landed, { ...landing, state: "job-done" }])).toEqual({ kind: "entry", worktree: "w", status: "failed" });
+    expect(landingLineOf({ ...landed, landingEntry: { worktree: "w", status: "failed", isHeld: false } }, [landed, { ...landing, state: "job-done" }])).toEqual({ kind: "entry", worktree: "w", status: "failed", isHeld: false });
   });
 
   it("falls back on the worktree's landing entry", () => {
-    const s = buildSession({ landingEntry: { worktree: "size-guide", status: "failed" } });
-    expect(landingLineOf(s, [s])).toEqual({ kind: "entry", worktree: "size-guide", status: "failed" });
+    const s = buildSession({ landingEntry: { worktree: "size-guide", status: "failed", isHeld: false } });
+    expect(landingLineOf(s, [s])).toEqual({ kind: "entry", worktree: "size-guide", status: "failed", isHeld: false });
     expect(landingLineOf(buildSession(), [])).toBeNull();
   });
 });
@@ -1129,8 +1130,8 @@ describe("mergedSessionsOf (`session` BR-58)", () => {
   });
 
   it("keeps a landed session whose entry is still « Prêt » or « Échec », or whose landing has not ended", () => {
-    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "ready" } }], notPinned))).toEqual(["train"]);
-    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "failed" } }], notPinned))).toEqual(["train"]);
+    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "ready", isHeld: false } }], notPinned))).toEqual(["train"]);
+    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "failed", isHeld: false } }], notPinned))).toEqual(["train"]);
     expect(mergedSessionsOf([{ ...train, state: "working" }, first], notPinned)).toEqual([]);
     expect(mergedSessionsOf([{ ...train, state: "stopped" }, first], notPinned)).toEqual([]);
     expect(mergedSessionsOf([buildSession({ landedBy: "gone", state: "job-done" })], notPinned)).toEqual([]);

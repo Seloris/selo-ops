@@ -54,3 +54,25 @@
   background: var(--surface-2);
   font-style: italic;
 }
+
+/* A changed line that takes a comment (sessions-live FR-188): its sign a button, what it holds under it. */
+.pick {
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pick:hover,
+.pick:focus-visible {
+  background: var(--surface-2);
+}
+
+.table .below td {
+  padding: 4px 8px 6px;
+  white-space: normal;
+  font-family: var(--font-sans);
+}

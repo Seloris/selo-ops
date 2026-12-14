@@ -394,7 +394,7 @@ export function SettingsDialog({
 
 // app FR-32: one line per event, its switch, its sound and « Tester », then the shared volume and « Ne pas déranger ».
 // « Tester » plays at the volume shown, saved or not, even under « Ne pas déranger »: the person asked for it.
-const SOUND_EVENTS = ["waiting", "done", "failed"] as const;
+const SOUND_EVENTS = ["waiting", "review", "failed"] as const;
 
 function SoundsSection({ sounds, onChange }: { sounds: SoundSettings; onChange(sounds: SoundSettings): void }) {
   const volumeId = useId();

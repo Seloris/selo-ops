@@ -86,6 +86,15 @@ describe("commandOf in « Simple » (sessions-live FR-45, FR-47, FR-95)", () => 
     expect(commandOf({ ...EMPTY_FORM, request: "  Archiver en lot  " })).toBe("/selo-flow:pilot Archiver en lot --fastlane --worktree --questions all");
   });
 
+  it("adds « À relire » and « Relire le code » to the pilot only (FR-193)", () => {
+    const form = { ...EMPTY_FORM, request: "x", review: true, codeReview: true };
+    expect(commandOf(form)).toBe("/selo-flow:pilot x --fastlane --worktree --review --code-review --questions all");
+    expect(commandOf({ ...form, resume: { kind: "blueprint", file: ".planning/blueprints/b.md", isWorktreeOnly: false } })).toBe("/selo-flow:pilot .planning/blueprints/b.md --review --code-review --questions all");
+    expect(commandOf({ ...form, mode: "advanced", skill: "pilot", newWorktree: false })).toBe("/selo-flow:pilot x --review --code-review");
+    expect(commandOf({ ...form, mode: "advanced", skill: "fastlane", newWorktree: false })).toBe("/selo-flow:fastlane x");
+    expect(EMPTY_FORM.review || EMPTY_FORM.codeReview).toBe(false);
+  });
+
   it("drops `--worktree` with « Nouveau worktree » off, and writes each « Questions » choice", () => {
     expect(commandOf(simple({ request: "x" }))).toBe("/selo-flow:pilot x --fastlane --questions all");
     expect(commandOf(simple({ request: "x", questions: "none" }))).toBe("/selo-flow:pilot x --fastlane --questions none");

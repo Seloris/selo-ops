@@ -19,8 +19,8 @@ import styles from "./NotificationCenter.module.css";
 
 type State = NotifyChoice["states"][number];
 
-// app FR-36: those « à traiter » (`session` BR-04) first, then the ends of a run.
-const TODO: State[] = ["awaiting-answer", "awaiting-permission", "awaiting-commit", "to-validate", "stopped"];
+// app FR-36: those « à traiter » (`session` BR-04) first, then the ends of a run; « Review attendue » first (`session` BR-83).
+const TODO: State[] = ["awaiting-review", "awaiting-answer", "awaiting-permission", "awaiting-commit", "to-validate", "stopped"];
 const ENDED: State[] = ["turn-ended", "job-done"];
 
 // « Proposition à valider », a researcher's proposal waiting (`researcher` BR-05), reads apart from the session's « À valider ».

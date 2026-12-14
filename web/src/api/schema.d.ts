@@ -2575,10 +2575,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Each file the session touched, with its status and lines added and removed over its recorded commits and its uncommitted part, read from git */
+        /** Each file the session touched, with its status and lines added and removed over its recorded commits and its uncommitted part, read from git; with `since`, over the recorded commits after it only (all of them when it is not recorded) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    since?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -2929,6 +2931,311 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/review/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Valider et merger »: record the review validated, then launch the landing of its worktree's « Prêt » entry; a plan's sends its build as a reply (`session` BR-84) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        runId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Validated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewValidated"];
+                    };
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session's current run is not that run (run_changed), or no review waits on it (review_not_pending) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/review/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Demander des corrections »: send the points checked, the line comments and the text as `/selo-flow:pilot fix …` (a plan: `/selo-flow:blueprint revise …`), then clear the comments (`session` BR-84) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        runId: string;
+                        /** @default [] */
+                        points?: string[];
+                        /** @default  */
+                        text?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Sent */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session's current run is not that run (run_changed), or no review waits on it (review_not_pending) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Nothing to send (corrections_empty) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/review/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The person's line comments on the session's review (sessions-live FR-188) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The session's line comments, oldest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewComments"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Comment one changed line */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        file: string;
+                        line: number;
+                        text: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The comment */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewComment"];
+                    };
+                };
+                /** @description A file, a line or a text not allowed */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/review/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** « Retirer »: a comment removed */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    commentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such comment */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** « Modifier »: a comment's new text */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    commentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        text: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The comment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewComment"];
+                    };
+                };
+                /** @description No such comment */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/sessions/{id}/recreate": {
@@ -9639,6 +9946,8 @@ export interface paths {
                                 /** @enum {string|null} */
                                 stall: "interrupted" | "on_base" | null;
                                 sessionId: string | null;
+                                review: components["schemas"]["LandingReview"];
+                                isHeld: boolean;
                                 ticketId: number | null;
                             }[];
                             skippedFiles: string[];
@@ -10285,6 +10594,7 @@ export interface components {
                 worktree: string;
                 /** @enum {string} */
                 status: "ready" | "failed";
+                isHeld: boolean;
             } | null;
             landingVersion: {
                 version: string;
@@ -10301,6 +10611,7 @@ export interface components {
             } | null;
             error: string | null;
             recap: string | null;
+            review: components["schemas"]["SessionReview"];
             commits: {
                 sha: string;
                 subject: string;
@@ -10391,6 +10702,15 @@ export interface components {
             summary: string | null;
             description: string | null;
         };
+        SessionReview: {
+            /** @enum {string} */
+            kind: "none" | "functional" | "code" | "functional+code" | "plan";
+            reason: string | null;
+            points: string[];
+            isValidated: boolean;
+            pass: number;
+            reviewedSha: string | null;
+        } | null;
         /** @enum {string} */
         CloseBlocker: "not-done" | "pending-commit" | "question" | "dirty-files" | "background-tasks" | "subagents";
         Usage: {
@@ -10505,6 +10825,7 @@ export interface components {
                 worktree: string;
                 /** @enum {string} */
                 status: "ready" | "failed";
+                isHeld: boolean;
             } | null;
             landingVersion: {
                 version: string;
@@ -10521,6 +10842,7 @@ export interface components {
             } | null;
             error: string | null;
             recap: string | null;
+            review: components["schemas"]["SessionReview"];
             commits: {
                 sha: string;
                 subject: string;
@@ -10790,6 +11112,23 @@ export interface components {
         ProjectLogoChange: {
             projectId: string;
             logo: components["schemas"]["ProjectLogo"] | null;
+        };
+        ReviewValidated: {
+            /** @enum {string} */
+            landing: "started" | "refused" | "none";
+            refusal: string | null;
+        };
+        ReviewComments: {
+            comments: components["schemas"]["ReviewComment"][];
+        };
+        ReviewComment: {
+            /** Format: uuid */
+            id: string;
+            file: string;
+            line: number;
+            text: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         LaunchedSession: {
             id: string | null;
@@ -11099,7 +11438,15 @@ export interface components {
             /** @enum {string|null} */
             stall: "interrupted" | "on_base" | null;
             sessionId: string | null;
+            review: components["schemas"]["LandingReview"];
+            isHeld: boolean;
         };
+        LandingReview: {
+            /** @enum {string} */
+            kind: "none" | "functional" | "code" | "functional+code" | "plan";
+            reason: string | null;
+            points: string[];
+        } | null;
         LaunchTrain: {
             worktrees: string[];
             isQuotaOverride?: boolean;
@@ -11160,7 +11507,7 @@ export interface components {
             };
         };
         NotifyChoice: {
-            states: (components["schemas"]["SessionState"] | "to-validate")[];
+            states: (components["schemas"]["SessionState"] | ("to-validate" | "awaiting-review"))[];
             projects?: {
                 [key: string]: components["schemas"]["ProjectNotify"];
             };
@@ -11170,7 +11517,7 @@ export interface components {
         ProjectNotify: {
             /** @enum {string} */
             mode: "custom" | "none";
-            states: (components["schemas"]["SessionState"] | "to-validate")[];
+            states: (components["schemas"]["SessionState"] | ("to-validate" | "awaiting-review"))[];
         };
         Notifications: {
             notifications: components["schemas"]["Notification"][];
@@ -11180,7 +11527,7 @@ export interface components {
             sessionId: string;
             projectId: string;
             projectName: string;
-            state: components["schemas"]["SessionState"] | ("to-validate" | "waiting" | "paused" | "reminder");
+            state: components["schemas"]["SessionState"] | ("to-validate" | "awaiting-review" | "waiting" | "paused" | "reminder");
             title: string;
             /** Format: date-time */
             createdAt: string;
@@ -11555,7 +11902,7 @@ export interface components {
                 /** @enum {string} */
                 sound: "chime" | "bell" | "pop" | "ding" | "alert" | "low";
             };
-            done: {
+            review: {
                 on: boolean;
                 /** @enum {string} */
                 sound: "chime" | "bell" | "pop" | "ding" | "alert" | "low";

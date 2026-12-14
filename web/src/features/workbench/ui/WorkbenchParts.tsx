@@ -284,8 +284,8 @@ export function LandingQueue({
     return null;
   }
   const train = trainOf(waiting, checked);
-  // « Merger la sélection » while two checked entries still wait, even every waiting one.
-  const isSelection = waiting.filter((e) => checked.has(e.worktree)).length >= 2;
+  // « Merger la sélection » while two checked entries still wait, even every waiting one; a held one never counts (FR-69).
+  const isSelection = waiting.filter((e) => checked.has(e.worktree) && !e.isHeld).length >= 2;
   const toggle = (worktree: string, isOn: boolean) =>
     setChecked((current) => {
       const next = new Set(current);
@@ -322,7 +322,7 @@ export function LandingQueue({
                   {t("workbench.queue.archive", { count: archive.count })}
                 </Button>
               )}
-              {waiting.length > 0 && (
+              {train.length > 0 && (
                 <Button variant="primary" size="sm" disabled={isLandingRunning || isTrainPending} title={isLandingRunning ? t("workbench.launch.running") : undefined} onClick={() => onTrain(train)}>
                   {t(isSelection ? "workbench.train.selection" : "workbench.train.all", { count: train.length })}
                 </Button>
@@ -343,13 +343,30 @@ export function LandingQueue({
             )}
             {waiting.map((e) => (
               <li key={e.worktree} className={styles.queueItem}>
-                <Checkbox checked={checked.has(e.worktree)} aria-label={t("workbench.train.check", { worktree: e.worktree })} onChange={(event) => toggle(e.worktree, event.target.checked)} />
+                <Checkbox
+                  checked={!e.isHeld && checked.has(e.worktree)}
+                  disabled={e.isHeld}
+                  aria-label={t("workbench.train.check", { worktree: e.worktree })}
+                  onChange={(event) => toggle(e.worktree, event.target.checked)}
+                />
                 <span className={styles.project}>{e.worktree}</span>
                 <Tag size="sm" color={statusColor(statusOf(e))}>
                   {statusLabel(statusOf(e))}
                 </Tag>
-                <span className={styles.queueSubject}>{e.subject}</span>
-                <span className={`${styles.actions} ${styles.queueItemActions}`}>{actionsOf(e)}</span>
+                {/* FR-69: a held entry says why, and « Relire » opens its session's review (`project` BR-19). */}
+                {e.isHeld ? (
+                  <span className={`${styles.queueSubject} ${styles.held}`}>{t("workbench.queue.held", { reason: e.review?.reason ?? t("workbench.queue.heldNoReason") })}</span>
+                ) : (
+                  <span className={styles.queueSubject}>{e.subject}</span>
+                )}
+                <span className={`${styles.actions} ${styles.queueItemActions}`}>
+                  {e.isHeld && e.sessionId !== null && (
+                    <Link className={styles.link} to={sessionLink(e.sessionId)}>
+                      {t("workbench.queue.reread")}
+                    </Link>
+                  )}
+                  {actionsOf(e)}
+                </span>
               </li>
             ))}
           </ol>

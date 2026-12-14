@@ -60,6 +60,15 @@ Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_RE
 - Sounds → the event `done` renamed `review`, on with « Alerte » by default (C1); a row saved before reads its `done` as it.
 - BR-04 « à traiter » → counted by the web (`sessionView.ts`), stage 4; the api serves `review`.
 - Citations → the Tests line's « BR-25 loop » is `settings` BR-30; the code cites the delta's provisional ids (BR-83, BR-84, FR-188 to FR-193, FR-69), renamed at the merge (spec-check today: BR-87, BR-88, FR-202 to FR-207, FR-71).
+- « Review attendue » (web) → `stateOf` derives it as the api does, bucket « à traiter » between « À valider » and « Bloquée au démarrage »; `isFinished` keeps it out of the archives without a question (`session` BR-07); every « Job done » label reads « Terminé ».
+- Sounds (web) → the event `review` rings after « Attend ta réponse » and before « Arrêtée ou bloquée »; a « Terminé » rings nothing.
+- « Plus tard » → folds the dock (its remembered fold); the review stays « à traiter ».
+- « Ce qui change pour l'utilisateur » → the changelog entry of the work's landing entry, as the « Récap » card reads it (`project` BR-11), else the run's recap.
+- « Corrigé » (FR-189) → a later pass shows its run's recap: the api carries no list of what changed.
+- « Le code » → its files, then the diff of the one picked, « Unifié » at every width; « Côte à côte » stays in FR-56's window (shortcut: no side-by-side in the review, add it if the person asks). A comment goes on a changed line, numbered in the new file, else in the old one.
+- FR-193 → offered where the command is `/selo-flow:pilot` (the three pilot cards of « Simple », « Confier à l'agent » and « Laisser selo choisir »), never on a direct fastlane or build.
+- FR-192 → on the parent's card, beside its fold; the list's rows show each child's own state.
+- FR-69 → a held entry's « Lancer le merge » hidden, its checkbox disabled, « Tout merger » shown only while a free entry waits; « Relire » opens its session.
 
 ## Stages
 1. selo-flow — `feat(review-loop): selo-flow — triage at the end of a work, Review line in the footer and on the landing entry`
@@ -78,7 +87,7 @@ Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_RE
 - [x] Stage 1 — selo-flow
 - [x] Stage 2 — selo-feed
 - [x] Stage 3 — api
-- [ ] Stage 4 — web
+- [x] Stage 4 — web
 - [ ] Review
 - [ ] Browser test
 - [ ] Spec merged

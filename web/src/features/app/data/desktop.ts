@@ -51,7 +51,7 @@ export function doneEndsAt(sessions: Session[], now: number): number | null {
 
 // app FR-07: a flagged session with its switch on notifies at the end of a turn or of its job; never the bug monitor,
 // which has no switch (sessions-live FR-42); a dev agent's turn end reads « En attente » (`dev-agent` BR-09).
-const FLAG_STATES: ReadonlySet<ShownState> = new Set(["turn-ended", "waiting", "job-done"]);
+const FLAG_STATES: ReadonlySet<ShownState> = new Set(["turn-ended", "waiting", "job-done", "awaiting-review"]);
 
 export type SeenStates = Map<string, ShownState>;
 

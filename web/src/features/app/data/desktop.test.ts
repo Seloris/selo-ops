@@ -4,7 +4,7 @@ import type { Session, SessionState } from "../../sessions/data/sessionView.ts";
 import { DONE_MS, desktopInvoke, desktopMode, doneEndsAt, isWebPushUsed, lookOf, noticesOf, switchDesktopMode, todoCount } from "./desktop.ts";
 
 // Only what these rules read; the rest of a session does not matter here.
-const session = (id: string, state: SessionState, extra: Partial<Session> = {}) => ({ id, state, isClosed: false, isArchived: false, waits: [], ...extra }) as Session;
+const session = (id: string, state: SessionState, extra: Partial<Session> = {}) => ({ id, state, isClosed: false, isArchived: false, waits: [], review: null, ...extra }) as Session;
 const choice = (over: Partial<NotifyChoice>): NotifyChoice => ({ ...EMPTY_CHOICE, ...over });
 
 describe("desktopInvoke", () => {
@@ -81,7 +81,7 @@ describe("noticesOf", () => {
   it("raises nothing again for a session a reply was resuming, back in its state (`session` BR-70)", () => {
     // Arrange
     const choice = { states: ["job-done"], flagged: [], notify: [], projects: {} } as unknown as NotifyChoice;
-    const session = (extra: Partial<Session>) => ({ id: "a", projectId: "p", state: "job-done", replyBlock: null, isClosed: false, isArchived: false, isStopped: false, isBugMonitor: false, isDevAgent: false, pendingProposals: 0, attention: null, ...extra }) as Session;
+    const session = (extra: Partial<Session>) => ({ id: "a", projectId: "p", state: "job-done", replyBlock: null, isClosed: false, isArchived: false, isStopped: false, isBugMonitor: false, isDevAgent: false, pendingProposals: 0, attention: null, review: null, ...extra }) as Session;
     const first = noticesOf(null, [session({})], choice);
 
     // Act
@@ -90,6 +90,19 @@ describe("noticesOf", () => {
 
     // Assert
     expect([...resuming.raised, ...back.raised]).toEqual([]);
+  });
+
+  it("raises « Review attendue » where it is checked, a « Terminé » only where « Terminé » is (`session` BR-83)", () => {
+    // Arrange
+    const review: Session["review"] = { kind: "code", reason: "migration", points: [], isValidated: false, pass: 1, reviewedSha: null };
+    const first = noticesOf(null, [session("a", "working"), session("b", "working")], choice({ states: ["awaiting-review"] }));
+
+    // Act
+    const next = noticesOf(first.seen, [session("a", "job-done", { review }), session("b", "job-done")], choice({ states: ["awaiting-review"] }));
+
+    // Assert
+    expect(next.raised.map((s) => s.id)).toEqual(["a"]);
+    expect(next.seen.get("a")).toBe("awaiting-review");
   });
 
   const checked = choice({ states: ["awaiting-answer"] });

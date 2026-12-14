@@ -72,6 +72,15 @@ describe("waitingOf (workbench FR-25)", () => {
 describe("trainOf (workbench FR-35)", () => {
   const waiting = [{ worktree: "a" }, { worktree: "b" }, { worktree: "c" }];
 
+  it("leaves a held entry out, checked or not, and never launches it (`project` BR-19)", () => {
+    const queue = [{ worktree: "a" }, { worktree: "held", isHeld: true }, { worktree: "c" }];
+    expect(trainOf(queue, new Set())).toEqual(["a", "c"]);
+    expect(trainOf(queue, new Set(["a", "held"]))).toEqual(["a", "c"]);
+    expect(trainOf([{ worktree: "held", isHeld: true }], new Set())).toEqual([]);
+    expect(launchAvailability({ status: "ready", isOrphan: false, stall: null, isLaunched: false, isHeld: true })).toBe("hidden");
+    expect(errorText("landing_held")).not.toBe(errorText(null));
+  });
+
   it("takes every waiting entry while fewer than two are checked", () => {
     expect(trainOf(waiting, new Set())).toEqual(["a", "b", "c"]);
     expect(trainOf(waiting, new Set(["b"]))).toEqual(["a", "b", "c"]);

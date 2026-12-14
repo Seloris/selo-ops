@@ -293,6 +293,11 @@
   overflow-wrap: anywhere;
 }
 
+/* FR-69: a held entry waits on the person's review (`project` BR-19). */
+.held {
+  color: var(--warn);
+}
+
 /* workbench FR-29: a recette's dot neutral, as a to-do item's. */
 .qa {
   --entry-color: var(--text-muted);

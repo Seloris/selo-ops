@@ -14,7 +14,11 @@ export type DoneShape = {
   commits: DoneCommit[];
   changelog: string | null;
   next: { summary: string; prompt: string | null }[];
+  // `session` BR-83: the first `Review:` line of a known kind, else null.
+  review: { kind: ReviewKind; reason: string | null } | null;
 };
+
+export type ReviewKind = "none" | "functional" | "code" | "functional+code" | "plan";
 
 export type Shape = { kind: "markdown"; text: string } | { kind: "status"; text: string } | { kind: "commit"; message: string } | DoneShape;
 
@@ -25,18 +29,22 @@ const FOOTER_LINE = /^(?:>|`[0-9a-f]{7,40}`|Changelog:|Next:|[A-Z][A-Za-z-]*:(?:
 const COMMIT_SUBJECT = /^(feat|fix|refactor|perf|test|docs|style|tools|ops|chore)(\([^)]+\))?!?: \S/;
 const FENCE = /^\s*(```|~~~)/;
 const STATUS = /^Status:\s+(\S.*)$/;
+// selo-feed's REVIEW_LINE: an unknown kind is an unknown line, ignored.
+const REVIEW = /^Review:\s*(none|functional|code|functional\+code|plan)(?:\s+[—–-]\s*(.*?))?\s*$/;
 
 function doneOf(lines: string[]): DoneShape {
-  const done: DoneShape = { kind: "done", recap: null, commits: [], changelog: null, next: [] };
+  const done: DoneShape = { kind: "done", recap: null, commits: [], changelog: null, next: [], review: null };
   for (const raw of lines) {
     const line = raw.trim();
     const commit = /^`([0-9a-f]{7,40})`\s+(.*)$/.exec(line);
     const next = /^Next:\s*(.*)$/.exec(line);
+    const review = REVIEW.exec(line);
     if (line.startsWith(">")) done.recap = line.replace(/^>\s*/, "");
     else if (commit) {
       const [subject = "", ...where] = (commit[2] ?? "").split(" · ");
       done.commits.push({ hash: commit[1] ?? "", subject, where: where.join(" · ") });
-    } else if (line.startsWith("Changelog:")) done.changelog = line.replace(/^Changelog:\s*/, "");
+    } else if (review) done.review ??= { kind: review[1] as ReviewKind, reason: review[2]?.trim() || null };
+    else if (line.startsWith("Changelog:")) done.changelog = line.replace(/^Changelog:\s*/, "");
     else if (next) {
       const parts = /^(.*?)\s*·\s*`([^`]+)`\s*$/.exec(next[1] ?? "");
       done.next.push(parts ? { summary: parts[1] ?? "", prompt: parts[2] ?? null } : { summary: next[1] ?? "", prompt: null });

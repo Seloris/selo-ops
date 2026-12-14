@@ -41,6 +41,7 @@ import {
   launchTitleOf,
   NAME_MAX,
   offersNewWorktree,
+  offersReview,
   mockupChoiceOf,
   isOwnRefusal,
   launchErrorKey,
@@ -346,6 +347,13 @@ export function NewSessionDialog({
   const worktreeOption = () =>
     offersNewWorktree(form) && option(t("sessions.new.worktree"), "--worktree", t("sessions.new.worktreeHint"), form.newWorktree, (on) => update({ newWorktree: on }));
 
+  // FR-193: « À relire » and « Relire le code », off at each opening.
+  const reviewOptions = () =>
+    offersReview(form) && [
+      option(t("sessions.new.review"), "--review", t("sessions.new.reviewHint"), form.review, (on) => update({ review: on })),
+      option(t("sessions.new.codeReview"), "--code-review", t("sessions.new.codeReviewHint"), form.codeReview, (on) => update({ codeReview: on })),
+    ];
+
   // ---- « Simple » (FR-45) ----
 
   const resumeCard = () => {
@@ -509,6 +517,7 @@ export function NewSessionDialog({
       )}
       {/* FR-134: a blueprint resumed has no request to grill. */}
       {isPilot && form.resume?.kind !== "blueprint" && option(t("sessions.new.grill"), "grill › pilot", t("sessions.new.grillHint"), form.grill, (on) => update({ grill: on }))}
+      {reviewOptions()}
       {worktreeOption()}
       {isPilot && form.resume === null && resumables.length > 0 && (
         <>
@@ -681,6 +690,7 @@ export function NewSessionDialog({
       </div>
     ),
     hasNoBrowser(form.skill) && option(t("sessions.new.noBrowser"), "--no-browser", t("sessions.new.noBrowserHint"), form.noBrowser, (on) => update({ noBrowser: on })),
+    ...(reviewOptions() || []),
     worktreeOption(),
   ].filter(Boolean);
 

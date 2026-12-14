@@ -3,10 +3,11 @@ import { isAlwaysPinned, isClosedToValidate, isOpen, isResuming, stateOf, type S
 
 // app FR-33: which sessions ring, and with which event. Pure: no React, no audio.
 
-export type SoundEvent = "waiting" | "done" | "failed";
+export type SoundEvent = "waiting" | "review" | "failed";
 
+// C1 (`session` BR-83): a review waiting rings, a « Terminé » never.
 const EVENT_OF: Partial<Record<ShownState, SoundEvent>> = {
-  "job-done": "done",
+  "awaiting-review": "review",
   stopped: "failed",
   "start-blocked": "failed",
 };
@@ -39,11 +40,11 @@ export function soundsOf(previous: SeenEvents | null, sessions: Session[]): { se
   return { seen, raised };
 }
 
-// app FR-33: the one sound a read plays, the most important event first (waiting, failed, done), none under
+// app FR-33: the one sound a read plays, the most important event first (waiting, review, failed), none under
 // « Ne pas déranger », for an event switched off, or for the session the person is looking at.
 export function soundToPlay(raised: { session: Session; event: SoundEvent }[], sounds: SoundSettings, watchedId: string | null): SoundId | null {
   if (sounds.quiet || sounds.volume === 0) return null;
   const events = new Set(raised.filter(({ session, event }) => session.id !== watchedId && sounds[event].on).map(({ event }) => event));
-  const event = (["waiting", "failed", "done"] as const).find((e) => events.has(e));
+  const event = (["waiting", "review", "failed"] as const).find((e) => events.has(e));
   return event === undefined ? null : sounds[event].sound;
 }

@@ -90,6 +90,7 @@ export function FoldButton({
   archivedCount = 0,
   isArchivedShown = false,
   onToggleArchived,
+  reviewCount = 0,
 }: {
   count: number;
   worksCount?: number;
@@ -99,6 +100,8 @@ export function FoldButton({
   archivedCount?: number;
   isArchivedShown?: boolean;
   onToggleArchived?: () => void;
+  // sessions-live FR-192: its sub-sessions whose review waits, on its card.
+  reviewCount?: number;
 }) {
   return (
     <div className={styles.foldBar} style={{ "--depth": Math.min(depth, 3) } as CSSProperties}>
@@ -108,6 +111,7 @@ export function FoldButton({
           {count > 0 ? tn("sessions.tree.children", count) : tn("sessions.tree.works", worksCount)}
         </button>
       )}
+      {reviewCount > 0 && <span className={styles.reviews}>{tn("sessions.tree.reviews", reviewCount)}</span>}
       {archivedCount > 0 && (
         <button type="button" className={styles.fold} aria-pressed={isArchivedShown} onClick={onToggleArchived}>
           {tn(isArchivedShown ? "sessions.tree.hideArchived" : "sessions.tree.showArchived", archivedCount)}

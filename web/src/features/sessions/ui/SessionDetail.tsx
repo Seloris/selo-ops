@@ -35,6 +35,7 @@ import { AttentionRead } from "./AttentionRead.tsx";
 import { Dock } from "./Dock.tsx";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { answerSetOf, answersByWaitOf, composerAnswersOf, isAnswerComplete, type AnswerDraft } from "./waits.ts";
+import { noReviewReasonOf } from "./reviewView.ts";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, fullTitleOf, laneColor, nextCommands, requestLineOf, resumeCommand, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -104,6 +105,7 @@ export function SessionDetail({
   landingWorks,
   archiveMerge,
   recapCard,
+  reviewPanel = null,
   ticket,
   notedBugs,
   newSessionOff,
@@ -182,6 +184,8 @@ export function SessionDetail({
   archiveMerge: { count: number; isPending: boolean; onArchive: () => void } | null;
   // sessions-live FR-116: the « Récap » card of the work it developed or lands, at the top of the centre; null when none.
   recapCard: ReactNode;
+  // sessions-live FR-188: its review in « Ce qui est attendu », while it waits; null otherwise.
+  reviewPanel?: ReactNode;
   // sessions-live FR-145: « Ticket #{n} » of the ticket it is linked to, under the « Récap » card; null when none.
   ticket: ReactNode;
   // sessions-live FR-150: the bugs a research noted, under its ticket; null when none.
@@ -863,9 +867,12 @@ export function SessionDetail({
   );
   // FR-86: the request under the title when the two differ; `session` BR-21: a note written before stays shown.
   const requestLine = requestLineOf(s);
-  const underTitle = (requestLine !== null || s.note) && (
+  // FR-191: a « Terminé » says why it asked no review.
+  const noReview = noReviewReasonOf(s);
+  const underTitle = (requestLine !== null || noReview !== null || s.note) && (
     <div className={styles.under}>
       {requestLine !== null && <p className={styles.muted}>{t("sessions.rename.request", { request: requestLine })}</p>}
+      {noReview !== null && <p className={styles.muted}>{t("sessions.review.whyNone", { reason: noReview })}</p>}
       {s.note && <NoteText note={s.note} />}
     </div>
   );
@@ -996,6 +1003,7 @@ export function SessionDetail({
           <WaitList waits={s.waits} now={now} answers={waitAnswers} isPhone={isSmall} end={isLineInWait && replyLine} onDraft={setAnswerDraft} />
         )}
         {dockKind === "awaited" && commitBody && <pre className={styles.commitBody}>{commitBody}</pre>}
+        {dockKind === "awaited" && reviewPanel}
         {dockKind === "next" && nextBody}
         {dockKind === "mergeDone" && archiveMerge !== null && (
           <div className={styles.mergeDone}>

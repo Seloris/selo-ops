@@ -1,0 +1,136 @@
+/* sessions-live FR-188 to FR-190: a session's review, in the dock's « Ce qui est attendu ». */
+.panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.reason {
+  color: var(--warn);
+  font-weight: 500;
+}
+
+.pass {
+  color: var(--text-muted);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.part {
+  display: grid;
+  gap: 6px;
+}
+
+.part p {
+  margin: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.list {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* « Le code »: the files on the left, the diff beside them; one under the other below 640 px. */
+.code {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+
+.files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.file {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.file[aria-current="true"] {
+  background: var(--surface-2);
+}
+
+.fileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff {
+  min-width: 0;
+  overflow: auto;
+  max-height: 60vh;
+}
+
+.comment {
+  display: grid;
+  gap: 4px;
+  padding: 6px 8px;
+  border-left: 2px solid var(--warn);
+  background: var(--surface-2);
+}
+
+.commentActions {
+  display: flex;
+  gap: 6px;
+}
+
+@media (max-width: 639px) {
+  .code {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

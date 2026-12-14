@@ -132,3 +132,10 @@
     user-select: none;
   }
 }
+
+/* sessions-live FR-192: « {n} review », its sub-sessions waiting on the person. */
+.reviews {
+  align-self: center;
+  color: var(--warn);
+  font-size: 0.85em;
+}

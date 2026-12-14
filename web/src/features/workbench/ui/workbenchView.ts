@@ -28,18 +28,20 @@ export const statusColor = (status: EntryStatus) => `var(--land-${status.replace
 // once a landing session was launched for its commit, or while another landing session of the project runs (`session` BR-49).
 export type LaunchAvailability = "hidden" | "launched" | "running" | "ready";
 
-export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched">, isLandingRunning = false): LaunchAvailability =>
-  !isLandable(e) ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : "ready";
+// `project` BR-19: a held entry is never landed from here (its review validates it, sessions-live FR-188).
+export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched"> & { isHeld?: boolean }, isLandingRunning = false): LaunchAvailability =>
+  !isLandable(e) || e.isHeld === true ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : "ready";
 
 // `workbench` FR-25: the « Prêt » and interrupted entries not orphan whose landing session was not launched, oldest first.
 export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "readyAt">>(entries: E[]): E[] =>
   entries.filter((e) => isLandable(e) && !e.isLaunched).sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
 
 // `workbench` FR-35: what « Tout merger » or « Merger la sélection » lands: the checked entries still waiting once two are,
-// else every waiting one, in the queue's order; a single one is landed on its own (FR-11).
-export function trainOf<E extends Pick<LandingEntry, "worktree">>(waiting: E[], checked: ReadonlySet<string>): string[] {
-  const picked = waiting.filter((e) => checked.has(e.worktree)).map((e) => e.worktree);
-  return picked.length >= 2 ? picked : waiting.map((e) => e.worktree);
+// else every waiting one, in the queue's order; a single one is landed on its own (FR-11); a held one never (`project` BR-19).
+export function trainOf<E extends Pick<LandingEntry, "worktree"> & { isHeld?: boolean }>(waiting: E[], checked: ReadonlySet<string>): string[] {
+  const free = waiting.filter((e) => e.isHeld !== true);
+  const picked = free.filter((e) => checked.has(e.worktree)).map((e) => e.worktree);
+  return picked.length >= 2 ? picked : free.map((e) => e.worktree);
 }
 
 // `workbench` FR-25: the indicator's count, the worktrees landing now and the entries waiting.
@@ -58,6 +60,7 @@ const REFUSALS: Record<string, MessageKey> = {
   worktree_folder_missing: "workbench.error.folderMissing",
   worktree_open_failed: "workbench.error.openFailed",
   landing_launched: "workbench.error.launched",
+  landing_held: "workbench.error.held",
   cli_launch_off: "workbench.error.cliOff",
   claude_not_found: "workbench.error.claudeNotFound",
   launch_failed: "workbench.error.launchFailed",

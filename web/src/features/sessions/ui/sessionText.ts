@@ -139,7 +139,7 @@ export function toneOf(s: Session): DotTone {
   return state === "job-done" ? "done" : "idle";
 }
 
-export type AwaitedKind = "question" | "permission" | "commit" | "start" | "error";
+export type AwaitedKind = "question" | "permission" | "commit" | "start" | "error" | "review";
 
 export interface Awaited {
   kind: AwaitedKind;
@@ -159,6 +159,11 @@ export function awaitedOf(s: Session): Awaited | null {
   if (shown === "to-validate") {
     const text = tn("sessions.agent.proposalsWaiting", s.pendingProposals);
     return { kind: "question", label: t("sessions.awaited.proposals"), text, full: text, isCode: false };
+  }
+  // `session` BR-83: the review says why it stops the person.
+  if (shown === "awaiting-review" && s.review !== null) {
+    const text = s.review.reason ?? t(`sessions.review.kind.${s.review.kind}` as MessageKey);
+    return { kind: "review", label: t("sessions.state.awaiting-review"), text, full: text, isCode: false };
   }
   if (s.state === "awaiting-answer") {
     // A session outside selo, or a question the export missed, gives no text: Claude Code only says it awaits an answer.
