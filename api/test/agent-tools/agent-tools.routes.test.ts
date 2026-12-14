@@ -1188,7 +1188,6 @@ describe("agent tools", () => {
 
     it.each([
       ["the user file's « Merge »", () => ctx.settings.write(JSON.stringify({ env: { SELO_MERGE: "auto" } }))],
-      ["the user file's SELO_MODE auto", () => ctx.settings.write(JSON.stringify({ env: { SELO_MODE: "auto" } }))],
       ["the former « Merge automatique »", () => createAppSettingsRepository(ctx.db).write("automerge", [projectId])],
     ])("lands under %s", async (_case, arrange) => {
       // Arrange
@@ -1200,6 +1199,27 @@ describe("agent tools", () => {
 
       // Assert
       expect(ctx.launches).toHaveLength(1);
+    });
+
+    // A SELO_MODE auto only skips the yes: nothing changes until a preset or « Merge » is chosen.
+    it.each([
+      ["the user file's SELO_MODE auto", () => ctx.settings.write(JSON.stringify({ env: { SELO_MODE: "auto" } }))],
+      ["the project's SELO_MODE auto", () => writeFileSync(join(root, ".claude", "settings.local.json"), JSON.stringify({ env: { SELO_MODE: "auto" } }))],
+      ["the project's SELO_MODE manual over the user file's « Merge »", () => {
+        ctx.settings.write(JSON.stringify({ env: { SELO_MERGE: "auto" } }));
+        writeFileSync(join(root, ".claude", "settings.local.json"), JSON.stringify({ env: { SELO_MODE: "manual" } }));
+      }],
+    ])("lands nothing under %s alone", async (_case, arrange) => {
+      // Arrange
+      entry("older");
+      mkdirSync(join(root, ".claude"), { recursive: true });
+      arrange();
+
+      // Act
+      await ctx.app.autoLanding().tick();
+
+      // Assert
+      expect(ctx.launches).toEqual([]);
     });
 
     it("never starts a landing again for a commit already launched", async () => {

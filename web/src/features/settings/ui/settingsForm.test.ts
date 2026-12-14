@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { FLOW, INHERIT, PROJECT_PRESETS, QUESTIONS, shownFlowOf, shownPresetOf, worktreeDefaultOf, type ProjectPreset, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { FLOW, INHERIT, isBranchName, PROJECT_PRESETS, QUESTIONS, shownFlowOf, shownPresetOf, worktreeDefaultOf, type ProjectPreset, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -316,6 +316,7 @@ describe("a project's flow settings (projects FR-26)", () => {
     expect(shownFlowOf(flow("SELO_MERGE"), project({ SELO_MERGE: "auto" }), undefined)).toBe("auto");
     expect(shownFlowOf(flow("SELO_MERGE"), project({ SELO_MERGE: "turbo" }), undefined)).toBe("ask");
     expect(shownFlowOf(flow("SELO_REVIEW"), project({ SELO_REVIEW: "" }), undefined)).toBe("useful");
+    expect(shownFlowOf(flow("SELO_REVIEW"), project({ SELO_REVIEW: " always" }), undefined)).toBe("useful");
   });
 
   it("shows a choice being saved at once, « Hérité » for a key being removed", () => {
@@ -329,6 +330,13 @@ describe("a project's flow settings (projects FR-26)", () => {
     expect(shownPresetOf(project({}, "custom"), { preset: "careful" })).toBe("careful");
     expect(shownPresetOf(project({}, "developer"), { SELO_MERGE: "ask" })).toBe("developer");
     expect(PROJECT_PRESETS).toEqual(["fullAuto", "developer", "careful", "custom"]);
+  });
+});
+
+describe("isBranchName (projects FR-26)", () => {
+  it("takes a git branch name, refuses what the API refuses", () => {
+    for (const name of ["develop", "release/2.0", "feat/user-x_1"]) expect(isBranchName(name)).toBe(true);
+    for (const name of ["a b", "-f", "a..b", "main.lock", "feat/", "a;rm", ""]) expect(isBranchName(name)).toBe(false);
   });
 });
 
@@ -346,5 +354,7 @@ describe("worktreeDefaultOf (sessions-live FR-186)", () => {
     expect(worktreeDefaultOf(" ", "always")).toBe(false);
     expect(worktreeDefaultOf(null, " ")).toBe(false);
     expect(worktreeDefaultOf("sometimes", null)).toBe(false);
+    // The raw value, as the plugin reads it: a padded « always » is unknown.
+    expect(worktreeDefaultOf(" always ", null)).toBe(false);
   });
 });

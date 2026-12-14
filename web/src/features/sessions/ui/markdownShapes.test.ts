@@ -67,6 +67,11 @@ describe("splitShapes, a done heading that ends nothing", () => {
     expect(splitShapes(text)).toEqual([{ kind: "done", recap: "x", commits: [{ hash: "f677536", subject: "fix(a): b", where: "branch `main` · not pushed" }], changelog: "Fixed — y.", next: [] }]);
   });
 
+  it("reads Changelog: and Next: with no space after the colon", () => {
+    const text = "## ✅ JOB DONE\n> x\nChangelog:Fixed — y.\nNext:go on";
+    expect(splitShapes(text)).toEqual([{ kind: "done", recap: "x", commits: [], changelog: "Fixed — y.", next: [{ summary: "go on", prompt: null }] }]);
+  });
+
   it("keeps a footer holding a sentence with a colon as Markdown", () => {
     const text = "## ✅ JOB DONE\n> x\nAnd one more thing: why?";
     expect(splitShapes(text)).toEqual([{ kind: "markdown", text }]);

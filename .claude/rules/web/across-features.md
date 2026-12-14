@@ -11,7 +11,7 @@ The only imports from another feature, by the page or feature that reads, then b
 ## Projects page
 
 - **sessions:** `useSessionsQuery` and the pure helpers `sessionText.ts`, `panelWidth.ts`, `isOpen` of `sessionView.ts` and `usage.ts` (an answer's tokens), for its live sessions and its panel; `sessionsKeys`, by which its `useQuestions` reads the sessions' list again once a proposal is settled (its agents' counts, `researcher` BR-05).
-- **settings:** a project's own selo settings, `useProjectSettingsQuery`, `useSaveProjectSettingsMutation`, and `FLOW`, `INHERIT`, `PROJECT_PRESETS`, `shownFlowOf` and `shownPresetOf` of `settingsForm.ts` (projects FR-26); `useCliLaunchQuery` for the presets of `ProposalList` (sessions-live FR-131).
+- **settings:** a project's own selo settings, `useProjectSettingsQuery`, `useSaveProjectSettingsMutation`, and `FLOW`, `INHERIT`, `PROJECT_PRESETS`, `isBranchName`, `shownFlowOf` and `shownPresetOf` of `settingsForm.ts` (projects FR-26); `useCliLaunchQuery` for the presets of `ProposalList` (sessions-live FR-131).
 - **workbench:** `DevLaunchButton`, with `devLaunchDefaultsOf` and the `DevLaunch` types of `devLaunch.ts`, for a « Développement »'s « Oui » in `ProposalList` (workbench FR-53, sessions-live FR-131); `useOpenWorkbench`.
 
 ## Sessions page

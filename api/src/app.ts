@@ -319,7 +319,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     createAutoLanding({
       land,
       projectIds: () => projects.list().projects.map((p) => p.id),
-      isMergeAuto: async (id) => (await settings.readProject(id)).effective.SELO_MERGE === "auto",
+      isMergeAuto: (id) => settings.isAutoLanding(id),
       isLandingRunning,
     });
   app.use(landRoutes({ land, baseBranch, cleanup }));

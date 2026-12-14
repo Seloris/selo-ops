@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { seloSettings } from "../scripts/settings.mjs";
@@ -95,13 +97,42 @@ test("seloSettings: a new key wins over an old one", () => {
   assert.equal(seloSettings({ SELO_QUESTIONS: "business", SELO_PILOT: "auto" }).questions, "business");
 });
 
+test("seloSettings: per file, a file's SELO_MODE stands for its own SELO_COMMITS and SELO_MERGE before the overlay", () => {
+  // A user file converted to SELO_COMMITS/SELO_MERGE auto, a project still holding SELO_MODE manual: the project wins.
+  const user = { SELO_COMMITS: "auto", SELO_MERGE: "auto" };
+  const project = { SELO_MODE: "manual" };
+  const merged = { ...user, ...project };
+  assert.deepEqual(seloSettings(merged, [user, {}, project]), { ...DEFAULTS, commit: "ask", land: "ask" });
+  // The reverse: a user SELO_MODE auto, a project holding only SELO_COMMITS ask: Merge inherited from the user's mode.
+  assert.deepEqual(seloSettings({ SELO_MODE: "auto", SELO_COMMITS: "ask" }, [{ SELO_MODE: "auto" }, {}, { SELO_COMMITS: "ask" }]), { ...DEFAULTS, mode: "auto", commit: "ask", land: "auto" });
+  // A file's own new key beats its own SELO_MODE; an empty one does not.
+  assert.equal(seloSettings({}, [{ SELO_MODE: "auto", SELO_MERGE: "ask" }]).land, "ask");
+  assert.equal(seloSettings({}, [{ SELO_MODE: "auto", SELO_MERGE: "" }]).land, "auto");
+  // No file holds either: the env decides, as before.
+  assert.equal(seloSettings({ SELO_MERGE: "auto" }, [{}, {}, {}]).land, "auto");
+});
+
+const cliEnv = (extra) => ({ ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("SELO_"))), ...extra });
+
+test("CLI: reads the user file and the project's files per file", () => {
+  const home = mkdtempSync(join(tmpdir(), "selo-settings-home-"));
+  const project = mkdtempSync(join(tmpdir(), "selo-settings-project-"));
+  writeFileSync(join(home, "settings.json"), JSON.stringify({ env: { SELO_COMMITS: "auto", SELO_MERGE: "auto" } }));
+  mkdirSync(join(project, ".claude"));
+  writeFileSync(join(project, ".claude", "settings.local.json"), JSON.stringify({ env: { SELO_MODE: "manual" } }));
+  const out = spawnSync(process.execPath, [script], { cwd: project, env: cliEnv({ CLAUDE_CONFIG_DIR: home, SELO_COMMITS: "auto", SELO_MERGE: "auto", SELO_MODE: "manual" }), encoding: "utf8" });
+  assert.equal(out.status, 0);
+  assert.equal(JSON.parse(out.stdout).commit, "ask");
+  assert.equal(JSON.parse(out.stdout).land, "ask");
+});
+
 test("CLI: prints every key of its environment as JSON", () => {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("SELO_")));
-  Object.assign(env, {
+  const env = cliEnv({
+    CLAUDE_CONFIG_DIR: mkdtempSync(join(tmpdir(), "selo-settings-home-")),
     SELO_ROUTING: "on", SELO_MODE: "supervised", SELO_QUESTIONS: "business", SELO_SINGLE_COMMIT: "on", SELO_MERGE: "auto",
     SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "useful", SELO_TARGET: "develop", SELO_REFLECTION: "propose",
   });
-  const out = spawnSync(process.execPath, [script], { env, encoding: "utf8" });
+  const out = spawnSync(process.execPath, [script], { cwd: mkdtempSync(join(tmpdir(), "selo-settings-project-")), env, encoding: "utf8" });
   assert.equal(out.status, 0);
   assert.deepEqual(JSON.parse(out.stdout), {
     routing: "on", mode: "supervised", questions: "business", singleCommit: "on", commit: "auto", land: "auto",

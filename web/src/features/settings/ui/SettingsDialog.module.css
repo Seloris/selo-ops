@@ -345,6 +345,22 @@
     justify-self: stretch;
   }
 
+  /* app FR-08: a flow setting's choices under its name, wrapping, as the mockup's rows at 360 px. */
+  .choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .choice > [role="group"] {
+    flex-wrap: wrap;
+    justify-self: start;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .choice > [role="group"] > button {
+    height: calc(var(--control-h) - 12px);
+  }
+
   .role {
     grid-template-columns: minmax(0, 1fr) 32px;
     padding: 8px 8px 8px 12px;

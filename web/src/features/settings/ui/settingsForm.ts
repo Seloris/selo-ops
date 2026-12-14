@@ -83,11 +83,12 @@ export function refusedPaths(problem: unknown, sent: SettingChanges | undefined)
 
 export const roleKey = (role: Role) => `SELO_MODEL_${role.toUpperCase()}` as SettingKey;
 
-// As the selo plugin reads a value: trimmed, empty as absent.
+// As the selo plugin's manifest reads a model: trimmed, empty as absent.
 const set = (v: string | null) => (v !== null && v.trim() !== "" ? v.trim() : null);
 
-// `settings` BR-22: an unknown or absent value reads as the setting's default.
-export const flowOf = (setting: FlowSetting, value: string | null): string => setting.values.find((v) => v === set(value)) ?? setting.fallback;
+// `settings` BR-22: an unknown or absent value reads as the setting's default; the raw value compared, as the plugin's
+// settings.mjs and the API read a flow setting (only "" is absent, " always" unknown).
+export const flowOf = (setting: FlowSetting, value: string | null): string => setting.values.find((v) => v === value) ?? setting.fallback;
 
 // `settings` BR-02: an unknown preset reads as the default one.
 export function presetOf(value: string | null, catalog: Catalog): string {
@@ -135,6 +136,9 @@ export function shownFlowOf(setting: FlowSetting, settings: ProjectSettings, sav
   return raw === null ? INHERIT : flowOf(setting, raw);
 }
 
+// projects FR-26: « Branche cible » as the API takes it (the selo plugin's rule), so a refused name is said in French.
+export const isBranchName = (name: string) => /^[\w][\w./-]*$/u.test(name) && !name.includes("..") && !name.endsWith(".lock") && !name.endsWith("/");
+
 // projects FR-26: a preset being saved shows at once; any other save keeps the read one until the answer derives it.
 export const shownPresetOf = (settings: ProjectSettings, saving: ProjectChanges | undefined): ProjectPreset => saving?.preset ?? settings.preset;
 
@@ -143,7 +147,7 @@ export const shownPresetOf = (settings: ProjectSettings, saving: ProjectChanges 
 // its value); null while neither holds it, FR-49's last choice then holding.
 export function worktreeDefaultOf(projectRaw: string | null, userRaw: string | null | undefined): boolean | null {
   const raw = projectRaw ?? userRaw ?? null;
-  return raw === null ? null : set(raw) === "always";
+  return raw === null ? null : raw === "always";
 }
 
 // app FR-13: the monitor runs only beside the CLI mode (`bug-monitor` BR-02), so its switch waits for the first one.

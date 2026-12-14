@@ -6,7 +6,10 @@
 // SELO_COMMITS (auto | ask): a fastlane's commits on baseBranch go without asking, or wait for the person's yes → `commit`.
 // SELO_MERGE (auto | ask): a worktree's landing goes without asking, or waits for the person's yes → `land`.
 // While SELO_COMMITS or SELO_MERGE is absent or empty, SELO_MODE reads for it: manual (default) → ask and ask;
-// supervised → auto and ask; auto → auto and auto. `mode` prints SELO_MODE's value, for compatibility.
+// supervised → auto and ask; auto → auto and auto. `mode` prints SELO_MODE's value, for compatibility. Per file: the
+// CLI reads the user file, then the project's .claude/settings.json and settings.local.json, a file's SELO_MODE
+// standing for that file's own SELO_COMMITS and SELO_MERGE before the files overlay, so that a project still holding
+// SELO_MODE beats the SELO_COMMITS a converted user file holds (Claude Code's merged env cannot say whose key it is).
 // SELO_QUESTIONS, the questions: none | unforeseen | business | all (default), the default of `pilot`'s --questions.
 // SELO_SINGLE_COMMIT=on: build and fastlane commit the work once, at its end (the default of --single-commit); else off.
 // SELO_WORKTREE (always | never, default): `pilot` adds --worktree to a prompt without it when `always`.
@@ -18,7 +21,9 @@
 // The models (SELO_MODELS, SELO_MODEL_{ROLE}) are the person's too: manifest.mjs resolves them into the manifest's
 // `models`, which the skills already read. Prints { routing, mode, questions, singleCommit, commit, land, worktree,
 // review, codeReview, target, reflection } as JSON.
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Absent or empty: the old key's value; unknown: the default.
@@ -29,17 +34,24 @@ const branch = (value) => {
   return /^[\w][\w./-]*$/.test(name) && !name.includes("..") && !name.endsWith(".lock") && !name.endsWith("/") ? name : null;
 };
 
-export const seloSettings = (env = process.env) => {
+const modeOf = (value, old = "manual") => pick(value, ["manual", "supervised", "auto"], "manual", old);
+const commitOf = (mode) => (mode === "manual" ? "ask" : "auto");
+const landOf = (mode) => (mode === "auto" ? "auto" : "ask");
+// The last file, in overlay order, that holds the key or a SELO_MODE standing for it; undefined when none does.
+const perFile = (files, key, of) => files.reduce((value, file) => file[key] || (file.SELO_MODE ? of(modeOf(file.SELO_MODE)) : value), undefined);
+
+// `files`: the `env` blocks of the settings files, in overlay order (user first); none: the env alone decides.
+export const seloSettings = (env = process.env, files = []) => {
   const oldMode = env.SELO_LAND === "auto" ? "auto" : env.SELO_COMMIT === "auto" ? "supervised" : "manual";
-  const mode = pick(env.SELO_MODE, ["manual", "supervised", "auto"], "manual", oldMode);
+  const mode = modeOf(env.SELO_MODE, oldMode);
   const questions = pick(env.SELO_QUESTIONS, ["none", "unforeseen", "business", "all"], "all", env.SELO_PILOT === "auto" ? "none" : "all");
   return {
     routing: env.SELO_ROUTING === "on" ? "on" : "off",
     mode,
     questions,
     singleCommit: env.SELO_SINGLE_COMMIT === "on" ? "on" : "off",
-    commit: pick(env.SELO_COMMITS, ["auto", "ask"], "ask", mode === "manual" ? "ask" : "auto"),
-    land: pick(env.SELO_MERGE, ["auto", "ask"], "ask", mode === "auto" ? "auto" : "ask"),
+    commit: pick(perFile(files, "SELO_COMMITS", commitOf) ?? env.SELO_COMMITS, ["auto", "ask"], "ask", commitOf(mode)),
+    land: pick(perFile(files, "SELO_MERGE", landOf) ?? env.SELO_MERGE, ["auto", "ask"], "ask", landOf(mode)),
     worktree: pick(env.SELO_WORKTREE, ["always", "never"], "never"),
     review: pick(env.SELO_REVIEW, ["useful", "always"], "useful"),
     codeReview: pick(env.SELO_CODE_REVIEW, ["no", "open", "useful", "always"], "open"),
@@ -49,5 +61,16 @@ export const seloSettings = (env = process.env) => {
 };
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.stdout.write(JSON.stringify(seloSettings()) + "\n");
+  // A file missing or unreadable holds nothing; only its string values count, as Claude Code's env.
+  const envOf = (path) => {
+    try {
+      const env = JSON.parse(readFileSync(path, "utf8")).env;
+      return Object.fromEntries(Object.entries(env ?? {}).filter(([, v]) => typeof v === "string"));
+    } catch {
+      return {};
+    }
+  };
+  const userDir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
+  const files = [join(userDir, "settings.json"), join(".claude", "settings.json"), join(".claude", "settings.local.json")].map(envOf);
+  process.stdout.write(JSON.stringify(seloSettings(process.env, files)) + "\n");
 }

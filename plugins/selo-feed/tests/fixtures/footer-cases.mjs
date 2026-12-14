@@ -37,6 +37,13 @@ export const CASES = [
     status: null,
   },
   {
+    name: "Changelog: and Next: with no space after the colon still read",
+    message: "## ✅ JOB DONE\n> x\nChangelog:Fixed — y.\nNext:go on",
+    done: { recap: "x", commits: [], changelog: "Fixed — y.", next: [{ summary: "go on", prompt: null }] },
+    commit: null,
+    status: null,
+  },
+  {
     name: "a sentence with a colon is no footer line",
     message: "## ✅ JOB DONE\n> x\nAnd one more thing: why?",
     done: null,

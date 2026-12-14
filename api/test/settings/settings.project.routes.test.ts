@@ -155,17 +155,34 @@ describe("project settings routes", () => {
       expect(settings.effective).toMatchObject(levels);
     });
 
-    it("lets a new key of the user file win over the project's SELO_MODE", async () => {
+    it("reads the project's SELO_MODE per file, over the new keys of the user file", async () => {
       // Arrange
-      ctx.settings.write(JSON.stringify({ env: { SELO_COMMITS: "auto" } }));
+      ctx.settings.write(JSON.stringify({ env: { SELO_COMMITS: "auto", SELO_MERGE: "auto" } }));
       writeLocal(JSON.stringify({ env: { SELO_MODE: "manual" } }));
 
       // Act
       const settings = await read();
 
       // Assert
-      expect(settings.values).toMatchObject({ SELO_COMMITS: null, SELO_MERGE: "ask" });
-      expect(settings.effective).toMatchObject({ SELO_COMMITS: "auto", SELO_MERGE: "ask" });
+      expect(settings.values).toMatchObject({ SELO_COMMITS: "ask", SELO_MERGE: "ask" });
+      expect(settings.effective).toMatchObject({ SELO_COMMITS: "ask", SELO_MERGE: "ask" });
+    });
+
+    // A user save converts the user's SELO_MODE auto; the project's SELO_MODE manual still holds.
+    it("keeps the project's SELO_MODE manual after a user save converts the user's SELO_MODE auto", async () => {
+      // Arrange
+      ctx.settings.write(JSON.stringify({ env: { SELO_MODE: "auto" } }));
+      writeLocal(JSON.stringify({ env: { SELO_MODE: "manual" } }));
+      const before = await read();
+
+      // Act
+      await request(ctx.app).patch("/v1/settings").send({ SELO_QUESTIONS: "none" }).expect(200);
+      const after = await read();
+
+      // Assert
+      expect(before.effective).toMatchObject({ SELO_COMMITS: "ask", SELO_MERGE: "ask" });
+      expect(after.effective).toMatchObject({ SELO_COMMITS: "ask", SELO_MERGE: "ask" });
+      expect(after.inherited).toMatchObject({ SELO_COMMITS: "auto", SELO_MERGE: "auto" });
     });
 
     it("reads the former « Merge automatique » as « Seul quand rien n'attend » while neither file holds SELO_MERGE", async () => {
@@ -474,10 +491,10 @@ describe("project settings routes", () => {
     });
 
     // `settings` BR-23: no choice lost, the effective values the same before and after.
-    it("converts the project's SELO_MODE on its first save, for the keys neither file holds", async () => {
+    it("converts the project's SELO_MODE on its first save, for the keys its file does not hold", async () => {
       // Arrange
       ctx.settings.write(JSON.stringify({ env: { SELO_MERGE: "ask" } }));
-      writeLocal(JSON.stringify({ env: { A: "1", SELO_MODE: "auto" } }));
+      writeLocal(JSON.stringify({ env: { A: "1", SELO_MODE: "auto", SELO_COMMITS: "ask" } }));
       const before = await read();
 
       // Act
@@ -485,7 +502,7 @@ describe("project settings routes", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(localJson()).toEqual({ env: { A: "1", SELO_COMMITS: "auto", SELO_QUESTIONS: "none" } });
+      expect(localJson()).toEqual({ env: { A: "1", SELO_COMMITS: "ask", SELO_MERGE: "auto", SELO_QUESTIONS: "none" } });
       expect(projectSettingsSchema.parse(res.body).effective).toEqual({ ...before.effective, SELO_QUESTIONS: "none" });
     });
 

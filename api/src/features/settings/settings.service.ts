@@ -39,6 +39,8 @@ export interface SettingsService {
   // Without the git check (`settings` BR-10): the effective values only.
   readProject(projectId: string): Promise<ProjectSettings>;
   showProject(projectId: string): Promise<ProjectSettings>;
+  // `settings` BR-25: whether Selo Ops lands the project's « Prêt » entries by itself.
+  isAutoLanding(projectId: string): Promise<boolean>;
   saveProject(projectId: string, changes: ProjectSettingChanges): Promise<ProjectSettings>;
 }
 
@@ -101,15 +103,28 @@ export function presetOf(levels: FlowLevels, baseBranch: string | null): Project
   return PRESET_IDS.find((id) => (isAnyTarget(id) || isBase) && FLOW_KEYS.every((key) => PROJECT_PRESETS[id][key] === levels[key])) ?? "custom";
 }
 
-// `settings` BR-23: a project's env with what its SELO_MODE and its former « Merge automatique » stood for, for the keys
-// neither file holds, its SELO_MODE dropped; a value of the project's own written even when the default.
+// `settings` BR-23: a project's env with what its SELO_MODE stood for, per file (the keys the project's file does not
+// hold, whatever the user file holds: a user save converting the user's SELO_MODE must not override the project's), and
+// its former « Merge automatique » for SELO_MERGE while neither file holds it; its SELO_MODE dropped; a value of the
+// project's own written even when the default. Keep in step with the plugin's scripts/settings.mjs.
 function projectWithDerived(env: Env, userEnv: Env, isAutomerge: boolean): Env {
   const { SELO_MODE: projectMode, ...rest } = env;
-  const isHeld = (key: string) => isSet(env[key]) || isSet(userEnv[key]);
   const mode = isSet(projectMode) ? modeOf({ SELO_MODE: projectMode }) : null;
-  if (!isHeld("SELO_COMMITS") && mode !== null) rest.SELO_COMMITS = commitsOf(mode);
-  if (!isHeld("SELO_MERGE") && (isAutomerge || mode !== null)) rest.SELO_MERGE = isAutomerge ? "auto" : mergeOf(mode ?? "manual");
+  if (!isSet(env.SELO_COMMITS) && mode !== null) rest.SELO_COMMITS = commitsOf(mode);
+  if (!isSet(env.SELO_MERGE)) {
+    if (isAutomerge && !isSet(userEnv.SELO_MERGE)) rest.SELO_MERGE = "auto";
+    else if (mode !== null) rest.SELO_MERGE = mergeOf(mode);
+  }
   return rest;
+}
+
+// `settings` BR-25: whether Selo Ops lands by itself: an explicit SELO_MERGE auto (the project's file first, then the
+// user's) or the former « Merge automatique »; a SELO_MODE auto alone never (it only skips the yes).
+function isAutoLandingOf(env: Env, userEnv: Env, isAutomerge: boolean): boolean {
+  if (isSet(env.SELO_MERGE)) return env.SELO_MERGE === "auto";
+  if (isAutomerge && !isSet(userEnv.SELO_MERGE)) return true;
+  if (isSet(env.SELO_MODE)) return false;
+  return userEnv.SELO_MERGE === "auto";
 }
 
 export function createSettingsService({
@@ -221,6 +236,7 @@ export function createSettingsService({
     read: () => toSettings(readFile()),
     readProject,
     showProject: async (projectId) => withWarning(projectId, await readProject(projectId)),
+    isAutoLanding: async (projectId) => isAutoLandingOf(envOf(readOf(projectFile(projectId))) ?? {}, envOf(readFile()) ?? {}, await isAutomergeOf(projectId)),
     // `settings` BR-23, BR-24: a preset's values first, the keys given over them; SELO_MODE and the former « Merge
     // automatique » converted on the save that writes the file, the latter cleared by any save not refused (« Hérité »
     // included: the person's choice).

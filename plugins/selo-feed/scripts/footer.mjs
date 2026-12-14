@@ -5,8 +5,9 @@
 
 export const DONE_HEADING = /^##\s*(?:✅\s*)?JOB DONE\s*$/;
 // The lines a footer may hold after its heading; anything else and there is no footer. A `{Word}: …` line this module
-// does not know is accepted and ignored, so a newer writer's line never voids the footer.
-export const FOOTER_LINE = /^(?:>|`[0-9a-f]{7,40}`|[A-Z][A-Za-z-]*:(?:\s|$)|$)/;
+// does not know is accepted and ignored, so a newer writer's line never voids the footer; `Changelog:` and `Next:` keep
+// their own alternatives, a space after the colon optional as before.
+export const FOOTER_LINE = /^(?:>|`[0-9a-f]{7,40}`|Changelog:|Next:|[A-Z][A-Za-z-]*:(?:\s|$)|$)/;
 export const COMMIT_LINE = /^`([0-9a-f]{7,40})`\s+(.*)$/;
 export const CHANGELOG_LINE = /^Changelog:\s*(.+)$/;
 // Next: {summary} · `{prompt}`, the prompt optional.
