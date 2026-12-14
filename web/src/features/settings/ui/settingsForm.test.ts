@@ -342,8 +342,9 @@ describe("worktreeDefaultOf (sessions-live FR-186)", () => {
     expect(worktreeDefaultOf(null, undefined)).toBeNull();
   });
 
-  it("reads an empty value as unset and an unknown one as « Jamais » (settings BR-22)", () => {
-    expect(worktreeDefaultOf(" ", "always")).toBe(true);
+  it("reads the project's empty or unknown value as « Jamais », whatever the user's (settings BR-22)", () => {
+    expect(worktreeDefaultOf(" ", "always")).toBe(false);
+    expect(worktreeDefaultOf(null, " ")).toBe(false);
     expect(worktreeDefaultOf("sometimes", null)).toBe(false);
   });
 });

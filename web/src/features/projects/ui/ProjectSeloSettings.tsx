@@ -40,12 +40,14 @@ export function ProjectSeloSettings({
   const row = (setting: FlowSetting) => (
     <div key={setting.key} className={styles.seloSetting}>
       <span className={styles.seloSettingName}>{t(`settings.flow.${setting.name}.label` as MessageKey)}</span>
+      <div className={styles.seloSettingControl}>
       <Segmented
         label={t(`settings.flow.${setting.name}.label` as MessageKey)}
         value={shownFlowOf(setting, settings, saving)}
         onChange={(v) => onSave({ [setting.key]: v === INHERIT ? null : v })}
         options={[{ value: INHERIT, label: inherited(flowWord(setting, settings.inherited[setting.key])) }, ...setting.values.map((v) => ({ value: v, label: flowWord(setting, v) }))]}
       />
+      </div>
     </div>
   );
   return (
@@ -63,6 +65,7 @@ export function ProjectSeloSettings({
       <fieldset className={styles.seloSettingsRows} disabled={isUnreadable}>
         <div className={styles.seloSetting}>
           <span className={styles.seloSettingName}>{t("projects.settings.preset.label")}</span>
+          <div className={styles.seloSettingControl}>
           <Segmented
             label={t("projects.settings.preset.label")}
             value={shownPresetOf(settings, saving)}
@@ -74,6 +77,7 @@ export function ProjectSeloSettings({
               ...(p === "custom" ? { disabled: true, title: t("projects.settings.preset.customHint") } : {}),
             }))}
           />
+          </div>
         </div>
         {FLOW.slice(0, BEFORE_TARGET).map(row)}
         <TargetRow settings={settings} saving={saving} onSave={onSave} />

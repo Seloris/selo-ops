@@ -97,6 +97,13 @@
   min-width: 11em;
 }
 
+/* A choice wider than a phone scrolls sideways in its row rather than overflowing the page. */
+.seloSettingControl {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .seloSettingsNote {
   color: var(--text-muted);
 }

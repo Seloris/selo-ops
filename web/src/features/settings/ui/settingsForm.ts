@@ -139,10 +139,11 @@ export function shownFlowOf(setting: FlowSetting, settings: ProjectSettings, sav
 export const shownPresetOf = (settings: ProjectSettings, saving: ProjectChanges | undefined): ProjectPreset => saving?.preset ?? settings.preset;
 
 // sessions-live FR-186: « Nouveau worktree » from « Worktree », the project's file over the user's, any value but
-// « Toujours » reading as « Jamais » (BR-22); null while neither sets it, FR-49's last choice then holding.
+// « Toujours », an empty one included, reading as « Jamais » (BR-22: the session's env takes the project's key whatever
+// its value); null while neither holds it, FR-49's last choice then holding.
 export function worktreeDefaultOf(projectRaw: string | null, userRaw: string | null | undefined): boolean | null {
-  const raw = set(projectRaw) ?? set(userRaw ?? null);
-  return raw === null ? null : raw === "always";
+  const raw = projectRaw ?? userRaw ?? null;
+  return raw === null ? null : set(raw) === "always";
 }
 
 // app FR-13: the monitor runs only beside the CLI mode (`bug-monitor` BR-02), so its switch waits for the first one.
