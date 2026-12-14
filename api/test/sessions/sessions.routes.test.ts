@@ -47,7 +47,7 @@ describe("sessions routes", () => {
       const body = await list();
 
       // Assert
-      expect(body).toEqual({ sessions: [], projects: [], plugins: [], agents: [], olderArchived: [], questionSheets: [] });
+      expect(body).toEqual({ sessions: [], projects: [], plugins: [], agents: [], olderArchived: [], questionSheets: [], reflections: [] });
     });
 
     it.each([
