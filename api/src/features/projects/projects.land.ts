@@ -12,8 +12,8 @@ const ON_BASE_CACHE_MS = 30_000;
 
 const byReadyAt = (a: { readyAt: string }, b: { readyAt: string }) => a.readyAt.localeCompare(b.readyAt);
 
-// `workbench` FR-11, FR-35: the Dashboard Projet's two ways to land, the only ones (`dev-agent` BR-03): no landing starts
-// on its own, whatever the mode.
+// `workbench` FR-11, FR-35: the Dashboard Projet's two ways to land, which the dev agent's tools (`dev-agent` BR-17) and
+// Selo Ops' own landings (`settings` BR-25, `createAutoLanding`) go through too.
 export function createLandService({
   projects,
   launch,
@@ -120,3 +120,37 @@ export function createLandService({
 }
 
 export type LandService = ReturnType<typeof createLandService>;
+
+// `settings` BR-25: Selo Ops' own landings, whose tick the server runs on a timer and the tests by hand: for each project
+// whose « Merge » is « Seul quand rien n'attend », its oldest « Prêt » entry not orphan nor launched, while no landing of
+// the project runs, through « Merger »'s own launch and refusals. A refusal or a failure is logged once, never thrown.
+export function createAutoLanding({
+  land,
+  projectIds,
+  isMergeAuto,
+  isLandingRunning,
+}: {
+  land: Pick<LandService, "landings" | "launchLanding">;
+  projectIds: () => string[];
+  isMergeAuto: (projectId: string) => Promise<boolean>;
+  isLandingRunning: (projectId: string) => Promise<boolean>;
+}) {
+  const lastFailure = new Map<string, string>();
+  return {
+    async tick(): Promise<void> {
+      for (const id of projectIds()) {
+        try {
+          if (!(await isMergeAuto(id)) || (await isLandingRunning(id))) continue;
+          const next = (await land.landings(id)).entries.filter((e) => e.status === "ready" && !e.isOrphan && !e.isLaunched).sort(byReadyAt)[0];
+          if (next === undefined) continue;
+          await land.launchLanding(id, next.worktree);
+          lastFailure.delete(id);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          if (lastFailure.get(id) !== message) console.warn(`automatic landing of ${id} not started:`, message);
+          lastFailure.set(id, message);
+        }
+      }
+    },
+  };
+}

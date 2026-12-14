@@ -155,20 +155,21 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toMatch(/with its decisions/);
   });
 
-  // `dev-agent` BR-03, BR-17: it lands through its merge tools, on the person's request or by itself under « Merge automatique ».
-  it("lands only on the person's request or by itself while « Merge automatique » is on, never answering a child's landing question", () => {
+  // `dev-agent` BR-03, BR-17: it lands through its merge tools on the person's request alone, Selo Ops landing the rest (`settings` BR-25).
+  it("lands only on the person's request, never answering a child's landing question", () => {
     // Act
     const text = devAgentInstructionsOf(place);
 
     // Assert
     expect(text).toContain("never answer a child's landing question");
     for (const name of ["list_landings", "land", "remove_landing", "archive_merged_sessions", "clean_worktrees"]) expect(text).toContain(name);
-    expect(text).toContain("Land only on the person's explicit request in this session, or, while list_landings or your events say « Merge automatique » is on, every entry « Prêt » by yourself");
+    expect(text).toContain("Land only on the person's explicit request in this session (Selo Ops lands the rest itself");
+    expect(text).not.toContain("by yourself");
     expect(text).toContain("refused landing_running: wait for that landing's event");
     expect(text).toContain("A landing's conflict or business question stays in its landing session");
     expect(text).toContain("Remove an entry (remove_landing), archive the merged sessions (archive_merged_sessions) and remove worktrees only on the person's request");
     expect(text).toContain("tell the person that it waits in « File de merge »");
-    expect(text).toContain("by yourself: land, one worktree, or several at once as one release train; never \"isQuotaOverride\" unless the person asks it");
+    expect(text).toContain("says so): land, one worktree, or several at once as one release train; never \"isQuotaOverride\" unless the person asks it");
     expect(text).toContain("clean_worktrees with no argument lists those « Nettoyer » would remove, then with the names the person approved removes them");
     expect(text).not.toMatch(/Land the worktree|"landing":|Release train|never land yourself/);
   });
@@ -271,7 +272,7 @@ describe("devAgentInstructionsOf", () => {
     // `session` BR-69, ticket #189: the language recalled last, the launch prompt keeping its own rule.
     expect(DEV_AGENT_REMINDER.endsWith("\n\nAnswer the person in French.")).toBe(true);
     expect(devAgentInstructionsOf(place)).toContain("Talk to the person in French");
-    expect(DEV_AGENT_REMINDER).toContain("you never answer a child's landing question and land only on the person's explicit request or, while « Merge automatique » is on, its « Prêt » entries by yourself");
+    expect(DEV_AGENT_REMINDER).toContain("you never answer a child's landing question and land only on the person's explicit request;");
     expect(DEV_AGENT_REMINDER).toContain("you never do project work yourself");
     // `dev-agent` BR-04, BR-16: the ticket-first rule survives a compaction.
     for (const text of [DEV_AGENT_REMINDER, DEV_AGENT_EVENTS_REMINDER]) expect(text).toContain("a request of the person to change the code first becomes a ticket (create_ticket, then launch_ticket)");
@@ -292,7 +293,7 @@ describe("devAgentInstructionsOf", () => {
     // Assert
     expect(DEV_AGENT_EVENTS_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
     expect(DEV_AGENT_EVENTS_REMINDER.endsWith("\n\nAnswer the person in French.")).toBe(true);
-    expect(DEV_AGENT_EVENTS_REMINDER).toContain("land only on the person's explicit request or, while « Merge automatique » is on, its « Prêt » entries by yourself");
+    expect(DEV_AGENT_EVENTS_REMINDER).toContain("land only on the person's explicit request;");
     expect(DEV_AGENT_EVENTS_REMINDER).toContain("a turn that ends a job ends with the « ✅ JOB DONE » footer");
     expect(DEV_AGENT_EVENTS_REMINDER).toContain("you never do project work yourself");
     expect(DEV_AGENT_EVENTS_REMINDER).toContain("Every other rule of your first prompt's step 6 still holds");

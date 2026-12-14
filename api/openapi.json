@@ -5229,18 +5229,6 @@
         ],
         "additionalProperties": false
       },
-      "Automerge": {
-        "type": "object",
-        "properties": {
-          "isOn": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "isOn"
-        ],
-        "additionalProperties": false
-      },
       "CleanupPreview": {
         "type": "object",
         "properties": {
@@ -7261,13 +7249,43 @@
               "null"
             ]
           },
-          "SELO_MODE": {
+          "SELO_QUESTIONS": {
             "type": [
               "string",
               "null"
             ]
           },
-          "SELO_QUESTIONS": {
+          "SELO_COMMITS": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_WORKTREE": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_CODE_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_MERGE": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_REFLECTION": {
             "type": [
               "string",
               "null"
@@ -7283,8 +7301,13 @@
           "SELO_MODEL_EXPLORER",
           "SELO_ROUTING",
           "SELO_SINGLE_COMMIT",
-          "SELO_MODE",
-          "SELO_QUESTIONS"
+          "SELO_QUESTIONS",
+          "SELO_COMMITS",
+          "SELO_WORKTREE",
+          "SELO_REVIEW",
+          "SELO_CODE_REVIEW",
+          "SELO_MERGE",
+          "SELO_REFLECTION"
         ]
       },
       "SeloOpsSettings": {
@@ -7516,74 +7539,86 @@
           "values": {
             "type": "object",
             "properties": {
-              "SELO_MODE": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
               "SELO_QUESTIONS": {
                 "type": [
                   "string",
                   "null"
                 ]
+              },
+              "SELO_COMMITS": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_SINGLE_COMMIT": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_WORKTREE": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_REVIEW": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_CODE_REVIEW": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_MERGE": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_REFLECTION": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_TARGET": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
-              "SELO_MODE",
-              "SELO_QUESTIONS"
+              "SELO_QUESTIONS",
+              "SELO_COMMITS",
+              "SELO_SINGLE_COMMIT",
+              "SELO_WORKTREE",
+              "SELO_REVIEW",
+              "SELO_CODE_REVIEW",
+              "SELO_MERGE",
+              "SELO_REFLECTION",
+              "SELO_TARGET"
             ]
           },
           "inherited": {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "manual",
-                  "supervised",
-                  "auto"
-                ]
-              },
-              "questions": {
-                "type": "string",
-                "enum": [
-                  "all",
-                  "business",
-                  "unforeseen",
-                  "none"
-                ]
-              }
-            },
-            "required": [
-              "mode",
-              "questions"
-            ]
+            "$ref": "#/components/schemas/FlowLevels"
           },
           "effective": {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "manual",
-                  "supervised",
-                  "auto"
-                ]
-              },
-              "questions": {
-                "type": "string",
-                "enum": [
-                  "all",
-                  "business",
-                  "unforeseen",
-                  "none"
-                ]
-              }
-            },
-            "required": [
-              "mode",
-              "questions"
+            "$ref": "#/components/schemas/FlowLevels"
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "fullAuto",
+              "developer",
+              "careful",
+              "custom"
             ]
           },
           "warning": {
@@ -7604,22 +7639,102 @@
           "values",
           "inherited",
           "effective",
+          "preset",
           "warning"
+        ]
+      },
+      "FlowLevels": {
+        "type": "object",
+        "properties": {
+          "SELO_QUESTIONS": {
+            "type": "string",
+            "enum": [
+              "all",
+              "business",
+              "unforeseen",
+              "none"
+            ]
+          },
+          "SELO_COMMITS": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "auto"
+            ]
+          },
+          "SELO_SINGLE_COMMIT": {
+            "type": "string",
+            "enum": [
+              "off",
+              "on"
+            ]
+          },
+          "SELO_WORKTREE": {
+            "type": "string",
+            "enum": [
+              "never",
+              "always"
+            ]
+          },
+          "SELO_REVIEW": {
+            "type": "string",
+            "enum": [
+              "useful",
+              "always"
+            ]
+          },
+          "SELO_CODE_REVIEW": {
+            "type": "string",
+            "enum": [
+              "open",
+              "no",
+              "useful",
+              "always"
+            ]
+          },
+          "SELO_MERGE": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "auto"
+            ]
+          },
+          "SELO_TARGET": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_REFLECTION": {
+            "type": "string",
+            "enum": [
+              "notes",
+              "propose",
+              "off"
+            ]
+          }
+        },
+        "required": [
+          "SELO_QUESTIONS",
+          "SELO_COMMITS",
+          "SELO_SINGLE_COMMIT",
+          "SELO_WORKTREE",
+          "SELO_REVIEW",
+          "SELO_CODE_REVIEW",
+          "SELO_MERGE",
+          "SELO_TARGET",
+          "SELO_REFLECTION"
         ]
       },
       "ProjectSeloSettingChanges": {
         "type": "object",
         "properties": {
-          "SELO_MODE": {
-            "type": [
-              "string",
-              "null"
-            ],
+          "preset": {
+            "type": "string",
             "enum": [
-              "manual",
-              "supervised",
-              "auto",
-              null
+              "fullAuto",
+              "developer",
+              "careful"
             ]
           },
           "SELO_QUESTIONS": {
@@ -7634,12 +7749,95 @@
               "none",
               null
             ]
+          },
+          "SELO_COMMITS": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ask",
+              "auto",
+              null
+            ]
+          },
+          "SELO_SINGLE_COMMIT": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "off",
+              "on",
+              null
+            ]
+          },
+          "SELO_WORKTREE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "never",
+              "always",
+              null
+            ]
+          },
+          "SELO_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "useful",
+              "always",
+              null
+            ]
+          },
+          "SELO_CODE_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "open",
+              "no",
+              "useful",
+              "always",
+              null
+            ]
+          },
+          "SELO_MERGE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ask",
+              "auto",
+              null
+            ]
+          },
+          "SELO_TARGET": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "SELO_REFLECTION": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "notes",
+              "propose",
+              "off",
+              null
+            ]
           }
         },
-        "required": [
-          "SELO_MODE",
-          "SELO_QUESTIONS"
-        ],
         "additionalProperties": false
       },
       "SeloSettingChanges": {
@@ -7738,17 +7936,6 @@
               "on"
             ]
           },
-          "SELO_MODE": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "supervised",
-              "auto",
-              null
-            ]
-          },
           "SELO_QUESTIONS": {
             "type": [
               "string",
@@ -7758,6 +7945,65 @@
               "business",
               "unforeseen",
               "none",
+              null
+            ]
+          },
+          "SELO_COMMITS": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "auto"
+            ]
+          },
+          "SELO_WORKTREE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "always"
+            ]
+          },
+          "SELO_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "always"
+            ]
+          },
+          "SELO_CODE_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "no",
+              "useful",
+              "always",
+              null
+            ]
+          },
+          "SELO_MERGE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "auto"
+            ]
+          },
+          "SELO_REFLECTION": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "propose",
+              "off",
               null
             ]
           },
@@ -14481,99 +14727,6 @@
         }
       }
     },
-    "/v1/projects/{id}/automerge": {
-      "get": {
-        "summary": "Whether the project's « Merge automatique » is on: its dev agent then lands its « Prêt » entries by itself",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The switch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Automerge"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "summary": "Switch the project's « Merge automatique » on or off, kept in Selo Ops' own data, a landing running or not",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Automerge"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The switch saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Automerge"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a switch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/projects/{id}/worktrees/cleanup": {
       "get": {
         "summary": "The worktrees whose work is on the base branch, with their size and, for those never removed, the reason",
@@ -16466,7 +16619,7 @@
     },
     "/v1/projects/{id}/settings": {
       "get": {
-        "summary": "A project's own SELO_MODE and SELO_QUESTIONS (its .claude/settings.local.json), with what they inherit and the effective values",
+        "summary": "A project's own flow settings (its .claude/settings.local.json), with what they inherit, the effective values and the preset",
         "parameters": [
           {
             "schema": {
@@ -16480,7 +16633,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The project's own selo settings, the inherited and the effective ones",
+            "description": "The project's own flow settings, the inherited and the effective ones, the preset",
             "content": {
               "application/json": {
                 "schema": {
@@ -16512,7 +16665,7 @@
         }
       },
       "put": {
-        "summary": "Save a project's own SELO_MODE and SELO_QUESTIONS: the file read again, only these keys of its env block written, null removing one",
+        "summary": "Save a project's own flow settings, or a preset's: the file read again, only these keys of its env block written, null removing one, SELO_MODE converted",
         "parameters": [
           {
             "schema": {
@@ -16535,7 +16688,7 @@
         },
         "responses": {
           "200": {
-            "description": "The project's own selo settings, the inherited and the effective ones",
+            "description": "The project's own flow settings, the inherited and the effective ones, the preset",
             "content": {
               "application/json": {
                 "schema": {
@@ -19725,7 +19878,7 @@
     },
     "/v1/agent-tools/list_landings": {
       "get": {
-        "summary": "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall), automerge (its « Merge automatique ») and mergedSessionCount (the merged sessions archive_merged_sessions would archive).",
+        "summary": "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall) and mergedSessionCount (the merged sessions archive_merged_sessions would archive).",
         "parameters": [
           {
             "schema": {
@@ -19893,9 +20046,6 @@
                         "worktrees"
                       ]
                     },
-                    "automerge": {
-                      "type": "boolean"
-                    },
                     "mergedSessionCount": {
                       "type": "integer",
                       "minimum": 0
@@ -19906,7 +20056,6 @@
                     "skippedFiles",
                     "isLandingRunning",
                     "runningLanding",
-                    "automerge",
                     "mergedSessionCount"
                   ]
                 }
@@ -19938,7 +20087,7 @@
     },
     "/v1/agent-tools/land": {
       "post": {
-        "summary": "Land entries of your project's « File de merge », only on the person's explicit request or, while automerge is on, its « Prêt » entries by yourself (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks).",
+        "summary": "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks).",
         "parameters": [
           {
             "schema": {

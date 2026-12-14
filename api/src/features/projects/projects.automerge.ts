@@ -1,7 +1,7 @@
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import type { ProjectService } from "./projects.service.js";
 
-// `settings` BR-21: « Merge automatique », the ids of the projects it is on for, in Selo Ops' own data; off while never set.
+// `settings` BR-23: the former « Merge automatique », the ids of the projects it was on for, in Selo Ops' own data; read
+// as « Merge : Seul quand rien n'attend » until the project's first save clears it.
 const AUTOMERGE = "automerge";
 
 export async function automergeProjectsOf(appSettings: Pick<AppSettingsRepository, "read">): Promise<string[]> {
@@ -9,20 +9,6 @@ export async function automergeProjectsOf(appSettings: Pick<AppSettingsRepositor
   return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : [];
 }
 
-// `workbench` FR-66: read and saved beside the base branch of « Réglages du projet », a landing running or not.
-export function createAutomergeService({ appSettings, projects }: { appSettings: Pick<AppSettingsRepository, "read" | "write">; projects: Pick<ProjectService, "baseOf"> }) {
-  return {
-    show: async (projectId: string): Promise<{ isOn: boolean }> => {
-      projects.baseOf(projectId);
-      return { isOn: (await automergeProjectsOf(appSettings)).includes(projectId) };
-    },
-    save: async (projectId: string, isOn: boolean): Promise<{ isOn: boolean }> => {
-      projects.baseOf(projectId);
-      const others = (await automergeProjectsOf(appSettings)).filter((id) => id !== projectId);
-      await appSettings.write(AUTOMERGE, isOn ? [...others, projectId] : others);
-      return { isOn };
-    },
-  };
+export async function clearAutomerge(appSettings: Pick<AppSettingsRepository, "read" | "write">, projectId: string): Promise<void> {
+  await appSettings.write(AUTOMERGE, (await automergeProjectsOf(appSettings)).filter((id) => id !== projectId));
 }
-
-export type AutomergeService = ReturnType<typeof createAutomergeService>;

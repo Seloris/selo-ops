@@ -51,18 +51,36 @@ describe("settings routes", () => {
 
       // Assert
       expect(settings.state).toBe("ok");
-      expect(settings.values).toMatchObject({ SELO_MODELS: "turbo", SELO_MODEL_REVIEWER: "fable", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", SELO_MODE: null, SELO_QUESTIONS: null });
+      expect(settings.values).toMatchObject({ SELO_MODELS: "turbo", SELO_MODEL_REVIEWER: "fable", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: null });
       expect(settings.values).not.toHaveProperty("OTHER");
     });
 
+    it("returns the flow settings as the file holds them, an unknown one included", async () => {
+      // Arrange
+      const shown = { SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "maybe" };
+      ctx.settings.write(JSON.stringify({ env: { ...shown, SELO_TARGET: "develop" } }));
+
+      // Act
+      const settings = await read();
+
+      // Assert
+      expect(settings.values).toMatchObject(shown);
+      // `settings` BR-02: « Branche cible » is a project's alone.
+      expect(settings.values).not.toHaveProperty("SELO_TARGET");
+    });
+
+    // `settings` BR-09, BR-23: SELO_MODE and the old keys read for the new keys while absent, a default as null.
     it.each([
-      ["no old key", {}, { SELO_MODE: null, SELO_QUESTIONS: null }],
-      ["the landing without a yes", { SELO_LAND: "auto", SELO_COMMIT: "auto" }, { SELO_MODE: "auto", SELO_QUESTIONS: null }],
-      ["the commits without a yes", { SELO_COMMIT: "auto" }, { SELO_MODE: "supervised", SELO_QUESTIONS: null }],
-      ["the autonomous pilot", { SELO_PILOT: "auto" }, { SELO_MODE: null, SELO_QUESTIONS: "none" }],
-      ["old keys set to ask", { SELO_COMMIT: "ask", SELO_PILOT: "ask", SELO_LAND: "ask" }, { SELO_MODE: null, SELO_QUESTIONS: null }],
-      ["the new keys beside old ones", { SELO_MODE: "manual", SELO_QUESTIONS: "all", SELO_LAND: "auto", SELO_PILOT: "auto" }, { SELO_MODE: "manual", SELO_QUESTIONS: "all" }],
-    ])("reads the mode and questions from %s", async (_case, env, values) => {
+      ["no old key", {}, { SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: null }],
+      ["the landing without a yes", { SELO_LAND: "auto", SELO_COMMIT: "auto" }, { SELO_COMMITS: "auto", SELO_MERGE: "auto", SELO_QUESTIONS: null }],
+      ["the commits without a yes", { SELO_COMMIT: "auto" }, { SELO_COMMITS: "auto", SELO_MERGE: null, SELO_QUESTIONS: null }],
+      ["the autonomous pilot", { SELO_PILOT: "auto" }, { SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: "none" }],
+      ["old keys set to ask", { SELO_COMMIT: "ask", SELO_PILOT: "ask", SELO_LAND: "ask" }, { SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: null }],
+      ["SELO_MODE manual beside old ones", { SELO_MODE: "manual", SELO_QUESTIONS: "all", SELO_LAND: "auto", SELO_PILOT: "auto" }, { SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: "all" }],
+      ["SELO_MODE supervised", { SELO_MODE: "supervised" }, { SELO_COMMITS: "auto", SELO_MERGE: null }],
+      ["SELO_MODE auto", { SELO_MODE: "auto" }, { SELO_COMMITS: "auto", SELO_MERGE: "auto" }],
+      ["SELO_MODE beside a new key", { SELO_MODE: "auto", SELO_COMMITS: "ask" }, { SELO_COMMITS: "ask", SELO_MERGE: "auto" }],
+    ])("reads the approvals and questions from %s", async (_case, env, values) => {
       // Arrange
       ctx.settings.write(JSON.stringify({ env }));
 
@@ -72,6 +90,7 @@ describe("settings routes", () => {
       // Assert
       expect(settings.values).toMatchObject(values);
       expect(settings.values).not.toHaveProperty("SELO_COMMIT");
+      expect(settings.values).not.toHaveProperty("SELO_MODE");
     });
 
     it("serves the presets, roles and models", async () => {
@@ -87,13 +106,13 @@ describe("settings routes", () => {
 
     it("reads a file with a BOM", async () => {
       // Arrange
-      ctx.settings.write('\uFEFF{"env":{"SELO_MODE":"auto"}}');
+      ctx.settings.write('\uFEFF{"env":{"SELO_MERGE":"auto"}}');
 
       // Act
       const settings = await read();
 
       // Assert
-      expect(settings.values.SELO_MODE).toBe("auto");
+      expect(settings.values.SELO_MERGE).toBe("auto");
     });
 
     it("returns an invalid JSON file as unreadable, with the line and column of the error", async () => {
@@ -161,11 +180,11 @@ describe("settings routes", () => {
     it("removes the key of a setting brought back to its default", async () => {
       // Arrange
       ctx.settings.write(
-        JSON.stringify({ env: { SELO_MODELS: "lean", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", SELO_MODE: "auto", SELO_QUESTIONS: "none", SELO_MODEL_RUNNER: "sonnet" } }),
+        JSON.stringify({ env: { SELO_MODELS: "lean", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", SELO_MODE: "auto", SELO_QUESTIONS: "none", SELO_MODEL_RUNNER: "sonnet", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_REFLECTION: "off" } }),
       );
 
       // Act
-      const res = await save({ SELO_MODELS: null, SELO_ROUTING: null, SELO_SINGLE_COMMIT: null, SELO_MODE: null, SELO_QUESTIONS: null, SELO_MODEL_RUNNER: null });
+      const res = await save({ SELO_MODELS: null, SELO_ROUTING: null, SELO_SINGLE_COMMIT: null, SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: null, SELO_MODEL_RUNNER: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_REFLECTION: null });
 
       // Assert
       expect(res.status).toBe(200);
@@ -182,14 +201,17 @@ describe("settings routes", () => {
       expect(fileJson()).toEqual({ env: { SELO_SINGLE_COMMIT: "on" } });
     });
 
-    it("writes the mode and the questions", async () => {
+    it("writes the flow settings but « Branche cible »", async () => {
+      // Arrange
+      const env = { SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "useful", SELO_MERGE: "auto", SELO_REFLECTION: "propose" } as const;
+
       // Act
-      const res = await save({ SELO_MODE: "auto", SELO_QUESTIONS: "business" });
+      const res = await save(env);
 
       // Assert
       expect(res.status).toBe(200);
-      expect(settingsSchema.parse(res.body).values).toMatchObject({ SELO_MODE: "auto", SELO_QUESTIONS: "business" });
-      expect(fileJson()).toEqual({ env: { SELO_MODE: "auto", SELO_QUESTIONS: "business" } });
+      expect(settingsSchema.parse(res.body).values).toMatchObject(env);
+      expect(fileJson()).toEqual({ env });
     });
 
     it("writes the questions level unforeseen", async () => {
@@ -201,20 +223,20 @@ describe("settings routes", () => {
       expect(fileJson()).toEqual({ env: { SELO_QUESTIONS: "unforeseen" } });
     });
 
-    it("writes nothing when the old keys already stand for the change", async () => {
+    it("converts the old keys even when they already stand for the change", async () => {
       // Arrange
       const content = '{"env":{"SELO_COMMIT":"auto"}}';
       ctx.settings.write(content);
 
       // Act
-      const res = await save({ SELO_MODE: "supervised" });
+      const res = await save({ SELO_COMMITS: "auto" });
 
       // Assert
       expect(res.status).toBe(200);
-      expect(ctx.settings.read()).toBe(content);
+      expect(fileJson()).toEqual({ env: { SELO_COMMITS: "auto" } });
     });
 
-    it("drops the old keys on the first write, the mode and questions they stood for written", async () => {
+    it("drops the old keys on the first write, the approvals and questions they stood for written", async () => {
       // Arrange
       ctx.settings.write(JSON.stringify({ env: { A: "1", SELO_COMMIT: "auto", SELO_PILOT: "auto" } }));
 
@@ -223,31 +245,48 @@ describe("settings routes", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(fileJson()).toEqual({ env: { A: "1", SELO_MODE: "supervised", SELO_QUESTIONS: "none", SELO_ROUTING: "on" } });
+      expect(fileJson()).toEqual({ env: { A: "1", SELO_QUESTIONS: "none", SELO_COMMITS: "auto", SELO_ROUTING: "on" } });
     });
 
-    it("brings a mode the old keys stood for back to Manuel", async () => {
+    // `settings` BR-23.
+    it.each([
+      ["manual", {}],
+      ["supervised", { SELO_COMMITS: "auto" }],
+      ["auto", { SELO_COMMITS: "auto", SELO_MERGE: "auto" }],
+    ])("converts SELO_MODE %s on the first write, its non-default values written", async (mode, written) => {
+      // Arrange
+      ctx.settings.write(JSON.stringify({ env: { A: "1", SELO_MODE: mode } }));
+
+      // Act
+      const res = await save({ SELO_ROUTING: "on" });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(fileJson()).toEqual({ env: { A: "1", ...written, SELO_ROUTING: "on" } });
+    });
+
+    it("brings approvals the old keys stood for back to their defaults", async () => {
       // Arrange
       ctx.settings.write(JSON.stringify({ env: { SELO_COMMIT: "auto", SELO_LAND: "auto" } }));
 
       // Act
-      const res = await save({ SELO_MODE: null });
+      const res = await save({ SELO_COMMITS: null, SELO_MERGE: null });
 
       // Assert
       expect(res.status).toBe(200);
-      expect(settingsSchema.parse(res.body).values).toMatchObject({ SELO_MODE: null, SELO_QUESTIONS: null });
+      expect(settingsSchema.parse(res.body).values).toMatchObject({ SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: null });
       expect(fileJson()).toEqual({ env: {} });
     });
 
     it("keeps the new keys over the old ones when both are there", async () => {
       // Arrange
-      ctx.settings.write(JSON.stringify({ env: { SELO_MODE: "manual", SELO_LAND: "auto", SELO_PILOT: "auto" } }));
+      ctx.settings.write(JSON.stringify({ env: { SELO_COMMITS: "ask", SELO_MODE: "auto", SELO_LAND: "auto", SELO_PILOT: "auto" } }));
 
       // Act
       await save({ SELO_QUESTIONS: "business" });
 
       // Assert
-      expect(fileJson()).toEqual({ env: { SELO_MODE: "manual", SELO_QUESTIONS: "business" } });
+      expect(fileJson()).toEqual({ env: { SELO_COMMITS: "ask", SELO_MERGE: "auto", SELO_QUESTIONS: "business" } });
     });
 
     it("keeps a role pinned to its preset's model", async () => {
@@ -263,23 +302,23 @@ describe("settings routes", () => {
       ctx.settings.write(JSON.stringify({ env: { SELO_MODELS: "turbo", SELO_MODEL_EXPLORER: "gpt" } }));
 
       // Act
-      await save({ SELO_MODE: "supervised" });
+      await save({ SELO_COMMITS: "auto" });
 
       // Assert
-      expect(fileJson()).toEqual({ env: { SELO_MODELS: "turbo", SELO_MODEL_EXPLORER: "gpt", SELO_MODE: "supervised" } });
+      expect(fileJson()).toEqual({ env: { SELO_MODELS: "turbo", SELO_MODEL_EXPLORER: "gpt", SELO_COMMITS: "auto" } });
     });
 
     it("keeps a key written to the file after it was read", async () => {
       // Arrange
       ctx.settings.write(JSON.stringify({ env: {} }));
       await read();
-      ctx.settings.write(JSON.stringify({ theme: "dark", env: { SELO_MODE: "auto" } }));
+      ctx.settings.write(JSON.stringify({ theme: "dark", env: { SELO_MERGE: "auto" } }));
 
       // Act
       await save({ SELO_ROUTING: "on" });
 
       // Assert
-      expect(fileJson()).toEqual({ theme: "dark", env: { SELO_MODE: "auto", SELO_ROUTING: "on" } });
+      expect(fileJson()).toEqual({ theme: "dark", env: { SELO_MERGE: "auto", SELO_ROUTING: "on" } });
     });
 
     it("returns 409 and writes nothing when the file is unreadable", async () => {
@@ -316,7 +355,7 @@ describe("settings routes", () => {
       ctx.settings.write(content);
 
       // Act
-      const res = await save({ SELO_ROUTING: "on", SELO_MODE: null });
+      const res = await save({ SELO_ROUTING: "on", SELO_MERGE: null });
 
       // Assert
       expect(res.status).toBe(200);
@@ -328,7 +367,7 @@ describe("settings routes", () => {
       ctx.settings.write('\uFEFF{"env":{}}');
 
       // Act
-      await save({ SELO_MODE: "supervised" });
+      await save({ SELO_COMMITS: "auto" });
 
       // Assert
       expect(ctx.settings.read()?.startsWith("{")).toBe(true);
@@ -339,7 +378,7 @@ describe("settings routes", () => {
       mkdirSync(ctx.settings.file);
 
       // Act
-      const res = await save({ SELO_MODE: "supervised" });
+      const res = await save({ SELO_COMMITS: "auto" });
       rmSync(ctx.settings.file, { recursive: true });
 
       // Assert
@@ -354,9 +393,16 @@ describe("settings routes", () => {
       ["a default value", { SELO_MODELS: "standard" }],
       ["routing set to off", { SELO_ROUTING: "off" }],
       ["single commit set to off", { SELO_SINGLE_COMMIT: "off" }],
-      ["mode set to manual", { SELO_MODE: "manual" }],
       ["questions set to all", { SELO_QUESTIONS: "all" }],
-      ["an unknown mode", { SELO_MODE: "ask" }],
+      ["SELO_MODE, read but no longer written", { SELO_MODE: "auto" }],
+      ["commits set to ask", { SELO_COMMITS: "ask" }],
+      ["merge set to ask", { SELO_MERGE: "ask" }],
+      ["worktree set to never", { SELO_WORKTREE: "never" }],
+      ["review set to useful", { SELO_REVIEW: "useful" }],
+      ["code review set to open", { SELO_CODE_REVIEW: "open" }],
+      ["reflection set to notes", { SELO_REFLECTION: "notes" }],
+      ["the target branch, a project's alone", { SELO_TARGET: "develop" }],
+      ["an unknown merge", { SELO_MERGE: "turbo" }],
       ["the old commit key", { SELO_COMMIT: "auto" }],
     ])("returns 400 and writes nothing for %s", async (_case, body) => {
       // Arrange
@@ -633,7 +679,7 @@ describe("settings routes", () => {
       const gone = join(dir, "missing.bin");
 
       // Act
-      const res = await save({ SELO_MODE: "supervised", seloOps: { whisperProgram: program, whisperModel: gone } });
+      const res = await save({ SELO_COMMITS: "auto", seloOps: { whisperProgram: program, whisperModel: gone } });
 
       // Assert
       expect(res.status).toBe(400);

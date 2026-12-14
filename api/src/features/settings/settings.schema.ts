@@ -23,16 +23,45 @@ export const SETTING_KEYS = [
   "SELO_MODEL_EXPLORER",
   "SELO_ROUTING",
   "SELO_SINGLE_COMMIT",
-  "SELO_MODE",
   "SELO_QUESTIONS",
+  "SELO_COMMITS",
+  "SELO_WORKTREE",
+  "SELO_REVIEW",
+  "SELO_CODE_REVIEW",
+  "SELO_MERGE",
+  "SELO_REFLECTION",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
-// `settings` BR-02: the approvals and the questions during the work, their default first.
+// `settings` BR-23: the approvals of before, read for SELO_COMMITS and SELO_MERGE while absent.
 export const MODES = ["manual", "supervised", "auto"] as const;
 export const QUESTIONS = ["all", "business", "unforeseen", "none"] as const;
+// `settings` BR-22: each flow setting's values, its default first. Copied from the selo plugin's scripts/settings.mjs:
+// keep in step with it.
+export const FLOW_LEVELS = {
+  SELO_QUESTIONS: QUESTIONS,
+  SELO_COMMITS: ["ask", "auto"],
+  SELO_SINGLE_COMMIT: ["off", "on"],
+  SELO_WORKTREE: ["never", "always"],
+  SELO_REVIEW: ["useful", "always"],
+  SELO_CODE_REVIEW: ["open", "no", "useful", "always"],
+  SELO_MERGE: ["ask", "auto"],
+  SELO_REFLECTION: ["notes", "propose", "off"],
+} as const;
+export type FlowKey = keyof typeof FLOW_LEVELS;
+export const FLOW_KEYS = Object.keys(FLOW_LEVELS) as FlowKey[];
+// `settings` BR-24: the presets, the target « la base » for all but « Développeur », which takes any branch.
+export const PROJECT_PRESETS = {
+  fullAuto: { SELO_QUESTIONS: "none", SELO_COMMITS: "auto", SELO_SINGLE_COMMIT: "on", SELO_WORKTREE: "always", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "open", SELO_MERGE: "auto", SELO_REFLECTION: "notes" },
+  developer: { SELO_QUESTIONS: "unforeseen", SELO_COMMITS: "auto", SELO_SINGLE_COMMIT: "off", SELO_WORKTREE: "always", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "useful", SELO_MERGE: "auto", SELO_REFLECTION: "propose" },
+  careful: { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_SINGLE_COMMIT: "off", SELO_WORKTREE: "never", SELO_REVIEW: "always", SELO_CODE_REVIEW: "always", SELO_MERGE: "ask", SELO_REFLECTION: "propose" },
+} as const satisfies Record<string, { [K in FlowKey]: (typeof FLOW_LEVELS)[K][number] }>;
+export const PRESET_IDS = ["fullAuto", "developer", "careful"] as const;
+export const isAnyTarget = (preset: (typeof PRESET_IDS)[number]) => preset === "developer";
 // `settings` BR-09: the switches of before, read as the mode and questions they stood for while the new keys are absent.
 export const LEGACY_KEYS = ["SELO_COMMIT", "SELO_PILOT", "SELO_LAND"] as const;
+// A branch name git takes, never an option (as the plugin's settings.mjs reads SELO_TARGET).
+export const isBranchName = (name: string) => /^[\w][\w./-]*$/u.test(name) && !name.includes("..") && !name.endsWith(".lock") && !name.endsWith("/");
 const roleSchema = z.enum(ROLES);
 const modelSchema = z.enum(MODELS);
 
@@ -48,9 +77,14 @@ export const settingValuesSchema = z
     SELO_MODEL_EXPLORER: valueSchema,
     SELO_ROUTING: valueSchema,
     SELO_SINGLE_COMMIT: valueSchema,
-    // `settings` BR-09: derived from the old keys while the file holds none.
-    SELO_MODE: valueSchema,
+    // `settings` BR-09, BR-23: derived from SELO_MODE and the old keys while the file holds none.
     SELO_QUESTIONS: valueSchema,
+    SELO_COMMITS: valueSchema,
+    SELO_WORKTREE: valueSchema,
+    SELO_REVIEW: valueSchema,
+    SELO_CODE_REVIEW: valueSchema,
+    SELO_MERGE: valueSchema,
+    SELO_REFLECTION: valueSchema,
   })
   .meta({ id: "SeloSettingValues" });
 
@@ -130,38 +164,74 @@ export const settingChangesSchema = z
     SELO_MODEL_EXPLORER: change(modelSchema),
     SELO_ROUTING: change(z.literal("on")),
     SELO_SINGLE_COMMIT: change(z.literal("on")),
-    SELO_MODE: change(z.enum(MODES).exclude(["manual"])),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
+    SELO_COMMITS: change(z.literal("auto")),
+    SELO_WORKTREE: change(z.literal("always")),
+    SELO_REVIEW: change(z.literal("always")),
+    SELO_CODE_REVIEW: change(z.enum(["no", "useful", "always"])),
+    SELO_MERGE: change(z.literal("auto")),
+    SELO_REFLECTION: change(z.enum(["propose", "off"])),
     seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange("Ctrl+Tab"), dashboardShortcut: shortcutChange("Ctrl+D"), ticketModel: ticketModelSchema.optional(), autoCleanup: z.boolean().optional(), sounds: soundsSchema.optional(), archivedDays: archivedDaysSchema.optional(), quotaThreshold: quotaThresholdSchema.optional() }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 
-// `settings` BR-08: a project's own SELO_MODE and SELO_QUESTIONS, in its `.claude/settings.local.json`.
-const levelsSchema = z.object({ mode: z.enum(MODES), questions: z.enum(QUESTIONS) });
+// `settings` BR-08, BR-22: a project's nine flow settings, in its `.claude/settings.local.json`.
+export const flowLevelsSchema = z
+  .object({
+    SELO_QUESTIONS: z.enum(FLOW_LEVELS.SELO_QUESTIONS),
+    SELO_COMMITS: z.enum(FLOW_LEVELS.SELO_COMMITS),
+    SELO_SINGLE_COMMIT: z.enum(FLOW_LEVELS.SELO_SINGLE_COMMIT),
+    SELO_WORKTREE: z.enum(FLOW_LEVELS.SELO_WORKTREE),
+    SELO_REVIEW: z.enum(FLOW_LEVELS.SELO_REVIEW),
+    SELO_CODE_REVIEW: z.enum(FLOW_LEVELS.SELO_CODE_REVIEW),
+    SELO_MERGE: z.enum(FLOW_LEVELS.SELO_MERGE),
+    // null: the base branch of `selo.yaml`.
+    SELO_TARGET: z.string().nullable(),
+    SELO_REFLECTION: z.enum(FLOW_LEVELS.SELO_REFLECTION),
+  })
+  .meta({ id: "FlowLevels" });
+const projectValuesSchema = z.object(Object.fromEntries([...FLOW_KEYS, "SELO_TARGET"].map((key) => [key, valueSchema])) as Record<FlowKey | "SELO_TARGET", typeof valueSchema>);
 export const projectSettingsSchema = z
   .object({
     path: z.string(),
     state: z.enum(["ok", "missing", "unreadable"]),
     error: settingsSchema.shape.error,
-    // As the project's file holds them: null when absent (« Hérité »), a value Selo Ops does not know kept as is.
-    values: z.object({ SELO_MODE: valueSchema, SELO_QUESTIONS: valueSchema }),
+    // As the project's file holds them, BR-23's SELO_MODE and former « Merge automatique » read for SELO_COMMITS and
+    // SELO_MERGE: null when absent (« Hérité »), a value Selo Ops does not know kept as is.
+    values: projectValuesSchema,
     // The user file's values (BR-09 included), else the defaults: what « Hérité » stands for.
-    inherited: levelsSchema,
-    // The project's value when known, else the inherited one.
-    effective: levelsSchema,
+    inherited: flowLevelsSchema,
+    // What a session opened in the checkout reads: the project's file over the user file, as Claude Code lays them.
+    effective: flowLevelsSchema,
+    // `settings` BR-24: read from the effective values, never stored.
+    preset: z.enum([...PRESET_IDS, "custom"]),
     // `settings` BR-10: `not_ignored` while the file exists and git does not ignore it; null otherwise.
     warning: z.enum(["not_ignored"]).nullable(),
   })
   .meta({ id: "ProjectSeloSettings" });
-// Both keys, each a value or null (« Hérité »: the key removed); « Manuel » and « Toutes » are written, overriding the user file.
+// Each key a value or null (« Hérité »: the key removed), absent: unchanged; a default is written, overriding the user
+// file. `preset` writes its values first (BR-24), « Développeur » keeping the branch, the keys given winning over it.
+const flowChange = <T extends readonly [string, ...string[]]>(levels: T) => z.enum(levels).nullable().optional();
 export const projectSettingChangesSchema = z
-  .strictObject({ SELO_MODE: z.enum(MODES).nullable(), SELO_QUESTIONS: z.enum(QUESTIONS).nullable() })
+  .strictObject({
+    preset: z.enum(PRESET_IDS).optional(),
+    SELO_QUESTIONS: flowChange(FLOW_LEVELS.SELO_QUESTIONS),
+    SELO_COMMITS: flowChange(FLOW_LEVELS.SELO_COMMITS),
+    SELO_SINGLE_COMMIT: flowChange(FLOW_LEVELS.SELO_SINGLE_COMMIT),
+    SELO_WORKTREE: flowChange(FLOW_LEVELS.SELO_WORKTREE),
+    SELO_REVIEW: flowChange(FLOW_LEVELS.SELO_REVIEW),
+    SELO_CODE_REVIEW: flowChange(FLOW_LEVELS.SELO_CODE_REVIEW),
+    SELO_MERGE: flowChange(FLOW_LEVELS.SELO_MERGE),
+    // A value passed to git: a branch name, never an option.
+    SELO_TARGET: z.string().trim().max(200).refine(isBranchName, "Not a branch name").nullable().optional(),
+    SELO_REFLECTION: flowChange(FLOW_LEVELS.SELO_REFLECTION),
+  })
   .meta({ id: "ProjectSeloSettingChanges" });
 
 export type SeloSettings = z.infer<typeof settingsSchema>;
 export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
 export type ProjectSettingChanges = z.infer<typeof projectSettingChangesSchema>;
-export type Levels = z.infer<typeof levelsSchema>;
+export type FlowLevels = z.infer<typeof flowLevelsSchema>;
 export type SettingValues = z.infer<typeof settingValuesSchema>;
 export type SettingChanges = z.infer<typeof settingChangesSchema>;
 
@@ -178,12 +248,12 @@ registry.registerPath({
   responses: { 200: settingsResponse },
 });
 
-const projectSettingsResponse = { description: "The project's own selo settings, the inherited and the effective ones", content: { "application/json": { schema: projectSettingsSchema } } };
+const projectSettingsResponse = { description: "The project's own flow settings, the inherited and the effective ones, the preset", content: { "application/json": { schema: projectSettingsSchema } } };
 
 registry.registerPath({
   method: "get",
   path: "/v1/projects/{id}/settings",
-  summary: "A project's own SELO_MODE and SELO_QUESTIONS (its .claude/settings.local.json), with what they inherit and the effective values",
+  summary: "A project's own flow settings (its .claude/settings.local.json), with what they inherit, the effective values and the preset",
   request: { params: projectParamsSchema },
   responses: { 200: projectSettingsResponse, 404: problem("The export lists no such project"), 409: problem("The file, or its .claude folder, is a symbolic link: never read") },
 });
@@ -191,7 +261,7 @@ registry.registerPath({
 registry.registerPath({
   method: "put",
   path: "/v1/projects/{id}/settings",
-  summary: "Save a project's own SELO_MODE and SELO_QUESTIONS: the file read again, only these keys of its env block written, null removing one",
+  summary: "Save a project's own flow settings, or a preset's: the file read again, only these keys of its env block written, null removing one, SELO_MODE converted",
   request: { params: projectParamsSchema, body: { content: { "application/json": { schema: projectSettingChangesSchema } } } },
   responses: {
     200: projectSettingsResponse,

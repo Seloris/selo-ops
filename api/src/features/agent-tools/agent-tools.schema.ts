@@ -98,10 +98,9 @@ export const toolProjectsSchema = z.object({
 export const toolTicketsSchema = z.object({
   tickets: z.array(ticketViewSchema.pick({ id: true, type: true, status: true, title: true, fields: true, stall: true, handedAt: true, sessionId: true }).extend({ size: ticketEstimateSchema.shape.size, dueDate: z.string().nullable() })),
 });
-// `dev-agent` BR-17: « File de merge » as the Dashboard Projet reads it, its « Merge automatique » and the merged sessions to archive.
+// `dev-agent` BR-17: « File de merge » as the Dashboard Projet reads it and the merged sessions to archive.
 export const toolLandingsSchema = landingsResponseSchema.extend({
   entries: z.array(landingEntrySchema.extend({ ticketId: z.number().int().nullable() })),
-  automerge: z.boolean(),
   mergedSessionCount: z.number().int().nonnegative(),
 });
 // `failed`: the sessions whose archive failed, each with its reason, the others archived all the same.
@@ -132,8 +131,8 @@ export const AGENT_TOOLS = [
   { name: "delete_ticket", method: "POST", input: ticketRefSchema, description: "Delete one of your project's tickets, only one the person named in your session (else archive it with update_ticket): its number is never given again." },
   { name: "research_ticket", method: "POST", input: ticketRefSchema, description: "Deepen an idea ticket of your project (ticketId) through Selo Ops' research (« Approfondir »), recorded on the ticket: a reply to the ticket's earlier research, refused with its reason while that one takes none for now, or a new research when it has none or that one is gone." },
   { name: "launch_ticket", method: "POST", input: launchTicketSchema, description: "Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket « En cours » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null." },
-  { name: "list_landings", method: "GET", input: NO_INPUT, description: "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall), automerge (its « Merge automatique ») and mergedSessionCount (the merged sessions archive_merged_sessions would archive)." },
-  { name: "land", method: "POST", input: landSchema, description: "Land entries of your project's « File de merge », only on the person's explicit request or, while automerge is on, its « Prêt » entries by yourself (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks)." },
+  { name: "list_landings", method: "GET", input: NO_INPUT, description: "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall) and mergedSessionCount (the merged sessions archive_merged_sessions would archive)." },
+  { name: "land", method: "POST", input: landSchema, description: "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks)." },
   { name: "remove_landing", method: "POST", input: removeLandingSchema, description: "Remove an entry of your project's « File de merge » (its worktree), only on the person's request: its worktree and branch are left as they are." },
   { name: "archive_merged_sessions", method: "POST", input: NO_INPUT, description: "Archive your project's merged sessions (the landing sessions ended and the works they landed, none running, waiting or pinned), only on the person's request; answers the ids archived and those that failed (failed, each with its reason)." },
   { name: "clean_worktrees", method: "POST", input: cleanWorktreesSchema, description: "Without worktrees: the worktrees of your project « Nettoyer » would remove (their work landed), each with its size and its skip reason. With worktrees (names from that list), only on the person's request: removes them, answering what was removed and what was not." },

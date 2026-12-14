@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { LaunchService } from "../launches/launches.service.js";
-import { automergeProjectsOf } from "../projects/projects.automerge.js";
 import type { CleanupService } from "../projects/projects.cleanup.js";
 import type { LandService } from "../projects/projects.land.js";
 import { DEFAULT_BASE_BRANCH } from "../projects/projects.manifest.js";
@@ -276,7 +275,6 @@ export function createAgentToolService({
       return {
         ...view,
         entries: view.entries.map((e) => ({ ...e, ticketId: held.find((t) => t.landingWorktree === e.worktree && t.landingProjectId === null)?.id ?? null })),
-        automerge: (await automergeProjectsOf(appSettings)).includes(projectId),
         mergedSessionCount: mergedSessionsOf(projectSessions, await pinnedIds()).length,
       };
     },

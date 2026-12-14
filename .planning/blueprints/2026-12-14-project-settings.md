@@ -10,6 +10,9 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 - settings + BR-24 — The preset is read from the nine effective values, never stored: « Tout automatique » (Aucune, Seuls, Oui, Toujours, Si utile, Possible sans bloquer, Seul, la base, Notes seule), « Développeur » (Imprévus, Seuls, Non, Toujours, Si utile, Si utile, Seul, any branch, Tout proposé), « Prudent » (Toutes, Je valide, Non, Jamais, Toujours, Toujours, Je le lance, la base, Tout proposé), else « Personnalisé »; choosing a preset writes its values in the project's file at once, « Développeur » keeping the branch set.
 - settings ~ BR-02 — « `SELO_MODE`, the approvals (« Manuel » `manual`, the default: a commit on the base branch and a worktree's landing both wait for the person's yes; « Supervisé » `supervised`: commits go without asking, the landing asks; « Auto » `auto`: neither asks), and » → « the flow settings of BR-22 but « Branche cible », and »
 - settings ~ BR-08 — « A project's own selo settings are `SELO_MODE` and `SELO_QUESTIONS` in the `env` block » → « A project's own selo settings are the nine flow settings of BR-22 in the `env` block »
+- settings ~ BR-03 — « off (`SELO_ROUTING`, `SELO_SINGLE_COMMIT`), « Manuel » or « Toutes » leaves `env` » → « off (`SELO_ROUTING`, `SELO_SINGLE_COMMIT`) or a flow setting's default (BR-22) leaves `env` »
+- settings ~ BR-08 — « (the key absent, any other value read as such) » → « (the key absent; any other value reads as the setting's default, as the selo plugin reads it, BR-22) »
+- settings ~ BR-08 — « an explicit « Manuel » or « Toutes » is written » → « an explicit default is written »
 - settings - BR-21 — « « Merge automatique » is a setting of Selo Ops itself for each project, … on, the project's dev agent lands its « Prêt » entries by itself (`dev-agent` BR-17). »
 - settings + BR-25 — While a project's « Merge » is « Seul quand rien n'attend », Selo Ops itself starts the landing of each « Prêt » entry of the project (`project` BR-07), oldest first, one landing at a time, as « Merger » does (`workbench` FR-11), whatever session made the work.
 - dev-agent ~ BR-17 — « it lands only on the person's explicit request in its session, or, while its project's « Merge automatique » is on (`settings` BR-21), every « Prêt » entry of its project by itself, as its events give them (`session` BR-41), several as one train; » → « it lands only on the person's explicit request in its session, Selo Ops landing the rest (`settings` BR-25); »
@@ -43,6 +46,13 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 - `pilot`'s `worktree: always` → adds ` --worktree` alone, never on `land`, nor when the session is already on a branch other than `baseBranch` (no nested worktree).
 - Docs → the settings documented in `rules.md` **Settings**, `docs/manifest.md` **Flow settings** and `docs/cheatsheet.md`; every rule that decided on `SELO_MODE` now names `commit` or `land` (`rules-worktree.md`, `rules-landing.md`, `rules-single-commit.md`, `rules-orchestrator.md`, `fastlane`, `README.md` too: `plugin.md`'s reference-in-sync rule).
 - Footer tolerance → an unknown line is `{Word}: …` with a capitalised word (letters and `-`) right before the colon and a space or the end after it; a sentence holding a colon (`And one more thing: why?`) still voids the footer.
+- API effective values → the project's file laid over the user file (`{...user, ...project}`, as Claude Code gives a session its env), read by a copy of `settings.mjs`'s logic: an unknown or empty project value reads as its default, no longer « Hérité » (`~ BR-08` lines added: what a session really reads); `inherited` is the user file read alone.
+- BR-23 → `values` show what SELO_MODE and the former « Merge automatique » stood for, only for a key neither file holds; any save that writes the project's file writes them and drops SELO_MODE (even when the keys given are already held), the former « Merge automatique » cleared once the written file holds SELO_MERGE, never on a refused save. The user file converts the same way, a default never written (BR-03, `~ BR-03` line); SELO_MODE is no longer accepted in a save.
+- PUT `/v1/projects/{id}/settings` → each of the nine keys optional (absent: unchanged, null: « Hérité »), plus `preset` (`fullAuto`, `developer`, `careful`), whose values the server writes, the keys given winning, « la base » written as SELO_TARGET removed, « Développeur » leaving it; SELO_TARGET refused 400 unless a git branch name (the plugin's rule). The presets live in the API alone (`PROJECT_PRESETS`): the web sends `preset`, never the values.
+- Preset « la base » → SELO_TARGET unset or equal to the project's base branch (`project` BR-15); nothing set reads « Personnalisé » (« Si utile » review is not « Prudent »).
+- The user file's « Réglages » (BR-02, `app` FR-08) → `PATCH /v1/settings` takes the eight flow settings but SELO_TARGET, a default refused as today; `values` no longer has SELO_MODE.
+- BR-25 loop → its own tick (`createAutoLanding`), run by `server.ts` every 10 s in Selo Ops' base checkout only, as the worktree sweep (a worktree's dev API has its own data: two APIs would land the same entry); oldest « Prêt » entry not orphan nor launched, while no landing of the project runs or starts, through `launchLanding` (Merger's refusals, the quota guard included); a refusal logged once per project and message, never retried for a commit already launched.
+- Former « Merge automatique » → its routes, the dev agent's automerge wake and `AUTOMERGE_LINE`, `list_landings`' `automerge` removed; the dev agent's instructions say it lands on the person's request alone, Selo Ops landing the rest.
 
 ## Stages
 1. selo-flow — `feat(project-settings): selo-flow — nine flow settings read, SELO_MODE kept for compatibility`
@@ -60,7 +70,7 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 ## Progress
 - [x] Stage 1 — selo-flow
 - [x] Stage 2 — selo-feed
-- [ ] Stage 3 — api
+- [x] Stage 3 — api
 - [ ] Stage 4 — web
 - [ ] Review
 - [ ] Browser test

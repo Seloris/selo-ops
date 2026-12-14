@@ -8,7 +8,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches/launches.prompt.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { API_URL_TITLE, AUTOMERGE_LINE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
+import { API_URL_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLandings, sessionNames, sessionNextLaunches, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
@@ -900,11 +900,9 @@ describe("dev agent", () => {
       expect((await landings())[0]).toEqual(expect.not.objectContaining({ isRequested: expect.anything() }));
     });
 
-    // `session` BR-41, `dev-agent` BR-17, `settings` BR-21: under « Merge automatique » a child's « Prêt » entry wakes its dev agent.
-    it.each([
-      ["wakes the dev agent with the worktree and the automerge line", true],
-      ["wakes no one", false],
-    ] as const)("on a child's « Job done » with its entry « Prêt », « Merge automatique » %s → %s", async (_label, isOn) => {
+    // `session` BR-41, `dev-agent` BR-17: a child's « Prêt » entry asks nothing of its dev agent, whatever « Merge » says
+    // (Selo Ops lands it itself, `settings` BR-25).
+    it.each(["ask", "auto"])("wakes no one on a child's « Job done » with its entry « Prêt », « Merge » %s", async (merge) => {
       // Arrange
       await open().expect(200);
       await launchChild(DEV_ID);
@@ -914,23 +912,16 @@ describe("dev agent", () => {
       file(CHILD_ID, "working", inWorktree);
       const watch = ctx.watch();
       await watch.tick();
-      await request(ctx.app).put(`/v1/projects/${projectId}/automerge`).send({ isOn }).expect(200);
+      await request(ctx.app).put(`/v1/projects/${projectId}/settings`).send({ SELO_MERGE: merge }).expect(200);
 
       // Act
       entry();
       file(CHILD_ID, "job-done", inWorktree);
       await watch.tick();
+      await watch.tick();
 
       // Assert
-      if (!isOn) {
-        await watch.tick();
-        expect(ctx.resumes).toEqual([]);
-        return;
-      }
-      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
-      const { prompt } = ctx.resumes[0]!;
-      expect(prompt).toContain(`registered in « File de merge » as worktree ${WORKTREE}`);
-      expect(prompt).toContain(AUTOMERGE_LINE.trim().slice(0, 60));
+      expect(ctx.resumes).toEqual([]);
     });
 
     it("drops the land and train events of a queue stored before, never sent, its other events sent", async () => {

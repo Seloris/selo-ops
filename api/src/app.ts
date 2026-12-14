@@ -26,11 +26,10 @@ import { createQaHandoffRepository, createQaRunRepository } from "./features/qa/
 import { qaRoutes } from "./features/qa/qa.routes.js";
 import { createQaService } from "./features/qa/qa.service.js";
 import { createPlanningReader } from "./features/projects/projects.planning.js";
-import { automergeProjectsOf, createAutomergeService } from "./features/projects/projects.automerge.js";
 import { createBaseBranchService } from "./features/projects/projects.basebranch.js";
 import { createCleanupService, createWorktreeSweep } from "./features/projects/projects.cleanup.js";
 import type { AutoCleanup } from "./features/projects/projects.schema.js";
-import { createLandService } from "./features/projects/projects.land.js";
+import { createAutoLanding, createLandService } from "./features/projects/projects.land.js";
 import { createJournalService } from "./features/projects/projects.journal.js";
 import { createLandingReader } from "./features/projects/projects.landings.js";
 import type { Pusher } from "./features/push/push.pusher.js";
@@ -270,6 +269,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     // `settings` BR-08: the project's own file, personal and never versioned, in its base checkout.
     projectFile: (id) => createSettingsFile(join(projects.rootOf(id), ".claude", "settings.local.json"), { isLinkRefused: true }),
     isProjectFileIgnored: (id) => isIgnoredByGit(projects.rootOf(id), ".claude/settings.local.json"),
+    baseBranchOf: (id) => projects.baseOf(id).baseBranch,
     appSettings,
     remote,
   });
@@ -314,14 +314,17 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
       record: (id, last) => autoCleanups.set(id, last),
       clock,
     });
-  app.use(landRoutes({ land, baseBranch, cleanup, automerge: createAutomergeService({ appSettings, projects }) }));
+  // `settings` BR-25: Selo Ops' own landings, a fresh loop per call, whose tick the server runs on a timer and the tests by hand.
+  const autoLanding = () =>
+    createAutoLanding({
+      land,
+      projectIds: () => projects.list().projects.map((p) => p.id),
+      isMergeAuto: async (id) => (await settings.readProject(id)).effective.SELO_MERGE === "auto",
+      isLandingRunning,
+    });
+  app.use(landRoutes({ land, baseBranch, cleanup }));
   app.use(launchesRoutes({ launches }));
-  // `dev-agent` BR-17: the dev agents whose project's « Merge automatique » is on.
-  const automergeIds = async () => {
-    const on = await automergeProjectsOf(appSettings);
-    return new Set(Object.entries(await devAgentsByProjectOf(appSettings)).flatMap(([projectId, sessionId]) => (on.includes(projectId) ? [sessionId] : [])));
-  };
-  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_EVENTS_REMINDER, automergeIds }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
+  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_EVENTS_REMINDER }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, nextLaunches: sessionNextLaunches, orchestratorEvents, bugs, notify: push, sessions, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });
   // `researcher` BR-04: Selo Ops' own project, whose « Bug » proposals go to the bug list.
@@ -431,5 +434,5 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     };
   };
   // `life` BR-03, BR-06: the reminders' and the vault's ticks, which the server runs on timers and the tests by hand.
-  return Object.assign(app, { pushWatch: watch, serverKeeper: servers, worktreeSweep, lifeReminders: { tick: () => life.remindersTick() }, vaultSync: { tick: () => vault.sync() } });
+  return Object.assign(app, { pushWatch: watch, serverKeeper: servers, worktreeSweep, autoLanding, lifeReminders: { tick: () => life.remindersTick() }, vaultSync: { tick: () => vault.sync() } });
 }
