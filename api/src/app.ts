@@ -298,7 +298,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(buildsRoutes({ builds }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
-  const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths), validatedReviews: async () => new Set((await reviewStore.read()).validated), clock });
+  const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths, (s) => reflections.keepsAlive(s)), validatedReviews: async () => new Set((await reviewStore.read()).validated), clock });
   // `session` BR-49: a landing session of the project running or starting.
   const isLandingRunning = async (id: string) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id)) !== null;
   // `workbench` FR-58: refused while a landing runs or starts, as the queue says (`session` BR-49).
@@ -414,6 +414,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     devAgents,
     tickets,
     seloOps,
+    selfStops: async () => new Set((await sessionStops.list()).filter((s) => s.isBeforeReply || s.reason === "landing").map((s) => `${s.sessionId}:${s.runId}`)),
     notify: (row) => push.note({ ...row, projectName: projects.list().projects.find((p) => p.id === row.projectId)?.name ?? row.projectId }),
     isHeld: isQuotaHeld,
     clock,

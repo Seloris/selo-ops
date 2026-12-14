@@ -22,7 +22,6 @@ const SEEN_PER_WORK = 20;
 const RETRY_MS = 60_000;
 // A turn that ended: its reply is there to read.
 const ENDED = new Set<Session["state"]>(["turn-ended", "job-done", "awaiting-commit", "stopped"]);
-const CORRECTIONS = "/selo-flow:pilot fix ";
 
 // A proposal's or a note's path, as the model wrote it: inside the project, never absolute nor climbing out.
 const relativePath = z
@@ -61,6 +60,7 @@ const proposalSchema = reflectionBlockSchema.shape.proposals.element.extend({
 });
 // `before`: merged before Selo Ops followed the reflections (never sent); `off`: « Réflexion » « Non »; `none`: no
 // blocking point (« Réflexion : rien »); `due`: to send; `sent`: running; `done`: its block read; `failed`: none read.
+// shortcut: a record is kept for good (one small row per merged work); prune the oldest settled ones if the row grows.
 const recordSchema = z.object({
   // The project as `/v1/projects` names it (its dev agent, its settings), and as the sessions list does.
   projectId: z.string(),
@@ -87,17 +87,21 @@ type Store = z.infer<typeof storeSchema>;
 const minutes = (from: string, to: string) => Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 60_000));
 
 // `reflection` BR-01: the blocking points the export keeps of a work, its main runs oldest first: each question and how
-// long it waited, each stop or error, each corrections pass asked in its review (its points and line comments).
-// shortcut: runs and trail entries the export dropped are not read; a permission and a review finding left open are
-// not kept there (a permission is seen live, `seenOf`); the session adds what it saw itself.
-export function blockersOf(file: SessionFile | undefined): string[] {
+// long it waited, each stop or error, each corrections pass asked in its review (`session` BR-88: a `pilot` run whose
+// request, the prompt past its skill, is `fix {points and line comments} --review …`) or on its plan (`blueprint revise`).
+// A stop Selo Ops made itself (`selfStopped`: a landing's, a reply's) is none.
+// shortcut: runs and trail entries the export dropped are not read, and a request past the export's 200 characters is cut;
+// a permission and a review finding left open are not kept there (a permission is seen live, `seenOf`); the session
+// adds what it saw itself.
+export function blockersOf(file: SessionFile | undefined, selfStopped: ReadonlySet<string> = new Set()): string[] {
   if (file === undefined) return [];
   const runs = file.runs.filter((r) => !r.agentId).sort((a, b) => a.since.localeCompare(b.since));
   const found: string[] = [];
   for (const run of runs) {
-    if (run.request?.startsWith(CORRECTIONS) === true) {
-      found.push(`Corrections demandées en review : ${cut(run.request.slice(CORRECTIONS.length).replace(/ --review\b.*$/, "").trim(), 500)}`);
-    }
+    const request = run.request ?? "";
+    if (run.skill === "pilot" && /^fix\s/.test(request)) found.push(`Corrections demandées en review : ${cut(request.slice(4).replace(/\s--(review|worktree|questions)\b.*$/, "").trim(), 500)}`);
+    if (run.skill === "blueprint" && /^revise\s/.test(request)) found.push(`Plan à corriger : ${cut(request.slice(7).trim(), 500)}`);
+    const isSelfStopped = selfStopped.has(`${file.sessionId}:${run.id}`);
     const asked = run.trail.filter((t) => t.phase === "awaiting-answer").length;
     let isStopped = false;
     run.trail.forEach((t, i) => {
@@ -105,7 +109,7 @@ export function blockersOf(file: SessionFile | undefined): string[] {
         const question = asked === 1 && run.question ? ` : « ${cut(run.question, 200)} »` : "";
         found.push(`Une question t'a attendu ${String(minutes(t.at, run.trail[i + 1]?.at ?? run.updatedAt))} min${question}`);
       }
-      if (t.phase === "stopped" && !isStopped) {
+      if (t.phase === "stopped" && !isStopped && !isSelfStopped) {
         isStopped = true;
         found.push(`La session s'est arrêtée${run.error ? ` : ${cut(run.error, 300)}` : ""}`);
       }
@@ -137,6 +141,7 @@ export function createReflections({
   tickets,
   seloOps,
   notify,
+  selfStops,
   isHeld,
   clock,
 }: {
@@ -152,6 +157,8 @@ export function createReflections({
   seloOps: () => { id: string } | null;
   // `reflection` BR-05: the notification centre only, never a push.
   notify: (row: { sessionId: string; projectId: string; title: string }) => Promise<void>;
+  // `session` BR-26, BR-28: the runs Selo Ops stopped itself (a landing's stop, a reply's), keyed `{session}:{run}`.
+  selfStops: () => Promise<ReadonlySet<string>>;
   isHeld: () => Promise<boolean>;
   clock: Clock;
 }) {
@@ -261,6 +268,7 @@ export function createReflections({
           if (projectId !== null && !settingOf.has(projectId)) settingOf.set(projectId, await service.settingOf(projectId));
         }
         const files = new Map(opsExport.read().sessions.map((f) => [f.sessionId, f]));
+        const selfStopped = await selfStops();
         const now = clock.now().toISOString();
         await change((st) => {
           // The first tick ever: what merged before is history, never sent a reflection.
@@ -280,7 +288,7 @@ export function createReflections({
           for (const [id, worktree] of merged) {
             const s = byId.get(id);
             if (s === undefined || records[id] !== undefined) continue;
-            const known = [...blockersOf(files.get(id)), ...Object.values(seen[id] ?? {})];
+            const known = [...blockersOf(files.get(id), selfStopped), ...Object.values(seen[id] ?? {})];
             const projectId = projectIdOf(s.folder) ?? s.projectId;
             const setting = settingOf.get(projectId) ?? "notes";
             const state = isBaseline ? "before" : setting === "off" ? "off" : known.length === 0 ? "none" : "due";
@@ -381,6 +389,19 @@ export function createReflections({
       const result = await run;
       if (result === undefined) throw new NotFoundError("Reflection", sessionId);
       return result;
+    },
+
+    // `reflection` BR-02: a work's session whose reflection will be due at its merge (one not sent yet, or none recorded
+    // with a blocking point and « Réflexion » not « Non »), which a landing leaves alive so that its worktree is kept.
+    async keepsAlive(s: Pick<Session, "id" | "folder">): Promise<boolean> {
+      const st = await read();
+      if (st === null) return false;
+      const r = st.records[s.id];
+      if (r !== undefined) return r.state === "due";
+      const projectId = projectIdOf(s.folder);
+      if (projectId !== null && (await service.settingOf(projectId)) === "off") return false;
+      const file = opsExport.read().sessions.find((f) => f.sessionId === s.id);
+      return blockersOf(file, await selfStops()).length > 0 || Object.keys(st.seen[s.id] ?? {}).length > 0;
     },
 
     // `reflection` BR-02: the folders whose reflection is still due or running, which no cleanup removes.

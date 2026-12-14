@@ -1558,11 +1558,13 @@ export function createSessionService({
     // `session` BR-26: a landing launched (BR-47, BR-56) stops the CLI sessions of its worktrees whose turn ended, so that
     // no process of theirs still holds a worktree when the landing removes it; a session at work or waiting is left as it
     // is, and a failed stop is logged, never failing the landing.
-    async stopInWorktrees(paths: string[]): Promise<void> {
+    // `reflection` BR-02: `isKept`, a session whose reflection will be due, left alive so that the landing keeps its worktree.
+    async stopInWorktrees(paths: string[], isKept: (s: Session) => Promise<boolean> = () => Promise.resolve(false)): Promise<void> {
       const roots = new Set(paths.map(pathKey));
       for (const s of (await service.all()).sessions) {
         const root = WORKTREE_ROOT.exec(s.folder.replace(/\\/g, "/"))?.[0];
         if (root === undefined || !roots.has(pathKey(root)) || !s.canStop || (s.state !== "job-done" && s.state !== "turn-ended")) continue;
+        if (await isKept(s)) continue;
         await service.stop(s.id, LANDING_STOP).catch((error: unknown) => console.error(`session ${s.id} not stopped for its landing:`, error instanceof AppError ? `${error.code} ${error.message}` : error));
       }
     },

@@ -126,7 +126,7 @@ describe("a work's reflection", () => {
     // Arrange
     work([
       { ...blocked[0]!, trail: [...blocked[0]!.trail, { at: "2026-12-14T09:25:00.000Z", skill: "build", step: null, substep: null, phase: "stopped" }], error: "Tests rouges" },
-      { request: "/selo-flow:pilot fix Renommer; src/a.ts:12 — Garder --review --worktree fix-menu --questions none" },
+      { skill: "pilot", request: "fix Renommer; src/a.ts:12 — Garder --review --worktree fix-menu --questions none" },
     ]);
     await tick();
     expect(ctx.resumes).toEqual([]);
