@@ -515,6 +515,21 @@ describe("project settings routes", () => {
       expect(await automerged()).toEqual([other]);
     });
 
+    it("clears the former « Merge automatique » when « Merge » is set to inherited", async () => {
+      // Arrange
+      await automerge([projectId]);
+
+      // Act
+      const res = await save({ SELO_MERGE: null });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(localJson()).toEqual({ env: {} });
+      expect(projectSettingsSchema.parse(res.body).effective.SELO_MERGE).toBe("ask");
+      expect(await automerged()).toEqual([]);
+      expect((await read()).effective.SELO_MERGE).toBe("ask");
+    });
+
     it("keeps the former « Merge automatique » when the save is refused", async () => {
       // Arrange
       await automerge([projectId]);

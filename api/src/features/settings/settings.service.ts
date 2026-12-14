@@ -222,15 +222,17 @@ export function createSettingsService({
     readProject,
     showProject: async (projectId) => withWarning(projectId, await readProject(projectId)),
     // `settings` BR-23, BR-24: a preset's values first, the keys given over them; SELO_MODE and the former « Merge
-    // automatique » converted on the save that writes the file, the latter cleared once the file holds SELO_MERGE.
+    // automatique » converted on the save that writes the file, the latter cleared by any save not refused (« Hérité »
+    // included: the person's choice).
     saveProject: async (projectId, { preset, ...keys }) => {
       const target = projectFile(projectId);
       const isAutomerge = await isAutomergeOf(projectId);
       const userEnv = envOf(readFile()) ?? {};
       const changes = { ...(preset === undefined ? {} : { ...PROJECT_PRESETS[preset], ...(isAnyTarget(preset) ? {} : { SELO_TARGET: null }) }), ...keys };
       const read = writeEnv(target, changes, (env) => projectWithDerived(env, userEnv, isAutomerge));
-      if (isAutomerge && isSet(envOf(read)?.SELO_MERGE)) await clearAutomerge(appSettings, projectId);
-      return withWarning(projectId, toProject(projectId, target, read, isAutomerge && !isSet(envOf(read)?.SELO_MERGE)));
+      const isCleared = isAutomerge && Object.values(changes).some((v) => v !== undefined);
+      if (isCleared) await clearAutomerge(appSettings, projectId);
+      return withWarning(projectId, toProject(projectId, target, read, isAutomerge && !isCleared));
     },
     // `settings` BR-05: Selo Ops' own settings once the file is written, so that a failed write saves nothing.
     save: async ({ seloOps, ...changes }) => {
