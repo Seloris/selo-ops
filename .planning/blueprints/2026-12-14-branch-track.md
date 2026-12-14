@@ -89,4 +89,4 @@ Ticket #259, part 4 of 5. Needs `project-settings` (`SELO_TARGET`) and `review-l
 - [x] Stage 3 — web
 - [x] Review
 - [x] Browser test
-- [ ] Spec merged
+- [x] Spec merged
