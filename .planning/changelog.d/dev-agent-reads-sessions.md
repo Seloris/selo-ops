@@ -1,1 +1,0 @@
-- Corrigé — L'agent dev d'un projet lit une recherche ou toute autre session de son projet : donnez-lui son identifiant en demandant de la développer, il crée les tickets et lance le développement sans que vous recopiiez sa conclusion.
