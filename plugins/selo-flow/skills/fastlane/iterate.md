@@ -11,4 +11,4 @@ The prompt ends with ` --iterate`: the person tries changes on the running app, 
    - Workflow step 3's spec delta, written from the final state against the spec as it was at the start, never from the turns' history;
    - Workflow step 5's tests for the final behaviour, the tests the loop broke fixed (mark `tests`);
    - steps 6 to 10 of **Workflow**;
-   - Workflow step 11: the bootstrap first, then the components' commits, their messages shown in code blocks, all made on the person's one yes, whatever `SELO_MODE` says (this yes is the validation); in a worktree, committed on its branch without a question, then Workflow step 12.
+   - Workflow step 11: the bootstrap first, then the components' commits, their messages shown in code blocks, all made on the person's one yes, whatever `commit` says (this yes is the validation); in a worktree, committed on its branch without a question, then Workflow step 12.

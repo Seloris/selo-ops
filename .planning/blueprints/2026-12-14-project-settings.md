@@ -36,6 +36,13 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 - Footer tolerance, shipped here, a version before any writer (`review-loop`) → `selo-feed`'s `footer.mjs` and the web's `markdownShapes.ts` accept and ignore any `{Word}: …` line they do not know after the heading, one fixture case each; fragment `plugins/selo-feed/changelog.d/project-settings.md` (`patch`).
 - API → the project settings route takes the nine keys, the preset computed server-side; the old `automerge` data read only for BR-23; Selo Ops' own landing loop beside the dev agent's watch.
 
+### Decided during build
+- `settings.mjs`'s `mode` → kept, printing `SELO_MODE`'s value (or its migration) for compatibility; the rules decide on `commit` and `land` only (smallest change, no reader of `mode` left in the plugin).
+- `SELO_COMMITS` and `SELO_MERGE` → each falls back to `SELO_MODE` on its own when absent or empty; an unknown value reads as `ask`, never as `SELO_MODE` (the file holds the key: BR-22's unknown-as-default).
+- `SELO_TARGET` → printed as the trimmed branch name, `null` when absent or not a git branch name (spaces, `..`, a leading `-`, `.lock`, a trailing `/`); `settings.mjs` never reads `selo.yaml`, `null` reading as the manifest's `baseBranch` (a value passed to git, validated at the boundary).
+- `pilot`'s `worktree: always` → adds ` --worktree` alone, never on `land`, nor when the session is already on a branch other than `baseBranch` (no nested worktree).
+- Docs → the settings documented in `rules.md` **Settings**, `docs/manifest.md` **Flow settings** and `docs/cheatsheet.md`; every rule that decided on `SELO_MODE` now names `commit` or `land` (`rules-worktree.md`, `rules-landing.md`, `rules-single-commit.md`, `rules-orchestrator.md`, `fastlane`, `README.md` too: `plugin.md`'s reference-in-sync rule).
+
 ## Stages
 1. selo-flow — `feat(project-settings): selo-flow — nine flow settings read, SELO_MODE kept for compatibility`
 2. selo-feed — `fix(project-settings): selo-feed — an unknown footer line never voids the footer`
@@ -50,7 +57,7 @@ Ticket #259, part 2 of 5. Needs `plugin-move` (the plugin is a component here). 
 - browser: Projects page « Réglages selo » at 1280 and 360 px, a preset chosen and saved; « Nouvelle session » shows the preset.
 
 ## Progress
-- [ ] Stage 1 — selo-flow
+- [x] Stage 1 — selo-flow
 - [ ] Stage 2 — selo-feed
 - [ ] Stage 3 — api
 - [ ] Stage 4 — web

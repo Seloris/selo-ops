@@ -96,6 +96,10 @@ The override line: a model the person asks for a review (` --model {model}` on `
 
 The lead's transcript keeps the call as written; the subagent's own transcript shows the model it ran on. A session's own model is picked by the person when creating the session.
 
+### Flow settings
+
+Not in `selo.yaml` either: the approvals (`SELO_COMMITS`, `SELO_MERGE`, the former `SELO_MODE` read while they are absent), the questions (`SELO_QUESTIONS`), `SELO_SINGLE_COMMIT`, `SELO_WORKTREE`, `SELO_REVIEW`, `SELO_CODE_REVIEW`, `SELO_TARGET` and `SELO_REFLECTION` are the person's, in the `env` block of `~/.claude/settings.json` or of a project's `.claude/settings.local.json` (which wins), printed by `scripts/settings.mjs`, never by the manifest (`reference/rules.md`, **Settings**). The base branch stays the manifest's `baseBranch`; `SELO_TARGET` absent prints `target: null`, which reads as it.
+
 ## Component block: ` ```component `
 
 ```yaml
