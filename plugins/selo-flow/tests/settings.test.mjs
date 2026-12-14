@@ -65,6 +65,16 @@ test("seloSettings: SELO_TARGET a branch name, else null (the base branch)", () 
   for (const v of [undefined, "", "  ", "-f", "a..b", "a b", "main.lock", "feat/", "a;rm"]) assert.equal(seloSettings({ SELO_TARGET: v }).target, null, `SELO_TARGET=${v}`);
 });
 
+test("check-branch: exit 0 for a branch name given as an argument, exit 1 with the reason for anything else", () => {
+  for (const name of ["develop", "feat/user/daniel", "release/2.0"]) assert.equal(spawnSync(process.execPath, [script, "check-branch", name], { encoding: "utf8" }).status, 0, name);
+  for (const name of ["-f", "--upload-pack=evil", "a..b", "a b", " develop", "main.lock", "feat/", "a;rm", "$(x)", "`x`", ""]) {
+    const out = spawnSync(process.execPath, [script, "check-branch", name], { encoding: "utf8" });
+    assert.equal(out.status, 1, name);
+    assert.match(out.stderr, /not a branch name/);
+  }
+  assert.equal(spawnSync(process.execPath, [script, "check-branch"], { encoding: "utf8" }).status, 1, "no name");
+});
+
 test("seloSettings: each SELO_QUESTIONS value", () => {
   for (const q of ["none", "unforeseen", "business", "all"]) assert.equal(seloSettings({ SELO_QUESTIONS: q }).questions, q);
 });

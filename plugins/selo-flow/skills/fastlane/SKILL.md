@@ -14,7 +14,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` first, and `rules-ops.md` when y
 
 - **One commit** (` --single-commit`, or the person's `singleCommit: on`, `node ${CLAUDE_PLUGIN_ROOT}/scripts/settings.mjs`, never guessed): `rules-single-commit.md`; steps 3, 11 and 12 change as it says.
 - **A blueprint** `.planning/blueprints/{file}`: this skill does not build it; give `/selo-flow:pilot {file}` instead.
-- **A worktree** (` --worktree [{name}]`): `rules-worktree.md` **Choosing the checkout**, before step 1.
+- **A worktree** (` --worktree [{name}]`): `rules-worktree.md` **Choosing the checkout**, before step 1. Without it, on `baseBranch` with the person's `target` other than it: ` --worktree` added (`rules-worktree.md`, **The target branch**).
 - **A mockup** (` --mockup {file}`, from `/selo-flow:mockup`): read it at step 2 and build to it; a missing file: say so and stop, naming the worktrees that hold it (`rules-worktree.md`, **The worktree follows the work**); it is committed with the front's component when it is not yet, and the browser test compares the page with it.
 - **A request:** never send the person to plan first unless they ask. Before coding, state the commit subject of each component touched. When the request touches several components and the person is here, post a five-line approach first (page, components and files, contract changes, tests, subjects) and wait for their ok; run by an interactive `pilot`, its yes on the lane covers it: no wait. Ask only when the answer changes the result (a business rule, a contract, the scope); never guess.
 

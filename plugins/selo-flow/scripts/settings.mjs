@@ -60,7 +60,17 @@ export const seloSettings = (env = process.env, files = []) => {
   };
 };
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// `check-branch {name}`: the name as an argument, never through a shell, before any git command gets it: exit 0 when
+// `branch()` reads it as a branch (a target, a --target, an entry's --base), else exit 1 with the reason.
+export const checkBranch = (name) => (branch(name) === name ? null : `not a branch name: ${JSON.stringify(name ?? "")}`);
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === "check-branch") {
+  const refused = checkBranch(process.argv[3]);
+  if (refused !== null) {
+    process.stderr.write(`${refused}\n`);
+    process.exit(1);
+  }
+} else if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // A file missing or unreadable holds nothing; only its string values count, as Claude Code's env.
   const envOf = (path) => {
     try {

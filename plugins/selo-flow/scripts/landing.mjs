@@ -52,6 +52,7 @@ import { homedir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findRoot, readManifest } from "./manifest.mjs";
+import { checkBranch } from "./settings.mjs";
 import { normRoot, seloDir, withLock } from "./slots.mjs";
 import { checkSpec, renumberLine } from "./spec-check.mjs";
 import { liveSession, normalize, worktreeUnlock } from "./worktree-unlock.mjs";
@@ -140,6 +141,9 @@ const today = () => {
 const TEMPLATE = fileURLToPath(new URL("../templates/changelog.md", import.meta.url));
 
 export const add = (path, { base, blueprint, changelog, review }) => {
+  // The entry's base goes into git commands here and in every later landing step, and Selo Ops' landing request.
+  const refused = checkBranch(base);
+  if (refused !== null) throw new Error(`--base ${refused}`);
   const top = git(path, "rev-parse", "--show-toplevel");
   const branch = git(top, "branch", "--show-current");
   if (!branch) throw new Error(`${path} has no branch checked out`);

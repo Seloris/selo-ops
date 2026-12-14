@@ -137,7 +137,7 @@ The person's flow settings are keys of the `env` block, a project's `.claude/set
 
 ## Where commits go
 
-The current branch decides (`git branch --show-current` against `baseBranch`): on `baseBranch`, below, and likewise on the person's `target` (**Settings**) when this checkout holds it (works land on it here, `rules-worktree.md` **The target branch**); on another branch, the worktree variant (`rules-worktree.md`). With ` --single-commit`, also `rules-single-commit.md`.
+The current branch decides (`git branch --show-current` against `baseBranch`): on `baseBranch`, below, and likewise on the person's `target` (**Settings**) when this checkout holds it (works land on it here, `rules-worktree.md` **The target branch**); on another branch, the worktree variant (`rules-worktree.md`). On `baseBranch` with the person's `target` other than it, a lane without ` --worktree` adds it first (`rules-worktree.md`, **The target branch**): a work meant for the target never commits on `baseBranch`. With ` --single-commit`, also `rules-single-commit.md`.
 
 Both variants: files named on `git add` (never `-A`, `git add .`, `-a`): it keeps build output and secrets out. Never `--amend`, never push. The `Spec:` line on every code commit. A commit is made with `-m` twice (subject, then body), the simplest form across shells.
 

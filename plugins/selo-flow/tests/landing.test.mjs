@@ -116,6 +116,16 @@ test("add refuses an unknown review kind, or points without a review: exit 2, no
     assert.deepEqual(json(run(main, "list")), []);
   }));
 
+test("add refuses a --base settings.mjs would not read as a branch: nothing registered", () =>
+  withRepo(({ main, wt }) => {
+    for (const base of ["main;rm -rf x", "$(x)", "-f", "a..b"]) {
+      const out = run(main, "add", wt, "--base", base);
+      assert.notEqual(out.status, 0, base);
+      assert.match(out.stderr, /not a branch name/, base);
+    }
+    assert.deepEqual(json(run(main, "list")), []);
+  }));
+
 test("list returns every entry and skips the lock folder", () =>
   withRepo(({ main, wt }) => {
     assert.deepEqual(json(run(main, "list")), []);
