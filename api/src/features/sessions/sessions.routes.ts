@@ -6,7 +6,8 @@ import type { QuestionSheetService } from "../question-sheets/question-sheets.se
 import type { ProjectLogoService } from "./sessions.logos.js";
 import type { OrchestratorEvents } from "./sessions.orchestrators.js";
 import type { ReplyQueue } from "./sessions.queue.js";
-import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import type { ReviewService } from "./sessions.review.js";
+import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
@@ -25,6 +26,11 @@ const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
 const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
 const logo = { body: projectLogoChangeSchema };
+const reviewValidate = { params: sessionParamsSchema, body: reviewValidateBodySchema };
+const reviewCorrections = { params: sessionParamsSchema, body: reviewCorrectionsBodySchema };
+const reviewComment = { params: sessionParamsSchema, body: reviewCommentBodySchema };
+const reviewCommentPatch = { params: reviewCommentParamsSchema, body: reviewCommentPatchSchema };
+const reviewCommentItem = { params: reviewCommentParamsSchema };
 
 // Public, like the whole application (see app.ts).
 export function sessionsRoutes({
@@ -35,6 +41,7 @@ export function sessionsRoutes({
   orchestratorEvents,
   questionSheets,
   logos,
+  reviews,
 }: {
   sessions: SessionService;
   devAgents: Pick<DevAgents, "open" | "handOff">;
@@ -43,6 +50,7 @@ export function sessionsRoutes({
   orchestratorEvents: Pick<OrchestratorEvents, "chain">;
   questionSheets: Pick<QuestionSheetService, "summaries">;
   logos: ProjectLogoService;
+  reviews: ReviewService;
 }): Router {
   const router = Router();
   router.get("/v1/project-logos", async (_req, res) => {
@@ -165,6 +173,32 @@ export function sessionsRoutes({
   router.get("/v1/sessions/:id/conversation", validate(conversation), async (_req, res) => {
     const { params, query } = inputOf<typeof conversation>(res);
     res.json(await sessions.conversation(params.id, query));
+  });
+  // `session` BR-84, sessions-live FR-188, FR-189.
+  router.post("/v1/sessions/:id/review/validate", validate(reviewValidate), async (_req, res) => {
+    const { params, body } = inputOf<typeof reviewValidate>(res);
+    res.json(await reviews.validate(params.id, body.runId));
+  });
+  router.post("/v1/sessions/:id/review/corrections", validate(reviewCorrections), async (_req, res) => {
+    const { params, body } = inputOf<typeof reviewCorrections>(res);
+    await reviews.corrections(params.id, body);
+    res.status(204).end();
+  });
+  router.get("/v1/sessions/:id/review/comments", validate(byId), async (_req, res) => {
+    res.json({ comments: await reviews.comments(inputOf<typeof byId>(res).params.id) });
+  });
+  router.post("/v1/sessions/:id/review/comments", validate(reviewComment), async (_req, res) => {
+    const { params, body } = inputOf<typeof reviewComment>(res);
+    res.status(201).json(await reviews.addComment(params.id, body));
+  });
+  router.patch("/v1/sessions/:id/review/comments/:commentId", validate(reviewCommentPatch), async (_req, res) => {
+    const { params, body } = inputOf<typeof reviewCommentPatch>(res);
+    res.json(await reviews.editComment(params.id, params.commentId, body.text));
+  });
+  router.delete("/v1/sessions/:id/review/comments/:commentId", validate(reviewCommentItem), async (_req, res) => {
+    const { params } = inputOf<typeof reviewCommentItem>(res);
+    await reviews.removeComment(params.id, params.commentId);
+    res.status(204).end();
   });
   return router;
 }

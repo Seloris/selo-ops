@@ -129,6 +129,11 @@ export const DEMO_PLANNING: Record<string, DemoPlanning> = {
         delta: [["cart", "+", "FR-03", "« Commander » places the order from the cart, address and payment on the same page."]], decisions: ["Payment → card only at first (the shop asked)"] },
       { name: "2026-10-15-catalog", title: "Catalog grid", state: "done", pages: ["catalog"], domain: [], components: ["web"],
         stages: [["web", "catalog grid", "2c9e7a4"]], delta: [["catalog", "+", "FR-01", "Products show in a grid with their price."]], decisions: [] },
+      // `session` BR-83, sessions-live FR-190: the plan its blueprint session asks the person to read before any code.
+      { name: "2026-12-10-loyalty-points", title: "Loyalty points on every order", state: "ready", pages: ["cart"], domain: [], components: ["api", "web"],
+        stages: [["api", "points earned per order", null], ["web", "points shown in the cart", null]],
+        delta: [["cart", "+", "FR-04", "Each order earns loyalty points, shown in the cart."]],
+        decisions: ["Earning → 1 point per euro, rounded down (the shop asked)", "Spending → left for a later blueprint (one change at a time)"] },
     ],
     ideas: [["catalog", "**Wishlist:** keep products for later."]],
     mockups: [["2026-10-24-product-sheet", "Fiche produit", true, false], ["2026-10-25-wishlist", "Liste d’envies", false, false], ["2026-10-15-catalog", "Grille du catalogue", true, true],

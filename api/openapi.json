@@ -1191,11 +1191,15 @@
                   "ready",
                   "failed"
                 ]
+              },
+              "isHeld": {
+                "type": "boolean"
               }
             },
             "required": [
               "worktree",
-              "status"
+              "status",
+              "isHeld"
             ]
           },
           "landingVersion": {
@@ -1272,6 +1276,9 @@
               "string",
               "null"
             ]
+          },
+          "review": {
+            "$ref": "#/components/schemas/SessionReview"
           },
           "commits": {
             "type": "array",
@@ -1496,6 +1503,7 @@
           "pendingCommit",
           "error",
           "recap",
+          "review",
           "commits",
           "nextAction",
           "nextSteps",
@@ -1763,6 +1771,57 @@
           "toolName",
           "summary",
           "description"
+        ]
+      },
+      "SessionReview": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "functional",
+              "code",
+              "functional+code",
+              "plan"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isValidated": {
+            "type": "boolean"
+          },
+          "pass": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reviewedSha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "reason",
+          "points",
+          "isValidated",
+          "pass",
+          "reviewedSha"
         ]
       },
       "CloseBlocker": {
@@ -2271,11 +2330,15 @@
                   "ready",
                   "failed"
                 ]
+              },
+              "isHeld": {
+                "type": "boolean"
               }
             },
             "required": [
               "worktree",
-              "status"
+              "status",
+              "isHeld"
             ]
           },
           "landingVersion": {
@@ -2352,6 +2415,9 @@
               "string",
               "null"
             ]
+          },
+          "review": {
+            "$ref": "#/components/schemas/SessionReview"
           },
           "commits": {
             "type": "array",
@@ -2661,6 +2727,7 @@
           "pendingCommit",
           "error",
           "recap",
+          "review",
           "commits",
           "nextAction",
           "nextSteps",
@@ -3629,6 +3696,73 @@
           "logo"
         ],
         "additionalProperties": false
+      },
+      "ReviewValidated": {
+        "type": "object",
+        "properties": {
+          "landing": {
+            "type": "string",
+            "enum": [
+              "started",
+              "refused",
+              "none"
+            ]
+          },
+          "refusal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "landing",
+          "refusal"
+        ]
+      },
+      "ReviewComments": {
+        "type": "object",
+        "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewComment"
+            }
+          }
+        },
+        "required": [
+          "comments"
+        ]
+      },
+      "ReviewComment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "text": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "file",
+          "line",
+          "text",
+          "createdAt"
+        ]
       },
       "LaunchedSession": {
         "type": "object",
@@ -5107,6 +5241,12 @@
               "string",
               "null"
             ]
+          },
+          "review": {
+            "$ref": "#/components/schemas/LandingReview"
+          },
+          "isHeld": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -5126,7 +5266,44 @@
           "isOrphan",
           "isLaunched",
           "stall",
-          "sessionId"
+          "sessionId",
+          "review",
+          "isHeld"
+        ]
+      },
+      "LandingReview": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "functional",
+              "code",
+              "functional+code",
+              "plan"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "reason",
+          "points"
         ]
       },
       "LaunchTrain": {
@@ -5440,7 +5617,8 @@
                 {
                   "type": "string",
                   "enum": [
-                    "to-validate"
+                    "to-validate",
+                    "awaiting-review"
                   ]
                 }
               ]
@@ -5498,7 +5676,8 @@
                 {
                   "type": "string",
                   "enum": [
-                    "to-validate"
+                    "to-validate",
+                    "awaiting-review"
                   ]
                 }
               ]
@@ -5549,6 +5728,7 @@
                 "type": "string",
                 "enum": [
                   "to-validate",
+                  "awaiting-review",
                   "waiting",
                   "paused",
                   "reminder"
@@ -7423,7 +7603,7 @@
             ],
             "additionalProperties": false
           },
-          "done": {
+          "review": {
             "type": "object",
             "properties": {
               "on": {
@@ -7482,7 +7662,7 @@
         },
         "required": [
           "waiting",
-          "done",
+          "review",
           "failed",
           "volume",
           "quiet"
@@ -12397,6 +12577,366 @@
           },
           "400": {
             "description": "Initials, a colour or a key not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/review/validate": {
+      "post": {
+        "summary": "« Valider et merger »: record the review validated, then launch the landing of its worktree's « Prêt » entry; a plan's sends its build as a reply (`session` BR-84)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "runId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewValidated"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session's current run is not that run (run_changed), or no review waits on it (review_not_pending)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/review/corrections": {
+      "post": {
+        "summary": "« Demander des corrections »: send the points checked, the line comments and the text as `/selo-flow:pilot fix …` (a plan: `/selo-flow:blueprint revise …`), then clear the comments (`session` BR-84)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "maxItems": 20,
+                    "default": []
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "default": ""
+                  }
+                },
+                "required": [
+                  "runId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sent"
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session's current run is not that run (run_changed), or no review waits on it (review_not_pending)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Nothing to send (corrections_empty)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/review/comments": {
+      "get": {
+        "summary": "The person's line comments on the session's review (sessions-live FR-188)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session's line comments, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewComments"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Comment one changed line",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "line": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "file",
+                  "line",
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The comment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewComment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A file, a line or a text not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/review/comments/{commentId}": {
+      "patch": {
+        "summary": "« Modifier »: a comment's new text",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "commentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The comment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewComment"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such comment",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "« Retirer »: a comment removed",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "commentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "404": {
+            "description": "No such comment",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19983,6 +20523,12 @@
                               "null"
                             ]
                           },
+                          "review": {
+                            "$ref": "#/components/schemas/LandingReview"
+                          },
+                          "isHeld": {
+                            "type": "boolean"
+                          },
                           "ticketId": {
                             "type": [
                               "integer",
@@ -20008,6 +20554,8 @@
                           "isLaunched",
                           "stall",
                           "sessionId",
+                          "review",
+                          "isHeld",
                           "ticketId"
                         ]
                       }

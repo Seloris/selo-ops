@@ -136,9 +136,9 @@ function slotsOf({ base, worktrees }: Checkouts, slots: SlotReader): ProjectSlot
     .sort((a, b) => a.number - b.number);
 }
 
-// An entry as the projects read it; the land service adds whether its landing was launched (`session` BR-49) and whether it
-// stalled (`project` BR-17).
-export type ReadEntry = Omit<LandingEntry, "isLaunched" | "stall">;
+// An entry as the projects read it; the land service adds whether its landing was launched (`session` BR-49), whether it
+// stalled (`project` BR-17) and whether its review holds it (`project` BR-19).
+export type ReadEntry = Omit<LandingEntry, "isLaunched" | "stall" | "isHeld">;
 export interface ReadLandings {
   entries: ReadEntry[];
   skippedFiles: string[];

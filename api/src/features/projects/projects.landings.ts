@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { z } from "zod";
-import type { SessionFile } from "../sessions/sessions.export.js";
+import { REVIEW_KINDS, type SessionFile } from "../sessions/sessions.export.js";
 
 // `project` BR-07: a worktree's name, as selo names its entry file; nothing else reaches a path.
 export const WORKTREE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -12,6 +12,10 @@ export const trainWorktreesSchema = z
   .max(50)
   .refine((names) => new Set(names).size === names.length, "Each worktree once");
 const SHA = /^[0-9a-f]{4,40}$/i;
+
+// `project` BR-19: as landing.mjs writes it, `{kind, reason, points}`.
+export const entryReviewSchema = z.object({ kind: z.enum(REVIEW_KINDS), reason: z.string().nullable(), points: z.array(z.string()) });
+export type EntryReview = z.infer<typeof entryReviewSchema>;
 
 // A landing entry, as the selo plugin's landing.mjs writes it: {git-common-dir}/selo/landings/{worktree}.json.
 const entryFileSchema = z.object({
@@ -28,6 +32,8 @@ const entryFileSchema = z.object({
   readyAt: z.string(),
   status: z.enum(["ready", "landing", "failed"]),
   reason: z.string().nullish(),
+  // `project` BR-19: the review its work asks and its points; a malformed one reads as none, never the entry skipped.
+  review: entryReviewSchema.nullish().catch(null),
 });
 
 export interface LandingEntryFile {
@@ -44,7 +50,14 @@ export interface LandingEntryFile {
   readyAt: string;
   status: "ready" | "landing" | "failed";
   reason: string | null;
+  review: EntryReview | null;
 }
+
+// `project` BR-19: an entry whose review is neither `none` nor validated is « Retenu ».
+export const isEntryHeld = (e: Pick<LandingEntryFile, "review" | "path" | "sha">, validated: ReadonlySet<string>): boolean =>
+  e.review !== null && e.review.kind !== "none" && !validated.has(entryKeyOf(e.path, e.sha));
+// One entry's commit, whatever the spelling of its folder.
+export const entryKeyOf = (path: string, sha: string) => `${pathKey(path)}@${sha.toLowerCase()}`;
 
 // `project` BR-17: whether a « landing » entry's landing is no longer at work; `isHeld`: a landing session of Selo Ops
 // holding its worktree runs or starts. No grace from the file's write: an entry set « landing » outside a landing (#228)
@@ -91,7 +104,7 @@ export function createLandingReader(): LandingReader {
         try {
           const file = join(dirOf(gitDir), f);
           const e = entryFileSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-          entries.push({ ...e, body: e.body ?? "", files: e.files ?? [], changelog: e.changelog ?? fragmentOf(e.path, e.worktree), blueprint: e.blueprint ?? null, reason: e.reason ?? null });
+          entries.push({ ...e, body: e.body ?? "", files: e.files ?? [], changelog: e.changelog ?? fragmentOf(e.path, e.worktree), blueprint: e.blueprint ?? null, reason: e.reason ?? null, review: e.review ?? null });
         } catch {
           skippedFiles.push(f);
         }

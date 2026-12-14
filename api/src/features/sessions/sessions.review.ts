@@ -1,0 +1,158 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Clock } from "../../shared/clock.js";
+import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
+import type { LandService } from "../projects/projects.land.js";
+import { entryKeyOf } from "../projects/projects.landings.js";
+import type { ProjectService } from "../projects/projects.service.js";
+import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { isReviewPending, type ReplyBody, type ReviewComment, type Session } from "./sessions.schema.js";
+
+// `session` BR-83, BR-84, `project` BR-19, app FR-40: Selo Ops' own data of the reviews, one row of `app_settings`.
+const KEY = "reviews";
+// shortcut: the validations and reminders kept are the newest 500 of each; a review older than that reads unvalidated again.
+const KEPT = 500;
+
+const commentSchema = z.object({ id: z.string(), file: z.string(), line: z.number().int(), text: z.string(), createdAt: z.string() });
+const storeSchema = z.object({
+  // A run's key (`runKeyOf`) and an entry's commit (`entryKeyOf`), validated.
+  validated: z.array(z.string()).catch([]),
+  // sessions-live FR-189: the corrections sent per session and its last commit then.
+  passes: z.record(z.string(), z.object({ count: z.number().int(), reviewedSha: z.string().nullable() })).catch({}),
+  comments: z.record(z.string(), z.array(commentSchema)).catch({}),
+  // app FR-40: the runs whose reminder was raised.
+  reminded: z.array(z.string()).catch([]),
+});
+export type ReviewState = z.infer<typeof storeSchema>;
+const EMPTY: ReviewState = { validated: [], passes: {}, comments: {}, reminded: [] };
+
+export const runKeyOf = (sessionId: string, runId: string) => `${sessionId}:${runId}`;
+const kept = (keys: string[]) => [...new Set(keys)].slice(-KEPT);
+
+export function createReviewStore({ appSettings, clock }: { appSettings: Pick<AppSettingsRepository, "read" | "write">; clock: Clock }) {
+  const read = async (): Promise<ReviewState> => storeSchema.safeParse(await appSettings.read(KEY)).data ?? EMPTY;
+  // One change at a time, so that two clicks never lose each other's write.
+  let chain: Promise<unknown> = Promise.resolve();
+  const change = <T>(fn: (s: ReviewState) => { next: ReviewState; result: T }): Promise<T> => {
+    const run = chain.then(async () => {
+      const { next, result } = fn(await read());
+      await appSettings.write(KEY, next);
+      return result;
+    });
+    chain = run.catch(() => undefined);
+    return run;
+  };
+  const commentOf = (s: ReviewState, sessionId: string, commentId: string) => {
+    const found = (s.comments[sessionId] ?? []).find((c) => c.id === commentId);
+    if (found === undefined) throw new NotFoundError("Comment", commentId);
+    return found;
+  };
+  return {
+    read,
+    validate: (keys: string[]) => change((s) => ({ next: { ...s, validated: kept([...s.validated, ...keys]) }, result: undefined })),
+    // sessions-live FR-189: one more pass, its comments sent.
+    corrected: (sessionId: string, reviewedSha: string | null) =>
+      change((s) => {
+        const comments = { ...s.comments };
+        delete comments[sessionId];
+        return { next: { ...s, comments, passes: { ...s.passes, [sessionId]: { count: (s.passes[sessionId]?.count ?? 0) + 1, reviewedSha } } }, result: undefined };
+      }),
+    comments: async (sessionId: string): Promise<ReviewComment[]> => (await read()).comments[sessionId] ?? [],
+    addComment: (sessionId: string, input: { file: string; line: number; text: string }) =>
+      change((s) => {
+        const comment: ReviewComment = { id: randomUUID(), ...input, createdAt: clock.now().toISOString() };
+        return { next: { ...s, comments: { ...s.comments, [sessionId]: [...(s.comments[sessionId] ?? []), comment] } }, result: comment };
+      }),
+    editComment: (sessionId: string, commentId: string, text: string) =>
+      change((s) => {
+        const comment = { ...commentOf(s, sessionId, commentId), text };
+        return { next: { ...s, comments: { ...s.comments, [sessionId]: (s.comments[sessionId] ?? []).map((c) => (c.id === commentId ? comment : c)) } }, result: comment };
+      }),
+    removeComment: (sessionId: string, commentId: string) =>
+      change((s) => {
+        commentOf(s, sessionId, commentId);
+        return { next: { ...s, comments: { ...s.comments, [sessionId]: (s.comments[sessionId] ?? []).filter((c) => c.id !== commentId) } }, result: undefined };
+      }),
+    // app FR-40: true the first time only.
+    remind: (key: string) => change((s) => (s.reminded.includes(key) ? { next: s, result: false } : { next: { ...s, reminded: kept([...s.reminded, key]) }, result: true })),
+  };
+}
+
+export type ReviewStore = ReturnType<typeof createReviewStore>;
+
+const WORKTREE = /\/\.claude\/worktrees\/([^/]+)/i;
+const worktreeOf = (folder: string) => WORKTREE.exec(folder.replace(/\\/g, "/"))?.[1] ?? null;
+
+// `session` BR-84: « Valider et merger », « Demander des corrections », and a plan's « Valider et lancer le build » and
+// « Corriger le plan », each on the run the review was shown on.
+export function createReviewService({
+  store,
+  sessions,
+  reply,
+  land,
+  projects,
+}: {
+  store: ReviewStore;
+  sessions: { one: (id: string) => Promise<Session> };
+  reply: (id: string, body: ReplyBody) => Promise<void>;
+  land: Pick<LandService, "launchLanding">;
+  projects: Pick<ProjectService, "projectIdsHolding" | "landingEntry">;
+}) {
+  const pendingOf = async (id: string, runId: string) => {
+    const s = await sessions.one(id);
+    if (s.runId !== runId) throw new ConflictError("run_changed", "The session moved on to another run");
+    if (!isReviewPending(s) || s.review === null) throw new ConflictError("review_not_pending", "No review waits on this run");
+    const worktree = worktreeOf(s.folder);
+    return { s, review: s.review, options: `${worktree === null ? "" : ` --worktree ${worktree}`} --questions none` };
+  };
+  const blueprintOf = (s: Session) => {
+    if (s.blueprint === null) throw new ConflictError("review_not_pending", "A plan's review names no blueprint");
+    return s.blueprint;
+  };
+  return {
+    async validate(id: string, runId: string): Promise<{ landing: "started" | "refused" | "none"; refusal: string | null }> {
+      const { s, review, options } = await pendingOf(id, runId);
+      if (review.kind === "plan") {
+        await reply(id, { prompt: `/selo-flow:pilot ${blueprintOf(s)}${options}`, runId });
+        await store.validate([runKeyOf(id, runId)]);
+        return { landing: "none", refusal: null };
+      }
+      const projectId = projects.projectIdsHolding([s.folder])[0] ?? null;
+      const entry = s.landingEntry === null || projectId === null ? null : projects.landingEntry(projectId, s.landingEntry.worktree);
+      await store.validate([runKeyOf(id, runId), ...(entry === null ? [] : [entryKeyOf(entry.path, entry.sha)])]);
+      if (entry === null || projectId === null || entry.status !== "ready") return { landing: "none", refusal: null };
+      try {
+        await land.launchLanding(projectId, entry.worktree);
+        return { landing: "started", refusal: null };
+      } catch (error) {
+        // Validated whatever the launch says: the entry is no longer held, « Merger » or Selo Ops' own landing takes it.
+        if (error instanceof AppError) return { landing: "refused", refusal: error.code };
+        throw error;
+      }
+    },
+    async corrections(id: string, { runId, points, text }: { runId: string; points: string[]; text: string }): Promise<void> {
+      const { s, review, options } = await pendingOf(id, runId);
+      let prompt: string;
+      if (review.kind === "plan") {
+        if (text === "") throw new BusinessRuleError("corrections_empty", "A plan's correction needs its text");
+        prompt = `/selo-flow:blueprint revise ${blueprintOf(s)}: ${text}`;
+      } else {
+        const comments = await store.comments(id);
+        const items = [...points, ...comments.map((c) => `${c.file}:${String(c.line)} — ${c.text}`), ...(text === "" ? [] : [text])];
+        if (items.length === 0) throw new BusinessRuleError("corrections_empty", "No point checked, no comment, no text");
+        prompt = `/selo-flow:pilot fix ${items.join("; ")}${options}`;
+      }
+      await reply(id, { prompt, runId });
+      await store.corrected(id, s.commits.at(-1)?.sha ?? null);
+    },
+    comments: (id: string) => store.comments(id),
+    async addComment(id: string, input: { file: string; line: number; text: string }) {
+      await sessions.one(id);
+      return store.addComment(id, input);
+    },
+    editComment: (id: string, commentId: string, text: string) => store.editComment(id, commentId, text),
+    removeComment: (id: string, commentId: string) => store.removeComment(id, commentId),
+  };
+}
+
+export type ReviewService = ReturnType<typeof createReviewService>;

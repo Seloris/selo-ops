@@ -19,8 +19,9 @@ export const pushDeviceSchema = z
 // against the sessions if a person ever flags that many.
 const sessionIds = z.array(z.string().min(1).max(200)).max(2_000);
 
-// `to-validate`: « Proposition à valider », a research whose proposal waits (`researcher` BR-05).
-const notifyStates = z.array(z.union([sessionStateSchema, z.literal("to-validate")])).max(20);
+// `to-validate`: « Proposition à valider », a research whose proposal waits (`researcher` BR-05); `awaiting-review`:
+// « Review attendue » (`session` BR-83).
+const notifyStates = z.array(z.union([sessionStateSchema, z.enum(["to-validate", "awaiting-review"])])).max(20);
 
 // app FR-36: a project's own choice: « Personnalisé » (its states) or « Aucune » (its states kept for a later
 // « Personnalisé »); a project with none follows « Par défaut ».
@@ -56,7 +57,7 @@ export const notificationSchema = z
     sessionId: z.string(),
     projectId: z.string(),
     projectName: z.string(),
-    state: z.union([sessionStateSchema, z.enum(["to-validate", "waiting", "paused", "reminder"])]),
+    state: z.union([sessionStateSchema, z.enum(["to-validate", "awaiting-review", "waiting", "paused", "reminder"])]),
     title: z.string(),
     createdAt: z.iso.datetime(),
     isRead: z.boolean(),

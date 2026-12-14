@@ -68,6 +68,7 @@ import { createAgents, devAgentResumePromptOf } from "./features/sessions/sessio
 import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
 import { createReplyQueue } from "./features/sessions/sessions.queue.js";
+import { createReviewService, createReviewStore } from "./features/sessions/sessions.review.js";
 import { DEV_AGENT_EVENTS_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
@@ -189,6 +190,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const sessionLandings = createSessionLandingRepository(db);
   // Claude Code's user settings: the settings window's file (`settings` BR-01), and each model's auto-compact threshold (`session` BR-52).
   const claudeSettings = createSettingsFile(claudeSettingsFile);
+  // `session` BR-83, BR-84, `project` BR-19: the reviews validated, their passes and line comments.
+  const reviewStore = createReviewStore({ appSettings, clock });
   const sessions = createSessionService({
     opsExport,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
@@ -218,6 +221,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     landingReader,
     landingLinks: sessionLandings,
     ticketLinks: createTicketLinkReader(),
+    reviews: reviewStore,
     // `session` BR-22, `researcher` BR-05: the questions are reached at call time, once built.
     tasks: async () => ({ research: await questionRepository.agentSessionIds(), follows: await questionRepository.successions(), recette: await qaRunRepository.agentSessionIds(), proposals: await questions.pendingBySession() }),
     // Reached at call time, the sheets built after.
@@ -281,7 +285,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const isQuotaHeld = async () => (await usage.hold()) !== null;
   const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId), childLaunched: (projectId, parentId, sessionId) => tickets.childLaunched(projectId, parentId, sessionId) }, usage, specQueue: { holderOf: (...a) => orchestratorEvents.holderOf(...a), hold: (...a) => orchestratorEvents.hold(...a), recordTouches: (...a) => orchestratorEvents.recordTouches(...a) }, clock, ...(handoverPollMs === undefined ? {} : { handoverPollMs }) });
 
-  const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), notifications: createNotificationRepository(db), pusher, clock });
+  const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), notifications: createNotificationRepository(db), pusher, reminders: reviewStore, clock });
   app.use(pushRoutes({ push }));
   // `life` BR-01 to BR-08: LifeOS; its notes in the vault folder of `app_settings`, its reminders through the push service.
   const lifeRepository = createLifeRepository(db);
@@ -292,7 +296,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(buildsRoutes({ builds }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
-  const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths), clock });
+  const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths), validatedReviews: async () => new Set((await reviewStore.read()).validated), clock });
   // `session` BR-49: a landing session of the project running or starting.
   const isLandingRunning = async (id: string) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id)) !== null;
   // `workbench` FR-58: refused while a landing runs or starts, as the queue says (`session` BR-49).
@@ -384,7 +388,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes(), replies: replyQueue });
   const questionSheets = createQuestionSheetService({ sheets: createQuestionSheetRepository(db), sessions, opsExport, replyQueue, launches, projects, apiUrl, clock });
   app.use(questionSheetsRoutes({ questionSheets }));
-  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }) }));
+  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews: createReviewService({ store: reviewStore, sessions, reply: (id, body) => replyQueue.reply(id, body), land, projects }) }));
   // `session` BR-76: the tools of the orchestrators and dev agents, relayed by the selo plugin's proxy.
   app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions, tickets, land, cleanup, pinnedIds: async () => new Set((await push.readChoice()).flagged) }) }));
   app.use(todosRoutes({ todos }));

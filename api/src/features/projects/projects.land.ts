@@ -4,7 +4,7 @@ import { landingCommandOf, trainTitleOf } from "../launches/launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "../launches/launches.schema.js";
 import type { SessionsResponse } from "../sessions/sessions.schema.js";
 import { isLanded } from "./projects.cleanup.js";
-import { isLandingStalled } from "./projects.landings.js";
+import { isEntryHeld, isLandingStalled } from "./projects.landings.js";
 import { landingEntrySchema, type LandingEntry, type LandingsResponse } from "./projects.schema.js";
 import type { ProjectService, ReadEntry } from "./projects.service.js";
 
@@ -21,6 +21,7 @@ export function createLandService({
   isLandingStarting,
   runningLandingSession,
   stopInWorktrees,
+  validatedReviews,
   clock,
 }: {
   projects: Pick<ProjectService, "baseOf" | "landingEntry" | "landings" | "rootOf">;
@@ -34,6 +35,8 @@ export function createLandService({
   runningLandingSession: (projectId: string) => Promise<string | null>;
   // `session` BR-26: the CLI sessions of the worktrees landed, their turn ended, stopped once the landing started.
   stopInWorktrees: (paths: string[]) => Promise<void>;
+  // `project` BR-19: the entries' commits whose review the person validated (`entryKeyOf`).
+  validatedReviews: () => Promise<ReadonlySet<string>>;
   clock: Clock;
 }) {
   // `workbench` FR-25: the landing session running now and the worktrees it lands, in their order (`session` BR-56).
@@ -63,6 +66,10 @@ export function createLandService({
   const assertLaunchable = async (projectId: string, entries: ReadEntry[]) => {
     const orphan = entries.find((e) => e.isOrphan);
     if (orphan !== undefined) throw new ConflictError("landing_orphan", `git records no worktree at the folder of ${orphan.worktree}`);
+    // `project` BR-19: « Retenu » until its review is validated, whoever asks (a train, the dev agent, Selo Ops' own tick).
+    const validated = await validatedReviews();
+    const held = entries.find((e) => isEntryHeld(e, validated));
+    if (held !== undefined) throw new ConflictError("landing_held", `The work of ${held.worktree} waits for its review`);
     if (entries.every((e) => e.status === "ready")) return;
     const { rows } = await runningOf(projectId);
     for (const e of entries.filter((x) => x.status !== "ready")) {
@@ -85,12 +92,13 @@ export function createLandService({
       const { entries, skippedFiles } = projects.landings(projectId);
       const { launched: launchedList, sessionId: runningId, rows: running } = await runningOf(projectId);
       const launched = new Set(launchedList.map((l) => `${l.worktreePath}@${l.sha}`));
+      const validated = await validatedReviews();
       return {
         entries: await Promise.all(
           entries.map(async (e) => {
             const stall = await stallOf(projectId, e, running);
             // `session` BR-49: the landing launched for an interrupted entry's commit ended before landing it.
-            return landingEntrySchema.parse({ ...e, stall, isLaunched: stall === null && launched.has(`${e.path}@${e.sha}`) });
+            return landingEntrySchema.parse({ ...e, stall, isLaunched: stall === null && launched.has(`${e.path}@${e.sha}`), isHeld: isEntryHeld(e, validated) });
           }),
         ),
         skippedFiles,
@@ -122,7 +130,7 @@ export function createLandService({
 export type LandService = ReturnType<typeof createLandService>;
 
 // `settings` BR-30: Selo Ops' own landings, whose tick the server runs on a timer and the tests by hand: for each project
-// whose « Merge » is « Seul quand rien n'attend », its oldest « Prêt » entry not orphan nor launched, while no landing of
+// whose « Merge » is « Seul quand rien n'attend », its oldest « Prêt » entry not orphan, launched nor held (`project` BR-19), while no landing of
 // the project runs, through « Merger »'s own launch and refusals. A refusal or a failure is logged once, never thrown.
 export function createAutoLanding({
   land,
@@ -141,7 +149,7 @@ export function createAutoLanding({
       for (const id of projectIds()) {
         try {
           if (!(await isMergeAuto(id)) || (await isLandingRunning(id))) continue;
-          const next = (await land.landings(id)).entries.filter((e) => e.status === "ready" && !e.isOrphan && !e.isLaunched).sort(byReadyAt)[0];
+          const next = (await land.landings(id)).entries.filter((e) => e.status === "ready" && !e.isOrphan && !e.isLaunched && !e.isHeld).sort(byReadyAt)[0];
           if (next === undefined) continue;
           await land.launchLanding(id, next.worktree);
           lastFailure.delete(id);

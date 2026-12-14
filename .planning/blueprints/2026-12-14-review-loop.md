@@ -21,6 +21,7 @@ Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_RE
 - app + FR-40 — A review still waiting raises one more notification, centre and push only, once, the first time another « Prêt » entry of its project waits while its own entry is held (`project` BR-19).
 - settings ~ BR-17 — « « Job done » (a session whose job is done) » → « « Review attendue » (a session whose work waits for a review, `session` BR-83) »
 - app ~ FR-32 — « « Job done » and « Arrêtée ou bloquée », each with its switch » → « « Review attendue » and « Arrêtée ou bloquée », each with its switch »
+- session ~ BR-40 — « a child whose worktree still has its landing entry » → « a child whose review waits (BR-83), or whose worktree still has its landing entry »
 
 ## Mockup
 [Sections 2, 5 and 9: the loop, who notifies, the review plates (« Ce qui change », « Le code », the plan, the corrections, the merge queue, the notification)](../mockups/2026-12-13-review-expected.html#ecrans)
@@ -46,6 +47,17 @@ Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_RE
 - Footer order → `Review:` right after the commit lines, before `Changelog:` and `Next:`.
 - Export's review → each run carries `review: {kind, reason} | null` beside `recap` (not inside it), from its done footer's first `Review:` line of a known kind, `reason` null when the line has none; null in every other phase; an unknown kind is an ignored line, the footer kept. Stage 3's api reads that shape.
 - Triage's place → a paragraph « The triage » under « Every lane ends the same way » in `rules.md`; `build` runs it at step 13 before the merge, `fastlane` after step 9; an autonomous step's report gives the line verbatim for `pilot`'s footer.
+- Review state (api) → the raw state stays `job-done`; the session carries `review` (`{kind, reason, points, isValidated, pass, reviewedSha}`, on « Job done » only) and « Review attendue » is a shown state, `awaiting-review`, as `to-validate` is, so that every rule keyed on « Job done » (replies, ends, archives, events) holds; `landingEntry.isHeld` beside it.
+- Reviews data → one `app_settings` row `reviews` (validations by run and by entry commit, passes with the commit reviewed, line comments, reminders), no table; shortcut: the newest 500 validations and reminders kept.
+- Hold → `409 landing_held` in the land service's one check (« Merger », a train, the dev agent's `land`); Selo Ops' own landing skips a held entry, so that a newer one still lands; a validation records the entry's commit, so that a re-squash after corrections is held again.
+- A child whose review waits → never archived on its consultation (`session` ~BR-40), so that a plan's review, with no entry, stays listed.
+- A validation whose landing is refused → validated all the same, the refusal's code returned; the entry is no longer held, « Merger » or Selo Ops' own landing takes it.
+- Corrections' reply → one line, the items joined by « ; », a line comment as `{file}:{line} — {text}`; ` --worktree` left out outside a worktree.
+- FR-40's reminder → only for a review already waiting at the watch's previous read, where its project's choice checks « Review attendue »; shortcut: the other « Prêt » entries are those of the listed sessions.
+- Notify default → a choice never saved reads « Review attendue » alone; a saved one stays as saved.
+- Sounds → the event `done` renamed `review`, on with « Alerte » by default (C1); a row saved before reads its `done` as it.
+- BR-04 « à traiter » → counted by the web (`sessionView.ts`), stage 4; the api serves `review`.
+- Citations → the Tests line's « BR-25 loop » is `settings` BR-30; the code cites the delta's provisional ids (BR-83, BR-84, FR-188 to FR-193, FR-69), renamed at the merge (spec-check today: BR-87, BR-88, FR-202 to FR-207, FR-71).
 
 ## Stages
 1. selo-flow — `feat(review-loop): selo-flow — triage at the end of a work, Review line in the footer and on the landing entry`
@@ -56,14 +68,14 @@ Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_RE
 ## Tests
 - selo-flow: `landing.test.mjs` (review and points stored, kept on re-register); `settings.test.mjs` unchanged; `rules.test.mjs` if it checks option lists.
 - selo-feed: `footer-cases`: a footer with `Review:` (each kind) done, its kind and reason read; the export's `review`.
-- api: BR-83 states from the run's review; BR-04 « à traiter »; BR-19 hold vs BR-25 loop and train; BR-84 validation, corrections reply text, plan replies, a second pass; FR-40 reminder once; default notification states; sounds' event renamed, an old saved « Job done » switch read for it.
+- api: BR-83 states from the run's review; BR-04 « à traiter »; BR-19 hold vs BR-30 loop and train; BR-84 validation, corrections reply text, plan replies, a second pass; FR-40 reminder once; default notification states; sounds' event renamed, an old saved « Job done » switch read for it.
 - web: `markdownShapes` mirror on the same cases; review view helpers (tabs per kind, counts, « {i} sur {n} »).
 - browser: a session in review at 1280 px (both tabs, a line comment, corrections sent) and 360 px (Unifié only); a held entry in « File de merge »; a « Terminé » detail with its reason.
 
 ## Progress
 - [x] Stage 1 — selo-flow
 - [x] Stage 2 — selo-feed
-- [ ] Stage 3 — api
+- [x] Stage 3 — api
 - [ ] Stage 4 — web
 - [ ] Review
 - [ ] Browser test

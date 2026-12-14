@@ -25,7 +25,8 @@ import { isPidAlive, resumeFolderOf, type GitPlace, type OutsideSession, type Ou
 import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
 import { landedCommitsOf, landingWorksOf } from "./sessions.landings.js";
 import { BRANCH } from "../projects/projects.journal.js";
-import { landedSessionOf, landingVersionOf, pathKey, readLandingBase, sameCommit, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
+import { isEntryHeld, landedSessionOf, landingVersionOf, pathKey, readLandingBase, sameCommit, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
+import { runKeyOf, type ReviewStore } from "./sessions.review.js";
 import type { SessionArchiveRepository, SessionConsultationRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { landingTitleOf, titleOf } from "./sessions.title.js";
@@ -34,7 +35,7 @@ import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLanding, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
 import { attentionKeysOf, attentionOf, type AttentionReads, type AttentionStore } from "./sessions.attention.js";
-import { closeBlockerSchema, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
+import { closeBlockerSchema, isReviewPending, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
 const REQUEST_LIMIT = 200;
@@ -337,7 +338,7 @@ export const DEAD_RUN_MS = 10 * 60_000;
 const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 
 // What the export, a status file or a launch gives of a session; the list adds the rest.
-type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields>;
+type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | LandingFields | FollowFields>;
 
 function toSession(
   file: SessionFile,
@@ -721,6 +722,7 @@ export function createSessionService({
   landingReader,
   landingLinks,
   ticketLinks,
+  reviews,
   tasks = () => Promise.resolve({ research: new Set<string>(), recette: new Set<string>(), proposals: new Map<string, string[]>() }),
   discussionFilter = () => Promise.resolve(() => false),
   replyStopPoll = REPLY_STOP_POLL,
@@ -769,6 +771,8 @@ export function createSessionService({
   landingLinks: Pick<SessionLandingRepository, "list" | "setLanded">;
   // `session` BR-75, `ticket` BR-11: each session's ticket, read from the given base checkouts' tickets files.
   ticketLinks: TicketLinkReader;
+  // `session` BR-83, `project` BR-19: the reviews validated and their passes.
+  reviews: Pick<ReviewStore, "read">;
   // `session` BR-22: the research and recette sessions, and each research's proposals waiting (`researcher` BR-05), keyed
   // `{question id}:{index}`.
   // `ticket` BR-10: each research started as a gone one's successor, mapped to it.
@@ -982,6 +986,8 @@ export function createSessionService({
       const stopOf = new Map((await stops.list()).map((s) => [s.sessionId, s]));
       const noteOf = new Map((await notes.list()).map((n) => [n.sessionId, n.text]));
       const nameOf = new Map((await names.list()).map((n) => [n.sessionId, n.name]));
+      const reviewState = await reviews.read();
+      const validated = new Set(reviewState.validated);
       const launchedNextOf = new Map<string, SessionNextLaunch[]>();
       for (const l of await nextLaunches.list()) launchedNextOf.set(l.sessionId, [...(launchedNextOf.get(l.sessionId) ?? []), l]);
       const parentLinks = await parents.list();
@@ -1022,11 +1028,29 @@ export function createSessionService({
       const readOf = (repo: string) => readsByRepo.get(repo) ?? readsByRepo.set(repo, landingReader.read(repo)).get(repo) ?? { entries: [], skippedFiles: [] };
       const entriesOf = (repo: string) => readOf(repo).entries;
       // sessions-live FR-105: the « Prêt » or « Échec » entry of the session's worktree, by its name.
-      const landingEntryOf = (folder: string, projectId: string): Session["landingEntry"] => {
+      const worktreeEntryOf = (folder: string, projectId: string) => {
         const root = WORKTREE_ROOT.exec(folder.replace(/\\/g, "/"))?.[0];
-        if (root === undefined) return null;
-        const entry = entriesOf(projectId).find((e) => e.worktree === lastSegment(root));
-        return entry === undefined || entry.status === "landing" ? null : { worktree: entry.worktree, status: entry.status };
+        return root === undefined ? undefined : entriesOf(projectId).find((e) => e.worktree === lastSegment(root));
+      };
+      const landingEntryOf = (folder: string, projectId: string): Session["landingEntry"] => {
+        const entry = worktreeEntryOf(folder, projectId);
+        return entry === undefined || entry.status === "landing" ? null : { worktree: entry.worktree, status: entry.status, isHeld: isEntryHeld(entry, validated) };
+      };
+      // `session` BR-83: the review of the run « Job done » shows, its points its worktree's entry's (`project` BR-19).
+      const reviewOf = (session: Pick<Session, "id" | "runId" | "state" | "folder" | "projectId">): Session["review"] => {
+        if (session.state !== "job-done") return null;
+        const file = fileOf.get(session.id);
+        const run = file === undefined ? undefined : [...(file.current ? [file.current] : []), ...file.runs].find((r) => r.id === session.runId);
+        if (run?.review == null) return null;
+        const pass = reviewState.passes[session.id];
+        return {
+          kind: run.review.kind,
+          reason: run.review.reason,
+          points: worktreeEntryOf(session.folder, session.projectId)?.review?.points ?? [],
+          isValidated: validated.has(runKeyOf(session.id, session.runId)),
+          pass: 1 + (pass?.count ?? 0),
+          reviewedSha: pass?.reviewedSha ?? null,
+        };
       };
       const baseByRoot = new Map<string, LandingBase>();
       const linkOfLanding = new Map(landingLinksNow.map((l) => [l.sessionId, l]));
@@ -1158,6 +1182,7 @@ export function createSessionService({
         landingOf: landingOfId.get(session.id) ?? null,
         landedBy: landedById.get(session.id) ?? null,
         landingEntry: landingEntryOf(session.folder, session.projectId),
+        review: reviewOf(session),
         landingVersion: landingVersionOfSession(session),
         ...landingOf(session),
       });
@@ -1454,7 +1479,8 @@ export function createSessionService({
         left.isSeeded ? left : { isSeeded: true, runs: { ...Object.fromEntries(list.filter((s) => s.isStopped && !s.isArchived && s.parentId !== null).map((s) => [s.id, s.runId])), ...left.runs } },
       );
       // A child Selo Ops stopped (BR-26) left « Job done » for « Arrêtée » on that same run: it waits on as in « Job done ».
-      const done = list.filter((s) => (s.state === "job-done" || (s.state === "stopped" && s.isStopped)) && !s.isArchived && s.parentId !== null && !s.isOrchestrator && s.landingEntry === null && leftListed[s.id] !== s.runId);
+      // One whose review waits (BR-83) stays, so that the person still validates it.
+      const done = list.filter((s) => (s.state === "job-done" || (s.state === "stopped" && s.isStopped)) && !s.isArchived && s.parentId !== null && !s.isOrchestrator && s.landingEntry === null && !isReviewPending(s) && leftListed[s.id] !== s.runId);
       if (done.length === 0) return;
       const consulted = new Map((await consultations.list()).map((c) => [c.sessionId, c.runId]));
       const waiting = done.filter((s) => consulted.get(s.id) === s.runId);

@@ -3,7 +3,7 @@ import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { launchedSessionSchema } from "../launches/launches.schema.js";
 import { BLUEPRINT_STATES } from "../sessions/sessions.export.js";
-import { trainWorktreesSchema, WORKTREE_NAME } from "./projects.landings.js";
+import { entryReviewSchema, trainWorktreesSchema, WORKTREE_NAME } from "./projects.landings.js";
 
 // `project` BR-02: the export's states, in the order the page shows them.
 export const blueprintStateSchema = z.enum(BLUEPRINT_STATES).meta({ id: "BlueprintState" });
@@ -168,6 +168,10 @@ export const landingEntrySchema = z
     stall: z.enum(["interrupted", "on_base"]).nullable(),
     // `session` BR-47: the session whose commits hold the entry's commit; null when the export shows none.
     sessionId: z.string().nullable(),
+    // `project` BR-19: the review its work asks (its points: the choices taken without the person), null when none.
+    review: entryReviewSchema.meta({ id: "LandingReview" }).nullable(),
+    // `project` BR-19: « Retenu », its review neither validated nor `none`: never landed alone nor by « Tout merger ».
+    isHeld: z.boolean(),
   })
   .meta({ id: "LandingEntry" });
 

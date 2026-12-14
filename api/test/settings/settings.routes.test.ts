@@ -457,7 +457,7 @@ describe("settings routes", () => {
     it("saves « Sons » whole in Selo Ops' data and reads it back, the file left untouched", async () => {
       // Arrange
       ctx.settings.write('{"env":{}}');
-      const sounds = { ...DEFAULT_SOUNDS, volume: 30, quiet: true, done: { on: false, sound: "bell" as const } };
+      const sounds = { ...DEFAULT_SOUNDS, volume: 30, quiet: true, review: { on: false, sound: "bell" as const } };
 
       // Act
       const res = await save({ seloOps: { sounds } });

@@ -89,13 +89,14 @@ describe("web push", () => {
   });
 
   describe("GET and PUT /v1/notify", () => {
-    it("reads no choice before any save", async () => {
+    // app FR-36: « Review attendue » alone checked while never saved.
+    it("reads « Review attendue » alone checked before any save", async () => {
       // Act
       const res = await request(ctx.app).get("/v1/notify");
 
       // Assert
       expect(res.status).toBe(200);
-      expect(notifyChoiceSchema.parse(res.body)).toEqual({ states: [], flagged: [], notify: [], projects: {} });
+      expect(notifyChoiceSchema.parse(res.body)).toEqual({ states: ["awaiting-review"], flagged: [], notify: [], projects: {} });
     });
 
     it("keeps the checked states and the flags with their switches, a switch only on a flagged session", async () => {
@@ -476,7 +477,7 @@ describe("web push", () => {
       await watch.tick();
 
       // Assert
-      expect(ctx.pushes.map((p) => p.payload.title)).toEqual(["Job done · ledger-api"]);
+      expect(ctx.pushes.map((p) => p.payload.title)).toEqual(["Terminé · ledger-api"]);
     });
 
     it("pushes a pinned session with « Me notifier » on at its turn's end even for a project on « Aucune » (app FR-07)", async () => {

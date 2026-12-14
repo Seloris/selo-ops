@@ -3,7 +3,7 @@ import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { Database } from "../db/client.js";
-import type { ExportRun, ExportRunUsage, ExportUsage, ProjectFileInput, SessionFile } from "../features/sessions/sessions.export.js";
+import type { ExportReview, ExportRun, ExportRunUsage, ExportUsage, ProjectFileInput, SessionFile } from "../features/sessions/sessions.export.js";
 import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.outside.js";
 import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
 import { titleOf } from "../features/sessions/sessions.title.js";
@@ -80,6 +80,8 @@ interface DemoSession {
   permission?: string;
   // Earlier free prompts, each a main run of its own before the current one (sessions-live FR-36); null when unreadable.
   earlier?: (string | null)[];
+  // `session` BR-83: the review its done footer asks.
+  review?: ExportReview;
 }
 
 const PROJECTS: Record<string, { branch: string; changed: number }> = {
@@ -101,6 +103,10 @@ const HARBOR_QA_TESTER = "9b4e6a28-3d0f-4c71-b2e5-7f8a1c3d0b46";
 const HARBOR_REPORTED = "48e0a6d1-7b2c-4f39-a5e8-0c9d3f7b2e16";
 const HARBOR_BUG_RESEARCH = "a1c7e5f3-2b8d-4e69-9f04-5d3b7a1e8c62";
 const HARBOR_BUG_RESEARCH_RUNNING = "f3b9d7c5-4e1a-4c82-8b26-7e5d9c3a1f04";
+const REVIEW_FUNCTIONAL = "e2a4c6f8-1b3d-4e5f-8a7b-9c0d1e2f3a41";
+const REVIEW_CODE = "f3b5d7e9-2c4e-4f60-9b8c-0d1e2f3a4b52";
+const REVIEW_PLAN = "a4c6e8f0-3d5f-4a71-8c9d-1e2f3a4b5c63";
+const DONE_WITHOUT_REVIEW = "b5d7f9a1-4e6a-4b82-9d0e-2f3a4b5c6d74";
 // `sessions-live` FR-178: the size guide's session, Job done with a « Prêt » landing, shows its end under the orchestrator.
 const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18", "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845"];
 
@@ -273,6 +279,24 @@ const SESSIONS: DemoSession[] = [
     next: "/selo-flow:fastlane Guide des tailles : ajouter les mesures en centimètres --worktree size-guide",
     commits: [{ sha: "3e8f1a6", subject: "feat(size-guide): size guide on the product page" }],
     files: ["web/src/features/catalog/ui/SizeGuide.tsx", ".planning/pages/product.md"] },
+  // `session` BR-83, sessions-live FR-188 to FR-191: two works « Review attendue » whose entries are « Retenu » (`project`
+  // BR-19), one functional with its points, one with its code to read; a plan to read; a « Terminé » saying why.
+  { id: REVIEW_FUNCTIONAL, project: "atelier-web", worktree: "tab-color", flow: "pilot", skill: "build", mode: "autonomous", phase: "job-done", age: 540, origin: "cli",
+    request: "Couleur de la marque dans l’onglet du navigateur", model: OPUS, effort: "high", perms: "auto", blockers: [],
+    recap: "L’onglet du navigateur prend la couleur de la marque.", commits: [{ sha: "6b1e9d4", subject: "feat(tab-color): brand colour in the browser tab" }],
+    files: ["web/src/app/favicon.ts", "web/index.html", ".planning/domain/app.md"], review: { kind: "functional", reason: "2 choix pris sans toi" } },
+  { id: REVIEW_CODE, project: "atelier-web", worktree: "returns-label", flow: "pilot", skill: "fastlane", mode: "autonomous", phase: "job-done", age: 360, origin: "cli",
+    request: "Étiquette de retour imprimable depuis la commande", model: OPUS, effort: "high", perms: "auto", blockers: [],
+    recap: "Une étiquette de retour s’imprime depuis le détail de la commande.", commits: [{ sha: "8c2f0a5", subject: "feat(returns-label): printable return label" }],
+    files: ["api/drizzle/0007_return_labels.sql", "api/src/features/returns/returns.service.ts", "web/src/features/orders/ui/ReturnLabel.tsx"],
+    review: { kind: "code", reason: "Code à relire : migration de base (table des retours)" } },
+  { id: REVIEW_PLAN, project: "atelier-web", flow: "blueprint", skill: "blueprint", phase: "job-done", age: 720,
+    request: "Points de fidélité sur chaque commande", blueprint: "2026-12-10-loyalty-points", model: OPUS, effort: "high", perms: "auto", blockers: [],
+    recap: "Blueprint des points de fidélité prêt : 2 étapes, api puis web.", review: { kind: "plan", reason: "plan à relire, aucun code écrit" } },
+  { id: DONE_WITHOUT_REVIEW, project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 1320,
+    request: "Trier les produits par nouveauté", model: SONNET, effort: "medium", perms: "acceptEdits", blockers: [],
+    recap: "Le catalogue se trie par nouveauté, la plus récente d’abord.", commits: [{ sha: "2d7a4e1", subject: "feat(catalog): sort by newest" }],
+    files: ["web/src/features/catalog/ui/SortMenu.tsx"], review: { kind: "none", reason: "rien de risqué (1 fichier), aucun choix pris sans toi" } },
   { id: "a9c7e215-3f8b-4d06-b2e4-61d0f5a8c793", project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 540,
     request: "Le filtre par taille se vide quand on revient en arrière", model: SONNET, effort: "medium", perms: "acceptEdits", blockers: [],
     recap: "Le filtre par taille garde la sélection après un retour arrière.",
@@ -715,10 +739,21 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     sha: "c93f0a7", subject: "feat(stock-alerts): alert when a product is back", readyAt: at(7200), status: "landing", body: "", files: ["web/src/features/catalog/ui/StockAlert.tsx"],
     changelog: "- Ajouté — Une alerte prévient du retour d’un produit en stock.",
   });
+  // `project` BR-19: two entries « Retenu » by their review, as landing.mjs writes it.
+  landing("tab-color", {
+    sha: "6b1e9d4", subject: "feat(tab-color): brand colour in the browser tab", readyAt: at(500), status: "ready", body: "", files: ["web/src/app/favicon.ts", "web/index.html"],
+    changelog: "- Modifié — L’onglet du navigateur prend la couleur de la marque.",
+    review: { kind: "functional", reason: "2 choix pris sans toi", points: ["L’onglet prend la couleur du logo de la marque, pas celle de l’état de la page", "Sans marque choisie, l’onglet garde l’icône du site"] },
+  });
+  landing("returns-label", {
+    sha: "8c2f0a5", subject: "feat(returns-label): printable return label", readyAt: at(320), status: "ready", body: "", files: ["api/drizzle/0007_return_labels.sql", "web/src/features/orders/ui/ReturnLabel.tsx"],
+    changelog: "- Ajouté — Une étiquette de retour s’imprime depuis le détail de la commande.",
+    review: { kind: "code", reason: "Code à relire : migration de base (table des retours)", points: [] },
+  });
   mkdirSync(landingsDir, { recursive: true });
   writeFileSync(join(landingsDir, "broken.json"), "{ \"worktree\": ");
   // git records the worktrees still there; wishlist-v1's is gone, so its entry reads « Orphelin ».
-  for (const name of ["size-guide", "one-step-checkout", "gift-cards", "dark-mode", "stock-alerts"]) writeWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", name), name);
+  for (const name of ["size-guide", "one-step-checkout", "gift-cards", "dark-mode", "stock-alerts", "tab-color", "returns-label"]) writeWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", name), name);
 
   // app FR-21: a program and a model saved, so that « Dicter » runs at once: empty files, the demo's transcriber being a fake.
   const whisperDir = join(folders.scratchDir, "whisper");
@@ -778,6 +813,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       step: s.step ?? null, substep: s.substep ?? null, error: s.error ?? null, phase: s.phase,
       pendingCommit: s.commit ?? null, question: s.question ?? null,
       recap: s.recap ? { text: s.recap, commits } : null, commits,
+      ...(s.review === undefined ? {} : { review: s.review }),
       resumePrompt: s.next ?? null, since, updatedAt: at(s.age),
     };
     const usage = USAGE[s.id];
