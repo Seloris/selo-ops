@@ -280,6 +280,20 @@ describe("reviews", () => {
       expect((await one()).landingEntry?.isHeld).toBe(false);
     });
 
+    it("refuses a held entry while its session works on corrections, nothing launched", async () => {
+      // Arrange
+      heldEntry();
+      const file = await work("job-done", { kind: "functional", reason: "x" });
+      await work("working", undefined, { run: { id: "run-second" } });
+
+      // Act
+      const res = await validate(file.current!.id);
+
+      // Assert
+      expect([res.status, codeOf(res)]).toEqual([409, "run_changed"]);
+      expect(ctx.launches).toEqual([]);
+    });
+
     it("sends a held entry's corrections on the session's current run", async () => {
       // Arrange
       heldEntry();

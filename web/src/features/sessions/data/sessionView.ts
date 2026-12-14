@@ -23,11 +23,11 @@ export const isReviewWaiting = (s: Pick<Session, "state" | "review">) => s.state
 
 // `session` BR-84, `project` BR-19: the review the panel shows: the run's while it waits, else a held entry's whatever the
 // run says (the person replied after the footer, a later footer with no Review line, a stopped session), so that a held
-// entry always has its answers; null otherwise.
+// entry always has its answers, once the session's turn is over (never while a corrections pass works); null otherwise.
 export function shownReviewOf(s: Pick<Session, "state" | "review" | "landingEntry">): Session["review"] {
   if (isReviewWaiting(s)) return s.review;
   const entry = s.landingEntry;
-  if (entry?.isHeld !== true) return null;
+  if (entry?.isHeld !== true || !["job-done", "turn-ended", "stopped"].includes(s.state)) return null;
   return s.review ?? (entry.review && { ...entry.review, isValidated: false, pass: 1, reviewedSha: null });
 }
 

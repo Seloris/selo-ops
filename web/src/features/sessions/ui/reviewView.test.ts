@@ -31,6 +31,8 @@ describe("shownReviewOf (`session` BR-84, `project` BR-19)", () => {
     expect(shownReviewOf(session("a", { review: { ...REVIEW, isValidated: true }, landingEntry: ENTRY }))).toEqual({ ...REVIEW, isValidated: true });
     expect(shownReviewOf(session("a", { review: { ...REVIEW, isValidated: true }, landingEntry: { ...ENTRY, isHeld: false } }))).toBeNull();
     expect(shownReviewOf(session("a", { state: "stopped", review: null, landingEntry: null }))).toBeNull();
+    // A corrections pass at work: nothing to validate until its footer.
+    expect(shownReviewOf(session("a", { state: "working", review: null, landingEntry: ENTRY }))).toBeNull();
   });
 });
 

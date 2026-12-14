@@ -88,6 +88,7 @@ export function createReviewStore({ appSettings, clock }: { appSettings: Pick<Ap
 
 export type ReviewStore = ReturnType<typeof createReviewStore>;
 
+const TURN_OVER: ReadonlySet<Session["state"]> = new Set(["job-done", "turn-ended", "stopped"]);
 const WORKTREE = /\/\.claude\/worktrees\/([^/]+)/i;
 const worktreeOf = (folder: string) => WORKTREE.exec(folder.replace(/\\/g, "/"))?.[1] ?? null;
 
@@ -108,10 +109,11 @@ export function createReviewService({
 }) {
   // A held entry (`project` BR-19) takes its review whatever the session's run says (the person replied after the
   // footer, a later footer with no Review line, a stopped session, a resync holding it again), so that no entry stays
-  // « Retenu » with no way out; else the review of the run shown.
+  // « Retenu » with no way out; else the review of the run shown. Never while the session works (a corrections pass
+  // re-squashes the branch under it).
   const pendingOf = async (id: string, runId: string) => {
     const s = await sessions.one(id);
-    const isHeld = s.landingEntry?.isHeld === true;
+    const isHeld = s.landingEntry?.isHeld === true && TURN_OVER.has(s.state);
     if (!isHeld && s.runId !== runId) throw new ConflictError("run_changed", "The session moved on to another run");
     if (!isHeld && !isReviewPending(s)) throw new ConflictError("review_not_pending", "No review waits on this run");
     const worktree = worktreeOf(s.folder);
