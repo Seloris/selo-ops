@@ -52,3 +52,6 @@ export const archivedDaysOf = (stored: unknown): number => archivedDaysSchema.sa
 export const QUOTA_THRESHOLD_KEY = "quotaThreshold";
 export const quotaThresholdSchema = z.number().int().min(1).max(100);
 export const quotaThresholdOf = (stored: unknown): number => quotaThresholdSchema.safeParse(stored).data ?? 90;
+// A branch name git takes, never an option (as the plugin's settings.mjs reads SELO_TARGET); here, out of the schema
+// module, so that a launch checks its `--target` without registering the settings routes earlier (`openapi.json` order).
+export const isBranchName = (name: string) => /^[\w][\w./-]*$/u.test(name) && !name.includes("..") && !name.endsWith(".lock") && !name.endsWith("/");

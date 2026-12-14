@@ -347,6 +347,8 @@ describe("optionsApart", () => {
     ["/selo-flow:pilot Fix it --worktree --questions unforeseen", "/selo-flow:pilot Fix it", "--worktree --questions unforeseen"],
     // The model a launch's choices give stays with the options.
     ["/selo-flow:fastlane Fix it --single-commit --model opus --worktree --questions none", "/selo-flow:fastlane Fix it", "--single-commit --model opus --worktree --questions none"],
+    // sessions-live FR-211: « Branche cible ».
+    ["/selo-flow:pilot Fix it --code-review --target feat/user/daniel --worktree --questions none", "/selo-flow:pilot Fix it", "--code-review --target feat/user/daniel --worktree --questions none"],
     // Forms the plugin no longer reads are the request's words.
     ["/selo-flow:pilot Fix it — fastlane — worktree — autonomous", "/selo-flow:pilot Fix it — fastlane — worktree — autonomous", null],
     ["/selo-flow:pilot Fix it --fastlane --autonomous", "/selo-flow:pilot Fix it --fastlane --autonomous", null],
@@ -399,5 +401,17 @@ describe("landingCommandOf", () => {
       expect(text).toContain("when the project has scripts/land.mjs, run node scripts/land.mjs before first. Then run /selo-flow:pilot land");
       expect(text.endsWith("--yes with the Skill tool. Once pilot land is over (never while it waits on the person's answer to a conflict), whatever stopped it, a failure included, run node scripts/land.mjs after where the project has it, its Changelog: lines giving the footer's.")).toBe(true);
     }
+  });
+
+  // `session` BR-90: a landing on a target other than the base names it, and the project's own steps (a release's) never run.
+  it("names a target other than the base and skips the project's land.mjs, a single landing and a train alike", () => {
+    // Act
+    const single = landingCommandOf("due-date", "feat/user/daniel");
+    const train = landingCommandOf(["size-guide", "due-date"], "feat/user/daniel");
+
+    // Assert
+    expect(single).toBe("Land the worktree due-date on feat/user/daniel: run /selo-flow:pilot land due-date --yes with the Skill tool, never scripts/land.mjs (a landing on the base branch's alone).");
+    expect(train.startsWith("Land the release train size-guide +1: the worktrees size-guide, due-date, in this order, on feat/user/daniel: run /selo-flow:pilot land size-guide due-date --yes")).toBe(true);
+    expect(train).not.toContain("node scripts/land.mjs");
   });
 });

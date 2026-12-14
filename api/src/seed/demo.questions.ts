@@ -110,6 +110,7 @@ export async function seedBugReports(
   seloOpsId: string,
   sessions: { reported: string; done: string; running: string },
   orchestrated: { orchestrator: string; children: readonly string[]; title: string; waiting: { orchestrator: string; title: string } },
+  tracked: { review: string; corrections: string; merging: string; merged: string },
 ): Promise<void> {
   const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000);
   const report = (text: string, agentSessionId: string, askedAgo: number, answer: string | null, projectId = project.id): Question => ({
@@ -171,6 +172,24 @@ export async function seedBugReports(
       { at: handedWaiting, kind: "launched", from: "new", to: "in_progress", mode: "orchestrator" },
     ],
   };
+  // `ticket` BR-07, `workbench` FR-72: a ticket at each status the board shows, « En review » read from its session's held
+  // entry, « Prêt » from its entry landing, « Livré » from its work landed on the project's target.
+  const dev = (id: number, title: string, status: StoredTicket["status"], sessionId: string | null, handedAgo: number): StoredTicket => {
+    const handedAt = at(handedAgo).toISOString();
+    return {
+      id, type: "dev", status, isStatusManual: false, title, fields: {}, estimate: null, intake: "manual", rawText: null, suggestedType: null, source: null, createdAt: handedAt,
+      handedAt: sessionId === null ? null : handedAt, sessionId, landed: null, researchSessionId: null,
+      history: [{ at: handedAt, kind: "created", from: null, to: "new" }, ...(sessionId === null ? [] : [{ at: handedAt, kind: "launched" as const, from: "new" as const, to: "in_progress" as const }])],
+    };
+  };
+  const board = [
+    dev(6, "Afficher le poids du colis", "new", null, 600),
+    dev(7, "Photo du colis déposé à chaque livraison", "in_progress", tracked.review, 1200),
+    dev(8, "Réordonner les arrêts à la main", "in_progress", tracked.corrections, 1500),
+    dev(9, "Faire signer le livreur à la remise du colis", "in_progress", tracked.merging, 1800),
+    dev(10, "Une note sur toute la tournée", "in_progress", tracked.merged, 3600),
+    { ...dev(11, "Ancien écran de connexion", "archived", null, 86_400), isStatusManual: true },
+  ];
   mkdirSync(join(project.root, ".planning"), { recursive: true });
-  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 6, tickets: [ticket, stalled, setBack, withOrchestrator, waiting] }, null, 2)}\n`);
+  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 12, tickets: [ticket, stalled, setBack, withOrchestrator, waiting, ...board] }, null, 2)}\n`);
 }

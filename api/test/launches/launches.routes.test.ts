@@ -122,6 +122,36 @@ describe("POST /v1/projects/:id/sessions", () => {
     });
   });
 
+  // sessions-live FR-211: « Branche cible », whose branch selo puts in git commands.
+  describe("--target", () => {
+    it("starts a launch whose target is a branch name", async () => {
+      // Arrange
+      const { root, id } = seedProject();
+      await turnCliOn();
+      const command = "/selo-flow:pilot Allergènes du menu --code-review --target feat/user/daniel --worktree --questions none";
+
+      // Act
+      const res = await launch(id, body(root, { command }));
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(ctx.launches).toMatchObject([{ command }]);
+    });
+
+    it.each(["--upload-pack=evil", "a..b", "feat;rm", ""])("returns 400 for the target « %s », and starts nothing", async (target) => {
+      // Arrange
+      const { root, id } = seedProject();
+      await turnCliOn();
+
+      // Act
+      const res = await launch(id, body(root, { command: `/selo-flow:pilot Allergènes du menu --target ${target} --worktree` }));
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(ctx.launches).toEqual([]);
+    });
+  });
+
   it("knows no folder without selo planning (`project` BR-04)", async () => {
     // Arrange
     const root = slash(ctx.code.repo("plain"));

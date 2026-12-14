@@ -262,7 +262,7 @@ export function createLaunchService({
           const developingSessionId = isTrain ? null : projects.developingSession(e);
           // One millisecond apart, so that a train's rows read back in the order it lands them (`workbench` FR-25).
           const linkedAt = new Date(clock.now().getTime() + index);
-          await landings.save({ sessionId, worktree: e.worktree, worktreePath: e.path, sha: e.sha, landedSessionId: e.sessionId, developingSessionId, changelog: e.changelog, subject: e.subject, linkedAt });
+          await landings.save({ sessionId, worktree: e.worktree, worktreePath: e.path, sha: e.sha, landedSessionId: e.sessionId, developingSessionId, changelog: e.changelog, subject: e.subject, baseBranch: e.baseBranch, linkedAt });
         } catch (error) {
           console.error("landing link not recorded:", error instanceof Error ? error.message : error);
         }

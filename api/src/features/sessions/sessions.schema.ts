@@ -163,6 +163,24 @@ export const sessionReviewSchema = z
   .meta({ id: "SessionReview" });
 export type SessionReview = z.infer<typeof sessionReviewSchema>;
 
+// `session` BR-89: a work's seven steps, in order: « Demandé », « Cadré », « Construit », « Vérifié », « En review » (or
+// « Sans review »), « Mergé dans {branche cible} », « Réflexion ».
+export const TRACK_STEPS = ["asked", "framed", "built", "verified", "review", "merged", "reflection"] as const;
+export type TrackStep = (typeof TRACK_STEPS)[number];
+// `session` BR-89: the furthest step the work reached, every step before it done; the review step is reached once its
+// review is validated or none was asked (`review.kind` `none`, « Sans review »), so that a pending one is the current step;
+// `merged` its landing, the branch it went into and its commit (null while git has not shown it).
+export const workTrackSchema = z
+  .object({
+    reached: z.enum(TRACK_STEPS),
+    merged: z.object({ branch: z.string(), sha: z.string().nullable(), at: z.iso.datetime().nullable() }).nullable(),
+  })
+  .meta({ id: "WorkTrack" });
+// `session` BR-90: « travail → cible → base », `work` null for a session in a checkout (no worktree of its own).
+export const workBranchesSchema = z.object({ work: z.string().nullable(), target: z.string(), base: z.string() }).meta({ id: "WorkBranches" });
+export type WorkTrack = z.infer<typeof workTrackSchema>;
+export type WorkBranches = z.infer<typeof workBranchesSchema>;
+
 export type LandingWork = z.infer<typeof landingWorkSchema>;
 export type LandingRelease = z.infer<typeof landingReleaseSchema>;
 
@@ -264,6 +282,10 @@ export const sessionSchema = z
     error: z.string().nullable(),
     recap: z.string().nullable(),
     review: sessionReviewSchema.nullable(),
+    // `session` BR-89, BR-90: where its work stands and which branch goes where; null for what is no work (outside selo,
+    // a free session with no blueprint, review nor entry, an agent, an orchestrator, a landing, a research, a recette).
+    track: workTrackSchema.nullable(),
+    branches: workBranchesSchema.nullable(),
     commits: z.array(commitSchema),
     // sessions-live FR-21: the resume prompt, else the first next step's command.
     nextAction: z.string().nullable(),

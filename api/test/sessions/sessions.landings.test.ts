@@ -5,11 +5,11 @@ import type { SessionLanding } from "../../src/features/sessions/sessions.table.
 
 const row = (worktree: string, over: Partial<SessionLanding> = {}): SessionLanding => ({
   sessionId: "train", worktree, worktreePath: `C:/code/app/.claude/worktrees/${worktree}`, sha: `${worktree.length}aaaaaa`, landedSessionId: `dev-${worktree}`,
-  developingSessionId: null, changelog: null, subject: `feat(${worktree}): work`, linkedAt: new Date(0), ...over,
+  developingSessionId: null, changelog: null, subject: `feat(${worktree}): work`, baseBranch: null, linkedAt: new Date(0), ...over,
 });
 const entry = (r: SessionLanding, over: Partial<LandingEntryFile> = {}): LandingEntryFile => ({
   worktree: r.worktree, path: r.worktreePath, branch: r.worktree, baseBranch: "main", sha: r.sha, subject: r.subject ?? "", body: "", files: [], changelog: null,
-  blueprint: null, readyAt: "2026-11-27T10:00:00Z", status: "ready", reason: null, ...over,
+  blueprint: null, readyAt: "2026-11-27T10:00:00Z", status: "ready", reason: null, review: null, ...over,
 });
 const running = { isRunning: true, isAwaitingAnswer: false };
 const noSubject = () => null;

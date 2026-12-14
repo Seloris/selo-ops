@@ -125,6 +125,9 @@ export const sessionLandings = pgTable("session_landings", {
   // The entry's commit subject, the landing commit's too, so that a worktree reads merged once its entry is gone
   // (sessions-live FR-156); null for a landing recorded before.
   subject: text(),
+  // `session` BR-90: the branch the entry lands on, its target (`settings` BR-27), so that a work reads « Mergé dans
+  // {branche} » once landing.mjs deleted its entry and its branch's target; null for a landing recorded before.
+  baseBranch: text(),
   linkedAt: timestamp({ withTimezone: true }).notNull(),
 }, (t) => [primaryKey({ columns: [t.sessionId, t.worktreePath] })]);
 

@@ -1320,6 +1320,12 @@
           "review": {
             "$ref": "#/components/schemas/SessionReview"
           },
+          "track": {
+            "$ref": "#/components/schemas/WorkTrack"
+          },
+          "branches": {
+            "$ref": "#/components/schemas/WorkBranches"
+          },
           "commits": {
             "type": "array",
             "items": {
@@ -1544,6 +1550,8 @@
           "error",
           "recap",
           "review",
+          "track",
+          "branches",
           "commits",
           "nextAction",
           "nextSteps",
@@ -1862,6 +1870,84 @@
           "isValidated",
           "pass",
           "reviewedSha"
+        ]
+      },
+      "WorkTrack": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "reached": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "framed",
+              "built",
+              "verified",
+              "review",
+              "merged",
+              "reflection"
+            ]
+          },
+          "merged": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "branch": {
+                "type": "string"
+              },
+              "sha": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "branch",
+              "sha",
+              "at"
+            ]
+          }
+        },
+        "required": [
+          "reached",
+          "merged"
+        ]
+      },
+      "WorkBranches": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "work": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": "string"
+          },
+          "base": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "work",
+          "target",
+          "base"
         ]
       },
       "CloseBlocker": {
@@ -2499,6 +2585,12 @@
           "review": {
             "$ref": "#/components/schemas/SessionReview"
           },
+          "track": {
+            "$ref": "#/components/schemas/WorkTrack"
+          },
+          "branches": {
+            "$ref": "#/components/schemas/WorkBranches"
+          },
           "commits": {
             "type": "array",
             "items": {
@@ -2808,6 +2900,8 @@
           "error",
           "recap",
           "review",
+          "track",
+          "branches",
           "commits",
           "nextAction",
           "nextSteps",
@@ -8787,6 +8881,12 @@
                   "string",
                   "null"
                 ]
+              },
+              "branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -8900,6 +9000,7 @@
           "new",
           "accepted",
           "in_progress",
+          "in_review",
           "ready",
           "done",
           "archived"
@@ -9296,7 +9397,15 @@
             "$ref": "#/components/schemas/TicketFields"
           },
           "status": {
-            "$ref": "#/components/schemas/TicketStatus"
+            "type": "string",
+            "enum": [
+              "new",
+              "accepted",
+              "in_progress",
+              "ready",
+              "done",
+              "archived"
+            ]
           },
           "size": {
             "type": "string",
@@ -19630,7 +19739,7 @@
                       "$ref": "#/components/schemas/TicketStatus"
                     },
                     "minItems": 1,
-                    "maxItems": 6
+                    "maxItems": 7
                   }
                 },
                 "additionalProperties": false
@@ -19930,7 +20039,15 @@
                     "$ref": "#/components/schemas/TicketFields"
                   },
                   "status": {
-                    "$ref": "#/components/schemas/TicketStatus"
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "accepted",
+                      "in_progress",
+                      "ready",
+                      "done",
+                      "archived"
+                    ]
                   },
                   "size": {
                     "type": "string",
@@ -20349,6 +20466,12 @@
                           "type": "string"
                         },
                         "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "branch": {
                           "type": [
                             "string",
                             "null"

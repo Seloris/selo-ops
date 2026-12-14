@@ -352,11 +352,24 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     clock,
   });
   app.use(questionsRoutes({ questions }));
+  // `ticket` BR-07, `session` BR-90: the works a landing merged into a target other than the base, which the base's
+  // changelog never shows, with their landing's commit.
+  const targetLinksOf = async (projectId: string) => {
+    const merged = (await sessions.list()).sessions.flatMap((s) => {
+      const m = s.track?.merged;
+      return m == null || m.sha === null || m.branch === s.branches?.base ? [] : [{ folder: s.folder, link: { sha: m.sha, sessionId: s.id, at: m.at, branch: m.branch } }];
+    });
+    const holders = projects.projectIdsHolding(merged.map((m) => m.folder));
+    return merged.filter((_, i) => holders[i] === projectId).map((m) => m.link);
+  };
   // `ticket` BR-01 to BR-10: the board's tickets, read from the project's files and its bug list, moved by its sessions.
   const tickets = createTicketService({
     projects,
     bugs,
-    links: (projectId) => journal.changelogLinks(projectId),
+    links: async (projectId) => {
+      const own = await journal.changelogLinks(projectId);
+      return own === null ? null : [...own, ...(await targetLinksOf(projectId))];
+    },
     sessionsById: () => new Map(opsExport.read().sessions.map((s) => [s.sessionId, { state: s.status === "ended" ? "ended" : "live", worktree: worktreeKeyOf(s.root), phase: (s.current ?? s.runs.find((r) => !r.agentId))?.phase ?? null }])),
     devAgents,
     research: (projectId, text, followsSessionId, subject) => questions.research(projectId, { text }, followsSessionId, subject),

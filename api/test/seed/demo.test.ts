@@ -68,7 +68,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(entries.filter((e) => e.isHeld).map((e) => e.worktree).sort()).toEqual(["returns-label", "tab-color"]);
     expect(projects.length).toBeGreaterThan(0);
     // sessions-live FR-202: the code review's work has a real diff, so that a line takes a comment.
-    const code = sessions.find((s) => s.review?.kind === "code")!;
+    const code = sessions.find((s) => s.review?.kind === "code" && s.folder.includes("returns-label"))!;
     const summary = (await request(app).get(`/v1/sessions/${code.id}/files`).expect(200)).body as { files: { added: number | null }[] };
     expect(summary.files.length).toBe(3);
     expect(summary.files.every((f) => (f.added ?? 0) > 0)).toBe(true);
@@ -543,6 +543,29 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(tickets.find((t) => t.id === 5)).toMatchObject({ launchMode: "orchestrator", status: "in_progress", stall: "orchestrator_waiting" });
     expect(sessions.find((s) => s.id === ticket?.sessionId)?.isOrchestrator).toBe(true);
     expect(sessions.filter((s) => s.parentId === ticket?.sessionId).map((s) => s.state).sort()).toEqual(["awaiting-answer", "job-done", "working"]);
+  });
+
+  // `session` BR-89, BR-90, `settings` BR-27, `ticket` BR-07: the browser test's track, branch chain and board.
+  it("seeds harbor-mobile with a target, a work at each step of its track, merged into the target and the base, and a ticket at each status", async () => {
+    // Arrange
+    const app = await demoApp();
+    const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "harbor-mobile")!;
+
+    // Act
+    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
+    const { tickets } = ticketsResponseSchema.parse((await request(app).get(`/v1/projects/${harbor.id}/tickets`).expect(200)).body);
+    const settings = (await request(app).get(`/v1/projects/${harbor.id}/settings`).expect(200)).body as { effective: Record<string, string> };
+
+    // Assert
+    const works = sessions.filter((s) => s.projectId.endsWith("/harbor-mobile/.git") && s.track !== null);
+    expect(settings.effective.SELO_TARGET).toBe("feat/user/daniel");
+    // tour-notes' worktree is gone once landed: its branch with it, its target kept.
+    expect(works.filter((s) => s.branches?.target === "feat/user/daniel").map((s) => s.branches?.work ?? null).sort()).toEqual(["claude/delivery-slots", "claude/proof-photo", "claude/stop-order", null]);
+    expect(works.map((s) => s.track?.reached)).toEqual(expect.arrayContaining(["built", "verified", "merged"]));
+    expect(new Set(works.map((s) => s.track?.merged?.branch ?? null))).toEqual(new Set([null, "develop", "feat/user/daniel"]));
+    expect(works.filter((s) => s.landingEntry?.isHeld === true)).toHaveLength(2);
+    expect(new Set(tickets.map((t) => t.status))).toEqual(new Set(["new", "accepted", "in_progress", "done", "archived"]));
+    expect(tickets.find((t) => t.status === "done")?.landed?.branch).toBe("feat/user/daniel");
   });
 
   it("gives the stats every flow, two models, an undated part and weeks under all", async () => {

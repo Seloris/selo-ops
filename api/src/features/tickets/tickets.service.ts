@@ -98,7 +98,8 @@ interface Sources {
   ideas: Idea[];
   todos: TodoItem[];
   bugs: Bug[];
-  links: { sha: string | null; sessionId: string | null; at: string | null }[] | null;
+  // `branch`: a work landed on its target, not the base (`session` BR-90), none for the changelog's.
+  links: { sha: string | null; sessionId: string | null; at: string | null; branch?: string }[] | null;
   // `ticket` BR-25: the orchestrators' tickets a landed work may move to « Livré ».
   settled: ReadonlySet<number>;
 }
@@ -462,7 +463,7 @@ export function createTicketService({
       if (!t.isStatusManual && bugStatus != null && bugStatus !== t.status) ticket = { ...ticket, status: bugStatus, history: [...ticket.history, event("status", t.status, bugStatus)] };
       const link = t.sessionId === null || t.landed !== null ? undefined : t.launchMode === "orchestrator" ? linkOf.get(t.id) : (sources.links?.find((l) => l.sessionId === t.sessionId && l.sha !== null) ?? linkOf.get(t.id));
       if (link?.sha != null && (t.launchMode !== "orchestrator" || sources.settled.has(t.id))) {
-        ticket = { ...ticket, landed: { sha: link.sha, at: link.at }, history: [...ticket.history, event("landed", null, link.sha)] };
+        ticket = { ...ticket, landed: { sha: link.sha, at: link.at, ...(link.branch === undefined ? {} : { branch: link.branch }) }, history: [...ticket.history, event("landed", null, link.sha)] };
         if (!ticket.isStatusManual) ticket = { ...ticket, status: "done" };
       }
       if (ticket !== t) isChanged = true;

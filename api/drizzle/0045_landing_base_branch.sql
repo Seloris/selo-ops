@@ -1,0 +1,1 @@
+ALTER TABLE "session_landings" ADD COLUMN "base_branch" text;

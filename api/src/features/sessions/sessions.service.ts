@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { baseBranchOf, MANIFEST_FILE } from "../projects/projects.manifest.js";
+import { baseBranchOf, DEFAULT_BASE_BRANCH, MANIFEST_FILE } from "../projects/projects.manifest.js";
 import { z } from "zod";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
@@ -35,7 +35,8 @@ import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLanding, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
 import { attentionKeysOf, attentionOf, type AttentionReads, type AttentionStore } from "./sessions.attention.js";
-import { closeBlockerSchema, isReviewPending, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
+import { closeBlockerSchema, isReviewPending, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody, type WorkBranches, type WorkTrack } from "./sessions.schema.js";
+import { readBranchTargets, trackOf } from "./sessions.track.js";
 
 // The plugin cuts a run's request at this length.
 const REQUEST_LIMIT = 200;
@@ -338,7 +339,7 @@ export const DEAD_RUN_MS = 10 * 60_000;
 const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 
 // What the export, a status file or a launch gives of a session; the list adds the rest.
-type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | LandingFields | FollowFields>;
+type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "track" | "branches" | LandingFields | FollowFields>;
 
 function toSession(
   file: SessionFile,
@@ -1052,6 +1053,11 @@ export function createSessionService({
           reviewedSha: pass?.reviewedSha ?? null,
         };
       };
+      // `project` BR-15: the base branch of a project's base checkout's manifest, the export's copy when it cannot be read.
+      const baseBranchOfProject = (projectId: string): string | null => {
+        const root = mainRootOf(projectId);
+        return manifestBranchOf(root) ?? projects.find((p) => norm(p.root) === norm(root))?.baseBranch ?? null;
+      };
       const baseByRoot = new Map<string, LandingBase>();
       const linkOfLanding = new Map(landingLinksNow.map((l) => [l.sessionId, l]));
       // `session` BR-56: a session a release train landed takes its own entry's row, not the train's first.
@@ -1086,8 +1092,9 @@ export function createSessionService({
       await Promise.all(
         landings.map(async ({ id, rows, file, projectId, start }) => {
           const root = mainRootOf(projectId);
-          // `project` BR-15: the manifest's base branch, the export's copy when it cannot be read.
-          const baseBranch = manifestBranchOf(root) ?? projects.find((p) => norm(p.root) === norm(root))?.baseBranch ?? null;
+          // `session` BR-90: the branch its entries land on, as recorded at its launch; else (`project` BR-15) the manifest's
+          // base branch, the export's copy when it cannot be read.
+          const baseBranch = rows[0]?.baseBranch ?? baseBranchOfProject(projectId);
           const ref = baseBranch !== null && BRANCH.test(baseBranch) ? `refs/heads/${baseBranch}` : "HEAD";
           const { entries } = readOf(projectId);
           const subjects = rows.map((row) => entries.find((e) => e.worktree === row.worktree)?.subject ?? row.subject ?? subjectOf(row));
@@ -1183,6 +1190,9 @@ export function createSessionService({
         landedBy: landedById.get(session.id) ?? null,
         landingEntry: landingEntryOf(session.folder, session.projectId),
         review: reviewOf(session),
+        // `session` BR-89, BR-90: once every landing's works are known, below.
+        track: null,
+        branches: null,
         landingVersion: landingVersionOfSession(session),
         ...landingOf(session),
       });
@@ -1280,8 +1290,29 @@ export function createSessionService({
       for (let i = 0; i < carried.length; i += GIT_PARALLEL) {
         followedSessions.push(...(await Promise.all(carried.slice(i, i + GIT_PARALLEL).map(async (s) => (s.isClosed || s.isArchived ? s : { ...s, commits: await followRewrite(s.folder, s.commits) })))));
       }
+      // `session` BR-89: each work a landing merged, by the session that developed it, into the branch its row recorded.
+      const mergedOf = new Map<string, NonNullable<WorkTrack["merged"]>>();
+      for (const l of followedSessions) {
+        for (const w of l.landingWorks) {
+          const row = rowsOfLanding(l.id).find((r) => r.worktree === w.worktree);
+          const branch = row?.baseBranch ?? baseBranchOfProject(l.projectId) ?? DEFAULT_BASE_BRANCH;
+          if (w.step === "merged" && w.sessionId !== null) mergedOf.set(w.sessionId, { branch, sha: w.commit?.sha ?? row?.sha ?? null, at: w.commit?.at ?? null });
+        }
+      }
+      // `session` BR-90: a worktree's branch, its target as selo recorded it on that branch, else the branch its landing or
+      // its entry names, else the base; each repository's config read once per list.
+      const targetsByRepo = new Map<string, Map<string, string>>();
+      const targetsOf = (repo: string) => targetsByRepo.get(repo) ?? targetsByRepo.set(repo, readBranchTargets(repo)).get(repo) ?? new Map<string, string>();
+      const branchesOf = (s: Session): WorkBranches | null => {
+        if (s.isOutsideSelo) return null;
+        const base = baseBranchOfProject(s.projectId) ?? DEFAULT_BASE_BRANCH;
+        const isWorktree = WORKTREE_ROOT.test(s.folder.replace(/\\/g, "/"));
+        if (!isWorktree) return { work: null, target: s.branch ?? base, base };
+        const target = (s.branch === null ? undefined : targetsOf(s.projectId).get(s.branch)) ?? mergedOf.get(s.id)?.branch ?? linkOfLanded.get(s.id)?.baseBranch ?? worktreeEntryOf(s.folder, s.projectId)?.baseBranch ?? base;
+        return { work: s.branch, target, base };
+      };
       return {
-        sessions: followedSessions,
+        sessions: followedSessions.map((s) => ({ ...s, track: trackOf(s, mergedOf.get(s.id) ?? null), branches: branchesOf(s) })),
         projects: projectsOf([...exportIds, ...outside.map(projectIdOfOutside), ...launched.map((l) => l.projectId)], projects, outsideGit),
         plugins: installedPlugins.read(),
       };

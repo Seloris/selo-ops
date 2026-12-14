@@ -8,9 +8,12 @@ import { SIZES } from "../todos/todos.file.js";
 
 // `ticket` BR-01: a project's tickets, `.planning/tickets.json` of its base checkout.
 export const TICKET_TYPES = ["dev", "idea", "bug"] as const;
-export const TICKET_STATUSES = ["new", "accepted", "in_progress", "ready", "done", "archived"] as const;
+// BR-07: `in_review` is never stored nor set by hand: the board reads it from its work (`session` BR-87, `project` BR-19).
+export const TICKET_STATUSES = ["new", "accepted", "in_progress", "in_review", "ready", "done", "archived"] as const;
 export const ticketTypeSchema = z.enum(TICKET_TYPES).meta({ id: "TicketType" });
 export const ticketStatusSchema = z.enum(TICKET_STATUSES).meta({ id: "TicketStatus" });
+// BR-23, `workbench` FR-44: the statuses the person, or the dev agent, sets by hand.
+const settableStatusSchema = ticketStatusSchema.exclude(["in_review"]);
 
 const text = (max: number) => z.string().trim().max(max);
 // `ticket` BR-21: a due date, a day with no time (YYYY-MM-DD, a real calendar day).
@@ -88,8 +91,9 @@ export const ticketSchema = z
     // `ticket` BR-19: the `/v1/projects` id its session runs in when handed on to another project, whose landings and
     // changelog then move it; optional so that tickets stored before it still parse.
     workProjectId: z.string().nullable().optional(),
-    // `ticket` BR-08: its landed commit, once its session's work is on the base branch.
-    landed: z.object({ sha: z.string(), at: z.string().nullable() }).nullable(),
+    // `ticket` BR-07: its landed commit, once its session's work is on the base branch, or on its target (`branch`, absent
+    // for the base, `session` BR-90).
+    landed: z.object({ sha: z.string(), at: z.string().nullable(), branch: z.string().nullish() }).nullable(),
     // `ticket` BR-10: the research session of « Approfondir (recherche) ».
     researchSessionId: z.string().nullable(),
     // `ticket` BR-12: the session a bug was reported from; optional so that tickets stored before it still parse.
@@ -169,7 +173,7 @@ export const ticketPatchSchema = z
     title: titleSchema.optional(),
     type: ticketTypeSchema.optional(),
     fields: ticketFieldsSchema.optional(),
-    status: ticketStatusSchema.optional(),
+    status: settableStatusSchema.optional(),
     size: z.enum(SIZES).optional(),
     // `ticket` BR-14: the whole list of its files, one added or removed.
     attachments: attachmentIdsSchema.optional(),

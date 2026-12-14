@@ -2,7 +2,8 @@ import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
 import type { FolderOpener } from "../bugs/bugs.opener.js";
-import { developingSessionOf, landedSessionOf, parseIdeas, pathKey, type LandingReader } from "./projects.landings.js";
+import { readBranchTargets } from "../sessions/sessions.track.js";
+import { checkoutOnBranch, developingSessionOf, landedSessionOf, parseIdeas, pathKey, type LandingReader } from "./projects.landings.js";
 import type { ExportBlueprint, ExportSheet, OpsExportReader, ProjectFile, SessionFile } from "../sessions/sessions.export.js";
 import { baseBranchOf, MANIFEST_FILE } from "./projects.manifest.js";
 import type { PlanningReader } from "./projects.planning.js";
@@ -348,6 +349,17 @@ export function createProjectService({
       const group = checkoutsOf().groups.find((g) => keyOf(g.base.root) === id);
       if (group === undefined) throw new NotFoundError("Project", id);
       return group.base.root;
+    },
+    // `settings` BR-31: the project's name, and its checkout that has `branch` checked out, null when none has.
+    checkoutOn: (id: string, branch: string): { name: string; root: string | null } => {
+      const { base } = groupOf(id).group;
+      return { name: base.manifest?.name ?? lastSegment(base.root), root: base.repo == null ? null : checkoutOnBranch(base.root, base.repo, branch) };
+    },
+    // `session` BR-90: the branch an entry lands on: the target selo recorded on its branch, else the project's base today
+    // (an entry written before a change of base names the old one, `project` BR-15), else the entry's own.
+    landsOn: (id: string, entry: Pick<ReadEntry, "branch" | "baseBranch">): string => {
+      const { base } = groupOf(id).group;
+      return (base.repo == null ? undefined : readBranchTargets(base.repo).get(entry.branch)) ?? baseBranchIn(base, planning) ?? entry.baseBranch;
     },
     // `workbench` FR-26, `project` BR-15: the base checkout and its base branch, null when neither its manifest nor the export gives one.
     baseOf: (id: string): { root: string; baseBranch: string | null } => {

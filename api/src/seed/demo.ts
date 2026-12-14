@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { Database } from "../db/client.js";
@@ -135,6 +135,21 @@ const TRAIN_LANDED = [
   { sessionId: "1f6b9d34-8e2a-4c75-b0d3-6a9e4f2c7b18", worktree: "stop-notes", sha: "6b1e4c9", subject: "feat(stop-notes): free note on each stop" },
   { sessionId: "c8e3a5f0-2d7b-4e91-9f46-b3a0d6c1e852", worktree: "driver-signature", sha: "d27f0a3", subject: "feat(driver-signature): driver signs on delivery" },
   { sessionId: null, worktree: "route-export", sha: "71c0e5b", subject: "feat(route-export): export a round as a PDF" },
+] as const;
+
+// `session` BR-89, BR-90, `settings` BR-27, `ticket` BR-07: harbor-mobile's works land on its target, its base being
+// `develop`: a work at each step of its track the train does not show (built, its code to review, back in corrections,
+// merged into the target), recorded on their branches as selo does (`seloTarget`).
+const TARGET_BRANCH = "feat/user/daniel";
+const TRACK_BUILDING = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const TRACK_REVIEW = "1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e";
+const TRACK_CORRECTIONS = "2c3d4e5f-6a7b-4c8d-ae9f-1a2b3c4d5e6f";
+const TRACK_MERGED = "3d4e5f6a-7b8c-4d9e-bf0a-2b3c4d5e6f7a";
+const TRACK_LANDING = "4e5f6a7b-8c9d-4e0f-8a1b-3c4d5e6f7a8b";
+const TRACK_WORKS = [
+  { id: TRACK_REVIEW, worktree: "proof-photo", sha: "5a7c9e1", subject: "feat(proof-photo): photo of the parcel left" },
+  { id: TRACK_CORRECTIONS, worktree: "stop-order", sha: "6b8d0f2", subject: "feat(stop-order): reorder the stops by hand" },
+  { id: TRACK_MERGED, worktree: "tour-notes", sha: "7c9e1a3", subject: "feat(tour-notes): a note on the whole round" },
 ] as const;
 
 const TERMINAL_CLOSED = "6e2c9a14-3b7d-4f05-a8c1-d5e0b9f72a36";
@@ -349,6 +364,26 @@ const SESSIONS: DemoSession[] = [
     request: "Land the release train stop-notes +2: the worktrees stop-notes, driver-signature, route-export, in this order, on the base branch", model: SONNET, effort: "medium", perms: "auto", blockers: ["not-done"],
     trail: [[300, null, null, null, "working"], [150, null, null, null, "awaiting-answer"], [90, null, null, null, "working"]],
     commits: [{ sha: "e4a90c2", subject: TRAIN_LANDED[0].subject, ago: 200 }] },
+  // `session` BR-89: « Construit », its suites next; « En review · code »; back « En cours » after corrections, its entry
+  // still held; « Mergé dans feat/user/daniel » with no review, by its landing session (below).
+  { id: TRACK_BUILDING, project: "harbor-mobile", worktree: "delivery-slots", flow: "pilot", skill: "build", mode: "autonomous", phase: "working", age: 240, origin: "cli",
+    request: "Le client choisit son créneau de livraison", step: "stage:2", substep: "code", model: OPUS, effort: "high", perms: "auto", blockers: ["not-done"],
+    trail: [[1800, "blueprint", null, "commit", "working"], [1500, "build", "stage:1", "code", "working"], [600, "build", "stage:1", "commit", "working"], [240, "build", "stage:2", "code", "working"]],
+    commits: [{ sha: "8d0f2b4", subject: "feat(delivery-slots): api — slots per day" }] },
+  { id: TRACK_REVIEW, project: "harbor-mobile", worktree: "proof-photo", flow: "pilot", skill: "fastlane", mode: "autonomous", phase: "job-done", age: 420, origin: "cli",
+    request: "Photo du colis déposé à chaque livraison", model: OPUS, effort: "high", perms: "auto", blockers: [],
+    recap: "Le livreur photographie le colis déposé ; la photo part avec la livraison.", commits: [{ sha: TRACK_WORKS[0].sha, subject: TRACK_WORKS[0].subject }],
+    files: ["api/drizzle/0011_delivery_photos.sql", "mobile/src/features/delivery/ProofPhoto.tsx"], review: { kind: "code", reason: "Code à relire : migration de base (photos des livraisons)" } },
+  { id: TRACK_CORRECTIONS, project: "harbor-mobile", worktree: "stop-order", flow: "pilot", skill: "fastlane", mode: "autonomous", phase: "working", age: 90, origin: "cli",
+    request: "Réordonner les arrêts à la main", step: "corrections", substep: "code", model: OPUS, effort: "high", perms: "auto", blockers: ["not-done"],
+    trail: [[90, "fastlane", null, "code", "working"]], commits: [{ sha: TRACK_WORKS[1].sha, subject: TRACK_WORKS[1].subject }] },
+  { id: TRACK_MERGED, project: "harbor-mobile", worktree: "tour-notes", isWorktreeGone: true, flow: "pilot", skill: "fastlane", mode: "autonomous", phase: "job-done", age: 2700, origin: "cli",
+    request: "Une note sur toute la tournée", model: SONNET, effort: "medium", perms: "auto", blockers: [],
+    recap: "Une note libre accompagne toute la tournée.", commits: [{ sha: TRACK_WORKS[2].sha, subject: TRACK_WORKS[2].subject }],
+    review: { kind: "none", reason: "rien de risqué (2 fichiers), aucun choix pris sans toi" } },
+  { id: TRACK_LANDING, project: "harbor-mobile", flow: "free", phase: "job-done", age: 2400, isClosed: true, origin: "cli",
+    request: `Land the worktree tour-notes on ${TARGET_BRANCH}`, model: SONNET, effort: "medium", perms: "auto", blockers: [],
+    recap: `tour-notes mergé dans ${TARGET_BRANCH}.`, commits: [{ sha: TRACK_WORKS[2].sha, subject: TRACK_WORKS[2].subject }] },
   { id: STATS_LANDING, project: "selo-ops", flow: "free", phase: "job-done", age: 259000, isClosed: true, origin: "cli",
     request: "Land the worktree stats on the base branch, following the sections « Who lands » and « Where commits go » of selo-flow's reference/rules.md", model: SONNET, effort: "medium", perms: "auto", blockers: [],
     recap: "Worktree stats mergé sur main en v0.5, worktree et branche supprimés.",
@@ -906,6 +941,27 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       body: "", files: [], changelog: null, blueprint: null, readyAt: at(900), status, reason: null,
     });
   }
+  // `session` BR-90, `settings` BR-27: harbor-mobile's target, its works' branches recorded on it, two entries held by
+  // their review (the second sent back in corrections, sessions-live FR-203), and a work landed on the target.
+  writeJson(join(`${ROOT}/harbor-mobile`, ".claude"), "settings.local.json", { env: { SELO_TARGET: TARGET_BRANCH } });
+  const tracked = ["delivery-slots", ...TRACK_WORKS.map((w) => w.worktree)];
+  mkdirSync(join(`${ROOT}/harbor-mobile`, ".git"), { recursive: true });
+  appendFileSync(join(`${ROOT}/harbor-mobile`, ".git", "config"), tracked.map((w) => `[branch "claude/${w}"]\n\tseloTarget = ${TARGET_BRANCH}\n`).join(""));
+  for (const [w, review] of [
+    [TRACK_WORKS[0], { kind: "code", reason: "Code à relire : migration de base (photos des livraisons)", points: [] }],
+    [TRACK_WORKS[1], { kind: "functional", reason: "1 choix pris sans toi", points: ["L’ordre choisi à la main remplace l’ordre calculé jusqu’à la fin de la tournée"] }],
+  ] as const) {
+    writeJson(trainDir, `${w.worktree}.json`, {
+      worktree: w.worktree, path: worktreeRootOf("harbor-mobile", w.worktree), branch: `claude/${w.worktree}`, baseBranch: TARGET_BRANCH, sha: w.sha, subject: w.subject,
+      body: "", files: [], changelog: null, blueprint: null, readyAt: at(400), status: "ready", reason: null, review,
+    });
+  }
+  for (const w of tracked.slice(0, 3)) writeWorktree(`${ROOT}/harbor-mobile`, worktreeRootOf("harbor-mobile", w), w);
+  await appSettings.write("reviews", { validated: [], passes: { [TRACK_CORRECTIONS]: { count: 1, reviewedSha: TRACK_WORKS[1].sha } }, comments: {}, reminded: [] });
+  await createSessionLandingRepository(db).save({
+    sessionId: TRACK_LANDING, worktree: TRACK_WORKS[2].worktree, worktreePath: worktreeRootOf("harbor-mobile", TRACK_WORKS[2].worktree), sha: TRACK_WORKS[2].sha,
+    landedSessionId: TRACK_MERGED, developingSessionId: TRACK_MERGED, changelog: null, subject: TRACK_WORKS[2].subject, baseBranch: TARGET_BRANCH, linkedAt: new Date(now - 2400 * 1000),
+  });
   const parents = createSessionParentRepository(db);
   await parents.save({ sessionId: TRAIN, parentId: ORCHESTRATOR, how: "named", linkedAt: new Date(now - 300 * 1000) });
   for (const id of ORCHESTRATOR_CHILDREN) await parents.save({ sessionId: id, parentId: ORCHESTRATOR, how: "named", linkedAt: new Date(now - 900 * 1000) });
@@ -925,7 +981,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   const sessionOf = (id: string) => SESSIONS.find((s) => s.id === id);
   seedWaits(opsDir, folders.claudeSessionsDir, (id) => { const s = sessionOf(id); return s ? rootOf(s) : ROOT; }, now);
   await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`), LEDGER_RESEARCHER);
-  await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, keyOf(`${ROOT}/selo-ops`), { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING }, { orchestrator: TICKET_ORCHESTRATOR, children: TICKET_CHILDREN, title: TICKET_TITLE, waiting: { orchestrator: WAITING_ORCHESTRATOR, title: WAITING_TITLE } });
+  await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, keyOf(`${ROOT}/selo-ops`), { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING }, { orchestrator: TICKET_ORCHESTRATOR, children: TICKET_CHILDREN, title: TICKET_TITLE, waiting: { orchestrator: WAITING_ORCHESTRATOR, title: WAITING_TITLE } }, { review: TRACK_REVIEW, corrections: TRACK_CORRECTIONS, merging: TRAIN_LANDED[1].sessionId, merged: TRACK_MERGED });
   await seedQuestionSheets(db, now, folders, {
     open: "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58",
     closed: "1e7b3c90-5a4d-4e82-b0f6-d2c8a9e41f37",

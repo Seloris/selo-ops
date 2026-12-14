@@ -27,7 +27,7 @@ export function landingTitleOf(request: string): string | null {
 
 // A selo command's options, with their value when they take one; only a run of them ending the prompt is dropped, never a
 // « --word » inside a sentence.
-const OPTION = String.raw`--(?:single-commit|no-browser|fastlane|blueprint|until-blueprint|iterate|yes|(?:questions|model|stage)\s+\S+|(?:worktree|mockup)(?:\s+(?!--)\S+)?)`;
+const OPTION = String.raw`--(?:single-commit|no-browser|fastlane|blueprint|until-blueprint|iterate|yes|(?:questions|model|stage|target)\s+\S+|(?:worktree|mockup)(?:\s+(?!--)\S+)?)`;
 const TRAILING_OPTIONS = new RegExp(String.raw`(?:^|\s+)${OPTION}(?:\s+${OPTION})*\s*$`);
 // A request that is only a blueprint's path reads as the blueprint's name: its file's name without its date and extension.
 const BLUEPRINT_PATH = /^\S*\.planning\/blueprints\/(?:\d{4}-\d{2}-\d{2}-)?([^/\s]+)\.md$/;

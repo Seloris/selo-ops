@@ -3,7 +3,7 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
-import { agentModelSchema, archivedDaysSchema, launchModelSchema, MODELS, quotaThresholdSchema, soundsSchema, ticketModelSchema } from "./settings.models.js";
+import { agentModelSchema, archivedDaysSchema, isBranchName, launchModelSchema, MODELS, quotaThresholdSchema, soundsSchema, ticketModelSchema } from "./settings.models.js";
 
 // Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES): keep in step with it (`settings` BR-02).
 export const PRESETS = {
@@ -60,8 +60,7 @@ export const PRESET_IDS = ["fullAuto", "developer", "careful"] as const;
 export const isAnyTarget = (preset: (typeof PRESET_IDS)[number]) => preset === "developer";
 // `settings` BR-09: the switches of before, read as the mode and questions they stood for while the new keys are absent.
 export const LEGACY_KEYS = ["SELO_COMMIT", "SELO_PILOT", "SELO_LAND"] as const;
-// A branch name git takes, never an option (as the plugin's settings.mjs reads SELO_TARGET).
-export const isBranchName = (name: string) => /^[\w][\w./-]*$/u.test(name) && !name.includes("..") && !name.endsWith(".lock") && !name.endsWith("/");
+export { isBranchName };
 const roleSchema = z.enum(ROLES);
 const modelSchema = z.enum(MODELS);
 

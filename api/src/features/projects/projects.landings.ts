@@ -139,6 +139,38 @@ export function createLandingReader(): LandingReader {
   };
 }
 
+// The branch a git dir's HEAD has checked out, null when detached or unreadable.
+const headBranchOf = (dir: string): string | null => {
+  try {
+    return /^ref: refs\/heads\/(\S+)/.exec(readFileSync(join(dir, "HEAD"), "utf8"))?.[1] ?? null;
+  } catch {
+    return null;
+  }
+};
+
+// `settings` BR-31: the checkout of the repository that has `branch` checked out, its main one (`mainRoot`) or a worktree
+// git records, read as `worktrees` reads them, with no git process (the auto landing's tick asks every 10 s); null when
+// none has.
+export function checkoutOnBranch(mainRoot: string, gitDir: string, branch: string): string | null {
+  if (headBranchOf(gitDir) === branch) return mainRoot;
+  const dir = join(gitDir, "worktrees");
+  let ids: string[];
+  try {
+    ids = readdirSync(dir);
+  } catch {
+    return null;
+  }
+  for (const id of ids) {
+    if (headBranchOf(join(dir, id)) !== branch) continue;
+    try {
+      return resolve(join(dir, id), readFileSync(join(dir, id, "gitdir"), "utf8").trim()).replace(/[\\/]\.git$/, "");
+    } catch {
+      // A record being written or pruned: not that one.
+    }
+  }
+  return null;
+}
+
 // `project` BR-07: one folder however it is spelled: forward slashes, no trailing one; on Windows, whose folder names
 // ignore case, in lower case (the drive letter included).
 export const pathKey = (path: string) => {

@@ -213,7 +213,8 @@ export function createSessionOrchestratorRepository(db: Database): SessionOrches
 export interface SessionLandingRepository {
   list(): Promise<SessionLanding[]>;
   // `session` BR-47: kept for good, the first link of a session stays.
-  save(landing: SessionLanding): Promise<void>;
+  // `baseBranch` left out: a landing recorded with no branch, read as the base.
+  save(landing: Omit<SessionLanding, "baseBranch"> & { baseBranch?: string | null }): Promise<void>;
   // `session` BR-47: the session landed, once the export shows it.
   setLanded(sessionId: string, worktreePath: string, landedSessionId: string): Promise<void>;
 }

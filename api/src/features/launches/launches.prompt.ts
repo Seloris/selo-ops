@@ -11,9 +11,14 @@ export const EXCHANGE_MIN = 1_000;
 export const argLengthOf = (text: string) => text.length + (text.match(/["\\]/g)?.length ?? 0);
 
 // The options a selo command ends with, as the « Nouvelle session » window writes them (sessions-live FR-46, FR-47): the
-// `--` forms selo still reads, a launch's `--model` among them, and « À relire » and « Relire le code » (sessions-live FR-207).
-const OPTION = String.raw` --(?:mockup(?: \S+)?|fastlane|blueprint|until-blueprint|iterate|stage \d+|no-browser|single-commit|review|code-review|model \S+|worktree(?: \S+)?|questions (?:none|unforeseen|business|all))`;
+// `--` forms selo still reads, a launch's `--model` among them, « À relire » and « Relire le code » (sessions-live FR-207),
+// and « Branche cible » (FR-211).
+const OPTION = String.raw` --(?:mockup(?: \S+)?|fastlane|blueprint|until-blueprint|iterate|stage \d+|no-browser|single-commit|review|code-review|target \S+|model \S+|worktree(?: \S+)?|questions (?:none|unforeseen|business|all))`;
 const WITH_OPTIONS = new RegExp(String.raw`^(/selo-flow:\S+[\s\S]*?)((?:${OPTION})+)$`);
+
+// sessions-live FR-211: every ` --target {branch}` of a command, which selo puts in git commands: each must be a branch
+// name git takes, never an option (`settings` BR-27, as settings.mjs reads SELO_TARGET).
+export const targetsOf = (command: string): string[] => [...command.matchAll(/ --target(?:\s+(\S*))?/g)].map((m) => m[1] ?? "");
 
 // `session` BR-43: a selo command's request and its trailing options apart, so that the exchange goes between them and
 // the skill still finds its options at the end of its prompt; any other command is all request.
@@ -163,14 +168,18 @@ export const trainTitleOf = (worktrees: readonly string[]): string => `Land ${wo
 // `workbench` FR-11, FR-35: the request of a worktree's landing session (`session` BR-47); several worktrees, a release
 // train's (BR-56), oldest first. Its first words name the worktrees, read for its title (BR-53); selo's pilot lands them,
 // between the project's own steps (root CLAUDE.md « Versioning »), only where it has scripts/land.mjs: a landing session
-// lands any project's worktrees. `before` comes first, before the skill's own instructions take over.
-export const landingCommandOf = (worktrees: string | readonly string[]): string => {
+// lands any project's worktrees. `before` comes first, before the skill's own instructions take over. `target`: the branch
+// they land on when it is not the base (`session` BR-90), where the project's own steps, a release's, never run.
+export const landingCommandOf = (worktrees: string | readonly string[], target: string | null = null): string => {
   const names = typeof worktrees === "string" ? [worktrees] : worktrees;
+  const onto = target === null ? "the base branch" : target;
   const head =
     names.length > 1
-      ? `Land the release train ${names[0] ?? ""} +${String(names.length - 1)}: the worktrees ${names.join(", ")}, in this order, on the base branch`
-      : `Land the worktree ${names[0] ?? ""} on the base branch`;
-  return `${head}: when the project has scripts/land.mjs, run node scripts/land.mjs before first. Then run /selo-flow:pilot land ${names.join(" ")} --yes with the Skill tool. Once pilot land is over (never while it waits on the person's answer to a conflict), whatever stopped it, a failure included, run node scripts/land.mjs after where the project has it, its Changelog: lines giving the footer's.`;
+      ? `Land the release train ${names[0] ?? ""} +${String(names.length - 1)}: the worktrees ${names.join(", ")}, in this order, on ${onto}`
+      : `Land the worktree ${names[0] ?? ""} on ${onto}`;
+  const pilot = `/selo-flow:pilot land ${names.join(" ")} --yes with the Skill tool`;
+  if (target !== null) return `${head}: run ${pilot}, never scripts/land.mjs (a landing on the base branch's alone).`;
+  return `${head}: when the project has scripts/land.mjs, run node scripts/land.mjs before first. Then run ${pilot}. Once pilot land is over (never while it waits on the person's answer to a conflict), whatever stopped it, a failure included, run node scripts/land.mjs after where the project has it, its Changelog: lines giving the footer's.`;
 };
 
 // `dev-agent` BR-03: the rules that make an orchestrator the project's dev agent, in its first prompt; its events prompts

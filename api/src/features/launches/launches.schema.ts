@@ -5,7 +5,8 @@ import { attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
 import { trainWorktreesSchema, WORKTREE_NAME } from "../projects/projects.landings.js";
 import { NAME_MAX } from "../sessions/sessions.schema.js";
-import { launchModelSchema } from "../settings/settings.models.js";
+import { isBranchName, launchModelSchema } from "../settings/settings.models.js";
+import { targetsOf } from "./launches.prompt.js";
 
 export const launchParamsSchema = z.object({ id: z.string().min(1) });
 const SHEET_SLUG = /^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?$/;
@@ -20,7 +21,9 @@ export const launchSessionSchema = z
       .trim()
       .min(1)
       .max(20_000)
-      .refine((c) => !c.startsWith("-"), "A command never starts with a dash"),
+      .refine((c) => !c.startsWith("-"), "A command never starts with a dash")
+      // sessions-live FR-211: « Autre… »'s branch reaches selo's git commands: a branch name or nothing starts.
+      .refine((c) => targetsOf(c).every(isBranchName), "A --target that is not a branch name"),
     // The request or the blueprint the Remote Control name carries.
     title: z.string().trim().min(1).max(2_000),
     isAutoMode: z.boolean(),

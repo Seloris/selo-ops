@@ -24,7 +24,7 @@ export function createLandService({
   validatedReviews,
   clock,
 }: {
-  projects: Pick<ProjectService, "baseOf" | "landingEntry" | "landings" | "rootOf">;
+  projects: Pick<ProjectService, "baseOf" | "checkoutOn" | "landingEntry" | "landings" | "landsOn">;
   // `workbench` FR-11: Selo Ops' launch (`session` BR-24), and the landing sessions it launched (`session` BR-47, BR-49).
   launch: (projectId: string, input: LaunchSession) => Promise<LaunchedSession>;
   // `list`: the sessions as the tick read them, else read again.
@@ -51,8 +51,9 @@ export function createLandService({
   const stallOf = async (projectId: string, e: ReadEntry, rows: { worktreePath: string }[], isLaunch = false): Promise<LandingEntry["stall"]> => {
     const isHeld = rows.some((l) => l.worktreePath === e.path) || isLandingStarting(projectId, e.worktree);
     if (e.isOrphan || !isLandingStalled(e, isHeld)) return null;
-    const { root, baseBranch } = projects.baseOf(projectId);
-    const base = baseBranch ?? e.baseBranch;
+    const { root } = projects.baseOf(projectId);
+    // `session` BR-90: on the branch the entry lands on, its target, which may not be the base.
+    const base = projects.landsOn(projectId, e);
     const key = `${root} ${base} ${e.sha}`;
     let known = onBase.get(key);
     if (isLaunch || known === undefined || clock.now().getTime() - known.at >= ON_BASE_CACHE_MS) {
@@ -77,6 +78,17 @@ export function createLandService({
       if (stall === "on_base") throw new ConflictError("landing_on_base", `The work of ${e.worktree} is already on the base branch`);
       if (stall === null) throw new ConflictError("landing_not_ready", `The entry ${e.worktree} is ${e.status}`);
     }
+  };
+  // `settings` BR-31: the checkout holding the entries' branch, where landing.mjs lands them, and that branch when it is
+  // not the base (the landing request then skips the project's own steps); a train's entries land on one branch.
+  const placeOf = (projectId: string, entries: ReadEntry[]): { folder: string; target: string | null } => {
+    const branches = entries.map((e) => projects.landsOn(projectId, e));
+    const branch = branches[0] ?? "";
+    if (branches.some((b) => b !== branch)) throw new ConflictError("landing_targets_differ", "Ces travaux ne vont pas dans la même branche : merge-les un par un.");
+    const { name, root } = projects.checkoutOn(projectId, branch);
+    if (root === null) throw new ConflictError("target_not_checked_out", `Aucun dossier de ${name} n'a ${branch} d'extraite.`);
+    const { baseBranch } = projects.baseOf(projectId);
+    return { folder: root, target: branch === (baseBranch ?? branch) ? null : branch };
   };
   // `session` BR-26: after the launch, so that a refused one stops nothing; the landing session reaches its removal
   // of the worktrees minutes later.
@@ -113,7 +125,8 @@ export function createLandService({
     async launchLanding(projectId: string, worktree: string, isQuotaOverride?: boolean): Promise<LaunchedSession> {
       const entry = projects.landingEntry(projectId, worktree);
       await assertLaunchable(projectId, [entry]);
-      return launchAndRelease(projectId, { folder: projects.rootOf(projectId), command: landingCommandOf(entry.worktree), title: `Land ${entry.worktree}`, isAutoMode: true, landing: entry.worktree, ...(isQuotaOverride === true ? { isQuotaOverride } : {}) }, [entry.path]);
+      const { folder, target } = placeOf(projectId, [entry]);
+      return launchAndRelease(projectId, { folder, command: landingCommandOf(entry.worktree, target), title: `Land ${entry.worktree}`, isAutoMode: true, landing: entry.worktree, ...(isQuotaOverride === true ? { isQuotaOverride } : {}) }, [entry.path]);
     },
 
     // `session` BR-56, `workbench` FR-35: one landing session for several such entries, oldest first, started in the
@@ -122,7 +135,8 @@ export function createLandService({
       const entries = worktrees.map((w) => projects.landingEntry(projectId, w)).sort(byReadyAt);
       await assertLaunchable(projectId, entries);
       const names = entries.map((e) => e.worktree);
-      return launchAndRelease(projectId, { folder: projects.rootOf(projectId), command: landingCommandOf(names), title: trainTitleOf(names), isAutoMode: true, landing: names, ...(isQuotaOverride === true ? { isQuotaOverride } : {}) }, entries.map((e) => e.path));
+      const { folder, target } = placeOf(projectId, entries);
+      return launchAndRelease(projectId, { folder, command: landingCommandOf(names, target), title: trainTitleOf(names), isAutoMode: true, landing: names, ...(isQuotaOverride === true ? { isQuotaOverride } : {}) }, entries.map((e) => e.path));
     },
   };
 }
@@ -149,10 +163,18 @@ export function createAutoLanding({
       for (const id of projectIds()) {
         try {
           if (!(await isMergeAuto(id)) || (await isLandingRunning(id))) continue;
-          const next = (await land.landings(id)).entries.filter((e) => e.status === "ready" && !e.isOrphan && !e.isLaunched && !e.isHeld).sort(byReadyAt)[0];
-          if (next === undefined) continue;
-          await land.launchLanding(id, next.worktree);
-          lastFailure.delete(id);
+          const ready = (await land.landings(id)).entries.filter((e) => e.status === "ready" && !e.isOrphan && !e.isLaunched && !e.isHeld).sort(byReadyAt);
+          // `settings` BR-31: an entry whose branch no checkout holds is refused before any launch, and the next one tried,
+          // so that it never holds the queue; its refusal is logged once, as any.
+          for (const [index, next] of ready.entries()) {
+            try {
+              await land.launchLanding(id, next.worktree);
+              lastFailure.delete(id);
+              break;
+            } catch (error) {
+              if (!(error instanceof ConflictError && error.code === "target_not_checked_out") || index === ready.length - 1) throw error;
+            }
+          }
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           if (lastFailure.get(id) !== message) console.warn(`automatic landing of ${id} not started:`, message);

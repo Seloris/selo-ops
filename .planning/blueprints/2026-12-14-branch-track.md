@@ -38,6 +38,13 @@ Ticket #259, part 4 of 5. Needs `project-settings` (`SELO_TARGET`) and `review-l
 - A checkout holding the person's target (the one that lands its works, BR-31) → commits as on the base branch, not as a worktree (stage 1).
 - The components' `land` commands (the plugin version bump) → run by `landing.mjs land` only for an entry on the manifest's base branch: no version on a target; limit: a plugin fragment reaching the base through the person's merge is folded by hand (a `shortcut:` in `landing.mjs`) (stage 1).
 - BR-31's French refusal → Selo Ops' (stage 2); the plugin keeps `landing.mjs`'s own `run from the checkout of {branch}` (stage 1).
+- The branch an entry lands on → its branch's `seloTarget`, else the project's base today, else the entry's own `baseBranch` (an entry written before a change of base, `project` BR-15); read by the landing (BR-31's checkout, a train refused `landing_targets_differ` across branches), its stall and its files (stage 2).
+- BR-31's checkout → the project's checkout whose `HEAD` (or a worktree's) names that branch, read by plain fs, no git process on the 10 s tick; none: `409 target_not_checked_out`; Selo Ops' own landing skips that entry and tries the next (stage 2).
+- A landing on a target → its request names the target and never runs the project's `land.mjs` (stage 2).
+- After a landing the branch and its config are gone → the target is kept on the landing's row (`session_landings.base_branch`, from the entry), read by the track's « Mergé dans », the landed commits and the ticket's « Livré » on a target (`landed.branch`) (stage 2).
+- `--target` in a launch → checked as a branch name wherever it sits in the command (the settings' rule), else `400` (stage 2).
+- Track and branch chain → computed by the api on each session row (`track`: the step reached and the merge; `branches`: work, target, base), the branch's target read from `.git/config` by fs; « Réflexion » never reached yet (stage 2).
+- `in_review` → never stored nor set by hand (`PATCH` refuses it); the board derives it from the ticket's session as it derives « Prêt » (stage 2).
 
 ## Stages
 1. selo-flow — `feat(branch-track): selo-flow — a work branches from and lands on its target branch`
@@ -52,7 +59,7 @@ Ticket #259, part 4 of 5. Needs `project-settings` (`SELO_TARGET`) and `review-l
 
 ## Progress
 - [x] Stage 1 — selo-flow
-- [ ] Stage 2 — api
+- [x] Stage 2 — api
 - [ ] Stage 3 — web
 - [ ] Review
 - [ ] Browser test
