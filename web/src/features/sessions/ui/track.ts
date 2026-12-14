@@ -20,8 +20,8 @@ export interface ShownStep {
   isOk: boolean;
 }
 
-// The review the work's track reads: the run's, else its landing entry's.
-export const workReviewOf = (s: Pick<Session, "review" | "landingEntry">): { kind: ReviewKind; reason: string | null } | null => s.review ?? s.landingEntry?.review ?? null;
+// The review the work's track reads, as the API's `trackOf` reads it: its landing entry's, else the run's.
+export const workReviewOf = (s: Pick<Session, "review" | "landingEntry">): { kind: ReviewKind; reason: string | null } | null => s.landingEntry?.review ?? s.review;
 
 const kindText = (kind: ReviewKind) => t(`sessions.track.kind.${kind}` as MessageKey);
 
