@@ -1,0 +1,1 @@
+- Ajouté — Chaque projet a ses neuf réglages du flux et quatre préréglages dans « Réglages selo » ; choisir « Merge : Seul quand rien n'attend » fait merger Selo Ops lui-même chaque PR prête. ([blueprint](blueprints/2026-12-14-project-settings.md))
