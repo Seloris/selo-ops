@@ -82,9 +82,9 @@ export function createLandService({
   // `settings` BR-31: the checkout holding the entries' branch, where landing.mjs lands them, and that branch when it is
   // not the base (the landing request then skips the project's own steps); a train's entries land on one branch.
   const placeOf = (projectId: string, entries: ReadEntry[]): { folder: string; target: string | null } => {
-    const branches = entries.map((e) => projects.landsOn(projectId, e));
-    const branch = branches[0] ?? "";
-    if (branches.some((b) => b !== branch)) throw new ConflictError("landing_targets_differ", "Ces travaux ne vont pas dans la même branche : merge-les un par un.");
+    // landing.mjs refuses to land an entry outside the checkout of its own `baseBranch`.
+    const branch = entries[0]?.baseBranch ?? "";
+    if (entries.some((e) => e.baseBranch !== branch)) throw new ConflictError("landing_targets_differ", "Ces travaux ne vont pas dans la même branche : merge-les un par un.");
     const { name, root } = projects.checkoutOn(projectId, branch);
     if (root === null) throw new ConflictError("target_not_checked_out", `Aucun dossier de ${name} n'a ${branch} d'extraite.`);
     const { baseBranch } = projects.baseOf(projectId);

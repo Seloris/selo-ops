@@ -89,19 +89,6 @@ describe("landing on a target branch", () => {
     expect(ctx.launches).toEqual([]);
   });
 
-  it("lands an entry written before a change of base on the base today, its branch recording no target", async () => {
-    // Arrange
-    write(join(root, ".git", "worktrees", "allergens", "gitdir"), `${pathOf("allergens")}/.git\n`);
-    write(join(root, ".git", "selo", "landings", "allergens.json"), JSON.stringify({ worktree: "allergens", path: pathOf("allergens"), branch: "fix/allergens", baseBranch: "main", sha: "a1b2c3d", subject: "fix(menu): allergens", readyAt: "2026-12-14T10:00:00.000Z", status: "ready" }));
-
-    // Act
-    const res = await launch("allergens");
-
-    // Assert
-    expect(res.status).toBe(201);
-    expect(ctx.launches.map((l) => [slash(l.cwd), l.command])).toEqual([[root, landingCommandOf("allergens")]]);
-  });
-
   it("refuses a train whose works go to different branches", async () => {
     // Arrange
     entry("allergens", TARGET);
