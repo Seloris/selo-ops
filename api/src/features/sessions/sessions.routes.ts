@@ -7,7 +7,7 @@ import type { ProjectLogoService } from "./sessions.logos.js";
 import type { OrchestratorEvents } from "./sessions.orchestrators.js";
 import type { ReplyQueue } from "./sessions.queue.js";
 import type { ReviewService } from "./sessions.review.js";
-import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, fileSummaryQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
@@ -23,6 +23,7 @@ const queued = { params: sessionParamsSchema, body: queuedReplyBodySchema };
 const queuedItem = { params: queuedReplyParamsSchema };
 const chained = { params: sessionParamsSchema, body: chainedWorkBodySchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
+const files = { params: sessionParamsSchema, query: fileSummaryQuerySchema };
 const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
 const logo = { body: projectLogoChangeSchema };
@@ -160,8 +161,9 @@ export function sessionsRoutes({
   router.get("/v1/sessions/:id/trails", validate(byId), async (_req, res) => {
     res.json(await sessions.trails(inputOf<typeof byId>(res).params.id));
   });
-  router.get("/v1/sessions/:id/files", validate(byId), async (_req, res) => {
-    res.json(await sessions.fileSummary(inputOf<typeof byId>(res).params.id));
+  router.get("/v1/sessions/:id/files", validate(files), async (_req, res) => {
+    const { params, query } = inputOf<typeof files>(res);
+    res.json(await sessions.fileSummary(params.id, query.since));
   });
   router.get("/v1/sessions/:id/diff", validate(diff), async (_req, res) => {
     const { params, query } = inputOf<typeof diff>(res);

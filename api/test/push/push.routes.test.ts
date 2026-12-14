@@ -141,7 +141,8 @@ describe("web push", () => {
       const res = await request(ctx.app).get("/v1/notify");
 
       // Assert
-      expect(res.body).toEqual({ states: ["awaiting-answer"], flagged: [], notify: [] });
+      // app FR-36: « Review attendue » added once to a choice saved before it.
+      expect(res.body).toEqual({ states: ["awaiting-answer", "awaiting-review"], flagged: [], notify: [] });
     });
 
     it("refuses an unknown state with a 400 and keeps the choice", async () => {

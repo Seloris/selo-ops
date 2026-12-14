@@ -49,7 +49,13 @@ export function createReviewStore({ appSettings, clock }: { appSettings: Pick<Ap
   };
   return {
     read,
-    validate: (keys: string[]) => change((s) => ({ next: { ...s, validated: kept([...s.validated, ...keys]) }, result: undefined })),
+    // Its passes end with it, so that a later work of the session starts at its first.
+    validate: (sessionId: string, keys: string[]) =>
+      change((s) => {
+        const passes = { ...s.passes };
+        delete passes[sessionId];
+        return { next: { ...s, passes, validated: kept([...s.validated, ...keys]) }, result: undefined };
+      }),
     // sessions-live FR-189: one more pass, its comments sent.
     corrected: (sessionId: string, reviewedSha: string | null) =>
       change((s) => {
@@ -101,7 +107,9 @@ export function createReviewService({
   const pendingOf = async (id: string, runId: string) => {
     const s = await sessions.one(id);
     if (s.runId !== runId) throw new ConflictError("run_changed", "The session moved on to another run");
-    if (!isReviewPending(s) || s.review === null) throw new ConflictError("review_not_pending", "No review waits on this run");
+    // A run validated whose entry is held again (a resync gave it a new commit, its review kept) takes a validation too.
+    const isHeldAgain = s.review !== null && s.review.kind !== "none" && s.landingEntry?.isHeld === true;
+    if ((!isReviewPending(s) && !isHeldAgain) || s.review === null) throw new ConflictError("review_not_pending", "No review waits on this run");
     const worktree = worktreeOf(s.folder);
     return { s, review: s.review, options: `${worktree === null ? "" : ` --worktree ${worktree}`} --questions none` };
   };
@@ -114,12 +122,12 @@ export function createReviewService({
       const { s, review, options } = await pendingOf(id, runId);
       if (review.kind === "plan") {
         await reply(id, { prompt: `/selo-flow:pilot ${blueprintOf(s)}${options}`, runId });
-        await store.validate([runKeyOf(id, runId)]);
+        await store.validate(id, [runKeyOf(id, runId)]);
         return { landing: "none", refusal: null };
       }
       const projectId = projects.projectIdsHolding([s.folder])[0] ?? null;
       const entry = s.landingEntry === null || projectId === null ? null : projects.landingEntry(projectId, s.landingEntry.worktree);
-      await store.validate([runKeyOf(id, runId), ...(entry === null ? [] : [entryKeyOf(entry.path, entry.sha)])]);
+      await store.validate(id, [runKeyOf(id, runId), ...(entry === null ? [] : [entryKeyOf(entry.path, entry.sha)])]);
       if (entry === null || projectId === null || entry.status !== "ready") return { landing: "none", refusal: null };
       try {
         await land.launchLanding(projectId, entry.worktree);

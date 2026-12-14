@@ -51,6 +51,24 @@ async function demoApp() {
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
 describe("demo", { timeout: 30_000 }, () => {
+  // `session` BR-83, `project` BR-19: the reviews the browser test reads.
+  it("seeds a functional review with its points, a code review, a plan, a « Terminé » with its reason, and two held entries", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const { sessions, projects } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
+    const atelier = projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body).projects.find((p) => p.name === "atelier-web")!;
+    const { entries } = (await request(app).get(`/v1/projects/${atelier.id}/landings`).expect(200)).body as { entries: { worktree: string; isHeld: boolean }[] };
+
+    // Assert
+    const reviews = sessions.filter((s) => s.review !== null).map((s) => [s.review!.kind, s.review!.points.length, s.landingEntry?.isHeld ?? null]);
+    expect(reviews).toEqual(expect.arrayContaining([["functional", 2, true], ["code", 0, true], ["plan", 0, null], ["none", 0, null]]));
+    expect(sessions.find((s) => s.review?.kind === "none")?.review?.reason).toMatch(/\S/);
+    expect(entries.filter((e) => e.isHeld).map((e) => e.worktree).sort()).toEqual(["returns-label", "tab-color"]);
+    expect(projects.length).toBeGreaterThan(0);
+  });
+
   it("seeds an open question sheet, a closed one, an unreadable one and a dev agent's, each on a session it lists", async () => {
     // Arrange
     const app = await demoApp();

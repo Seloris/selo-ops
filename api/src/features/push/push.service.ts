@@ -9,6 +9,8 @@ import { notifyChoiceSchema, type Notification, type NotifyChoice, type PushDevi
 
 const VAPID_KEYS = "vapidKeys";
 const NOTIFY_CHOICE = "notifyChoice";
+// app FR-36: « Review attendue » added once to a choice saved before it.
+const REVIEW_ADDED = "notifyReviewAdded";
 
 // `session` BR-02, `dev-agent` BR-09: an agent Selo Ops stopped reads « En pause », its open session whose turn ended
 // « En attente », a research whose proposals it asks the person (`session` BR-61, read or not: the raising stays as it was)
@@ -131,9 +133,21 @@ export function createPushService({
     await appSettings.writeOnce(VAPID_KEYS, generateVAPIDKeys());
     return (await appSettings.read(VAPID_KEYS)) as VapidKeys;
   };
+  // app FR-36: « Review attendue » checked by default, in a choice saved before it too: added once to « Par défaut » and to
+  // each « Personnalisé » project, then the person's own saves decide.
   const readChoice = async (): Promise<NotifyChoice> => {
     const parsed = notifyChoiceSchema.safeParse(await appSettings.read(NOTIFY_CHOICE));
-    return parsed.success ? parsed.data : EMPTY;
+    if (!parsed.success) return EMPTY;
+    if ((await appSettings.read(REVIEW_ADDED)) === true) return parsed.data;
+    const withReview = (states: NotifyChoice["states"]) => unique([...states, "awaiting-review" as const]);
+    const added: NotifyChoice = {
+      ...parsed.data,
+      states: withReview(parsed.data.states),
+      ...(parsed.data.projects === undefined ? {} : { projects: Object.fromEntries(Object.entries(parsed.data.projects).map(([id, p]) => [id, p.mode === "custom" ? { ...p, states: withReview(p.states) } : p])) }),
+    };
+    await appSettings.write(NOTIFY_CHOICE, added);
+    await appSettings.write(REVIEW_ADDED, true);
+    return added;
   };
   const send = async (device: PushDevice, payload: string, vapid: VapidKeys) => {
     try {
@@ -200,6 +214,7 @@ export function createPushService({
       const projects = choice.projects ?? (await readChoice()).projects;
       const next = normalize({ ...choice, projects }, await devAgentIdsOf(appSettings));
       await appSettings.write(NOTIFY_CHOICE, next);
+      await appSettings.write(REVIEW_ADDED, true);
       return next;
     },
     // `dev-agent` BR-05: a dev agent's successor keeps its switch.

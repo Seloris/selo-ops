@@ -233,6 +233,22 @@ describe("reviews", () => {
       expect([stale.status, codeOf(stale)]).toEqual([409, "run_changed"]);
     });
 
+    it("validates again a run whose entry a resync held again under a new commit", async () => {
+      // Arrange
+      heldEntry();
+      const file = await work("job-done", { kind: "functional", reason: "x" });
+      await validate(file.current!.id).expect(200);
+      heldEntry(WORKTREE, { sha: "b2c3d4e" });
+      const heldAgain = (await one()).landingEntry?.isHeld;
+
+      // Act
+      await validate(file.current!.id).expect(200);
+
+      // Assert
+      expect(heldAgain).toBe(true);
+      expect((await one()).landingEntry?.isHeld).toBe(false);
+    });
+
     it("sends a plan's build as a reply, `--worktree` left out outside a worktree", async () => {
       // Arrange
       const file = await work("job-done", { kind: "plan", reason: "plan à relire" }, { folder: root, run: { blueprint: "2026-12-10-tags" } });
@@ -274,6 +290,20 @@ describe("reviews", () => {
 
       // Assert
       expect(session.review).toMatchObject({ pass: 2, reviewedSha: SHA, isValidated: false });
+    });
+
+    it("starts the passes again once the review is validated", async () => {
+      // Arrange
+      const file = await work("job-done", { kind: "code", reason: "x" });
+      await corrections({ runId: file.current!.id, text: "Renommer" }).expect(204);
+      const second = await work("job-done", { kind: "code", reason: "x" }, { run: { id: "run-second" } });
+      await validate(second.current!.id).expect(200);
+
+      // Act
+      await work("job-done", { kind: "code", reason: "y" }, { run: { id: "run-third" } });
+
+      // Assert
+      expect((await one()).review).toMatchObject({ pass: 1, reviewedSha: null, isValidated: false });
     });
 
     it("refuses nothing to send, 422 corrections_empty", async () => {
@@ -347,6 +377,20 @@ describe("reviews", () => {
       // Assert
       expect((await notifications()).map((n) => [n.sessionId, n.state])).toEqual([[WORK_ID, "awaiting-review"]]);
       expect((await request(ctx.app).get("/v1/notify").expect(200)).body).toMatchObject({ states: ["awaiting-review"] });
+    });
+
+    it("adds « Review attendue » once to a choice saved before it, a project on « Aucune » left as it is, the next save deciding", async () => {
+      // Arrange
+      await createAppSettingsRepository(ctx.db).write("notifyChoice", { states: ["stopped"], flagged: [], notify: [], projects: { p: { mode: "custom", states: ["turn-ended"] }, q: { mode: "none", states: [] } } });
+
+      // Act
+      const read = (await request(ctx.app).get("/v1/notify").expect(200)).body as unknown;
+      await request(ctx.app).put("/v1/notify").send({ states: ["stopped"], flagged: [], notify: [] }).expect(200);
+      const afterSave = (await request(ctx.app).get("/v1/notify").expect(200)).body as { states: string[] };
+
+      // Assert
+      expect(read).toMatchObject({ states: ["stopped", "awaiting-review"], projects: { p: { mode: "custom", states: ["turn-ended", "awaiting-review"] }, q: { mode: "none", states: [] } } });
+      expect(afterSave.states).toEqual(["stopped"]);
     });
 
     it("reminds a held review once, the first time another « Prêt » entry of its project waits", async () => {

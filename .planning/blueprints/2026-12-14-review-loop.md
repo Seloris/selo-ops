@@ -54,7 +54,9 @@ Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_RE
 - A validation whose landing is refused → validated all the same, the refusal's code returned; the entry is no longer held, « Merger » or Selo Ops' own landing takes it.
 - Corrections' reply → one line, the items joined by « ; », a line comment as `{file}:{line} — {text}`; ` --worktree` left out outside a worktree.
 - FR-40's reminder → only for a review already waiting at the watch's previous read, where its project's choice checks « Review attendue »; shortcut: the other « Prêt » entries are those of the listed sessions.
-- Notify default → a choice never saved reads « Review attendue » alone; a saved one stays as saved.
+- Notify default → a choice never saved reads « Review attendue » alone; one saved before it gets « Review attendue » added once, to « Par défaut » and each « Personnalisé » project (« Aucune » left), then the person's saves decide (C1).
+- « +{a} −{b} depuis ta review » → the session's files summary takes `since` (`reviewedSha`), the recorded commits after it only; one not recorded (rewritten) gives them all.
+- A run validated whose entry a resync held again (new commit, review kept) → validated again, so that no held entry is left with no way out; the passes end with a validation.
 - Sounds → the event `done` renamed `review`, on with « Alerte » by default (C1); a row saved before reads its `done` as it.
 - BR-04 « à traiter » → counted by the web (`sessionView.ts`), stage 4; the api serves `review`.
 - Citations → the Tests line's « BR-25 loop » is `settings` BR-30; the code cites the delta's provisional ids (BR-83, BR-84, FR-188 to FR-193, FR-69), renamed at the merge (spec-check today: BR-87, BR-88, FR-202 to FR-207, FR-71).

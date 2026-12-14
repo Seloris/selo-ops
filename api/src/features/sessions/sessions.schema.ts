@@ -460,6 +460,8 @@ export const waitAnswerBodySchema = z.union([
 export type WaitAnswerBody = z.infer<typeof waitAnswerBodySchema>;
 
 export const fileDiffQuerySchema = z.object({ file: z.string().min(1).max(1000) });
+// sessions-live FR-189: « depuis ta review », the recorded commits after this one only (`reviewedSha`).
+export const fileSummaryQuerySchema = z.object({ since: z.string().regex(/^[0-9a-f]{4,40}$/i).optional() });
 
 // A byte offset into the transcript, as a query parameter: digits only (no sign, exponent nor space), a safe integer.
 const offsetSchema = z
@@ -946,8 +948,8 @@ registry.registerPath({
 registry.registerPath({
   method: "get",
   path: "/v1/sessions/{id}/files",
-  summary: "Each file the session touched, with its status and lines added and removed over its recorded commits and its uncommitted part, read from git",
-  request: { params: sessionParamsSchema },
+  summary: "Each file the session touched, with its status and lines added and removed over its recorded commits and its uncommitted part, read from git; with `since`, over the recorded commits after it only (all of them when it is not recorded)",
+  request: { params: sessionParamsSchema, query: fileSummaryQuerySchema },
   responses: {
     200: { description: "The files, or isAvailable false when the session's folder holds no git checkout", content: { "application/json": { schema: fileSummarySchema } } },
     404: problem("The session is not in the export"),

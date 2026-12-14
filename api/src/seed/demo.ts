@@ -787,10 +787,11 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   });
   await notifications.add([
     notice("0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a", "atelier-web", "job-done", "Nettoyer les vieux worktrees", 86_400 + 3600),
-    ...notified.map((s, i) => notice(s.id, s.project, s.phase, titleOfDemo(s), (notified.length - i) * 1500)),
+    // `session` BR-83: a review that waits notifies as « Review attendue ».
+    ...notified.map((s, i) => notice(s.id, s.project, s.review !== undefined && s.review.kind !== "none" ? "awaiting-review" : s.phase, titleOfDemo(s), (notified.length - i) * 1500)),
   ]);
   for (const { id } of (await notifications.list()).slice(3)) await notifications.markRead(id, new Date(now));
-  await appSettings.write("notifyChoice", { states: ["awaiting-answer", "awaiting-permission", "awaiting-commit"], flagged: [], notify: [], projects: { [repoOf("harbor-mobile")]: { mode: "none", states: [] } } });
+  await appSettings.write("notifyChoice", { states: ["awaiting-answer", "awaiting-permission", "awaiting-commit", "awaiting-review"], flagged: [], notify: [], projects: { [repoOf("harbor-mobile")]: { mode: "none", states: [] } } });
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);

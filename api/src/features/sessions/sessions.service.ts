@@ -1584,12 +1584,15 @@ export function createSessionService({
     },
 
     // `session` BR-01: each touched file's status and lines, over its recorded commits, then its uncommitted part.
-    async fileSummary(id: string): Promise<FileSummary> {
+    // sessions-live FR-189: `since`, the commit the person reviewed: only the recorded commits after it.
+    async fileSummary(id: string, since?: string): Promise<FileSummary> {
       const session = opsExport.read().sessions.find((s) => s.sessionId === id);
       if (!session) throw new NotFoundError("Session", id);
       if (!(await git.isCheckout(session.root))) return { isAvailable: false, files: [] };
       const touched = session.touchedFiles ?? [];
-      const shas = [...recordedCommits(session).keys()];
+      const recorded = [...recordedCommits(session).keys()];
+      const reviewed = since === undefined ? -1 : recorded.findIndex((sha) => sameCommit(sha, since));
+      const shas = recorded.slice(reviewed + 1);
       const parts: FileStat[][] = [];
       for (let i = 0; i < shas.length; i += GIT_PARALLEL) {
         const read = await Promise.all(shas.slice(i, i + GIT_PARALLEL).map((sha) => git.commitStats(session.root, sha, touched)));

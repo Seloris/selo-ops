@@ -12261,7 +12261,7 @@
     },
     "/v1/sessions/{id}/files": {
       "get": {
-        "summary": "Each file the session touched, with its status and lines added and removed over its recorded commits and its uncommitted part, read from git",
+        "summary": "Each file the session touched, with its status and lines added and removed over its recorded commits and its uncommitted part, read from git; with `since`, over the recorded commits after it only (all of them when it is not recorded)",
         "parameters": [
           {
             "schema": {
@@ -12271,6 +12271,15 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{4,40}$/i"
+            },
+            "required": false,
+            "name": "since",
+            "in": "query"
           }
         ],
         "responses": {
