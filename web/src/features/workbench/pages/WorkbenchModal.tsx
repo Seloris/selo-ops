@@ -163,7 +163,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
 
   const project = projects.data?.projects.find((p) => p.id === projectId) ?? null;
   const { createTicket, launchTicket, researchTicket, sendTicket, deepen, create: createAndThen, suggest } = useTicketCreation(projectId, project?.name ?? "", showToast);
-  // `workbench` FR-01: the project's preset in the header (`settings` BR-24).
+  // `workbench` FR-01: the project's preset in the header (`settings` BR-29).
   const preset = settings.data?.preset ?? null;
   const agent = sessions.data?.agents.find((a) => a.targetId === projectId && a.kind === "devAgent");
   const entries = landings.data?.entries ?? [];

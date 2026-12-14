@@ -69,17 +69,18 @@ describe("settings routes", () => {
       expect(settings.values).not.toHaveProperty("SELO_TARGET");
     });
 
-    // `settings` BR-09, BR-23: SELO_MODE and the old keys read for the new keys while absent, a default as null.
+    // `settings` BR-09, BR-28: SELO_MODE and the old keys read for the new keys while absent, a default as null; never for
+    // « Merge » (BR-30: Selo Ops does not land on them).
     it.each([
       ["no old key", {}, { SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: null }],
-      ["the landing without a yes", { SELO_LAND: "auto", SELO_COMMIT: "auto" }, { SELO_COMMITS: "auto", SELO_MERGE: "auto", SELO_QUESTIONS: null }],
+      ["the landing without a yes", { SELO_LAND: "auto", SELO_COMMIT: "auto" }, { SELO_COMMITS: "auto", SELO_MERGE: null, SELO_QUESTIONS: null }],
       ["the commits without a yes", { SELO_COMMIT: "auto" }, { SELO_COMMITS: "auto", SELO_MERGE: null, SELO_QUESTIONS: null }],
       ["the autonomous pilot", { SELO_PILOT: "auto" }, { SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: "none" }],
       ["old keys set to ask", { SELO_COMMIT: "ask", SELO_PILOT: "ask", SELO_LAND: "ask" }, { SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: null }],
       ["SELO_MODE manual beside old ones", { SELO_MODE: "manual", SELO_QUESTIONS: "all", SELO_LAND: "auto", SELO_PILOT: "auto" }, { SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: "all" }],
       ["SELO_MODE supervised", { SELO_MODE: "supervised" }, { SELO_COMMITS: "auto", SELO_MERGE: null }],
-      ["SELO_MODE auto", { SELO_MODE: "auto" }, { SELO_COMMITS: "auto", SELO_MERGE: "auto" }],
-      ["SELO_MODE beside a new key", { SELO_MODE: "auto", SELO_COMMITS: "ask" }, { SELO_COMMITS: "ask", SELO_MERGE: "auto" }],
+      ["SELO_MODE auto", { SELO_MODE: "auto" }, { SELO_COMMITS: "auto", SELO_MERGE: null }],
+      ["SELO_MODE beside a new key", { SELO_MODE: "auto", SELO_COMMITS: "ask" }, { SELO_COMMITS: "ask", SELO_MERGE: null }],
     ])("reads the approvals and questions from %s", async (_case, env, values) => {
       // Arrange
       ctx.settings.write(JSON.stringify({ env }));
@@ -248,11 +249,12 @@ describe("settings routes", () => {
       expect(fileJson()).toEqual({ env: { A: "1", SELO_QUESTIONS: "none", SELO_COMMITS: "auto", SELO_ROUTING: "on" } });
     });
 
-    // `settings` BR-23.
+    // `settings` BR-28.
     it.each([
       ["manual", {}],
       ["supervised", { SELO_COMMITS: "auto" }],
-      ["auto", { SELO_COMMITS: "auto", SELO_MERGE: "auto" }],
+      // `settings` BR-30: never SELO_MERGE auto, so that a save never makes Selo Ops land.
+      ["auto", { SELO_COMMITS: "auto" }],
     ])("converts SELO_MODE %s on the first write, its non-default values written", async (mode, written) => {
       // Arrange
       ctx.settings.write(JSON.stringify({ env: { A: "1", SELO_MODE: mode } }));
@@ -286,7 +288,7 @@ describe("settings routes", () => {
       await save({ SELO_QUESTIONS: "business" });
 
       // Assert
-      expect(fileJson()).toEqual({ env: { SELO_COMMITS: "ask", SELO_MERGE: "auto", SELO_QUESTIONS: "business" } });
+      expect(fileJson()).toEqual({ env: { SELO_COMMITS: "ask", SELO_QUESTIONS: "business" } });
     });
 
     it("keeps a role pinned to its preset's model", async () => {

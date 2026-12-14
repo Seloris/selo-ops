@@ -11,7 +11,7 @@ import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, rootKeyOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
-// A project's own selo settings: the nine flow settings in its `.claude/settings.local.json` (`settings` BR-08, BR-22 to BR-24).
+// A project's own selo settings: the nine flow settings in its `.claude/settings.local.json` (`settings` BR-08, BR-27 to BR-29).
 
 const slash = (path: string) => path.replace(/\\/g, "/");
 
@@ -46,9 +46,9 @@ describe("project settings routes", () => {
   });
 
   const NO_VALUES = { SELO_QUESTIONS: null, SELO_COMMITS: null, SELO_SINGLE_COMMIT: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_MERGE: null, SELO_TARGET: null, SELO_REFLECTION: null };
-  // `settings` BR-22: each setting's default while set nowhere.
+  // `settings` BR-27: each setting's default while set nowhere.
   const DEFAULTS = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_SINGLE_COMMIT: "off", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "open", SELO_MERGE: "ask", SELO_TARGET: null, SELO_REFLECTION: "notes" };
-  // `settings` BR-23: the former « Merge automatique », as Selo Ops' data held it.
+  // `settings` BR-28: the former « Merge automatique », as Selo Ops' data held it.
   const automerge = (ids: string[]) => ctx.db.insert(appSettings).values({ key: "automerge", value: ids });
   const automerged = async () => (await ctx.db.select().from(appSettings).where(eq(appSettings.key, "automerge")))[0]?.value;
 
@@ -111,7 +111,7 @@ describe("project settings routes", () => {
       }
     });
 
-    // `settings` BR-22: as the selo plugin reads the merged env, the project's file laid over the user file.
+    // `settings` BR-27: as the selo plugin reads the merged env, the project's file laid over the user file.
     it("reads an unknown or empty value as its default over the user file's, as the plugin does, a bad branch as the base", async () => {
       // Arrange
       ctx.settings.write(JSON.stringify({ env: { SELO_QUESTIONS: "none", SELO_WORKTREE: "always", SELO_TARGET: "develop" } }));
@@ -136,11 +136,12 @@ describe("project settings routes", () => {
       expect(settings.inherited).toEqual({ ...DEFAULTS, SELO_QUESTIONS: "none", SELO_COMMITS: "auto" });
     });
 
-    // `settings` BR-23.
+    // `settings` BR-28.
     it.each([
       ["manual", { SELO_COMMITS: "ask", SELO_MERGE: "ask" }],
       ["supervised", { SELO_COMMITS: "auto", SELO_MERGE: "ask" }],
-      ["auto", { SELO_COMMITS: "auto", SELO_MERGE: "auto" }],
+      // `settings` BR-30: « Merge » reads « Je le lance » whatever SELO_MODE: Selo Ops does not land on it.
+      ["auto", { SELO_COMMITS: "auto", SELO_MERGE: "ask" }],
       ["turbo", { SELO_COMMITS: "ask", SELO_MERGE: "ask" }],
     ] as const)("reads the project's SELO_MODE %s for « Commits » and « Merge » while neither file holds them", async (mode, levels) => {
       // Arrange
@@ -182,7 +183,20 @@ describe("project settings routes", () => {
       // Assert
       expect(before.effective).toMatchObject({ SELO_COMMITS: "ask", SELO_MERGE: "ask" });
       expect(after.effective).toMatchObject({ SELO_COMMITS: "ask", SELO_MERGE: "ask" });
-      expect(after.inherited).toMatchObject({ SELO_COMMITS: "auto", SELO_MERGE: "auto" });
+      expect(after.inherited).toMatchObject({ SELO_COMMITS: "auto", SELO_MERGE: "ask" });
+    });
+
+    it("shows « Merge » as « Je le lance » under the user file's SELO_MODE auto alone, as Selo Ops will not land", async () => {
+      // Arrange
+      ctx.settings.write(JSON.stringify({ env: { SELO_MODE: "auto" } }));
+
+      // Act
+      const settings = await read();
+
+      // Assert
+      expect(settings.inherited).toMatchObject({ SELO_COMMITS: "auto", SELO_MERGE: "ask" });
+      expect(settings.effective).toMatchObject({ SELO_COMMITS: "auto", SELO_MERGE: "ask" });
+      expect(settings.preset).toBe("custom");
     });
 
     it("reads the former « Merge automatique » as « Seul quand rien n'attend » while neither file holds SELO_MERGE", async () => {
@@ -211,7 +225,7 @@ describe("project settings routes", () => {
       expect(settings.effective.SELO_MERGE).toBe("ask");
     });
 
-    // `settings` BR-24.
+    // `settings` BR-29.
     it.each([
       ["fullAuto", { SELO_QUESTIONS: "none", SELO_COMMITS: "auto", SELO_SINGLE_COMMIT: "on", SELO_WORKTREE: "always", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "open", SELO_MERGE: "auto", SELO_REFLECTION: "notes" }],
       ["developer", { SELO_QUESTIONS: "unforeseen", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_CODE_REVIEW: "useful", SELO_MERGE: "auto", SELO_REFLECTION: "propose", SELO_TARGET: "develop" }],
@@ -452,7 +466,7 @@ describe("project settings routes", () => {
       expect(readFileSync(localFile(), "utf8")).toBe(content);
     });
 
-    // `settings` BR-24.
+    // `settings` BR-29.
     it.each([
       ["fullAuto", { SELO_QUESTIONS: "none", SELO_COMMITS: "auto", SELO_SINGLE_COMMIT: "on", SELO_WORKTREE: "always", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "open", SELO_MERGE: "auto", SELO_REFLECTION: "notes" }],
       ["careful", { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_SINGLE_COMMIT: "off", SELO_WORKTREE: "never", SELO_REVIEW: "always", SELO_CODE_REVIEW: "always", SELO_MERGE: "ask", SELO_REFLECTION: "propose" }],
@@ -490,7 +504,7 @@ describe("project settings routes", () => {
       expect(projectSettingsSchema.parse(res.body).preset).toBe("custom");
     });
 
-    // `settings` BR-23: no choice lost, the effective values the same before and after.
+    // `settings` BR-28: no choice lost, the effective values the same before and after.
     it("converts the project's SELO_MODE on its first save, for the keys its file does not hold", async () => {
       // Arrange
       ctx.settings.write(JSON.stringify({ env: { SELO_MERGE: "ask" } }));
@@ -502,7 +516,7 @@ describe("project settings routes", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(localJson()).toEqual({ env: { A: "1", SELO_COMMITS: "ask", SELO_MERGE: "auto", SELO_QUESTIONS: "none" } });
+      expect(localJson()).toEqual({ env: { A: "1", SELO_COMMITS: "ask", SELO_MERGE: "ask", SELO_QUESTIONS: "none" } });
       expect(projectSettingsSchema.parse(res.body).effective).toEqual({ ...before.effective, SELO_QUESTIONS: "none" });
     });
 

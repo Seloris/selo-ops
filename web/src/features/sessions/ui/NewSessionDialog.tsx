@@ -167,7 +167,7 @@ export function NewSessionDialog({
   onRecapOpen(): void;
   onLaunch(request: LaunchRequest): void;
   onClose(): void;
-  // FR-45, FR-186: the effective SELO_QUESTIONS of the project it names (`settings` BR-08), its preset (BR-24) and its
+  // FR-45, FR-200: the effective SELO_QUESTIONS of the project it names (`settings` BR-08), its preset (BR-29) and its
   // « Nouveau worktree » (null while no file sets « Worktree »), undefined while not read.
   projectQuestions: { projectId: string; questions: Questions; preset: ProjectPreset; worktree: boolean | null } | undefined;
   // FR-45: the project « Dans » shows, so that the page reads its settings.
@@ -236,7 +236,7 @@ export function NewSessionDialog({
   const shownId = project?.id ?? null;
   const [presetFor, setPresetFor] = useState<string | null>(null);
   useEffect(() => onProjectShown(shownId), [shownId, onProjectShown]);
-  // FR-186: « Nouveau worktree » too, from the project's « Worktree » while a file sets it, else FR-49's last choice.
+  // FR-200: « Nouveau worktree » too, from the project's « Worktree » while a file sets it, else FR-49's last choice.
   const shown = projectQuestions?.projectId === shownId ? projectQuestions : undefined;
   if (shownId !== null && shown !== undefined && presetFor !== shownId) {
     setPresetFor(shownId);
@@ -280,7 +280,7 @@ export function NewSessionDialog({
     // FR-49: only the choice the person changed is remembered, so that a preset's (FR-96, FR-102) never is.
     // FR-143: « Claude Code brut » never replaces the card remembered.
     const isCardChanged = next.card !== form.card && next.card !== "raw";
-    // FR-186: a « Nouveau worktree » the project's « Worktree » set holds for this launch only.
+    // FR-200: a « Nouveau worktree » the project's « Worktree » set holds for this launch only.
     const isWorktreeChanged = next.newWorktree !== form.newWorktree && (shown?.worktree ?? null) === null;
     if (next.mode !== form.mode || isCardChanged || isWorktreeChanged)
       onPrefs({
@@ -886,7 +886,7 @@ export function NewSessionDialog({
         closeLabel={t("sessions.new.close")}
         footer={foot}
         onClose={onClose}
-        // FR-186: the shown project's preset.
+        // FR-200: the shown project's preset.
         aside={shown !== undefined && <PresetTag preset={shown.preset} />}
       >
         {error !== null && !projects ? (

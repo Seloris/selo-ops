@@ -901,7 +901,7 @@ describe("dev agent", () => {
     });
 
     // `session` BR-41, `dev-agent` BR-17: a child's « Prêt » entry asks nothing of its dev agent, whatever « Merge » says
-    // (Selo Ops lands it itself, `settings` BR-25).
+    // (Selo Ops lands it itself, `settings` BR-30).
     it.each(["ask", "auto"])("wakes no one on a child's « Job done » with its entry « Prêt », « Merge » %s", async (merge) => {
       // Arrange
       await open().expect(200);

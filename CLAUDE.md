@@ -57,7 +57,7 @@ Read `.claude/rules/versioning.md` (the `VERSION` file, a worktree's fragment `.
 
 ## Landing
 
-The Commits block's « on the person's yes », for a landing, has three standing yeses: ` --yes` on the landing request Selo Ops sends (the person's click); the project's « Merge » on « Seul quand rien n'attend », Selo Ops itself landing each « Prêt » entry of the project (`settings` BR-25, `dev-agent` BR-17); the person's `SELO_MERGE=auto` (or a `SELO_MODE=auto` not yet converted, `settings` BR-23). Anything else asks.
+The Commits block's « on the person's yes », for a landing, has three standing yeses: ` --yes` on the landing request Selo Ops sends (the person's click); the project's « Merge » on « Seul quand rien n'attend », Selo Ops itself landing each « Prêt » entry of the project (`settings` BR-30, `dev-agent` BR-17); the person's `SELO_MERGE=auto` (or a `SELO_MODE=auto` not yet converted, `settings` BR-28). Anything else asks.
 
 ## Domain glossary
 

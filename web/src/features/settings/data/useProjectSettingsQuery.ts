@@ -8,7 +8,7 @@ import { useCliLaunchQuery } from "./useCliLaunchQuery.ts";
 
 export type ProjectSettings = components["schemas"]["ProjectSeloSettings"];
 
-// sessions-live FR-186, FR-187: read once per project, never polled nor read again on focus (the call runs a git
+// sessions-live FR-200, FR-201: read once per project, never polled nor read again on focus (the call runs a git
 // check); its save puts the answer in the cache.
 const projectSettingsQuery = (projectId: string) => ({
   queryKey: settingsKeys.project(projectId),
@@ -25,13 +25,13 @@ export function useProjectSettingsQuery(projectId: string | null) {
   return useQuery({ ...projectSettingsQuery(projectId ?? ""), enabled: projectId !== null });
 }
 
-// sessions-live FR-187: the preset of each project a block shows, by project id, once read.
+// sessions-live FR-201: the preset of each project a block shows, by project id, once read.
 export function useProjectPresets(projectIds: string[]): Map<string, ProjectSettings["preset"]> {
   const queries = useQueries({ queries: projectIds.map(projectSettingsQuery) });
   return new Map(projectIds.flatMap((id, i) => (queries[i]?.data ? [[id, queries[i].data.preset] as const] : [])));
 }
 
-// sessions-live FR-45, FR-186: the « Nouvelle session » window's presets from the project it shows: its effective
+// sessions-live FR-45, FR-200: the « Nouvelle session » window's presets from the project it shows: its effective
 // SELO_QUESTIONS, its preset, and « Nouveau worktree » while the project's or the user's file sets « Worktree » (null:
 // FR-49's last choice); read while it is open, tagged with that project, so that a window never takes another project's.
 export function useShownProjectQuestions(isOpen: boolean) {

@@ -314,7 +314,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
       record: (id, last) => autoCleanups.set(id, last),
       clock,
     });
-  // `settings` BR-25: Selo Ops' own landings, a fresh loop per call, whose tick the server runs on a timer and the tests by hand.
+  // `settings` BR-30: Selo Ops' own landings, a fresh loop per call, whose tick the server runs on a timer and the tests by hand.
   const autoLanding = () =>
     createAutoLanding({
       land,

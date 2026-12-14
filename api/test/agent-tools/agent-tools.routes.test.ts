@@ -1123,7 +1123,7 @@ describe("agent tools", () => {
     });
   });
 
-  // `settings` BR-25: Selo Ops' own landings while the project's « Merge » is « Seul quand rien n'attend ».
+  // `settings` BR-30: Selo Ops' own landings while the project's « Merge » is « Seul quand rien n'attend ».
   describe("automatic landing", () => {
     const LAND_ID = "7b3a0d52-9e4f-4c68-b2d1-0f9e8a7c6b54";
     const pathOf = (name: string) => `${root}/.claude/worktrees/${name}`;

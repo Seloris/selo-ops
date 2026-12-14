@@ -1247,7 +1247,7 @@ export function SessionsLivePage() {
     const selo = b.sessions.find((s) => !s.isOutsideSelo);
     return selo && projectsQuery.data ? projectOfFolder(selo.folder, projectsQuery.data.projects) : null;
   };
-  // sessions-live FR-187: the preset of each project a block shows.
+  // sessions-live FR-201: the preset of each project a block shows.
   const presets = useProjectPresets(blocks.flatMap((b) => (b.kind === "project" ? (listedOf(b)?.id ?? []) : [])));
   const closed = closedSessions(sessions, filters, projectsById, pinnedIds, archivedShownIds);
   const closedTotal = sessions.filter((s) => s.isClosed && !s.isArchived && !isClosedToValidate(s)).length;

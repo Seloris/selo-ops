@@ -148,6 +148,6 @@ if (statSync(join(config.bugMonitor.root, ".git"), { throwIfNoEntry: false })?.i
     setTimeout(() => void sweepLoop(), SWEEP_MS);
   };
   void sweepLoop();
-  // `settings` BR-25: Selo Ops' own landings, here alone for the same reason: two APIs would each land the same entry.
+  // `settings` BR-30: Selo Ops' own landings, here alone for the same reason: two APIs would each land the same entry.
   runEvery("automatic landing", app.autoLanding().tick, SWEEP_MS);
 }

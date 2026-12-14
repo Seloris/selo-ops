@@ -11,7 +11,7 @@ export type Role = Catalog["roles"][number];
 
 export type SeloOpsSettings = SeloSettings["seloOps"];
 
-// `settings` BR-22: the flow settings chosen among values, in the order they show, each with its values in the order
+// `settings` BR-27: the flow settings chosen among values, in the order they show, each with its values in the order
 // the choices show them, its default and the name of its words (`settings.flow.{name}.…`).
 type Levels = components["schemas"]["FlowLevels"];
 export type FlowKey = Exclude<keyof Levels, "SELO_TARGET">;
@@ -86,7 +86,7 @@ export const roleKey = (role: Role) => `SELO_MODEL_${role.toUpperCase()}` as Set
 // As the selo plugin's manifest reads a model: trimmed, empty as absent.
 const set = (v: string | null) => (v !== null && v.trim() !== "" ? v.trim() : null);
 
-// `settings` BR-22: an unknown or absent value reads as the setting's default; the raw value compared, as the plugin's
+// `settings` BR-27: an unknown or absent value reads as the setting's default; the raw value compared, as the plugin's
 // settings.mjs and the API read a flow setting (only "" is absent, " always" unknown).
 export const flowOf = (setting: FlowSetting, value: string | null): string => setting.values.find((v) => v === value) ?? setting.fallback;
 
@@ -123,12 +123,12 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
 type ProjectSettings = components["schemas"]["ProjectSeloSettings"];
 type ProjectChanges = components["schemas"]["ProjectSeloSettingChanges"];
 export type ProjectPreset = ProjectSettings["preset"];
-// `settings` BR-24: « Personnalisé » last, read only.
+// `settings` BR-29: « Personnalisé » last, read only.
 export const PROJECT_PRESETS: ProjectPreset[] = ["fullAuto", "developer", "careful", "custom"];
 export const INHERIT = "inherit";
 
 // projects FR-26: what a row shows, a save in flight its choice at once; « Hérité » while the project's file lacks the
-// key, else its value, an unknown or empty one read as the default (`settings` BR-08, BR-22).
+// key, else its value, an unknown or empty one read as the default (`settings` BR-08, BR-27).
 export function shownFlowOf(setting: FlowSetting, settings: ProjectSettings, saving: ProjectChanges | undefined): string {
   const pending = saving?.[setting.key];
   if (pending !== undefined) return pending ?? INHERIT;
@@ -142,8 +142,8 @@ export const isBranchName = (name: string) => /^[\w][\w./-]*$/u.test(name) && !n
 // projects FR-26: a preset being saved shows at once; any other save keeps the read one until the answer derives it.
 export const shownPresetOf = (settings: ProjectSettings, saving: ProjectChanges | undefined): ProjectPreset => saving?.preset ?? settings.preset;
 
-// sessions-live FR-186: « Nouveau worktree » from « Worktree », the project's file over the user's, any value but
-// « Toujours », an empty one included, reading as « Jamais » (BR-22: the session's env takes the project's key whatever
+// sessions-live FR-200: « Nouveau worktree » from « Worktree », the project's file over the user's, any value but
+// « Toujours », an empty one included, reading as « Jamais » (BR-27: the session's env takes the project's key whatever
 // its value); null while neither holds it, FR-49's last choice then holding.
 export function worktreeDefaultOf(projectRaw: string | null, userRaw: string | null | undefined): boolean | null {
   const raw = projectRaw ?? userRaw ?? null;

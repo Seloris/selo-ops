@@ -311,7 +311,7 @@ export function SettingsDialog({
             </span>
             <span className={styles.desc}>{t("settings.singleCommit.desc")}</span>
           </div>
-          {/* `settings` BR-22: the flow settings but « Branche cible », a project's own (app FR-08). */}
+          {/* `settings` BR-27: the flow settings but « Branche cible », a project's own (app FR-08). */}
           {USER_FLOW.map((f) => {
             const value = choices.flow[f.key as keyof SettingsChoices["flow"]];
             return (

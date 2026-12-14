@@ -1,6 +1,6 @@
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 
-// `settings` BR-23: the former « Merge automatique », the ids of the projects it was on for, in Selo Ops' own data; read
+// `settings` BR-28: the former « Merge automatique », the ids of the projects it was on for, in Selo Ops' own data; read
 // as « Merge : Seul quand rien n'attend » until the project's first save clears it.
 const AUTOMERGE = "automerge";
 

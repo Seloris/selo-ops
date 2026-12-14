@@ -155,7 +155,7 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toMatch(/with its decisions/);
   });
 
-  // `dev-agent` BR-03, BR-17: it lands through its merge tools on the person's request alone, Selo Ops landing the rest (`settings` BR-25).
+  // `dev-agent` BR-03, BR-17: it lands through its merge tools on the person's request alone, Selo Ops landing the rest (`settings` BR-30).
   it("lands only on the person's request, never answering a child's landing question", () => {
     // Act
     const text = devAgentInstructionsOf(place);

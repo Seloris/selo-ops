@@ -40,7 +40,7 @@ export function ProjectHeader({
   preset,
 }: {
   project: Project;
-  // FR-187: the project's preset once read.
+  // FR-201: the project's preset once read.
   preset?: ProjectPreset | undefined;
   count: number;
   todoCount: number;

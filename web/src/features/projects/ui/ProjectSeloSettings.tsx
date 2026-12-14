@@ -11,7 +11,7 @@ type Settings = components["schemas"]["ProjectSeloSettings"];
 type Changes = components["schemas"]["ProjectSeloSettingChanges"];
 
 const flowWord = (setting: FlowSetting, value: string) => t(`settings.flow.${setting.name}.${value}` as MessageKey);
-// « Branche cible » between « Merge » and « Réflexion », as `settings` BR-22 lists them.
+// « Branche cible » between « Merge » and « Réflexion », as `settings` BR-27 lists them.
 const BEFORE_TARGET = FLOW.findIndex((f) => f.key === "SELO_REFLECTION");
 
 // projects FR-26, FR-27: the project's preset, then its own flow settings, each « Hérité » or one of its values.
@@ -31,7 +31,7 @@ export function ProjectSeloSettings({
   // The choice being saved, shown at once; a failed save then shows the file's again.
   saving: Changes | undefined;
   saveError: string | null;
-  // Only the key changed, or the preset chosen: the server writes its values (`settings` BR-24).
+  // Only the key changed, or the preset chosen: the server writes its values (`settings` BR-29).
   onSave: (changes: Changes) => void;
 }) {
   if (error !== null) return <ErrorMessage>{error}</ErrorMessage>;
@@ -75,7 +75,7 @@ export function ProjectSeloSettings({
             options={PROJECT_PRESETS.map((p) => ({
               value: p,
               label: t(`projects.settings.preset.${p}`),
-              // `settings` BR-24: derived, never chosen.
+              // `settings` BR-29: derived, never chosen.
               ...(p === "custom" ? { disabled: true, title: t("projects.settings.preset.customHint") } : {}),
             }))}
           />

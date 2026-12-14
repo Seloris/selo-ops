@@ -5,7 +5,7 @@ import { settingsKeys } from "./settingsKeys.ts";
 
 export type ProjectSettingChanges = components["schemas"]["ProjectSeloSettingChanges"];
 
-// projects FR-26: the keys changed, each a value or null for « Hérité » (`settings` BR-08), or a preset (BR-24).
+// projects FR-26: the keys changed, each a value or null for « Hérité » (`settings` BR-08), or a preset (BR-29).
 export function useSaveProjectSettingsMutation() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -33,10 +33,10 @@ export const SETTING_KEYS = [
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
-// `settings` BR-23: the approvals of before, read for SELO_COMMITS and SELO_MERGE while absent.
+// `settings` BR-28: the approvals of before, read for SELO_COMMITS while absent (never for SELO_MERGE: BR-30).
 export const MODES = ["manual", "supervised", "auto"] as const;
 export const QUESTIONS = ["all", "business", "unforeseen", "none"] as const;
-// `settings` BR-22: each flow setting's values, its default first. Copied from the selo plugin's scripts/settings.mjs:
+// `settings` BR-27: each flow setting's values, its default first. Copied from the selo plugin's scripts/settings.mjs:
 // keep in step with it.
 export const FLOW_LEVELS = {
   SELO_QUESTIONS: QUESTIONS,
@@ -50,7 +50,7 @@ export const FLOW_LEVELS = {
 } as const;
 export type FlowKey = keyof typeof FLOW_LEVELS;
 export const FLOW_KEYS = Object.keys(FLOW_LEVELS) as FlowKey[];
-// `settings` BR-24: the presets, the target « la base » for all but « Développeur », which takes any branch.
+// `settings` BR-29: the presets, the target « la base » for all but « Développeur », which takes any branch.
 export const PROJECT_PRESETS = {
   fullAuto: { SELO_QUESTIONS: "none", SELO_COMMITS: "auto", SELO_SINGLE_COMMIT: "on", SELO_WORKTREE: "always", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "open", SELO_MERGE: "auto", SELO_REFLECTION: "notes" },
   developer: { SELO_QUESTIONS: "unforeseen", SELO_COMMITS: "auto", SELO_SINGLE_COMMIT: "off", SELO_WORKTREE: "always", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "useful", SELO_MERGE: "auto", SELO_REFLECTION: "propose" },
@@ -77,7 +77,7 @@ export const settingValuesSchema = z
     SELO_MODEL_EXPLORER: valueSchema,
     SELO_ROUTING: valueSchema,
     SELO_SINGLE_COMMIT: valueSchema,
-    // `settings` BR-09, BR-23: derived from SELO_MODE and the old keys while the file holds none.
+    // `settings` BR-09, BR-28: derived from SELO_MODE and the old keys while the file holds none.
     SELO_QUESTIONS: valueSchema,
     SELO_COMMITS: valueSchema,
     SELO_WORKTREE: valueSchema,
@@ -175,7 +175,7 @@ export const settingChangesSchema = z
   })
   .meta({ id: "SeloSettingChanges" });
 
-// `settings` BR-08, BR-22: a project's nine flow settings, in its `.claude/settings.local.json`.
+// `settings` BR-08, BR-27: a project's nine flow settings, in its `.claude/settings.local.json`.
 export const flowLevelsSchema = z
   .object({
     SELO_QUESTIONS: z.enum(FLOW_LEVELS.SELO_QUESTIONS),
@@ -196,21 +196,21 @@ export const projectSettingsSchema = z
     path: z.string(),
     state: z.enum(["ok", "missing", "unreadable"]),
     error: settingsSchema.shape.error,
-    // As the project's file holds them, BR-23's SELO_MODE and former « Merge automatique » read for SELO_COMMITS and
+    // As the project's file holds them, BR-28's SELO_MODE and former « Merge automatique » read for SELO_COMMITS and
     // SELO_MERGE: null when absent (« Hérité »), a value Selo Ops does not know kept as is.
     values: projectValuesSchema,
     // The user file's values (BR-09 included), else the defaults: what « Hérité » stands for.
     inherited: flowLevelsSchema,
     // What a session opened in the checkout reads: the project's file over the user file, as Claude Code lays them.
     effective: flowLevelsSchema,
-    // `settings` BR-24: read from the effective values, never stored.
+    // `settings` BR-29: read from the effective values, never stored.
     preset: z.enum([...PRESET_IDS, "custom"]),
     // `settings` BR-10: `not_ignored` while the file exists and git does not ignore it; null otherwise.
     warning: z.enum(["not_ignored"]).nullable(),
   })
   .meta({ id: "ProjectSeloSettings" });
 // Each key a value or null (« Hérité »: the key removed), absent: unchanged; a default is written, overriding the user
-// file. `preset` writes its values first (BR-24), « Développeur » keeping the branch, the keys given winning over it.
+// file. `preset` writes its values first (BR-29), « Développeur » keeping the branch, the keys given winning over it.
 const flowChange = <T extends readonly [string, ...string[]]>(levels: T) => z.enum(levels).nullable().optional();
 export const projectSettingChangesSchema = z
   .strictObject({

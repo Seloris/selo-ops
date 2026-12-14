@@ -21,8 +21,8 @@ The only imports from another feature, by the page or feature that reads, then b
   - `useFetchProjects`, read once when an « Action suivante » or « Faire un autre retour » starts a new session (sessions-live FR-66, FR-147).
   - The researcher's panel: `useQuestions` (`AskError`, `SettleError`), `AskForm`, `QuestionList`, and `askErrorText`, `settleErrorText` and `settlingKey` of `questions.ts` (sessions-live FR-130, FR-131).
 - **settings:**
-  - `useShownProjectQuestions` and the `QUESTIONS` choices of `settingsForm.ts`: the project's « Questions », preset and « Nouveau worktree » in the « Nouvelle session » window (sessions-live FR-45, FR-186).
-  - `useProjectPresets` and the `ProjectPreset` type of `settingsForm.ts`: each project block's preset (sessions-live FR-187).
+  - `useShownProjectQuestions` and the `QUESTIONS` choices of `settingsForm.ts`: the project's « Questions », preset and « Nouveau worktree » in the « Nouvelle session » window (sessions-live FR-45, FR-200).
+  - `useProjectPresets` and the `ProjectPreset` type of `settingsForm.ts`: each project block's preset (sessions-live FR-201).
   - `useCliLaunchQuery` and `newSessionBlock`: the CLI mode (sessions-live FR-60, FR-66, FR-71, FR-99, FR-147). The same query through `comboOf`, `shortcutOf` and `shortcutParts` of `shortcut.ts`: the swap's combination (FR-124).
   - `useCliLaunchQuery` and `launchModelsOf` of `launchModels.ts`: the launch models, also for « Faire un autre retour », the agent rows' « Modèle » and the model tag (sessions-live FR-11, FR-61, FR-66, FR-103, FR-147).
   - `useNotifyChoice`, behind its `useSessionFlags` (sessions-live FR-42).

@@ -88,7 +88,7 @@ describe("changesOf", () => {
     expect(changesOf(on, { ...on, isSingleCommit: false }, catalog)).toEqual({ SELO_SINGLE_COMMIT: null });
   });
 
-  it("reads each flow setting, an unknown or absent value as its default (settings BR-22)", () => {
+  it("reads each flow setting, an unknown or absent value as its default (settings BR-27)", () => {
     const set = { ...empty, SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "off" };
     expect(choicesOf(set, catalog, off).flow).toEqual({ SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "off" });
     const defaults = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "open", SELO_MERGE: "ask", SELO_REFLECTION: "notes" };
@@ -311,7 +311,7 @@ describe("a project's flow settings (projects FR-26)", () => {
   const none = { SELO_QUESTIONS: null, SELO_COMMITS: null, SELO_SINGLE_COMMIT: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_MERGE: null, SELO_REFLECTION: null, SELO_TARGET: null };
   const project = (values: Partial<Record<keyof typeof none, string>>, preset: ProjectPreset = "custom") => ({ path: "p", state: "ok" as const, error: null, values: { ...none, ...values }, inherited: levels, effective: levels, preset, warning: null });
 
-  it("shows « Hérité » for a key the file lacks, its value, and an unknown or empty one as the default (settings BR-08, BR-22)", () => {
+  it("shows « Hérité » for a key the file lacks, its value, and an unknown or empty one as the default (settings BR-08, BR-27)", () => {
     expect(shownFlowOf(flow("SELO_MERGE"), project({}), undefined)).toBe(INHERIT);
     expect(shownFlowOf(flow("SELO_MERGE"), project({ SELO_MERGE: "auto" }), undefined)).toBe("auto");
     expect(shownFlowOf(flow("SELO_MERGE"), project({ SELO_MERGE: "turbo" }), undefined)).toBe("ask");
@@ -325,7 +325,7 @@ describe("a project's flow settings (projects FR-26)", () => {
     expect(shownFlowOf(flow("SELO_COMMITS"), project({ SELO_COMMITS: "ask" }), { SELO_MERGE: "auto" })).toBe("ask");
   });
 
-  it("shows the preset read, a preset being saved at once, and keeps the read one while another key saves (settings BR-24)", () => {
+  it("shows the preset read, a preset being saved at once, and keeps the read one while another key saves (settings BR-29)", () => {
     expect(shownPresetOf(project({}, "developer"), undefined)).toBe("developer");
     expect(shownPresetOf(project({}, "custom"), { preset: "careful" })).toBe("careful");
     expect(shownPresetOf(project({}, "developer"), { SELO_MERGE: "ask" })).toBe("developer");
@@ -340,7 +340,7 @@ describe("isBranchName (projects FR-26)", () => {
   });
 });
 
-describe("worktreeDefaultOf (sessions-live FR-186)", () => {
+describe("worktreeDefaultOf (sessions-live FR-200)", () => {
   it("follows the project's file, then the user's, else leaves FR-49's last choice", () => {
     expect(worktreeDefaultOf("always", null)).toBe(true);
     expect(worktreeDefaultOf("never", "always")).toBe(false);
@@ -350,7 +350,7 @@ describe("worktreeDefaultOf (sessions-live FR-186)", () => {
     expect(worktreeDefaultOf(null, undefined)).toBeNull();
   });
 
-  it("reads the project's empty or unknown value as « Jamais », whatever the user's (settings BR-22)", () => {
+  it("reads the project's empty or unknown value as « Jamais », whatever the user's (settings BR-27)", () => {
     expect(worktreeDefaultOf(" ", "always")).toBe(false);
     expect(worktreeDefaultOf(null, " ")).toBe(false);
     expect(worktreeDefaultOf("sometimes", null)).toBe(false);

@@ -736,7 +736,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // `dev-agent` BR-10: harbor-mobile's orchestrator is its dev agent, so that its Dashboard Projet's ideas offer « Confier au dev ».
   // Selo Ops' own project has none: its bugs' « Lancer la correction » shows disabled.
   await appSettings.write("devAgents", { [keyOf(`${ROOT}/harbor-mobile`)]: { sessionId: ORCHESTRATOR, predecessors: [] } });
-  // `settings` BR-23: its former « Merge automatique » on, read as « Merge : Seul quand rien n'attend » until its first save.
+  // `settings` BR-28: its former « Merge automatique » on, read as « Merge : Seul quand rien n'attend » until its first save.
   await appSettings.write("automerge", [keyOf(`${ROOT}/harbor-mobile`)]);
   await seedQaRuns(db, keyOf(`${ROOT}/harbor-mobile`), now, HARBOR_QA_TESTER);
   // app FR-35, FR-36: the centre's notifications, the 3 newest unread, the oldest one's session gone from the export; a
