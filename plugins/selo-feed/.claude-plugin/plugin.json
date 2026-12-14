@@ -1,0 +1,10 @@
+{
+  "name": "selo-feed",
+  "version": "3.11.0",
+  "description": "The ops export for Selo Ops, and the session's recap in Claude Code: hooks that write one JSON per session and per project root under ~/.claude/selo/, in a selo project or not, and a band and a pane that read them back. Enable it once, at user scope.",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Daniel Djordjevic"
+  },
+  "keywords": ["selo", "ops", "dashboard", "hooks", "recap"]
+}

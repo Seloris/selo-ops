@@ -25,6 +25,8 @@ Ticket #259, part 1 of 5. The plugins `selo-flow` 3.21.0 and `selo-feed` 3.11.0,
 - The marketplace lists `selo-feed` before stage 2 copies it? → copied whole at stage 1, byte for byte; `claude plugin validate .` at the root passes with the folder absent.
 - How is the copy made? → `git archive c08029a` of the paths, extracted here; blob hashes compared with `c08029a`'s tree.
 - The plugin's `CLAUDE.md` line « the rules of the repository are in the root `CLAUDE.md` » → kept (only the component block changes); the root `CLAUDE.md` points to `.claude/rules/plugin.md`.
+- selo-feed's `test` keeps the `*.test.mjs` glob → its `tests/*.test.tsx` stay out of the suite, as in webapp-factory (behaviour unchanged).
+- `claude plugin validate .` in `plugins/selo-feed` passes with TS warnings on `tests/helper.test.tsx` and `tests/recap.test.tsx` → left as they are: the same warnings at `c08029a` in webapp-factory.
 
 ## Stages
 1. selo-flow — `tools(plugin-move): selo-flow — plugin, marketplace and version script copied from webapp-factory c08029a`
@@ -43,6 +45,6 @@ Ticket #259, part 1 of 5. The plugins `selo-flow` 3.21.0 and `selo-feed` 3.11.0,
 
 ## Progress
 - [x] Stage 1 — selo-flow
-- [ ] Stage 2 — selo-feed
+- [x] Stage 2 — selo-feed
 - [ ] Review
 - [ ] Spec merged

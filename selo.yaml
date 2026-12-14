@@ -8,6 +8,8 @@ language:
 components:
   - name: selo-flow
     path: plugins/selo-flow
+  - name: selo-feed
+    path: plugins/selo-feed
   - name: api
     path: api
     handoff: api/openapi.json
