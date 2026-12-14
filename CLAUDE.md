@@ -5,14 +5,14 @@ Dashboard of selo sessions and projects, read from the ops export.
 <!-- selo:begin workflow -->
 The manifest is `selo.yaml`, beside this file: name, base branch, languages, components in implementation order. Each component has its own `CLAUDE.md` under its path: stack, layers, commands, conventions. The workflow comes from the selo plugin (`.claude/settings.json` enables it): `/selo-flow:fastlane {request}` for a fix or a change on one page (its api and its front together, its rules new or changed), `/selo-flow:blueprint {request}` then `/selo-flow:build {blueprint}` for a new page or entity, several pages, or beyond about 300 lines of code, `/selo-flow:pilot {request}` to let selo pick the lane (with ` --questions none`, from Selo Ops or the person's `SELO_QUESTIONS`, when the person leaves); `/selo-flow:review`, `/selo-flow:grill`, `/selo-flow:try` around them, and `/selo-flow:run` to start the app (`node selo-run.mjs` outside a session). `docs/CONTRIBUTING.md` holds the commit conventions, `.claude/rules/planning.md` the planning conventions, `.claude/rules/memory.md` the team memory.
 
-**The selo plugins** (`plugins/`, the marketplace `.claude-plugin/`, `scripts/plugin-version.mjs`): `.claude/rules/plugin.md`, read before changing them.
-
 **Ideas.** When the person asks to note an idea, append it to `.planning/ideas.md` in the format its header gives, in the repository's language; never act on it.
 
 **Done footer.** A turn that committed, whatever started it (a skill, an agent or a free request), ends with the done footer of selo's rules, as its very last lines: a `---` line, `## ✅ JOB DONE`, one `> ` recap line in French (120 characters at most, what the whole job achieved for the person from its prompt on, not the commit subject again), then one line per commit, `` `{short hash}` {commit subject} · branch `{branch}` · not pushed `` (on a worktree's branch before its landing: `· not merged`), then `Changelog: {entry}` when the turn committed the work's entry of `.planning/changelog.md`, as written there. A free request (no skill) answered without a commit (a question answered, an analysis, a change left uncommitted) ends with the footer too, the recap line alone, no commit line. No footer otherwise when nothing was committed, nor when the turn stops on a commit question, a failure or an open question. While a skill's work is paused in this session (a mockup loop, a pending question, a commit question, a blueprint waiting for its yes), a turn answering a side question never ends with the footer: it ends with the paused work's `Status:` line, and its open question again when it still waits; the footer comes only when the work itself ends. Selo Ops reads it.
 
 **Language.** Agents talk to the person in French. Everything written to the repository is in English: code, identifiers, comments, contracts, tests, commit messages, blueprints, specs and instruction files. User-facing strings of the application: French.
 <!-- selo:end workflow -->
+
+**The selo plugins** (`plugins/`, the marketplace `.claude-plugin/`, `scripts/plugin-version.mjs`): `.claude/rules/plugin.md`, read before changing them.
 
 <!-- selo:begin commits -->
 ## Commits

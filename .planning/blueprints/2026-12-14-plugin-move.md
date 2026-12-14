@@ -27,6 +27,9 @@ Ticket #259, part 1 of 5. The plugins `selo-flow` 3.21.0 and `selo-feed` 3.11.0,
 - The plugin's `CLAUDE.md` line « the rules of the repository are in the root `CLAUDE.md` » → kept (only the component block changes); the root `CLAUDE.md` points to `.claude/rules/plugin.md`.
 - selo-feed's `test` keeps the `*.test.mjs` glob → its `tests/*.test.tsx` stay out of the suite, as in webapp-factory (behaviour unchanged).
 - `claude plugin validate .` in `plugins/selo-feed` passes with TS warnings on `tests/helper.test.tsx` and `tests/recap.test.tsx` → left as they are: the same warnings at `c08029a` in webapp-factory.
+- The root `CLAUDE.md` line pointing to `.claude/rules/plugin.md` → right after the `selo:end workflow` tag, not inside the tagged block (review: `setup update` rewrites that block and would delete it).
+- Where do selo-feed's hooks-module tests (`tests/*.test.tsx`) run now? → `claude plugin test .` in `plugins/selo-feed`, said in `.claude/rules/plugin.md` (review: webapp-factory's root `CLAUDE.md` held the command, written nowhere here).
+- Which of webapp-factory's root rules does `.claude/rules/plugin.md` carry beyond the first ones? → the live-folder marketplace (and its end at the switch to the release checkout), the `land` command being the one `main` holds before the squash (a work changing it bumps by hand), and the skill conventions (`reference/rules.md` read first, the manifest only through `manifest.mjs`, a new session for `plugin.json`, MCP and `CLAUDE.md`) (review: promised by the Technical defaults).
 
 ## Stages
 1. selo-flow — `tools(plugin-move): selo-flow — plugin, marketplace and version script copied from webapp-factory c08029a`
@@ -46,5 +49,5 @@ Ticket #259, part 1 of 5. The plugins `selo-flow` 3.21.0 and `selo-feed` 3.11.0,
 ## Progress
 - [x] Stage 1 — selo-flow
 - [x] Stage 2 — selo-feed
-- [ ] Review
+- [x] Review
 - [ ] Spec merged
