@@ -159,7 +159,7 @@ export function SessionCards({
             {/* sessions-live FR-156: a landing's worktrees, a line each on its card. */}
             {works.length > 0 && !isFolded && (
               <div className={styles.command}>
-                <WorkRows works={works} now={now} onOpen={actions.onOpen} isClock={false} reply={{ landingId: s.id, inline: actions.inlineReply }} />
+                <WorkRows works={works} now={now} onOpen={actions.onOpen} isClock={false} reply={{ landingId: s.id, inline: actions.inlineReply }} landing={s} />
               </div>
             )}
             {subSessions.length > 0 && !isFolded && (

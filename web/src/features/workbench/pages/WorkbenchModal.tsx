@@ -176,7 +176,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // FR-27: a landed PR opened from the journal shows whether or not its row is loaded.
   const selectedCard: Card | null =
     cards.find((c) => c.key === selectedKey) ??
-    (selectedKey?.startsWith("pr:") ? { key: selectedKey, ticket: null, type: "dev", number: null, title: "", status: "done", entry: null, review: null, landed: { sha: selectedKey.slice(3), version: null, date: null }, at: "" } : null);
+    (selectedKey?.startsWith("pr:") ? { key: selectedKey, ticket: null, type: "dev", number: null, title: "", status: "done", entry: null, review: null, reviewSessionId: null, landed: { sha: selectedKey.slice(3), version: null, date: null }, at: "" } : null);
   const selectedEntry = selectedCard?.entry ?? null;
   const landedSha = selectedCard?.landed?.sha ?? null;
   const entryFiles = useEntryFilesQuery(projectId, selectedEntry);
@@ -563,6 +563,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         projectName={project?.name ?? ""}
         isPending={isPending}
         pr={prOf(card)}
+        onFiles={card.status === "done" && card.landed !== null && prChanges && prChanges.files.length > 0 ? () => explore(null) : undefined}
         sessions={knownSessions}
         onClose={back}
         onAction={(action, choices, mode) => act(card, action, choices, mode)}

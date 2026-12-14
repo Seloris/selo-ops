@@ -74,6 +74,22 @@ describe("cardsOf (workbench FR-42, `ticket` BR-07, BR-08)", () => {
     expect(cardsOf([ticket({ sessionId: "s1", landed: { sha: "abc", at: null, branch: "feat/x" } })], [], [], [waiting])[0]).toMatchObject({ status: "done", review: null, landed: { branch: "feat/x" } });
   });
 
+  it("reads the held entry's review before its session's, as the work's track does", () => {
+    const waiting = { id: "s1", state: "job-done", review: { kind: "code", reason: "migration", points: [], isValidated: false, pass: 1, reviewedSha: null } } as unknown as Session;
+    const held = { ...entry("wt1", "s1"), isHeld: true, review: { kind: "functional", reason: "2 choix", points: [] } } as LandingEntry;
+    expect(cardsOf([ticket({ status: "in_progress", sessionId: "s1", landingWorktree: "wt1" })], [held], [], [waiting])[0]?.review).toEqual({ kind: "functional", reason: "2 choix" });
+  });
+
+  it("lifts an orchestrator's ticket to « En review » while one of its children waits on its review, and lets it go after (BR-24)", () => {
+    const child = { id: "c1", parentId: "o1", state: "job-done", review: { kind: "code", reason: "migration", points: [], isValidated: false, pass: 1, reviewedSha: null } } as unknown as Session;
+    const orchestrated = ticket({ status: "in_progress", sessionId: "o1", launchMode: "orchestrator" });
+    expect(cardsOf([orchestrated], [], [], [child])[0]).toMatchObject({ status: "in_review", review: { kind: "code", reason: "migration" }, reviewSessionId: "c1" });
+    const validated = { ...child, review: { ...child.review, isValidated: true } } as Session;
+    expect(cardsOf([orchestrated], [], [], [validated])[0]?.status).toBe("in_progress");
+    // A plain ticket never reads another session's child.
+    expect(cardsOf([ticket({ status: "in_progress", sessionId: "o1" })], [], [], [child])[0]?.status).toBe("in_progress");
+  });
+
   it("puts « En review » between « En cours » and « Prêt à merger », never in the status menu (FR-42, BR-07)", () => {
     expect(COLUMNS).toEqual(["new", "accepted", "in_progress", "in_review", "ready", "done", "archived"]);
     expect(SETTABLE_COLUMNS).not.toContain("in_review");
@@ -214,9 +230,11 @@ describe("folded columns (FR-56)", () => {
     expect(toggleColumn(["done", "new"], "done")).toEqual(["new"]);
   });
 
-  it("gives a folded column a narrow strip in the grid", () => {
-    const wide = "minmax(180px, 1fr)";
+  it("gives a folded column a narrow strip and an empty one a small share, so that the seven columns fit", () => {
+    const wide = "minmax(0, 1fr)";
+    const small = "minmax(40px, 0.35fr)";
     expect(boardTemplate(new Set(["new", "archived"]))).toBe(["40px", wide, wide, wide, wide, wide, "40px"].join(" "));
     expect(boardTemplate(new Set())).toBe(Array(7).fill(wide).join(" "));
+    expect(boardTemplate(new Set(["new"]), new Set(["new", "accepted"]))).toBe(["40px", small, wide, wide, wide, wide, wide].join(" "));
   });
 });

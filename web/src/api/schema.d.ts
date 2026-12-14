@@ -9343,7 +9343,7 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        status?: components["schemas"]["TicketStatus"][];
+                        status?: ("new" | "accepted" | "in_progress" | "ready" | "done" | "archived")[];
                     };
                 };
             };

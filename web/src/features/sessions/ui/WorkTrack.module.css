@@ -13,6 +13,22 @@
   list-style: none;
 }
 
+.oneLine {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.oneLine li {
+  flex: none;
+}
+
+.oneLine li:last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .steps li {
   display: inline-flex;
   align-items: center;
@@ -67,6 +83,14 @@
   gap: 5px 8px;
   font-size: 0.86em;
   min-width: 0;
+}
+
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .branch {

@@ -248,8 +248,8 @@ export function TicketBoard({
                   {statusLabel(entryStatus)}
                 </span>
                 <code>{c.entry?.worktree}</code>
-                {/* FR-72: under « Merge : Seul » (`settings` BR-30), it lands on its own. */}
-                {isMergeAlone && <span>{t("workbench.ticket.readyAlone")}</span>}
+                {/* FR-72: under « Merge : Seul » (`settings` BR-30), a « Prêt » entry lands on its own; an orphan or a failed one never. */}
+                {isMergeAlone && entryStatus === "ready" && <span>{t("workbench.ticket.readyAlone")}</span>}
               </>
             )}
             {c.landed !== null && c.status === "done" && (
@@ -414,7 +414,7 @@ export function TicketBoard({
           </button>
         ))}
       </div>
-      <div className={styles.board} style={{ gridTemplateColumns: boardTemplate(folded) }}>
+      <div className={styles.board} style={{ gridTemplateColumns: boardTemplate(folded, new Set(COLUMNS.filter((status) => columnOf(shown, status).length === 0))) }}>
         {COLUMNS.map(column)}
       </div>
       <button type="button" className={styles.fab} aria-label={t("workbench.ticket.new")} title={t("workbench.ticket.new")} onClick={onNewEntry}>

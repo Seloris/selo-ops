@@ -7,7 +7,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
 import { ArchiveIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, RobotIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import { actionsOf, dueOf, isOrchestrated, isStalled, COLUMNS, FIELDS_OF, MULTILINE, SETTABLE_COLUMNS, type Card, type SettableStatus, type TicketAction, type TicketStatus } from "./board.ts";
-import { reviewText } from "../../sessions/ui/track.ts";
+import { reviewText, workReviewOf } from "../../sessions/ui/track.ts";
 import { WorkTrack } from "../../sessions/ui/WorkTrack.tsx";
 import { useIsSmall } from "../../sessions/ui/SessionDetail.tsx";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
@@ -62,8 +62,11 @@ export function TicketDetail({
   onDelete,
   onUpload,
   onSetFiles,
+  onFiles,
 }: {
   card: Card;
+  // The files of its landed work, in the explorer, while they are read.
+  onFiles?: (() => void) | undefined;
   // FR-52: the export's sessions, undefined while not read.
   sessions: readonly Session[] | undefined;
   now: number;
@@ -93,7 +96,7 @@ export function TicketDetail({
   const [draft, setDraft] = useState<TicketDraft | null>(null);
   const ticket = card.ticket;
   // FR-48: the session holding its work, once the export lists it.
-  const workId = ticket?.sessionId ?? card.entry?.sessionId ?? null;
+  const workId = card.reviewSessionId ?? ticket?.sessionId ?? card.entry?.sessionId ?? null;
   const work = workId === null ? undefined : sessions?.find((s) => s.id === workId);
   const isSmall = useIsSmall();
   const age = (iso: string) => formatAge(now - new Date(iso).getTime(), AGE_UNITS);
@@ -102,6 +105,9 @@ export function TicketDetail({
   const due = dueOf(card, localDay(now));
   const sessionLinks = ticket === null ? [] : groupedLinks(ticket, linksOf(ticket));
   const orchestrators = new Set(sessionLinks.filter((l) => l.isOrchestrator).map((l) => l.sessionId));
+  // The mockup's delivered ticket: why its work needed no review, from the review that said so.
+  const workReview = work === undefined ? null : workReviewOf(work);
+  const noReviewWhy = workReview?.kind === "none" ? workReview.reason : null;
 
   return (
     <article className={styles.detail}>
@@ -168,16 +174,24 @@ export function TicketDetail({
       {/* FR-48: its work's track and branches; while « En review », its reason, the review and the session a click away. */}
       {work !== undefined && card.status !== "archived" && <WorkTrack session={work} isPhone={isSmall} />}
       {card.status === "in_review" && card.review !== null && <p className={styles.reviewLine}>{reviewText(card.review)}</p>}
-      {work !== undefined && (
+      {card.status === "done" && noReviewWhy !== null && <p className={styles.detailMeta}>{t("workbench.ticket.noReviewWhy", { reason: noReviewWhy })}</p>}
+      {(work !== undefined || onFiles !== undefined) && (
         <div className={styles.detailActions}>
-          {card.status === "in_review" && (
+          {card.status === "in_review" && work !== undefined && (
             <Link className={styles.link} to={sessionLink(work.id)}>
               {t("workbench.ticket.reviewOpen")}
             </Link>
           )}
-          <Link className={styles.link} to={sessionLink(work.id)}>
-            {t("workbench.ticket.sessionOpen")}
-          </Link>
+          {work !== undefined && (
+            <Link className={styles.link} to={sessionLink(work.id)}>
+              {t("workbench.ticket.sessionOpen")}
+            </Link>
+          )}
+          {onFiles !== undefined && (
+            <Button size="sm" variant="quiet" onClick={onFiles}>
+              {t("workbench.ticket.filesOpen")}
+            </Button>
+          )}
         </div>
       )}
       {stallText(card, now, sessions) !== null && draft === null && <p className={styles.detailMeta}>{stallText(card, now, sessions)}</p>}

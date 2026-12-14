@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "../data/sessionView.ts";
-import { branchChainOf, doneWithoutYouToday, phoneSteps, reviewText, trackRowText, trackStepsOf } from "./track.ts";
+import { branchChainOf, doneWithoutYouToday, isCorrecting, isTrackWaiting, phoneSteps, reviewText, trackRowText, trackStepsOf } from "./track.ts";
 
 type Track = NonNullable<Session["track"]>;
 const track = (reached: Track["reached"], merged: Track["merged"] = null): Track => ({ reached, merged });
@@ -44,13 +44,35 @@ describe("branchChainOf (`session` BR-90)", () => {
   const branches = { work: "worktree-orders-export", target: "feat/user/daniel", base: "develop" };
 
   it("reads « travail → cible → base », the last arrow yours, « pas encore » once merged", () => {
-    expect(branchChainOf(branches, false)).toEqual({ work: "worktree-orders-export", target: "feat/user/daniel", base: "develop", lastArrow: "toi, plus tard" });
-    expect(branchChainOf(branches, true).lastArrow).toBe("pas encore");
+    expect(branchChainOf(branches, false)).toEqual({ work: "worktree-orders-export", target: "feat/user/daniel", base: "develop", firstArrow: "Selo Ops merge, après ta review", lastArrow: "toi, plus tard" });
+    expect(branchChainOf(branches, true)).toMatchObject({ firstArrow: null, lastArrow: "pas encore" });
   });
 
   it("drops the target when it is the base, and the work branch of a checkout", () => {
-    expect(branchChainOf({ work: "worktree-tab-color", target: "main", base: "main" }, false)).toEqual({ work: "worktree-tab-color", target: null, base: "main", lastArrow: null });
+    expect(branchChainOf({ work: "worktree-tab-color", target: "main", base: "main" }, false)).toEqual({ work: "worktree-tab-color", target: null, base: "main", firstArrow: "Selo Ops merge, après ta review", lastArrow: null });
     expect(branchChainOf({ ...branches, work: null }, true).work).toBeNull();
+    expect(branchChainOf({ ...branches, work: null }, false).firstArrow).toBeNull();
+  });
+});
+
+describe("corrections and waiting (`session` BR-87, BR-88)", () => {
+  const code = { kind: "code" as const, reason: "migration", points: [], isValidated: false, pass: 1, reviewedSha: null };
+  const held = { worktree: "stop-order", status: "ready" as const, isHeld: true, sha: "6b8d0f2", review: { kind: "functional" as const, reason: "2 choix", points: [] } };
+  const s = (overrides: Partial<Session>) => ({ state: "job-done", track: track("verified"), review: null, landingEntry: null, ...overrides }) as Session;
+
+  it("waits on the person while its review waits or its entry is held", () => {
+    expect(isTrackWaiting(s({ review: code }))).toBe(true);
+    expect(isTrackWaiting(s({ landingEntry: held }))).toBe(true);
+    expect(isTrackWaiting(s({ review: { ...code, isValidated: true } }))).toBe(false);
+    expect(isTrackWaiting(s({ review: { ...code, kind: "none" } }))).toBe(false);
+  });
+
+  it("reads a work given a review that works again as on its corrections, nothing waiting", () => {
+    const correcting = s({ state: "working", landingEntry: held });
+    expect(isCorrecting(correcting)).toBe(true);
+    expect(isTrackWaiting(correcting)).toBe(false);
+    expect(isCorrecting(s({ state: "working" }))).toBe(false);
+    expect(trackStepsOf(track("verified"), "functional", "main", true)[4]).toMatchObject({ label: "Corrections · fonctionnelle", state: "now" });
   });
 });
 
@@ -83,12 +105,16 @@ describe("doneWithoutYouToday (sessions-live FR-210)", () => {
   const none = { kind: "none" as const, reason: "rien", points: [], isValidated: false, pass: 1, reviewedSha: null };
 
   it("keeps the works « Terminé » with no review since midnight", () => {
+    const work = { isArchived: false, isClosed: false, track: { reached: "review", merged: null } };
     const sessions = [
-      { id: "a", state: "job-done", review: none, updatedAt: at(9) },
-      { id: "b", state: "job-done", review: { ...none, kind: "code" }, updatedAt: at(9) },
-      { id: "c", state: "working", review: none, updatedAt: at(9) },
-      { id: "d", state: "job-done", review: none, updatedAt: new Date(2026, 11, 13, 23).toISOString() },
-      { id: "e", state: "job-done", review: null, updatedAt: at(10) },
+      { ...work, id: "a", state: "job-done", review: none, updatedAt: at(9) },
+      { ...work, id: "b", state: "job-done", review: { ...none, kind: "code" }, updatedAt: at(9) },
+      { ...work, id: "c", state: "working", review: none, updatedAt: at(9) },
+      { ...work, id: "d", state: "job-done", review: none, updatedAt: new Date(2026, 11, 13, 23).toISOString() },
+      { ...work, id: "e", state: "job-done", review: null, updatedAt: at(10) },
+      { ...work, id: "f", state: "job-done", review: none, updatedAt: at(9), isArchived: true },
+      { ...work, id: "g", state: "job-done", review: none, updatedAt: at(9), isClosed: true },
+      { ...work, id: "h", state: "job-done", review: none, updatedAt: at(9), track: null },
     ] as Session[];
     expect(doneWithoutYouToday(sessions, now).map((s) => s.id)).toEqual(["a"]);
   });

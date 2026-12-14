@@ -917,9 +917,16 @@ export function SessionDetail({
         <span className={styles.state}>{stateTags}</span>
         {line.map(lineButton)}
       </div>
-      {underTitle}
-      {workTrack}
-      {meta}
+      {/* FR-202, FR-208: while a review waits, the head yields its room to the dock: the track on one line, no more. */}
+      {reviewPanel ? (
+        <WorkTrack session={s} isPhone isCompact />
+      ) : (
+        <>
+          {underTitle}
+          {workTrack}
+          {meta}
+        </>
+      )}
     </div>
   );
   // sessions-live FR-158: a landing's merge strip, under the head: its segments, its version, the worktree it is on.

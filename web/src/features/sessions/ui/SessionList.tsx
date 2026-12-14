@@ -247,7 +247,7 @@ export function SessionList({
           </div>
         )}
         {/* FR-156: a landing's worktrees, a sub-row each under its row, folded with its chevron (FR-91). */}
-        {works.length > 0 && !tree?.foldedIds.has(s.id) && <WorkRows works={works} now={now} onOpen={actions.onOpen} depth={depth} reply={{ landingId: s.id, inline: actions.inlineReply }} />}
+        {works.length > 0 && !tree?.foldedIds.has(s.id) && <WorkRows works={works} now={now} onOpen={actions.onOpen} depth={depth} reply={{ landingId: s.id, inline: actions.inlineReply }} landing={s} />}
       </Fragment>
     );
   };

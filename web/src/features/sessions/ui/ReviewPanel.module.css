@@ -143,8 +143,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* The phone plate: one answer per line, the whole width, under the thumb. */
+  /* The phone plate: one answer per line, the whole width, after the points, never over them. */
   .panel > .actions {
+    position: static;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }

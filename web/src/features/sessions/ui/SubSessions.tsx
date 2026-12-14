@@ -71,7 +71,7 @@ export function SubSessionList({
                 {ending}
               </span>
             )}
-            {works.length > 0 && <WorkRows works={works} now={now} onOpen={onOpen} depth={(depths?.get(s.id) ?? 0) + 1} reply={reply && { landingId: s.id, inline: reply }} />}
+            {works.length > 0 && <WorkRows works={works} now={now} onOpen={onOpen} depth={(depths?.get(s.id) ?? 0) + 1} reply={reply && { landingId: s.id, inline: reply }} landing={s} />}
           </li>
         );
       })}

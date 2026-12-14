@@ -55,6 +55,7 @@ export function WorkRows({
   depth = 0,
   isClock = false,
   reply,
+  landing,
 }: {
   works: readonly WorkView[];
   now: number;
@@ -62,8 +63,12 @@ export function WorkRows({
   depth?: number;
   isClock?: boolean;
   reply?: { landingId: string; inline: InlineReply };
+  // `session` BR-90: the landing session, whose checkout's branch is the one its works merge into.
+  landing: Pick<Session, "branches">;
 }) {
   const place: ReplyPlace = `work-${reply?.landingId ?? ""}`;
+  // « Mergé dans {branche} », as a work's own row says it (sessions-live FR-209).
+  const mergedBranch = (w: WorkView): string | null => w.session?.track?.merged?.branch ?? landing.branches?.target ?? null;
   return (
     <div className={`${styles.works} ${isClock ? styles.inDetail : ""}`} style={{ "--depth": Math.min(depth, 3) } as CSSProperties}>
       {works.map((w) => {
@@ -78,7 +83,7 @@ export function WorkRows({
               {w.ticket !== null && <span className={styles.ticket}>{t("sessions.landingWork.ticket", { id: w.ticket })}</span>}
             </span>
             <span className={styles.step}>
-              {t(`sessions.landingWork.step.${w.step}`)}
+              {w.step === "merged" && mergedBranch(w) !== null ? t("sessions.track.mergedInto", { branch: mergedBranch(w) ?? "" }) : t(`sessions.landingWork.step.${w.step}`)}
               {w.commit !== null && <span className={styles.sha}>{shortSha(w.commit.sha)}</span>}
               {w.step === "later" && w.reason !== null && <span className={styles.sub}>{w.reason}</span>}
             </span>
@@ -124,7 +129,7 @@ export function LandingProgressBody({ landing, works, now, onOpen }: { landing: 
           <i key={w.worktree} className={STEP_CLASS[w.step]} />
         ))}
       </div>
-      <WorkRows works={works} now={now} onOpen={onOpen} isClock />
+      <WorkRows works={works} now={now} onOpen={onOpen} isClock landing={landing} />
     </div>
   );
 }
