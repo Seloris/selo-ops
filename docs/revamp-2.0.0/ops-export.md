@@ -299,6 +299,8 @@ type Run = {
   status?: string | null
   /** The next steps the done footer proposes, its `Next:` lines in order: a summary in the chat language, and the prompt to run. [] outside `job-done`; missing on a run written before selo-ops 2.3.0. Unlike `resumePrompt`, it is what the turn said, in any project, selo or not. Added by selo-ops 2.3.0. */
   next: { text: string; prompt: string }[]
+  /** The done footer's `Review:` line, the triage of the work (selo-flow's `rules.md`, **The triage**): its kind and its reason (null when the line has none). Null outside `job-done`, in a footer without the line, and for an unknown kind; the phase stays `job-done` whatever the kind. Missing on a run written before selo-feed read the line. */
+  review?: { kind: 'none' | 'functional' | 'code' | 'functional+code' | 'plan'; reason: string | null } | null
   /** Every commit the run made, oldest first, with its `Spec:` line (`pending (…)` during a build). */
   commits: { sha: string; subject: string; spec: string | null; at: string }[]
   /** The prompt that resumes the run where its blueprint's Progress is; null when nothing resumes it. */

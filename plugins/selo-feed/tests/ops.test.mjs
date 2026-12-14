@@ -124,6 +124,11 @@ test("classifyEnd reads the end of a turn (§5.3)", () => {
   const toDecide = classifyEnd("Fait.\n**To decide:**\nKeep the old route or drop it?\nStatus: api done");
   assert.deepEqual([toDecide.phase, toDecide.question], ["awaiting-answer", "Keep the old route or drop it?"]);
   assert.deepEqual(done.next, []);
+  // The run's review, from the footer's Review line: the phase stays job-done, so an older Selo Ops shows it done.
+  assert.equal(done.review, null);
+  const review = classifyEnd("## ✅ JOB DONE\n> x\n`f677536` feat(a): b · branch `w` · not merged\nReview: code — une migration\nChangelog: Ajouté — y.");
+  assert.deepEqual([review.phase, review.review, review.recap.changelogEntry], ["job-done", { kind: "code", reason: "une migration" }, "Ajouté — y."]);
+  assert.deepEqual(classifyEnd("## ✅ JOB DONE\n> x\nReview: none — rien à montrer").review, { kind: "none", reason: "rien à montrer" });
 
   const next = classifyEnd("## ✅ JOB DONE\n> Blueprint committed\n`b47cb5a5` docs(nc): blueprint · branch `feat/x` · not pushed\nNext: Build the 2 stages · api, then web, best in a new session · `/selo-flow:build .planning/blueprints/nc.md`\nNext: Review it first · `/selo-flow:review .planning/blueprints/nc.md`");
   assert.equal(next.phase, "job-done");
@@ -140,7 +145,7 @@ test("classifyEnd reads the end of a turn (§5.3)", () => {
   assert.deepEqual(commit.pendingCommit, { subject: "feat(due-date): web — due dates", body: "Spec: pending (x.md)" });
   assert.equal(classifyEnd("```js\nconst a = 1\n```").phase, "turn-ended");
 
-  assert.deepEqual(classifyEnd("Which one, A or B ?"), { phase: "awaiting-answer", question: "Which one, A or B ?", actions: [], pendingCommit: null, recap: null, next: [], status: null });
+  assert.deepEqual(classifyEnd("Which one, A or B ?"), { phase: "awaiting-answer", question: "Which one, A or B ?", actions: [], pendingCommit: null, recap: null, next: [], review: null, status: null });
   assert.equal(classifyEnd("Done here.", "Commit now?").question, "Commit now?");
   // The wrap_up box: its ask and buttons survive a commit block, and go with the ask only.
   const buttons = [{ label: "Oui, commite", message: "Oui, commite.", action: null }];

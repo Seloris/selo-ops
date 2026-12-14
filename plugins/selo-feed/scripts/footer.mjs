@@ -10,6 +10,8 @@ export const DONE_HEADING = /^##\s*(?:✅\s*)?JOB DONE\s*$/;
 export const FOOTER_LINE = /^(?:>|`[0-9a-f]{7,40}`|Changelog:|Next:|[A-Z][A-Za-z-]*:(?:\s|$)|$)/;
 export const COMMIT_LINE = /^`([0-9a-f]{7,40})`\s+(.*)$/;
 export const CHANGELOG_LINE = /^Changelog:\s*(.+)$/;
+// Review: {kind} — {reason}, the triage of the work (selo-flow's rules.md); an unknown kind is an unknown line, ignored.
+export const REVIEW_LINE = /^Review:\s*(none|functional|code|functional\+code|plan)\s*(?:—\s*(.*))?$/;
 // Next: {summary} · `{prompt}`, the prompt optional.
 export const NEXT_LINE = /^Next:\s*(.*?)(?:\s*·\s*`([^`]+)`)?\s*$/;
 // The scope is optional (`chore: …`); the type from the known list, so a yaml or code block is no commit.
@@ -23,7 +25,8 @@ export const fenced = (lines) => {
   return lines.map((l) => (FENCE.test(l) ? ((inside = !inside), true) : inside));
 };
 
-// The message's shapes: `done` (the footer ending it: its heading outside a code block, only footer lines after it),
+// The message's shapes: `done` (the footer ending it: its heading outside a code block, only footer lines after it;
+// `review` its first `Review:` line of a known kind, else null),
 // `commit` (the message of the code block ending it, none under a footer), `status` (its last `Status:` line outside
 // code blocks), and `body`: the lines before the footer or the commit block, trimmed, those inside code blocks left out.
 export function shapes(message) {
@@ -39,6 +42,7 @@ export function shapes(message) {
       commits: tail.map((l) => COMMIT_LINE.exec(l)).filter(Boolean).map((c) => ({ sha: c[1], subject: c[2].split(" · ")[0].trim() })),
       changelog: tail.map((l) => CHANGELOG_LINE.exec(l)).find(Boolean)?.[1].trim() ?? null,
       next: tail.map((l) => NEXT_LINE.exec(l)).filter(Boolean).map((n) => ({ summary: n[1].trim(), prompt: n[2] ?? null })),
+      review: tail.map((l) => REVIEW_LINE.exec(l)).filter(Boolean).map((r) => ({ kind: r[1], reason: r[2]?.trim() || null }))[0] ?? null,
     };
     lines = lines.slice(0, heading);
   }

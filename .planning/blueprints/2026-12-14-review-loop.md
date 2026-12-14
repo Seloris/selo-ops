@@ -44,6 +44,7 @@ Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_RE
 - Landing entry's review → stored parsed, `review: {kind, reason, points}` (`null` never given); a new `--review` replaces the old with its points, none kept on a re-register without the flag (`resync`); an unknown kind or a `--review-point` without `--review` exits 2. Stage 3's api reads that shape.
 - Review points → the business choices taken without the person only (`project` BR-19); open findings and browser gaps are named in the reason.
 - Footer order → `Review:` right after the commit lines, before `Changelog:` and `Next:`.
+- Export's review → each run carries `review: {kind, reason} | null` beside `recap` (not inside it), from its done footer's first `Review:` line of a known kind, `reason` null when the line has none; null in every other phase; an unknown kind is an ignored line, the footer kept. Stage 3's api reads that shape.
 - Triage's place → a paragraph « The triage » under « Every lane ends the same way » in `rules.md`; `build` runs it at step 13 before the merge, `fastlane` after step 9; an autonomous step's report gives the line verbatim for `pilot`'s footer.
 
 ## Stages
@@ -61,7 +62,7 @@ Ticket #259, part 3 of 5. Needs `project-settings` (`SELO_REVIEW`, `SELO_CODE_RE
 
 ## Progress
 - [x] Stage 1 — selo-flow
-- [ ] Stage 2 — selo-feed
+- [x] Stage 2 — selo-feed
 - [ ] Stage 3 — api
 - [ ] Stage 4 — web
 - [ ] Review

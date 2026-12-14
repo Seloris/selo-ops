@@ -337,13 +337,14 @@ function phaseOf({ done, commit, body }, ask, actions) {
   // A valid footer is never a question: an « Open questions » heading quoted in a report must not hold the job open.
   if (done) {
     const recap = { text: done.recap, commits: done.commits, changelogEntry: done.changelog };
-    return { phase: "job-done", recap, next: done.next.map((n) => ({ text: n.summary, prompt: n.prompt })), pendingCommit: null, question: null, actions: [] };
+    // The phase stays `job-done` whatever the review, so an older Selo Ops shows the run done.
+    return { phase: "job-done", recap, next: done.next.map((n) => ({ text: n.summary, prompt: n.prompt })), review: done.review, pendingCommit: null, question: null, actions: [] };
   }
-  if (commit) return { phase: "awaiting-commit", pendingCommit: commit, question: ask ? String(ask).slice(0, 200) : null, actions, recap: null, next: [] };
+  if (commit) return { phase: "awaiting-commit", pendingCommit: commit, question: ask ? String(ask).slice(0, 200) : null, actions, recap: null, next: [], review: null };
   const last = body.at(-1) ?? "";
   const q = ask || (last.endsWith("?") ? last : openQuestion(body.slice(-15)));
-  if (q) return { phase: "awaiting-answer", question: String(q).slice(0, 200), actions, pendingCommit: null, recap: null, next: [] };
-  return { phase: "turn-ended", pendingCommit: null, question: null, actions: [], recap: null, next: [] };
+  if (q) return { phase: "awaiting-answer", question: String(q).slice(0, 200), actions, pendingCommit: null, recap: null, next: [], review: null };
+  return { phase: "turn-ended", pendingCommit: null, question: null, actions: [], recap: null, next: [], review: null };
 }
 
 // The question under an open-questions heading (« À trancher : », `## Open questions`): the first later line ending with `?`,
@@ -399,7 +400,7 @@ export const newSession = (id, root) => ({
 
 const openRun = (s, fields, agentId = null) => {
   const since = now();
-  const run = { id: `${s.sessionId}:${Date.parse(since)}`, agentId, agentType: null, lane: "free", flow: "free", skill: null, mode: null, request: "", task: null, blueprint: null, sheets: [], step: null, lastStep: null, substep: null, error: null, phase: "working", pendingCommit: null, question: null, actions: [], recap: null, status: null, next: [], commits: [], resumePrompt: null, prompt: null, requestedModel: null, usage: null, transcriptFrom: null, trail: [], trailCut: false, since, updatedAt: since, ...fields };
+  const run = { id: `${s.sessionId}:${Date.parse(since)}`, agentId, agentType: null, lane: "free", flow: "free", skill: null, mode: null, request: "", task: null, blueprint: null, sheets: [], step: null, lastStep: null, substep: null, error: null, phase: "working", pendingCommit: null, question: null, actions: [], recap: null, status: null, next: [], review: null, commits: [], resumePrompt: null, prompt: null, requestedModel: null, usage: null, transcriptFrom: null, trail: [], trailCut: false, since, updatedAt: since, ...fields };
   s.runs = [run, ...s.runs].slice(0, MAX_RUNS);
   return run;
 };
