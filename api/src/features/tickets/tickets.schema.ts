@@ -114,7 +114,19 @@ export const TICKET_HOLDS = ["agent_question", "agent_paused"] as const;
 // `ticket` BR-19: `landingProjectId`, that entry's project when it is another one the ticket was handed on to, else null.
 export const ticketViewSchema = ticketSchema.extend({ isEstimating: z.boolean(), stall: z.enum(TICKET_STALLS).nullable(), landingWorktree: z.string().nullable(), landingProjectId: z.string().nullable() }).meta({ id: "Ticket" });
 export type TicketView = z.infer<typeof ticketViewSchema>;
-export const ticketsResponseSchema = z.object({ tickets: z.array(ticketViewSchema), skippedCount: z.number().int() }).meta({ id: "TicketsResponse" });
+// `ticket` BR-26: a read leaves the archived tickets out, their count, landed works and waiting entries aside, unless it asks for them alone.
+export const ticketsResponseSchema = z
+  .object({
+    tickets: z.array(ticketViewSchema),
+    skippedCount: z.number().int(),
+    archivedCount: z.number().int(),
+    archivedLandedShas: z.array(z.string()),
+    archivedWaitingWorktrees: z.array(z.string()),
+  })
+  .meta({ id: "TicketsResponse" });
+export const ticketsQuerySchema = z.strictObject({ status: z.literal("archived").optional() });
+// `workbench` FR-73: « Archiver les livrés ».
+export const archiveDeliveredResponseSchema = z.object({ archivedCount: z.number().int() }).meta({ id: "ArchiveDeliveredResponse" });
 export type TicketsResponse = z.infer<typeof ticketsResponseSchema>;
 
 const titleSchema = z
@@ -199,8 +211,8 @@ const ticketParams = z.object({ id: z.string(), ticketId: z.string() });
 registry.registerPath({
   method: "get",
   path: "/v1/projects/{id}/tickets",
-  summary: "A project's tickets, the ideas, to-do items and bugs not read yet added first",
-  request: { params },
+  summary: "A project's tickets but the archived ones, the ideas, to-do items and bugs not read yet added first; status=archived, the archived ones alone",
+  request: { params, query: ticketsQuerySchema },
   responses: { 200: json(ticketsResponseSchema, "The tickets"), 404: problem("No such project"), 503: problem("The tickets file cannot be read (tickets_unreadable)") },
 });
 registry.registerPath({
@@ -209,6 +221,18 @@ registry.registerPath({
   summary: "Create a ticket with the project's next number",
   request: { params, body: { content: { "application/json": { schema: ticketInputSchema } } } },
   responses: { 201: json(ticketViewSchema, "The ticket"), 400: problem("An invalid ticket, more than 5 files or one Selo Ops does not hold (attachment_unknown)"), 404: problem("No such project"), 503: problem("The tickets file cannot be read") },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/tickets/archive-delivered",
+  summary: "Archive every « Livré » ticket of the project in one write, as set by hand",
+  request: { params },
+  responses: {
+    200: json(archiveDeliveredResponseSchema, "How many tickets were archived"),
+    404: problem("No such project"),
+    500: problem("The file could not be written (tickets_write_failed)"),
+    503: problem("The tickets file cannot be read (tickets_unreadable)"),
+  },
 });
 registry.registerPath({
   method: "post",

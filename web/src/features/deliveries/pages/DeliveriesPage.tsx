@@ -10,7 +10,7 @@ import { PageTitle } from "../../../shared/ui/PageTitle.tsx";
 import { localDay } from "../../projects/ui/changelog.ts";
 import { SESSIONS_SETTINGS_KEY, projectOrderOf } from "../../sessions/ui/projectOrder.ts";
 import { useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
-import { useTicketsQueries } from "../../workbench/data/useTickets.ts";
+import { useArchivedTicketsQueries, useTicketsQueries } from "../../workbench/data/useTickets.ts";
 import { ticketOfSession } from "../../workbench/ui/ticketSessions.ts";
 import { useDeliveriesQuery } from "../data/useDeliveriesQuery.ts";
 import { DAYS_STEP, deliveryDays, firstDay, hasOlder } from "../ui/deliveries.ts";
@@ -30,7 +30,8 @@ export function DeliveriesPage() {
   const shown = useMemo(() => deliveryDays(projects, order, from), [projects, order, from]);
   const shownIds = useMemo(() => [...new Set(shown.flatMap((d) => d.projects.map((p) => p.id)))], [shown]);
   const ticketQueries = useTicketsQueries(shownIds);
-  const ticketsById = new Map(shownIds.map((id, i) => [id, ticketQueries[i]?.data?.tickets ?? []]));
+  const archivedQueries = useArchivedTicketsQueries(shownIds);
+  const ticketsById = new Map(shownIds.map((id, i) => [id, [...(ticketQueries[i]?.data?.tickets ?? []), ...(archivedQueries[i]?.data?.tickets ?? [])]]));
   const failed = projects.flatMap((p) => (p.error === null ? [] : [{ id: p.id, name: p.name, error: p.error }]));
 
   return (

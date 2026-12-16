@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -131,6 +131,42 @@ describe("a ticket follows the work of its worktree", () => {
     // Assert
     expect(landed).toMatchObject({ status: "done", stall: null });
     expect(git("rev-parse", "HEAD").startsWith(landed?.landed?.sha ?? "none")).toBe(true);
+  });
+
+  // `ticket` BR-26: an archived ticket the person never moved keeps « Archivé » once its work lands.
+  it("keeps an archived ticket archived once its work lands, its landing recorded", async () => {
+    // Arrange
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: "2026-11-23T09:45:00Z" } }).trim();
+    git("init", "-q", "-b", "main");
+    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as const) git("config", key, value);
+    write(".planning/changelog.md", "# Changelog\n\n## 0.2 — 2026-11-23\n\n- Ajouté — Export.\n");
+    git("add", "--", ".planning/changelog.md");
+    git("commit", "-q", "-m", "feat(home): export");
+    session("s-first", "aaaaaaa1");
+    await ctx.db.insert(sessionLandings).values({ sessionId: "s-landing", worktree: WORKTREE, worktreePath: path(), sha: "aaaaaaa1", landedSessionId: "s-first", developingSessionId: "s-first", changelog: "- Ajouté — Export.", subject: "feat(home): export", linkedAt: new Date("2026-11-23T09:40:00Z") });
+    // A second ticket waiting for its own work, so that the read looks for the landings.
+    tickets({ ...ticket(1, "s-first"), status: "archived" }, ticket(2, "s-other"));
+
+    // Act
+    await list();
+
+    // Assert
+    const stored = (JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { tickets: { id: number; status: string; isStatusManual: boolean; landed: unknown }[] }).tickets[0];
+    expect(stored).toMatchObject({ id: 1, status: "archived", isStatusManual: false });
+    expect(stored?.landed).not.toBeNull();
+  });
+
+  it("names the waiting entry of an archived ticket beside the count, never in a ticket of the read", async () => {
+    // Arrange
+    session("s-first", "aaaaaaa1");
+    tickets({ ...ticket(1, "s-first"), status: "archived", isStatusManual: true });
+    entry("aaaaaaa1");
+
+    // Act
+    const res = ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets`).expect(200)).body);
+
+    // Assert
+    expect([res.tickets, res.archivedCount, res.archivedWaitingWorktrees]).toEqual([[], 1, [WORKTREE]]);
   });
 
   // `ticket` BR-19: a ticket of another project handed on to this one (`dev-agent` BR-14) follows its work here.

@@ -11,8 +11,8 @@ const failureOf = (error: { code?: string }) => new WorkbenchFailure(error.code 
 export const ticketsKey = (projectId: string) => [...workbenchKeys.all, "tickets", projectId] as const;
 const ticketPath = (projectId: string, ticketId: number) => ({ params: { path: { id: projectId, ticketId: String(ticketId) } } });
 
-const fetchTickets = async (projectId: string) => {
-  const { data, error } = await api.GET("/v1/projects/{id}/tickets", { params: { path: { id: projectId } } });
+const fetchTickets = async (projectId: string, status?: "archived") => {
+  const { data, error } = await api.GET("/v1/projects/{id}/tickets", { params: { path: { id: projectId }, query: status === undefined ? {} : { status } } });
   if (error !== undefined) throw failureOf(error);
   return data;
 };
@@ -26,6 +26,18 @@ export function useTicketsQuery(projectId: string | null) {
     queryFn: () => fetchTickets(projectId ?? ""),
     refetchInterval: 5_000,
   });
+}
+
+// FR-42, `ticket` BR-26: the archived tickets, read only while `enabled` (« Archivé » unfolded, or one of them opened);
+// under the board's key, so that its mutations read them again.
+export function useArchivedTicketsQuery(projectId: string, enabled: boolean) {
+  return useQuery({ queryKey: [...ticketsKey(projectId), "archived"], enabled, queryFn: () => fetchTickets(projectId, "archived"), refetchInterval: 5_000 });
+}
+
+// `ticket` BR-26: the archived tickets of each project, for a session's or a work's ticket put away (`sessions-live` FR-145,
+// FR-156, `deliveries` FR-04); the same cache as the board's.
+export function useArchivedTicketsQueries(projectIds: readonly string[]) {
+  return useQueries({ queries: projectIds.map((id) => ({ queryKey: [...ticketsKey(id), "archived"], queryFn: () => fetchTickets(id, "archived"), refetchInterval: 5_000 })) });
 }
 
 // `sessions-live` FR-156: the tickets of the projects whose landings are listed, the same cache, for their works' tickets.
@@ -58,6 +70,10 @@ export const useUpdateTicketMutation = (projectId: string) =>
 // FR-54, `ticket` BR-13: deleted, whatever its type or status.
 export const useDeleteTicketMutation = (projectId: string) =>
   useTicketMutation(projectId, (ticketId: number) => api.DELETE("/v1/projects/{id}/tickets/{ticketId}", ticketPath(projectId, ticketId)));
+
+// FR-73: « Archiver les livrés », every « Livré » ticket in one write.
+export const useArchiveDeliveredMutation = (projectId: string) =>
+  useTicketMutation(projectId, () => api.POST("/v1/projects/{id}/tickets/archive-delivered", { params: { path: { id: projectId } } }));
 
 // `dev-agent` BR-12: with the launch choices of the button's menu, none for the defaults.
 export const useLaunchTicketMutation = (projectId: string) =>

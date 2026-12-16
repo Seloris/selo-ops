@@ -1,0 +1,1 @@
+- Ajouté — « Archiver les livrés », dans l'en-tête de la colonne « Livré » du Dashboard Projet, range d'un coup tous les tickets livrés dans « Archivé » ; les tickets archivés ne sont plus relus avec le tableau ni réouverts tout seuls, on les retrouve en dépliant « Archivé ».

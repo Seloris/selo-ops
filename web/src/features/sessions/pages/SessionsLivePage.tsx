@@ -11,7 +11,7 @@ import { useHandOffMutation, useLaunchQaMutation, useStartResearchMutation, Work
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
 import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
 import { RecapCard } from "../../workbench/ui/RecapCard.tsx";
-import { useTicketsQueries, useTicketsQuery } from "../../workbench/data/useTickets.ts";
+import { useArchivedTicketsQueries, useTicketsQueries, useTicketsQuery } from "../../workbench/data/useTickets.ts";
 import { hiddenWorksOf, mergeHintOf, withoutHidden, workViewsOf } from "../ui/landingWorks.ts";
 import { SessionBug, SessionTicket } from "../../workbench/ui/TicketParts.tsx";
 import { ticketOfSession } from "../../workbench/ui/ticketSessions.ts";
@@ -448,14 +448,17 @@ export function SessionsLivePage() {
   // sessions-live FR-145: the ticket the session is linked to (`ticket` BR-11), from its project's tickets, the Dashboard
   // Projet's cache; none while they cannot be read.
   const projectTickets = useTicketsQuery(recapProjectId);
-  const selectedTicket = selected === null ? null : ticketOfSession(projectTickets.data?.tickets ?? [], selected.id);
+  // `ticket` BR-26: its archived ones too.
+  const [archivedTickets] = useArchivedTicketsQueries(recapProjectId === null ? [] : [recapProjectId]);
+  const sessionTickets = [...(projectTickets.data?.tickets ?? []), ...(archivedTickets?.data?.tickets ?? [])];
+  const selectedTicket = selected === null ? null : ticketOfSession(sessionTickets, selected.id);
   // sessions-live FR-152: the bug tickets a research's reports created (`ticket` BR-12), opened as its ticket is.
-  const researchBugs = selected?.isResearch ? (projectTickets.data?.tickets ?? []).filter((t) => t.type === "bug" && t.researchSessionId === selected.id) : [];
+  const researchBugs = selected?.isResearch ? sessionTickets.filter((t) => t.type === "bug" && t.researchSessionId === selected.id) : [];
   const bugTickets = recapProjectId === null || researchBugs.length === 0 ? undefined : { tickets: researchBugs, onOpen: (id: number) => openWorkbench(recapProjectId, "landings", undefined, undefined, id) };
   // sessions-live FR-156: the listed landings' works, their tickets read from their projects' tickets (the same cache);
   // FR-157: the running landing of a work's row.
   const landingProjectIds = [...new Set(sessions.filter((s) => s.isLanding && !s.isArchived).flatMap((s) => projectOfFolder(s.folder, projectsQuery.data?.projects ?? [])?.id ?? []))];
-  const landingTickets = useTicketsQueries(landingProjectIds).flatMap((q) => q.data?.tickets ?? []);
+  const landingTickets = [...useTicketsQueries(landingProjectIds), ...useArchivedTicketsQueries(landingProjectIds)].flatMap((q) => q.data?.tickets ?? []);
   const landingWorksOf = (s: Session) => workViewsOf(s, sessions, (id) => ticketOfSession(landingTickets, id));
   const selectedWorks = selected?.isLanding ? landingWorksOf(selected) : [];
   // sessions-live FR-150: the bugs a research noted (`researcher` BR-04), found in its session; a monitor's entry names

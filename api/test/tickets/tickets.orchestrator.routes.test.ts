@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
@@ -270,6 +270,26 @@ describe("a ticket launched as an orchestrator", () => {
       // Assert
       expect([chained?.status, chained?.landed]).toEqual(["in_progress", null]);
       expect([working?.status, working?.landed]).toEqual(["in_progress", null]);
+    });
+
+    it("keeps an archived ticket archived with its landing when its orchestrator starts a child (`ticket` BR-26)", async () => {
+      // Arrange
+      await landChildA();
+      session(ORCH, "turn-ended");
+      orchestrated(CHILD_A);
+      await list();
+      const doc = JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { tickets: Record<string, unknown>[] };
+      doc.tickets[0] = { ...doc.tickets[0], status: "archived" };
+      write(".planning/tickets.json", JSON.stringify(doc));
+
+      // Act
+      await startChild(CHILD_B);
+
+      // Assert
+      const stored = (JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { tickets: { status: string; isStatusManual: boolean; landed: unknown; history: { kind: string; to: string | null }[] }[] }).tickets[0];
+      expect(stored).toMatchObject({ status: "archived", isStatusManual: false });
+      expect(stored?.landed).not.toBeNull();
+      expect(stored?.history.at(-1)).toMatchObject({ kind: "session", to: CHILD_B });
     });
 
     it("goes back to « En cours » when its orchestrator starts a child after it was delivered", async () => {

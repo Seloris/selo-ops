@@ -38,7 +38,8 @@ describe("a research's ticket update", () => {
     ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-3333", sessionId: SUB }));
   });
 
-  const tickets = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets`).expect(200)).body).tickets;
+  // `ticket` BR-26: the archived tickets with the others, as a read of each gives them.
+  const tickets = async () => (await Promise.all(["", "?status=archived"].map(async (q) => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets${q}`).expect(200)).body).tickets))).flat();
   const createIdea = async () => ticketSchema.parse((await request(ctx.app).post(`/v1/projects/${id}/tickets`).send({ type: "idea", title: "Idée floue", fields: { text: "À compléter", scope: "app" } }).expect(201)).body);
   const ask = async (text = "Approfondis cette idée (ticket #1)") => questionSchema.parse((await request(ctx.app).post(`/v1/projects/${id}/research`).send({ text }).expect(201)).body);
   const rowOf = async (questionId: string) => (await ctx.db.select().from(questions).where(eq(questions.id, questionId)))[0];

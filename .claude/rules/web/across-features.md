@@ -32,7 +32,7 @@ The only imports from another feature, by the page or feature that reads, then b
   - `useStartResearchMutation` and `useLaunchQaMutation`: the « Nouvelle session » window starts a research or a recette, its text held to `MULTI_MAX` of `multiAction.ts` (sessions-live FR-135, FR-136).
   - `ProjectTicketDialog` (the « Nouveau ticket » window, with `useTicketCreation`, also the Dashboard Projet's), opened by a project block's « + »; its « Session libre… » opens the page's « Nouvelle session » window on `freePresetOf` of `launcher.ts` (sessions-live FR-12).
   - `RecapCard`, at the top of a developer's or a landing session's detail, from `useSessionRecap` (the Dashboard Projet's landings, landed PR and entry files queries, and the projects' `useProjectChangelogQuery` and `useChangelogLinksQuery`, the same caches, sessions-live FR-116).
-  - `useTicketsQuery` (only while a session's detail is open), `ticketOfSession` of `ticketSessions.ts` and `SessionTicket` of `TicketParts.tsx`: a session's ticket (sessions-live FR-145). `useTicketsQueries` (the projects of the listed landings) with `ticketOfSession`: the tickets of a landing's works (FR-156). `SessionBug`: the bugs a research noted, read from the bugs' query (FR-150).
+  - `useTicketsQuery` (only while a session's detail is open), `ticketOfSession` of `ticketSessions.ts` and `SessionTicket` of `TicketParts.tsx`: a session's ticket (sessions-live FR-145). `useTicketsQueries` (the projects of the listed landings) with `ticketOfSession`: the tickets of a landing's works (FR-156). `useArchivedTicketsQueries` beside both: their archived tickets (`ticket` BR-26). `SessionBug`: the bugs a research noted, read from the bugs' query (FR-150).
 - **bugs:** `useBugsQuery` and, of `bugView.ts`, `monitorCount` for the monitor's chip (sessions-live FR-100), and `bugsNotedIn`, `fixProjectOf`, `fixTextOf`, `fixBlockOf` and `fixBlockText`, also in the conversation thread, for the fix buttons of the monitor's thread (FR-107).
 - **servers:** `useServersQuery` (every 30 s) with `projectToneOf` and `projectSummaryText` of `servers.ts` for each project block's « Serveur » button; `ServerModal` (lazy, `isInline` in the zone of a session's detail as `WorkbenchModal`, sessions-live FR-179).
 - **question-sheets:** `QuestionSheetView` in the place of a session's detail, `useSheetEntry` for its entry, `SheetChips` for the row's and card's counts (sessions-live FR-166 to FR-174).
@@ -88,7 +88,7 @@ The only imports from another feature, by the page or feature that reads, then b
 
 - **projects:** `parseEntry`, `localDay`, `frenchDate` and `relativeDay` of `changelog.ts`, and `InlineMarkdown`.
 - **sessions:** `orderedBy`, `SESSIONS_SETTINGS_KEY` and `projectOrderOf` of `projectOrder.ts`, for the projects' order (deliveries FR-03).
-- **workbench:** `useTicketsQueries`, `ticketOfSession` of `ticketSessions.ts` and `useOpenWorkbench`, for an entry's ticket and PR (deliveries FR-04).
+- **workbench:** `useTicketsQueries` and `useArchivedTicketsQueries` (`ticket` BR-26), `ticketOfSession` of `ticketSessions.ts` and `useOpenWorkbench`, for an entry's ticket and PR (deliveries FR-04).
 
 ## Servers page
 

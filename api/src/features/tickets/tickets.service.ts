@@ -459,11 +459,12 @@ export function createTicketService({
       let ticket = t;
       const bug = t.source?.kind === "bug" ? sources.bugs.find((b) => b.id === t.source?.key) : undefined;
       const bugStatus = bug === undefined ? null : BUG_STATUS[bug.status];
-      if (!t.isStatusManual && bugStatus != null && bugStatus !== t.status) ticket = { ...ticket, status: bugStatus, history: [...ticket.history, event("status", t.status, bugStatus)] };
+      // BR-26: an archived ticket moves only by hand.
+      if (!t.isStatusManual && t.status !== "archived" && bugStatus != null && bugStatus !== t.status) ticket = { ...ticket, status: bugStatus, history: [...ticket.history, event("status", t.status, bugStatus)] };
       const link = t.sessionId === null || t.landed !== null ? undefined : t.launchMode === "orchestrator" ? linkOf.get(t.id) : (sources.links?.find((l) => l.sessionId === t.sessionId && l.sha !== null) ?? linkOf.get(t.id));
       if (link?.sha != null && (t.launchMode !== "orchestrator" || sources.settled.has(t.id))) {
         ticket = { ...ticket, landed: { sha: link.sha, at: link.at }, history: [...ticket.history, event("landed", null, link.sha)] };
-        if (!ticket.isStatusManual) ticket = { ...ticket, status: "done" };
+        if (!ticket.isStatusManual && ticket.status !== "archived") ticket = { ...ticket, status: "done" };
       }
       if (ticket !== t) isChanged = true;
       return ticket;
@@ -502,8 +503,8 @@ export function createTicketService({
   };
 
   return {
-    // `workbench` FR-42.
-    async list(projectId: string): Promise<TicketsResponse> {
+    // `workbench` FR-42; `ticket` BR-26: `open` leaves the archived tickets out, `archived` returns them alone.
+    async list(projectId: string, scope: "open" | "archived" | "all" = "all"): Promise<TicketsResponse> {
       const root = projects.rootOf(projectId);
       const before = readDoc(root);
       const bugList = await bugs.list().catch(() => null);
@@ -520,10 +521,32 @@ export function createTicketService({
       };
       const doc = update(root, (d) => synced(d, sources));
       // A landing just made whose link failed to read would show its ticket ended with nothing to land: none this read.
-      const tickets = ticketsOf(doc);
-      const waiting = waitingOf(projectId, tickets);
-      const stalls = needsLinks && sources.links === null ? new Map<number, Stall>() : stallsOf(tickets, waiting, await heldOf(projectId));
-      return { tickets: tickets.map((t) => view(root, t, { stall: stalls.get(t.id) ?? null, landingWorktree: waiting.get(t.id)?.worktree ?? null, landingProjectId: waiting.get(t.id)?.projectId ?? null })), skippedCount: doc.entries.length - tickets.length };
+      const all = ticketsOf(doc);
+      const put = all.filter((t) => t.status === "archived");
+      const tickets = scope === "all" ? all : scope === "archived" ? put : all.filter((t) => t.status !== "archived");
+      // Read over every ticket, so that a work recorded by an archived one goes to no other (BR-18).
+      const waiting = waitingOf(projectId, all);
+      const stalls = needsLinks && sources.links === null ? new Map<number, Stall>() : stallsOf(all, waiting, await heldOf(projectId));
+      return {
+        tickets: tickets.map((t) => view(root, t, { stall: stalls.get(t.id) ?? null, landingWorktree: waiting.get(t.id)?.worktree ?? null, landingProjectId: waiting.get(t.id)?.projectId ?? null })),
+        skippedCount: doc.entries.length - all.length,
+        archivedCount: put.length,
+        archivedLandedShas: put.flatMap((t) => (t.landed === null ? [] : [t.landed.sha])),
+        archivedWaitingWorktrees: put.flatMap((t) => { const w = waiting.get(t.id); return w === undefined || w.projectId !== null ? [] : [w.worktree]; }),
+      };
+    },
+
+    // `workbench` FR-73: every « Livré » ticket to « Archivé » in one write, set by hand (BR-07).
+    archiveDelivered(projectId: string): { archivedCount: number } {
+      const root = projects.rootOf(projectId);
+      let archivedCount = 0;
+      update(root, (doc) => {
+        const delivered = ticketsOf(doc).filter((t) => t.status === "done");
+        archivedCount = delivered.length;
+        if (delivered.length === 0) return null;
+        return delivered.reduce((d, t) => replace(d, { ...t, status: "archived", isStatusManual: true, history: [...t.history, event("status", "done", "archived")] }), doc);
+      });
+      return { archivedCount };
     },
 
     // `workbench` FR-46: the project's next number; `size` (`ticket` BR-22, the dev agent's), chosen, so never estimated.
@@ -733,7 +756,8 @@ export function createTicketService({
         workProjectId: workProjectId === projectId ? null : workProjectId,
         handedAt: t.handedAt ?? now(),
         // BR-07: its session starting is its launch happening, a status set back by hand to « À trier » or « Accepté » included.
-        ...((t.isStatusManual ? t.status === "new" || t.status === "accepted" : t.status !== "done") ? { status: "in_progress" as const, isStatusManual: false } : {}),
+        // BR-26: nor an archived one.
+        ...((t.isStatusManual ? t.status === "new" || t.status === "accepted" : t.status !== "done" && t.status !== "archived") ? { status: "in_progress" as const, isStatusManual: false } : {}),
         history: [...t.history, event("session", null, sessionId)],
       }));
     },
@@ -754,10 +778,12 @@ export function createTicketService({
         const ticket = tickets.find((t) => t.launchMode === "orchestrator" && t.sessionId === parentId);
         if (ticket === undefined) continue;
         change(root, ticket.id, (t) => {
-          const isReopened = t.landed !== null && !t.isStatusManual;
+          // BR-26: an archived ticket keeps its landing and its status.
+          const isArchived = t.status === "archived";
+          const isReopened = t.landed !== null && !t.isStatusManual && !isArchived;
           return {
             ...t,
-            ...(t.landed === null ? {} : { landed: null }),
+            ...(t.landed === null || isArchived ? {} : { landed: null }),
             ...(isReopened ? { status: "in_progress" as const } : {}),
             history: [...t.history, ...(isReopened ? [event("status", t.status, "in_progress")] : []), event("session", parentId, sessionId)],
           };

@@ -16,6 +16,7 @@ import {
   boardTemplate,
   columnOf,
   COLUMNS,
+  deliveredCount,
   DONE_SHOWN,
   DRAG_COLUMNS,
   dueOf,
@@ -93,6 +94,9 @@ export function TicketBoard({
   hasMoreDone,
   isMorePending,
   onMoreDone,
+  archivedCount,
+  onArchiveOpen,
+  onArchiveDelivered,
   onSelect,
   onNew,
   onNewEntry,
@@ -128,6 +132,11 @@ export function TicketBoard({
   hasMoreDone: boolean;
   isMorePending: boolean;
   onMoreDone(): void;
+  // `ticket` BR-26: the archived tickets' count while they are not read, null once read; their reading asked on unfolding.
+  archivedCount: number | null;
+  onArchiveOpen(): void;
+  // FR-73: asks to archive every « Livré » ticket.
+  onArchiveDelivered(): void;
   onSelect(key: string): void;
   onNew(status: "new" | "accepted"): void;
   // FR-45: the phone's round button goes to the « Nouveau ticket » entry.
@@ -165,6 +174,8 @@ export function TicketBoard({
   const [dragOver, setDragOver] = useState<TicketStatus | null>(null);
   const today = localDay(now);
   const counts = typeCounts(cards, today);
+  const delivered = deliveredCount(cards);
+  const countOf = (status: TicketStatus, cardsOfColumn: readonly Card[]) => (status === "archived" && archivedCount !== null ? archivedCount : cardsOfColumn.length);
 
   const drop = (status: TicketStatus) => (event: DragEvent) => {
     event.preventDefault();
@@ -317,12 +328,16 @@ export function TicketBoard({
         type="button"
         className={styles.folded}
         title={unfoldLabel}
-        onClick={() => (status === "archived" ? setArchiveOpen(true) : toggleFold(status))}
+        onClick={() => {
+          if (status !== "archived") return toggleFold(status);
+          setArchiveOpen(true);
+          onArchiveOpen();
+        }}
         {...dropProps(status)}
         data-over={dragOver === status || undefined}
       >
         {status === "archived" ? <ArchiveIcon /> : <ChevronRightIcon />}
-        <span className={styles.vertical}>{t("workbench.ticket.columnCount", { label: columnLabel(status), count: all.length })}</span>
+        <span className={styles.vertical}>{t("workbench.ticket.columnCount", { label: columnLabel(status), count: countOf(status, all) })}</span>
       </button>
     );
     return [
@@ -338,10 +353,15 @@ export function TicketBoard({
       >
         <header className={styles.columnHead}>
           {columnLabel(status)}
-          <span className={styles.count}>{all.length}</span>
+          <span className={styles.count}>{countOf(status, all)}</span>
           {(status === "new" || status === "accepted") && (
             <button type="button" className={styles.add} title={t("workbench.ticket.newIn", { label: columnLabel(status) })} aria-label={t("workbench.ticket.newIn", { label: columnLabel(status) })} onClick={() => onNew(status)}>
               <PlusIcon />
+            </button>
+          )}
+          {status === "done" && delivered > 0 && (
+            <button type="button" className={styles.add} title={t("workbench.ticket.archiveDelivered.label")} aria-label={t("workbench.ticket.archiveDelivered.label")} onClick={onArchiveDelivered}>
+              <ArchiveIcon />
             </button>
           )}
           {(status === "new" || status === "done") && (
@@ -399,8 +419,17 @@ export function TicketBoard({
       </div>
       <div className={styles.phoneTabs} role="group" aria-label={t("workbench.ticket.columns")}>
         {COLUMNS.map((status) => (
-          <button key={status} type="button" className={styles.phoneTab} aria-pressed={phoneColumn === status} onClick={() => setPhoneColumn(status)}>
-            {t("workbench.ticket.columnCount", { label: columnLabel(status), count: columnOf(shown, status).length })}
+          <button
+            key={status}
+            type="button"
+            className={styles.phoneTab}
+            aria-pressed={phoneColumn === status}
+            onClick={() => {
+              setPhoneColumn(status);
+              if (status === "archived") onArchiveOpen();
+            }}
+          >
+            {t("workbench.ticket.columnCount", { label: columnLabel(status), count: countOf(status, columnOf(shown, status)) })}
           </button>
         ))}
       </div>

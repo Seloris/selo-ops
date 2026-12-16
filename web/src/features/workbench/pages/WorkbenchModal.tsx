@@ -54,7 +54,7 @@ import {
   useRemoveLandingMutation,
   useStartResearchMutation,
 } from "../data/useWorkbench.ts";
-import { useCreateTicketsMutation, useDeleteTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
+import { useArchiveDeliveredMutation, useArchivedTicketsQuery, useCreateTicketsMutation, useDeleteTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
 import { codeOf, useTicketCreation } from "./useTicketCreation.ts";
 import { useAgentMutation } from "../../sessions/data/useAgentMutation.ts";
 import { mergeArchiveBatchesOf, mergedSessionsOf, withOlderArchived, type AgentKind } from "../../sessions/data/sessionView.ts";
@@ -73,7 +73,7 @@ import { QaTicketsDialog } from "../ui/QaTicketsDialog.tsx";
 import { explorerDiff, explorerSummary } from "../ui/prFiles.ts";
 import { RecapCard } from "../ui/RecapCard.tsx";
 import { factsOfWork, recapCardOf, workOfSession, type RecapFacts, type Work } from "../ui/recapCard.ts";
-import { cardsOf, filterCards, selectedKeyOf, type BoardFilter, type Card, type TicketAction, type TicketStatus } from "../ui/board.ts";
+import { cardsOf, deliveredCount, filterCards, selectedKeyOf, type BoardFilter, type Card, type TicketAction, type TicketStatus } from "../ui/board.ts";
 import { NewTicketDialog, type CreateThen, type NewTicket } from "../ui/NewTicketDialog.tsx";
 import { TicketBoard } from "../ui/TicketBoard.tsx";
 import { TicketDetail } from "../ui/TicketDetail.tsx";
@@ -108,6 +108,16 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const tab = segmentOf(params.get("tab"));
   const landings = useLandingsQuery(projectId);
   const tickets = useTicketsQuery(projectId);
+  // `ticket` BR-26: the archived tickets, read from the moment « Archivé » is unfolded, or a ticket opened from the address
+  // is not among the others, then kept read.
+  const [isArchiveWanted, setArchiveWanted] = useState(false);
+  const ticketParam = tab === "board" ? params.get("ticket") : null;
+  const isTicketUnread = ticketParam !== null && tickets.data !== undefined && !tickets.data.tickets.some((ticket) => String(ticket.id) === ticketParam);
+  if (isTicketUnread && !isArchiveWanted) setArchiveWanted(true);
+  const archivedTickets = useArchivedTicketsQuery(projectId, isArchiveWanted || isTicketUnread);
+  // FR-73: « Archiver les livrés », its question open.
+  const archiveDelivered = useArchiveDeliveredMutation(projectId);
+  const [isArchivingDelivered, setArchivingDelivered] = useState(false);
   const updateTicket = useUpdateTicketMutation(projectId);
   const deleteTicket = useDeleteTicketMutation(projectId);
   // FR-61: « Générer les tickets » of the recette shown.
@@ -174,7 +184,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `workbench` FR-42: « Livré » holds the landed works, read 30 at a time.
   const landed = useLandedPrsQuery(projectId, tab === "board", undefined);
   const landedPrs = landed.data?.pages.flatMap((page) => page.prs) ?? [];
-  const cards = cardsOf(tickets.data?.tickets ?? [], entries, landedPrs);
+  const cards = cardsOf([...(tickets.data?.tickets ?? []), ...(archivedTickets.data?.tickets ?? [])], entries, landedPrs, tickets.data);
   const shownCards = filterCards(cards, filter, search, localDay(now));
   const selectedKey = tab === "board" ? selectedKeyOf({ ticket: params.get("ticket"), entry: params.get("entry"), pr: params.get("pr") }, cards) : null;
   // FR-27: a landed PR opened from the journal shows whether or not its row is loaded.
@@ -496,6 +506,12 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           hasMoreDone={landed.hasNextPage}
           isMorePending={landed.isFetchingNextPage}
           onMoreDone={() => void landed.fetchNextPage()}
+          archivedCount={archivedTickets.data ? null : (tickets.data.archivedCount ?? 0)}
+          onArchiveOpen={() => setArchiveWanted(true)}
+          onArchiveDelivered={() => {
+            archiveDelivered.reset();
+            setArchivingDelivered(true);
+          }}
           onSelect={select}
           onNew={(status) => {
             createTicket.reset();
@@ -549,7 +565,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   };
 
   const pane = () => {
-    if (selectedCard === null) return tickets.data ? <Gone text={t("workbench.ticket.gone")} backLabel={t("workbench.ticket.backToBoard")} onBack={back} /> : <LoadingState>{t("workbench.page.loading")}</LoadingState>;
+    if (selectedCard === null) return tickets.data && !(isTicketUnread && archivedTickets.isPending) ? <Gone text={t("workbench.ticket.gone")} backLabel={t("workbench.ticket.backToBoard")} onBack={back} /> : <LoadingState>{t("workbench.page.loading")}</LoadingState>;
     const card = selectedCard.title === "" && landedPr.data?.pr ? { ...selectedCard, title: landedPr.data.pr.subject } : selectedCard;
     const isPending = updateTicket.isPending || launchTicket.isPending || researchTicket.isPending;
     return (
@@ -843,6 +859,25 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           if (removing) removeEntry(removing);
         }}
         onCancel={() => setRemoving(null)}
+      />
+      <ConfirmDialog
+        isOpen={isArchivingDelivered}
+        title={tn("workbench.ticket.archiveDelivered.title", deliveredCount(cards))}
+        message={t("workbench.ticket.archiveDelivered.message")}
+        confirmLabel={t("workbench.ticket.archiveDelivered.confirm")}
+        confirmVariant="primary"
+        cancelLabel={t("workbench.ticket.cancel")}
+        isPending={archiveDelivered.isPending}
+        error={archiveDelivered.isError ? errorText(codeOf(archiveDelivered.error)) : null}
+        onConfirm={() =>
+          archiveDelivered.mutate(undefined, {
+            onSuccess: ({ archivedCount }) => {
+              setArchivingDelivered(false);
+              showToast(tn("workbench.ticket.archiveDelivered.toast", archivedCount), "done");
+            },
+          })
+        }
+        onCancel={() => setArchivingDelivered(false)}
       />
       <ConfirmDialog
         isOpen={deleting !== null}

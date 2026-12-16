@@ -171,6 +171,18 @@ export async function seedBugReports(
       { at: handedWaiting, kind: "launched", from: "new", to: "in_progress", mode: "orchestrator" },
     ],
   };
+  // `workbench` FR-73, `ticket` BR-26: a ticket « Livré » for « Archiver les livrés », and one already archived.
+  const deliveredAt = at(5 * 86_400).toISOString();
+  const delivered: StoredTicket = {
+    ...setBack,
+    id: 6, status: "done", title: "Afficher le nombre de colis par arrêt", fields: { description: "Un badge sur chaque arrêt de la tournée." }, createdAt: deliveredAt, handedAt: null,
+    history: [{ at: deliveredAt, kind: "created", from: null, to: "accepted" }, { at: deliveredAt, kind: "status", from: "accepted", to: "done" }],
+  };
+  const put: StoredTicket = {
+    ...delivered,
+    id: 7, status: "archived", title: "Ancien écran de connexion", fields: { description: "Remplacé par la connexion par lien." },
+    history: [...delivered.history, { at: deliveredAt, kind: "status", from: "done", to: "archived" }],
+  };
   mkdirSync(join(project.root, ".planning"), { recursive: true });
-  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 6, tickets: [ticket, stalled, setBack, withOrchestrator, waiting] }, null, 2)}\n`);
+  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 8, tickets: [ticket, stalled, setBack, withOrchestrator, waiting, delivered, put] }, null, 2)}\n`);
 }

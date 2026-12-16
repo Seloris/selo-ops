@@ -8167,11 +8167,29 @@
           },
           "skippedCount": {
             "type": "integer"
+          },
+          "archivedCount": {
+            "type": "integer"
+          },
+          "archivedLandedShas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archivedWaitingWorktrees": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "tickets",
-          "skippedCount"
+          "skippedCount",
+          "archivedCount",
+          "archivedLandedShas",
+          "archivedWaitingWorktrees"
         ]
       },
       "Ticket": {
@@ -8684,6 +8702,17 @@
           "title"
         ],
         "additionalProperties": false
+      },
+      "ArchiveDeliveredResponse": {
+        "type": "object",
+        "properties": {
+          "archivedCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "archivedCount"
+        ]
       },
       "TicketBatch": {
         "type": "object",
@@ -16662,7 +16691,7 @@
     },
     "/v1/projects/{id}/tickets": {
       "get": {
-        "summary": "A project's tickets, the ideas, to-do items and bugs not read yet added first",
+        "summary": "A project's tickets but the archived ones, the ideas, to-do items and bugs not read yet added first; status=archived, the archived ones alone",
         "parameters": [
           {
             "schema": {
@@ -16672,6 +16701,17 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "archived"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
           }
         ],
         "responses": {
@@ -16762,6 +16802,64 @@
           },
           "503": {
             "description": "The tickets file cannot be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/tickets/archive-delivered": {
+      "post": {
+        "summary": "Archive every « Livré » ticket of the project in one write, as set by hand",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many tickets were archived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveDeliveredResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The file could not be written (tickets_write_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The tickets file cannot be read (tickets_unreadable)",
             "content": {
               "application/problem+json": {
                 "schema": {

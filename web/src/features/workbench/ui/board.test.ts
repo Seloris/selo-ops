@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, boardTemplate, cardsOf, columnOf, dueOf, filterCards, parseFoldedColumns, selectedKeyOf, toggleColumn, typeCounts, type Ticket } from "./board.ts";
+import { actionsOf, boardTemplate, cardsOf, columnOf, deliveredCount, dueOf, filterCards, parseFoldedColumns, selectedKeyOf, toggleColumn, typeCounts, type Ticket } from "./board.ts";
 import type { LandingEntry } from "./workbenchView.ts";
 import type { components } from "../../../api/schema.d.ts";
 
@@ -61,6 +61,29 @@ describe("cardsOf (workbench FR-42, `ticket` BR-07, BR-08)", () => {
       ["pr:def5678", "dev", "done", null],
       ["e:wt9", "dev", "ready", null],
     ]);
+  });
+
+  it("gives no card of its own to the landed work or waiting entry of an archived ticket not read (FR-73, BR-26)", () => {
+    const cards = cardsOf([], [entry("wt1", "s1"), entry("wt2", "s2")], [pr("def5678ffff", "2026-11-23T00:00:00.000Z"), pr("abc1234", "2026-11-22T00:00:00.000Z")], { archivedLandedShas: ["def5678"], archivedWaitingWorktrees: ["wt1"] });
+    expect(cards.map((c) => c.key)).toEqual(["e:wt2", "pr:abc1234"]);
+  });
+
+  it("keeps an archived ticket « Archivé » whatever its work, set by hand or not (BR-26)", () => {
+    const landed = { sha: "abc1234", at: "2026-11-21T00:00:00.000Z" };
+    const cards = cardsOf([ticket({ id: 1, status: "archived", landed }), ticket({ id: 2, status: "archived", sessionId: "s1", landingWorktree: "wt1" })], [entry("wt1", "s1")], [pr("abc1234", "2026-11-21T00:00:00.000Z")]);
+    expect(cards.map((c) => [c.key, c.status])).toEqual([
+      ["1", "archived"],
+      ["2", "archived"],
+    ]);
+    expect(deliveredCount(cards)).toBe(0);
+  });
+});
+
+describe("deliveredCount (workbench FR-73)", () => {
+  it("counts the « Livré » tickets alone, neither a work of its own nor another column", () => {
+    const landed = { sha: "abc1234", at: "2026-11-21T00:00:00.000Z" };
+    const cards = cardsOf([ticket({ id: 1, landed }), ticket({ id: 2, status: "done", isStatusManual: true }), ticket({ id: 3, status: "accepted" })], [], [pr("abc1234", "2026-11-21T00:00:00.000Z"), pr("fff0000", "2026-11-22T00:00:00.000Z")]);
+    expect([deliveredCount(cards), deliveredCount([])]).toEqual([2, 0]);
   });
 });
 

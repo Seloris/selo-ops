@@ -51,7 +51,10 @@ export interface Card {
 const sameSha = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
 
 // BR-07: the person's status wins; else a landing recorded, else the entry holding its work (BR-18) waiting, else its own.
-export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEntry[], landedPrs: readonly LandedPr[]): Card[] {
+// FR-73, BR-26: `archived`, the landed works and waiting entries of the archived tickets not read, which get no card of
+// their own.
+type ArchivedWorks = Pick<components["schemas"]["TicketsResponse"], "archivedLandedShas" | "archivedWaitingWorktrees">;
+export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEntry[], landedPrs: readonly LandedPr[], archived: ArchivedWorks = { archivedLandedShas: [], archivedWaitingWorktrees: [] }): Card[] {
   const claimed = new Set<string>();
   const cards: Card[] = tickets.map((t) => {
     // `ticket` BR-19: an entry of the project it was handed on to waits in that project's queue, never one of this board.
@@ -60,7 +63,8 @@ export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEnt
     if (entry !== undefined) claimed.add(entry.worktree);
     // shortcut: a ticket landed in another project finds no PR here, so its card shows no version; upgrade if asked.
     const pr = t.landed === null ? undefined : landedPrs.find((p) => sameSha(p.sha, t.landed?.sha ?? ""));
-    const status: TicketStatus = t.isStatusManual ? t.status : t.landed !== null ? "done" : entry !== undefined || isWaitingElsewhere ? "ready" : t.status;
+    // BR-26: an archived ticket stays archived, whatever its work.
+    const status: TicketStatus = t.isStatusManual || t.status === "archived" ? t.status : t.landed !== null ? "done" : entry !== undefined || isWaitingElsewhere ? "ready" : t.status;
     return {
       key: String(t.id),
       ticket: t,
@@ -75,10 +79,10 @@ export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEnt
   });
   // BR-08: an entry or a landed work no ticket claims is a Dev card of its own.
   for (const e of entries) {
-    if (!claimed.has(e.worktree)) cards.push({ key: `e:${e.worktree}`, ticket: null, type: "dev", number: null, title: e.subject, status: "ready", entry: e, landed: null, at: e.readyAt });
+    if (!claimed.has(e.worktree) && !archived.archivedWaitingWorktrees.includes(e.worktree)) cards.push({ key: `e:${e.worktree}`, ticket: null, type: "dev", number: null, title: e.subject, status: "ready", entry: e, landed: null, at: e.readyAt });
   }
   for (const p of landedPrs) {
-    if (!tickets.some((t) => t.landed !== null && sameSha(t.landed.sha, p.sha)))
+    if (!tickets.some((t) => t.landed !== null && sameSha(t.landed.sha, p.sha)) && !archived.archivedLandedShas.some((sha) => sameSha(sha, p.sha)))
       cards.push({ key: `pr:${p.sha}`, ticket: null, type: "dev", number: null, title: p.subject, status: "done", entry: null, landed: { sha: p.sha, version: p.version, date: p.date }, at: p.date });
   }
   return cards.sort((a, b) => b.at.localeCompare(a.at));
@@ -126,6 +130,8 @@ export function typeCounts(cards: readonly Card[], today: string): Record<BoardF
 }
 
 export const columnOf = (cards: readonly Card[], status: TicketStatus) => cards.filter((c) => c.status === status);
+// FR-73: the tickets « Archiver les livrés » moves, a work of its own being none.
+export const deliveredCount = (cards: readonly Card[]) => cards.filter((c) => c.status === "done" && c.ticket !== null).length;
 
 // FR-01: a card picked in the address, `entry=` and `pr=` of the PR's links kept.
 export function selectedKeyOf(params: { ticket: string | null; entry: string | null; pr: string | null }, cards: readonly Card[]): string | null {

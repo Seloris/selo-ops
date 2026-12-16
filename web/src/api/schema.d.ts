@@ -7323,10 +7323,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A project's tickets, the ideas, to-do items and bugs not read yet added first */
+        /** A project's tickets but the archived ones, the ideas, to-do items and bugs not read yet added first; status=archived, the archived ones alone */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    status?: "archived";
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -7409,6 +7411,71 @@ export interface paths {
                     };
                 };
                 /** @description The tickets file cannot be read */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/tickets/archive-delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive every « Livré » ticket of the project in one write, as set by hand */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description How many tickets were archived */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ArchiveDeliveredResponse"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The file could not be written (tickets_write_failed) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The tickets file cannot be read (tickets_unreadable) */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -11805,6 +11872,9 @@ export interface components {
         TicketsResponse: {
             tickets: components["schemas"]["Ticket"][];
             skippedCount: number;
+            archivedCount: number;
+            archivedLandedShas: string[];
+            archivedWaitingWorktrees: string[];
         };
         Ticket: {
             id: number;
@@ -11912,6 +11982,9 @@ export interface components {
             reportedSessionId?: string;
             /** Format: date */
             dueDate?: string;
+        };
+        ArchiveDeliveredResponse: {
+            archivedCount: number;
         };
         TicketBatch: {
             tickets: components["schemas"]["Ticket"][];

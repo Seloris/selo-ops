@@ -41,6 +41,9 @@ describe("tickets", () => {
   };
   const stored = () => JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { next: number; tickets: { id: number; status: string }[] };
   const list = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets`).expect(200)).body).tickets;
+  // BR-26: the archived tickets, read only when asked for.
+  const archived = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets?status=archived`).expect(200)).body).tickets;
+  const listAll = async () => [...(await list()), ...(await archived())].sort((a, b) => a.id - b.id);
   const create = (body: object) => request(ctx.app).post(`/v1/projects/${id}/tickets`).send(body);
   const historyOf = (body: unknown) => (body as { history: { kind: string; from: string | null; to: string | null; reason?: string }[] }).history.map((h) => [h.kind, h.from, h.to, h.reason]);
   const recordDevAgent = () => ctx.db.insert(appSettings).values({ key: "devAgents", value: { [id]: { sessionId: DEV_ID, predecessors: [] } } });
@@ -214,7 +217,7 @@ describe("tickets", () => {
       await patch(3, { status: "accepted" });
 
       // Assert
-      expect((await list()).map((t) => [t.id, t.type, t.status])).toEqual([
+      expect((await listAll()).map((t) => [t.id, t.type, t.status])).toEqual([
         [1, "bug", "accepted"],
         [2, "idea", "archived"],
         [3, "idea", "accepted"],
@@ -568,7 +571,7 @@ describe("tickets", () => {
       await request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot Export", title: "Export", isAutoMode: true, ticketId: 1 }).expect(201);
 
       // Assert
-      expect((await list())[0]).toMatchObject({ status: "archived", isStatusManual: true, stall: null });
+      expect((await archived())[0]).toMatchObject({ status: "archived", isStatusManual: true, stall: null });
     });
   });
 
@@ -702,6 +705,126 @@ describe("tickets", () => {
       // Assert
       expect(launched.status).toBe(201);
       expect(await list()).toEqual([]);
+    });
+  });
+
+  describe("archived (BR-26, `workbench` FR-73)", () => {
+    const archiveDelivered = () => request(ctx.app).post(`/v1/projects/${id}/tickets/archive-delivered`);
+    const setStatus = (n: number, status: string) => request(ctx.app).patch(`/v1/projects/${id}/tickets/${String(n)}`).send({ status }).expect(200);
+
+    it("archives every « Livré » ticket in one write, set by hand with its move in its history, the others left as they are", async () => {
+      // Arrange
+      await create({ type: "dev", title: "Export" });
+      await create({ type: "bug", title: "Crash" });
+      await create({ type: "idea", title: "Thème" });
+      await setStatus(1, "done");
+      await setStatus(2, "done");
+
+      // Act
+      const first = await archiveDelivered().expect(200);
+      const second = await archiveDelivered().expect(200);
+
+      // Assert
+      expect([first.body, second.body]).toEqual([{ archivedCount: 2 }, { archivedCount: 0 }]);
+      expect((await list()).map((t) => [t.id, t.status])).toEqual([[3, "new"]]);
+      const put = await archived();
+      expect(put.map((t) => [t.id, t.status, t.isStatusManual])).toEqual([
+        [1, "archived", true],
+        [2, "archived", true],
+      ]);
+      expect(historyOf(put[0]).at(-1)).toEqual(["status", "done", "archived", undefined]);
+    });
+
+    it("answers 404 for an unknown project and leaves an unreadable file as it is with 503", async () => {
+      // Arrange
+      writeFile(".planning/tickets.json", "{ not json");
+
+      // Act
+      const unknown = await request(ctx.app).post("/v1/projects/nope/tickets/archive-delivered");
+      const unreadable = await archiveDelivered();
+
+      // Assert
+      expect([unknown.status, unreadable.status]).toEqual([404, 503]);
+      expect(readFileSync(join(root, ".planning/tickets.json"), "utf8")).toBe("{ not json");
+    });
+
+    it("leaves the archived tickets out of a read, giving their count and landed works, and returns them alone when asked for", async () => {
+      // Arrange
+      await create({ type: "dev", title: "Export" });
+      await create({ type: "dev", title: "Thème" });
+      const doc = JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { tickets: Record<string, unknown>[] };
+      doc.tickets[0] = { ...doc.tickets[0], status: "archived", isStatusManual: true, landed: { sha: "abc1234", at: "2026-11-20T10:00:00.000Z" } };
+      writeFile(".planning/tickets.json", JSON.stringify(doc));
+
+      // Act
+      const res = ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets`).expect(200)).body);
+      const only = await archived();
+      const refused = await request(ctx.app).get(`/v1/projects/${id}/tickets?status=done`);
+
+      // Assert
+      expect(res.tickets.map((t) => t.id)).toEqual([2]);
+      expect([res.archivedCount, res.archivedLandedShas]).toEqual([1, ["abc1234"]]);
+      expect(only.map((t) => t.id)).toEqual([1]);
+      expect(refused.status).toBe(400);
+    });
+
+    it("never reads an archived ticket's idea or to-do item again, and keeps it archived on every later read", async () => {
+      // Arrange
+      writeFile(".planning/ideas.md", "# Ideas\n\n## app\n\n- 2026-10-20 — **Thème sombre:** pour le soir.\n");
+      writeFile(".planning/todo.md", "# To-do\n\n## Filtre par branche\n\n- Id: abc123\n- Launched: 2026-11-01\n");
+      await list();
+      await setStatus(1, "done");
+      await setStatus(2, "done");
+      await archiveDelivered().expect(200);
+
+      // Act
+      await list();
+      const after = await listAll();
+
+      // Assert
+      expect(after.map((t) => [t.id, t.status])).toEqual([
+        [1, "archived"],
+        [2, "archived"],
+      ]);
+      expect(stored().next).toBe(3);
+    });
+
+    it("keeps an archived ticket the person never moved archived when a session starts for it (BR-06)", async () => {
+      // Arrange
+      await create({ type: "dev", title: "Export" });
+      const doc = JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { tickets: Record<string, unknown>[] };
+      doc.tickets[0] = { ...doc.tickets[0], status: "archived", isStatusManual: false };
+      writeFile(".planning/tickets.json", JSON.stringify(doc));
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+
+      // Act
+      await request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot Export", title: "Export", isAutoMode: true, ticketId: 1 }).expect(201);
+
+      // Assert
+      expect(await list()).toEqual([]);
+      expect((await archived())[0]).toMatchObject({ status: "archived", sessionId: LAUNCHED_SESSION_ID });
+    });
+
+    it("keeps a ticket its bug archived (« écarté ») archived when the bug is launched or fixed again (BR-05)", async () => {
+      // Arrange
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
+      const ownId = rootKeyOf(seloOps);
+      const bug = buildBug({ id: "20261117-090000-1", status: "dismissed" });
+      ctx.bugs.write(`${bug.id}.json`, bug);
+      const read = async (query = "") => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${ownId}/tickets${query}`).expect(200)).body).tickets;
+      await read();
+
+      // Act
+      ctx.bugs.write(`${bug.id}.json`, { ...bug, status: "launched" });
+      const launched = await read();
+      ctx.bugs.write(`${bug.id}.json`, { ...bug, status: "fixed" });
+      await read();
+      const kept = await read("?status=archived");
+
+      // Assert
+      expect(launched).toEqual([]);
+      expect(kept.map((t) => [t.status, t.isStatusManual])).toEqual([["archived", false]]);
     });
   });
 
