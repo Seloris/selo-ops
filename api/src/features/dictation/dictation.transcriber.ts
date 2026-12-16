@@ -42,8 +42,9 @@ export function createWhisperTranscriber({ execFile = nodeExecFile as ExecFile }
       try {
         await writeFile(wav, audio);
         // `-l auto`: the language heard (whisper.cpp defaults to English); `-nt -np`: the text alone on stdout;
-        // `-t`: every logical core, whisper.cpp's default of 4 threads doubles a CPU build's time.
-        const args = ["-m", model, "-f", wav, "-l", "auto", "-nt", "-np", "-t", String(availableParallelism())];
+        // `-t`: half the logical cores: a GPU build runs as fast on 4 threads as on 16, a CPU build is
+        // about 25 % slower than on every core but leaves the machine usable while it transcribes.
+        const args = ["-m", model, "-f", wav, "-l", "auto", "-nt", "-np", "-t", String(Math.max(1, Math.floor(availableParallelism() / 2)))];
         return await new Promise<string>((resolve, reject) => {
           execFile(program, args, { timeout: TIMEOUT_MS, windowsHide: true, maxBuffer: MAX_BUFFER, encoding: "utf8" }, (error, stdout) => {
             if (error === null) return resolve(stdout.trim());

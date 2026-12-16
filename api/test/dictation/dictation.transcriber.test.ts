@@ -1,13 +1,18 @@
 import type { ExecFileException } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { availableParallelism } from "node:os";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createWhisperTranscriber, TIMEOUT_MS, type ExecFile } from "../../src/features/dictation/dictation.transcriber.js";
 import { AppError } from "../../src/shared/errors.js";
+
+const os = vi.hoisted(() => ({ cores: 16 }));
+vi.mock("node:os", async (importOriginal) => ({ ...(await importOriginal<typeof import("node:os")>()), availableParallelism: () => os.cores }));
 
 // app FR-19, FR-20, `settings` BR-07: whisper.cpp's run and its failures mapped to the API's, on a fake execFile: never whisper.cpp itself.
 
 describe("whisper.cpp transcriber", () => {
+  beforeEach(() => {
+    os.cores = 16;
+  });
   const input = { audio: Buffer.from("fake wav"), program: "C:\\whisper\\whisper-cli.exe", model: "C:\\models\\ggml-custom.bin" };
   // The fake answers as execFile's callback would, and keeps what the WAV file held while it ran.
   const execAnswering = (error: Partial<ExecFileException> | null, stdout = "", stderr = "") => {
@@ -28,7 +33,7 @@ describe("whisper.cpp transcriber", () => {
     return error as AppError;
   };
 
-  it("runs the program with the model on the WAV on every CPU thread, hidden, and answers stdout trimmed, the WAV removed", async () => {
+  it("runs the program with the model on the WAV on half the CPU threads, hidden, and answers stdout trimmed, the WAV removed", async () => {
     // Arrange
     const { fake, seen } = execAnswering(null, "\n Bonjour tout le monde. \n");
 
@@ -39,10 +44,23 @@ describe("whisper.cpp transcriber", () => {
     expect(text).toBe("Bonjour tout le monde.");
     const [file, args, options] = fake.mock.calls[0] ?? [];
     expect(file).toBe(input.program);
-    expect(args).toEqual(["-m", input.model, "-f", seen[0]?.wav, "-l", "auto", "-nt", "-np", "-t", String(availableParallelism())]);
+    expect(args).toEqual(["-m", input.model, "-f", seen[0]?.wav, "-l", "auto", "-nt", "-np", "-t", "8"]);
     expect(options).toMatchObject({ timeout: TIMEOUT_MS, windowsHide: true });
     expect(seen[0]?.content).toBe("fake wav");
     expect(existsSync(seen[0]?.wav ?? "")).toBe(false);
+  });
+
+  it("runs on one thread on a machine with a single logical core", async () => {
+    // Arrange
+    os.cores = 1;
+    const { fake } = execAnswering(null, "Bonjour.");
+
+    // Act
+    await createWhisperTranscriber({ execFile: fake }).transcribe(input);
+
+    // Assert
+    const args = fake.mock.calls[0]?.[1] ?? [];
+    expect(args[args.indexOf("-t") + 1]).toBe("1");
   });
 
   it("returns 502 dictation_failed on a non-zero exit, stderr in no message, the WAV removed", async () => {

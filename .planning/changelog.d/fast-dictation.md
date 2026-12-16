@@ -1,0 +1,1 @@
+- Modifié — La dictée n'occupe plus que la moitié des cœurs du processeur : la machine reste fluide pendant la transcription, à la même vitesse avec un whisper.cpp sur carte graphique, un peu plus lente avec un whisper.cpp sur processeur seul.

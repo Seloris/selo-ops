@@ -19,6 +19,8 @@ Shared, versioned memory for every agent and every teammate. It holds stable pro
 
 ## Entries
 
+- 2026-12-16 — Dictation on an RTX 50 (sm_120) needs a whisper.cpp CUDA build with native sm_120 code (`CUDA : ARCHS = 1200` in whisper-cli's log): the official CUDA 12.4 build stops at sm_90, so the driver JIT-compiles its kernels, about 30 s each time its compute cache misses. The host machine's build (CUDA 13.5 from pip wheels, VS 2026 BuildTools) is in `%LOCALAPPDATA%\Programs\whisper.cpp-1.9.6-cuda13-sm120`; a whisper.cpp upgrade must be rebuilt the same way.
+
 <!-- selo:begin known-failing-tests -->
 ## Known failing tests
 
