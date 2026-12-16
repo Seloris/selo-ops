@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.147 — 2026-12-16
+
+- Ajouté — « Archiver les livrés », dans l'en-tête de la colonne « Livré » du Dashboard Projet, range d'un coup tous les tickets livrés dans « Archivé » ; les tickets archivés ne sont plus relus avec le tableau ni réouverts tout seuls, on les retrouve en dépliant « Archivé ».
+
 ## 0.146 — 2026-12-14
 
 - Corrigé — L'agent dev d'un projet lit une recherche ou toute autre session de son projet : donnez-lui son identifiant en demandant de la développer, il crée les tickets et lance le développement sans que vous recopiiez sa conclusion.
