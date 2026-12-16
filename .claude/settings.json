@@ -25,7 +25,7 @@
     "selo": {
       "source": {
         "source": "directory",
-        "path": "C:/WS/webapp-factory"
+        "path": "C:/WS/ia-projects/web-factory"
       }
     }
   }
