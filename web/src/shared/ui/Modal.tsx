@@ -6,7 +6,7 @@ import styles from "./Modal.module.css";
 
 // A large native dialog over the page, open while mounted: Échap, « Fermer » or a click on the backdrop closes it.
 // `subtitle` sits under the title, `aside` before « Fermer ». `size="wide"` gives a tall, wide box whose body has no padding
-// and does not scroll, for a view that lays out and scrolls its own panes.
+// and does not scroll, for a view that lays out and scrolls its own panes; `size="full"`, that box over the whole screen.
 // `footer` stays at the bottom of the box while the body scrolls. `inline` shows it without modality, no backdrop, filling
 // its positioned parent: the page stays usable around it, and the page handles Échap. With `fullscreen` labels, an icon button beside « Fermer » fills the screen with it (the browser's too); Échap then leaves the full screen first.
 export function Modal({
@@ -25,7 +25,7 @@ export function Modal({
   title: string;
   subtitle?: ReactNode;
   aside?: ReactNode;
-  size?: "md" | "wide";
+  size?: "md" | "wide" | "full";
   closeLabel: string;
   fullscreen?: { enter: string; exit: string };
   footer?: ReactNode;
@@ -113,7 +113,7 @@ export function Modal({
         if (!inline && event.target === event.currentTarget && pressTarget.current === event.currentTarget) event.currentTarget.close();
       }}
     >
-      <div className={[styles.box, size === "wide" ? styles.wide : "", isFull ? styles.full : ""].filter(Boolean).join(" ")}>
+      <div className={[styles.box, size === "md" ? "" : styles.wide, isFull || size === "full" ? styles.full : ""].filter(Boolean).join(" ")}>
         <div className={isTitleWrapped ? `${styles.head} ${styles.titleWrapped}` : styles.head}>
           <div className={styles.titles}>
             <h2 id={titleId} className={styles.title}>

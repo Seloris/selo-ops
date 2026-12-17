@@ -35,5 +35,15 @@ export function actionsOf(a: App): AppAction[] {
   return a.heldBy === null ? ["start"] : [];
 }
 
+// `apps` FR-07: the app opened in Selo Ops, by its key, while it can still be opened; once it stops, crashes, loses its
+// URL or leaves the list, none: the view closes back to « Apps ».
+export function embeddedOf(apps: App[], key: string | null): App | null {
+  const a = key === null ? undefined : apps.find((x) => appKey(x) === key);
+  return a !== undefined && actionsOf(a).includes("open") ? a : null;
+}
+
+// `apps` FR-07: the key kept once the view closed by itself is dropped, so that a restart of the app never reopens it.
+export const keptOpenKey = (apps: App[], key: string | null) => (embeddedOf(apps, key) === null ? null : key);
+
 // `apps` FR-04, as `servers` FR-08 words it: the worktree holding the project's fixed ports.
 export const heldByText = (heldBy: NonNullable<App["heldBy"]>) => ({ branch: heldBy.branch ?? "—", components: heldBy.components.join(", ") });

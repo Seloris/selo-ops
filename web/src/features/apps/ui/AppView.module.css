@@ -1,0 +1,6 @@
+/* `apps` FR-07: the app fills the modal's body. */
+.frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+}

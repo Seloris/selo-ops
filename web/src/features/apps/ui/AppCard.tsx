@@ -20,6 +20,7 @@ export function AppCard({
   isBusy,
   error,
   onStart,
+  onOpen,
   onStop,
 }: {
   app: App;
@@ -28,6 +29,7 @@ export function AppCard({
   isBusy: boolean;
   error: string | null;
   onStart(): void;
+  onOpen(): void;
   onStop(): void;
 }) {
   const actions = actionsOf(app);
@@ -61,11 +63,17 @@ export function AppCard({
           </Button>
         )}
         {actions.includes("open") && app.url !== null && (
-          // `apps` FR-03: a plain link, in a new tab; disabled while an action is under way.
-          <ButtonLink size="sm" variant="primary" href={app.url} target="_blank" rel="noopener" aria-disabled={isBusy || undefined}>
-            <OpenIcon />
-            {t("apps.card.open")}
-          </ButtonLink>
+          <>
+            {/* `apps` FR-07: the app in Selo Ops, over the page. */}
+            <Button size="sm" variant="primary" disabled={isBusy} onClick={onOpen}>
+              <OpenIcon />
+              {t("apps.card.open")}
+            </Button>
+            {/* `apps` FR-03: a plain link, in a new tab (the default browser from the desktop app, `desktop` FR-12); disabled while an action is under way. */}
+            <ButtonLink size="sm" href={app.url} target="_blank" rel="noopener" aria-disabled={isBusy || undefined}>
+              {t("apps.card.openBrowser")}
+            </ButtonLink>
+          </>
         )}
         {actions.includes("stop") && (
           <Button size="sm" disabled={isBusy} onClick={onStop}>

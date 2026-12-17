@@ -13,7 +13,8 @@ import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { logoOf } from "../../sessions/ui/projectLogo.ts";
 import { AppActionError, useAppActionMutation, useAppsQuery, useSaveAppSettingsMutation } from "../data/useApps.ts";
 import { AppCard } from "../ui/AppCard.tsx";
-import { appKey, heldByText, shownOf, type App } from "../ui/apps.ts";
+import { AppView } from "../ui/AppView.tsx";
+import { appKey, embeddedOf, heldByText, keptOpenKey, nameOf, shownOf, type App } from "../ui/apps.ts";
 import { AppsManagePanel, type AppChange } from "../ui/AppsManagePanel.tsx";
 import styles from "./AppsPage.module.css";
 
@@ -31,6 +32,8 @@ export function AppsPage() {
   // `apps` FR-03, `server` BR-04: a stop that would end an open session's server asks first.
   const [confirm, setConfirm] = useState<{ app: App; session: string } | null>(null);
   const [isManageOpen, setManageOpen] = useState(false);
+  // `apps` FR-07: the key of the app opened in Selo Ops.
+  const [openKey, setOpenKey] = useState<string | null>(null);
 
   // Échap closes the panel, unless a window is open over it.
   useEffect(() => {
@@ -88,6 +91,10 @@ export function AppsPage() {
 
   const apps = query.data?.apps ?? [];
   const shown = shownOf(apps);
+  const embedded = embeddedOf(apps, openKey);
+  // Closed by itself (the app stopped, crashed or left the list): forgotten, so a restart does not reopen it. Only once the
+  // apps are read: a failed refresh keeps the view.
+  if (query.data !== undefined && openKey !== null && keptOpenKey(apps, openKey) === null) setOpenKey(null);
   const logoFor = (a: App) => logoOf(a.projectName, logos?.[sessionProjects?.find((p) => p.name === a.projectName)?.id ?? a.projectId]);
 
   return (
@@ -137,6 +144,7 @@ export function AppsPage() {
                   isBusy={busy.has(appKey(a))}
                   error={errors.get(appKey(a)) ?? null}
                   onStart={() => void run(a, "start")}
+                  onOpen={() => setOpenKey(appKey(a))}
                   onStop={() => void run(a, "stop")}
                 />
               ))}
@@ -149,6 +157,7 @@ export function AppsPage() {
           )}
         </Drawer>
       </div>
+      {embedded !== null && embedded.url !== null && <AppView name={nameOf(embedded)} url={embedded.url} onClose={() => setOpenKey(null)} />}
       {confirm !== null && (
         <ConfirmDialog
           isOpen

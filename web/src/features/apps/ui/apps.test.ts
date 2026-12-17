@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, appKey, defaultName, nameOf, projectsOf, shownOf, type App } from "./apps.ts";
+import { actionsOf, appKey, defaultName, embeddedOf, keptOpenKey, nameOf, projectsOf, shownOf, type App } from "./apps.ts";
 
 const app = (over: Partial<App> = {}): App => ({
   projectId: "p1",
@@ -73,5 +73,39 @@ describe("a card's actions", () => {
 
   it("offers no « Démarrer » while a worktree holds the project's fixed ports", () => {
     expect(actionsOf(app({ state: "stopped", heldBy: { branch: "claude/menus", components: ["api"] } }))).toEqual([]);
+  });
+});
+
+describe("the app opened in Selo Ops", () => {
+  it("is the app of the key while it can be opened", () => {
+    const running = app({ state: "running" });
+    expect(embeddedOf([app({ component: "admin" }), running], appKey(running))).toBe(running);
+    expect(embeddedOf([app({ state: "starting" })], appKey(app()))?.state).toBe("starting");
+    expect(embeddedOf([app({ state: "running", isLocked: true })], appKey(app()))?.isLocked).toBe(true);
+  });
+
+  it("closes once its app stops, crashes, loses its URL or leaves the list", () => {
+    expect(embeddedOf([app({ state: "stopped" })], appKey(app()))).toBeNull();
+    expect(embeddedOf([app({ state: "crashed" })], appKey(app()))).toBeNull();
+    expect(embeddedOf([app({ state: "running", url: null })], appKey(app()))).toBeNull();
+    expect(embeddedOf([], appKey(app()))).toBeNull();
+  });
+
+  it("is none while no app is opened", () => {
+    expect(embeddedOf([app({ state: "running" })], null)).toBeNull();
+  });
+});
+
+describe("the key of the app opened in Selo Ops", () => {
+  it("is kept while its app can be opened", () => {
+    expect(keptOpenKey([app({ state: "running" })], appKey(app()))).toBe(appKey(app()));
+  });
+
+  it("is dropped once the view closed by itself, so a restart does not reopen it", () => {
+    const key = keptOpenKey([app({ state: "crashed" })], appKey(app()));
+    expect(key).toBeNull();
+    expect(embeddedOf([app({ state: "running" })], key)).toBeNull();
+    expect(keptOpenKey([app({ state: "running", url: null })], appKey(app()))).toBeNull();
+    expect(keptOpenKey([app({ state: "running" })], null)).toBeNull();
   });
 });
