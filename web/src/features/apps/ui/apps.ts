@@ -1,0 +1,39 @@
+import type { components } from "../../../api/schema.d.ts";
+
+// `apps` FR-01 to FR-05: the pure rules of the launcher. No React.
+export type App = components["schemas"]["App"];
+export type AppAction = "start" | "open" | "stop";
+
+export const appKey = (a: App) => `${a.projectId}\n${a.component}`;
+// `apps` FR-02: « {projet} · {composant} » until the person names it (FR-05).
+export const defaultName = (a: App) => `${a.projectName} · ${a.component}`;
+export const nameOf = (a: App) => a.name ?? defaultName(a);
+
+const byText = (x: string, y: string) => x.localeCompare(y, "fr", { sensitivity: "base" });
+
+// `apps` FR-01: the apps the person chose to show, by name.
+export const shownOf = (apps: App[]) => apps.filter((a) => a.isShown).sort((x, y) => byText(nameOf(x), nameOf(y)));
+
+// `apps` FR-05: every app, grouped by project, projects and components by name.
+export function projectsOf(apps: App[]): { projectId: string; projectName: string; apps: App[] }[] {
+  const groups = new Map<string, { projectId: string; projectName: string; apps: App[] }>();
+  for (const a of apps) {
+    const group = groups.get(a.projectId) ?? { projectId: a.projectId, projectName: a.projectName, apps: [] };
+    group.apps.push(a);
+    groups.set(a.projectId, group);
+  }
+  const list = [...groups.values()].sort((x, y) => byText(x.projectName, y.projectName));
+  for (const g of list) g.apps.sort((x, y) => byText(x.component, y.component));
+  return list;
+}
+
+// `apps` FR-03, FR-04: a stopped or crashed app starts, unless a worktree holds its fixed ports; a running one opens and stops; a locked one only opens.
+export function actionsOf(a: App): AppAction[] {
+  const open: AppAction[] = a.url === null ? [] : ["open"];
+  if (a.isLocked) return open;
+  if (a.state === "running" || a.state === "starting") return [...open, "stop"];
+  return a.heldBy === null ? ["start"] : [];
+}
+
+// `apps` FR-04, as `servers` FR-08 words it: the worktree holding the project's fixed ports.
+export const heldByText = (heldBy: NonNullable<App["heldBy"]>) => ({ branch: heldBy.branch ?? "—", components: heldBy.components.join(", ") });

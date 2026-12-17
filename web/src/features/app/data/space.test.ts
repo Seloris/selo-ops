@@ -10,6 +10,19 @@ describe("spaces", () => {
     expect(spaceOf("/projects")).toBe("code");
   });
 
+  it("reads Apps at /apps only", () => {
+    expect(spaceOf("/apps")).toBe("apps");
+    expect(spaceOf("/apps/x")).toBe("apps");
+    expect(spaceOf("/appsx")).toBe("code");
+  });
+
+  it("opens « Apps » at first, then its last page", () => {
+    expect(pageOfSpace("apps", null)).toBe("/apps");
+    expect(pageOfSpace("apps", { apps: "/servers" })).toBe("/apps");
+    expect(pageOfSpace("apps", withLastPage(null, "/apps"))).toBe("/apps");
+    expect(pageOfSpace("code", withLastPage(null, "/apps"))).toBe("/");
+  });
+
   it("opens « Live » and « Aujourd'hui » at first", () => {
     expect(pageOfSpace("code", null)).toBe("/");
     expect(pageOfSpace("life", "broken")).toBe("/life");

@@ -51,6 +51,9 @@ import { createTicketLinkReader, createTicketService } from "./features/tickets/
 import { todosRoutes } from "./features/todos/todos.routes.js";
 import { createTodoService } from "./features/todos/todos.service.js";
 import { createSlotReader } from "./features/projects/projects.slots.js";
+import { appsRoutes } from "./features/apps/apps.routes.js";
+import { createAppService } from "./features/apps/apps.service.js";
+import { createAppSettingsStore } from "./features/apps/apps.settings.js";
 import { createChangedFiles } from "./features/servers/servers.files.js";
 import { serversRoutes } from "./features/servers/servers.routes.js";
 import type { ServerRunner } from "./features/servers/servers.runner.js";
@@ -262,6 +265,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     clock,
   });
   app.use(serversRoutes({ servers }));
+  // `apps` FR-01 to FR-06: the fronts of the base checkouts, started and stopped through the servers' own start and stop.
+  app.use(appsRoutes({ apps: createAppService({ servers, settings: createAppSettingsStore(appSettings) }) }));
   app.use(
     statsRoutes({
       stats: createStatsService({ opsExport, questions: questionRepository, titles: async () => new Map((await sessions.all()).sessions.map((s) => [s.id, s.title])), clock }),

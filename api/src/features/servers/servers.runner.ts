@@ -22,6 +22,10 @@ export interface ManifestComponent {
   reloads: boolean;
   // The services it needs.
   services: string[];
+  // Its block's `kind` (`front`, `api`, …); null when its CLAUDE.md gives none.
+  kind: string | null;
+  // The components it needs, as the manifest's `needs` (services apart).
+  needs: string[];
 }
 export interface ManifestService {
   name: string;
@@ -83,7 +87,16 @@ export function pluginOf(pluginsFile: string, root: string): { path: string; ver
 const manifestSchema = z.object({
   fixedPorts: z.boolean(),
   components: z.array(
-    z.object({ name: z.string(), path: z.string(), port: z.number().nullable(), reloads: z.boolean(), services: z.array(z.string()).catch([]), commands: z.record(z.string(), z.string()) }),
+    z.object({
+      name: z.string(),
+      path: z.string(),
+      port: z.number().nullable(),
+      reloads: z.boolean(),
+      services: z.array(z.string()).catch([]),
+      kind: z.string().nullable().catch(null),
+      needs: z.array(z.string()).catch([]),
+      commands: z.record(z.string(), z.string()),
+    }),
   ),
   services: z.array(z.object({ name: z.string(), port: z.number(), start: z.string() })),
 });
@@ -133,7 +146,7 @@ export function createPluginRunner({ pluginsFile, timeoutMs = 65_000, pollMs = 2
       return {
         fixedPorts: m.fixedPorts,
         services: m.services,
-        components: m.components.map((c) => ({ name: c.name, path: c.path, port: c.port, reloads: c.reloads, services: c.services, serve: c.commands["serve"] ?? null })),
+        components: m.components.map((c) => ({ name: c.name, path: c.path, port: c.port, reloads: c.reloads, services: c.services, kind: c.kind, needs: c.needs, serve: c.commands["serve"] ?? null })),
       };
     },
     start: async (root, names) => {

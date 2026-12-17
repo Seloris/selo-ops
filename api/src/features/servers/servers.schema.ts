@@ -186,7 +186,7 @@ const actionRefusals = {
   400: problem("A checkout or a name that is not valid"),
   403: problem("A Host or an Origin that is not allowed"),
   404: problem("No such project, checkout or server"),
-  409: problem("A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)"),
+  409: problem("A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)"),
   422: problem("selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old)"),
   502: problem("The run failed (server_start_failed, server_stop_failed), its reason as the detail"),
 };

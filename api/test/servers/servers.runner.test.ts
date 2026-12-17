@@ -21,7 +21,7 @@ export const main = async (names, { cwd, out }) => {
 if (process.argv[2] === "--stop") { writeFileSync(join(process.cwd(), "stop.json"), JSON.stringify(process.argv.slice(3))); process.exit(process.argv[3] === "refused" ? 1 : 0); }
 `;
 const STUB_MANIFEST = `export const readManifest = (dir) => ({ root: dir, fixedPorts: false, services: [{ name: "azurite", port: 10000, start: "azurite" }],
-  components: [{ name: "api", path: "api", port: 3000, reloads: true, needs: [], services: ["azurite"], commands: { serve: "npm run dev", test: "x" } }, { name: "lib", path: "lib", port: null, reloads: false, needs: [], services: [], commands: {} }] });
+  components: [{ name: "api", path: "api", port: 3000, reloads: true, needs: [], services: ["azurite"], kind: "api", commands: { serve: "npm run dev", test: "x" } }, { name: "lib", path: "lib", port: null, reloads: false, needs: [], services: [], commands: {} }] });
 `;
 
 const spawned: number[] = [];
@@ -89,7 +89,7 @@ describe("createPluginRunner", { timeout: 30_000 }, () => {
     expect(manifest).toEqual({
       fixedPorts: false,
       services: [{ name: "azurite", port: 10000, start: "azurite" }],
-      components: [{ name: "api", path: "api", port: 3000, reloads: true, services: ["azurite"], serve: "npm run dev" }, { name: "lib", path: "lib", port: null, reloads: false, services: [], serve: null }],
+      components: [{ name: "api", path: "api", port: 3000, reloads: true, services: ["azurite"], kind: "api", needs: [], serve: "npm run dev" }, { name: "lib", path: "lib", port: null, reloads: false, services: [], kind: null, needs: [], serve: null }],
     });
   });
 

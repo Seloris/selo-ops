@@ -14,6 +14,8 @@ export const problemDetailsSchema = z
     quota: z.object({ window: z.enum(["fiveHour", "sevenDay"]), utilization: z.number(), resetsAt: z.string().nullable() }).optional(),
     // `servers` FR-09: a port_held refusal's port and the program listening on it (an RFC 9457 extension).
     held: z.object({ port: z.number().int(), program: z.string().nullable(), pid: z.number().int().nullable() }).optional(),
+    // `server` BR-08: a fixed_ports_held refusal's checkout holding the ports, by branch, and its components (an RFC 9457 extension).
+    heldBy: z.object({ branch: z.string().nullable(), components: z.array(z.string()) }).optional(),
   })
   .meta({ id: "ProblemDetails" });
 

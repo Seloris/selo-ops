@@ -6465,7 +6465,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6564,7 +6564,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6663,7 +6663,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6762,7 +6762,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10162,6 +10162,286 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every app: a front with a serve command of a project's base checkout, its state and the person's settings */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The apps */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AppsResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/apps/{project}/{component}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts an app and the components it needs on its base checkout, through the servers' start */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    project: string;
+                    component: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Started */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A Host or an Origin that is not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such app */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A locked or demo app (server_locked), fixed ports held by another checkout (fixed_ports_held, with `heldBy`; fixed_ports_slot), a port held by another program (port_held, with `held`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description selo-flow missing (plugin_missing) or too old (plugin_too_old) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The run failed (server_start_failed), its reason as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/apps/{project}/{component}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stops an app and the components it needs that no other running component of its checkout needs */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    project: string;
+                    component: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isConfirmed?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Stopped */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A Host or an Origin that is not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such app */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A locked or demo app (server_locked), an open session's server not confirmed (session_server) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The stop failed (server_stop_failed), its reason as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/apps/{project}/{component}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Shows or hides an app, names it, describes it */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    project: string;
+                    component: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isShown?: boolean;
+                        name?: string;
+                        description?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The app */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["App"];
+                    };
+                };
+                /** @description Not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A Host or an Origin that is not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such app */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10220,6 +10500,10 @@ export interface components {
                 port: number;
                 program: string | null;
                 pid: number | null;
+            };
+            heldBy?: {
+                branch: string | null;
+                components: string[];
             };
         };
         PendingBuilds: {
@@ -12116,6 +12400,31 @@ export interface components {
             name: string | null;
             touches: string[];
             at: string | null;
+        };
+        AppsResponse: {
+            apps: components["schemas"]["App"][];
+        };
+        App: {
+            projectId: string;
+            projectName: string;
+            component: string;
+            name: string | null;
+            description: string | null;
+            isShown: boolean;
+            url: string | null;
+            state: components["schemas"]["ServerState"];
+            startedAt: string | null;
+            lastLine: string | null;
+            isLocked: boolean;
+            heldBy: {
+                branch: string | null;
+                components: string[];
+            } | null;
+            stopSession: {
+                component: string;
+                sessionId: string | null;
+                sessionTitle: string | null;
+            } | null;
         };
     };
     responses: never;

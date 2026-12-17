@@ -10,6 +10,11 @@ export const router = createBrowserRouter([
         index: true,
         lazy: async () => ({ Component: (await import("./features/sessions/pages/SessionsLivePage.tsx")).SessionsLivePage }),
       },
+      // app FR-38, apps FR-01: the Apps space, one page.
+      {
+        path: "apps",
+        lazy: async () => ({ Component: (await import("./features/apps/pages/AppsPage.tsx")).AppsPage }),
+      },
       {
         path: "projects",
         lazy: async () => ({ Component: (await import("./features/projects/pages/ProjectsPage.tsx")).ProjectsPage }),

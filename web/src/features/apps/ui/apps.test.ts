@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { actionsOf, appKey, defaultName, nameOf, projectsOf, shownOf, type App } from "./apps.ts";
+
+const app = (over: Partial<App> = {}): App => ({
+  projectId: "p1",
+  projectName: "shop",
+  component: "web",
+  name: null,
+  description: null,
+  isShown: true,
+  url: "http://localhost:5173",
+  state: "stopped",
+  startedAt: null,
+  lastLine: null,
+  isLocked: false,
+  heldBy: null,
+  stopSession: null,
+  ...over,
+});
+
+describe("app names", () => {
+  it("reads « {projet} · {composant} » until the person names it", () => {
+    expect(defaultName(app())).toBe("shop · web");
+    expect(nameOf(app())).toBe("shop · web");
+    expect(nameOf(app({ name: "Boutique" }))).toBe("Boutique");
+  });
+
+  it("keys an app by its project and its component", () => {
+    expect(appKey(app())).not.toBe(appKey(app({ component: "admin" })));
+    expect(appKey(app())).not.toBe(appKey(app({ projectId: "p2" })));
+  });
+});
+
+describe("the apps shown", () => {
+  it("keeps the apps the person shows, by name", () => {
+    const apps = [app({ component: "zeta" }), app({ component: "admin", isShown: false }), app({ component: "b", name: "Alpha" }), app({ projectName: "Été", component: "web" })];
+    expect(shownOf(apps).map(nameOf)).toEqual(["Alpha", "Été · web", "shop · zeta"]);
+  });
+
+  it("shows none by default", () => {
+    expect(shownOf([app({ isShown: false })])).toEqual([]);
+    expect(shownOf([])).toEqual([]);
+  });
+});
+
+describe("the apps by project", () => {
+  it("groups every app under its project, projects and components by name", () => {
+    const groups = projectsOf([app({ projectId: "p2", projectName: "zoo", component: "web" }), app({ component: "web", isShown: false }), app({ component: "admin" })]);
+    expect(groups.map((g) => g.projectName)).toEqual(["shop", "zoo"]);
+    expect(groups[0]?.apps.map((a) => a.component)).toEqual(["admin", "web"]);
+  });
+});
+
+describe("a card's actions", () => {
+  it("offers « Démarrer » to a stopped or crashed app", () => {
+    expect(actionsOf(app({ state: "stopped" }))).toEqual(["start"]);
+    expect(actionsOf(app({ state: "crashed" }))).toEqual(["start"]);
+  });
+
+  it("offers « Ouvrir » and « Arrêter » to a running or starting app", () => {
+    expect(actionsOf(app({ state: "running" }))).toEqual(["open", "stop"]);
+    expect(actionsOf(app({ state: "starting" }))).toEqual(["open", "stop"]);
+  });
+
+  it("offers no « Ouvrir » without a URL", () => {
+    expect(actionsOf(app({ state: "running", url: null }))).toEqual(["stop"]);
+  });
+
+  it("offers « Ouvrir » alone to a locked app", () => {
+    expect(actionsOf(app({ state: "running", isLocked: true }))).toEqual(["open"]);
+    expect(actionsOf(app({ state: "running", isLocked: true, url: null }))).toEqual([]);
+  });
+
+  it("offers no « Démarrer » while a worktree holds the project's fixed ports", () => {
+    expect(actionsOf(app({ state: "stopped", heldBy: { branch: "claude/menus", components: ["api"] } }))).toEqual([]);
+  });
+});

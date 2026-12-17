@@ -12,7 +12,7 @@ import type { StoredSettings } from "../features/servers/servers.settings.js";
 // harbor-mobile fixed ports, two servers « Lancé ailleurs », Azurite and a SQL Server « vu seulement »; ledger-api no selo.yaml.
 // A fake runner and a fake machine: its actions rewrite these records only, never start nor stop anything.
 
-const component = (name: string, path: string, port: number, serve: string, extra: Partial<RunManifest["components"][number]> = {}) => ({ name, path, port, serve, reloads: false, services: [], ...extra });
+const component = (name: string, path: string, port: number, serve: string, extra: Partial<RunManifest["components"][number]> = {}) => ({ name, path, port, serve, reloads: false, services: [], kind: null, needs: [], ...extra });
 
 export async function seedDemoServers(root: string, now: number, appSettings: AppSettingsRepository): Promise<{ runner: ServerRunner; system: ServerSystem }> {
   const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000).toISOString();
@@ -24,16 +24,16 @@ export async function seedDemoServers(root: string, now: number, appSettings: Ap
   const worktree = (project: string, name: string) => `${project}/.claude/worktrees/${name}`;
   const seloDir = (project: string) => join(project, ".git", "selo");
 
-  const seloManifest: RunManifest = { fixedPorts: false, services: [], components: [component("api", "api", 3000, "npm run dev", { reloads: true }), component("web", "web", 5173, "npm run dev", { reloads: true })] };
+  const seloManifest: RunManifest = { fixedPorts: false, services: [], components: [component("api", "api", 3000, "npm run dev", { reloads: true }), component("web", "web", 5173, "npm run dev", { reloads: true, kind: "front", needs: ["api"] })] };
   const atelierManifest: RunManifest = {
     fixedPorts: false,
     services: [{ name: "mailpit", port: 8025, start: "mailpit" }],
-    components: [component("api", "api", 3000, "npm start", { services: ["mailpit"] }), component("web", "web", 5173, "npx vite")],
+    components: [component("api", "api", 3000, "npm start", { services: ["mailpit"] }), component("web", "web", 5173, "npx vite", { kind: "front", needs: ["api"] })],
   };
   const harborManifest: RunManifest = {
     fixedPorts: true,
     services: [{ name: "azurite", port: 10000, start: "azurite --silent" }],
-    components: [component("api", "src/Harbor.Api", 7001, "dotnet run", { services: ["azurite"] }), component("backoffice", "src/Harbor.Web", 4201, "npx nx serve backoffice"), component("frontoffice", "src/Harbor.Web", 4200, "npx nx serve frontoffice")],
+    components: [component("api", "src/Harbor.Api", 7001, "dotnet run", { services: ["azurite"] }), component("backoffice", "src/Harbor.Web", 4201, "npx nx serve backoffice", { kind: "front", needs: ["api"] }), component("frontoffice", "src/Harbor.Web", 4200, "npx nx serve frontoffice", { kind: "front", needs: ["api"] })],
   };
   const manifests = new Map<string, RunManifest>([
     [key(seloOps), seloManifest],
@@ -121,6 +121,11 @@ export async function seedDemoServers(root: string, now: number, appSettings: Ap
     },
   };
   await appSettings.write("servers", settings);
+  // `apps` FR-05: two of the demo's fronts shown in « Apps », one named and described.
+  await appSettings.write("apps", {
+    [id(atelier)]: { web: { isShown: true } },
+    [id(harbor)]: { frontoffice: { isShown: true, name: "Harbor client", description: "Le portail des clients, sur develop" } },
+  });
 
   const answering = new Set([3900, 3901, 6379]);
   let processes: ListeningProcess[] = [

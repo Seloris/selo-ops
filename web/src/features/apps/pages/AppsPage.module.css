@@ -1,0 +1,100 @@
+/* The content scrolls beside the « Gérer les apps » panel, as the servers page's. */
+.app {
+  --drawer-w: clamp(380px, 36vw, 480px);
+  height: calc(100vh - var(--app-header-h, 0px));
+  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+  /* clip, not hidden: a closed panel parked off-screen must never be scrolled into view. */
+  overflow: clip;
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: clip;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  padding: 0 32px 32px;
+}
+
+.content > * {
+  width: 100%;
+  max-width: 1120px;
+  box-sizing: border-box;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 18px 0 0;
+}
+
+.sub {
+  margin: 0;
+  font-size: 0.93em;
+  color: var(--text-muted);
+}
+
+.manage {
+  margin-left: auto;
+  align-self: center;
+}
+
+/* `apps` FR-01: the cards in a grid, one per line below 640 px. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.empty {
+  margin: 0;
+  padding: 18px 16px;
+  text-align: center;
+  font-size: 0.9em;
+  color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+.empty b {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+@media (max-width: 900px) {
+  .content {
+    padding: 0 16px 32px;
+  }
+}
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -13,9 +13,9 @@ export const MANIFEST: RunManifest = {
   fixedPorts: false,
   services: [{ name: "mailpit", port: 8025, start: "mailpit" }],
   components: [
-    { name: "api", path: "api", port: 3000, serve: "npm start", reloads: false, services: ["mailpit"] },
-    { name: "web", path: "web", port: 5173, serve: "npx vite", reloads: false, services: [] },
-    { name: "lib", path: "lib", port: null, serve: null, reloads: false, services: [] },
+    { name: "api", path: "api", port: 3000, serve: "npm start", reloads: false, services: ["mailpit"], kind: "api", needs: [] },
+    { name: "web", path: "web", port: 5173, serve: "npx vite", reloads: false, services: [], kind: "front", needs: ["api"] },
+    { name: "lib", path: "lib", port: null, serve: null, reloads: false, services: [], kind: null, needs: [] },
   ],
 };
 

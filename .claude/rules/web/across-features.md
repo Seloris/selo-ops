@@ -94,6 +94,11 @@ The only imports from another feature, by the page or feature that reads, then b
 
 - **sessions:** `useSessionsQuery` (its `projects` matched by name), `useProjectLogosQuery`, `LogoTile` of `ProjectLogo.tsx` and `logoOf` of `projectLogo.ts`, for a project's logo (servers FR-02); `ProjectChecklist`, and `orderedBy`, `SESSIONS_SETTINGS_KEY`, `projectOrderOf` and `hiddenProjectsOf` of `projectOrder.ts`, for Sessions live's « Projets » selection and order (servers FR-16); `parseFolded` and `toggleFolded` of `agentsStrip.ts`, for its folds (servers FR-17).
 
+## Apps page
+
+- **sessions:** `useSessionsQuery` (its `projects` matched by name), `useProjectLogosQuery` and `logoOf` of `projectLogo.ts`, `LogoTile` of `ProjectLogo.tsx`, for a project's logo (apps FR-02).
+- **servers:** `StatePill` of `ServerRows.tsx`, `ageText`, `hostOf` and the `Tone` type of `servers.ts`, for a card's state, URL and « depuis {durée} » (apps FR-02), and the servers' words (`servers.state.*`, `servers.error.*`, `servers.confirm.*`) for its states, refusals and stop confirmation (apps FR-03, FR-04).
+
 ## Question sheets
 
 - **sessions:**

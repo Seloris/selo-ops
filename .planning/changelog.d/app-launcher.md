@@ -1,0 +1,1 @@
+- Ajouté — Un nouvel espace « Apps », avant Code et LifeOS, lance tes apps sur le checkout principal de leur projet : chaque carte démarre l'app avec ce dont elle a besoin, l'ouvre et l'arrête, et « Gérer les apps » choisit celles à afficher, leur nom et leur description. ([blueprint](blueprints/2026-12-17-app-launcher.md))

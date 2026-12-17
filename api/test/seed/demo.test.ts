@@ -27,6 +27,7 @@ import { seedDemoServers } from "../../src/seed/demo.servers.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { normRoot } from "../../src/features/sessions/sessions.outside.js";
 import { serversResponseSchema } from "../../src/features/servers/servers.schema.js";
+import { appsResponseSchema } from "../../src/features/apps/apps.schema.js";
 
 async function demoApp() {
   const dir = mkdtempSync(join(tmpdir(), "selo-ops-demo-test-"));
@@ -98,6 +99,24 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(body.crashedCount).toBeGreaterThan(0);
     const restarted = after.projects.find((p) => p.name === "atelier-web")?.checkouts.find((c) => c.worktree === "size-guide")?.servers.find((s) => s.name === "api");
     expect(restarted?.state).toBe("running");
+  });
+
+  // `apps` FR-01 to FR-05: the demo's fronts as apps, two of them shown, started on the fake runner.
+  it("seeds the fronts of the base checkouts as apps, two shown, and starts one on its fakes", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const { apps } = appsResponseSchema.parse((await request(app).get("/v1/apps").expect(200)).body);
+    const front = apps.find((a) => a.projectName === "harbor-mobile" && a.component === "frontoffice");
+    await request(app).post(`/v1/apps/${front?.projectId ?? ""}/frontoffice/start`).expect(204);
+    const after = appsResponseSchema.parse((await request(app).get("/v1/apps").expect(200)).body).apps;
+
+    // Assert
+    expect(apps.map((a) => `${a.projectName}/${a.component}`).sort()).toEqual(["atelier-web/web", "harbor-mobile/backoffice", "harbor-mobile/frontoffice", "selo-ops/web"]);
+    expect(apps.filter((a) => a.isShown).map((a) => [a.component, a.name]).sort()).toEqual([["frontoffice", "Harbor client"], ["web", null]]);
+    expect(apps.find((a) => a.component === "backoffice")?.isLocked).toBe(true);
+    expect(after.find((a) => a.component === "frontoffice")?.state).toBe("running");
   });
 
   it("suggests a ticket and sizes a to-do without Claude Code, in the shape the API validates", async () => {

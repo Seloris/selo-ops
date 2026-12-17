@@ -66,7 +66,11 @@ export function AppHeader({
         <img className={styles.mark} src={look === "idle" ? "/icon.svg" : `/icon-${look}.svg`} alt={t(`app.brand.look.${look}`)} />
         <span className={styles.wordmark}>
           {t("app.brand.name")}{" "}
-          {space.current === "life" ? <span className={styles.lifeSuffix}>{t("app.brand.lifeSuffix")}</span> : <span className={styles.suffix}>{t("app.brand.suffix")}</span>}
+          {space.current === "life" ? (
+            <span className={styles.lifeSuffix}>{t("app.brand.lifeSuffix")}</span>
+          ) : (
+            <span className={styles.suffix}>{t(space.current === "apps" ? "app.brand.appsSuffix" : "app.brand.suffix")}</span>
+          )}
         </span>
         <span
           className={styles.version}
@@ -77,7 +81,7 @@ export function AppHeader({
         {update !== null && <UpdateBadge {...update} />}
       </span>
       <SpaceSwitch {...space} />
-      {/* app FR-38: in LifeOS, its side column replaces the tabs. */}
+      {/* app FR-38: Apps has no tabs; in LifeOS, its side column replaces them. */}
       {space.current === "code" && (
         <NavTabs
           label={t("app.nav.label")}
@@ -111,8 +115,8 @@ export function AppHeader({
   );
 }
 
-// app FR-38: « Code · LifeOS », the current space highlighted; « Code » carries in amber the sessions « à traiter » while
-// LifeOS is shown, « LifeOS » its to-dos late or due today, neutral; none at 0.
+// app FR-38: « Apps · Code · LifeOS », the current space highlighted; « Code » carries in amber the sessions « à traiter »
+// while Apps or LifeOS is shown, « LifeOS » its to-dos late or due today, neutral; none at 0.
 function SpaceSwitch({ current, codeCount, lifeCount, onSwitch }: { current: Space; codeCount: number; lifeCount: number; onSwitch(space: Space): void }) {
   const button = (space: Space, label: string, count: number, countTitle: string, isWarn: boolean) => (
     <button type="button" className={styles.space} aria-pressed={current === space} onClick={() => onSwitch(space)}>
@@ -126,7 +130,8 @@ function SpaceSwitch({ current, codeCount, lifeCount, onSwitch }: { current: Spa
   );
   return (
     <span className={styles.spaces} role="group" aria-label={t("app.space.label")}>
-      {button("code", t("app.space.code"), current === "life" ? codeCount : 0, t("app.space.codeCount", { count: codeCount }), true)}
+      {button("apps", t("app.space.apps"), 0, "", false)}
+      {button("code", t("app.space.code"), current === "code" ? 0 : codeCount, t("app.space.codeCount", { count: codeCount }), true)}
       {button("life", t("app.space.life"), lifeCount, t("app.space.lifeCount", { count: lifeCount }), false)}
     </span>
   );

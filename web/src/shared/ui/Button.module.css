@@ -6,6 +6,7 @@
   height: var(--control-h);
   padding: 0 18px;
   white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
   font: inherit;
   font-weight: var(--btn-weight);

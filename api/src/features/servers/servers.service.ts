@@ -71,6 +71,17 @@ export class PortHeldError extends ConflictError {
   }
 }
 
+// `server` BR-08: refused, the checkout holding the fixed ports given (`servers` FR-08).
+export class FixedPortsHeldError extends ConflictError {
+  constructor(readonly heldBy: { branch: string | null; components: string[] }) {
+    super("fixed_ports_held", `The fixed ports are held by ${heldBy.branch ?? "another checkout"}`);
+  }
+
+  override toProblemDetails(): ProblemDetails {
+    return { ...super.toProblemDetails(), heldBy: this.heldBy };
+  }
+}
+
 export interface SessionInfo {
   title: string | null;
   // Neither ended nor archived (`server` BR-04: a stop or a restart asks first).
@@ -101,6 +112,19 @@ interface ProjectView {
   runs: RunRecord[];
   serviceRecords: ServiceRecord[];
 }
+
+// A project's base checkout with its manifest, as the list read them; `source` hands that read back to start and stop.
+export interface BaseCheckoutView {
+  project: ServersProject;
+  base: ServerCheckout;
+  manifest: RunManifest;
+  source: ProjectView;
+}
+
+const baseViewOf = (v: ProjectView): BaseCheckoutView[] => {
+  const base = v.project.checkouts.find((c) => c.isBase);
+  return v.manifest === null || base === undefined || base.error !== null ? [] : [{ project: v.project, base, manifest: v.manifest, source: v }];
+};
 
 const toStartedBy = (by: RunEntry["startedBy"], sessions: Map<string, SessionInfo>): ServerStartedBy | null => {
   if (by == null) return null;
@@ -399,7 +423,7 @@ export function createServerService({
     assertNotLocked(target.rows);
     if (checkout !== null && current.manifest !== null) {
       // `server` BR-08.
-      if (target.checkout?.heldBy != null) throw new ConflictError("fixed_ports_held", `The fixed ports are held by ${target.checkout.heldBy.branch ?? "another checkout"}`);
+      if (target.checkout?.heldBy != null) throw new FixedPortsHeldError(target.checkout.heldBy);
       const components = target.rows.flatMap((r) => ("isDemo" in r.server && r.server.state !== "running" && r.server.state !== "starting" && r.server.foreign === null ? [r.server] : []));
       const manifestComponents = (await runner.manifest(target.root)).components;
       const basePorts = components.flatMap((s) => manifestComponents.find((c) => c.name === s.name)?.port ?? []);
@@ -473,8 +497,15 @@ export function createServerService({
       );
       return { projects: views.map((v) => v.project), crashedCount };
     },
-    start: (id: string, input: ServerAction) => start(id, input),
-    stop: (id: string, input: ServerAction) => stop(id, input),
+    // `apps` FR-01: every listed project's id, and the base checkouts whose manifest was read, in one read.
+    bases: async (): Promise<{ projectIds: string[]; bases: BaseCheckoutView[] }> => {
+      const { views } = await readAll(false);
+      return { projectIds: views.map((v) => v.project.id), bases: views.flatMap(baseViewOf) };
+    },
+    base: async (id: string): Promise<BaseCheckoutView | null> => baseViewOf(await viewOf(id))[0] ?? null,
+    // `base`, given, spares start and stop a second read of the project.
+    start: (id: string, input: ServerAction, base?: BaseCheckoutView) => start(id, input, base?.source),
+    stop: (id: string, input: ServerAction, base?: BaseCheckoutView) => stop(id, input, base?.source),
     restart: async (id: string, input: ServerAction) => {
       const current = await viewOf(id);
       await stop(id, input, current);
