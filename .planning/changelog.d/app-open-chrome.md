@@ -1,0 +1,1 @@
+- Corrigé — Dans l'application de bureau, « Ouvrir » sur une app de l'espace « Apps » (et l'adresse d'un serveur) ouvre enfin l'app dans le navigateur par défaut, comme les liens d'artefacts.

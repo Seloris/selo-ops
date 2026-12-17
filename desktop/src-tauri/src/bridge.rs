@@ -207,11 +207,23 @@ pub fn is_artifact_url(url: &Url) -> bool {
         && id.map(|id| id.strip_suffix('/').unwrap_or(id)).is_some_and(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
 }
 
+// `desktop` BR-05: an address of this machine, such as an app's (`apps` FR-03) or a server's, never a remote host.
+fn is_local_url(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https")
+        && matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+        && url.username().is_empty()
+        && url.password().is_none()
+}
+
+fn leaves_the_window(url: &Url) -> bool {
+    is_artifact_url(url) || is_local_url(url)
+}
+
 // `desktop` FR-12, BR-05: the window opens no other window; an artifact goes to the default browser, signed in to
-// claude.ai, where a webview's sign-in could not be relied on. ShellExecute takes the address as one argument, never
-// through a shell that would split it.
+// claude.ai, where a webview's sign-in could not be relied on, and a local address there too. ShellExecute takes the
+// address as one argument, never through a shell that would split it.
 pub fn new_window<R: tauri::Runtime>(url: Url) -> tauri::webview::NewWindowResponse<R> {
-    if is_artifact_url(&url) {
+    if leaves_the_window(&url) {
         let file = windows::core::HSTRING::from(url.as_str());
         unsafe { ShellExecuteW(None, windows::core::w!("open"), &file, None, None, SW_SHOWNORMAL) };
     }
@@ -273,6 +285,24 @@ mod tests {
         assert!(!is("https://claude.ai/artifact/abc/x"));
         assert!(!is("https://claude.ai/chat/abc"));
         assert!(!is("http://127.0.0.1:3900/help"));
+    }
+
+    #[test]
+    fn a_local_app_s_address_leaves_the_window_too() {
+        let leaves = |url: &str| leaves_the_window(&Url::parse(url).expect("a test URL"));
+        assert!(leaves("http://localhost:5173/"));
+        assert!(leaves("http://127.0.0.1:3000/todos?x=1"));
+        assert!(leaves("https://localhost:5174/"));
+        assert!(leaves("http://[::1]:5173/"));
+        assert!(leaves("https://claude.ai/artifact/69c6U4SrhCn2AZvtNNnLqN"));
+        assert!(!leaves("http://user@localhost:5173/"));
+        assert!(!leaves("http://:pw@localhost/"));
+        assert!(!leaves("http://localhost./"));
+        assert!(!leaves("http://localhost.evil.com:5173/"));
+        assert!(!leaves("http://192.168.1.10:5173/"));
+        assert!(!leaves("https://example.com/"));
+        assert!(!leaves("file:///C:/Windows/notepad.exe"));
+        assert!(!leaves("ftp://localhost/"));
     }
 
     #[test]
