@@ -1,1 +1,0 @@
-- Ajouté — Dans « Apps », « Ouvrir ici » affiche une app lancée en plein écran dans Selo Ops, « Fermer » ramène aux apps ; « Ouvrir dans le navigateur » l'ouvre toujours dans le navigateur par défaut.
