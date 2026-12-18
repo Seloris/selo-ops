@@ -1,1 +1,0 @@
-- Corrigé — « Ouvrir ici » affiche désormais en plein écran tes apps locales lancées par Selo Ops, même quand elles refusent d'habitude de s'afficher dans une autre page ; le message de refus ne reste que pour les autres apps.
