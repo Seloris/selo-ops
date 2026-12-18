@@ -1,1 +1,0 @@
-- Corrigé — Dans « Apps », « Ouvrir ici » sur une app qui refuse d'être affichée dans une autre page dit pourquoi et propose « Ouvrir dans le navigateur », au lieu d'un cadre vide « localhost a refusé de se connecter ».
