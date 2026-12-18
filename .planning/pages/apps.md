@@ -17,7 +17,7 @@ The person's own apps, each started on its project's base checkout from one card
 
 ## The app inside Selo Ops
 
-- **FR-07** — « Ouvrir ici » shows the app's page over the whole screen, inside Selo Ops, under its name and its URL, with « Ouvrir dans le navigateur » (FR-03), for an app that refuses to be shown inside another page, and « Fermer », which comes back to « Apps »; the view closes by itself once the app stops, crashes, loses its URL or leaves the list, so that the card's state and its reason read again, and a later start does not reopen it; Échap inside the app goes to the app, « Fermer » stays.
+- **FR-07** — « Ouvrir ici » shows the app's page over the whole screen, inside Selo Ops, under its name and its URL, with « Ouvrir dans le navigateur » (FR-03) and « Fermer », which comes back to « Apps »; an app whose own answer refuses to be shown inside another page (its `X-Frame-Options`, or its `Content-Security-Policy` `frame-ancestors` allowing less than any page) reads instead « Cette app refuse de s'afficher dans une autre page : ouvre-la dans le navigateur. » with « Ouvrir dans le navigateur », never an empty frame; an app that does not answer that check is shown as the browser gets it; the view closes by itself once the app stops, crashes, loses its URL or leaves the list, so that the card's state and its reason read again, and a later start does not reopen it; Échap inside the app goes to the app, « Fermer » stays.
 
 ## « Gérer les apps »
 

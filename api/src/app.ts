@@ -133,6 +133,8 @@ export interface AppContext {
   replyStopPoll?: { intervalMs: number; attempts: number };
   // `session` BR-80: how often a recreation reads the session writing its handover; 1 s unless a test says otherwise.
   handoverPollMs?: number;
+  // `apps` FR-07: how long the frame check waits for the app's answer; 3 s unless a test says otherwise.
+  appFrameTimeoutMs?: number;
   // `session` BR-42: the wait before a recipient's events go; 30 s quiet, 2 min at most, unless a test says otherwise.
   eventDebounce?: EventDebounce;
   // `session` BR-29: whether a stopped session's process still exists; the system's unless a test says otherwise.
@@ -166,7 +168,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, diskFolders = {} }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, diskFolders = {} }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -266,7 +268,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   app.use(serversRoutes({ servers }));
   // `apps` FR-01 to FR-06: the fronts of the base checkouts, started and stopped through the servers' own start and stop.
-  app.use(appsRoutes({ apps: createAppService({ servers, settings: createAppSettingsStore(appSettings) }) }));
+  app.use(appsRoutes({ apps: createAppService({ servers, settings: createAppSettingsStore(appSettings), ...(appFrameTimeoutMs === undefined ? {} : { frameTimeoutMs: appFrameTimeoutMs }) }) }));
   app.use(
     statsRoutes({
       stats: createStatsService({ opsExport, questions: questionRepository, titles: async () => new Map((await sessions.all()).sessions.map((s) => [s.id, s.title])), clock }),

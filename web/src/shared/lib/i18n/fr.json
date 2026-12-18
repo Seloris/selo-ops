@@ -2949,6 +2949,8 @@
   "apps.card.open": "Ouvrir ici",
   "apps.card.openBrowser": "Ouvrir dans le navigateur",
   "apps.embed.close": "Fermer",
+  "apps.embed.checking": "Ouverture de l'app…",
+  "apps.embed.refused": "Cette app refuse de s'afficher dans une autre page : ouvre-la dans le navigateur.",
   "apps.card.stop": "Arrêter",
   "apps.card.servers": "Voir dans Serveurs",
   "apps.manage.title": "Gérer les apps",

@@ -2,7 +2,7 @@ import { ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { RunManifest } from "../servers/servers.runner.js";
 import type { Server, ServerAction } from "../servers/servers.schema.js";
 import type { BaseCheckoutView } from "../servers/servers.service.js";
-import type { App, AppSettingsInput, AppsResponse, AppStop } from "./apps.schema.js";
+import type { App, AppFrame, AppSettingsInput, AppsResponse, AppStop } from "./apps.schema.js";
 import type { AppSettingsStore, StoredAppSettings } from "./apps.settings.js";
 
 interface AppView extends BaseCheckoutView {
@@ -38,9 +38,22 @@ const stopSessionOf = (view: AppView): App["stopSession"] => {
   return s === undefined ? null : { component: s.name, sessionId: s.startedBy?.sessionId ?? null, sessionTitle: s.startedBy?.sessionTitle ?? null };
 };
 
+// `apps` FR-07: Selo Ops is never the app's origin (another port), so X-Frame-Options DENY or SAMEORIGIN refuses it, and
+// frame-ancestors, which wins over X-Frame-Options, refuses it unless it allows any page (`*`): a list of origins
+// rarely names Selo Ops'. Several policies each apply.
+function isEmbeddable(headers: Headers): boolean {
+  const csp = headers.get("content-security-policy");
+  const ancestors = (csp ?? "")
+    .split(",")
+    .flatMap((policy) => policy.split(";").map((d) => d.trim().split(/\s+/)).filter(([name]) => name?.toLowerCase() === "frame-ancestors"));
+  if (ancestors.length > 0) return ancestors.every((sources) => sources.includes("*"));
+  return !(headers.get("x-frame-options") ?? "").split(",").some((v) => ["deny", "sameorigin"].includes(v.trim().toLowerCase()));
+}
+
 export function createAppService({
   servers,
   settings,
+  frameTimeoutMs = 3_000,
 }: {
   servers: {
     bases(): Promise<{ projectIds: string[]; bases: BaseCheckoutView[] }>;
@@ -49,6 +62,7 @@ export function createAppService({
     stop(id: string, input: ServerAction, base?: BaseCheckoutView): Promise<void>;
   };
   settings: AppSettingsStore;
+  frameTimeoutMs?: number;
 }) {
   const toApp = (view: AppView, stored: StoredAppSettings): App => {
     const { project, base, server } = view;
@@ -108,6 +122,19 @@ export function createAppService({
     list: async (): Promise<AppsResponse> => {
       const { views, stored } = await read();
       return { apps: views.map((v) => toApp(v, stored)) };
+    },
+    // `apps` FR-07: the app's own answer read here, since the browser hides a refused frame's reason from the page.
+    // An app that does not answer counts as embeddable: the frame shows what the browser gets.
+    frame: async (projectId: string, component: string): Promise<AppFrame> => {
+      const { server } = await viewOf(projectId, component);
+      if (server.url === null) return { isEmbeddable: true };
+      try {
+        const res = await fetch(server.url, { signal: AbortSignal.timeout(frameTimeoutMs) });
+        await res.body?.cancel();
+        return { isEmbeddable: isEmbeddable(res.headers) };
+      } catch {
+        return { isEmbeddable: true };
+      }
     },
     // `apps` FR-03: the app and the components it needs that do not run yet, by the servers' own start (`server` BR-02).
     start: async (projectId: string, component: string): Promise<void> => {

@@ -39,6 +39,22 @@ export function useAppsQuery() {
   });
 }
 
+// `apps` FR-07: whether the app lets Selo Ops show it, read once per opening; a failed read shows the frame.
+export function useAppFrameQuery({ projectId, component }: AppTarget) {
+  return useQuery({
+    queryKey: [...appsKeys.all, "frame", projectId, component] as const,
+    queryFn: async () => {
+      const { data, error } = await api.GET("/v1/apps/{project}/{component}/frame", { params: { path: { project: projectId, component } } });
+      if (data === undefined) throw new Error(problemMessage(error));
+      return data;
+    },
+    // Never read again while the view stays open (a focus, a reconnect); dropped once it closes.
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
 // `apps` FR-03: « Démarrer » and « Arrêter » on the app's base checkout.
 export function useAppActionMutation() {
   const queryClient = useQueryClient();

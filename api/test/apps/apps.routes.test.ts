@@ -1,8 +1,10 @@
 import { rmSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import request from "supertest";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { appSchema, appsResponseSchema } from "../../src/features/apps/apps.schema.js";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { appFrameSchema, appSchema, appsResponseSchema } from "../../src/features/apps/apps.schema.js";
 import type { RunManifest } from "../../src/features/servers/servers.runner.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { AppError } from "../../src/shared/errors.js";
@@ -206,6 +208,125 @@ describe("apps routes", () => {
       // Assert
       expect(res.status).toBe(403);
       expect(await createAppSettingsRepository(ctx.db).read("apps")).toBeUndefined();
+    });
+  });
+
+  describe("GET /v1/apps/{project}/{component}/frame", () => {
+    // `apps` FR-07: a real app on the loopback, answering with the headers each test sets.
+    let headers: Record<string, string | string[]> = {};
+    let hits = 0;
+    let appUrl = "";
+    const server = createServer((_req, res) => {
+      hits += 1;
+      res.writeHead(200, { "content-type": "text/html", ...headers });
+      res.end("<p>app</p>");
+    });
+
+    beforeAll(async () => {
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      appUrl = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+    });
+    afterAll(async () => {
+      await new Promise((resolve) => server.close(resolve));
+    });
+    beforeEach(() => {
+      headers = {};
+      hits = 0;
+    });
+
+    const frameOf = async (h: Record<string, string | string[]>, url = appUrl) => {
+      headers = h;
+      const { id, root } = seedProject(ctx, "atelier-web");
+      writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("web", 5173, { url })]));
+      return request(ctx.app).get(`/v1/apps/${id}/web/frame`);
+    };
+
+    it.each([
+      ["no framing header", {}],
+      ["frame-ancestors *", { "content-security-policy": "default-src 'self'; frame-ancestors *" }],
+      ["a CSP without frame-ancestors", { "content-security-policy": "default-src 'self'" }],
+      ["frame-ancestors * overriding X-Frame-Options", { "content-security-policy": "frame-ancestors *", "x-frame-options": "DENY" }],
+    ])("says an app with %s can be embedded", async (_case, h) => {
+      // Act
+      const res = await frameOf(h);
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(appFrameSchema.parse(res.body)).toEqual({ isEmbeddable: true });
+      expect(hits).toBe(1);
+    });
+
+    it.each([
+      ["X-Frame-Options DENY", { "x-frame-options": "DENY" }],
+      ["X-Frame-Options sameorigin", { "x-frame-options": "sameorigin" }],
+      ["frame-ancestors 'none'", { "content-security-policy": "default-src 'self'; frame-ancestors 'none'" }],
+      ["frame-ancestors 'self'", { "content-security-policy": "frame-ancestors 'self' http://localhost:4000" }],
+      ["both, as a helmet app sends them", { "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" }],
+      ["two policies, one of them refusing", { "content-security-policy": ["frame-ancestors *", "frame-ancestors 'none'"] }],
+    ])("says an app sending %s refuses to be embedded", async (_case, h) => {
+      // Act
+      const res = await frameOf(h);
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ isEmbeddable: false });
+    });
+
+    it("says an app that does not answer can be embedded, the frame showing what the browser gets", async () => {
+      // Arrange
+      const closed = createServer();
+      await new Promise<void>((resolve) => closed.listen(0, "127.0.0.1", resolve));
+      const url = `http://127.0.0.1:${String((closed.address() as AddressInfo).port)}`;
+      await new Promise((resolve) => closed.close(resolve));
+
+      // Act
+      const res = await frameOf({}, url);
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ isEmbeddable: true });
+    });
+
+    it("says an app that accepts the connection but never answers can be embedded, once the check gives up", async () => {
+      // Arrange
+      const silent = createServer(() => undefined);
+      await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+      const url = `http://127.0.0.1:${String((silent.address() as AddressInfo).port)}`;
+
+      try {
+        // Act
+        const res = await frameOf({}, url);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ isEmbeddable: true });
+      } finally {
+        silent.closeAllConnections();
+        await new Promise((resolve) => silent.close(resolve));
+      }
+    });
+
+    it.each([
+      ["a component that is no front", "api"],
+      ["an unknown component", "nope"],
+    ])("answers 404 for %s", async (_case, component) => {
+      // Arrange
+      const { id } = seedProject(ctx, "atelier-web");
+
+      // Act
+      const res = await request(ctx.app).get(`/v1/apps/${id}/${component}/frame`);
+
+      // Assert
+      expect(res.status).toBe(404);
+      expect(hits).toBe(0);
+    });
+
+    it("answers 404 for an unknown project", async () => {
+      // Act
+      const res = await request(ctx.app).get("/v1/apps/nope/web/frame");
+
+      // Assert
+      expect(res.status).toBe(404);
     });
   });
 

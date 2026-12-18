@@ -4,6 +4,7 @@ import { appParamsSchema, appSettingsInputSchema, appStopSchema } from "./apps.s
 import type { AppService } from "./apps.service.js";
 
 const start = { params: appParamsSchema };
+const frame = { params: appParamsSchema };
 const stop = { params: appParamsSchema, body: appStopSchema };
 const settings = { params: appParamsSchema, body: appSettingsInputSchema };
 
@@ -12,6 +13,10 @@ export function appsRoutes({ apps }: { apps: AppService }): Router {
   const router = Router();
   router.get("/v1/apps", async (_req, res) => {
     res.json(await apps.list());
+  });
+  router.get("/v1/apps/:project/:component/frame", validate(frame), async (_req, res) => {
+    const { params } = inputOf<typeof frame>(res);
+    res.json(await apps.frame(params.project, params.component));
   });
   router.post("/v1/apps/:project/:component/start", validate(start), async (_req, res) => {
     const { params } = inputOf<typeof start>(res);

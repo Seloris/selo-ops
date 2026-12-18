@@ -9481,6 +9481,17 @@
           "heldBy",
           "stopSession"
         ]
+      },
+      "AppFrame": {
+        "type": "object",
+        "properties": {
+          "isEmbeddable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isEmbeddable"
+        ]
       }
     },
     "parameters": {}
@@ -20591,6 +20602,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AppsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{project}/{component}/frame": {
+      "get": {
+        "summary": "Whether the app lets Selo Ops show it inside its own page, read from the headers its URL answers with",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "project",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]{1,100}$"
+            },
+            "required": true,
+            "name": "component",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Embeddable or not; an app that does not answer counts as embeddable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppFrame"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such app",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }

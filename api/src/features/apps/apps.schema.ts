@@ -31,6 +31,8 @@ export const appSchema = z
   .meta({ id: "App" });
 
 export const appsResponseSchema = z.object({ apps: z.array(appSchema) }).meta({ id: "AppsResponse" });
+// `apps` FR-07: false when the app's own headers forbid another page to show it (X-Frame-Options, CSP frame-ancestors).
+export const appFrameSchema = z.object({ isEmbeddable: z.boolean() }).meta({ id: "AppFrame" });
 
 const NAME = /^[\w.-]{1,100}$/;
 export const appParamsSchema = z.object({ project: z.string().min(1), component: z.string().regex(NAME) });
@@ -47,6 +49,7 @@ export const appSettingsInputSchema = z.object({
 
 export type App = z.infer<typeof appSchema>;
 export type AppsResponse = z.infer<typeof appsResponseSchema>;
+export type AppFrame = z.infer<typeof appFrameSchema>;
 export type AppStop = z.infer<typeof appStopSchema>;
 export type AppSettingsInput = z.infer<typeof appSettingsInputSchema>;
 
@@ -54,6 +57,13 @@ const problem = (description: string) => ({ description, content: { "application
 const json = (description: string, schema: z.ZodType) => ({ description, content: { "application/json": { schema } } });
 
 registry.registerPath({ method: "get", path: "/v1/apps", summary: "Every app: a front with a serve command of a project's base checkout, its state and the person's settings", responses: { 200: json("The apps", appsResponseSchema) } });
+registry.registerPath({
+  method: "get",
+  path: "/v1/apps/{project}/{component}/frame",
+  summary: "Whether the app lets Selo Ops show it inside its own page, read from the headers its URL answers with",
+  request: { params: appParamsSchema },
+  responses: { 200: json("Embeddable or not; an app that does not answer counts as embeddable", appFrameSchema), 404: problem("No such app") },
+});
 registry.registerPath({
   method: "post",
   path: "/v1/apps/{project}/{component}/start",

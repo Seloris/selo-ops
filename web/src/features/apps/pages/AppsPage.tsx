@@ -157,7 +157,7 @@ export function AppsPage() {
           )}
         </Drawer>
       </div>
-      {embedded !== null && embedded.url !== null && <AppView name={nameOf(embedded)} url={embedded.url} onClose={() => setOpenKey(null)} />}
+      {embedded !== null && embedded.url !== null && <AppView target={embedded} name={nameOf(embedded)} url={embedded.url} onClose={() => setOpenKey(null)} />}
       {confirm !== null && (
         <ConfirmDialog
           isOpen

@@ -4,3 +4,14 @@
   width: 100%;
   border: 0;
 }
+
+/* `apps` FR-07: an app that refuses to be shown here, its reason and the way out, in the middle of the body. */
+.refused {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+}
