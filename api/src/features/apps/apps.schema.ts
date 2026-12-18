@@ -31,8 +31,9 @@ export const appSchema = z
   .meta({ id: "App" });
 
 export const appsResponseSchema = z.object({ apps: z.array(appSchema) }).meta({ id: "AppsResponse" });
-// `apps` FR-07: false when the app's own headers forbid another page to show it (X-Frame-Options, CSP frame-ancestors).
-export const appFrameSchema = z.object({ isEmbeddable: z.boolean() }).meta({ id: "AppFrame" });
+// `apps` FR-07: isEmbeddable false when the app's own headers forbid another page to show it (X-Frame-Options, CSP
+// frame-ancestors); proxyPort, the loopback port that serves such an app without them, null when it has none.
+export const appFrameSchema = z.object({ isEmbeddable: z.boolean(), proxyPort: z.number().int().nullable() }).meta({ id: "AppFrame" });
 
 const NAME = /^[\w.-]{1,100}$/;
 export const appParamsSchema = z.object({ project: z.string().min(1), component: z.string().regex(NAME) });
@@ -62,7 +63,7 @@ registry.registerPath({
   path: "/v1/apps/{project}/{component}/frame",
   summary: "Whether the app lets Selo Ops show it inside its own page, read from the headers its URL answers with",
   request: { params: appParamsSchema },
-  responses: { 200: json("Embeddable or not; an app that does not answer counts as embeddable", appFrameSchema), 404: problem("No such app") },
+  responses: { 200: json("Embeddable or not, and the proxy that shows a refusing app; an app that does not answer counts as embeddable", appFrameSchema), 404: problem("No such app") },
 });
 registry.registerPath({
   method: "post",

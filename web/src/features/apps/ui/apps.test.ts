@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, appKey, defaultName, embeddedOf, keptOpenKey, nameOf, projectsOf, shownOf, type App } from "./apps.ts";
+import { actionsOf, appKey, defaultName, embeddedOf, frameSrcOf, keptOpenKey, nameOf, projectsOf, shownOf, type App } from "./apps.ts";
 
 const app = (over: Partial<App> = {}): App => ({
   projectId: "p1",
@@ -107,5 +107,33 @@ describe("the key of the app opened in Selo Ops", () => {
     expect(embeddedOf([app({ state: "running" })], key)).toBeNull();
     expect(keptOpenKey([app({ state: "running", url: null })], appKey(app()))).toBeNull();
     expect(keptOpenKey([app({ state: "running" })], null)).toBeNull();
+  });
+});
+
+describe("the frame's address", () => {
+  const url = "http://localhost:4322/board?x=1#top";
+  const local = { protocol: "http:", hostname: "127.0.0.1" };
+  const refused = { isEmbeddable: false, proxyPort: 51234 };
+
+  it("shows the app itself when it can be embedded, or when the check failed", () => {
+    expect(frameSrcOf(url, { isEmbeddable: true, proxyPort: null }, local)).toBe(url);
+    expect(frameSrcOf(url, undefined, local)).toBe(url);
+  });
+
+  it.each([
+    ["127.0.0.1", "http://127.0.0.1:51234/board?x=1#top"],
+    ["localhost", "http://localhost:51234/board?x=1#top"],
+    ["LocalHost", "http://localhost:51234/board?x=1#top"],
+    ["[::1]", "http://[::1]:51234/board?x=1#top"],
+  ])("shows a refusing app through its proxy on the page's own name %s, its path kept", (hostname, expected) => {
+    expect(frameSrcOf(url, refused, { protocol: "http:", hostname })).toBe(expected);
+  });
+
+  it.each([
+    ["no proxy", { isEmbeddable: false, proxyPort: null }, local],
+    ["a page reached from another machine", refused, { protocol: "http:", hostname: "selo-pc" }],
+    ["a page served over HTTPS", refused, { protocol: "https:", hostname: "localhost" }],
+  ])("shows the refusal with %s", (_case, frame, page) => {
+    expect(frameSrcOf(url, frame, page)).toBeNull();
   });
 });

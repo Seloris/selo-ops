@@ -10218,7 +10218,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Embeddable or not; an app that does not answer counts as embeddable */
+                /** @description Embeddable or not, and the proxy that shows a refusing app; an app that does not answer counts as embeddable */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -12476,6 +12476,7 @@ export interface components {
         };
         AppFrame: {
             isEmbeddable: boolean;
+            proxyPort: number | null;
         };
     };
     responses: never;

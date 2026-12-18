@@ -9487,10 +9487,17 @@
         "properties": {
           "isEmbeddable": {
             "type": "boolean"
+          },
+          "proxyPort": {
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
-          "isEmbeddable"
+          "isEmbeddable",
+          "proxyPort"
         ]
       }
     },
@@ -20634,7 +20641,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Embeddable or not; an app that does not answer counts as embeddable",
+            "description": "Embeddable or not, and the proxy that shows a refusing app; an app that does not answer counts as embeddable",
             "content": {
               "application/json": {
                 "schema": {

@@ -1,9 +1,11 @@
 import { rmSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import type { Duplex } from "node:stream";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { isLoopbackUrl, PROXY_FRAME_ANCESTORS, withoutFrameRefusal } from "../../src/features/apps/apps.proxy.js";
 import { appFrameSchema, appSchema, appsResponseSchema } from "../../src/features/apps/apps.schema.js";
 import type { RunManifest } from "../../src/features/servers/servers.runner.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
@@ -216,9 +218,13 @@ describe("apps routes", () => {
     let headers: Record<string, string | string[]> = {};
     let hits = 0;
     let appUrl = "";
-    const server = createServer((_req, res) => {
+    let seen: IncomingHttpHeaders = {};
+    const server = createServer((req, res) => {
       hits += 1;
-      res.writeHead(200, { "content-type": "text/html", ...headers });
+      seen = req.headers;
+      const moved: Record<string, string> = { "/moved": `${appUrl}/home`, "/alias": `${appUrl.replace("127.0.0.1", "localhost")}/home`, "/away": `http://localhost.evil.example:${new URL(appUrl).port}/x` };
+      if (req.url !== undefined && req.url in moved) res.writeHead(302, { location: moved[req.url] });
+      else res.writeHead(200, { "content-type": "text/html", ...headers });
       res.end("<p>app</p>");
     });
 
@@ -227,18 +233,27 @@ describe("apps routes", () => {
       appUrl = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
     });
     afterAll(async () => {
+      server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
     });
     beforeEach(() => {
       headers = {};
       hits = 0;
+      seen = {};
     });
 
-    const frameOf = async (h: Record<string, string | string[]>, url = appUrl) => {
+    const frameOf = async (h: Record<string, string | string[]>, url = appUrl, extra: object = {}) => {
       headers = h;
       const { id, root } = seedProject(ctx, "atelier-web");
-      writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("web", 5173, { url })]));
+      writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("web", 5173, { url, ...extra })]));
       return request(ctx.app).get(`/v1/apps/${id}/web/frame`);
+    };
+    const HELMET = { "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" };
+    const proxyOf = async () => {
+      const res = await frameOf(HELMET);
+      const port = appFrameSchema.parse(res.body).proxyPort;
+      if (port === null) throw new Error("no proxy");
+      return { port, proxy: `http://127.0.0.1:${String(port)}` };
     };
 
     it.each([
@@ -252,7 +267,7 @@ describe("apps routes", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(appFrameSchema.parse(res.body)).toEqual({ isEmbeddable: true });
+      expect(appFrameSchema.parse(res.body)).toEqual({ isEmbeddable: true, proxyPort: null });
       expect(hits).toBe(1);
     });
 
@@ -263,13 +278,201 @@ describe("apps routes", () => {
       ["frame-ancestors 'self'", { "content-security-policy": "frame-ancestors 'self' http://localhost:4000" }],
       ["both, as a helmet app sends them", { "x-frame-options": "DENY", "content-security-policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" }],
       ["two policies, one of them refusing", { "content-security-policy": ["frame-ancestors *", "frame-ancestors 'none'"] }],
-    ])("says an app sending %s refuses to be embedded", async (_case, h) => {
+    ])("says an app sending %s refuses to be embedded, and gives the proxy that shows it", async (_case, h) => {
       // Act
       const res = await frameOf(h);
 
       // Assert
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ isEmbeddable: false });
+      expect(res.body).toEqual({ isEmbeddable: false, proxyPort: expect.any(Number) as number });
+    });
+
+    it.each([
+      ["started by a session", { startedBy: { kind: "session", sessionId: "s-1" } }],
+      ["started from a terminal", { startedBy: { kind: "terminal" } }],
+      ["whose demo runs", { mode: "demo" }],
+    ])("gives no proxy to a refusing app %s: its refusal stays", async (_case, extra) => {
+      // Act
+      const res = await frameOf(HELMET, appUrl, extra);
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ isEmbeddable: false, proxyPort: null });
+    });
+
+    it("serves the refusing app through its proxy without X-Frame-Options nor frame-ancestors, its other headers kept", async () => {
+      // Arrange
+      const { proxy } = await proxyOf();
+
+      // Act
+      const res = await request(proxy).get("/page?x=1");
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.text).toBe("<p>app</p>");
+      expect(res.headers["x-frame-options"]).toBeUndefined();
+      expect(res.headers["content-security-policy"]).toBe(`default-src 'self'; base-uri 'none', ${PROXY_FRAME_ANCESTORS}`);
+      expect(res.headers["content-type"]).toBe("text/html");
+      expect(seen.host).toBe(new URL(appUrl).host);
+    });
+
+    it("keeps one proxy per app, asked again", async () => {
+      // Act
+      const first = await proxyOf();
+      const second = await proxyOf();
+
+      // Assert
+      expect(second.port).toBe(first.port);
+    });
+
+    it("gives the app its own origin for a request of the proxied page, and any other page's as it came", async () => {
+      // Arrange
+      const { proxy } = await proxyOf();
+
+      // Act
+      await request(proxy).post("/api/x").set("Origin", proxy).set("Referer", `${proxy}/page`).send({});
+      const own = { origin: seen.origin, referer: seen.referer };
+      await request(proxy).post("/api/x").set("Origin", "http://evil.example").send({});
+
+      // Assert
+      expect(own).toEqual({ origin: appUrl, referer: `${appUrl}/page` });
+      expect(seen.origin).toBe("http://evil.example");
+    });
+
+    it("refuses a request whose Host is no loopback name, the app never reached", async () => {
+      // Arrange
+      const { proxy } = await proxyOf();
+      hits = 0;
+
+      // Act
+      const res = await request(proxy).get("/").set("Host", "evil.example");
+
+      // Assert
+      expect(res.status).toBe(403);
+      expect(hits).toBe(0);
+    });
+
+    it.each([
+      ["the app's own address", "/moved", (proxy: string) => `${proxy}/home`],
+      ["the app under another loopback name", "/alias", (proxy: string) => `${proxy}/home`],
+      ["a site whose name only starts like the app's", "/away", () => `http://localhost.evil.example:${new URL(appUrl).port}/x`],
+    ])("keeps a redirect to %s where it belongs", async (_case, path, expected) => {
+      // Arrange
+      const { proxy } = await proxyOf();
+
+      // Act
+      const res = await request(proxy).get(path).redirects(0);
+
+      // Assert
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe(expected(proxy));
+    });
+
+    it("closes the proxy once the app stops from « Apps »", async () => {
+      // Arrange
+      const { port } = await proxyOf();
+      const { id } = seedProject(ctx, "atelier-web");
+
+      // Act
+      await request(ctx.app).post(`/v1/apps/${id}/web/stop`).send({}).expect(204);
+
+      // Assert
+      await expect(fetch(`http://127.0.0.1:${String(port)}/`)).rejects.toThrow();
+    });
+
+    it("refuses and closes a proxy whose app stopped elsewhere, never serving whatever answers on its port now", async () => {
+      // Arrange
+      const { port } = await proxyOf();
+      const { root } = seedProject(ctx, "atelier-web");
+      writeRecord(root, "slots", "0", liveSlot(root, 0, []));
+      ctx.servers.listen({ port: new URL(appUrl).port === "" ? 80 : Number(new URL(appUrl).port), pid: 4242, name: "other.exe", path: "C:/other.exe", commandLine: null });
+      hits = 0;
+
+      // Act
+      const res = await request(`http://127.0.0.1:${String(port)}`).get("/");
+
+      // Assert
+      expect(res.status).toBe(403);
+      expect(hits).toBe(0);
+      await expect(fetch(`http://127.0.0.1:${String(port)}/`)).rejects.toThrow();
+    });
+
+    it("gives no proxy to an app « Lancé ailleurs » that refuses", async () => {
+      // Arrange
+      const appPort = Number(new URL(appUrl).port);
+      const manifest = { ...MANIFEST, components: MANIFEST.components.map((c) => (c.name === "web" ? { ...c, port: appPort } : c)) };
+      const { id, root } = seedProject(ctx, "atelier-web", { manifest });
+      ctx.servers.listen({ port: appPort, pid: 4242, name: "node.exe", path: "C:/Program Files/nodejs/node.exe", commandLine: `node ${root}/web/server.js` });
+      headers = HELMET;
+
+      // Act
+      const res = await request(ctx.app).get(`/v1/apps/${id}/web/frame`);
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ isEmbeddable: false, proxyPort: null });
+    });
+
+    it("gives no proxy to a refusing app whose address is no loopback one", async () => {
+      // Act
+      const res = await frameOf(HELMET, appUrl.replace("127.0.0.1", "0.0.0.0"));
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ isEmbeddable: false, proxyPort: null });
+    });
+
+    it("forwards a WebSocket both ways, the app seeing its own Host", async () => {
+      // Arrange
+      const echo = (socket: Duplex) => {
+        socket.on("data", (chunk: Buffer) => socket.write(`echo:${chunk.toString()}`));
+        socket.on("end", () => socket.destroy());
+      };
+      server.on("upgrade", (req, socket) => {
+        seen = req.headers;
+        socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n");
+        echo(socket);
+      });
+      const { port } = await proxyOf();
+
+      try {
+        // Act
+        const reply = await new Promise<{ status: number | undefined; text: string }>((resolve, reject) => {
+          const req = httpRequest({ host: "127.0.0.1", port, path: "/hmr", headers: { connection: "Upgrade", upgrade: "websocket" } });
+          req.on("upgrade", (res, socket) => {
+            socket.once("data", (chunk: Buffer) => {
+              resolve({ status: res.statusCode, text: chunk.toString() });
+              socket.destroy();
+            });
+            socket.write("ping");
+          });
+          req.on("error", reject);
+          req.end();
+        });
+
+        // Assert
+        expect(reply).toEqual({ status: 101, text: "echo:ping" });
+        expect(seen.host).toBe(new URL(appUrl).host);
+      } finally {
+        server.removeAllListeners("upgrade");
+      }
+    });
+
+    it("answers 502 through the proxy once the app stops answering", async () => {
+      // Arrange
+      const gone = createServer((_req, res) => {
+        res.writeHead(200, HELMET).end();
+      });
+      await new Promise<void>((resolve) => gone.listen(0, "127.0.0.1", resolve));
+      const url = `http://127.0.0.1:${String((gone.address() as AddressInfo).port)}`;
+      const { proxyPort } = appFrameSchema.parse((await frameOf(HELMET, url)).body);
+      await new Promise((resolve) => gone.close(resolve));
+
+      // Act
+      const res = await request(`http://127.0.0.1:${String(proxyPort)}`).get("/");
+
+      // Assert
+      expect(res.status).toBe(502);
     });
 
     it("says an app that does not answer can be embedded, the frame showing what the browser gets", async () => {
@@ -284,7 +487,7 @@ describe("apps routes", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ isEmbeddable: true });
+      expect(res.body).toEqual({ isEmbeddable: true, proxyPort: null });
     });
 
     it("says an app that accepts the connection but never answers can be embedded, once the check gives up", async () => {
@@ -299,7 +502,7 @@ describe("apps routes", () => {
 
         // Assert
         expect(res.status).toBe(200);
-        expect(res.body).toEqual({ isEmbeddable: true });
+        expect(res.body).toEqual({ isEmbeddable: true, proxyPort: null });
       } finally {
         silent.closeAllConnections();
         await new Promise((resolve) => silent.close(resolve));
@@ -572,5 +775,61 @@ describe("apps routes", () => {
       expect(confirmed.status).toBe(204);
       expect(stopped(ctx)).toEqual([[root, ["web", "api"]]]);
     });
+  });
+});
+
+describe("frame proxy helpers", () => {
+  it.each([
+    ["http://localhost:4322", true],
+    ["http://127.0.0.1:4322/x", true],
+    ["http://127.1.2.3:80", true],
+    ["http://[::1]:4322", true],
+    ["http://192.168.1.10:4322", false],
+    ["http://localhost.evil.example", false],
+    ["https://example.com", false],
+    ["not a url", false],
+  ])("reads %s as loopback: %s", (url, expected) => {
+    expect(isLoopbackUrl(url)).toBe(expected);
+  });
+
+  it.each([
+    ["frame-ancestors alone", "frame-ancestors 'none'", PROXY_FRAME_ANCESTORS],
+    ["the directive among others", "default-src 'self'; FRAME-ANCESTORS 'self'; base-uri 'none'", `default-src 'self'; base-uri 'none', ${PROXY_FRAME_ANCESTORS}`],
+    ["two policies", "frame-ancestors 'none', script-src 'self'; frame-ancestors 'self'", `script-src 'self', ${PROXY_FRAME_ANCESTORS}`],
+    ["no frame-ancestors", "default-src 'self'", `default-src 'self', ${PROXY_FRAME_ANCESTORS}`],
+  ])("replaces frame-ancestors with the loopback's alone in %s", (_case, csp, expected) => {
+    expect(withoutFrameRefusal({ "content-security-policy": csp, "x-frame-options": "DENY", "x-other": "kept" })).toEqual({ "content-security-policy": expected, "x-other": "kept" });
+  });
+
+  it("limits who frames an app that sent X-Frame-Options alone", () => {
+    expect(withoutFrameRefusal({ "x-frame-options": "DENY" })).toEqual({ "content-security-policy": PROXY_FRAME_ANCESTORS });
+  });
+});
+
+describe("a frame proxy that cannot open", () => {
+  let ctx: Ctx;
+  const app = createServer((_req, res) => {
+    res.writeHead(200, { "x-frame-options": "DENY" }).end();
+  });
+
+  beforeAll(async () => {
+    ctx = await createTestContext({ appFrameProxies: { portFor: () => Promise.reject(new Error("EADDRINUSE")), close: () => undefined } });
+    await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
+  });
+  afterAll(async () => {
+    await new Promise((resolve) => app.close(resolve));
+  });
+
+  it("keeps the refusal", async () => {
+    // Arrange
+    const { id, root } = seedProject(ctx, "atelier-web");
+    writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("web", 5173, { url: `http://127.0.0.1:${String((app.address() as AddressInfo).port)}` })]));
+
+    // Act
+    const res = await request(ctx.app).get(`/v1/apps/${id}/web/frame`);
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ isEmbeddable: false, proxyPort: null });
   });
 });

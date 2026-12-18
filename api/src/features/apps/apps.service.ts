@@ -3,6 +3,7 @@ import type { RunManifest } from "../servers/servers.runner.js";
 import type { Server, ServerAction } from "../servers/servers.schema.js";
 import type { BaseCheckoutView } from "../servers/servers.service.js";
 import type { App, AppFrame, AppSettingsInput, AppsResponse, AppStop } from "./apps.schema.js";
+import { createFrameProxies, isLoopbackUrl, type FrameProxies } from "./apps.proxy.js";
 import type { AppSettingsStore, StoredAppSettings } from "./apps.settings.js";
 
 interface AppView extends BaseCheckoutView {
@@ -50,10 +51,14 @@ function isEmbeddable(headers: Headers): boolean {
   return !(headers.get("x-frame-options") ?? "").split(",").some((v) => ["deny", "sameorigin"].includes(v.trim().toLowerCase()));
 }
 
+// `apps` FR-07: an app Selo Ops started, on the loopback, not locked: the only one shown through a proxy.
+const isProxied = (s: Server): s is Server & { url: string } => !isLocked(s) && s.startedBy?.kind === "selo-ops" && s.url !== null && isLoopbackUrl(s.url);
+
 export function createAppService({
   servers,
   settings,
   frameTimeoutMs = 3_000,
+  proxies = createFrameProxies(),
 }: {
   servers: {
     bases(): Promise<{ projectIds: string[]; bases: BaseCheckoutView[] }>;
@@ -63,6 +68,7 @@ export function createAppService({
   };
   settings: AppSettingsStore;
   frameTimeoutMs?: number;
+  proxies?: FrameProxies;
 }) {
   const toApp = (view: AppView, stored: StoredAppSettings): App => {
     const { project, base, server } = view;
@@ -124,16 +130,33 @@ export function createAppService({
       return { apps: views.map((v) => toApp(v, stored)) };
     },
     // `apps` FR-07: the app's own answer read here, since the browser hides a refused frame's reason from the page.
-    // An app that does not answer counts as embeddable: the frame shows what the browser gets.
+    // An app that does not answer counts as embeddable: the frame shows what the browser gets. One that refuses, on a
+    // loopback address and started by Selo Ops, is shown through its proxy; any other keeps its refusal.
     frame: async (projectId: string, component: string): Promise<AppFrame> => {
       const { server } = await viewOf(projectId, component);
-      if (server.url === null) return { isEmbeddable: true };
+      const shown = { isEmbeddable: true, proxyPort: null };
+      if (server.url === null) return shown;
       try {
         const res = await fetch(server.url, { signal: AbortSignal.timeout(frameTimeoutMs) });
         await res.body?.cancel();
-        return { isEmbeddable: isEmbeddable(res.headers) };
+        if (isEmbeddable(res.headers)) return shown;
       } catch {
-        return { isEmbeddable: true };
+        return shown;
+      }
+      if (!isProxied(server)) {
+        proxies.close(server.url);
+        return { isEmbeddable: false, proxyPort: null };
+      }
+      const url = server.url;
+      // Read again while the proxy serves: once the app stops, or another server holds its port, the proxy closes.
+      const isStillTheApp = async () => {
+        const now = (await viewOf(projectId, component)).server;
+        return isProxied(now) && isActive(now) && new URL(now.url).origin === new URL(url).origin;
+      };
+      try {
+        return { isEmbeddable: false, proxyPort: await proxies.portFor(url, isStillTheApp) };
+      } catch {
+        return { isEmbeddable: false, proxyPort: null };
       }
     },
     // `apps` FR-03: the app and the components it needs that do not run yet, by the servers' own start (`server` BR-02).
@@ -149,6 +172,7 @@ export function createAppService({
       const view = await viewOf(projectId, component);
       assertNotLocked(view.server);
       await servers.stop(projectId, { checkout: view.base.root, names: stopSetOf(view).map((s) => s.name), ...(isConfirmed === undefined ? {} : { isConfirmed }) }, view);
+      if (view.server.url !== null) proxies.close(view.server.url);
     },
     saveSettings: async (projectId: string, component: string, input: AppSettingsInput): Promise<App> => {
       const view = await viewOf(projectId, component);

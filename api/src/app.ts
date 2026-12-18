@@ -51,6 +51,7 @@ import { createTicketLinkReader, createTicketService } from "./features/tickets/
 import { todosRoutes } from "./features/todos/todos.routes.js";
 import { createTodoService } from "./features/todos/todos.service.js";
 import { createSlotReader } from "./features/projects/projects.slots.js";
+import type { FrameProxies } from "./features/apps/apps.proxy.js";
 import { appsRoutes } from "./features/apps/apps.routes.js";
 import { createAppService } from "./features/apps/apps.service.js";
 import { createAppSettingsStore } from "./features/apps/apps.settings.js";
@@ -135,6 +136,8 @@ export interface AppContext {
   handoverPollMs?: number;
   // `apps` FR-07: how long the frame check waits for the app's answer; 3 s unless a test says otherwise.
   appFrameTimeoutMs?: number;
+  // `apps` FR-07: the proxies that show a refusing app; their own unless a test says otherwise.
+  appFrameProxies?: FrameProxies;
   // `session` BR-42: the wait before a recipient's events go; 30 s quiet, 2 min at most, unless a test says otherwise.
   eventDebounce?: EventDebounce;
   // `session` BR-29: whether a stopped session's process still exists; the system's unless a test says otherwise.
@@ -168,7 +171,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, diskFolders = {} }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, diskFolders = {} }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -268,7 +271,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   app.use(serversRoutes({ servers }));
   // `apps` FR-01 to FR-06: the fronts of the base checkouts, started and stopped through the servers' own start and stop.
-  app.use(appsRoutes({ apps: createAppService({ servers, settings: createAppSettingsStore(appSettings), ...(appFrameTimeoutMs === undefined ? {} : { frameTimeoutMs: appFrameTimeoutMs }) }) }));
+  app.use(appsRoutes({ apps: createAppService({ servers, settings: createAppSettingsStore(appSettings), ...(appFrameTimeoutMs === undefined ? {} : { frameTimeoutMs: appFrameTimeoutMs }), ...(appFrameProxies === undefined ? {} : { proxies: appFrameProxies }) }) }));
   app.use(
     statsRoutes({
       stats: createStatsService({ opsExport, questions: questionRepository, titles: async () => new Map((await sessions.all()).sessions.map((s) => [s.id, s.title])), clock }),

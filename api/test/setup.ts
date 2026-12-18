@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
+import { createFrameProxies, type FrameProxies } from "../src/features/apps/apps.proxy.js";
 import { createApp } from "../src/app.js";
 import { migrateDatabase, openDatabase, type Database } from "../src/db/client.js";
 import type { Transcriber } from "../src/features/dictation/dictation.transcriber.js";
@@ -506,7 +507,7 @@ const inOwnTurn = (watch: { tick(): Promise<void> }) => ({
   },
 });
 
-export async function createTestContext({ replyStopPoll, webDir, withoutRestarter = false, allowedHosts }: { replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean; allowedHosts?: string[] } = {}) {
+export async function createTestContext({ replyStopPoll, webDir, withoutRestarter = false, allowedHosts, appFrameProxies = createFrameProxies({ recheckMs: 0 }) }: { replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean; allowedHosts?: string[]; appFrameProxies?: FrameProxies } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
@@ -552,6 +553,7 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     handoverPollMs: 5,
     // `apps` FR-07: an app that never answers is given up quickly; a loopback app answers well within it.
     appFrameTimeoutMs: 500,
+    appFrameProxies,
     // `session` BR-42: no debounce, so that a tick sends at once; `eventSender`'s own tests cover it.
     eventDebounce: { quietMs: 0, maxWaitMs: 0 },
     ...(webDir === undefined ? {} : { webDir }),
