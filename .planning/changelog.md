@@ -2,6 +2,13 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.154 — 2026-12-19
+
+- Modifié — Le statut d'un ticket suit désormais sa session : une session qui cite « #n » ou reprend son worktree s'y rattache, chaque développement lancé a son ticket, déplacer une carte agit sur la session, et « Écarts à régler » liste tout ce qui n'est plus aligné, réglable en un clic.
+- Modifié — Un ticket et sa session suivent les mêmes quatre étapes, « Cadrage », « Construction », « Review » et « Mergé », affichées sur la carte, dans son détail et dans Sessions live ; « Prêt à merger » disparaît, et glisser un ticket de « Review » vers « Construction » envoie une correction à sa session (« 2e passage »).
+- Ajouté — Une review attendue se lit dans l'étape « Review » : le ticket passe en ambre avec « Relire », Sessions live montre les points à changer (avec « Plutôt… »), le code à commenter ligne par ligne et « Demander des corrections » ; le merge reste « Retenu » tant que la review n'est pas validée, et un travail retiré de la file n'est plus lu « Mergé ».
+- Ajouté — Chaque projet a son réglage « Revue » : « Fonctionnel » (seule la review fonctionnelle t'arrête, un travail qui touche la base, les droits ou les données attend toujours ta review, sans code montré) ou « Fonctionnel + dev » ; « Avancé » regroupe les neuf réglages du flux, dont « Merge : Seul quand rien n'attend », où Selo Ops merge lui-même les travaux prêts.
+
 ## 0.153 — 2026-12-18
 
 - Corrigé — « Ouvrir ici » affiche désormais en plein écran tes apps locales lancées par Selo Ops, même quand elles refusent d'habitude de s'afficher dans une autre page ; le message de refus ne reste que pour les autres apps.
