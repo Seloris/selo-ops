@@ -19,7 +19,6 @@ export const workbenchKeys = {
   entryFiles: (projectId: string, worktree: string, sha: string) => [...workbenchKeys.all, "entryFiles", projectId, worktree, sha] as const,
   baseBranch: (projectId: string) => [...workbenchKeys.all, "baseBranch", projectId] as const,
   cleanup: (projectId: string) => [...workbenchKeys.all, "cleanup", projectId] as const,
-  automerge: (projectId: string) => [...workbenchKeys.all, "automerge", projectId] as const,
 };
 
 // `workbench` FR-10: a failed call keeps the problem's code, which the page words; the message is never shown.
@@ -199,32 +198,6 @@ export function useSaveBaseBranchMutation(projectId: string) {
       queryClient.setQueryData(workbenchKeys.baseBranch(projectId), data);
       await Promise.all([queryClient.invalidateQueries({ queryKey: projectsKeys.list() }), queryClient.invalidateQueries({ queryKey: workbenchKeys.landed(projectId) }), queryClient.invalidateQueries({ queryKey: [...workbenchKeys.all, "entryFiles", projectId] })]);
     },
-  });
-}
-
-// `workbench` FR-66, `settings` BR-21: « Merge automatique », read while « Réglages du projet » is open.
-export function useAutomergeQuery(projectId: string, isOpen: boolean) {
-  return useQuery({
-    queryKey: workbenchKeys.automerge(projectId),
-    queryFn: async () => {
-      const { data, error } = await api.GET("/v1/projects/{id}/automerge", { params: { path: { id: projectId } } });
-      if (error !== undefined) throw failureOf(error);
-      return data;
-    },
-    enabled: isOpen,
-  });
-}
-
-// `workbench` FR-66: the switch saved at once; a failure leaves the query's value, so the switch goes back.
-export function useSaveAutomergeMutation(projectId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (isOn: boolean) => {
-      const { data, error } = await api.PUT("/v1/projects/{id}/automerge", { params: { path: { id: projectId } }, body: { isOn } });
-      if (error !== undefined) throw failureOf(error);
-      return data;
-    },
-    onSuccess: (data) => queryClient.setQueryData(workbenchKeys.automerge(projectId), data),
   });
 }
 

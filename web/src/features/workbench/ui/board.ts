@@ -13,14 +13,12 @@ export type TicketTokens = NonNullable<Ticket["intakeTokens"]>;
 type LandedPr = components["schemas"]["LandedPr"];
 
 export const TICKET_TYPES: readonly TicketType[] = ["dev", "idea", "bug"];
-// FR-42: the columns in order, « Archivé » folded at the right.
-export const COLUMNS: readonly TicketStatus[] = ["new", "accepted", "in_progress", "ready", "done", "archived"];
-// FR-44: the only columns a card is dragged between.
-export const DRAG_COLUMNS: ReadonlySet<TicketStatus> = new Set(["new", "accepted", "archived"]);
-// FR-42: « Livré » shows its newest three first.
+// FR-42: the columns in order, a launched ticket by its work's step (`session` BR-91), « Archivé » folded at the right.
+export const COLUMNS: readonly TicketStatus[] = ["new", "accepted", "framing", "building", "review", "done", "archived"];
+// FR-42: « Mergé » shows its newest three first.
 export const DONE_SHOWN = 3;
 
-// FR-56: « À trier » and « Livré » fold on the person's toggle, remembered in this browser.
+// FR-56: « À trier » and « Mergé » fold on the person's toggle, remembered in this browser.
 export const FOLDED_COLUMNS_KEY = "selo-ops/workbench/columns-folded";
 const FOLDABLE: readonly TicketStatus[] = ["new", "done"];
 
@@ -50,7 +48,7 @@ export interface Card {
 
 const sameSha = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
 
-// BR-07: the person's status wins; else a landing recorded, else the entry holding its work (BR-18) waiting, else its own.
+// BR-07: the status the api computed from its session and its work; the entry holding its work (BR-18) beside it.
 // FR-73, BR-26: `archived`, the landed works and waiting entries of the archived tickets not read, which get no card of
 // their own.
 type ArchivedWorks = Pick<components["schemas"]["TicketsResponse"], "archivedLandedShas" | "archivedWaitingWorktrees">;
@@ -63,8 +61,7 @@ export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEnt
     if (entry !== undefined) claimed.add(entry.worktree);
     // shortcut: a ticket landed in another project finds no PR here, so its card shows no version; upgrade if asked.
     const pr = t.landed === null ? undefined : landedPrs.find((p) => sameSha(p.sha, t.landed?.sha ?? ""));
-    // BR-26: an archived ticket stays archived, whatever its work.
-    const status: TicketStatus = t.isStatusManual || t.status === "archived" ? t.status : t.landed !== null ? "done" : entry !== undefined || isWaitingElsewhere ? "ready" : t.status;
+    const status = t.status;
     return {
       key: String(t.id),
       ticket: t,
@@ -79,7 +76,7 @@ export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEnt
   });
   // BR-08: an entry or a landed work no ticket claims is a Dev card of its own.
   for (const e of entries) {
-    if (!claimed.has(e.worktree) && !archived.archivedWaitingWorktrees.includes(e.worktree)) cards.push({ key: `e:${e.worktree}`, ticket: null, type: "dev", number: null, title: e.subject, status: "ready", entry: e, landed: null, at: e.readyAt });
+    if (!claimed.has(e.worktree) && !archived.archivedWaitingWorktrees.includes(e.worktree)) cards.push({ key: `e:${e.worktree}`, ticket: null, type: "dev", number: null, title: e.subject, status: "review", entry: e, landed: null, at: e.readyAt });
   }
   for (const p of landedPrs) {
     if (!tickets.some((t) => t.landed !== null && sameSha(t.landed.sha, p.sha)) && !archived.archivedLandedShas.some((sha) => sameSha(sha, p.sha)))
@@ -94,7 +91,7 @@ const nextDay = (day: string): string => {
   return localDay(new Date(y ?? 0, (m ?? 1) - 1, (d ?? 1) + 1).getTime());
 };
 
-// FR-62, `ticket` BR-21: a card's due date, overdue or today only while neither « Livré » nor « Archivé ».
+// FR-62, `ticket` BR-21: a card's due date, overdue or today only while neither « Mergé » nor « Archivé ».
 export interface Due {
   kind: "overdue" | "today" | "tomorrow" | "date";
   date: string;
@@ -117,7 +114,7 @@ export function filterCards(cards: readonly Card[], filter: BoardFilter, search:
   return cards.filter((c) => isKept(c) && (q === "" || c.title.toLowerCase().includes(q) || String(c.number ?? "") === q));
 }
 
-// FR-43: the counts of the filters, the cards still to do (neither « Livré » nor « Archivé »); FR-62: the overdue ones.
+// FR-43: the counts of the filters, the cards still to do (neither « Mergé » nor « Archivé »); FR-62: the overdue ones.
 export function typeCounts(cards: readonly Card[], today: string): Record<BoardFilter, number> {
   const open = cards.filter((c) => c.status !== "done" && c.status !== "archived");
   return {
@@ -141,14 +138,16 @@ export function selectedKeyOf(params: { ticket: string | null; entry: string | n
   return null;
 }
 
-// `ticket` BR-15: a handed ticket « En cours », or set back by hand to « À trier » or « Accepté », whose session runs
+// `ticket` BR-15: a handed ticket in « Cadrage » or « Construction », or set back by hand to « À trier » or « À lancer », whose session runs
 // nowhere, shown stalled and launched again; held, its work waits unsent behind its dev agent's question or pause, which
 // the person opens instead, a relaunch waiting there the same.
-const STALL_COLUMNS: ReadonlySet<TicketStatus> = new Set(["new", "accepted", "in_progress"]);
+const STALL_COLUMNS: ReadonlySet<TicketStatus> = new Set(["new", "accepted", "framing", "building"]);
 export const isStalled = (card: Pick<Card, "status" | "ticket">) => STALL_COLUMNS.has(card.status) && card.ticket !== null && card.ticket.stall !== null;
 // BR-25: an orchestrator waiting on the person holds its ticket the same.
 const HOLDS: ReadonlySet<Ticket["stall"]> = new Set(["agent_question", "agent_paused", "orchestrator_waiting"]);
 export const isHeld = (card: Pick<Card, "status" | "ticket">) => isStalled(card) && HOLDS.has(card.ticket?.stall ?? null);
+// `session` BR-91: a launched ticket whose work is framed or built.
+export const isAtWork = (status: TicketStatus) => status === "framing" || status === "building";
 // BR-24: a ticket an orchestrator carries.
 export const isOrchestrated = (ticket: Pick<Ticket, "launchMode"> | null) => ticket?.launchMode === "orchestrator";
 
@@ -160,7 +159,7 @@ export function actionsOf(card: Pick<Card, "type" | "status" | "ticket">): Ticke
   if (status === "archived") return ["restore"];
   // FR-68: an orchestrator's ticket opens it while at work or waiting, and relaunches it while it stalls (BR-25).
   if (isOrchestrated(card.ticket) && isStalled(card) && !isHeld(card)) return ["relaunchOrchestrator", "openOrchestrator", "archive"];
-  if (isOrchestrated(card.ticket) && (isHeld(card) || status === "in_progress")) return ["openOrchestrator", "archive"];
+  if (isOrchestrated(card.ticket) && (isHeld(card) || isAtWork(status))) return ["openOrchestrator", "archive"];
   if (isHeld(card)) return ["openAgent", "archive"];
   if (isStalled(card)) return [type === "bug" ? "launchFix" : "launchDev", "openAgent", "archive"];
   const launch: TicketAction[] = card.ticket.handedAt !== null ? [] : type === "dev" || type === "idea" ? ["launchDev"] : type === "bug" ? ["launchFix"] : [];

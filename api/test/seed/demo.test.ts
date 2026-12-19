@@ -52,6 +52,36 @@ async function demoApp() {
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
 describe("demo", { timeout: 30_000 }, () => {
+  // `session` BR-93, `project` BR-20: the reviews the browser test reads.
+  it("seeds a functional review with its points, a code review, a plan, a « Terminé » with its reason, and two held entries", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const { sessions, projects } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
+    const atelier = projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body).projects.find((p) => p.name === "atelier-web")!;
+    const { entries } = (await request(app).get(`/v1/projects/${atelier.id}/landings`).expect(200)).body as { entries: { worktree: string; isHeld: boolean; isOrphan: boolean }[] };
+    const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body).projects.find((p) => p.name === "harbor-mobile")!;
+    const { tickets } = (await request(app).get(`/v1/projects/${harbor.id}/tickets`).expect(200)).body as { tickets: { status: string; isHeld: boolean; review: { kind: string } | null }[] };
+
+    // Assert
+    const reviews = sessions.filter((s) => s.review !== null).map((s) => [s.review!.kind, s.review!.points.length, s.landingEntry?.isHeld ?? null]);
+    expect(reviews).toEqual(expect.arrayContaining([["functional", 2, true], ["code", 0, true], ["plan", 0, null], ["none", 0, null]]));
+    expect(sessions.find((s) => s.review?.kind === "none")?.review?.reason).toMatch(/\S/);
+    expect(entries.filter((e) => e.isHeld).map((e) => e.worktree).sort()).toEqual(["returns-label", "tab-color"]);
+    // Both held entries' worktrees recorded by git, whatever form of the temporary folder's path it writes: never « Orphelin ».
+    expect(entries.filter((e) => e.isHeld && e.isOrphan)).toEqual([]);
+    // `workbench` FR-76: a ticket in « Review » whose review waits on the person.
+    expect(tickets.filter((t) => t.status === "review" && t.isHeld && t.review?.kind === "functional")).toHaveLength(1);
+    expect(projects.length).toBeGreaterThan(0);
+    // sessions-live FR-216: the code review's work has a real diff, so that a line takes a comment.
+    const code = sessions.find((s) => s.review?.kind === "code")!;
+    const summary = (await request(app).get(`/v1/sessions/${code.id}/files`).expect(200)).body as { files: { added: number | null }[] };
+    expect(summary.files.length).toBe(3);
+    expect(summary.files.every((f) => (f.added ?? 0) > 0)).toBe(true);
+    expect(code.landingEntry?.sha).toBe(code.commits.at(-1)?.sha);
+  });
+
   it("seeds an open question sheet, a closed one, an unreadable one and a dev agent's, each on a session it lists", async () => {
     // Arrange
     const app = await demoApp();
@@ -523,7 +553,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(tickets.find((t) => t.source?.kind === "report")).toMatchObject({ id: 1, type: "bug", status: "accepted", reportedSessionId: expect.any(String) as unknown, researchSessionId: expect.any(String) as unknown, handedAt: null });
   });
 
-  it("seeds a ticket of harbor-mobile carried by an orchestrator, « En cours », its children done, at work and waiting, and one whose orchestrator waits (`ticket` BR-24, BR-25)", async () => {
+  it("seeds a ticket of harbor-mobile carried by an orchestrator, « Construction », its children done, at work and waiting, and one whose orchestrator waits (`ticket` BR-24, BR-25)", async () => {
     // Arrange
     const app = await demoApp();
     const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "harbor-mobile");
@@ -534,10 +564,27 @@ describe("demo", { timeout: 30_000 }, () => {
 
     // Assert
     const ticket = tickets.find((t) => t.id === 4);
-    expect(ticket).toMatchObject({ launchMode: "orchestrator", status: "in_progress", stall: null, landed: null });
-    expect(tickets.find((t) => t.id === 5)).toMatchObject({ launchMode: "orchestrator", status: "in_progress", stall: "orchestrator_waiting" });
+    expect(ticket).toMatchObject({ launchMode: "orchestrator", status: "building", stall: null, landed: null });
+    expect(tickets.find((t) => t.id === 5)).toMatchObject({ launchMode: "orchestrator", status: "framing", stall: "orchestrator_waiting" });
     expect(sessions.find((s) => s.id === ticket?.sessionId)?.isOrchestrator).toBe(true);
     expect(sessions.filter((s) => s.parentId === ticket?.sessionId).map((s) => s.state).sort()).toEqual(["awaiting-answer", "job-done", "working"]);
+  });
+
+  it("seeds a harbor-mobile ticket at each step of its session, one in its 2e passage (`session` BR-91, BR-92)", async () => {
+    // Arrange
+    const app = await demoApp();
+    const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "harbor-mobile");
+
+    // Act
+    const { tickets } = ticketsResponseSchema.parse((await request(app).get(`/v1/projects/${harbor?.id ?? ""}/tickets`).expect(200)).body);
+
+    // Assert
+    expect(tickets.filter((t) => t.id >= 10 && t.id <= 13).map((t) => [t.id, t.status, t.passage, t.stall])).toEqual([
+      [10, "framing", 1, null],
+      [11, "review", 1, null],
+      [12, "building", 2, null],
+      [13, "done", 1, null],
+    ]);
   });
 
   it("gives the stats every flow, two models, an undated part and weeks under all", async () => {

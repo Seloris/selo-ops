@@ -20,7 +20,8 @@ const childEventSchema = z.object({
   runId: z.string().optional(),
   commits: z.array(z.string()).optional(),
   nextAction: z.string().nullable().optional(),
-  landing: z.enum(["ready", "failed"]).nullable().optional(),
+  // `held`: « Prêt » but « Retenu » by its review (`project` BR-20).
+  landing: z.enum(["ready", "held", "failed"]).nullable().optional(),
   mergeQueue: z.number().int().optional(),
   // `dev-agent` BR-17: the « Prêt » entry's worktree, which its merge tools take.
   worktree: z.string().optional(),
@@ -182,7 +183,7 @@ const launchLines = (launch: DevLaunch | undefined) => {
 const extraLines = (e: ChildEvent) => [
   ...(e.commits === undefined || e.commits.length === 0 ? [] : [field("Commits", e.commits.join(" · "), TEXT_MAX)]),
   ...(e.nextAction ? [field("Next step", e.nextAction, TEXT_MAX)] : []),
-  ...(e.landing === "ready" ? [`   Landing: registered in « File de merge »${e.worktree === undefined ? "" : ` as worktree ${cut(e.worktree, ID_MAX)}`}, ${String(e.mergeQueue ?? 1)} work(s) waiting there`] : e.landing === "failed" ? ["   Landing: its landing failed"] : []),
+  ...(e.landing === "ready" ? [`   Landing: registered in « File de merge »${e.worktree === undefined ? "" : ` as worktree ${cut(e.worktree, ID_MAX)}`}, ${String(e.mergeQueue ?? 1)} work(s) waiting there`] : e.landing === "held" ? [`   Landing: registered in « File de merge »${e.worktree === undefined ? "" : ` as worktree ${cut(e.worktree, ID_MAX)}`}, « Retenu » until the person validates its review in Selo Ops: never land it`] : e.landing === "failed" ? ["   Landing: its landing failed"] : []),
   // BR-78: a held launch's arguments must reach the orchestrator whole.
   ...(e.chained ?? []).map((w) => `   Chained after this child, launch it now as your first rule says: ${cut(w.replace(/\s+/g, " ").trim(), WORK_MAX)}`),
 ];
@@ -233,13 +234,7 @@ export interface DevAgentEvents {
   // `dev-agent` BR-06: switched off, sent nothing, its events kept.
   disabledIds: () => Promise<Set<string>>;
   footer: string;
-  // `settings` BR-21, `dev-agent` BR-17: the dev agents whose project's « Merge automatique » is on.
-  automergeIds?: () => Promise<Set<string>>;
 }
-
-// `dev-agent` BR-17: the line a dev agent's events prompt gives while its project's « Merge automatique » is on.
-export const AUTOMERGE_LINE =
-  "\n\nYour project's « Merge automatique » is on: land by yourself, with land, every entry an event above gives « Prêt » in « File de merge » (its worktree), several at once as one train, without reading the queue first; refused landing_running: wait for that landing's event.";
 
 // BR-41: the merge queue's count is the project's listed sessions whose worktree's entry is « Prêt ».
 const eventOf = (s: Session, list: Session[], chained: string[]): ChildEvent => ({
@@ -251,8 +246,9 @@ const eventOf = (s: Session, list: Session[], chained: string[]): ChildEvent => 
   runId: s.runId,
   commits: s.commits.slice(-5).map((c) => `${c.sha.slice(0, 8)} ${c.subject}`),
   nextAction: s.nextAction,
-  landing: s.landingEntry?.status ?? null,
-  ...(s.landingEntry?.status === "ready" ? { mergeQueue: new Set(list.filter((o) => o.projectId === s.projectId && o.landingEntry?.status === "ready").map((o) => o.landingEntry!.worktree)).size, worktree: s.landingEntry.worktree } : {}),
+  landing: s.landingEntry?.isHeld === true ? "held" : (s.landingEntry?.status ?? null),
+  ...(s.landingEntry?.status === "ready" && !s.landingEntry.isHeld ? { mergeQueue: new Set(list.filter((o) => o.projectId === s.projectId && o.landingEntry?.status === "ready" && !o.landingEntry.isHeld).map((o) => o.landingEntry!.worktree)).size, worktree: s.landingEntry.worktree } : {}),
+  ...(s.landingEntry?.isHeld === true ? { worktree: s.landingEntry.worktree } : {}),
   ...(chained.length === 0 ? {} : { chained }),
 });
 export const messageOf = (error: unknown) => (error instanceof AppError ? `${error.code} ${error.message}` : error instanceof Error ? error.message : String(error));
@@ -519,7 +515,6 @@ export function createOrchestratorEvents({
             const ids = new Set((await orchestrators.list()).map((o) => o.sessionId));
             const devAgentIds = await devAgents.ids();
             const disabledIds = await devAgents.disabledIds();
-            const automergeIds = (await devAgents.automergeIds?.()) ?? new Set<string>();
             const byId = new Map(list.sessions.map((s) => [s.id, s]));
             // `session` BR-41: the free session embedded in an orchestrator (BR-43) is the person's conversation, no event.
             const links = await parents.list();
@@ -546,9 +541,7 @@ export function createOrchestratorEvents({
               // BR-41: an end already queued once for that run and state is none; a run may ask several questions.
               if (ONCE_STATES.has(s.state) && known.has(keyOf(s.id, s.runId, s.state))) return [];
               const hasChain = isEnd(s) && (chained[parentId] ?? []).some((c) => c.afterSessionId === s.id && c.touches === undefined);
-              // `dev-agent` BR-17: a work « Prêt » that the dev agent lands by itself asks something of it.
-              const isAutomerged = s.state === "job-done" && s.landingEntry?.status === "ready" && automergeIds.has(parentId);
-              if (!isWakeEvent(s, hasChain || isAutomerged)) return [];
+              if (!isWakeEvent(s, hasChain)) return [];
               // BR-71: an end takes the works chained after that child.
               return [{ parentId, event: eventOf(s, list.sessions, hasChain ? take(parentId, s.id) : []) }];
             });
@@ -626,7 +619,7 @@ export function createOrchestratorEvents({
               const orchestrator = recipientOf(id);
               // `dev-agent` BR-15: a dev agent handing over sends nothing; its events go to its successor.
               if (orchestrator === undefined || disabledIds.has(id) || rotatingIds.has(id) || !isReady(orchestrator, events)) continue;
-              const { prompt, sent } = eventsPromptOf(events, apiUrl, isDevAgent ? `${automergeIds.has(id) ? AUTOMERGE_LINE : ""}${devAgents.footer}` : ANSWER_IN_FRENCH);
+              const { prompt, sent } = eventsPromptOf(events, apiUrl, isDevAgent ? devAgents.footer : ANSWER_IN_FRENCH);
               const sentEvents = events.slice(0, sent);
               void sender.send(orchestrator, prompt, () => Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: [...new Set([...relayedOf(sentEvents), ...waitingDescendantsOf(id, list.sessions, descendantParentOf)])] })), ...(isDevAgent ? [apiUrlGiven(id)] : [])]));
             }

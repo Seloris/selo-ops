@@ -3,7 +3,7 @@ import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { Database } from "../db/client.js";
-import type { ExportRun, ExportRunUsage, ExportUsage, ProjectFileInput, SessionFile } from "../features/sessions/sessions.export.js";
+import type { ExportReview, ExportRun, ExportRunUsage, ExportUsage, ProjectFileInput, SessionFile } from "../features/sessions/sessions.export.js";
 import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.outside.js";
 import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
 import { titleOf } from "../features/sessions/sessions.title.js";
@@ -20,6 +20,7 @@ import { createAppSettingsRepository } from "../features/settings/settings.repos
 import { createNotificationRepository } from "../features/push/push.repository.js";
 import { createSessionArchiveRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
+import { createSessionStepRepository } from "../features/tickets/tickets.repository.js";
 import type { Clock } from "../shared/clock.js";
 import { DEMO_STUCK_JOB_ID } from "./demo.launcher.js";
 import { OPEN_PR_SHA, seedLandedWorktrees, seedPrs, STATS_ENTRY, STATS_PR_SHA } from "./demo.prs.js";
@@ -80,6 +81,8 @@ interface DemoSession {
   permission?: string;
   // Earlier free prompts, each a main run of its own before the current one (sessions-live FR-36); null when unreadable.
   earlier?: (string | null)[];
+  // `session` BR-93: the review its done footer asks.
+  review?: ExportReview;
 }
 
 const PROJECTS: Record<string, { branch: string; changed: number }> = {
@@ -101,6 +104,10 @@ const HARBOR_QA_TESTER = "9b4e6a28-3d0f-4c71-b2e5-7f8a1c3d0b46";
 const HARBOR_REPORTED = "48e0a6d1-7b2c-4f39-a5e8-0c9d3f7b2e16";
 const HARBOR_BUG_RESEARCH = "a1c7e5f3-2b8d-4e69-9f04-5d3b7a1e8c62";
 const HARBOR_BUG_RESEARCH_RUNNING = "f3b9d7c5-4e1a-4c82-8b26-7e5d9c3a1f04";
+const REVIEW_FUNCTIONAL = "e2a4c6f8-1b3d-4e5f-8a7b-9c0d1e2f3a41";
+const REVIEW_CODE = "f3b5d7e9-2c4e-4f60-9b8c-0d1e2f3a4b52";
+const REVIEW_PLAN = "a4c6e8f0-3d5f-4a71-8c9d-1e2f3a4b5c63";
+const DONE_WITHOUT_REVIEW = "b5d7f9a1-4e6a-4b82-9d0e-2f3a4b5c6d74";
 // `sessions-live` FR-178: the size guide's session, Job done with a « Prêt » landing, shows its end under the orchestrator.
 const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18", "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845"];
 
@@ -111,6 +118,16 @@ const TICKET_TITLE = "Photo de preuve à chaque livraison";
 // `ticket` BR-25: harbor-mobile's ticket #5, its orchestrator waiting on the person.
 const WAITING_ORCHESTRATOR = "8c2e4a60-b1d3-4f75-9a26-e0c4b8d2f497";
 const WAITING_TITLE = "Prévenir le client d'un retard de livraison";
+// `ticket` BR-27, BR-30: harbor-mobile's ticket #8 whose session works, a second session citing it waiting to attach, and #9
+// whose session is « Job done » with nothing to land.
+const SYNC_RUNNING = "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18";
+const SYNC_CITING = "9a4c6e80-2b1d-4f37-8e59-c0d2e4f6a813";
+const SYNC_DONE = "b4e1a8d6-9f0c-4372-a5b8-3d6e2c9f1a70";
+// `session` BR-91, BR-92: harbor-mobile's tickets #10 to #12, one session per step: framing its blueprint, its work waiting
+// in « File de merge », and back in « Construction » for its 2e passage.
+const STEP_FRAMING = "0c6e8a2b-4d1f-4b39-8e57-a2c4e6f8b013";
+const STEP_REVIEW = "4e8a0c2d-6f1b-4d5a-9c73-b4d6f8a0c235";
+const STEP_SECOND = "8a2c4e6f-0b3d-4f7c-a195-c6e8a0b2d457";
 
 // Three sessions of the « Vérificateur » worker of before, ordinary sessions now: the newest at work, the two before it archived.
 const PAST_WORKER_SESSIONS = ["5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "9e3f7b21-4a6c-4d08-b5e2-8c1a0f7d3b64", "d2a6c9e8-7b1f-4e53-9a04-6f2e8b5c1d97"];
@@ -225,6 +242,8 @@ const SESSIONS: DemoSession[] = [
     name: "Paiement en une étape",
     subagents: [{ type: "selo-flow:runner", task: "npx vitest run checkout", phase: "working" }],
     files: ["web/src/features/checkout/pages/CheckoutPage.tsx", "web/src/features/checkout/ui/AddressForm.tsx"] },
+  { id: SYNC_CITING, project: "harbor-mobile", flow: "fastlane", skill: "fastlane", phase: "turn-ended", age: 90, origin: "cli",
+    request: "/selo-flow:fastlane #8 purger aussi les miniatures", model: SONNET, effort: "medium", perms: "auto", blockers: ["not-done"] },
   { id: "c2d94f10-37a8-4e5b-a1c6-90e4b7d3f285", project: "harbor-mobile", flow: "free", skill: "review", phase: "working", age: 21, origin: "cli",
     trail: [[620, null, null, null, "working"], [600, "review", null, null, "working"]],
     request: "Relire le travail d’hier sur la synchro des photos",
@@ -273,6 +292,24 @@ const SESSIONS: DemoSession[] = [
     next: "/selo-flow:fastlane Guide des tailles : ajouter les mesures en centimètres --worktree size-guide",
     commits: [{ sha: "3e8f1a6", subject: "feat(size-guide): size guide on the product page" }],
     files: ["web/src/features/catalog/ui/SizeGuide.tsx", ".planning/pages/product.md"] },
+  // `session` BR-93, sessions-live FR-216 to FR-219: two works « Review attendue » whose entries are « Retenu » (`project`
+  // BR-20), one functional with its points, one with its code to read; a plan to read; a « Terminé » saying why.
+  { id: REVIEW_FUNCTIONAL, project: "atelier-web", worktree: "tab-color", flow: "pilot", skill: "build", mode: "autonomous", phase: "job-done", age: 540, origin: "cli",
+    request: "Couleur de la marque dans l’onglet du navigateur", model: OPUS, effort: "high", perms: "auto", blockers: [],
+    recap: "L’onglet du navigateur prend la couleur de la marque.", commits: [{ sha: "6b1e9d4", subject: "feat(tab-color): brand colour in the browser tab" }],
+    files: ["web/src/app/favicon.ts", "web/index.html", ".planning/domain/app.md"], review: { kind: "functional", reason: "2 choix pris sans toi" } },
+  { id: REVIEW_CODE, project: "atelier-web", worktree: "returns-label", flow: "pilot", skill: "fastlane", mode: "autonomous", phase: "job-done", age: 360, origin: "cli",
+    request: "Étiquette de retour imprimable depuis la commande", model: OPUS, effort: "high", perms: "auto", blockers: [],
+    recap: "Une étiquette de retour s’imprime depuis le détail de la commande.", commits: [{ sha: "8c2f0a5", subject: "feat(returns-label): printable return label" }],
+    files: ["api/drizzle/0007_return_labels.sql", "api/src/features/returns/returns.service.ts", "web/src/features/orders/ui/ReturnLabel.tsx"],
+    review: { kind: "code", reason: "Code à relire : migration de base (table des retours)" } },
+  { id: REVIEW_PLAN, project: "atelier-web", flow: "blueprint", skill: "blueprint", phase: "job-done", age: 720,
+    request: "Points de fidélité sur chaque commande", blueprint: "2026-12-10-loyalty-points", model: OPUS, effort: "high", perms: "auto", blockers: [],
+    recap: "Blueprint des points de fidélité prêt : 2 étapes, api puis web.", review: { kind: "plan", reason: "plan à relire, aucun code écrit" } },
+  { id: DONE_WITHOUT_REVIEW, project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 1320,
+    request: "Trier les produits par nouveauté", model: SONNET, effort: "medium", perms: "acceptEdits", blockers: [],
+    recap: "Le catalogue se trie par nouveauté, la plus récente d’abord.", commits: [{ sha: "2d7a4e1", subject: "feat(catalog): sort by newest" }],
+    files: ["web/src/features/catalog/ui/SortMenu.tsx"], review: { kind: "none", reason: "rien de risqué (1 fichier), aucun choix pris sans toi" } },
   { id: "a9c7e215-3f8b-4d06-b2e4-61d0f5a8c793", project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 540,
     request: "Le filtre par taille se vide quand on revient en arrière", model: SONNET, effort: "medium", perms: "acceptEdits", blockers: [],
     recap: "Le filtre par taille garde la sélection après un retour arrière.",
@@ -321,6 +358,17 @@ const SESSIONS: DemoSession[] = [
     request: "Faire signer le livreur à la remise du colis", model: SONNET, effort: "medium", perms: "auto", blockers: [],
     recap: "Signature du livreur demandée à la remise, travail squashé et prêt à merger.",
     commits: [{ sha: TRAIN_LANDED[1].sha, subject: "feat(driver-signature): driver signs on delivery" }] },
+  { id: STEP_FRAMING, project: "harbor-mobile", worktree: "delivery-slots", flow: "blueprint", skill: "blueprint", phase: "awaiting-answer", age: 240, origin: "cli",
+    request: "/selo-flow:blueprint Choisir un créneau de livraison à la commande", question: "Les créneaux suivent-ils les tournées du jour ? (A) oui — recommandé · (B) non",
+    model: OPUS, effort: "high", perms: "auto", blockers: ["not-done", "question"] },
+  { id: STEP_REVIEW, project: "harbor-mobile", worktree: "stop-photos-zoom", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 1100, origin: "cli",
+    request: "/selo-flow:fastlane Zoomer sur une photo de preuve", model: SONNET, effort: "medium", perms: "auto", blockers: [],
+    recap: "Zoom sur les photos de preuve, travail squashé et prêt à merger.",
+    commits: [{ sha: "a4c6e80", subject: "feat(stop-photos): zoom on a proof photo" }],
+    // `workbench` FR-76: its ticket #11 « Review attendue », amber in « Review », with « Relire ».
+    review: { kind: "functional", reason: "1 choix pris sans toi" } },
+  { id: STEP_SECOND, project: "harbor-mobile", worktree: "tour-filter", flow: "free", phase: "working", age: 60, origin: "cli",
+    request: "Le filtre doit aussi garder les arrêts sans colis.", model: SONNET, effort: "medium", perms: "auto", blockers: ["not-done"] },
   { id: TRAIN, project: "harbor-mobile", flow: "free", phase: "working", age: 300, origin: "cli",
     request: "Land the release train stop-notes +2: the worktrees stop-notes, driver-signature, route-export, in this order, on the base branch", model: SONNET, effort: "medium", perms: "auto", blockers: ["not-done"],
     trail: [[300, null, null, null, "working"], [150, null, null, null, "awaiting-answer"], [90, null, null, null, "working"]],
@@ -597,6 +645,33 @@ function writeDiffRepository(root: string, branch: string): Map<string, string> 
   }
 }
 
+// sessions-live FR-216: the work « Le code » reviews, a real worktree of atelier-web with its commit, so that its diff
+// shows and takes line comments. Gives its real sha; null without git (then a recorded worktree with no diff).
+const RETURNS_LABEL_FILES: Record<string, string> = {
+  "api/drizzle/0007_return_labels.sql": "CREATE TABLE return_labels (\n  id serial PRIMARY KEY,\n  order_id integer NOT NULL REFERENCES orders(id),\n  printed_at timestamptz NOT NULL DEFAULT now()\n);\n",
+  "api/src/features/returns/returns.service.ts": "export function createReturnService({ labels }: { labels: { insert(orderId: number): Promise<void> } }) {\n  return {\n    async printLabel(orderId: number) {\n      await labels.insert(orderId);\n      return { orderId, url: `/returns/${orderId}/label.pdf` };\n    },\n  };\n}\n",
+  "web/src/features/orders/ui/ReturnLabel.tsx": "export function ReturnLabel({ orderId, onPrint }: { orderId: number; onPrint(id: number): void }) {\n  return (\n    <button type=\"button\" onClick={() => onPrint(orderId)}>\n      Imprimer l’étiquette de retour\n    </button>\n  );\n}\n",
+};
+
+function writeReviewWorktree(repository: string, path: string, name: string): string | null {
+  try {
+    const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=Demo", "-c", "user.email=demo@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    git(repository, "worktree", "add", "-q", "-b", `claude/${name}`, path);
+    // `project` BR-07: git records the long form of a temporary folder's path (C:/Users/{name}), the demo's root may be its
+    // 8.3 form (C:/Users/NAME~1): the record written as the entry's path, so that the entry never reads « Orphelin ».
+    writeFileSync(join(repository, ".git", "worktrees", name, "gitdir"), `${path}/.git\n`);
+    for (const [file, content] of Object.entries(RETURNS_LABEL_FILES)) {
+      mkdirSync(dirname(join(path, file)), { recursive: true });
+      writeFileSync(join(path, file), content);
+    }
+    git(path, "add", "--", ...Object.keys(RETURNS_LABEL_FILES));
+    git(path, "commit", "-q", "-m", "feat(returns-label): printable return label");
+    return git(path, "rev-parse", "--short", "HEAD");
+  } catch {
+    return null;
+  }
+}
+
 export interface DemoFolders {
   // The ops export the demo writes.
   opsDir: string;
@@ -629,6 +704,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
 
   // `project` BR-01: each project's planning, its worktrees' own blueprints in their folder.
   const worktreeRootOf = (project: string, name: string) => `${ROOT}/${project}/.claude/worktrees/${name}`;
+  const returnsLabelSha = writeReviewWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", "returns-label"), "returns-label");
+  if (returnsLabelSha !== null) realShas.set("8c2f0a5", returnsLabelSha);
   const planning = new Map(Object.keys(PROJECTS).map((name) => [name, seedPlanning(name, `${ROOT}/${name}`, (w) => worktreeRootOf(name, w), at)]));
   // projects FR-18: selo-ops' changelog committed, so that its Journal's entries show their commit and session.
   if (realShas.size > 0) {
@@ -715,10 +792,31 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     sha: "c93f0a7", subject: "feat(stock-alerts): alert when a product is back", readyAt: at(7200), status: "landing", body: "", files: ["web/src/features/catalog/ui/StockAlert.tsx"],
     changelog: "- Ajouté — Une alerte prévient du retour d’un produit en stock.",
   });
+  // `project` BR-20: two entries « Retenu » by their review, as landing.mjs writes it.
+  landing("tab-color", {
+    sha: "6b1e9d4", subject: "feat(tab-color): brand colour in the browser tab", readyAt: at(500), status: "ready", body: "", files: ["web/src/app/favicon.ts", "web/index.html"],
+    changelog: "- Modifié — L’onglet du navigateur prend la couleur de la marque.",
+    review: { kind: "functional", reason: "2 choix pris sans toi", points: ["L’onglet prend la couleur du logo de la marque, pas celle de l’état de la page", "Sans marque choisie, l’onglet garde l’icône du site"] },
+  });
+  landing("returns-label", {
+    sha: returnsLabelSha ?? "8c2f0a5", subject: "feat(returns-label): printable return label", readyAt: at(320), status: "ready", body: "", files: ["api/drizzle/0007_return_labels.sql", "web/src/features/orders/ui/ReturnLabel.tsx"],
+    changelog: "- Ajouté — Une étiquette de retour s’imprime depuis le détail de la commande.",
+    review: { kind: "code", reason: "Code à relire : migration de base (table des retours)", points: [] },
+  });
   mkdirSync(landingsDir, { recursive: true });
   writeFileSync(join(landingsDir, "broken.json"), "{ \"worktree\": ");
   // git records the worktrees still there; wishlist-v1's is gone, so its entry reads « Orphelin ».
-  for (const name of ["size-guide", "one-step-checkout", "gift-cards", "dark-mode", "stock-alerts"]) writeWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", name), name);
+  for (const name of ["size-guide", "one-step-checkout", "gift-cards", "dark-mode", "stock-alerts", "tab-color", ...(returnsLabelSha === null ? ["returns-label"] : [])]) writeWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", name), name);
+  // `session` BR-91: harbor-mobile's ticket #11, its work waiting in « File de merge », its session « Job done ».
+  for (const name of ["delivery-slots", "stop-photos-zoom", "tour-filter"]) writeWorktree(`${ROOT}/harbor-mobile`, worktreeRootOf("harbor-mobile", name), name);
+  writeJson(join(`${ROOT}/harbor-mobile`, ".git", "selo", "landings"), "stop-photos-zoom.json", {
+    worktree: "stop-photos-zoom", path: worktreeRootOf("harbor-mobile", "stop-photos-zoom"), branch: "claude/stop-photos-zoom", baseBranch: "develop", sha: "a4c6e80",
+    subject: "feat(stop-photos): zoom on a proof photo", body: "", files: ["app/src/features/stops/ProofPhoto.tsx"], changelog: "- Ajouté — Un toucher agrandit la photo de preuve.",
+    blueprint: null, readyAt: at(1000), status: "ready", reason: null, sessionId: STEP_REVIEW,
+    review: { kind: "functional", reason: "1 choix pris sans toi", points: ["Un double toucher agrandit la photo, un seul toucher la ferme"] },
+  });
+  // `session` BR-92: #12's session back from « Review » once.
+  await createSessionStepRepository(db).save([{ sessionId: STEP_SECOND, step: "building", returns: 1, runId: null, since: new Date(now - 120 * 1000) }]);
 
   // app FR-21: a program and a model saved, so that « Dicter » runs at once: empty files, the demo's transcriber being a fake.
   const whisperDir = join(folders.scratchDir, "whisper");
@@ -736,7 +834,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // `dev-agent` BR-10: harbor-mobile's orchestrator is its dev agent, so that its Dashboard Projet's ideas offer « Confier au dev ».
   // Selo Ops' own project has none: its bugs' « Lancer la correction » shows disabled.
   await appSettings.write("devAgents", { [keyOf(`${ROOT}/harbor-mobile`)]: { sessionId: ORCHESTRATOR, predecessors: [] } });
-  // `settings` BR-21: its « Merge automatique » on, the other projects off.
+  // `settings` BR-33: its former « Merge automatique » on, read as « Merge : Seul quand rien n'attend » until its first save.
   await appSettings.write("automerge", [keyOf(`${ROOT}/harbor-mobile`)]);
   await seedQaRuns(db, keyOf(`${ROOT}/harbor-mobile`), now, HARBOR_QA_TESTER);
   // app FR-35, FR-36: the centre's notifications, the 3 newest unread, the oldest one's session gone from the export; a
@@ -752,10 +850,11 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   });
   await notifications.add([
     notice("0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a", "atelier-web", "job-done", "Nettoyer les vieux worktrees", 86_400 + 3600),
-    ...notified.map((s, i) => notice(s.id, s.project, s.phase, titleOfDemo(s), (notified.length - i) * 1500)),
+    // `session` BR-93: a review that waits notifies as « Review attendue ».
+    ...notified.map((s, i) => notice(s.id, s.project, s.review !== undefined && s.review.kind !== "none" ? "awaiting-review" : s.phase, titleOfDemo(s), (notified.length - i) * 1500)),
   ]);
   for (const { id } of (await notifications.list()).slice(3)) await notifications.markRead(id, new Date(now));
-  await appSettings.write("notifyChoice", { states: ["awaiting-answer", "awaiting-permission", "awaiting-commit"], flagged: [], notify: [], projects: { [repoOf("harbor-mobile")]: { mode: "none", states: [] } } });
+  await appSettings.write("notifyChoice", { states: ["awaiting-answer", "awaiting-permission", "awaiting-commit", "awaiting-review"], flagged: [], notify: [], projects: { [repoOf("harbor-mobile")]: { mode: "none", states: [] } } });
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);
@@ -778,6 +877,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       step: s.step ?? null, substep: s.substep ?? null, error: s.error ?? null, phase: s.phase,
       pendingCommit: s.commit ?? null, question: s.question ?? null,
       recap: s.recap ? { text: s.recap, commits } : null, commits,
+      ...(s.review === undefined ? {} : { review: s.review }),
       resumePrompt: s.next ?? null, since, updatedAt: at(s.age),
     };
     const usage = USAGE[s.id];
@@ -862,7 +962,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   const sessionOf = (id: string) => SESSIONS.find((s) => s.id === id);
   seedWaits(opsDir, folders.claudeSessionsDir, (id) => { const s = sessionOf(id); return s ? rootOf(s) : ROOT; }, now);
   await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`), LEDGER_RESEARCHER);
-  await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, keyOf(`${ROOT}/selo-ops`), { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING }, { orchestrator: TICKET_ORCHESTRATOR, children: TICKET_CHILDREN, title: TICKET_TITLE, waiting: { orchestrator: WAITING_ORCHESTRATOR, title: WAITING_TITLE } });
+  await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, keyOf(`${ROOT}/selo-ops`), { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING }, { orchestrator: TICKET_ORCHESTRATOR, children: TICKET_CHILDREN, title: TICKET_TITLE, waiting: { orchestrator: WAITING_ORCHESTRATOR, title: WAITING_TITLE } }, { running: SYNC_RUNNING, done: SYNC_DONE }, { framing: STEP_FRAMING, review: STEP_REVIEW, second: STEP_SECOND });
   await seedQuestionSheets(db, now, folders, {
     open: "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58",
     closed: "1e7b3c90-5a4d-4e82-b0f6-d2c8a9e41f37",

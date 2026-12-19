@@ -10,13 +10,17 @@ const isoOf = (at: string | null | undefined): string | null => {
   return Number.isNaN(ms) ? null : new Date(ms).toISOString();
 };
 
+// `session` BR-63: the reason of an entry gone from the queue with no landing commit.
+export const REMOVED = "Retiré de la file";
 const RELEASE = /^chore\(release\): (\d+\.\d+)\b/;
 
 // sessions-live FR-156, FR-158: a landing session's worktrees, in the order it lands them (`rows` sorted so), each with its
-// step, and its release commit (`session` BR-56). A worktree is merged once its entry is gone (landing.mjs removes it once
-// the landing commit is made), or, the landing ended, when the landing's commits hold its subject (a later entry of the
-// same worktree name being another work); its commit, the newest of the landing's commits with its subject. An entry
-// « Échec », or one still there once the landing ended, is left for later; while the landing runs, the first worktree not
+// step, and its release commit (`session` BR-56). `session` BR-63: a worktree is merged once its landing commit is on the
+// base branch: a commit of its subject among the landing's commits (its entry gone, or, the landing ended, a later entry
+// of the same worktree name being another work), or, its entry gone, its recorded commit on the base branch
+// (`isOnBase`); its commit, the newest of the landing's commits with its subject. An entry « Échec », one still there once
+// the landing ended, or one gone with no landing commit once the landing ended (« Retiré de la file », never merged) is
+// left for later; while the landing runs, the first worktree not
 // merged is the one it works on: « conflit » once re-squashed (its entry's commit no longer the one recorded) or while the
 // landing waits on the person's answer, else « merge en cours »; the ones after it wait. An entry file unreadable this
 // poll (`unreadable`, half-written by landing.mjs) keeps its worktree in the landing, never read as merged.
@@ -24,7 +28,7 @@ export function landingWorksOf(
   rows: readonly SessionLanding[],
   entries: readonly LandingEntryFile[],
   commits: readonly Commit[],
-  landing: { isRunning: boolean; isAwaitingAnswer: boolean },
+  landing: { isRunning: boolean; isAwaitingAnswer: boolean; isOnBase?: (sha: string) => boolean },
   subjectOf: (row: SessionLanding) => string | null,
   unreadable: readonly string[] = [],
 ): { works: LandingWork[]; release: LandingRelease | null } {
@@ -36,10 +40,12 @@ export function landingWorksOf(
     const commit = subject === null ? undefined : newest.find((c) => c.subject === subject);
     const base = { worktree: row.worktree, sessionId: row.developingSessionId ?? row.landedSessionId, commit: null, reason: null };
     const isUnread = entry === undefined && landing.isRunning && unreadable.includes(`${row.worktree}.json`);
-    if (!isUnread && (entry === undefined || (!landing.isRunning && commit !== undefined))) {
+    const isLanded = commit !== undefined || (entry === undefined && landing.isOnBase?.(row.sha) === true);
+    if (!isUnread && isLanded && (entry === undefined || !landing.isRunning)) {
       return { ...base, step: "merged", commit: commit === undefined ? null : { sha: commit.sha, subject: commit.subject, at: isoOf(commit.at) } };
     }
     if (entry !== undefined && (entry.status === "failed" || !landing.isRunning)) return { ...base, step: "later", reason: entry.reason };
+    if (entry === undefined && !landing.isRunning) return { ...base, step: "later", reason: REMOVED };
     if (isCurrentTaken) return { ...base, step: "waiting" };
     isCurrentTaken = true;
     return { ...base, step: (entry !== undefined && entry.sha !== row.sha) || landing.isAwaitingAnswer ? "conflict" : "merging" };

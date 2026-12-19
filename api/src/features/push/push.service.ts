@@ -1,6 +1,6 @@
 import { generateVAPIDKeys } from "web-push";
 import { devAgentIdsOf } from "../sessions/sessions.devagents.js";
-import type { Session, SessionState, SessionsResponse } from "../sessions/sessions.schema.js";
+import { isReviewPending, type Session, type SessionState, type SessionsResponse } from "../sessions/sessions.schema.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { statusCodeOf, type Pusher, type VapidKeys } from "./push.pusher.js";
 import type { Clock } from "../../shared/clock.js";
@@ -9,12 +9,15 @@ import { notifyChoiceSchema, type Notification, type NotifyChoice, type PushDevi
 
 const VAPID_KEYS = "vapidKeys";
 const NOTIFY_CHOICE = "notifyChoice";
+// app FR-36: « Review attendue » added once to a choice saved before it.
+const REVIEW_ADDED = "notifyReviewAdded";
 
 // `session` BR-02, `dev-agent` BR-09: an agent Selo Ops stopped reads « En pause », its open session whose turn ended
 // « En attente », a research whose proposals it asks the person (`session` BR-61, read or not: the raising stays as it was)
-// « Proposition à valider » (`researcher` BR-05), as web's `stateOf`; the raw state stays for the rules that act on it.
-type ShownState = SessionState | "paused" | "waiting" | "to-validate";
-const shownStateOf = (s: Session): ShownState => (s.attention?.kind === "proposals" ? "to-validate" : agentOwnStateOf(s));
+// « Proposition à valider » (`researcher` BR-05), a « Job done » whose review waits « Review attendue » (`session` BR-93),
+// as web's `stateOf`; the raw state stays for the rules that act on it.
+type ShownState = SessionState | "paused" | "waiting" | "to-validate" | "awaiting-review";
+const shownStateOf = (s: Session): ShownState => (s.attention?.kind === "proposals" ? "to-validate" : isReviewPending(s) ? "awaiting-review" : agentOwnStateOf(s));
 const agentOwnStateOf = (s: Session): ShownState => {
   if (!s.isBugMonitor && !s.isDevAgent) return s.state;
   if (s.isStopped) return "paused";
@@ -31,14 +34,15 @@ const STATE_LABELS: Record<ShownState, string> = {
   working: "En cours",
   starting: "Démarrage…",
   "turn-ended": "Tour terminé",
-  "job-done": "Job done",
+  "job-done": "Terminé",
+  "awaiting-review": "Review attendue",
   paused: "En pause",
   waiting: "En attente",
   "to-validate": "Proposition à valider",
 };
 // app FR-07: a flagged session with its switch on notifies at the end of a turn or of its job, a dev agent's turn end
 // read « En attente »; an agent's « En pause » and « En attente » are no state the bell checks.
-const FLAG_STATES: ReadonlySet<ShownState> = new Set(["turn-ended", "waiting", "job-done"]);
+const FLAG_STATES: ReadonlySet<ShownState> = new Set(["turn-ended", "waiting", "job-done", "awaiting-review"]);
 // `session` BR-61: the states of a notification that ask for the person.
 const ATTENTION_STATES: readonly ShownState[] = ["awaiting-answer", "awaiting-permission", "awaiting-commit", "to-validate"];
 // A push payload holds about 4 KB: a longer request is cut, short enough in characters for 4-byte ones too.
@@ -46,7 +50,8 @@ const BODY_MAX = 500;
 // The push service says the device is gone: it is unregistered (app FR-15).
 const GONE = new Set([404, 410]);
 
-const EMPTY: NotifyChoice = { states: [], flagged: [], notify: [], projects: {} };
+// app FR-36: while never saved, « Review attendue » alone is checked.
+const EMPTY: NotifyChoice = { states: ["awaiting-review"], flagged: [], notify: [], projects: {} };
 const unique = <T>(values: T[]) => [...new Set(values)];
 
 // A switch holds only for a flagged session or a dev agent (`alwaysPinned`).
@@ -110,12 +115,15 @@ export function createPushService({
   devices,
   notifications,
   pusher,
+  reminders,
   clock,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "writeOnce">;
   devices: PushDeviceRepository;
   notifications: NotificationRepository;
   pusher: Pusher;
+  // app FR-41: true the first time a key is reminded.
+  reminders?: { remind(key: string): Promise<boolean> };
   clock: Clock;
 }) {
   // Generated on first need, then kept: every registration was made with this public key.
@@ -125,9 +133,21 @@ export function createPushService({
     await appSettings.writeOnce(VAPID_KEYS, generateVAPIDKeys());
     return (await appSettings.read(VAPID_KEYS)) as VapidKeys;
   };
+  // app FR-36: « Review attendue » checked by default, in a choice saved before it too: added once to « Par défaut » and to
+  // each « Personnalisé » project, then the person's own saves decide.
   const readChoice = async (): Promise<NotifyChoice> => {
     const parsed = notifyChoiceSchema.safeParse(await appSettings.read(NOTIFY_CHOICE));
-    return parsed.success ? parsed.data : EMPTY;
+    if (!parsed.success) return EMPTY;
+    if ((await appSettings.read(REVIEW_ADDED)) === true) return parsed.data;
+    const withReview = (states: NotifyChoice["states"]) => unique([...states, "awaiting-review" as const]);
+    const added: NotifyChoice = {
+      ...parsed.data,
+      states: withReview(parsed.data.states),
+      ...(parsed.data.projects === undefined ? {} : { projects: Object.fromEntries(Object.entries(parsed.data.projects).map(([id, p]) => [id, p.mode === "custom" ? { ...p, states: withReview(p.states) } : p])) }),
+    };
+    await appSettings.write(NOTIFY_CHOICE, added);
+    await appSettings.write(REVIEW_ADDED, true);
+    return added;
   };
   const send = async (device: PushDevice, payload: string, vapid: VapidKeys) => {
     try {
@@ -135,6 +155,52 @@ export function createPushService({
     } catch (error) {
       if (GONE.has(statusCodeOf(error) ?? 0)) await devices.remove(device.endpoint);
       else console.error(`push to ${new URL(device.endpoint).host} failed:`, error instanceof Error ? error.message : error);
+    }
+  };
+
+  // app FR-35: recorded whether a device gets it or not; a failed write never costs the push.
+  const deliver = async (rows: NewNotification[]) => {
+    await notifications.add(rows).catch((error: unknown) => console.error("notifications not recorded:", error instanceof Error ? error.message : error));
+    const targets = await devices.list();
+    if (targets.length === 0) return;
+    const vapid = await keys();
+    await Promise.allSettled(rows.flatMap((n) => targets.map((device) => send(device, payloadOf(n), vapid))));
+  };
+  // app FR-41: a review whose entry is held while another « Prêt » entry of its project waits raises one more notification,
+  // once per run, centre and push only, where its project's choice checks « Review attendue ».
+  // shortcut: the other entries are those of the listed sessions; an entry no session lists is not seen, read the
+  // project's entries if one ever waits unseen.
+  // `wasWaiting`: its review already waited at the watch's previous read, so that it never doubles the review's own notification.
+  // app FR-41: an entry held under a commit first seen held (`project` BR-20: registered again under a new commit) while
+  // its session's own review does not wait (that one notifies by its state) notifies « Review attendue » once per commit,
+  // keyed `{session}@{sha}` in the reminders, so that a read with no entry (« landing ») or a restart never loses it; the
+  // commit of a review waiting is recorded silently. `seen`: the keys already settled by this watch, read no more.
+  const remindOf = async (list: SessionsResponse, wasWaiting: (id: string) => boolean, seen: Set<string>) => {
+    if (reminders === undefined) return;
+    try {
+      const waiting = new Set(list.sessions.filter((o) => !o.isArchived && o.landingEntry?.status === "ready" && !o.landingEntry.isHeld).map((o) => o.projectId));
+      const due: { s: Session; key: string }[] = [];
+      for (const s of list.sessions) {
+        if (s.isArchived || s.landingEntry?.isHeld !== true) continue;
+        const shaKey = `${s.id}@${s.landingEntry.sha}`;
+        const isPending = isReviewPending(s);
+        if (!seen.has(shaKey)) {
+          seen.add(shaKey);
+          if (isPending) await reminders.remind(shaKey);
+          else due.push({ s, key: shaKey });
+        }
+        if (isPending && wasWaiting(s.id) && waiting.has(s.projectId)) due.push({ s, key: `${s.id}:${s.runId}` });
+      }
+      if (due.length === 0) return;
+      const choice = await readChoice();
+      const rows: NewNotification[] = [];
+      for (const { s, key } of due.filter((d) => statesOf(choice, d.s.projectId).includes("awaiting-review"))) {
+        if (!(await reminders.remind(key))) continue;
+        rows.push({ sessionId: s.id, projectId: s.projectId, projectName: list.projects.find((p) => p.id === s.projectId)?.name ?? s.projectId, state: "awaiting-review", title: s.title, createdAt: clock.now() });
+      }
+      if (rows.length > 0) await deliver(rows);
+    } catch (error) {
+      console.error("review reminder failed:", error instanceof Error ? error.message : error);
     }
   };
 
@@ -163,6 +229,7 @@ export function createPushService({
       const projects = choice.projects ?? (await readChoice()).projects;
       const next = normalize({ ...choice, projects }, await devAgentIdsOf(appSettings));
       await appSettings.write(NOTIFY_CHOICE, next);
+      await appSettings.write(REVIEW_ADDED, true);
       return next;
     },
     // `dev-agent` BR-05: a dev agent's successor keeps its switch.
@@ -177,6 +244,8 @@ export function createPushService({
       let previous: Map<string, SessionState> | null = null;
       // The state each session shows, so that « Proposition à valider » raises once, whatever its raw state does.
       let previousShown = new Map<string, ShownState>();
+      // app FR-41: the `{session}@{sha}` keys of held entries already settled.
+      const seenHeld = new Set<string>();
       // app FR-35, `session` BR-61: each session's state while it asks the person something not marked read, else null.
       let previousAsking: Map<string, ShownState | null> | null = null;
       // `session` BR-70: the run each session being resumed by a reply showed.
@@ -185,7 +254,10 @@ export function createPushService({
         async tick(list: SessionsResponse): Promise<Session[]> {
           const raisedIds = new Set<string>();
           try {
-            return await raiseOf(list, raisedIds);
+            const shownBefore = previousShown;
+            const changed = await raiseOf(list, raisedIds);
+            await remindOf(list, (id) => shownBefore.get(id) === "awaiting-review", seenHeld);
+            return changed;
           } finally {
             // app FR-35, `session` BR-61: once what a session asked is marked read or answered, its notifications of a state
             // that asks for the person read too, all but those of the state it still asks in; from the first tick on, so that
@@ -250,12 +322,7 @@ export function createPushService({
             title: (s.parentId !== null && orchestratorIds.has(s.parentId) ? endingOf(s) : null) ?? s.title,
             createdAt,
           }));
-          // app FR-35: recorded whether a device gets it or not; a failed write never costs the push.
-          await notifications.add(rows).catch((error: unknown) => console.error("notifications not recorded:", error instanceof Error ? error.message : error));
-          const targets = await devices.list();
-          if (targets.length === 0) return changed;
-          const vapid = await keys();
-          await Promise.allSettled(rows.flatMap((n) => targets.map((device) => send(device, payloadOf(n), vapid))));
+          await deliver(rows);
         } catch (error) {
           console.error("push failed:", error instanceof Error ? error.message : error);
         }

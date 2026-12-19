@@ -4,13 +4,22 @@ import { registry } from "../../shared/openapi.js";
 import { attachedFileSchema, attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
 import { devLaunchSchema, tokensSchema } from "../sessions/sessions.schema.js";
+import { REVIEW_KINDS } from "../sessions/sessions.export.js";
 import { SIZES } from "../todos/todos.file.js";
 
 // `ticket` BR-01: a project's tickets, `.planning/tickets.json` of its base checkout.
 export const TICKET_TYPES = ["dev", "idea", "bug"] as const;
-export const TICKET_STATUSES = ["new", "accepted", "in_progress", "ready", "done", "archived"] as const;
+// `ticket` BR-07: the statuses stored in the file, `in_progress` and `ready` written before the steps (`session` BR-91) and
+// by a launch, read from its session; the statuses a read gives, `framing`, `building` and `review` its session's step.
+export const STORED_TICKET_STATUSES = ["new", "accepted", "in_progress", "ready", "done", "archived"] as const;
+export const TICKET_STATUSES = ["new", "accepted", "framing", "building", "review", "done", "archived"] as const;
+// `ticket` BR-29: the statuses retired as a move's target (`status_retired`).
+export const RETIRED_TICKET_STATUSES = ["in_progress", "ready"] as const;
 export const ticketTypeSchema = z.enum(TICKET_TYPES).meta({ id: "TicketType" });
+export const storedTicketStatusSchema = z.enum(STORED_TICKET_STATUSES).meta({ id: "StoredTicketStatus" });
 export const ticketStatusSchema = z.enum(TICKET_STATUSES).meta({ id: "TicketStatus" });
+// A move's or a patch's target: a status a read gives, or a retired one, refused with its reason.
+const ticketTargetSchema = z.enum([...TICKET_STATUSES, ...RETIRED_TICKET_STATUSES]);
 
 const text = (max: number) => z.string().trim().max(max);
 // `ticket` BR-21: a due date, a day with no time (YYYY-MM-DD, a real calendar day).
@@ -41,14 +50,16 @@ export const ticketEstimateSchema = z
   .meta({ id: "TicketEstimate" });
 
 // `ticket` BR-09: what the history keeps; `research_failed`: a bug research that failed or answered out of shape
-// (BR-12), its error as `to`; BR-17: `reason`, why an idea became a dev on its own (launched, or accepted out of triage).
+// (BR-12), its error as `to`; BR-17: `reason`, why an idea became a dev on its own (launched, or accepted out of triage);
+// BR-27, BR-28: why a session was recorded (it cites the ticket, resumes its session, is the next step of its session, was created with it); BR-29: a status
+// moved by stopping its session (`stopped`), delivered without a merge (`delivered`) or by a correction sent (`corrected`).
 export const ticketEventSchema = z
   .object({
     at: z.string(),
     kind: z.enum(["created", "type", "status", "edited", "launched", "research", "research_failed", "session", "landed"]),
     from: z.string().nullable(),
     to: z.string().nullable(),
-    reason: z.enum(["launched", "accepted"]).optional(),
+    reason: z.enum(["launched", "accepted", "cite", "resume", "next", "created", "stopped", "delivered", "corrected"]).optional(),
     // `ticket` BR-24: a `launched` event of a launch as an orchestrator.
     mode: z.literal("orchestrator").optional(),
   })
@@ -65,14 +76,15 @@ export const ticketSchema = z
   .object({
     id: z.number().int().positive(),
     type: ticketTypeSchema,
-    status: ticketStatusSchema,
+    status: storedTicketStatusSchema,
     // `ticket` BR-07: set from the person's status menu or a drag, so that no link moves it until a launch.
     isStatusManual: z.boolean(),
     title: z.string(),
     fields: ticketFieldsSchema,
     estimate: ticketEstimateSchema.nullable(),
     // `ticket` BR-03: how it was written, the text typed in Auto and the type suggested.
-    intake: z.enum(["auto", "manual", "import"]),
+    // `session`: created with its session (BR-28).
+    intake: z.enum(["auto", "manual", "import", "session"]),
     rawText: z.string().nullable(),
     suggestedType: ticketTypeSchema.nullable(),
     // The tokens of the analysis whose suggestion wrote it; optional so that tickets stored before it still parse.
@@ -100,6 +112,10 @@ export const ticketSchema = z
     attachments: z.array(attachedFileSchema).optional(),
     // `ticket` BR-21: its due date, null once cleared; optional so that tickets stored before it still parse.
     dueDate: dueDateSchema.nullable().optional(),
+    // `ticket` BR-29: marked delivered without a merge, « Livré sans merge »; optional so that tickets stored before it still parse.
+    deliveredAt: z.string().nullable().optional(),
+    // `ticket` BR-30: the sessions the person refused to attach to it (« Non »), never offered again for it.
+    refusedSessionIds: z.array(z.string()).optional(),
     history: z.array(ticketEventSchema),
   })
   .meta({ id: "StoredTicket" });
@@ -112,8 +128,29 @@ export const TICKET_STALLS = ["no_session", "session_ended", "session_gone", "ag
 export const TICKET_HOLDS = ["agent_question", "agent_paused"] as const;
 // `ticket` BR-18: `landingWorktree`, the worktree of the landing entry that holds its work, null without one.
 // `ticket` BR-19: `landingProjectId`, that entry's project when it is another one the ticket was handed on to, else null.
-export const ticketViewSchema = ticketSchema.extend({ isEstimating: z.boolean(), stall: z.enum(TICKET_STALLS).nullable(), landingWorktree: z.string().nullable(), landingProjectId: z.string().nullable() }).meta({ id: "Ticket" });
+// `ticket` BR-07: `status`, computed on each read from its session and its work; `session` BR-92: `passage`, 1 plus its
+// session's returns from « Review ».
+// `workbench` FR-76: `review`, the review waiting on the person (its session's, else its held entry's), null when none
+// waits; `isHeld`, its landing entry « Retenu » (`project` BR-20), its review null when it cannot be read (« review illisible »).
+export const ticketReviewSchema = z.object({ kind: z.enum(REVIEW_KINDS), reason: z.string().nullable() }).meta({ id: "TicketReview" });
+export const ticketViewSchema = ticketSchema
+  .extend({ status: ticketStatusSchema, passage: z.number().int().positive(), isEstimating: z.boolean(), stall: z.enum(TICKET_STALLS).nullable(), landingWorktree: z.string().nullable(), landingProjectId: z.string().nullable(), review: ticketReviewSchema.nullable(), isHeld: z.boolean() })
+  .meta({ id: "Ticket" });
 export type TicketView = z.infer<typeof ticketViewSchema>;
+
+// `ticket` BR-30: a ticket out of sync with its session, its reason and its fixes, one click each: `stalled` (its stall
+// given), `attach` (`sessionId` waits to attach to it, BR-27), `undelivered` (« Livré » with neither landing nor delivery).
+export const TICKET_FIXES = ["resume", "relaunch", "deliver", "attach", "refuse", "reopen"] as const;
+export const ticketGapSchema = z
+  .object({
+    ticketId: z.number().int(),
+    kind: z.enum(["stalled", "attach", "undelivered"]),
+    stall: z.enum(TICKET_STALLS).nullable(),
+    sessionId: z.string().nullable(),
+    fixes: z.array(z.enum(TICKET_FIXES)),
+  })
+  .meta({ id: "TicketGap" });
+export type TicketGap = z.infer<typeof ticketGapSchema>;
 // `ticket` BR-26: a read leaves the archived tickets out, their count, landed works and waiting entries aside, unless it asks for them alone.
 export const ticketsResponseSchema = z
   .object({
@@ -122,6 +159,7 @@ export const ticketsResponseSchema = z
     archivedCount: z.number().int(),
     archivedLandedShas: z.array(z.string()),
     archivedWaitingWorktrees: z.array(z.string()),
+    gaps: z.array(ticketGapSchema),
   })
   .meta({ id: "TicketsResponse" });
 export const ticketsQuerySchema = z.strictObject({ status: z.literal("archived").optional() });
@@ -174,14 +212,14 @@ export const ticketBatchSchema = z
 export type TicketBatch = z.infer<typeof ticketBatchSchema>;
 export const ticketBatchResponseSchema = z.object({ tickets: z.array(ticketViewSchema) }).meta({ id: "TicketBatch" });
 
-// `workbench` FR-44, FR-45: an edit, a type switched, a status moved (a drag between « À trier », « Accepté » and
-// « Archivé », or the detail's menu), a size chosen.
+// `workbench` FR-44, FR-45: an edit, a type switched, a status moved between « À trier », « Accepté » and « Archivé » for a
+// ticket no session is attached to (`ticket` BR-29; any other move goes through …/move), a size chosen.
 export const ticketPatchSchema = z
   .strictObject({
     title: titleSchema.optional(),
     type: ticketTypeSchema.optional(),
     fields: ticketFieldsSchema.optional(),
-    status: ticketStatusSchema.optional(),
+    status: ticketTargetSchema.optional(),
     size: z.enum(SIZES).optional(),
     // `ticket` BR-14: the whole list of its files, one added or removed.
     attachments: attachmentIdsSchema.optional(),
@@ -197,6 +235,18 @@ export const ticketSuggestionSchema = z
   .object({ type: ticketTypeSchema, reason: z.string(), title: z.string(), fields: ticketFieldsSchema, model: z.string(), tokens: tokensSchema.nullable() })
   .meta({ id: "TicketSuggestion" });
 export type TicketSuggestion = z.infer<typeof ticketSuggestionSchema>;
+
+// `ticket` BR-29: a move to a column, with the action its question chose: `launch` (« Cadrage » or « Construction » of a
+// ticket not attached), `stop` (back to « À trier », « Accepté » or « Archivé », its session stopped), `deliver` (« Mergé »,
+// not landed, its session stopped), `relaunch` (« Cadrage » or « Construction » while it stalls), `resume` (a reply to its
+// session, BR-30), `correct` (from « Review » to « Construction », `text` sent to its session as a reply, `session` BR-92).
+export const TICKET_MOVE_ACTIONS = ["launch", "stop", "deliver", "relaunch", "resume", "correct"] as const;
+export const ticketMoveSchema = z
+  .strictObject({ status: ticketTargetSchema, action: z.enum(TICKET_MOVE_ACTIONS).optional(), text: z.string().trim().min(1).max(2000).optional() })
+  .meta({ id: "TicketMove" });
+export type TicketMove = z.infer<typeof ticketMoveSchema>;
+// `ticket` BR-30: « Rattacher » (`isAccepted` true) or « Non » to a session waiting to attach.
+export const ticketAttachSchema = z.strictObject({ sessionId: z.string().min(1).max(200), isAccepted: z.boolean() }).meta({ id: "TicketAttach" });
 
 export const ticketParamsSchema = projectParamsSchema.extend({ ticketId: z.string().regex(/^\d{1,6}$/).transform(Number) });
 // `dev-agent` BR-12: the launch choices of the button's menu (`workbench` FR-53); no body launches with the dev agent's own.
@@ -250,9 +300,14 @@ registry.registerPath({
 registry.registerPath({
   method: "patch",
   path: "/v1/projects/{id}/tickets/{ticketId}",
-  summary: "Edit a ticket, switch its type, move its status, choose its size or set its attached files",
+  summary: "Edit a ticket, switch its type, move a ticket no session is attached to between « À trier », « À lancer » and « Archivé », choose its size or set its attached files",
   request: { params: ticketParams, body: { content: { "application/json": { schema: ticketPatchSchema } } } },
-  responses: { 200: json(ticketViewSchema, "The ticket"), 400: problem("An invalid change, more than 5 files or one Selo Ops does not hold (attachment_unknown)"), 404: problem("No such project or ticket") },
+  responses: {
+    200: json(ticketViewSchema, "The ticket"),
+    400: problem("An invalid change, more than 5 files or one Selo Ops does not hold (attachment_unknown)"),
+    404: problem("No such project or ticket"),
+    409: problem("A status move that acts on its session (move_needs_choice), « Review » (step_follows_session), a retired status (status_retired) or a landed ticket's (move_refused): see the move"),
+  },
 });
 registry.registerPath({
   method: "delete",
@@ -272,13 +327,33 @@ registry.registerPath({
   summary: "Hand a ticket to the project's dev agent, with the launch choices the person made, or to an orchestrator Selo Ops starts (mode orchestrator)",
   request: { params: ticketParams, body: { required: false, content: { "application/json": { schema: ticketLaunchSchema } } } },
   responses: {
-    200: json(ticketViewSchema, "The ticket, « En cours »"),
+    200: json(ticketViewSchema, "The ticket, in « Cadrage »"),
     400: problem("An attached file Selo Ops no longer holds (attachment_unknown)"),
     404: problem("No such project or ticket"),
     409: problem("Already handed, or its orchestrator waiting on the person (already_launched), no dev agent (no_dev_agent), or, for an orchestrator, a refusal of the launch or of the reply (cli_launch_off, quota_near…)"),
     502: problem("Claude Code was not found, or failed to start the orchestrator"),
     504: problem("Claude Code did not return within 30 s"),
   },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/tickets/{ticketId}/move",
+  summary: "Move a ticket to a column, acting on its session as the action chosen says, a correction from « Review » sent to its session (`ticket` BR-29, `session` BR-92)",
+  request: { params: ticketParams, body: { content: { "application/json": { schema: ticketMoveSchema } } } },
+  responses: {
+    200: json(ticketViewSchema, "The ticket moved"),
+    404: problem("No such project or ticket"),
+    409: problem(
+      "The move asks first (move_needs_choice, a correction without its text included), its session's step decides it (step_follows_session), a retired status (status_retired), a stop while its work waits in the merge queue (ready_follows_queue), the move is not one the ticket takes (move_refused), its session takes no reply for a correction (not_resumable), or the launch, the stop or the reply refused",
+    ),
+  },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/tickets/{ticketId}/attach",
+  summary: "Attach a session waiting for the ticket to it, or refuse it for good (`ticket` BR-27, BR-30)",
+  request: { params: ticketParams, body: { content: { "application/json": { schema: ticketAttachSchema } } } },
+  responses: { 200: json(ticketViewSchema, "The ticket"), 404: problem("No such project or ticket"), 409: problem("The session no longer waits for this ticket (not_a_candidate)") },
 });
 registry.registerPath({
   method: "post",

@@ -19,23 +19,30 @@ export const ticketModelOf = (stored: unknown): TicketModel => (stored === "sonn
 // `settings` BR-20: « Nettoyer les worktrees mergés automatiquement », on while never set.
 export const AUTO_CLEANUP_KEY = "autoCleanup";
 export const isAutoCleanupOf = (stored: unknown): boolean => stored !== false;
-// `settings` BR-17: « Sons », the sound of each of the three events, their switches, the shared volume and « Ne pas
-// déranger », kept whole in one row; a row that no longer parses reads as the defaults.
+// `settings` BR-17: « Sons », the sound of each of the three events (« Attend ta réponse », « Review attendue », « Arrêtée
+// ou bloquée »), their switches, the shared volume and « Ne pas déranger », kept whole in one row; a row that no longer
+// parses reads as the defaults.
 export const SOUNDS_KEY = "sounds";
 export const SOUND_IDS = ["chime", "bell", "pop", "ding", "alert", "low"] as const;
 const soundEventSchema = z.strictObject({ on: z.boolean(), sound: z.enum(SOUND_IDS) });
 export const soundsSchema = z
-  .strictObject({ waiting: soundEventSchema, done: soundEventSchema, failed: soundEventSchema, volume: z.number().int().min(0).max(100), quiet: z.boolean() })
+  .strictObject({ waiting: soundEventSchema, review: soundEventSchema, failed: soundEventSchema, volume: z.number().int().min(0).max(100), quiet: z.boolean() })
   .meta({ id: "SoundSettings" });
 export type SoundSettings = z.infer<typeof soundsSchema>;
 export const DEFAULT_SOUNDS: SoundSettings = {
   waiting: { on: true, sound: "alert" },
-  done: { on: true, sound: "pop" },
+  review: { on: true, sound: "alert" },
   failed: { on: true, sound: "low" },
   volume: 60,
   quiet: false,
 };
-export const soundsOf = (stored: unknown): SoundSettings => soundsSchema.safeParse(stored).data ?? DEFAULT_SOUNDS;
+// A row saved before « Review attendue » holds its « Job done » event as `done`: read for it.
+const renamedDone = (stored: unknown): unknown => {
+  if (typeof stored !== "object" || stored === null || !("done" in stored) || "review" in stored) return stored;
+  const { done, ...rest } = stored;
+  return { ...rest, review: done };
+};
+export const soundsOf = (stored: unknown): SoundSettings => soundsSchema.safeParse(renamedDone(stored)).data ?? DEFAULT_SOUNDS;
 // `settings` BR-18: « Archivées récentes », the whole days an archived session stays in the sessions' list, 3 while never set.
 export const ARCHIVED_DAYS_KEY = "archivedDays";
 export const archivedDaysSchema = z.number().int().min(0).max(365);

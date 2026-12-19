@@ -70,7 +70,32 @@ describe("landingWorksOf", () => {
     const none = landingWorksOf([a], [], [{ sha: "1111111", subject: "feat(a): old" }], running, noSubject);
     // Assert
     expect(found.works[0]?.commit?.sha).toBe("1111111");
-    expect(none.works[0]).toMatchObject({ step: "merged", commit: null });
+    expect(none.works[0]).toMatchObject({ step: "merging", commit: null });
+  });
+
+  // `session` BR-63: merged only once its landing commit is on the base branch.
+  it("reads an entry gone with no landing commit as merging while the landing runs, then « Retiré de la file », never merged", () => {
+    // Arrange
+    const a = row("a");
+    const ended = { isRunning: false, isAwaitingAnswer: false };
+    // Act
+    const runningRead = landingWorksOf([a], [], [], running, noSubject);
+    const endedRead = landingWorksOf([a], [], [], ended, noSubject);
+    // Assert
+    expect(runningRead.works[0]?.step).toBe("merging");
+    expect(endedRead.works[0]).toMatchObject({ step: "later", reason: "Retiré de la file", commit: null });
+  });
+
+  it("reads an entry gone whose own commit is on the base branch as merged, and an entry still there as left for later", () => {
+    // Arrange
+    const a = row("a");
+    const ended = { isRunning: false, isAwaitingAnswer: false, isOnBase: (sha: string) => sha === a.sha };
+    // Act
+    const gone = landingWorksOf([a], [], [], ended, noSubject);
+    const kept = landingWorksOf([a], [entry(a)], [], ended, noSubject);
+    // Assert
+    expect(gone.works[0]).toMatchObject({ step: "merged", commit: null });
+    expect(kept.works[0]).toMatchObject({ step: "later" });
   });
 
   it("keeps a worktree whose entry file is unreadable this poll in the landing, and names the developing session first", () => {

@@ -6,16 +6,20 @@ import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../..
 import type { Clock } from "../../shared/clock.js";
 import type { AttachmentService } from "../attachments/attachments.service.js";
 import type { BugsResponse } from "../bugs/bugs.schema.js";
-import type { LaunchSession } from "../launches/launches.schema.js";
-import { pathKey } from "../projects/projects.landings.js";
+import { WORK_COMMAND, type LaunchSession } from "../launches/launches.schema.js";
+import { isEntryHeld, pathKey, type LandingEntryFile } from "../projects/projects.landings.js";
 import type { Idea } from "../projects/projects.schema.js";
 import type { QuestionRunner } from "../questions/questions.runner.js";
-import { NAME_MAX, type DevAgentWork, type DevLaunch } from "../sessions/sessions.schema.js";
+import { NAME_MAX, type DevAgentWork, type DevLaunch, type Session } from "../sessions/sessions.schema.js";
+import { worktreeKeyOf } from "../sessions/sessions.service.js";
 import { TICKET_MODEL_KEY, ticketModelOf } from "../settings/settings.models.js";
 import { ESTIMATE_JSON_SCHEMA, ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "../todos/todos.estimate.js";
 import { itemsOf, readTodos, writeAtomically, type TodoItem } from "../todos/todos.file.js";
 import { INTAKE_IMAGES_TIMEOUT_MS, INTAKE_JSON_SCHEMA, INTAKE_TIMEOUT_MS, intakePromptOf, parseSuggestion } from "./tickets.intake.js";
-import { ticketSchema, type StoredTicket, TICKET_HOLDS, type TICKET_STALLS, type TicketBatch, type TicketInput, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
+import { RETIRED_TICKET_STATUSES, ticketSchema, type StoredTicket, TICKET_HOLDS, type TICKET_STALLS, type TicketBatch, type TicketGap, type TicketInput, type TicketMove, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
+import type { SessionStepRepository } from "./tickets.repository.js";
+import type { SessionStepRow } from "./tickets.table.js";
+import { nextStep, seededStep, type RunFacts, type WorkStep } from "./tickets.steps.js";
 
 // `ticket` BR-01: the project's tickets, beside its to-do list, never committed by Selo Ops.
 export const TICKETS_FILE = ".planning/tickets.json";
@@ -104,8 +108,14 @@ interface Sources {
 }
 
 // `ticket` BR-18: a session of the export; `worktree`, the `pathKey` of the selo worktree its folder lies in, null elsewhere.
-// `phase`: its main run's (`working`, `awaiting-answer`…), null without one.
-type SessionFacts = { state: "live" | "ended"; worktree: string | null; phase: string | null };
+// `phase`: its main run's (`working`, `awaiting-answer`…), null without one; `run`: that run's facts (`session` BR-91).
+export type SessionFacts = { state: "live" | "ended"; worktree: string | null; phase: string | null; run?: RunFacts | null };
+// `session` BR-91, BR-92: a ticket's work step and its passage (1 plus its returns from « Review »).
+type Steps = ReadonlyMap<number, { step: WorkStep; passage: number }>;
+type ReadStatus = TicketView["status"];
+// `ticket` BR-29: the refusal of a move to a column its session's step decides.
+const STEP_FOLLOWS = "The step follows its session: it moves there by itself";
+const RETIRED = "« En cours » and « Prêt à merger » are retired: a ticket's step follows its session";
 
 // `ticket` BR-24: the children an orchestrator's ticket recorded, `session` events whose `from` is their orchestrator.
 export const childrenOf = (t: StoredTicket): string[] => (t.launchMode === "orchestrator" ? t.history.flatMap((h) => (h.kind === "session" && h.from !== null && h.to !== null ? [h.to] : [])) : []);
@@ -131,6 +141,56 @@ export function ticketOfWork(tickets: StoredTicket[], sessions: ReadonlyMap<stri
         [t.sessionId ?? "", ...childrenOf(t)].some((s) => sessions.get(s)?.worktree === work.worktree),
     )
     .sort((a, b) => (b.handedAt ?? "").localeCompare(a.handedAt ?? ""))[0];
+}
+
+// `ticket` BR-27: a « #{n} » standing alone, as `sessions-live` FR-181 reads it, never in inline code nor a code block.
+const TICKET_REF = /(?<![\p{L}\p{N}_&#/])#(\d+)(?![\p{L}\p{N}_-])/gu;
+const CODE = /```[\s\S]*?```|`[^`\n]+`/g;
+export const citedTicketsOf = (text: string): number[] => [...text.replace(CODE, " ").matchAll(TICKET_REF)].map((m) => Number(m[1]));
+const firstRequestOf = (s: Session) => s.runs[0]?.request ?? s.request;
+// `ticket` BR-27: a development session, its first request a selo lane or its folder a selo worktree; never a research, a
+// recette, a landing nor an agent.
+const isDevSession = (s: Session) => !s.isResearch && !s.isRecette && !s.isLanding && !s.isDevAgent && !s.isBugMonitor && (WORK_COMMAND.test(firstRequestOf(s)) || worktreeKeyOf(s.folder) !== null);
+// `ticket` BR-27: a session still at work: listed, neither ended, « Job done », « Arrêtée » nor archived.
+export const isAtWork = (s: Session | undefined): boolean => s !== undefined && !s.isArchived && !s.isClosed && !s.isStopped && s.state !== "job-done" && s.state !== "stopped";
+
+// `ticket` BR-29: delivered, by its landing or marked so without a merge.
+export const isDelivered = (t: StoredTicket) => t.landed !== null || (t.deliveredAt ?? null) !== null;
+// BR-07: « Mergé » as the board reads it: delivered, stored « Livré », or its session's step (`session` BR-91) by `steps`,
+// each launched ticket's step as read.
+export type ReadSteps = ReadonlyMap<number, { step: string }>;
+export const isMergedRead = (t: StoredTicket, steps: ReadSteps = new Map()): boolean => t.status === "done" || isDelivered(t) || steps.get(t.id)?.step === "merged";
+// `ticket` BR-11: every session a ticket recorded, its research and earlier sessions included.
+const recordedBy = (t: StoredTicket): Set<string> =>
+  new Set([...(t.sessionId === null ? [] : [t.sessionId]), ...(t.researchSessionId === null ? [] : [t.researchSessionId]), ...t.history.flatMap((h) => ((h.kind === "session" || h.kind === "research") && h.to !== null ? [h.to] : []))]);
+
+// `ticket` BR-27: the sessions waiting to attach to each ticket of the project, with why: a development session citing it
+// (`cite`), or one started after its session in that session's worktree (`resume`). `atWork`: whether a ticket's own
+// session still works, so that a candidate waits for the person. `sessions`: the project's, the candidates; `everyone`: every
+// listed session, where a ticket's own session is found, a ticket handed on running it in another project (BR-19).
+export type Candidate = { session: Session; reason: "cite" | "resume" };
+export function candidatesOf(tickets: StoredTicket[], sessions: Session[], everyone: Session[] = sessions, steps: ReadSteps = new Map()): Map<number, Candidate[]> {
+  const byId = new Map(everyone.map((s) => [s.id, s]));
+  const recorded = new Map<string, number>();
+  for (const t of tickets) for (const id of recordedBy(t)) recorded.set(id, t.id);
+  const orchestrators = new Set([...everyone.filter((s) => s.isOrchestrator && !s.isDevAgent).map((s) => s.id), ...tickets.flatMap((t) => (t.launchMode === "orchestrator" && t.sessionId !== null ? [t.sessionId] : []))]);
+  const open = tickets.filter((t) => t.status !== "archived" && !isMergedRead(t, steps));
+  const result = new Map<number, Candidate[]>();
+  for (const s of sessions) {
+    if (recorded.has(s.id) || !isDevSession(s) || (s.parentId !== null && orchestrators.has(s.parentId))) continue;
+    const cited = new Set([...citedTicketsOf(s.name ?? ""), ...citedTicketsOf(firstRequestOf(s))]);
+    const worktree = worktreeKeyOf(s.folder);
+    for (const t of open) {
+      if ((t.refusedSessionIds ?? []).includes(s.id)) continue;
+      const own = t.sessionId === null ? undefined : byId.get(t.sessionId);
+      const isResume = worktree !== null && own !== undefined && worktreeKeyOf(own.folder) === worktree && s.createdAt > own.createdAt;
+      // A session older than the ticket cites another « #n » (a pull request, an earlier list's number).
+      const isCite = cited.has(t.id) && Date.parse(s.createdAt) >= Date.parse(t.createdAt);
+      if (!isCite && !isResume) continue;
+      result.set(t.id, [...(result.get(t.id) ?? []), { session: s, reason: isCite ? "cite" : "resume" }]);
+    }
+  }
+  return result;
 }
 
 // `ticket` BR-11: a ticket a session is linked to, by its number and title.
@@ -197,18 +257,30 @@ export function createTicketService({
   attachments,
   orchestrators,
   projectIds,
+  listed,
+  stopSession,
+  steps,
+  reviews,
   clock,
   estimateRuns,
   estimateTimeoutMs = ESTIMATE_TIMEOUT_MS,
   intakeTimeoutMs = INTAKE_TIMEOUT_MS,
 }: {
-  projects: { rootOf(id: string): string; ideas(id: string): Idea[]; landings(id: string): { entries: { worktree: string; path: string; readyAt: string; sessionId: string | null }[] } };
+  projects: {
+    rootOf(id: string): string;
+    ideas(id: string): Idea[];
+    landings(id: string): { entries: (Pick<LandingEntryFile, "worktree" | "path" | "sha" | "readyAt" | "review" | "isReviewUnreadable"> & { sessionId: string | null })[] };
+    projectIdsHolding(folders: string[]): (string | null)[];
+  };
   // BR-04: the bug list, read in Selo Ops' own project only.
   bugs: { list(): Promise<BugsResponse> };
   // BR-08: the changelog's entries with their landing commit and session.
   links: (projectId: string) => Promise<Sources["links"]>;
   // BR-15, BR-18: the export's sessions, read once per call.
   sessionsById: () => ReadonlyMap<string, SessionFacts>;
+  // `project` BR-20: the entries' commits validated (`entryKeyOf`); BR-29: a correction sent as `session` BR-94's, the text
+  // alone, while its session's review waits.
+  reviews?: { validated(): readonly string[]; correct(sessionId: string, text: string): Promise<void> };
   // BR-15: `heldTickets`, the tickets of the project whose work waits unsent behind its dev agent's question or pause.
   devAgents: { handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }>; heldTickets(projectId: string): Promise<ReadonlyMap<number, TicketHold>> };
   // `subject`: what the research's name says it is about (`researcher` BR-10).
@@ -228,6 +300,12 @@ export function createTicketService({
   };
   // BR-24: every project, an orchestrator's ticket possibly held by another one than its children's (BR-19).
   projectIds: () => string[];
+  // BR-27, BR-30: the sessions as the sessions list gives them, for the sessions waiting to attach and a reply's refusal.
+  listed: () => Promise<Session[]>;
+  // BR-29: a session stopped as « Arrêter » does (`sessions-live` FR-64).
+  stopSession: (sessionId: string) => Promise<void>;
+  // `session` BR-91, BR-92: the step each session's work reached and its returns from « Review ».
+  steps: SessionStepRepository;
   clock: Clock;
   estimateRuns: Set<string>;
   estimateTimeoutMs?: number;
@@ -238,11 +316,6 @@ export function createTicketService({
   const launching = new Set<string>();
   const keyOf = (root: string, id: number) => `${root}\u0000${String(id)}`;
   const now = () => clock.now().toISOString();
-  // BR-15: a ticket Selo Ops handed (a `launched` event), not landed, still « En cours » on its own or set back by hand to
-  // « À trier » or « Accepté », whose session runs nowhere: its work held unsent (`held`, at once), none started STALL_MS
-  // after the hand-off, or one ended with no landing entry waiting, or one the export no longer has (a session not listed
-  // yet gets STALL_MS from its record).
-  const isStallable = (t: StoredTicket) => (t.status === "in_progress" ? !t.isStatusManual : t.isStatusManual && (t.status === "new" || t.status === "accepted"));
   // BR-25: a child of an orchestrator's ticket at work: listed, not ended, neither done nor stopped; or recorded less than
   // STALL_MS ago and not listed yet, as a ticket's own session (BR-15).
   const isChildAtWork = (t: StoredTicket, sessions: ReadonlyMap<string, SessionFacts>) =>
@@ -255,13 +328,51 @@ export function createTicketService({
     const s = t.launchMode === "orchestrator" && t.sessionId !== null ? sessions.get(t.sessionId) : undefined;
     return s?.state === "live" && s.phase === "awaiting-answer";
   };
-  const stallsOf = (tickets: StoredTicket[], waiting: ReadonlyMap<number, unknown>, held: ReadonlyMap<number, TicketHold> = new Map()): Map<number, Stall> => {
+  const isWorking = (sessions: ReadonlyMap<string, SessionFacts>, id: string | null) => {
+    const s = id === null ? undefined : sessions.get(id);
+    return s?.state === "live" && s.phase !== "job-done" && s.phase !== "stopped";
+  };
+  // BR-07: handed (BR-06) or a session attached (BR-27, BR-28), neither archived nor delivered; a ticket set back by hand
+  // before BR-29, its hand-off kept, reads as not launched while nothing of it works.
+  const isLaunched = (t: StoredTicket, sessions: ReadonlyMap<string, SessionFacts>) => {
+    // « Livré » by the bug list (BR-05), its landing, or by hand before BR-29 (BR-30 lists the latter).
+    if (t.handedAt === null || t.status === "archived" || t.status === "done" || isDelivered(t)) return false;
+    const isOldSetBack = t.isStatusManual && (t.status === "new" || t.status === "accepted");
+    return !isOldSetBack || isWorking(sessions, t.sessionId) || isChildAtWork(t, sessions);
+  };
+  // BR-07: the status computed on each read, a launched ticket's its session's step (`session` BR-91, BR-92): « Cadrage »
+  // while no session started yet, « Review » only while its work waits, « Mergé » once its session's job is done on the base
+  // branch; an orchestrator's by its children (BR-25). A status stored before the steps (« En cours », « Prêt à merger ») or by
+  // hand beyond « À trier », « Accepté » and « Archivé » before BR-29 reads « À lancer » when the ticket is not launched, a
+  // bug of the bug list « lancé » « Construction » (BR-05) (« Livré » kept: BR-30 lists it).
+  const statusOf = (t: StoredTicket, waiting: ReadonlyMap<number, unknown>, sessions: ReadonlyMap<string, SessionFacts>, steps: Steps = new Map()): ReadStatus => {
+    if (t.status === "archived") return "archived";
+    if (isDelivered(t)) return "done";
+    if (isLaunched(t, sessions)) {
+      if (t.launchMode === "orchestrator") {
+        const isAtWork = isChildAtWork(t, sessions) || sessions.get(t.sessionId ?? "")?.phase === "working";
+        if (waiting.has(t.id)) return isAtWork ? "building" : "review";
+        return childrenOf(t).length === 0 ? "framing" : "building";
+      }
+      if (t.sessionId === null) return "framing";
+      const step = steps.get(t.id)?.step;
+      if (step === "merged") return "done";
+      if (step === "review" || step === undefined) return waiting.has(t.id) ? "review" : "building";
+      return step;
+    }
+    if (t.isStatusManual && (t.status === "in_progress" || t.status === "ready")) return "accepted";
+    return t.status === "in_progress" ? "building" : t.status === "ready" ? "accepted" : t.status;
+  };
+  // BR-15: a launched ticket (a `launched` or `session` event), not landed, whose session runs nowhere: its work held
+  // unsent (`held`, at once), none started STALL_MS after the hand-off, one ended, « Job done » or « Arrêtée » with no
+  // landing entry waiting, or one the export no longer has (a session not listed yet gets STALL_MS from its record).
+  // `session` BR-91: a session whose job is done on the base branch is « Mergé », never stalled.
+  const stallsOf = (tickets: StoredTicket[], waiting: ReadonlyMap<number, unknown>, held: ReadonlyMap<number, TicketHold> = new Map(), steps: Steps = new Map()): Map<number, Stall> => {
     const stalls = new Map<number, Stall>();
-    const handed = tickets.filter((t) => isStallable(t) && t.handedAt !== null && t.landed === null && t.history.some((h) => h.kind === "launched"));
-    if (handed.length === 0) return stalls;
     const sessions = sessionsById();
+    const handed = tickets.filter((t) => isLaunched(t, sessions) && t.landed === null && t.history.some((h) => h.kind === "launched" || h.kind === "session"));
     for (const t of handed) {
-      if (waiting.has(t.id)) continue;
+      if (waiting.has(t.id) || steps.get(t.id)?.step === "merged") continue;
       const hold = t.sessionId === null ? held.get(t.id) : undefined;
       if (hold !== undefined) {
         stalls.set(t.id, hold);
@@ -274,9 +385,10 @@ export function createTicketService({
       }
       if (isChildAtWork(t, sessions)) continue;
       const state = t.sessionId === null ? null : (sessions.get(t.sessionId)?.state ?? null);
-      if (state === "live") continue;
+      // BR-25: an orchestrator done with its turn stalls only once it ended.
+      if (state === "live" && (t.launchMode === "orchestrator" || isWorking(sessions, t.sessionId))) continue;
       // BR-25: an orchestrator resumed through a reply reads ended until the export sees it again: STALL_MS of grace.
-      if (state === "ended" && !(t.launchMode === "orchestrator" && clock.now().getTime() - Date.parse(t.handedAt ?? "") < STALL_MS)) {
+      if ((state === "ended" || state === "live") && !(t.launchMode === "orchestrator" && clock.now().getTime() - Date.parse(t.handedAt ?? "") < STALL_MS)) {
         stalls.set(t.id, "session_ended");
         continue;
       }
@@ -297,15 +409,56 @@ export function createTicketService({
   };
   // BR-18: the landing entry holding each ticket's work, by the ticket's number; BR-19: in the projects its tickets were
   // handed on to too, that project named (null for its own).
-  type Waiting = { worktree: string; projectId: string | null };
+  // `readyAt`: when the entry became ready (`session` BR-92).
+  // `isHeld`, `review`: « Retenu » by its review (`project` BR-20).
+  type Waiting = { worktree: string; projectId: string | null; readyAt: string; isHeld: boolean; review: TicketView["review"] };
   const waitingOf = (projectId: string, tickets: StoredTicket[]): Map<number, Waiting> => {
     const sessions = sessionsById();
     const waiting = new Map<number, Waiting>();
+    const validated = new Set(reviews?.validated() ?? []);
     for (const e of [...projects.landings(projectId).entries.map((e) => ({ ...e, projectId: null })), ...elsewhereOf(projectId, tickets).flatMap(landingsOf)]) {
       const ticket = ticketOfWork(tickets, sessions, { sessionId: e.sessionId, worktree: pathKey(e.path), at: e.readyAt });
-      if (ticket !== undefined && !waiting.has(ticket.id)) waiting.set(ticket.id, { worktree: e.worktree, projectId: e.projectId });
+      if (ticket !== undefined && !waiting.has(ticket.id)) {
+        waiting.set(ticket.id, { worktree: e.worktree, projectId: e.projectId, readyAt: e.readyAt, isHeld: isEntryHeld(e, validated), review: e.review === null ? null : { kind: e.review.kind, reason: e.review.reason } });
+      }
     }
     return waiting;
+  };
+  // `session` BR-91, BR-92: each launched ticket's session observed, the step it reached and its returns kept in Selo Ops'
+  // data; a session attached in place of one that reached « Review » starts from that one's count; a session not in the
+  // export yet is not observed (« Cadrage » from its launch, as a ticket with no session yet). An orchestrator's ticket
+  // reads its children (BR-25) and keeps no passage.
+  const stepsOf = async (tickets: StoredTicket[], waiting: ReadonlyMap<number, Waiting>, sessions: ReadonlyMap<string, SessionFacts>): Promise<Map<number, { step: WorkStep; passage: number }>> => {
+    const followed = tickets.filter((t) => t.sessionId !== null && t.launchMode !== "orchestrator" && isLaunched(t, sessions));
+    const result = new Map<number, { step: WorkStep; passage: number }>();
+    if (followed.length === 0) return result;
+    const ids = new Set(followed.flatMap((t) => [t.sessionId ?? "", ...t.history.flatMap((h) => (h.kind === "session" && h.to !== null ? [h.to] : []))]));
+    const rows = new Map((await steps.list([...ids])).map((r) => [r.sessionId, r]));
+    const changed = new Map<string, SessionStepRow>();
+    for (const t of followed) {
+      const sessionId = t.sessionId ?? "";
+      const facts = sessions.get(sessionId);
+      const kept = rows.get(sessionId);
+      const prior = kept === undefined ? [...t.history].reverse().find((h) => h.kind === "session" && h.to !== null && h.to !== sessionId && rows.has(h.to)) : undefined;
+      const prev = kept ?? seededStep(sessionId, prior?.to == null ? undefined : rows.get(prior.to), now());
+      const w = waiting.get(t.id);
+      const next =
+        facts === undefined
+          ? prev
+          : nextStep(sessionId, prev, {
+              run: facts.run ?? null,
+              isMerged: w === undefined && facts.worktree === null && facts.phase === "job-done" && facts.run?.hasCommits === true,
+              waitingSince: w?.readyAt ?? null,
+              now: now(),
+            });
+      if (next !== undefined && next !== kept) {
+        changed.set(sessionId, next);
+        rows.set(sessionId, next);
+      }
+      result.set(t.id, { step: (next?.step as WorkStep | undefined) ?? "framing", passage: (next?.returns ?? 0) + 1 });
+    }
+    if (changed.size > 0) await steps.save([...changed.values()]);
+    return result;
   };
   // BR-25: the orchestrators' tickets whose work may read as landed: none of it waiting, no child at work, the
   // orchestrator neither at work nor waiting on the person, nor holding its children's events unsent or works chained.
@@ -322,15 +475,36 @@ export function createTicketService({
     }
     return settled;
   };
-  type Facts = Pick<TicketView, "stall" | "landingWorktree" | "landingProjectId">;
+  type Facts = Pick<TicketView, "status" | "passage" | "stall" | "landingWorktree" | "landingProjectId" | "review" | "isHeld">;
+  // `workbench` FR-76: the review waiting on the person: its session's current run's, else its held entry's.
+  const reviewOf = (t: StoredTicket | undefined, w: Waiting | undefined, sessions: ReadonlyMap<string, SessionFacts>): Pick<TicketView, "review" | "isHeld"> => {
+    const own = t?.sessionId == null ? undefined : sessions.get(t.sessionId)?.run?.review;
+    const isHeld = w?.isHeld === true;
+    const review = own != null ? { kind: own.kind, reason: own.reason } : isHeld ? (w?.review ?? null) : null;
+    return { review, isHeld };
+  };
   const heldOf = (projectId: string) => devAgents.heldTickets(projectId).catch(() => new Map<number, TicketHold>());
   const factsOf = async (projectId: string, root: string, id: number): Promise<Facts> => {
     const held = await heldOf(projectId);
     const tickets = ticketsOf(readDoc(root));
     const waiting = waitingOf(projectId, tickets);
-    return { stall: stallsOf(tickets, waiting, held).get(id) ?? null, landingWorktree: waiting.get(id)?.worktree ?? null, landingProjectId: waiting.get(id)?.projectId ?? null };
+    const ticket = tickets.find((t) => t.id === id);
+    const sessions = sessionsById();
+    const steps = await stepsOf(ticket === undefined ? [] : [ticket], waiting, sessions);
+    return {
+      status: ticket === undefined ? "new" : statusOf(ticket, waiting, sessions, steps),
+      passage: steps.get(id)?.passage ?? 1,
+      stall: stallsOf(tickets, waiting, held, steps).get(id) ?? null,
+      landingWorktree: waiting.get(id)?.worktree ?? null,
+      landingProjectId: waiting.get(id)?.projectId ?? null,
+      ...reviewOf(ticket, waiting.get(id), sessions),
+    };
   };
-  const view = (root: string, t: StoredTicket, facts: Facts = { stall: null, landingWorktree: null, landingProjectId: null }): TicketView => ({ ...t, isEstimating: estimating.has(keyOf(root, t.id)), ...facts });
+  const view = (root: string, t: StoredTicket, facts?: Facts): TicketView => ({
+    ...t,
+    isEstimating: estimating.has(keyOf(root, t.id)),
+    ...(facts ?? { status: statusOf(t, new Map(), sessionsById()), passage: 1, stall: null, landingWorktree: null, landingProjectId: null, ...reviewOf(t, undefined, sessionsById()) }),
+  });
   type TicketEvent = StoredTicket["history"][number];
   const event = (kind: TicketEvent["kind"], from: string | null = null, to: string | null = null, reason?: TicketEvent["reason"]) => ({ at: now(), kind, from, to, ...(reason === undefined ? {} : { reason }) });
   // BR-17: an idea becomes a dev, its fiche kept whole, its text as the description a dev shows when it has none.
@@ -474,6 +648,83 @@ export function createTicketService({
     return { ...doc, next, entries: [...doc.entries.map((e) => byId.get((e as { id?: number }).id ?? -1) ?? e), ...added] };
   };
 
+  // BR-27: the listed sessions whose folder the project holds (`own`), and every listed one (`all`, where a ticket's own
+  // session is found, BR-19); none when the list cannot be read.
+  type Listed = { own: Session[]; all: Session[] };
+  const projectSessionsOf = async (projectId: string): Promise<Listed> => {
+    const all = await listed().catch(() => [] as Session[]);
+    const holders = projects.projectIdsHolding(all.map((s) => s.folder));
+    return { own: all.filter((_, i) => holders[i] === projectId), all };
+  };
+  // BR-27: a session recorded on the ticket as BR-06's is, its step from it, its history saying why; an orchestrator's mode kept
+  // only for a resume of its orchestrator.
+  const attached = (t: StoredTicket, c: Candidate): StoredTicket => {
+    const rest = { ...t };
+    if (c.reason !== "resume") delete rest.launchMode;
+    return {
+      ...rest,
+      sessionId: c.session.id,
+      workProjectId: null,
+      handedAt: t.handedAt ?? now(),
+      status: "in_progress",
+      isStatusManual: false,
+      history: [...t.history, ...(t.status === "in_progress" ? [] : [event("status", t.status, "building")]), event("session", null, c.session.id, c.reason)],
+    };
+  };
+  // BR-27: each ticket's only candidate attached by itself once the ticket's own session no longer works (a session not
+  // listed yet, recorded less than STALL_MS ago, still counting as at work); a session candidate of several tickets waits.
+  const attachIn = (root: string, { own: sessions, all }: Listed, steps: ReadSteps): TicketDoc =>
+    update(root, (doc) => {
+      const tickets = ticketsOf(doc);
+      const candidates = candidatesOf(tickets, sessions, all, steps);
+      const counts = new Map<string, number>();
+      for (const list of candidates.values()) for (const c of list) counts.set(c.session.id, (counts.get(c.session.id) ?? 0) + 1);
+      const byId = new Map(all.map((s) => [s.id, s]));
+      let next: TicketDoc | null = null;
+      for (const [id, list] of candidates) {
+        const c = list[0];
+        const t = tickets.find((x) => x.id === id);
+        if (list.length !== 1 || c === undefined || t === undefined || counts.get(c.session.id) !== 1) continue;
+        const own = t.sessionId === null ? undefined : byId.get(t.sessionId);
+        const lastRecord = Math.max(Date.parse(t.handedAt ?? ""), ...t.history.filter((h) => h.kind === "session").map((h) => Date.parse(h.at)));
+        if (isAtWork(own) || (t.sessionId !== null && own === undefined && clock.now().getTime() - lastRecord < STALL_MS)) continue;
+        next = replace(next ?? doc, attached(t, c));
+      }
+      return next;
+    });
+  // BR-30: the tickets out of sync with their session, each with its fixes.
+  const gapsOf = (tickets: StoredTicket[], stalls: ReadonlyMap<number, Stall>, { own: sessions, all }: Listed, steps: ReadSteps): TicketGap[] => {
+    const gaps: TicketGap[] = [];
+    const open = tickets.filter((t) => t.status !== "archived");
+    for (const t of open) {
+      const stall = stalls.get(t.id) ?? null;
+      if (stall !== null && stall !== "orchestrator_waiting" && !(TICKET_HOLDS as readonly string[]).includes(stall)) {
+        const own = all.find((s) => s.id === t.sessionId);
+        gaps.push({ ticketId: t.id, kind: "stalled", stall, sessionId: t.sessionId, fixes: [own?.replyBlock === null ? "resume" : "relaunch", "deliver"] });
+      }
+      if (t.status === "done" && t.isStatusManual && !isDelivered(t)) gaps.push({ ticketId: t.id, kind: "undelivered", stall: null, sessionId: null, fixes: ["deliver", "reopen"] });
+    }
+    for (const [id, list] of candidatesOf(tickets, sessions, all, steps)) for (const c of list) gaps.push({ ticketId: id, kind: "attach", stall: null, sessionId: c.session.id, fixes: ["attach", "refuse"] });
+    return gaps;
+  };
+  // BR-29: its session and its children at work stopped as « Arrêter » does; a session at work that cannot be stopped
+  // refuses the move before anything stops.
+  const stopAll = async (t: StoredTicket): Promise<void> => {
+    if (t.sessionId === null) return;
+    const all = await listed();
+    const children = new Set(childrenOf(t));
+    const own = all.find((s) => s.id === t.sessionId);
+    if (isAtWork(own) && own?.canStop !== true) throw new ConflictError("not_stoppable", `Session ${t.sessionId} works and cannot be stopped from Selo Ops`);
+    const targets = all.filter((s) => s.canStop && (s.id === t.sessionId || ((s.parentId === t.sessionId || children.has(s.id)) && isAtWork(s))));
+    for (const s of targets) await stopSession(s.id);
+  };
+  // BR-29: the hand-off cleared, its sessions kept in its history (BR-09, BR-11).
+  const unhanded = (t: StoredTicket): StoredTicket => {
+    const rest = { ...t };
+    delete rest.launchMode;
+    return { ...rest, handedAt: null, sessionId: null, workProjectId: null };
+  };
+
   // BR-14: the references of its files follow the request, room kept for them within the work's bound.
   const requestOf = (t: StoredTicket): string => {
     const references = attachments.referencesOf((t.attachments ?? []).map((a) => a.id)).join("\n");
@@ -502,7 +753,7 @@ export function createTicketService({
     return (request === "" ? t.title : request).slice(0, max);
   };
 
-  return {
+  const service = {
     // `workbench` FR-42; `ticket` BR-26: `open` leaves the archived tickets out, `archived` returns them alone.
     async list(projectId: string, scope: "open" | "archived" | "all" = "all"): Promise<TicketsResponse> {
       const root = projects.rootOf(projectId);
@@ -519,16 +770,25 @@ export function createTicketService({
         // Read before the write, which awaits nothing.
         settled: needsLinks ? await settledOf(projectId, ticketsOf(before)) : new Set(),
       };
-      const doc = update(root, (d) => synced(d, sources));
+      const afterSync = update(root, (d) => synced(d, sources));
+      // BR-27: the sessions waiting for a ticket attached before the read, as the watch's tick does.
+      const seen = ticketsOf(afterSync).some((t) => t.status !== "archived") ? await projectSessionsOf(projectId) : null;
+      // `session` BR-91: a ticket « Mergé » by its session's step takes no candidate.
+      const doc = seen === null ? afterSync : attachIn(root, seen, await stepsOf(ticketsOf(afterSync), waitingOf(projectId, ticketsOf(afterSync)), sessionsById()));
       // A landing just made whose link failed to read would show its ticket ended with nothing to land: none this read.
       const all = ticketsOf(doc);
       const put = all.filter((t) => t.status === "archived");
       const tickets = scope === "all" ? all : scope === "archived" ? put : all.filter((t) => t.status !== "archived");
       // Read over every ticket, so that a work recorded by an archived one goes to no other (BR-18).
       const waiting = waitingOf(projectId, all);
-      const stalls = needsLinks && sources.links === null ? new Map<number, Stall>() : stallsOf(all, waiting, await heldOf(projectId));
+      const sessions = sessionsById();
+      const steps = await stepsOf(all, waiting, sessions);
+      const stalls = needsLinks && sources.links === null ? new Map<number, Stall>() : stallsOf(all, waiting, await heldOf(projectId), steps);
       return {
-        tickets: tickets.map((t) => view(root, t, { stall: stalls.get(t.id) ?? null, landingWorktree: waiting.get(t.id)?.worktree ?? null, landingProjectId: waiting.get(t.id)?.projectId ?? null })),
+        tickets: tickets.map((t) =>
+          view(root, t, { status: statusOf(t, waiting, sessions, steps), passage: steps.get(t.id)?.passage ?? 1, stall: stalls.get(t.id) ?? null, landingWorktree: waiting.get(t.id)?.worktree ?? null, landingProjectId: waiting.get(t.id)?.projectId ?? null, ...reviewOf(t, waiting.get(t.id), sessions) }),
+        ),
+        gaps: seen === null ? [] : gapsOf(all, stalls, seen, steps),
         skippedCount: doc.entries.length - all.length,
         archivedCount: put.length,
         archivedLandedShas: put.flatMap((t) => (t.landed === null ? [] : [t.landed.sha])),
@@ -536,12 +796,15 @@ export function createTicketService({
       };
     },
 
-    // `workbench` FR-73: every « Livré » ticket to « Archivé » in one write, set by hand (BR-07).
-    archiveDelivered(projectId: string): { archivedCount: number } {
+    // `workbench` FR-73: every « Mergé » ticket to « Archivé » in one write, set by hand (BR-07), one by its session's step
+    // (`session` BR-91) included.
+    async archiveDelivered(projectId: string): Promise<{ archivedCount: number }> {
       const root = projects.rootOf(projectId);
+      const before = ticketsOf(readDoc(root));
+      const steps = await stepsOf(before, waitingOf(projectId, before), sessionsById());
       let archivedCount = 0;
       update(root, (doc) => {
-        const delivered = ticketsOf(doc).filter((t) => t.status === "done");
+        const delivered = ticketsOf(doc).filter((t) => t.status !== "archived" && isMergedRead(t, steps));
         archivedCount = delivered.length;
         if (delivered.length === 0) return null;
         return delivered.reduce((d, t) => replace(d, { ...t, status: "archived", isStatusManual: true, history: [...t.history, event("status", "done", "archived")] }), doc);
@@ -613,11 +876,33 @@ export function createTicketService({
     // « edited » event; `guard`: the caller's own rules on the ticket as read in the write (`ticket` BR-23), throwing to refuse.
     // Not async: the write and its refusals happen before it returns (BR-16 catches them); only the facts read after it
     // (BR-15's holds) are awaited.
-    update(projectId: string, id: number, patch: TicketPatch, researchSessionId?: string, guard?: (t: StoredTicket) => void): Promise<TicketView> {
+    update(projectId: string, id: number, asked: TicketPatch, researchSessionId?: string, guard?: (t: StoredTicket) => void): Promise<TicketView> {
       const root = projects.rootOf(projectId);
-      const files = patch.attachments === undefined ? undefined : attachments.describe(patch.attachments);
-      const changed = change(root, id, (t) => {
-        guard?.(t);
+      const files = asked.attachments === undefined ? undefined : attachments.describe(asked.attachments);
+      const sessions = sessionsById();
+      // BR-07: compared with the status the ticket reads, not the one stored (a launched ticket stored « Accepté »).
+      const readsOf = (current: StoredTicket, all: StoredTicket[]) => {
+        try {
+          return statusOf(current, waitingOf(projectId, all), sessions);
+        } catch {
+          return statusOf(current, new Map(), sessions);
+        }
+      };
+      const changed = change(root, id, (current) => {
+        guard?.(current);
+        // BR-29: by hand, only between « À trier », « Accepté » and « Archivé » for a ticket no session is attached to, a
+        // ticket « Livré » without a landing reopened; any other move goes through `move`; the status it reads already, no move.
+        let t = current;
+        const reads = asked.status === undefined ? current.status : readsOf(current, ticketsOf(readDoc(root)));
+        const patch = { ...asked };
+        if (patch.status === reads) delete patch.status;
+        if (patch.status !== undefined) {
+          if ((RETIRED_TICKET_STATUSES as readonly string[]).includes(patch.status)) throw new ConflictError("status_retired", RETIRED);
+          if (patch.status === "review") throw new ConflictError("step_follows_session", STEP_FOLLOWS);
+          if (isLaunched(current, sessions) || !["new", "accepted", "archived"].includes(patch.status)) throw new ConflictError("move_needs_choice", "This move acts on the ticket's session: it asks first");
+          if (current.landed !== null && patch.status !== "archived") throw new ConflictError("move_refused", "A landed ticket only goes to « Archivé »");
+          t = patch.status === "archived" ? current : { ...unhanded(current), deliveredAt: null };
+        }
         // BR-16: a research changes only the texts its ticket's type shows.
         if (researchSessionId !== undefined && Object.keys(patch.fields ?? {}).some((k) => !FICHE_OF[t.type].includes(k))) throw new BusinessRuleError("field_outside_fiche", `A ${t.type} ticket has no such field`);
         const history = [...t.history];
@@ -635,7 +920,7 @@ export function createTicketService({
           ...(patch.title === undefined ? {} : { title: patch.title }),
           ...(patch.type === undefined ? {} : { type: patch.type }),
           ...(patch.fields === undefined ? {} : { fields: cleaned({ ...t.fields, ...patch.fields }) }),
-          ...(patch.status === undefined ? {} : { status: patch.status, isStatusManual: true }),
+          ...(patch.status === undefined ? {} : { status: patch.status as StoredTicket["status"], isStatusManual: true }),
           ...(files === undefined ? {} : { attachments: files }),
           ...(patch.dueDate === undefined ? {} : { dueDate: patch.dueDate }),
           ...(patch.size === undefined ? {} : { estimate: { size: patch.size, weeklyPercent: t.estimate?.weeklyPercent ?? null, fiveHourPercent: t.estimate?.fiveHourPercent ?? null, duration: t.estimate?.duration ?? null, isSizeChosen: true } }),
@@ -659,9 +944,11 @@ export function createTicketService({
       const key = keyOf(root, id);
       // BR-25: an orchestrator waiting on the person is no stall: the person answers it; nor, for an orchestrator, a work its
       // dev agent holds (BR-15), which would later record its session over the orchestrator's.
-      const stall = ticket.handedAt === null ? null : (await factsOf(projectId, root, id)).stall;
+      // BR-07: a ticket set back by hand before BR-29, nothing of it at work, launches as a new one.
+      const isHanded = isLaunched(ticket, sessionsById());
+      const stall = isHanded ? (await factsOf(projectId, root, id)).stall : null;
       const isHold = stall === "orchestrator_waiting" || (mode === "orchestrator" && (TICKET_HOLDS as readonly string[]).includes(stall ?? ""));
-      if ((ticket.handedAt !== null && (stall === null || isHold)) || launching.has(key)) throw new ConflictError("already_launched", `Ticket ${String(id)} was already handed to the dev agent`);
+      if ((isHanded && (stall === null || isHold)) || launching.has(key)) throw new ConflictError("already_launched", `Ticket ${String(id)} was already handed to the dev agent`);
       launching.add(key);
       try {
         // BR-15: a relaunch leaves the bug list's bug as its first launch set it (« lancé »), its fix no longer refused.
@@ -710,18 +997,18 @@ export function createTicketService({
         const handedTicket = (t: StoredTicket): StoredTicket => {
           const rest = { ...t };
           delete rest.launchMode;
-          return { ...rest, ...(becomesDev(t) ? asDev(t) : {}), handedAt: now(), ...handed, status: "in_progress", isStatusManual: false };
+          return { ...rest, ...(becomesDev(t) ? asDev(t) : {}), handedAt: now(), ...handed, status: "in_progress", isStatusManual: false, ...(t.deliveredAt == null ? {} : { deliveredAt: null }) };
         };
         try {
           let isConverted = false;
           const changed = change(root, id, (t) => {
             isConverted = becomesDev(t);
-            const launched = { ...event("launched", t.status, "in_progress"), ...(mode === undefined ? {} : { mode }) };
+            const launched = { ...event("launched", t.status, "framing"), ...(mode === undefined ? {} : { mode }) };
             return { ...handedTicket(t), history: [...t.history, ...(isConverted ? [event("type", t.type, "dev", "launched")] : []), launched] };
           });
           // BR-02: a ticket that becomes a dev gets its size.
           if (isConverted && changed.estimate === null && !estimating.has(key)) void estimate(root, changed);
-          return { ticket: view(root, changed), handedToProjectId };
+          return { ticket: view(root, changed, await factsOf(projectId, root, id)), handedToProjectId };
         } catch (error) {
           // The dev agent, or the orchestrator, has it already: a refusal now would invite a second hand-off.
           console.error(`ticket ${String(id)} launch not recorded:`, error instanceof Error ? error.message : error);
@@ -730,6 +1017,136 @@ export function createTicketService({
       } finally {
         launching.delete(key);
       }
+    },
+
+    // The ticket as stored, for a caller's own checks before a move (BR-23).
+    stored(projectId: string, id: number): StoredTicket {
+      return find(projects.rootOf(projectId), id);
+    },
+
+    // `ticket` BR-29: a move acting on its session, the action the question chose (`implied`: the dev agent's, BR-23, the
+    // one the move takes); a move to the status it reads already answers the ticket as it is.
+    async move(projectId: string, id: number, { status: target, action: chosen, text }: TicketMove, implied = false): Promise<TicketView> {
+      const root = projects.rootOf(projectId);
+      if ((RETIRED_TICKET_STATUSES as readonly string[]).includes(target)) throw new ConflictError("status_retired", RETIRED);
+      const ticket = find(root, id);
+      const facts = await factsOf(projectId, root, id);
+      const isAttached = isLaunched(ticket, sessionsById());
+      const isStart = target === "framing" || target === "building";
+      // BR-23: a correction carries its text: the dev agent replies to its session itself.
+      const action = implied ? (isStart ? (isAttached ? (facts.status === "review" ? undefined : "relaunch") : "launch") : target === "done" ? "deliver" : isAttached ? "stop" : undefined) : chosen;
+      const refused = (code: string, detail: string) => new ConflictError(code, detail);
+      const after = async (changed: StoredTicket) => view(root, changed, await factsOf(projectId, root, changed.id));
+      // BR-23: the dev agent's move to the status the ticket reads is a replay, whatever it would imply; « Cadrage » or
+      // « Construction » while the ticket stalls (a dev agent's hold or an orchestrator waiting on the person aside) relaunches it.
+      const isStalled = facts.stall !== null && facts.stall !== "orchestrator_waiting" && !(TICKET_HOLDS as readonly string[]).includes(facts.stall);
+      if (implied && target === facts.status && !(isStart && isStalled)) return view(root, ticket, facts);
+      // BR-30: « Reprendre la session » and « Relancer » keep it at its step.
+      if (action === "resume" || action === "relaunch") {
+        if (!isStart || !isAttached || facts.stall === null) throw refused("move_refused", "Only a ticket that stalls is resumed or launched again");
+        if (action === "relaunch") return (await service.launch(projectId, id, undefined, ticket.launchMode)).ticket;
+        const own = (await listed()).find((s) => s.id === ticket.sessionId);
+        if (own === undefined || own.replyBlock !== null) throw refused("not_resumable", own?.replyBlock ?? "Its session is gone");
+        await orchestrators.resume(own.id, resumePromptOf(id, ticket.title));
+        return after(ticket);
+      }
+      // BR-30: « Déjà livré » marks a ticket « Livré » by hand before BR-29; a correction already sent reads « Construction ».
+      if (target === facts.status && !(action === "deliver" && !isDelivered(ticket))) return view(root, ticket, facts);
+      // `session` BR-92: « Envoyer la correction », the text sent to its session as a reply, the ticket back in
+      // « Construction » at once, one more passage.
+      if (action === "correct") {
+        if (target !== "building" || facts.status !== "review" || ticket.sessionId === null || ticket.launchMode === "orchestrator") throw refused("move_refused", "Only a ticket in « Review » takes a correction");
+        if (text === undefined) throw refused("move_needs_choice", "A correction carries its text");
+        const own = (await listed()).find((s) => s.id === ticket.sessionId);
+        if (own === undefined || own.replyBlock !== null) throw refused("not_resumable", own?.replyBlock ?? "Its session is gone");
+        const kept = (await steps.list([own.id]))[0];
+        // BR-29: while its review waits, as `session` BR-94's corrections, so that the pass comes back reviewed.
+        if (reviews !== undefined && (facts.review !== null || facts.isHeld)) await reviews.correct(own.id, text);
+        else if (!(await orchestrators.resume(own.id, text))) throw refused("not_resumable", "Its session is gone");
+        await steps.save([{ sessionId: own.id, step: "building", returns: (kept?.returns ?? 0) + 1, runId: own.runId, since: clock.now() }]);
+        return after(change(root, id, (t) => ({ ...t, history: [...t.history, event("status", "review", "building", "corrected")] })));
+      }
+      if (target === "review") throw refused("step_follows_session", STEP_FOLLOWS);
+      const isBack = target === "new" || target === "accepted" || target === "archived";
+      if (!isAttached) {
+        if (isBack) return service.update(projectId, id, { status: target });
+        if (isStart && action === "launch") return (await service.launch(projectId, id)).ticket;
+        if (target === "done" && action === "deliver") return after(change(root, id, (t) => ({ ...t, status: "done", deliveredAt: now(), history: [...t.history, event("status", facts.status, "done", "delivered")] })));
+        throw refused(isStart || target === "done" ? "move_needs_choice" : "move_refused", `Moving ticket ${String(id)} there asks first`);
+      }
+      if (isBack && action === "stop") {
+        // Its hand-off cleared, the work queued would land with no ticket to follow it: the queue's entry goes first.
+        if (facts.landingWorktree !== null) throw refused("ready_follows_queue", `Ticket ${String(id)}'s work waits in the merge queue: remove its entry first`);
+        await stopAll(ticket);
+        return after(change(root, id, (t) => ({ ...unhanded(t), status: target, isStatusManual: true, history: [...t.history, event("status", facts.status, target, "stopped")] })));
+      }
+      if (target === "done" && action === "deliver") {
+        await stopAll(ticket);
+        return after(change(root, id, (t) => ({ ...t, status: "done", deliveredAt: now(), history: [...t.history, event("status", facts.status, "done", "delivered")] })));
+      }
+      // From « Review » to « Construction », a correction asks for its text first.
+      if (target === "building" && facts.status === "review" && ticket.sessionId !== null && ticket.launchMode !== "orchestrator") throw refused("move_needs_choice", "A correction asks for its text first");
+      if (isStart) throw refused("step_follows_session", STEP_FOLLOWS);
+      throw refused(isBack || target === "done" ? "move_needs_choice" : "move_refused", `Ticket ${String(id)} is attached to a session: this move is not one it takes`);
+    },
+
+    // `ticket` BR-30: « Rattacher » attaches a session waiting for the ticket, « Non » never offers it again for it.
+    async attach(projectId: string, id: number, sessionId: string, isAccepted: boolean): Promise<TicketView> {
+      const root = projects.rootOf(projectId);
+      const { own, all } = await projectSessionsOf(projectId);
+      const before = ticketsOf(readDoc(root));
+      const steps = await stepsOf(before, waitingOf(projectId, before), sessionsById());
+      const changed = change(root, id, (t) => {
+        const c = candidatesOf(ticketsOf(readDoc(root)), own, all, steps).get(id)?.find((x) => x.session.id === sessionId);
+        if (c === undefined) throw new ConflictError("not_a_candidate", `Session ${sessionId} no longer waits for ticket ${String(id)}`);
+        return isAccepted ? attached(t, c) : { ...t, refusedSessionIds: [...(t.refusedSessionIds ?? []), sessionId] };
+      });
+      return view(root, changed, await factsOf(projectId, root, id));
+    },
+
+    // `ticket` BR-27: on the watch's tick, each project's sessions waiting for a ticket attached by themselves, then its
+    // tickets' sessions observed (`session` BR-91, BR-92); a project whose tickets cannot be read is left for the next tick.
+    async attachTick(sessions: Session[]): Promise<void> {
+      const holders = projects.projectIdsHolding(sessions.map((s) => s.folder));
+      const byProject = new Map<string, Session[]>();
+      sessions.forEach((s, i) => {
+        const p = holders[i];
+        if (p != null) byProject.set(p, [...(byProject.get(p) ?? []), s]);
+      });
+      for (const [projectId, own] of byProject) {
+        if (!own.some(isDevSession)) continue;
+        try {
+          const root = projects.rootOf(projectId);
+          const before = ticketsOf(readDoc(root));
+          const tickets = ticketsOf(attachIn(root, { own, all: sessions }, await stepsOf(before, waitingOf(projectId, before), sessionsById())));
+          await stepsOf(tickets, waitingOf(projectId, tickets), sessionsById());
+        } catch (error) {
+          console.error(`tickets of ${projectId} not attached:`, error instanceof Error ? error.message : error);
+        }
+      }
+    },
+
+    // `ticket` BR-28: the « Dev » ticket of a development Selo Ops launched with none, its session recorded.
+    createdWithSession(projectId: string, sessionId: string, title: string, request: string): void {
+      const root = projects.rootOf(projectId);
+      const created: StoredTicket[] = [];
+      update(root, (doc) => {
+        if (ticketsOf(doc).some((t) => recordedBy(t).has(sessionId))) return null;
+        const at = now();
+        const ticket = blank(doc.next, {
+          type: "dev",
+          status: "in_progress",
+          title: cutAtWord(title) || `Session ${sessionId.slice(0, 8)}`,
+          fields: cleaned({ description: request.trim().slice(0, 4000) }),
+          intake: "session",
+          handedAt: at,
+          sessionId,
+          history: [event("created", null, "framing"), event("session", null, sessionId, "created")],
+        });
+        created.push(ticket);
+        return { ...doc, next: doc.next + 1, entries: [...doc.entries, ticket] };
+      });
+      for (const t of created) void estimate(root, t);
     },
 
     // `ticket` BR-13: the entry goes, its number not given again; an imported ticket's source is never read again, its file
@@ -762,8 +1179,44 @@ export function createTicketService({
       }));
     },
 
+    // `ticket` BR-28: a development launched as the next step of a session a ticket recorded as its work (its dev session, an
+    // earlier one, an orchestrator's child; « Action suivante », `session` BR-38) is recorded on that ticket, in whichever
+    // project holds it: as its session (BR-06), or as a child of its orchestrator (BR-24). False when no ticket neither
+    // « Livré » nor « Archivé » recorded the parent: the launch then makes its own.
+    nextLaunched(projectId: string, parentId: string, sessionId: string, workProjectId: string): boolean {
+      for (const holder of new Set([projectId, ...projectIds()])) {
+        let root: string;
+        let tickets: StoredTicket[];
+        try {
+          root = projects.rootOf(holder);
+          tickets = ticketsOf(readDoc(root));
+        } catch {
+          continue;
+        }
+        const ticket = tickets
+          .filter((t) => t.sessionId === parentId || t.history.some((h) => h.kind === "session" && h.to === parentId))
+          .sort((a, b) => Number(b.sessionId === parentId) - Number(a.sessionId === parentId))[0];
+        if (ticket === undefined) continue;
+        if (ticket.status === "archived" || isDelivered(ticket) || ticket.status === "done") return false;
+        if (ticket.launchMode === "orchestrator" && ticket.sessionId !== null) {
+          change(root, ticket.id, (t) => ({ ...t, history: [...t.history, event("session", parentId, sessionId, "next")] }));
+          return true;
+        }
+        change(root, ticket.id, (t) => ({
+          ...t,
+          sessionId,
+          workProjectId: workProjectId === holder ? null : workProjectId,
+          handedAt: t.handedAt ?? now(),
+          ...((t.isStatusManual ? t.status === "new" || t.status === "accepted" : t.status !== "done" && t.status !== "archived") ? { status: "in_progress" as const, isStatusManual: false } : {}),
+          history: [...t.history, event("session", null, sessionId, "next")],
+        }));
+        return true;
+      }
+      return false;
+    },
+
     // `ticket` BR-24: a child an orchestrator of a ticket starts, recorded on that ticket, in whichever project holds it;
-    // a ticket it had landed goes back to « En cours » (BR-25). False when the parent is no ticket's orchestrator.
+    // a ticket it had landed goes back to « Construction » (BR-25). False when the parent is no ticket's orchestrator.
     childLaunched(projectId: string, parentId: string, sessionId: string): boolean {
       // shortcut: reads every project's tickets.json on each child launch, index by orchestrator if projects grow.
       for (const holder of new Set([projectId, ...projectIds()])) {
@@ -785,7 +1238,7 @@ export function createTicketService({
             ...t,
             ...(t.landed === null || isArchived ? {} : { landed: null }),
             ...(isReopened ? { status: "in_progress" as const } : {}),
-            history: [...t.history, ...(isReopened ? [event("status", t.status, "in_progress")] : []), event("session", parentId, sessionId)],
+            history: [...t.history, ...(isReopened ? [event("status", t.status, "building")] : []), event("session", parentId, sessionId)],
           };
         });
         return true;
@@ -870,7 +1323,12 @@ export function createTicketService({
       }
     },
   };
+  return service;
 }
+
+// `ticket` BR-30: « Reprendre la session », sent to its session as a reply (`session` BR-28).
+const resumePromptOf = (id: number, title: string) =>
+  `Selo Ops: ticket #${String(id)} « ${title} » stalls: nothing of it at work nor waiting to land. Pick its work up where it stopped and take it to its landing.`;
 
 // `ticket` BR-25: « Relancer l'orchestrateur », sent to the same orchestrator as a reply (`session` BR-29's bound).
 const relaunchPromptOf = (id: number, title: string) =>

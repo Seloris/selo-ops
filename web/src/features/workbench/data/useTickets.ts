@@ -67,11 +67,19 @@ export const useCreateTicketsMutation = (projectId: string) =>
 export const useUpdateTicketMutation = (projectId: string) =>
   useTicketMutation(projectId, ({ ticketId, patch }: { ticketId: number; patch: TicketPatch }) => api.PATCH("/v1/projects/{id}/tickets/{ticketId}", { ...ticketPath(projectId, ticketId), body: patch }));
 
+// FR-44, FR-48, `ticket` BR-29: a move acting on its session, the action the question chose (none: an immediate move).
+export const useMoveTicketMutation = (projectId: string) =>
+  useTicketMutation(projectId, ({ ticketId, move }: { ticketId: number; move: components["schemas"]["TicketMove"] }) => api.POST("/v1/projects/{id}/tickets/{ticketId}/move", { ...ticketPath(projectId, ticketId), body: move }));
+
+// FR-74, `ticket` BR-30: « Rattacher » (`isAccepted`) or « Non » on a session waiting for the ticket.
+export const useAttachTicketMutation = (projectId: string) =>
+  useTicketMutation(projectId, ({ ticketId, attach }: { ticketId: number; attach: components["schemas"]["TicketAttach"] }) => api.POST("/v1/projects/{id}/tickets/{ticketId}/attach", { ...ticketPath(projectId, ticketId), body: attach }));
+
 // FR-54, `ticket` BR-13: deleted, whatever its type or status.
 export const useDeleteTicketMutation = (projectId: string) =>
   useTicketMutation(projectId, (ticketId: number) => api.DELETE("/v1/projects/{id}/tickets/{ticketId}", ticketPath(projectId, ticketId)));
 
-// FR-73: « Archiver les livrés », every « Livré » ticket in one write.
+// FR-73: « Archiver les mergés », every « Mergé » ticket in one write.
 export const useArchiveDeliveredMutation = (projectId: string) =>
   useTicketMutation(projectId, () => api.POST("/v1/projects/{id}/tickets/archive-delivered", { params: { path: { id: projectId } } }));
 

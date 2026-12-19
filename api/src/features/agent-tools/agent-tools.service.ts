@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { LaunchService } from "../launches/launches.service.js";
-import { automergeProjectsOf } from "../projects/projects.automerge.js";
 import type { CleanupService } from "../projects/projects.cleanup.js";
 import type { LandService } from "../projects/projects.land.js";
 import { DEFAULT_BASE_BRANCH } from "../projects/projects.manifest.js";
@@ -13,8 +12,9 @@ import { heldIdOf, type HeldWork, type OrchestratorEvents } from "../sessions/se
 import type { ReplyQueue } from "../sessions/sessions.queue.js";
 import type { SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Session } from "../sessions/sessions.schema.js";
-import type { SessionService } from "../sessions/sessions.service.js";
+import { WORKTREE_ROOT, type SessionService } from "../sessions/sessions.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import type { StoredTicket } from "../tickets/tickets.schema.js";
 import { FICHE_OF, type TicketService } from "../tickets/tickets.service.js";
 import {
   AGENT_TOOLS,
@@ -47,18 +47,24 @@ const CATALOGUE: AgentTool[] = AGENT_TOOLS.map(({ name, description, method, inp
 // `ticket` BR-22, `dev-agent` BR-17: the ticket and merge tools to a project's dev agent alone.
 const ORCHESTRATOR_CATALOGUE = CATALOGUE.filter((t) => !(DEV_AGENT_TOOLS as readonly string[]).includes(t.name));
 // `ticket` BR-22: what list_tickets gives unless it names the statuses it wants.
-const OPEN_STATUSES = ["new", "accepted", "in_progress", "ready"];
+const OPEN_STATUSES = ["new", "accepted", "framing", "building", "review"];
 
 const DONE = { isDone: true } as const;
 
 // `session` BR-58: a session ended in « Job done » or « Tour terminé ».
 const isEnded = (s: Session) => s.state === "job-done" || s.state === "turn-ended";
-// `session` BR-58, as web's `mergedSessionsOf`: the landings ended so, and the works they landed whose entry is gone, each
-// ended itself, neither archived nor pinned (a dev agent and the bug monitor always pinned), the works first.
+// `session` BR-58, as web's `mergedSessionsOf`: the landings ended so, and the works they landed whose worktree reads
+// « Mergé » (BR-63), each ended itself, neither archived nor pinned (a dev agent and the bug monitor always pinned), the works first.
 export function mergedSessionsOf(sessions: readonly Session[], pinnedIds: ReadonlySet<string>): Session[] {
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const endedLanding = (s: Session | undefined) => s !== undefined && s.isLanding && isEnded(s);
-  const isMerged = (s: Session) => (s.isLanding ? isEnded(s) : s.landedBy !== null && s.landingEntry === null && endedLanding(byId.get(s.landedBy)));
+  const worktreeOf = (s: Session) => WORKTREE_ROOT.exec(s.folder.replace(/\\/g, "/"))?.[0].split("/").pop() ?? null;
+  const isLandedMerged = (s: Session, landing: Session) => landing.landingWorks.some((w) => w.step === "merged" && (w.sessionId === s.id || w.worktree === worktreeOf(s)));
+  const isMerged = (s: Session) => {
+    if (s.isLanding) return isEnded(s);
+    const landing = s.landedBy === null ? undefined : byId.get(s.landedBy);
+    return landing !== undefined && s.landingEntry === null && endedLanding(landing) && isLandedMerged(s, landing);
+  };
   const merged = sessions.filter((s) => isMerged(s) && isEnded(s) && !s.isArchived && !s.isDevAgent && !s.isBugMonitor && !pinnedIds.has(s.id));
   return [...merged.filter((s) => !s.isLanding), ...merged.filter((s) => s.isLanding)];
 }
@@ -99,7 +105,7 @@ export function createAgentToolService({
   orchestratorEvents: Pick<OrchestratorEvents, "chain" | "chainsOf" | "drop">;
   devAgents: Pick<DevAgents, "handOff">;
   questions: Pick<QuestionService, "research">;
-  tickets: Pick<TicketService, "list" | "create" | "update" | "launch" | "remove" | "research">;
+  tickets: Pick<TicketService, "list" | "create" | "update" | "launch" | "remove" | "research" | "move" | "stored">;
   land: Pick<LandService, "landings" | "launchLanding" | "launchTrain">;
   cleanup: Pick<CleanupService, "preview" | "clean">;
   // sessions-live FR-42: the sessions the person pinned.
@@ -252,13 +258,19 @@ export function createAgentToolService({
       return tickets.create(projectId, { ...input, intake: "manual" });
     },
 
-    // `ticket` BR-23: any status, set by hand as the person's (BR-07); the fiche's texts checked against the type the ticket
-    // ends with (an idea accepted out of triage becoming a dev, BR-17), as read in the write.
-    async updateTicket(callerId: string | undefined, { ticketId, ...patch }: UpdateTicket) {
-      return tickets.update(await projectOf(callerId), ticketId, patch, undefined, (t) => {
-        const type = patch.type ?? (t.type === "idea" && t.status === "new" && patch.status === "accepted" ? "dev" : t.type);
+    // `ticket` BR-23: a status moved as the person's drag or menu does (BR-29), without the question, a move it refuses
+    // refused with its reason; the fiche's texts checked against the type the ticket ends with (an idea accepted out of
+    // triage becoming a dev, BR-17), as read in the write, before any move.
+    async updateTicket(callerId: string | undefined, { ticketId, status, ...patch }: UpdateTicket) {
+      const projectId = await projectOf(callerId);
+      const check = (t: StoredTicket) => {
+        const type = patch.type ?? (t.type === "idea" && t.status === "new" && status === "accepted" ? "dev" : t.type);
         if (Object.keys(patch.fields ?? {}).some((k) => !FICHE_OF[type].includes(k))) throw new AppError(400, "field_outside_fiche", `A ${type} ticket has no such field`);
-      });
+      };
+      if (status === undefined) return tickets.update(projectId, ticketId, patch, undefined, check);
+      check(tickets.stored(projectId, ticketId));
+      const moved = await tickets.move(projectId, ticketId, { status }, true);
+      return Object.keys(patch).length === 0 ? moved : tickets.update(projectId, ticketId, patch, undefined, check);
     },
 
     // `ticket` BR-13, BR-23: as DELETE /v1/projects/{id}/tickets/{ticketId}.
@@ -285,7 +297,6 @@ export function createAgentToolService({
       return {
         ...view,
         entries: view.entries.map((e) => ({ ...e, ticketId: held.find((t) => t.landingWorktree === e.worktree && t.landingProjectId === null)?.id ?? null })),
-        automerge: (await automergeProjectsOf(appSettings)).includes(projectId),
         mergedSessionCount: mergedSessionsOf(await sessionsOf(projectId), await pinnedIds()).length,
       };
     },

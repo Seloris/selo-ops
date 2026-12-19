@@ -35,6 +35,7 @@ import { AttentionRead } from "./AttentionRead.tsx";
 import { Dock } from "./Dock.tsx";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { answerSetOf, answersByWaitOf, composerAnswersOf, isAnswerComplete, type AnswerDraft } from "./waits.ts";
+import { noReviewReasonOf } from "./reviewView.ts";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, fullTitleOf, laneColor, nextCommands, requestLineOf, resumeCommand, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -104,7 +105,10 @@ export function SessionDetail({
   landingWorks,
   archiveMerge,
   recapCard,
+  reviewPanel = null,
   ticket,
+  ticketChip,
+  ticketSteps,
   notedBugs,
   newSessionOff,
   onOrchestrateFrom,
@@ -182,8 +186,14 @@ export function SessionDetail({
   archiveMerge: { count: number; isPending: boolean; onArchive: () => void } | null;
   // sessions-live FR-116: the « Récap » card of the work it developed or lands, at the top of the centre; null when none.
   recapCard: ReactNode;
+  // sessions-live FR-216: its review in « Ce qui est attendu », while it waits; null otherwise.
+  reviewPanel?: ReactNode;
   // sessions-live FR-145: « Ticket #{n} » of the ticket it is linked to, under the « Récap » card; null when none.
   ticket: ReactNode;
+  // sessions-live FR-214: « #{n} · {statut} » of its ticket in the meta line; null when none.
+  ticketChip: ReactNode;
+  // sessions-live FR-215: the steps of its work under its head, a development session's alone; null when none.
+  ticketSteps: ReactNode;
   // sessions-live FR-150: the bugs a research noted, under its ticket; null when none.
   notedBugs: ReactNode;
   // sessions-live FR-60: why a new session cannot start, null when it can.
@@ -811,6 +821,7 @@ export function SessionDetail({
   const meta = (
     <div className={styles.meta}>
       <span>{projectName}</span>
+      {ticketChip}
       {/* sessions-live FR-155: a session in the project's checkout works straight on its branch: said in its own colour. */}
       {baseCheckoutBranchOf(s) !== null ? (
         <BaseCheckoutTag session={s} />
@@ -863,9 +874,12 @@ export function SessionDetail({
   );
   // FR-86: the request under the title when the two differ; `session` BR-21: a note written before stays shown.
   const requestLine = requestLineOf(s);
-  const underTitle = (requestLine !== null || s.note) && (
+  // FR-219: a « Terminé » says why it asked no review.
+  const noReview = noReviewReasonOf(s);
+  const underTitle = (requestLine !== null || noReview !== null || s.note) && (
     <div className={styles.under}>
       {requestLine !== null && <p className={styles.muted}>{t("sessions.rename.request", { request: requestLine })}</p>}
+      {noReview !== null && <p className={styles.muted}>{t("sessions.review.whyNone", { reason: noReview })}</p>}
       {s.note && <NoteText note={s.note} />}
     </div>
   );
@@ -881,6 +895,7 @@ export function SessionDetail({
       </div>
       {underTitle}
       {meta}
+      {ticketSteps}
       <div className={styles.actions}>
         {line.filter((a) => a !== "archive" && a !== "unarchive").map(lineButton)}
         {sheetLine}
@@ -908,6 +923,7 @@ export function SessionDetail({
       </div>
       {underTitle}
       {meta}
+      {ticketSteps}
     </div>
   );
   // sessions-live FR-158: a landing's merge strip, under the head: its segments, its version, the worktree it is on.
@@ -950,7 +966,8 @@ export function SessionDetail({
   );
   // sessions-live FR-19: the dock under the thread: what the session waits on, a landing's end or « Action suivante »,
   // then « Répondre »; folded to its head with its chevron.
-  const dockKind = dockKindOf(s, { isAwaited: awaited !== null, hasNext: next.length > 0 });
+  // FR-216: a held entry's review leads the dock too, whatever the session's state.
+  const dockKind = dockKindOf(s, { isAwaited: awaited !== null || Boolean(reviewPanel), hasNext: next.length > 0 });
   const dockHead = {
     awaited: { icon: awaited && <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />, hue: !isTodo(s) ? styles.dockCalm : awaited?.kind === "error" ? styles.dockDanger : styles.dockWarn, title: t("sessions.detail.awaited"), aside: awaited?.label },
     mergeDone: { icon: <CheckIcon />, hue: styles.dockLanding, title: t("sessions.dock.mergeDone"), aside: undefined },
@@ -979,7 +996,8 @@ export function SessionDetail({
           onSend: (text, _attachments, onSent) => waitAnswers.onSend(answersByWaitOf(answerSet, { answers: composerAnswersOf(setQuestions, answerDraft, text) }), onSent),
         };
   const waitReason = s.waits.length > 0 ? (shownReply?.reason ?? null) : null;
-  const isReplyFolded = reply !== null && (dockKind === "next" || dockKind === "mergeDone" || waitReason !== null) && replyHeld === null;
+  // A review folds « Répondre » to its line, so that its answers keep the dock's room on a phone (FR-216).
+  const isReplyFolded = reply !== null && (dockKind === "next" || dockKind === "mergeDone" || waitReason !== null || Boolean(reviewPanel)) && replyHeld === null;
   const replyLineText = waitReason === null ? t("sessions.dock.replyLine") : t("sessions.reply.inlineOff", { reason: waitReason });
   const replyLine = isReplyFolded && (
     <button type="button" className={styles.replyLine} title={waitReason ?? undefined} onClick={() => setReplyHeld("opened")}>
@@ -996,6 +1014,7 @@ export function SessionDetail({
           <WaitList waits={s.waits} now={now} answers={waitAnswers} isPhone={isSmall} end={isLineInWait && replyLine} onDraft={setAnswerDraft} />
         )}
         {dockKind === "awaited" && commitBody && <pre className={styles.commitBody}>{commitBody}</pre>}
+        {dockKind === "awaited" && reviewPanel}
         {dockKind === "next" && nextBody}
         {dockKind === "mergeDone" && archiveMerge !== null && (
           <div className={styles.mergeDone}>
@@ -1030,6 +1049,7 @@ export function SessionDetail({
       label={dockHead.title}
       tone={dockHead.hue}
       isAwaited={dockKind === "awaited"}
+      isTall={Boolean(reviewPanel)}
       isFolded={isDockFolded}
       isExact={isFieldOpen}
       height={isFieldOpen ? dockHeights.reply : dockHeights.content}

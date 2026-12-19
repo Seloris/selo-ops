@@ -8,23 +8,28 @@ import { soundEventOf, soundsOf, soundToPlay } from "./sessionSounds.ts";
 const ASKS: Partial<Record<SessionState, NonNullable<Session["attention"]>["kind"]>> = { "awaiting-answer": "question", "awaiting-permission": "permission", "awaiting-commit": "commit" };
 const session = (id: string, state: SessionState, extra: Partial<Session> = {}) => {
   const kind = ASKS[state];
-  return { id, state, isClosed: false, isArchived: false, isStopped: false, isBugMonitor: false, isDevAgent: false, isResearch: false, pendingProposals: 0, waits: [], attention: kind ? { kind, isRead: false } : null, ...extra } as Session;
+  return { id, state, isClosed: false, isArchived: false, isStopped: false, isBugMonitor: false, isDevAgent: false, isResearch: false, pendingProposals: 0, waits: [], review: null, attention: kind ? { kind, isRead: false } : null, ...extra } as Session;
 };
+const REVIEW: NonNullable<Session["review"]> = { kind: "functional", reason: "2 choix", points: [], isValidated: false, pass: 1, reviewedSha: null };
+const reviewing = (id: string, extra: Partial<Session> = {}) => session(id, "job-done", { review: REVIEW, ...extra });
 const sounds: SoundSettings = {
   waiting: { on: true, sound: "alert" },
-  done: { on: true, sound: "pop" },
+  review: { on: true, sound: "pop" },
   failed: { on: true, sound: "low" },
   volume: 60,
   quiet: false,
 };
 
 describe("soundEventOf", () => {
-  it("maps whatever asks for the person to waiting, a job done to done, a stop or a blocked start to failed", () => {
+  it("maps whatever asks for the person to waiting, a review waiting to review, a stop or a blocked start to failed", () => {
     expect(soundEventOf(session("a", "awaiting-answer"))).toBe("waiting");
     expect(soundEventOf(session("a", "awaiting-permission"))).toBe("waiting");
     expect(soundEventOf(session("a", "awaiting-commit"))).toBe("waiting");
     expect(soundEventOf(session("a", "turn-ended", { isResearch: true, pendingProposals: 1, attention: { kind: "proposals", isRead: false } }))).toBe("waiting");
-    expect(soundEventOf(session("a", "job-done"))).toBe("done");
+    expect(soundEventOf(reviewing("a"))).toBe("review");
+    expect(soundEventOf(session("a", "job-done"))).toBeNull();
+    expect(soundEventOf(reviewing("a", { review: { ...REVIEW, isValidated: true } }))).toBeNull();
+    expect(soundEventOf(reviewing("a", { review: { ...REVIEW, kind: "none" } }))).toBeNull();
     expect(soundEventOf(session("a", "stopped"))).toBe("failed");
     expect(soundEventOf(session("a", "start-blocked"))).toBe("failed");
     expect(soundEventOf(session("a", "turn-ended"))).toBeNull();
@@ -47,11 +52,11 @@ describe("soundEventOf", () => {
 describe("soundsOf", () => {
   it("rings nothing again for a session a reply was resuming, back in its state (`session` BR-70)", () => {
     // Arrange
-    const first = soundsOf(null, [session("a", "job-done")]);
+    const first = soundsOf(null, [reviewing("a")]);
 
     // Act
     const resuming = soundsOf(first.seen, [session("a", "working", { replyBlock: "replied" })]);
-    const back = soundsOf(resuming.seen, [session("a", "job-done")]);
+    const back = soundsOf(resuming.seen, [reviewing("a")]);
 
     // Assert
     expect([...resuming.raised, ...back.raised]).toEqual([]);
@@ -62,12 +67,12 @@ describe("soundsOf", () => {
     const first = soundsOf(null, [session("a", "awaiting-answer"), session("b", "working")]);
 
     // Act
-    const second = soundsOf(first.seen, [session("a", "awaiting-answer"), session("b", "job-done")]);
-    const third = soundsOf(second.seen, [session("a", "awaiting-answer"), session("b", "job-done")]);
+    const second = soundsOf(first.seen, [session("a", "awaiting-answer"), reviewing("b")]);
+    const third = soundsOf(second.seen, [session("a", "awaiting-answer"), reviewing("b")]);
 
     // Assert
     expect(first.raised).toEqual([]);
-    expect(second.raised.map(({ session: s, event }) => [s.id, event])).toEqual([["b", "done"]]);
+    expect(second.raised.map(({ session: s, event }) => [s.id, event])).toEqual([["b", "review"]]);
     expect(third.raised).toEqual([]);
   });
 
@@ -111,17 +116,17 @@ describe("soundsOf", () => {
 });
 
 describe("soundToPlay", () => {
-  const raised = (id: string, event: "waiting" | "done" | "failed") => ({ session: session(id, "working"), event });
+  const raised = (id: string, event: "waiting" | "review" | "failed") => ({ session: session(id, "working"), event });
 
   it("plays the most important event's sound once", () => {
-    expect(soundToPlay([raised("a", "done"), raised("b", "waiting"), raised("c", "failed")], sounds, null)).toBe("alert");
-    expect(soundToPlay([raised("a", "done"), raised("c", "failed")], sounds, null)).toBe("low");
+    expect(soundToPlay([raised("a", "review"), raised("b", "waiting"), raised("c", "failed")], sounds, null)).toBe("alert");
+    expect(soundToPlay([raised("a", "review"), raised("c", "failed")], sounds, null)).toBe("pop");
   });
 
   it("plays nothing under « Ne pas déranger », at volume 0, for an event off, or for the session looked at", () => {
     expect(soundToPlay([raised("a", "waiting")], { ...sounds, quiet: true }, null)).toBeNull();
     expect(soundToPlay([raised("a", "waiting")], { ...sounds, volume: 0 }, null)).toBeNull();
     expect(soundToPlay([raised("a", "waiting")], { ...sounds, waiting: { on: false, sound: "alert" } }, null)).toBeNull();
-    expect(soundToPlay([raised("a", "waiting"), raised("b", "done")], sounds, "a")).toBe("pop");
+    expect(soundToPlay([raised("a", "waiting"), raised("b", "review")], sounds, "a")).toBe("pop");
   });
 });

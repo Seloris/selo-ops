@@ -1,18 +1,23 @@
 import { AppError, ConflictError, ValidationError } from "../../shared/errors.js";
 import { isFile } from "../../shared/files.js";
+import { automergeProjectsOf, clearAutomerge } from "../projects/projects.automerge.js";
 import type { RemoteService } from "../remote/remote.service.js";
 import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
 import { ARCHIVED_DAYS_KEY, archivedDaysOf, AUTO_CLEANUP_KEY, isAutoCleanupOf, MODELS, QUOTA_THRESHOLD_KEY, quotaThresholdOf, SOUNDS_KEY, soundsOf, TICKET_MODEL_KEY, ticketModelOf } from "./settings.models.js";
 import {
+  CHOICE_IDS,
   DEFAULT_PRESET,
+  FLOW_KEYS,
+  FLOW_LEVELS,
+  type FlowLevels,
+  isBranchName,
   LEGACY_KEYS,
-  type Levels,
   MODES,
   PRESETS,
   type ProjectSettingChanges,
   type ProjectSettings,
-  QUESTIONS,
+  REVIEW_CHOICES,
   ROLES,
   SETTING_KEYS,
   type SeloSettings,
@@ -31,8 +36,10 @@ export interface SettingsService {
   read(): Promise<SeloSettings>;
   save(changes: SettingChanges): Promise<SeloSettings>;
   // Without the git check (`settings` BR-10): the effective values only.
-  readProject(projectId: string): ProjectSettings;
+  readProject(projectId: string): Promise<ProjectSettings>;
   showProject(projectId: string): Promise<ProjectSettings>;
+  // `settings` BR-35: whether Selo Ops lands the project's « Prêt » entries by itself.
+  isAutoLanding(projectId: string): Promise<boolean>;
   saveProject(projectId: string, changes: ProjectSettingChanges): Promise<ProjectSettings>;
 }
 
@@ -42,17 +49,82 @@ const envOf = (read: SettingsRead) => (read.state === "ok" ? (read.root.env as E
 // `settings` BR-02: as the file holds them, a value of another type shown as JSON.
 const valueOf = (v: unknown) => (v === undefined ? null : typeof v === "string" ? v : JSON.stringify(v));
 const levelOf = <T extends string>(known: readonly T[], v: unknown): T | null => (known.find((k) => k === v) ?? null);
+// As the plugin reads a key: absent or empty is unset.
+const isSet = (v: unknown) => v !== undefined && v !== null && v !== "";
+// `settings` BR-33: the approvals SELO_MODE stood for, an unknown one read as « Manuel »; BR-09: the old keys for it.
+const modeOf = (env: Env) => levelOf(MODES, isSet(env.SELO_MODE) ? env.SELO_MODE : env.SELO_LAND === "auto" ? "auto" : env.SELO_COMMIT === "auto" ? "supervised" : "manual") ?? "manual";
+const commitsOf = (mode: (typeof MODES)[number]) => (mode === "manual" ? "ask" : "auto");
+// `settings` BR-33, BR-35: SELO_MODE never stands for « Merge » here: whatever its value, Selo Ops does not land by itself
+// on it, so « Merge » reads « Je le lance » (what really happens), and a save never writes SELO_MERGE auto from it.
 
-// `settings` BR-09: while the user file holds no SELO_MODE (SELO_QUESTIONS), the old keys stand for it; the old keys dropped.
+// `settings` BR-09, BR-33: while the user file holds no SELO_QUESTIONS, SELO_COMMITS, SELO_MERGE, SELO_MODE and the old
+// keys stand for them when not the default; SELO_MODE and the old keys dropped.
 function withDerived(env: Env = {}): Env {
-  const rest = Object.fromEntries(Object.entries(env).filter(([key]) => !(LEGACY_KEYS as readonly string[]).includes(key)));
-  const mode = env.SELO_MODE ?? (env.SELO_LAND === "auto" ? "auto" : env.SELO_COMMIT === "auto" ? "supervised" : undefined);
-  const questions = env.SELO_QUESTIONS ?? (env.SELO_PILOT === "auto" ? "none" : undefined);
-  return { ...rest, ...(mode === undefined ? {} : { SELO_MODE: mode }), ...(questions === undefined ? {} : { SELO_QUESTIONS: questions }) };
+  const rest = Object.fromEntries(Object.entries(env).filter(([key]) => key !== "SELO_MODE" && !(LEGACY_KEYS as readonly string[]).includes(key)));
+  const mode = modeOf(env);
+  const derived: Env = {
+    SELO_QUESTIONS: isSet(env.SELO_QUESTIONS) ? env.SELO_QUESTIONS : env.SELO_PILOT === "auto" ? "none" : undefined,
+    SELO_COMMITS: isSet(env.SELO_COMMITS) ? env.SELO_COMMITS : mode === "manual" ? undefined : commitsOf(mode),
+    SELO_MERGE: isSet(env.SELO_MERGE) ? env.SELO_MERGE : undefined,
+  };
+  for (const [key, value] of Object.entries(derived)) {
+    if (value === undefined) delete rest[key];
+    else rest[key] = value;
+  }
+  return rest;
 }
 
-// `settings` BR-02: an unknown value reads as the default.
-const levelsOf = (env: Env | undefined): Levels => ({ mode: levelOf(MODES, env?.SELO_MODE) ?? "manual", questions: levelOf(QUESTIONS, env?.SELO_QUESTIONS) ?? "all" });
+// `settings` BR-32: what the selo plugin's scripts/settings.mjs reads from an env, each absent, empty or unknown value
+// as its default, SELO_COMMITS falling back to SELO_MODE (BR-33; SELO_MERGE not: above). Keep in step with it.
+export function flowLevelsOf(env: Env = {}): FlowLevels {
+  const mode = modeOf(env);
+  const pick = <K extends keyof typeof FLOW_LEVELS>(key: K, unset: (typeof FLOW_LEVELS)[K][number] = FLOW_LEVELS[key][0]): (typeof FLOW_LEVELS)[K][number] => {
+    const levels: readonly (typeof FLOW_LEVELS)[K][number][] = FLOW_LEVELS[key];
+    return isSet(env[key]) ? (levelOf(levels, env[key]) ?? levels[0] ?? unset) : unset;
+  };
+  const target = typeof env.SELO_TARGET === "string" ? env.SELO_TARGET.trim() : "";
+  return {
+    SELO_QUESTIONS: pick("SELO_QUESTIONS", env.SELO_PILOT === "auto" ? "none" : "all"),
+    SELO_COMMITS: pick("SELO_COMMITS", commitsOf(mode)),
+    // The plugin reads `on`, anything else as off.
+    SELO_SINGLE_COMMIT: env.SELO_SINGLE_COMMIT === "on" ? "on" : "off",
+    SELO_WORKTREE: pick("SELO_WORKTREE"),
+    SELO_REVIEW: pick("SELO_REVIEW"),
+    SELO_CODE_REVIEW: pick("SELO_CODE_REVIEW"),
+    SELO_MERGE: pick("SELO_MERGE"),
+    SELO_TARGET: isBranchName(target) ? target : null,
+    SELO_REFLECTION: pick("SELO_REFLECTION"),
+  };
+}
+
+// `settings` BR-34: « Revue », the choice whose « Relecture du code » this is, « Personnalisé » for any other.
+export function choiceOf(levels: FlowLevels): ProjectSettings["choice"] {
+  return CHOICE_IDS.find((id) => REVIEW_CHOICES[id] === levels.SELO_CODE_REVIEW) ?? "custom";
+}
+
+// `settings` BR-33: a project's env with what its SELO_MODE stood for, per file (the keys the project's file does not
+// hold, whatever the user file holds: a user save converting the user's SELO_MODE must not override the project's), and
+// its former « Merge automatique » for SELO_MERGE while neither file holds it; its SELO_MODE dropped; a value of the
+// project's own written even when the default. Keep in step with the plugin's scripts/settings.mjs.
+function projectWithDerived(env: Env, userEnv: Env, isAutomerge: boolean): Env {
+  const { SELO_MODE: projectMode, ...rest } = env;
+  const mode = isSet(projectMode) ? modeOf({ SELO_MODE: projectMode }) : null;
+  if (!isSet(env.SELO_COMMITS) && mode !== null) rest.SELO_COMMITS = commitsOf(mode);
+  if (!isSet(env.SELO_MERGE)) {
+    if (isAutomerge && !isSet(userEnv.SELO_MERGE)) rest.SELO_MERGE = "auto";
+    else if (mode !== null) rest.SELO_MERGE = "ask";
+  }
+  return rest;
+}
+
+// `settings` BR-35: whether Selo Ops lands by itself: an explicit SELO_MERGE auto (the project's file first, then the
+// user's) or the former « Merge automatique »; a SELO_MODE auto alone never (it only skips the yes).
+function isAutoLandingOf(env: Env, userEnv: Env, isAutomerge: boolean): boolean {
+  if (isSet(env.SELO_MERGE)) return env.SELO_MERGE === "auto";
+  if (isAutomerge && !isSet(userEnv.SELO_MERGE)) return true;
+  if (isSet(env.SELO_MODE)) return false;
+  return userEnv.SELO_MERGE === "auto";
+}
 
 export function createSettingsService({
   file,
@@ -111,10 +183,11 @@ export function createSettingsService({
     if (current.state === "unreadable") throw new ConflictError("settings_unreadable", "The settings file is unreadable: fix it, then read it again");
     const root = current.state === "ok" ? current.root : {};
     // Spread keeps each key's place: a changed key stays where it was, a new one goes last.
-    const env = prepare({ ...(root.env as Env | undefined) });
-    // What the file already holds is no change: nothing to write, not even a re-indented file.
+    const held = { ...(root.env as Env | undefined) };
+    const env = prepare({ ...held });
+    // What the file already holds is no change: nothing to write, not even a re-indented file; what `prepare` converted is.
     const changed = Object.entries(changes).filter(([key, v]) => v !== undefined && v !== (env[key] ?? null));
-    if (changed.length === 0) return current;
+    if (changed.length === 0 && JSON.stringify(env) === JSON.stringify(held)) return current;
     for (const [key, value] of changed) {
       if (value === null) delete env[key];
       else env[key] = value;
@@ -128,36 +201,58 @@ export function createSettingsService({
     return readOf(target);
   };
 
-  // `settings` BR-08: the project's known value, else the user file's, else the default; an unknown one reads as « Hérité ».
-  const toProject = (target: SettingsFile, read: SettingsRead): ProjectSettings => {
-    const env = envOf(read);
-    const inherited = levelsOf(withDerived(envOf(readFile())));
+  // `settings` BR-08, BR-32: the project's file laid over the user file, as Claude Code gives a session their env; an
+  // unknown value of the project's reads as its default, as the plugin reads it.
+  const toProject = (projectId: string, target: SettingsFile, read: SettingsRead, isAutomerge: boolean): ProjectSettings => {
+    const userEnv = envOf(readFile()) ?? {};
+    const env = projectWithDerived(envOf(read) ?? {}, userEnv, isAutomerge);
+    const effective = flowLevelsOf({ ...userEnv, ...env });
     return {
       path: target.path,
       state: read.state,
       error: read.state === "unreadable" ? read.error : null,
-      values: { SELO_MODE: valueOf(env?.SELO_MODE), SELO_QUESTIONS: valueOf(env?.SELO_QUESTIONS) },
-      inherited,
-      effective: { mode: levelOf(MODES, env?.SELO_MODE) ?? inherited.mode, questions: levelOf(QUESTIONS, env?.SELO_QUESTIONS) ?? inherited.questions },
+      values: Object.fromEntries([...FLOW_KEYS, "SELO_TARGET"].map((key) => [key, valueOf(env[key])])) as ProjectSettings["values"],
+      inherited: flowLevelsOf(userEnv),
+      effective,
+      choice: choiceOf(effective),
       warning: null,
     };
   };
+  const isAutomergeOf = async (projectId: string) => (await automergeProjectsOf(appSettings)).includes(projectId);
 
   // `settings` BR-10: a project file that exists and that git does not ignore is said, as long as it lasts.
   const withWarning = async (projectId: string, project: ProjectSettings): Promise<ProjectSettings> =>
     project.state !== "missing" && (await isProjectFileIgnored(projectId)) === false ? { ...project, warning: "not_ignored" } : project;
-  const readProject = (projectId: string) => {
+  const readProject = async (projectId: string) => {
     const target = projectFile(projectId);
-    return toProject(target, readOf(target));
+    return toProject(projectId, target, readOf(target), await isAutomergeOf(projectId));
   };
 
   return {
     read: () => toSettings(readFile()),
     readProject,
-    showProject: (projectId) => withWarning(projectId, readProject(projectId)),
-    saveProject: (projectId, changes) => {
+    showProject: async (projectId) => withWarning(projectId, await readProject(projectId)),
+    // Fails closed: a file that cannot be read and could decide never makes Selo Ops land.
+    isAutoLanding: async (projectId) => {
+      const project = readOf(projectFile(projectId));
+      if (project.state === "unreadable") return false;
+      const env = envOf(project) ?? {};
+      const user = readFile();
+      if (!isSet(env.SELO_MERGE) && user.state === "unreadable") return false;
+      return isAutoLandingOf(env, envOf(user) ?? {}, await isAutomergeOf(projectId));
+    },
+    // `settings` BR-33, BR-34: a choice's « Relecture du code » first, the keys given over it; SELO_MODE and the former « Merge
+    // automatique » converted on the save that writes the file, the latter cleared by any save not refused (« Hérité »
+    // included: the person's choice).
+    saveProject: async (projectId, { choice, ...keys }) => {
       const target = projectFile(projectId);
-      return withWarning(projectId, toProject(target, writeEnv(target, changes)));
+      const isAutomerge = await isAutomergeOf(projectId);
+      const userEnv = envOf(readFile()) ?? {};
+      const changes = { ...(choice === undefined ? {} : { SELO_CODE_REVIEW: REVIEW_CHOICES[choice] }), ...keys };
+      const read = writeEnv(target, changes, (env) => projectWithDerived(env, userEnv, isAutomerge));
+      const isCleared = isAutomerge && Object.values(changes).some((v) => v !== undefined);
+      if (isCleared) await clearAutomerge(appSettings, projectId);
+      return withWarning(projectId, toProject(projectId, target, read, isAutomerge && !isCleared));
     },
     // `settings` BR-05: Selo Ops' own settings once the file is written, so that a failed write saves nothing.
     save: async ({ seloOps, ...changes }) => {

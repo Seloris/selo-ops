@@ -65,7 +65,7 @@ describe("tickets", () => {
       // Assert
       expect(first.map((t) => [t.id, t.type, t.status, t.title])).toEqual([
         [1, "idea", "new", "Thème sombre"],
-        [2, "dev", "in_progress", "Filtre par branche"],
+        [2, "dev", "framing", "Filtre par branche"],
       ]);
       expect(first[0]).toMatchObject({ fields: { text: "pour le soir.", scope: "app" }, intake: "import", source: { kind: "idea" } });
       expect(second).toEqual(first);
@@ -237,7 +237,7 @@ describe("tickets", () => {
 
       // Assert
       expect(launched.status).toBe(200);
-      expect(launched.body).toMatchObject({ status: "in_progress", handedAt: "2026-11-23T10:00:00.000Z", isStatusManual: false });
+      expect(launched.body).toMatchObject({ status: "framing", handedAt: "2026-11-23T10:00:00.000Z", isStatusManual: false });
       expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "#1 Export: En Markdown", bugId: null, ticketId: 1 } }] });
       expect([again.status, again.body.code]).toEqual([409, "already_launched"]);
     });
@@ -266,11 +266,11 @@ describe("tickets", () => {
 
       // Assert
       expect(launched.status).toBe(200);
-      expect(launched.body).toMatchObject({ id: 1, type: "dev", status: "in_progress", handedAt: "2026-11-23T10:00:00.000Z", fields: { text: "Ctrl+K ouvre la recherche", scope: "web", description: "Ctrl+K ouvre la recherche" } });
+      expect(launched.body).toMatchObject({ id: 1, type: "dev", status: "framing", handedAt: "2026-11-23T10:00:00.000Z", fields: { text: "Ctrl+K ouvre la recherche", scope: "web", description: "Ctrl+K ouvre la recherche" } });
       expect(historyOf(launched.body)).toEqual([
         ["created", null, "new", undefined],
         ["type", "idea", "dev", "launched"],
-        ["launched", "new", "in_progress", undefined],
+        ["launched", "new", "framing", undefined],
       ]);
       await expect.poll(() => ctx.todoRuns.length).toBe(1);
       expect(ctx.todoRuns[0]?.input.prompt).toContain("Ctrl+K ouvre la recherche");
@@ -298,7 +298,7 @@ describe("tickets", () => {
       await request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot Export", title: "Export", isAutoMode: true, ticketId: 1 }).expect(201);
 
       // Assert
-      expect((await list())[0]).toMatchObject({ sessionId: LAUNCHED_SESSION_ID, status: "in_progress" });
+      expect((await list())[0]).toMatchObject({ sessionId: LAUNCHED_SESSION_ID, status: "framing" });
     });
 
     it("names an idea's research « Recherche · #{n} {title} » (BR-10, researcher BR-10)", async () => {
@@ -346,7 +346,7 @@ describe("tickets", () => {
       expect(ctx.launches[0]).toMatchObject({ cwd: root });
       expect((await queued())[DEV_ID]).toEqual([{ work: { request: expect.stringContaining("#1 ") as unknown, bugId: bug.id, ticketId: 1, originProjectId: ownId } }]);
       expect((ctx.bugs.read(`${bug.id}.json`) as { status: string }).status).toBe("launched");
-      expect(ticket).toMatchObject({ sessionId: CHILD, workProjectId: id, status: "in_progress", stall: null, landingWorktree: "fix", landingProjectId: id });
+      expect(ticket).toMatchObject({ sessionId: CHILD, workProjectId: id, status: "review", stall: null, landingWorktree: "fix", landingProjectId: id });
       expect(existsSync(join(root, ".planning/tickets.json"))).toBe(false);
     });
   });
@@ -357,6 +357,12 @@ describe("tickets", () => {
       await recordDevAgent();
       await create({ type: "dev", title: "Export" });
       await launch().expect(200);
+    };
+    // A status set back by hand before BR-29, its hand-off kept.
+    const setBack = (status: string) => {
+      const doc = JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { tickets: Record<string, unknown>[] };
+      doc.tickets[0] = { ...doc.tickets[0], status, isStatusManual: true };
+      writeFile(".planning/tickets.json", JSON.stringify(doc));
     };
     const recordSession = (sessionId: string) => {
       const doc = JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { tickets: Record<string, unknown>[] };
@@ -378,7 +384,7 @@ describe("tickets", () => {
       expect(before?.stall).toBeNull();
       expect(stalled?.stall).toBe("no_session");
       expect(again.status).toBe(200);
-      expect(again.body).toMatchObject({ status: "in_progress", handedAt: "2026-11-23T10:10:00.000Z", sessionId: null, stall: null });
+      expect(again.body).toMatchObject({ status: "framing", handedAt: "2026-11-23T10:10:00.000Z", sessionId: null, stall: null });
       expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "#1 Export: Export", bugId: null, ticketId: 1 } }] });
       expect((await list())[0]?.history.filter((h) => h.kind === "launched")).toHaveLength(2);
     });
@@ -428,7 +434,7 @@ describe("tickets", () => {
       expect((await queued())[DEV_ID]?.map((e) => [e.work.bugId, e.work.ticketId])).toEqual([[null, 1]]);
     });
 
-    it("never stalls a ticket whose session runs, nor one whose status the person set, and refuses its launch with 409 already_launched", async () => {
+    it("never stalls a ticket whose session runs, and refuses its launch with 409 already_launched", async () => {
       // Arrange
       await handOne();
       ctx.seed.session(buildSessionFile({ sessionId: "s-live", root }));
@@ -438,31 +444,42 @@ describe("tickets", () => {
       // Act
       const live = (await list())[0];
       const refused = await launch();
-      await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "in_progress" }).expect(200);
-      recordSession("s-gone");
-      const manual = (await list())[0];
 
       // Assert
       expect(live?.stall).toBeNull();
       expect([refused.status, refused.body.code]).toEqual([409, "already_launched"]);
-      expect(manual?.stall).toBeNull();
     });
 
-    it("stalls a handed ticket the person moved back to « Accepté » with no session, and launches it again", async () => {
+    it("reads an old status set by hand on a handed ticket from its session: « Prêt à merger » with nothing waiting stalls (kookiz #7)", async () => {
+      // Arrange
+      await handOne();
+      ctx.seed.session(buildSessionFile({ sessionId: "s-done", root, current: buildRun({ phase: "job-done" }) }));
+      const doc = JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { tickets: Record<string, unknown>[] };
+      doc.tickets[0] = { ...doc.tickets[0], sessionId: "s-done", status: "ready", isStatusManual: true };
+      writeFile(".planning/tickets.json", JSON.stringify(doc));
+
+      // Act
+      const res = ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets`).expect(200)).body);
+
+      // Assert
+      expect(res.tickets[0]).toMatchObject({ status: "building", stall: "session_ended" });
+      // « Lancer les sessions en CLI » off: its session takes no reply, « Relancer » offered.
+      expect(res.gaps).toEqual([{ ticketId: 1, kind: "stalled", stall: "session_ended", sessionId: "s-done", fixes: ["relaunch", "deliver"] }]);
+    });
+
+    it("reads a handed ticket set back by hand before BR-29, nothing of it at work, as not launched, and launches it again", async () => {
       // Arrange: #240, the person dragged the handed ticket back before any session started.
       await handOne();
-      await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "accepted" }).expect(200);
-      const early = (await list())[0]?.stall;
+      setBack("accepted");
       ctx.clock.set("2026-11-23T10:10:00.000Z");
 
       // Act
-      const stalled = (await list())[0];
+      const read = (await list())[0];
       const again = await launch();
 
       // Assert
-      expect(early).toBeNull();
-      expect(stalled).toMatchObject({ status: "accepted", isStatusManual: true, stall: "no_session" });
-      expect(again.body).toMatchObject({ status: "in_progress", isStatusManual: false, stall: null });
+      expect(read).toMatchObject({ status: "accepted", isStatusManual: true, stall: null });
+      expect(again.body).toMatchObject({ status: "framing", isStatusManual: false, stall: null });
     });
 
     it("says at once that its work waits behind the dev agent's question, never sent meanwhile", async () => {
@@ -471,7 +488,6 @@ describe("tickets", () => {
       ctx.seed.pending(buildPendingFile({ sessionId: DEV_ID }));
       await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
       await handOne();
-      await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "accepted" }).expect(200);
 
       // Act
       const held = (await list())[0];
@@ -514,7 +530,7 @@ describe("tickets", () => {
       await handOne();
 
       // Act
-      const edited = await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "accepted" }).expect(200);
+      const edited = await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ title: "Export CSV" }).expect(200);
 
       // Assert
       expect(edited.body.stall).toBe("agent_paused");
@@ -551,20 +567,20 @@ describe("tickets", () => {
     it("moves a ticket set back by hand to « En cours » once the session it was handed for starts", async () => {
       // Arrange
       await handOne();
-      await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "accepted" }).expect(200);
+      setBack("accepted");
       await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
 
       // Act
       await request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot Export", title: "Export", isAutoMode: true, ticketId: 1 }).expect(201);
 
       // Assert
-      expect((await list())[0]).toMatchObject({ status: "in_progress", isStatusManual: false, sessionId: LAUNCHED_SESSION_ID });
+      expect((await list())[0]).toMatchObject({ status: "framing", isStatusManual: false, sessionId: LAUNCHED_SESSION_ID });
     });
 
     it("leaves an archived ticket archived when its session starts", async () => {
       // Arrange
       await handOne();
-      await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "archived" }).expect(200);
+      await request(ctx.app).post(`/v1/projects/${id}/tickets/1/move`).send({ status: "archived", action: "stop" }).expect(200);
       await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
 
       // Act
@@ -710,7 +726,8 @@ describe("tickets", () => {
 
   describe("archived (BR-26, `workbench` FR-73)", () => {
     const archiveDelivered = () => request(ctx.app).post(`/v1/projects/${id}/tickets/archive-delivered`);
-    const setStatus = (n: number, status: string) => request(ctx.app).patch(`/v1/projects/${id}/tickets/${String(n)}`).send({ status }).expect(200);
+    // `ticket` BR-29: « Livré » without a merge is marked by its move.
+    const setStatus = (n: number, status: string) => request(ctx.app).post(`/v1/projects/${id}/tickets/${String(n)}/move`).send({ status, action: "deliver" }).expect(200);
 
     it("archives every « Livré » ticket in one write, set by hand with its move in its history, the others left as they are", async () => {
       // Arrange

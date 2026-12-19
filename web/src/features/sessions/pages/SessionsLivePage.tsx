@@ -13,7 +13,7 @@ import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
 import { RecapCard } from "../../workbench/ui/RecapCard.tsx";
 import { useArchivedTicketsQueries, useTicketsQueries, useTicketsQuery } from "../../workbench/data/useTickets.ts";
 import { hiddenWorksOf, mergeHintOf, withoutHidden, workViewsOf } from "../ui/landingWorks.ts";
-import { SessionBug, SessionTicket } from "../../workbench/ui/TicketParts.tsx";
+import { SessionBug, SessionTicket, TicketStatusChip, TicketSteps } from "../../workbench/ui/TicketParts.tsx";
 import { ticketOfSession } from "../../workbench/ui/ticketSessions.ts";
 import { freePresetOf } from "../../workbench/ui/launcher.ts";
 import { ProjectTicketDialog } from "../../workbench/pages/ProjectTicketDialog.tsx";
@@ -46,6 +46,7 @@ import {
   agentKeyOf,
   isLaunch,
   isOpen,
+  shownReviewOf,
   landingLineOf,
   mergeArchiveBatchesOf,
   matches,
@@ -64,6 +65,9 @@ import {
   type Session,
 } from "../data/sessionView.ts";
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
+import { useReview } from "../data/useReview.ts";
+import { ReviewPanel } from "../ui/ReviewPanel.tsx";
+import { isBlueprintOf, lineTotals, reviewErrorText, reviewPositionOf } from "../ui/reviewView.ts";
 import { useRecreateSessionMutation } from "../data/useRecreateSessionMutation.ts";
 import { useConsultOnLeave } from "../data/useConsultOnLeave.ts";
 import { useUsageQuotasQuery } from "../data/useUsageQuotasQuery.ts";
@@ -116,7 +120,7 @@ import { agentEntriesOf, agentName, autoUnfoldOf, FOLDED_KEY, parseFolded, toggl
 import { ResearcherPanel } from "../ui/ResearcherPanel.tsx";
 import { CategoryLine } from "../ui/CategoryLine.tsx";
 import { CATEGORY_AGENT, categoryAutoText, categoryBadges, categoryCalmText, categoryCount, categoryKey, isRecetteFull, splitCategories, underLine, UNFOLDED_KEY, type CategoryGroup } from "../ui/categories.ts";
-import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
+import { useProjectSettingsQuery, useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, canOrchestrateFrom, launchFailureText, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
 import { launchChoiceOf, launchedPlaceOf, nextTargetOf, type LaunchPlace } from "../ui/launchChoice.ts";
@@ -358,6 +362,8 @@ export function SessionsLivePage() {
   const startResearch = useStartResearchMutation();
   const startRecette = useLaunchQaMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
+  // sessions-live FR-216: the session whose review « Plus tard » folded, the only one waiting; unfolded by its chevron.
+  const [laterReviewId, setLaterReviewId] = useState<string | null>(null);
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
 
   // sessions-live FR-37: the session alone on the screen, the header's line and the list hidden, the browser in full
@@ -445,6 +451,10 @@ export function SessionsLivePage() {
   // sessions-live FR-116: the « Récap » card of the work the session developed or lands, on the project holding its folder.
   const recapProjectId = selected !== null && projectsQuery.data ? (projectOfFolder(selected.folder, projectsQuery.data.projects)?.id ?? null) : null;
   const recap = useSessionRecap(selected, sessions, recapProjectId);
+  // sessions-live FR-221: the project's effective « Relecture du code » now, read once (cached), while a review shows.
+  const reviewSettings = useProjectSettingsQuery(selected !== null && shownReviewOf(selected) !== null ? recapProjectId : null);
+  // null while it is read: neither the code nor the alert, so that « Fonctionnel » never flashes code; unreadable, shown.
+  const isReviewCodeHidden = reviewSettings.isLoading ? null : reviewSettings.data?.effective.SELO_CODE_REVIEW === "no";
   // sessions-live FR-145: the ticket the session is linked to (`ticket` BR-11), from its project's tickets, the Dashboard
   // Projet's cache; none while they cannot be read.
   const projectTickets = useTicketsQuery(recapProjectId);
@@ -476,13 +486,16 @@ export function SessionsLivePage() {
   if (filesOpen !== null && filesOpen.sessionId !== selectedId) setFilesOpen(null);
   const fileSummary = useFileSummaryQuery(
     selected?.id ?? "",
-    selected !== null && !selected.isOutsideSelo && selected.touchedFiles.length > 0 && (shownTab === "files" || filesWindow !== null),
+    // sessions-live FR-216: and for « Le code » of a review.
+    selected !== null && !selected.isOutsideSelo && selected.touchedFiles.length > 0 && (shownTab === "files" || filesWindow !== null || (shownReviewOf(selected)?.kind.includes("code") === true && isReviewCodeHidden === false)),
   );
   // sessions-live FR-41: the earlier prompts' history, read while « Déroulé de la session » is unfolded.
   const isTrailUnfolded = !folded.includes("trail");
   const latestRun = selectedFull?.runs[selectedFull.runs.length - 1]?.since ?? "";
   const trails = useSessionTrailsQuery(selected?.id ?? "", latestRun, selectedFull !== null && !selectedFull.isOutsideSelo && selectedFull.runs.length > 1 && isTrailUnfolded && shownTab === "session");
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
+  // sessions-live FR-216, FR-217: the review of the selected session, while it waits.
+  const review = useReview(selected, fileSummary.data?.isAvailable ? (fileSummary.data.files[0]?.file ?? null) : null);
   // sessions-live FR-68: the transcript is read while the centre shows it, « Fil » on a phone (a launch not yet seen by the
   // export has none, FR-80).
   const conversation = useConversationQuery(selected?.id ?? "", selected !== null && !isLaunch(selected) && (!isNarrow || narrowTab === "thread"));
@@ -1185,6 +1198,62 @@ export function SessionsLivePage() {
     mergeHintOf: (s) => mergeHintOf(s, sessions),
     sheetChips: (s) => <SheetChips summary={sheetSummaries.get(s.id)} onOpen={() => showSheet(s.id)} />,
   };
+  // sessions-live FR-216 to FR-218, `session` BR-94: the review panel of a session « Review attendue »; null otherwise.
+  const reviewFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: reviewErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" });
+  const shownReview = selected === null ? null : shownReviewOf(selected);
+  const reviewing = selected !== null && shownReview !== null ? { session: selected, review: shownReview } : null;
+  const reviewPosition = reviewing && reviewPositionOf(sessions, reviewing.session.id);
+  const reviewBlueprintPath = reviewing?.session.blueprint ?? null;
+  const reviewBlueprint = reviewBlueprintPath === null ? undefined : projectsQuery.data?.projects.find((p) => p.id === recapProjectId)?.blueprints.find((b) => isBlueprintOf(b, reviewBlueprintPath));
+  const reviewPanel = reviewing && (
+      <ReviewPanel
+        session={reviewing.session}
+        review={reviewing.review}
+        position={reviewPosition && { index: reviewPosition.index, count: reviewPosition.count, onNext: () => actions.onOpen(reviewPosition.nextId) }}
+        // FR-216: to the next review waiting, the one left still « à traiter »; alone, only its own review folds.
+        onLater={() => (reviewPosition ? actions.onOpen(reviewPosition.nextId) : setLaterReviewId(reviewing.session.id))}
+        changelog={recap?.changelog ?? []}
+        plan={reviewBlueprint ? { decisions: reviewBlueprint.decisions, stages: reviewBlueprint.stages } : null}
+        code={{
+          files: fileSummary.data?.isAvailable ? fileSummary.data.files : [],
+          file: review.file,
+          onFile: review.onFile,
+          diff: { data: review.diff.data, isLoading: review.diff.isFetching, error: review.diff.isError ? review.diff.error.message : null },
+          since: review.since && lineTotals(review.since),
+        }}
+        comments={review.comments}
+        onAddComment={(comment) => review.addComment.mutate(comment, { onError: failed })}
+        onEditComment={(commentId, text) => review.editComment.mutate({ commentId, text }, { onError: failed })}
+        onRemoveComment={(commentId) => review.removeComment.mutate(commentId, { onError: failed })}
+        onShowFiles={() => openFiles(null)}
+        isCodeHidden={isReviewCodeHidden}
+        isPending={review.validate.isPending || review.corrections.isPending}
+        onValidate={() =>
+          review.validate.mutate(undefined, {
+            onSuccess: (result) =>
+              showToast(
+                result.landing === "refused"
+                  ? { title: t("sessions.review.validated"), hint: t("sessions.review.landingRefused", { reason: handOffErrorText(result.refusal) }), tone: "warn" }
+                  : { title: t("sessions.review.validated"), hint: t(result.landing === "started" ? "sessions.review.landingStarted" : reviewing.review.kind === "plan" ? "sessions.review.buildStarted" : "sessions.review.validatedHint") },
+              ),
+            onError: reviewFailed,
+          })
+        }
+        onCorrections={(points, text, onSent) =>
+          review.corrections.mutate(
+            { points, text },
+            {
+              onSuccess: () => {
+                onSent();
+                showToast({ title: t("sessions.review.sent"), hint: t("sessions.review.sentHint") });
+              },
+              onError: reviewFailed,
+            },
+          )
+        }
+      />
+  );
+
   // sessions-live FR-165: the context menu open, on a session's row or card, or an agent's; none on a launch not seen yet, on
   // a session gone, nor on an agent whose switch or reset runs when no session's id is left to copy.
   const menuTargetOf = ({ row }: RowMenu) => {
@@ -1836,8 +1905,11 @@ export function SessionsLivePage() {
             onPanel={(panelTab) => updateSettings(panelTab === null ? { isSideOpen: false } : { panelTab, isSideOpen: true })}
             narrowTab={narrowTab}
             onNarrowTab={setNarrowTab}
-            isDockFolded={settings.isDockFolded}
-            onDockFolded={(isDockFolded) => isDockFolded !== settings.isDockFolded && updateSettings({ isDockFolded })}
+            isDockFolded={settings.isDockFolded || laterReviewId === selected.id}
+            onDockFolded={(isDockFolded) => {
+              if (!isDockFolded && laterReviewId === selected.id) setLaterReviewId(null);
+              if (isDockFolded !== settings.isDockFolded) updateSettings({ isDockFolded });
+            }}
             dockHeights={settings.dockHeights}
             onDockHeight={(kind, height) => updateSettings({ dockHeights: { ...settings.dockHeights, [kind]: height } })}
             // FR-27: folded, the panel has no grip; a spacer keeps the grid's columns.
@@ -1884,6 +1956,7 @@ export function SessionsLivePage() {
             archiveMerge={mergedOfSelected.length === 0 ? null : { count: mergedOfSelected.length, isPending: archiveMany.isPending, onArchive: () => archiveMerge(mergedOfSelected) }}
             landingWorks={selectedWorks}
             // FR-116: a release train's progress replaces the « Récap » card.
+            reviewPanel={reviewPanel}
             recapCard={
               recap !== null &&
               selectedWorks.length <= 1 &&
@@ -1895,6 +1968,9 @@ export function SessionsLivePage() {
                 />
               )
             }
+            ticketChip={selectedTicket !== null && recapProjectId !== null && <TicketStatusChip ticket={selectedTicket} onOpen={() => openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id)} />}
+            // sessions-live FR-215: the ticket's own session alone reads its steps (a research's or a landing's never does).
+            ticketSteps={selectedTicket !== null && selected !== null && selectedTicket.sessionId === selected.id && <TicketSteps ticket={selectedTicket} />}
             ticket={
               selectedTicket !== null &&
               recapProjectId !== null && <SessionTicket ticket={selectedTicket} onOpen={() => openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id)} />

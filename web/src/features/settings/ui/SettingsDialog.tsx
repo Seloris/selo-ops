@@ -26,8 +26,8 @@ import {
   type SeloSettings,
   type SettingChanges,
   type SettingsChoices,
-  MODES,
-  QUESTIONS,
+  USER_FLOW,
+  type Questions,
   WHISPER_PATHS,
   type WhisperPath,
 } from "./settingsForm.ts";
@@ -311,27 +311,25 @@ export function SettingsDialog({
             </span>
             <span className={styles.desc}>{t("settings.singleCommit.desc")}</span>
           </div>
-          <div className={`${styles.option} ${styles.choice}`}>
-            <span className={styles.name}>{t("settings.mode.label")}</span>
-            <Segmented label={t("settings.mode.label")} value={choices.mode} onChange={(mode) => setChoices((c) => ({ ...c, mode }))} options={MODES.map((m) => ({ value: m, label: t(`settings.mode.${m}`) }))} />
-            <span className={styles.flag}>
-              SELO_MODE = <b>{choices.mode}</b>
-            </span>
-            <span className={styles.desc}>{t(`settings.mode.${choices.mode}Desc`)}</span>
-          </div>
-          <div className={`${styles.option} ${styles.choice}`}>
-            <span className={styles.name}>{t("settings.questions.label")}</span>
-            <Segmented
-              label={t("settings.questions.label")}
-              value={choices.questions}
-              onChange={(questions) => setChoices((c) => ({ ...c, questions }))}
-              options={QUESTIONS.map((q) => ({ value: q, label: t(`settings.questions.${q}`) }))}
-            />
-            <span className={styles.flag}>
-              SELO_QUESTIONS = <b>{choices.questions}</b>
-            </span>
-            <span className={styles.desc}>{t(`settings.questions.${choices.questions}Desc`)}</span>
-          </div>
+          {/* `settings` BR-32: the flow settings but « Branche cible », a project's own (app FR-08). */}
+          {USER_FLOW.map((f) => {
+            const value = choices.flow[f.key as keyof SettingsChoices["flow"]];
+            return (
+              <div key={f.key} className={`${styles.option} ${styles.choice}`}>
+                <span className={styles.name}>{t(`settings.flow.${f.name}.label` as MessageKey)}</span>
+                <Segmented
+                  label={t(`settings.flow.${f.name}.label` as MessageKey)}
+                  value={value}
+                  onChange={(v) => setChoices((c) => ({ ...c, flow: { ...c.flow, [f.key]: v } }))}
+                  options={f.values.map((v) => ({ value: v, label: t(`settings.flow.${f.name}.${v}` as MessageKey) }))}
+                />
+                <span className={styles.flag}>
+                  {f.key} = <b>{value}</b>
+                </span>
+                {f.key === "SELO_QUESTIONS" && <span className={styles.desc}>{t(`settings.questions.${value as Questions}Desc`)}</span>}
+              </div>
+            );
+          })}
         </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
           <SectionHead label={t("settings.models.label")} sub={t("settings.models.sub")} when="next" />
@@ -396,7 +394,7 @@ export function SettingsDialog({
 
 // app FR-32: one line per event, its switch, its sound and « Tester », then the shared volume and « Ne pas déranger ».
 // « Tester » plays at the volume shown, saved or not, even under « Ne pas déranger »: the person asked for it.
-const SOUND_EVENTS = ["waiting", "done", "failed"] as const;
+const SOUND_EVENTS = ["waiting", "review", "failed"] as const;
 
 function SoundsSection({ sounds, onChange }: { sounds: SoundSettings; onChange(sounds: SoundSettings): void }) {
   const volumeId = useId();

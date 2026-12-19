@@ -7,3 +7,4 @@ export * from "../features/qa/qa.table.js";
 export * from "../features/question-sheets/question-sheets.discussions.table.js";
 export * from "../features/question-sheets/question-sheets.table.js";
 export * from "../features/life/life.table.js";
+export * from "../features/tickets/tickets.table.js";

@@ -15,20 +15,24 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   children,
+  choices,
 }: {
   isOpen: boolean;
   title: string;
   message: string;
-  confirmLabel: string;
+  // None: the dialog's own buttons are its `choices` (`workbench` FR-44).
+  confirmLabel?: string;
   // A start, not a loss: "primary".
   confirmVariant?: "primary" | "danger";
   cancelLabel: string;
   isPending: boolean;
   error: string | null;
-  onConfirm(): void;
+  onConfirm?: () => void;
   onCancel(): void;
   // Shown under the message, such as the text the action would put away.
   children?: ReactNode;
+  // Buttons of their own between « Annuler » and the confirmation.
+  choices?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // One id per dialog: a page may hold several.
@@ -66,9 +70,12 @@ export function ConfirmDialog({
         <Button variant="quiet" onClick={onCancel} disabled={isPending}>
           {cancelLabel}
         </Button>
-        <Button variant={confirmVariant} onClick={onConfirm} disabled={isPending}>
-          {confirmLabel}
-        </Button>
+        {choices}
+        {confirmLabel !== undefined && (
+          <Button variant={confirmVariant} onClick={onConfirm} disabled={isPending}>
+            {confirmLabel}
+          </Button>
+        )}
       </div>
     </dialog>
   );

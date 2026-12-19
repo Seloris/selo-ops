@@ -11,17 +11,18 @@ The only imports from another feature, by the page or feature that reads, then b
 ## Projects page
 
 - **sessions:** `useSessionsQuery` and the pure helpers `sessionText.ts`, `panelWidth.ts`, `isOpen` of `sessionView.ts` and `usage.ts` (an answer's tokens), for its live sessions and its panel; `sessionsKeys`, by which its `useQuestions` reads the sessions' list again once a proposal is settled (its agents' counts, `researcher` BR-05).
-- **settings:** a project's own selo settings, `useProjectSettingsQuery`, `useSaveProjectSettingsMutation`, and `MODES` and `QUESTIONS` of `settingsForm.ts` (projects FR-26); `useCliLaunchQuery` for the presets of `ProposalList` (sessions-live FR-131).
+- **settings:** a project's own selo settings, `useProjectSettingsQuery`, `useSaveProjectSettingsMutation`, and `FLOW`, `INHERIT`, `REVIEW_CHOICES`, `isBranchName`, `shownFlowOf` and `shownChoiceOf` of `settingsForm.ts` (projects FR-26); `useCliLaunchQuery` for the presets of `ProposalList` (sessions-live FR-131).
 - **workbench:** `DevLaunchButton`, with `devLaunchDefaultsOf` and the `DevLaunch` types of `devLaunch.ts`, for a « Développement »'s « Oui » in `ProposalList` (workbench FR-53, sessions-live FR-131); `useOpenWorkbench`.
 
 ## Sessions page
 
 - **projects:**
-  - `useProjectsQuery`, whatever the list's width: the « Nouvelle session » window (sessions-live FR-44), a free session's « Orchestrer la suite » (FR-96), the project holding a session's folder, which « Faire un retour de bug » needs (FR-99), a session's landing entry (FR-105), each project block's « Dashboard Projet » (FR-106).
+  - `useProjectsQuery`, whatever the list's width: the « Nouvelle session » window (sessions-live FR-44), a free session's « Orchestrer la suite » (FR-96), the project holding a session's folder, which « Faire un retour de bug » needs (FR-99), a session's landing entry (FR-105), each project block's « Dashboard Projet » (FR-106), a plan's review, its blueprint's decisions and stages (FR-218).
   - `useFetchProjects`, read once when an « Action suivante » or « Faire un autre retour » starts a new session (sessions-live FR-66, FR-147).
   - The researcher's panel: `useQuestions` (`AskError`, `SettleError`), `AskForm`, `QuestionList`, and `askErrorText`, `settleErrorText` and `settlingKey` of `questions.ts` (sessions-live FR-130, FR-131).
 - **settings:**
-  - `useShownProjectQuestions` and the `QUESTIONS` choices of `settingsForm.ts`: the project's « Questions » in the « Nouvelle session » window (sessions-live FR-45).
+  - `useShownProjectQuestions` and the `QUESTIONS` choices and `ProjectChoice` type of `settingsForm.ts`: the project's « Questions », « Revue » and « Nouveau worktree » in the « Nouvelle session » window (sessions-live FR-45, FR-222).
+  - `useProjectSettingsQuery`: the project's « Relecture du code » for a review's « Le code » (sessions-live FR-221).
   - `useCliLaunchQuery` and `newSessionBlock`: the CLI mode (sessions-live FR-60, FR-66, FR-71, FR-99, FR-147). The same query through `comboOf`, `shortcutOf` and `shortcutParts` of `shortcut.ts`: the swap's combination (FR-124).
   - `useCliLaunchQuery` and `launchModelsOf` of `launchModels.ts`: the launch models, also for « Faire un autre retour », the agent rows' « Modèle » and the model tag (sessions-live FR-11, FR-61, FR-66, FR-103, FR-147).
   - `useNotifyChoice`, behind its `useSessionFlags` (sessions-live FR-42).
@@ -32,7 +33,7 @@ The only imports from another feature, by the page or feature that reads, then b
   - `useStartResearchMutation` and `useLaunchQaMutation`: the « Nouvelle session » window starts a research or a recette, its text held to `MULTI_MAX` of `multiAction.ts` (sessions-live FR-135, FR-136).
   - `ProjectTicketDialog` (the « Nouveau ticket » window, with `useTicketCreation`, also the Dashboard Projet's), opened by a project block's « + »; its « Session libre… » opens the page's « Nouvelle session » window on `freePresetOf` of `launcher.ts` (sessions-live FR-12).
   - `RecapCard`, at the top of a developer's or a landing session's detail, from `useSessionRecap` (the Dashboard Projet's landings, landed PR and entry files queries, and the projects' `useProjectChangelogQuery` and `useChangelogLinksQuery`, the same caches, sessions-live FR-116).
-  - `useTicketsQuery` (only while a session's detail is open), `ticketOfSession` of `ticketSessions.ts` and `SessionTicket` of `TicketParts.tsx`: a session's ticket (sessions-live FR-145). `useTicketsQueries` (the projects of the listed landings) with `ticketOfSession`: the tickets of a landing's works (FR-156). `useArchivedTicketsQueries` beside both: their archived tickets (`ticket` BR-26). `SessionBug`: the bugs a research noted, read from the bugs' query (FR-150).
+  - `useTicketsQuery` (only while a session's detail is open), `ticketOfSession` of `ticketSessions.ts`, `SessionTicket`, `TicketStatusChip` and `TicketSteps` of `TicketParts.tsx`: a session's ticket (sessions-live FR-145), its status in the meta line (FR-214) and its work's steps under the head (FR-215). `useTicketsQueries` (the projects of the listed landings) with `ticketOfSession`: the tickets of a landing's works (FR-156). `useArchivedTicketsQueries` beside both: their archived tickets (`ticket` BR-26). `SessionBug`: the bugs a research noted, read from the bugs' query (FR-150).
 - **bugs:** `useBugsQuery` and, of `bugView.ts`, `monitorCount` for the monitor's chip (sessions-live FR-100), and `bugsNotedIn`, `fixProjectOf`, `fixTextOf`, `fixBlockOf` and `fixBlockText`, also in the conversation thread, for the fix buttons of the monitor's thread (FR-107).
 - **servers:** `useServersQuery` (every 30 s) with `projectToneOf` and `projectSummaryText` of `servers.ts` for each project block's « Serveur » button; `ServerModal` (lazy, `isInline` in the zone of a session's detail as `WorkbenchModal`, sessions-live FR-179).
 - **question-sheets:** `QuestionSheetView` in the place of a session's detail, `useSheetEntry` for its entry, `SheetChips` for the row's and card's counts (sessions-live FR-166 to FR-174).
@@ -45,7 +46,7 @@ The only imports from another feature, by the page or feature that reads, then b
 
 - **projects:** `useProjectsQuery` for its project; the journal, `ChangelogTimeline`, `useProjectChangelogQuery`, `useChangelogLinksQuery` and `localDay` of `changelog.ts` (workbench FR-12); `projectsKeys`, whose queries its mutations read again.
 - **settings:**
-  - `useProjectSettingsQuery` and `useShownProjectQuestions`: its project's selo settings. `newSessionBlock` (workbench FR-30, FR-39).
+  - `useProjectSettingsQuery` and `useShownProjectQuestions`: its project's selo settings, its « Revue » in the header (workbench FR-01). `newSessionBlock` (workbench FR-30, FR-39).
   - `useCliLaunchQuery` and `launchModelsOf` of `launchModels.ts`: the recap's « Modèle » (sessions-live FR-61), and `seloOps.ticketModel` for « Analyse en cours avec {modèle}… » (workbench FR-47). `effectiveModel` of `launchModels.ts`: the « Nouveau ticket » entry.
 - **sessions:**
   - `useSessionsQuery` (its `agents`): the dev agent, also for « Lancer un dev » (workbench FR-48).
@@ -56,7 +57,7 @@ The only imports from another feature, by the page or feature that reads, then b
   - `useSessionFlags`, `useArchiveSessionsMutation`, `mergedSessionsOf` and `mergeArchiveBatchesOf` of `sessionView.ts`, and `mergeArchiveToastOf` of `sessionText.ts`: archiving a project's merged sessions (workbench FR-51).
   - `FilesWindow`, with `buildFileTree` and `orderedFiles` of `fileTree.ts` and the `FileSummary` and `FileDiff` types: a PR's changes (workbench FR-33).
   - `usage.ts`: a ticket's analysis tokens (workbench FR-49). `panelWidth.ts`: the ticket detail's width (workbench FR-57).
-  - `StateLabel` of `SessionBits.tsx`: a ticket's sessions in its detail; `workLabel` and `laneColor` of `sessionText.ts`: the lane of an orchestrator's children there (workbench FR-52); `toneOf` of `sessionText.ts`: those children counted by state on the board (workbench FR-68).
+  - `StateLabel` of `SessionBits.tsx`: a ticket's sessions in its detail, and its session's state on its card (workbench FR-42); `workLabel` and `laneColor` of `sessionText.ts`: the lane of an orchestrator's children there (workbench FR-52); `toneOf` of `sessionText.ts`: those children counted by state on the board (workbench FR-68).
   - `useQuotaConfirm` and `sendAskingQuota`: its landing mutations ask the quota's question. `sessionsKeys`: a research it starts reads the sessions' list again.
 
 ## App shell

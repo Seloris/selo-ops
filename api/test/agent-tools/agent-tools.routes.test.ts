@@ -775,6 +775,20 @@ describe("agent tools", () => {
       expect(closed.map((t) => [t.id, t.status])).toEqual([[2, "done"], [3, "archived"]]);
     });
 
+    it("reads a status named before the steps as the steps it became: in_progress « Cadrage » and « Construction », ready « Review »", async () => {
+      // Arrange: #1 stored « En cours » by the bug list (`ticket` BR-05), never launched, reads « Construction ».
+      for (const title of ["Export", "Import"]) await createInProject(projectId, { type: "dev", title });
+      editStored(root, 1, { status: "in_progress" });
+
+      // Act
+      const inProgress = await list({ status: ["in_progress"] });
+      const ready = await list({ status: ["ready", "new"] });
+
+      // Assert
+      expect(inProgress.map((t) => [t.id, t.status])).toEqual([[1, "building"]]);
+      expect(ready.map((t) => [t.id, t.status])).toEqual([[2, "new"]]);
+    });
+
     it("creates a ticket with the project's next number, manual, a « created » history", async () => {
       // Arrange
       await createInProject(projectId, { type: "dev", title: "Export" });
@@ -844,7 +858,7 @@ describe("agent tools", () => {
       expect(archived.body).toMatchObject({ status: "archived", isStatusManual: true });
     });
 
-    it("sets any of the six statuses by hand, « Livré » and « Prêt à merger » included, a handed ticket back to « Accepté » and a landed one archived", async () => {
+    it("moves a ticket as the person's drag does, without the question, refusing « Review » and the retired statuses with their reason (`ticket` BR-23, BR-29)", async () => {
       // Arrange: #1 handed, #2 landed.
       await createInProject(projectId, { type: "dev", title: "Export" });
       await createInProject(projectId, { type: "dev", title: "Import" });
@@ -852,14 +866,19 @@ describe("agent tools", () => {
       editStored(root, 2, { status: "done", landed: { sha: "abc1234", at: "2026-12-10T09:00:00.000Z" } });
 
       // Act
+      const ready = await tool("update_ticket", { ticketId: 1, status: "ready" });
+      const review = await tool("update_ticket", { ticketId: 1, status: "review" });
       const moves = [];
-      for (const status of ["ready", "done", "in_progress", "accepted"]) moves.push(await tool("update_ticket", { ticketId: 1, status }));
+      for (const status of ["done", "accepted", "framing"]) moves.push(await tool("update_ticket", { ticketId: 1, status }));
       const landed = await tool("update_ticket", { ticketId: 2, status: "archived" });
 
       // Assert
-      for (const [i, status] of ["ready", "done", "in_progress", "accepted"].entries()) expect([moves[i]?.status, (moves[i]?.body as { status: string }).status]).toEqual([200, status]);
-      expect(moves[3]?.body).toMatchObject({ isStatusManual: true });
-      expect(historyOf(moves[3]?.body).slice(-4)).toEqual([["status", "in_progress", "ready"], ["status", "ready", "done"], ["status", "done", "in_progress"], ["status", "in_progress", "accepted"]]);
+      expect([ready.status, (ready.body as { code: string }).code]).toEqual([409, "status_retired"]);
+      expect([review.status, (review.body as { code: string }).code]).toEqual([409, "step_follows_session"]);
+      for (const [i, status] of ["done", "accepted", "framing"].entries()) expect([moves[i]?.status, (moves[i]?.body as { status: string }).status]).toEqual([200, status]);
+      expect(moves[0]?.body).toMatchObject({ deliveredAt: ctx.clock.now().toISOString() });
+      expect(moves[1]?.body).toMatchObject({ isStatusManual: true, handedAt: null, deliveredAt: null });
+      expect(historyOf(moves[2]?.body).filter(([kind]) => kind === "status" || kind === "launched").slice(-3)).toEqual([["status", "framing", "done"], ["status", "done", "accepted"], ["launched", "accepted", "framing"]]);
       expect(landed.body).toMatchObject({ status: "archived", isStatusManual: true });
     });
 
@@ -890,7 +909,7 @@ describe("agent tools", () => {
       // Act
       await tool("update_ticket", { ticketId: 1, status: "archived" }).expect(200);
       ctx.bugs.write(`${bug.id}.json`, { ...bug, status: "launched" });
-      const after = await list({ status: ["archived", "in_progress"] });
+      const after = await list({ status: ["archived", "building"] });
 
       // Assert
       expect(after.map((t) => [t.id, t.status])).toEqual([[1, "archived"]]);
@@ -906,7 +925,7 @@ describe("agent tools", () => {
       expect(await list()).toEqual([]);
     });
 
-    it("sets by hand a status equal to the current one, with no status entry in its history", async () => {
+    it("answers a move to the status it reads with the ticket as it is, with no status entry in its history", async () => {
       // Arrange
       await createInProject(projectId, { type: "dev", title: "Export" });
 
@@ -915,8 +934,21 @@ describe("agent tools", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ status: "new", isStatusManual: true });
+      expect(res.body).toMatchObject({ status: "new" });
       expect(historyOf(res.body)).toEqual([["created", null, "new"]]);
+    });
+
+    it("answers « Cadrage » for a launched ticket that does not stall with the ticket as it is, never relaunching it", async () => {
+      // Arrange
+      await createInProject(projectId, { type: "dev", title: "Export" });
+      await tool("launch_ticket", { ticketId: 1 }).expect(200);
+
+      // Act
+      const res = await tool("update_ticket", { ticketId: 1, status: "framing" });
+
+      // Assert
+      expect([res.status, (res.body as { status: string }).status]).toEqual([200, "framing"]);
+      expect(historyOf(res.body).filter(([kind]) => kind === "launched")).toHaveLength(1);
     });
 
     it("records a replayed move once in the history", async () => {
@@ -978,7 +1010,7 @@ describe("agent tools", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ status: "in_progress", handedToProjectId: projectId });
+      expect(res.body).toMatchObject({ status: "framing", handedToProjectId: projectId });
       expect((await queued())[OTHER_ORCHESTRATOR_ID]).toEqual([{ work: expect.objectContaining({ ticketId: 1, originProjectId: ownId }) as unknown }]);
       expect((await queued())[ORCHESTRATOR_ID]).toBeUndefined();
     });
@@ -993,7 +1025,7 @@ describe("agent tools", () => {
 
       // Assert
       expect(launched.status).toBe(200);
-      expect(launched.body).toMatchObject({ status: "in_progress", sessionId: null, handedToProjectId: null });
+      expect(launched.body).toMatchObject({ status: "framing", sessionId: null, handedToProjectId: null });
       expect((await queued())[ORCHESTRATOR_ID]).toEqual([{ work: expect.objectContaining({ ticketId: 1, launch: { lane: "fastlane" } }) as unknown }]);
       expect([again.status, codeOf(again)]).toEqual([409, "already_launched"]);
     });
@@ -1101,18 +1133,31 @@ describe("agent tools", () => {
       expect(ctx.launches).toEqual([]);
     });
 
-    it("reads the queue as the landing route does, with each entry's ticket, « Merge automatique » and the merged sessions' count", async () => {
+    it("reads the queue as the landing route does, with each entry's ticket and the merged sessions' count", async () => {
       // Arrange
       entry(WORKTREE);
-      await request(ctx.app).put(`/v1/projects/${projectId}/automerge`).send({ isOn: true }).expect(200);
       const route = (await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body as { entries: object[] };
 
       // Act
       const view = await landings(PREDECESSOR_ID);
 
       // Assert
-      expect(view).toEqual({ ...route, entries: route.entries.map((e) => ({ ...e, ticketId: null })), automerge: true, mergedSessionCount: 0 });
+      expect(view).toEqual({ ...route, entries: route.entries.map((e) => ({ ...e, ticketId: null })), mergedSessionCount: 0 });
       expect(view.entries.map((e) => [e.worktree, e.status])).toEqual([[WORKTREE, "ready"]]);
+    });
+
+    // `project` BR-20: the dev agent never lands an entry « Retenu » by its review (nor Selo Ops: below).
+    it("refuses landing_held for an entry whose review waits, served isHeld in list_landings, nothing launched", async () => {
+      // Arrange
+      entry(WORKTREE, { review: { kind: "code", reason: "migration", points: [] } });
+
+      // Act
+      const res = await as(ORCHESTRATOR_ID).post("/v1/agent-tools/land", { worktrees: [WORKTREE] });
+
+      // Assert
+      expect([res.status, codeOf(res)]).toEqual([409, "landing_held"]);
+      expect((await landings()).entries).toEqual([expect.objectContaining({ worktree: WORKTREE, isHeld: true })]);
+      expect(ctx.launches).toEqual([]);
     });
 
     it("lands one worktree as its landing, then refuses another landing_running while it runs", async () => {
@@ -1184,7 +1229,7 @@ describe("agent tools", () => {
     });
 
     it("archives the merged sessions only: an ended landing and the work it landed, works first, never a running one, a pinned one nor another project's", async () => {
-      // Arrange: three landing sessions of the project, one of another, and the work the first one landed.
+      // Arrange: three landing sessions of the project, one of another, and the work the first one landed, its landing commit recorded (`session` BR-63).
       const WORK_ID = "5e1d8b30-7c2f-4a46-90bf-8d7c6e5a4f32";
       ctx.seed.session(buildSessionFile({ sessionId: WORK_ID, root, current: buildRun({ phase: "job-done" }) }));
       const RUNNING_ID = "7b3a0d52-9e4f-4c68-b2d1-0f9e8a7c6b54";
@@ -1194,7 +1239,7 @@ describe("agent tools", () => {
       ctx.seed.project(buildProjectFile({ root: elsewhere }));
       const rows = [[LAND_ID, root, "job-done"], [RUNNING_ID, root, "working"], [PINNED_ID, root, "job-done"], [ELSEWHERE_ID, elsewhere, "job-done"]] as const;
       for (const [i, [sessionId, folder, phase]] of rows.entries()) {
-        ctx.seed.session(buildSessionFile({ sessionId, root: folder, current: buildRun({ phase }) }));
+        ctx.seed.session(buildSessionFile({ sessionId, root: folder, current: buildRun({ phase, ...(sessionId === LAND_ID ? { commits: [{ sha: "1111111", subject: "feat(x): 0" }] } : {}) }) }));
         await createSessionLandingRepository(ctx.db).save({ sessionId, worktree: `w${String(i)}`, worktreePath: `${folder}/.claude/worktrees/w${String(i)}`, sha: `abc000${String(i)}`, landedSessionId: sessionId === LAND_ID ? WORK_ID : null, developingSessionId: null, changelog: null, subject: `feat(x): ${String(i)}`, linkedAt: ctx.clock.now() });
       }
       await createAppSettingsRepository(ctx.db).write("notifyChoice", { states: [], flagged: [PINNED_ID], notify: [], projects: {} });
@@ -1209,6 +1254,20 @@ describe("agent tools", () => {
       const listed = (await request(ctx.app).get("/v1/sessions").expect(200)).body as { sessions: { id: string; isArchived: boolean }[] };
       expect(listed.sessions.filter((s) => s.isArchived).map((s) => s.id).sort()).toEqual([WORK_ID, LAND_ID].sort());
       expect((await landings()).mergedSessionCount).toBe(0);
+    });
+
+    it("never archives a work only removed from the queue: its landing ended with no landing commit (`session` BR-58, BR-63)", async () => {
+      // Arrange: the landing ended, its work's entry gone, no commit of the entry's subject and its sha not on the base branch.
+      const WORK_ID = "5e1d8b30-7c2f-4a46-90bf-8d7c6e5a4f32";
+      ctx.seed.session(buildSessionFile({ sessionId: WORK_ID, root, current: buildRun({ phase: "job-done" }) }));
+      ctx.seed.session(buildSessionFile({ sessionId: LAND_ID, root, current: buildRun({ phase: "job-done", commits: [] }) }));
+      await createSessionLandingRepository(ctx.db).save({ sessionId: LAND_ID, worktree: "w0", worktreePath: `${root}/.claude/worktrees/w0`, sha: "abc0000", landedSessionId: WORK_ID, developingSessionId: null, changelog: null, subject: "feat(x): 0", linkedAt: ctx.clock.now() });
+
+      // Act
+      const res = await tool("archive_merged_sessions", {});
+
+      // Assert
+      expect(res.body).toEqual({ archived: [LAND_ID], failed: [] });
     });
 
     it("previews and removes worktrees as « Nettoyer »'s routes answer", async () => {
@@ -1226,26 +1285,190 @@ describe("agent tools", () => {
     });
   });
 
-  // `settings` BR-21, `workbench` FR-66: « Merge automatique », off while never set, saved for each project.
-  describe("« Merge automatique »", () => {
-    it("is off by default, saved on and off for its project alone, a landing running or not, 404 for an unknown project", async () => {
+  // `settings` BR-35: Selo Ops' own landings while the project's « Merge » is « Seul quand rien n'attend ».
+  describe("automatic landing", () => {
+    const LAND_ID = "7b3a0d52-9e4f-4c68-b2d1-0f9e8a7c6b54";
+    const pathOf = (name: string) => `${root}/.claude/worktrees/${name}`;
+    const entry = (name: string, rec: Record<string, unknown> = {}) => {
+      mkdirSync(join(root, ".git", "worktrees", name), { recursive: true });
+      writeFileSync(join(root, ".git", "worktrees", name, "gitdir"), `${pathOf(name)}/.git\n`);
+      mkdirSync(join(root, ".git", "selo", "landings"), { recursive: true });
+      const e = { worktree: name, path: pathOf(name), branch: name, baseBranch: "main", sha: "a1b2c3d", subject: `feat(home): ${name}`, body: "", files: ["src/a.ts"], changelog: null, blueprint: null, readyAt: "2026-01-01T10:00:00.000Z", status: "ready", reason: null, ...rec };
+      writeFileSync(join(root, ".git", "selo", "landings", `${name}.json`), JSON.stringify(e));
+    };
+    const merge = (value: string) => request(ctx.app).put(`/v1/projects/${projectId}/settings`).send({ SELO_MERGE: value }).expect(200);
+    // The export is read once per turn of the event loop: a session file written after a read is seen on the next one.
+    const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
+
+    it("lands the oldest « Prêt » entry, not orphan, whatever session made it", async () => {
       // Arrange
-      const other = slash(ctx.code.repo("billing-web"));
-      ctx.seed.project(buildProjectFile({ root: other }));
+      await merge("auto");
+      entry("newer", { sha: "e5f6a7b", readyAt: "2026-01-02T10:00:00.000Z" });
+      entry("older", { readyAt: "2026-01-01T09:00:00.000Z" });
+      entry("failed", { sha: "c3d4e5f", readyAt: "2025-12-31T10:00:00.000Z", status: "failed", reason: "conflict" });
+      mkdirSync(join(root, ".git", "selo", "landings"), { recursive: true });
+      writeFileSync(join(root, ".git", "selo", "landings", "gone.json"), JSON.stringify({ worktree: "gone", path: `${root}/gone`, branch: "gone", baseBranch: "main", sha: "a1b2c3d", subject: "x", readyAt: "2025-12-30T10:00:00.000Z", status: "ready" }));
 
       // Act
-      const initial = await request(ctx.app).get(`/v1/projects/${projectId}/automerge`).expect(200);
-      const on = await request(ctx.app).put(`/v1/projects/${projectId}/automerge`).send({ isOn: true }).expect(200);
-      const read = await request(ctx.app).get(`/v1/projects/${projectId}/automerge`).expect(200);
-      const otherRead = await request(ctx.app).get(`/v1/projects/${rootKeyOf(other)}/automerge`).expect(200);
-      const off = await request(ctx.app).put(`/v1/projects/${projectId}/automerge`).send({ isOn: false }).expect(200);
-      const invalid = await request(ctx.app).put(`/v1/projects/${projectId}/automerge`).send({ isOn: "yes" });
-      const unknown = await request(ctx.app).get("/v1/projects/nope/automerge");
+      await ctx.app.autoLanding().tick();
 
       // Assert
-      expect([initial.body, on.body, read.body, otherRead.body, off.body]).toEqual([{ isOn: false }, { isOn: true }, { isOn: true }, { isOn: false }, { isOn: false }]);
-      expect(invalid.status).toBe(400);
-      expect(unknown.status).toBe(404);
+      expect(ctx.launches.map((l) => l.command)).toEqual([landingCommandOf("older")]);
+    });
+
+    // `project` BR-20: a work « Retenu » by its review never lands, nor blocks the queue behind it.
+    it("skips an entry held by its review, landing the next one", async () => {
+      // Arrange
+      await merge("auto");
+      entry("held", { readyAt: "2026-01-01T08:00:00.000Z", review: { kind: "functional+code", reason: "touches the schema", points: [] } });
+      entry("older", { sha: "e5f6a7b", readyAt: "2026-01-01T09:00:00.000Z" });
+
+      // Act
+      await ctx.app.autoLanding().tick();
+
+      // Assert
+      expect(ctx.launches.map((l) => l.command)).toEqual([landingCommandOf("older")]);
+    });
+
+    it("lands nothing while its only « Prêt » entry is held by its review", async () => {
+      // Arrange
+      await merge("auto");
+      entry("held", { review: { kind: "code", reason: "touches the rights", points: [] } });
+
+      // Act
+      await ctx.app.autoLanding().tick();
+
+      // Assert
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it("starts one landing at a time: none while the project's landing runs, the next once it ended", async () => {
+      // Arrange
+      await merge("auto");
+      entry("older", { readyAt: "2026-01-01T09:00:00.000Z" });
+      entry("newer", { sha: "e5f6a7b" });
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-land", sessionId: LAND_ID }));
+      const loop = ctx.app.autoLanding();
+      await loop.tick();
+      ctx.seed.session(buildSessionFile({ sessionId: LAND_ID, root, current: buildRun({ phase: "working" }) }));
+
+      // Act
+      await loop.tick();
+      const whileRunning = ctx.launches.length;
+      ctx.seed.session(buildSessionFile({ sessionId: LAND_ID, root, status: "ended", current: buildRun({ phase: "job-done", commits: [] }) }));
+      await nextTurn();
+      await loop.tick();
+
+      // Assert
+      expect(whileRunning).toBe(1);
+      expect(ctx.launches.map((l) => l.command)).toEqual([landingCommandOf("older"), landingCommandOf("newer")]);
+    });
+
+    it("lands nothing under « Je le lance », the default", async () => {
+      // Arrange
+      entry("older");
+
+      // Act
+      await ctx.app.autoLanding().tick();
+      await merge("ask");
+      await ctx.app.autoLanding().tick();
+
+      // Assert
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it.each([
+      ["the user file's « Merge »", () => ctx.settings.write(JSON.stringify({ env: { SELO_MERGE: "auto" } }))],
+      ["the former « Merge automatique »", () => createAppSettingsRepository(ctx.db).write("automerge", [projectId])],
+    ])("lands under %s", async (_case, arrange) => {
+      // Arrange
+      entry("older");
+      await arrange();
+
+      // Act
+      await ctx.app.autoLanding().tick();
+
+      // Assert
+      expect(ctx.launches).toHaveLength(1);
+    });
+
+    // A SELO_MODE auto only skips the yes: nothing changes until « Merge » is chosen.
+    it.each([
+      ["the user file's SELO_MODE auto", () => ctx.settings.write(JSON.stringify({ env: { SELO_MODE: "auto" } }))],
+      ["the project's SELO_MODE auto", () => writeFileSync(join(root, ".claude", "settings.local.json"), JSON.stringify({ env: { SELO_MODE: "auto" } }))],
+      ["the project's SELO_MODE manual over the user file's « Merge »", () => {
+        ctx.settings.write(JSON.stringify({ env: { SELO_MERGE: "auto" } }));
+        writeFileSync(join(root, ".claude", "settings.local.json"), JSON.stringify({ env: { SELO_MODE: "manual" } }));
+      }],
+    ])("lands nothing under %s alone", async (_case, arrange) => {
+      // Arrange
+      entry("older");
+      mkdirSync(join(root, ".claude"), { recursive: true });
+      arrange();
+
+      // Act
+      await ctx.app.autoLanding().tick();
+
+      // Assert
+      expect(ctx.launches).toEqual([]);
+    });
+
+    // Fails closed: an unreadable file that could decide never makes Selo Ops land.
+    it.each([
+      ["an unreadable project file over the user file's « Merge »", () => {
+        ctx.settings.write(JSON.stringify({ env: { SELO_MERGE: "auto" } }));
+        writeFileSync(join(root, ".claude", "settings.local.json"), "{ broken");
+      }],
+      ["an unreadable user file under the former « Merge automatique »", async () => {
+        ctx.settings.write("{ broken");
+        await createAppSettingsRepository(ctx.db).write("automerge", [projectId]);
+      }],
+    ])("lands nothing under %s", async (_case, arrange) => {
+      // Arrange
+      entry("older");
+      mkdirSync(join(root, ".claude"), { recursive: true });
+      await arrange();
+
+      // Act
+      await ctx.app.autoLanding().tick();
+
+      // Assert
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it("never starts a landing again for a commit already launched", async () => {
+      // Arrange
+      await merge("auto");
+      entry("older");
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-land", sessionId: LAND_ID }));
+      const loop = ctx.app.autoLanding();
+      await loop.tick();
+      ctx.seed.session(buildSessionFile({ sessionId: LAND_ID, root, status: "ended", current: buildRun({ phase: "job-done", commits: [] }) }));
+      await nextTurn();
+
+      // Act
+      await loop.tick();
+
+      // Assert
+      expect(ctx.launches).toHaveLength(1);
+    });
+
+    it("logs a refused start once, never throwing, and starts nothing", async () => {
+      // Arrange
+      await merge("auto");
+      entry("older");
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: false } }).expect(200);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const loop = ctx.app.autoLanding();
+
+      // Act
+      await loop.tick();
+      await loop.tick();
+
+      // Assert
+      expect(ctx.launches).toEqual([]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
     });
   });
 });

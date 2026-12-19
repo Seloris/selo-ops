@@ -14,15 +14,33 @@ export type Grouping = "project" | "status" | "none";
 
 // `session` BR-02: what a session reads; an agent's own states (`dev-agent` BR-09, `bug-monitor` BR-13) stay on the page,
 // the API keeping its raw state for the rules that act on it (resume, events).
-export type ShownState = SessionState | "paused" | "waiting" | "to-validate";
+export type ShownState = SessionState | "paused" | "waiting" | "to-validate" | "awaiting-review";
 
 type AgentFlags = "isBugMonitor" | "isDevAgent";
 
+// `session` BR-93: a « Job done » whose review is neither validated nor `none`; « Terminé » otherwise.
+export const isReviewWaiting = (s: Pick<Session, "state" | "review">) => s.state === "job-done" && s.review !== null && s.review.kind !== "none" && !s.review.isValidated;
+
+// `session` BR-94, `project` BR-20: the review the panel shows: the run's while it waits, else a held entry's whatever the
+// run says (the person replied after the footer, a later footer with no Review line, a stopped session), so that a held
+// entry always has its answers, once the session's turn is over (never while a corrections pass works); null otherwise.
+export function shownReviewOf(s: Pick<Session, "state" | "review" | "landingEntry">): Session["review"] {
+  if (isReviewWaiting(s)) return s.review;
+  const entry = s.landingEntry;
+  if (entry?.isHeld !== true || !["job-done", "turn-ended", "stopped"].includes(s.state)) return null;
+  if (s.review !== null) return s.review;
+  // `project` BR-20: an entry whose review is unreadable is held too; its panel validates it like any other.
+  if (entry.review === null) return entry.isReviewUnreadable ? { kind: "functional", reason: null, points: [], isValidated: false, pass: 1, reviewedSha: null } : null;
+  return { ...entry.review, isValidated: false, pass: 1, reviewedSha: null };
+}
+
 // `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause »; its open session whose turn
 // ended, « En attente »; an error of its own stays « Arrêtée »; `researcher` BR-05: a research whose proposal waits,
-// « À valider » while it asks the person its proposals (`session` BR-61), until the person marks them read.
-export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "attention" | AgentFlags>): ShownState {
-  return s.attention?.kind === "proposals" && !s.attention.isRead ? "to-validate" : agentOwnStateOf(s);
+// « À valider » while it asks the person its proposals (`session` BR-61), until the person marks them read; `session`
+// BR-93: a review waiting, « Review attendue ».
+export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "attention" | "review" | AgentFlags>): ShownState {
+  if (s.attention?.kind === "proposals" && !s.attention.isRead) return "to-validate";
+  return isReviewWaiting(s) ? "awaiting-review" : agentOwnStateOf(s);
 }
 
 function agentOwnStateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | AgentFlags>): ShownState {
@@ -37,14 +55,15 @@ export const STATE_ORDER: Record<ShownState, number> = {
   "awaiting-permission": 2,
   "awaiting-commit": 3,
   "to-validate": 4,
-  "start-blocked": 5,
-  stopped: 6,
-  working: 7,
-  starting: 8,
-  "turn-ended": 9,
-  waiting: 10,
-  "job-done": 11,
-  paused: 12,
+  "awaiting-review": 5,
+  "start-blocked": 6,
+  stopped: 7,
+  working: 8,
+  starting: 9,
+  "turn-ended": 10,
+  waiting: 11,
+  "job-done": 12,
+  paused: 13,
 };
 
 const BUCKET: Record<ShownState, Bucket> = {
@@ -52,6 +71,7 @@ const BUCKET: Record<ShownState, Bucket> = {
   "awaiting-permission": "todo",
   "awaiting-commit": "todo",
   "to-validate": "todo",
+  "awaiting-review": "todo",
   "start-blocked": "todo",
   stopped: "todo",
   working: "run",
@@ -66,7 +86,8 @@ export const BUCKETS: Bucket[] = ["todo", "run", "rest", "done"];
 
 export const bucketOf = (state: ShownState): Bucket => BUCKET[state];
 // `session` BR-07: only a run that waits on nobody is archived without a question.
-export const isFinished = (s: Session) => bucketOf(s.state) === "rest" || bucketOf(s.state) === "done";
+// A review waiting (`session` BR-93) waits on the person.
+export const isFinished = (s: Session) => !isReviewWaiting(s) && (bucketOf(s.state) === "rest" || bucketOf(s.state) === "done");
 export const isOpen = (s: Pick<Session, "isClosed" | "isArchived">) => !s.isClosed && !s.isArchived;
 // `session` BR-70: a reply stops and resumes the session, its new run not shown yet: it raises no notice nor sound, then or
 // back in its state when the resume fails.
@@ -127,7 +148,7 @@ export const baseCheckoutBranchOf = (s: CheckoutFacts): string | null =>
 // one (« en cours » until it is done), else the landing entry of its worktree, an « Échec » winning over « mergé »; null
 // when none is known.
 export type LandingLine =
-  | { kind: "lands" | "landing" | "landed"; session: Session }
+  | { kind: "lands" | "landing" | "landed" | "removed"; session: Session }
   | { kind: "entry"; status: "ready" | "failed"; worktree: string }
   | null;
 
@@ -141,19 +162,27 @@ export function landingLineOf(s: Session, sessions: readonly Session[]): Landing
   // Open and not done, waiting on the person included, it still lands; ended with the entry « Échec », it failed.
   if (by && isOpen(by) && by.state !== "job-done") return { kind: "landing", session: by };
   if (s.landingEntry && (s.landingEntry.status === "failed" || !by)) return { kind: "entry", ...s.landingEntry };
-  return by ? { kind: "landed", session: by } : null;
+  // `session` BR-63: « Mergé » only once its landing's work reads merged; an entry gone otherwise left the queue.
+  return by ? { kind: isMergedBy(s, by) ? "landed" : "removed", session: by } : null;
 }
+
+// `session` BR-63: a landing's work merged for this session, by its id or by its worktree (an entry registered again).
+const isMergedBy = (s: Session, landing: Session) => landing.landingWorks.some((w) => w.step === "merged" && (w.sessionId === s.id || w.worktree === worktreeOf(s.folder)));
 
 // `session` BR-58: a session ended in « Job done » or « Tour terminé ».
 const isEnded = (s: Session) => stateOf(s) === "job-done" || stateOf(s) === "turn-ended";
 
 // `session` BR-58: the merged sessions the archive of a merge takes (sessions-live FR-144 with `landing`, workbench FR-51
-// without): a landing ended so, and each session it landed whose entry is gone, each one ended itself, neither archived
-// nor pinned.
+// without): a landing ended so, and each session it landed whose worktree reads « Mergé » (BR-63: its entry gone and its
+// landing's work merged, never one only removed from the queue), each one ended itself, neither archived nor pinned.
 export function mergedSessionsOf(sessions: readonly Session[], isPinned: (s: Session) => boolean, landing?: Session): Session[] {
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const endedLanding = (s: Session | undefined) => s !== undefined && s.isLanding && isEnded(s);
-  const isMerged = (s: Session) => (s.isLanding ? isEnded(s) : s.landedBy !== null && s.landingEntry === null && endedLanding(byId.get(s.landedBy)));
+  const isMerged = (s: Session) => {
+    if (s.isLanding) return isEnded(s);
+    const by = s.landedBy === null ? undefined : byId.get(s.landedBy);
+    return by !== undefined && s.landingEntry === null && endedLanding(by) && isMergedBy(s, by);
+  };
   const inScope = (s: Session) => landing === undefined || s.id === landing.id || s.landedBy === landing.id;
   return sessions.filter((s) => inScope(s) && isMerged(s) && isEnded(s) && !s.isArchived && !isPinned(s));
 }

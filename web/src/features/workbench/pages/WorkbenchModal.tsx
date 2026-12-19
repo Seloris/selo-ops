@@ -42,19 +42,21 @@ import {
   useLaunchLandingMutation,
   useLaunchTrainMutation,
   useLaunchQaMutation,
-  useAutomergeQuery,
   useBaseBranchQuery,
   useCleanupMutation,
   useCleanupQuery,
   useOpenWorktreeMutation,
-  useSaveAutomergeMutation,
   useSaveBaseBranchMutation,
   useQaRunQuery,
   useQaRunsQuery,
   useRemoveLandingMutation,
   useStartResearchMutation,
 } from "../data/useWorkbench.ts";
-import { useArchiveDeliveredMutation, useArchivedTicketsQuery, useCreateTicketsMutation, useDeleteTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
+import { useArchiveDeliveredMutation, useArchivedTicketsQuery, useAttachTicketMutation, useCreateTicketsMutation, useDeleteTicketMutation, useMoveTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
+import { GapsBlock, type GapFix } from "../ui/GapsBlock.tsx";
+import { MoveDialog, type MoveQuestion } from "../ui/MoveDialog.tsx";
+import { actionOf, gapKey, movePlanOf, type MoveOption, type TicketGap } from "../ui/ticketMove.ts";
+import { columnLabel } from "../ui/TicketBoard.tsx";
 import { codeOf, useTicketCreation } from "./useTicketCreation.ts";
 import { useAgentMutation } from "../../sessions/data/useAgentMutation.ts";
 import { mergeArchiveBatchesOf, mergedSessionsOf, withOlderArchived, type AgentKind } from "../../sessions/data/sessionView.ts";
@@ -79,7 +81,7 @@ import { TicketBoard } from "../ui/TicketBoard.tsx";
 import { TicketDetail } from "../ui/TicketDetail.tsx";
 import type { TicketDraft } from "../ui/TicketForm.tsx";
 import { EntryDetail, Gone, LandedDetail, LandingQueue, LaunchButton } from "../ui/WorkbenchParts.tsx";
-import { errorText, launchAvailability, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
+import { errorText, launchAvailability, moveErrorText, reviewSessionOf, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
 import { ProjectSettingsDialog } from "../ui/ProjectSettingsDialog.tsx";
 import { CleanupDialog } from "../ui/CleanupDialog.tsx";
 import { autoCleanupText, cleanupToastOf } from "../ui/cleanup.ts";
@@ -119,6 +121,14 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const archiveDelivered = useArchiveDeliveredMutation(projectId);
   const [isArchivingDelivered, setArchivingDelivered] = useState(false);
   const updateTicket = useUpdateTicketMutation(projectId);
+  // FR-44, FR-48, `ticket` BR-29: a move acting on its session, its question open; FR-74: a gap's fix on its way, those
+  // that failed with their reason.
+  const moveTicket = useMoveTicketMutation(projectId);
+  const attachTicket = useAttachTicketMutation(projectId);
+  const [moveQuestion, setMoveQuestion] = useState<MoveQuestion | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const [fixingGap, setFixingGap] = useState<string | null>(null);
+  const [gapErrors, setGapErrors] = useState<Record<string, string>>({});
   const deleteTicket = useDeleteTicketMutation(projectId);
   // FR-61: « Générer les tickets » of the recette shown.
   const createTickets = useCreateTicketsMutation(projectId);
@@ -151,9 +161,6 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const baseBranch = useBaseBranchQuery(projectId, isSettingsOpen);
   const saveBaseBranch = useSaveBaseBranchMutation(projectId);
-  // `workbench` FR-66: « Merge automatique », read only while « Réglages du projet » is open.
-  const automerge = useAutomergeQuery(projectId, isSettingsOpen);
-  const saveAutomerge = useSaveAutomergeMutation(projectId);
   // `workbench` FR-59: « Nettoyer les worktrees », its worktrees read only while it is open.
   const [isCleanupOpen, setCleanupOpen] = useState(false);
   const cleanupList = useCleanupQuery(projectId, isCleanupOpen);
@@ -178,10 +185,11 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
 
   const project = projects.data?.projects.find((p) => p.id === projectId) ?? null;
   const { createTicket, launchTicket, researchTicket, sendTicket, deepen, create: createAndThen, suggest } = useTicketCreation(projectId, project?.name ?? "", showToast);
-  const mode = settings.data?.effective.mode ?? null;
+  // `workbench` FR-01: the project's « Revue » in the header (`settings` BR-34).
+  const choice = settings.data?.choice ?? null;
   const agent = sessions.data?.agents.find((a) => a.targetId === projectId && a.kind === "devAgent");
   const entries = landings.data?.entries ?? [];
-  // `workbench` FR-42: « Livré » holds the landed works, read 30 at a time.
+  // `workbench` FR-42: « Mergé » holds the landed works, read 30 at a time.
   const landed = useLandedPrsQuery(projectId, tab === "board", undefined);
   const landedPrs = landed.data?.pages.flatMap((page) => page.prs) ?? [];
   const cards = cardsOf([...(tickets.data?.tickets ?? []), ...(archivedTickets.data?.tickets ?? [])], entries, landedPrs, tickets.data);
@@ -299,7 +307,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     });
   const back = () => setParam({ ticket: null, entry: null, pr: null, qa: null });
   const select = (key: string) => setParam({ tab: "board", ticket: key, entry: null, pr: null, qa: null });
-  // `workbench` FR-27, `projects` FR-18: a landed PR's detail, from « Livré » or from the journal's hash.
+  // `workbench` FR-27, `projects` FR-18: a landed PR's detail, from « Mergé » or from the journal's hash.
   const openPr = (sha: string) => select(cards.find((c) => c.landed !== null && (c.landed.sha.startsWith(sha) || sha.startsWith(c.landed.sha)))?.key ?? `pr:${sha}`);
   // `workbench` FR-57: the board keeps 560 px beside the detail, as the page's CSS does when the window shrinks.
   const clampedPane = (width: number) => clampPanelWidth(width, (pageRef.current?.clientWidth ?? window.innerWidth) - GRIP_COLUMN);
@@ -430,8 +438,56 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         return false;
       },
     );
+  // FR-44, FR-48, `ticket` BR-29: at once between « À trier », « À lancer » and « Archivé » for a ticket no session is
+  // attached to, else its question first; the card stays in its column until the api answers.
   const moveTo = (card: Card, status: TicketStatus) => {
-    if (card.ticket !== null) patchTicket(card.ticket.id, { status });
+    const plan = movePlanOf(card, status);
+    if (card.ticket === null || plan === null) return;
+    if (plan.kind === "ask") {
+      setMoveError(null);
+      setMoveQuestion({ ticketId: card.ticket.id, target: status, plan });
+      return;
+    }
+    moveTicket.mutate({ ticketId: card.ticket.id, move: { status } }, { onError: (error) => showToast(t("workbench.move.failed", { reason: moveErrorText(codeOf(error)) }), "danger") });
+  };
+  const chooseMove = (option: MoveOption, text?: string) => {
+    if (moveQuestion === null) return;
+    const { ticketId, target } = moveQuestion;
+    const action = actionOf(option);
+    if (action === null) {
+      const sessionId = tickets.data?.tickets.find((x) => x.id === ticketId)?.sessionId;
+      setMoveQuestion(null);
+      if (sessionId != null) openSession(sessionId);
+      return;
+    }
+    moveTicket.mutate(
+      { ticketId, move: { status: target, action, ...(text === undefined ? {} : { text }) } },
+      {
+        onSuccess: () => {
+          setMoveQuestion(null);
+          // `session` BR-92: a correction sent to its session, the ticket back in « Construction ».
+          showToast(action === "correct" ? t("workbench.move.correction.toast", { id: ticketId }) : t("workbench.move.toast", { id: ticketId, column: columnLabel(target) }), "done");
+        },
+        onError: (error) => setMoveError(moveErrorText(codeOf(error))),
+      },
+    );
+  };
+  // FR-74, `ticket` BR-30: each fix one click, through the move or the attach; done, its line goes with its toast.
+  const fixGap = (gap: TicketGap, fix: GapFix) => {
+    const key = gapKey(gap);
+    const settle = {
+      onSuccess: () => {
+        setGapErrors((errors) => Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key)));
+        showToast(t(`workbench.gaps.toast.${fix}`, { id: gap.ticketId }), "done");
+      },
+      onError: (error: Error) => setGapErrors((errors) => ({ ...errors, [key]: moveErrorText(codeOf(error)) })),
+      onSettled: () => setFixingGap(null),
+    };
+    setFixingGap(key);
+    if (fix === "attach" || fix === "refuse") attachTicket.mutate({ ticketId: gap.ticketId, attach: { sessionId: gap.sessionId ?? "", isAccepted: fix === "attach" } }, settle);
+    else if (fix === "reopen") moveTicket.mutate({ ticketId: gap.ticketId, move: { status: "accepted" } }, settle);
+    else if (fix === "deliver") moveTicket.mutate({ ticketId: gap.ticketId, move: { status: "done", action: "deliver" } }, settle);
+    else moveTicket.mutate({ ticketId: gap.ticketId, move: { status: "building", action: fix } }, settle);
   };
   // `ticket` BR-15: a ticket held behind its dev agent's question or pause opens that agent in Sessions live.
   const openAgent = devAgentId ? () => void navigate(`/?session=${encodeURIComponent(devAgentId)}`) : undefined;
@@ -445,12 +501,12 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     else if (action === "openOrchestrator") {
       if (ticket.sessionId !== null) openSession(ticket.sessionId);
     } else if (action === "relaunchOrchestrator") sendTicket(ticket.id, undefined, "orchestrator");
-    else if (action === "accept") patchTicket(ticket.id, { status: "accepted" });
+    else if (action === "accept") moveTo(card, "accepted");
     else if (action === "acceptDev") patchTicket(ticket.id, { type: "dev", status: "accepted" }, () => showToast(t("workbench.ticket.acceptedDev", { id: ticket.id }), "done"));
     else if (action === "launchDev" || action === "launchFix") sendTicket(ticket.id, choices, mode);
     else if (action === "research") deepen(ticket.id);
-    else if (action === "archive") patchTicket(ticket.id, { status: "archived" });
-    else patchTicket(ticket.id, { status: "new" });
+    else if (action === "archive") moveTo(card, "archived");
+    else moveTo(card, "new");
   };
   // FR-37, FR-46, FR-49: created in its column, its detail opened; `onDone` clears the entry once created.
   const create = (input: NewTicket, then: CreateThen, onDone?: () => void) =>
@@ -473,6 +529,16 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           <p className={styles.skipped}>{tn("workbench.landings.skipped", landings.data.skippedFiles.length, { files: landings.data.skippedFiles.join(", ") })}</p>
         )}
         {tickets.data.skippedCount > 0 && <p className={styles.skipped}>{tn("workbench.ticket.skipped", tickets.data.skippedCount)}</p>}
+        <GapsBlock
+          gaps={tickets.data.gaps}
+          titleOf={(id) => tickets.data?.tickets.find((x) => x.id === id)?.title ?? ""}
+          sessions={knownSessions}
+          pendingKey={fixingGap}
+          errors={gapErrors}
+          onFix={fixGap}
+          onOpenTicket={(id) => select(String(id))}
+          onOpenSession={openSession}
+        />
         {landings.data && (
           <LandingQueue
             running={landings.data.runningLanding}
@@ -481,6 +547,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             isTrainPending={launchTrain.isPending || launchLanding.isPending}
             onTrain={startTrain}
             archive={{ count: merged.length, isPending: archiveMany.isPending, onArchive: archiveMerged }}
+            reviewSessionOf={(e) => reviewSessionOf(e, knownSessions)}
             actionsOf={(e) => <LaunchButton launch={launchAvailability(e, landings.data?.isLandingRunning)} isPending={launchLanding.isPending} onLaunch={() => startLanding(e.worktree)} />}
           />
         )}
@@ -648,7 +715,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   return (
     <Modal
       title={t("workbench.page.title", { project: project?.name ?? "…" })}
-      subtitle={[mode === null ? null : t("workbench.page.mode", { mode: t(`settings.mode.${mode}`) }), autoCleanupText(project?.autoCleanup ?? null)].filter((s) => s !== null).join(" · ") || undefined}
+      subtitle={[choice === null ? null : t("settings.choice.shown", { choice: t(`settings.choice.${choice}`) }), autoCleanupText(project?.autoCleanup ?? null)].filter((s) => s !== null).join(" · ") || undefined}
       aside={
         <>
           <Button size="sm" onClick={() => setCleanupOpen(true)}>
@@ -879,6 +946,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         }
         onCancel={() => setArchivingDelivered(false)}
       />
+      <MoveDialog question={moveQuestion} isPending={moveTicket.isPending} error={moveError} onChoose={chooseMove} onCancel={() => setMoveQuestion(null)} />
       <ConfirmDialog
         isOpen={deleting !== null}
         title={t("workbench.ticket.delete.title", { id: deleting?.number ?? 0 })}
@@ -899,16 +967,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           saving={saveBaseBranch.isPending ? saveBaseBranch.variables : undefined}
           saveError={saveBaseBranch.isError ? errorText(codeOf(saveBaseBranch.error)) : null}
           onSave={(branch) => saveBaseBranch.mutate(branch, { onSuccess: () => showToast(t("workbench.settings.saved", { branch }), "done") })}
-          automerge={{
-            isOn: automerge.data?.isOn,
-            saving: saveAutomerge.isPending ? saveAutomerge.variables : undefined,
-            readError: automerge.isError ? errorText(codeOf(automerge.error)) : null,
-            saveError: saveAutomerge.isError ? errorText(codeOf(saveAutomerge.error)) : null,
-          }}
-          onAutomerge={(isOn) => saveAutomerge.mutate(isOn, { onSuccess: () => showToast(t(isOn ? "workbench.settings.automergeOn" : "workbench.settings.automergeOff"), "done") })}
           onClose={() => {
             saveBaseBranch.reset();
-            saveAutomerge.reset();
             setSettingsOpen(false);
           }}
         />

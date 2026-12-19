@@ -8,6 +8,7 @@ const ticket = (overrides: Partial<Ticket> = {}): Ticket => ({
   type: "dev",
   status: "new",
   isStatusManual: false,
+  passage: 1,
   title: "Export Markdown",
   fields: {},
   estimate: null,
@@ -26,40 +27,43 @@ const ticket = (overrides: Partial<Ticket> = {}): Ticket => ({
   stall: null,
   landingWorktree: null,
   landingProjectId: null,
+  review: null,
+  isHeld: false,
   ...overrides,
 });
 const entry = (worktree: string, sessionId: string | null, readyAt = "2026-11-22T10:00:00.000Z") => ({ worktree, sessionId, subject: `feat: ${worktree}`, readyAt }) as unknown as LandingEntry;
 const pr = (sha: string, date: string) => ({ sha, subject: `feat: ${sha}`, version: "0.80", date }) as unknown as components["schemas"]["LandedPr"];
 
 describe("cardsOf (workbench FR-42, `ticket` BR-07, BR-08)", () => {
-  it("moves a ticket to « Prêt à merger » on the entry holding its work, whatever its session, to « Livré » once landed", () => {
+  it("puts a ticket in the column the api computed, with the entry holding its work and its landed work", () => {
     const cards = cardsOf(
-      [ticket({ id: 1, status: "in_progress", sessionId: "s1", landingWorktree: "wt1" }), ticket({ id: 2, status: "in_progress", sessionId: "s2", landed: { sha: "abc1234", at: "2026-11-21T00:00:00.000Z" } })],
+      [ticket({ id: 1, status: "review", sessionId: "s1", landingWorktree: "wt1" }), ticket({ id: 2, status: "done", sessionId: "s2", landed: { sha: "abc1234", at: "2026-11-21T00:00:00.000Z" } })],
       [entry("wt1", "s9")],
       [pr("abc1234ffff", "2026-11-21T09:00:00.000Z")],
     );
-    expect(cards.find((c) => c.key === "1")).toMatchObject({ status: "ready", entry: { worktree: "wt1" } });
+    expect(cards.find((c) => c.key === "1")).toMatchObject({ status: "review", entry: { worktree: "wt1" } });
     expect(cards.find((c) => c.key === "2")).toMatchObject({ status: "done", landed: { sha: "abc1234", version: "0.80" } });
     expect(cards).toHaveLength(2);
   });
 
   // `ticket` BR-19: its work waits in the queue of the project it was handed on to.
   it("reads « Prêt à merger » on an entry of another project, never taking this board's entry of the same worktree name", () => {
-    const cards = cardsOf([ticket({ id: 1, status: "in_progress", sessionId: "s1", landingWorktree: "wt1", landingProjectId: "C--WS-webapp-factory" })], [entry("wt1", "s9")], []);
-    expect(cards.find((c) => c.key === "1")).toMatchObject({ status: "ready", entry: null });
-    expect(cards.find((c) => c.key === "e:wt1")).toMatchObject({ status: "ready" });
+    const cards = cardsOf([ticket({ id: 1, status: "review", sessionId: "s1", landingWorktree: "wt1", landingProjectId: "C--WS-webapp-factory" })], [entry("wt1", "s9")], []);
+    expect(cards.find((c) => c.key === "1")).toMatchObject({ status: "review", entry: null });
+    expect(cards.find((c) => c.key === "e:wt1")).toMatchObject({ status: "review" });
   });
 
-  it("keeps the person's status over the derived one", () => {
-    const [card] = cardsOf([ticket({ status: "archived", isStatusManual: true, sessionId: "s1", landingWorktree: "wt1" })], [entry("wt1", "s1")], []);
-    expect(card?.status).toBe("archived");
+  // BR-07: an old status set by hand never overrides the computed one.
+  it("never derives a column of its own from an old status set by hand", () => {
+    const [card] = cardsOf([ticket({ status: "accepted", isStatusManual: true, sessionId: "s1" })], [], []);
+    expect(card?.status).toBe("accepted");
   });
 
   it("makes an unclaimed entry or landed work a Dev card of its own, newest first", () => {
     const cards = cardsOf([], [entry("wt9", "sx", "2026-11-22T00:00:00.000Z")], [pr("def5678", "2026-11-23T00:00:00.000Z")]);
     expect(cards.map((c) => [c.key, c.type, c.status, c.number])).toEqual([
       ["pr:def5678", "dev", "done", null],
-      ["e:wt9", "dev", "ready", null],
+      ["e:wt9", "dev", "review", null],
     ]);
   });
 
@@ -80,9 +84,9 @@ describe("cardsOf (workbench FR-42, `ticket` BR-07, BR-08)", () => {
 });
 
 describe("deliveredCount (workbench FR-73)", () => {
-  it("counts the « Livré » tickets alone, neither a work of its own nor another column", () => {
+  it("counts the « Mergé » tickets alone, neither a work of its own nor another column", () => {
     const landed = { sha: "abc1234", at: "2026-11-21T00:00:00.000Z" };
-    const cards = cardsOf([ticket({ id: 1, landed }), ticket({ id: 2, status: "done", isStatusManual: true }), ticket({ id: 3, status: "accepted" })], [], [pr("abc1234", "2026-11-21T00:00:00.000Z"), pr("fff0000", "2026-11-22T00:00:00.000Z")]);
+    const cards = cardsOf([ticket({ id: 1, status: "done", landed }), ticket({ id: 2, status: "done", isStatusManual: true }), ticket({ id: 3, status: "accepted" })], [], [pr("abc1234", "2026-11-21T00:00:00.000Z"), pr("fff0000", "2026-11-22T00:00:00.000Z")]);
     expect([deliveredCount(cards), deliveredCount([])]).toEqual([2, 0]);
   });
 });
@@ -107,10 +111,10 @@ describe("filters and counts (workbench FR-43)", () => {
     const dated = cardsOf(
       [
         ticket({ id: 1, dueDate: "2026-12-06" }),
-        ticket({ id: 2, status: "in_progress", dueDate: "2026-11-30" }),
+        ticket({ id: 2, status: "building", dueDate: "2026-11-30" }),
         ticket({ id: 3, dueDate: "2026-12-07" }),
         ticket({ id: 4, status: "archived", dueDate: "2026-12-01" }),
-        ticket({ id: 5, landed: { sha: "abc", at: null }, dueDate: "2026-12-01" }),
+        ticket({ id: 5, status: "done", landed: { sha: "abc", at: null }, dueDate: "2026-12-01" }),
         ticket({ id: 6 }),
       ],
       [],
@@ -165,21 +169,22 @@ describe("actionsOf (workbench FR-48)", () => {
     expect(of({ type: "idea", status: "accepted", handedAt: "2026-11-22T00:00:00.000Z" })).toEqual(["acceptDev", "research", "archive"]);
     expect(of({ type: "dev", status: "archived" })).toEqual(["restore"]);
     expect(of({ type: "dev", status: "accepted", handedAt: "2026-11-22T00:00:00.000Z" })).toEqual(["archive"]);
-    expect(of({ type: "dev", status: "in_progress" })).toEqual([]);
-    expect(actionsOf({ type: "dev", status: "ready", ticket: null })).toEqual([]);
+    expect(of({ type: "dev", status: "building" })).toEqual([]);
+    expect(actionsOf({ type: "dev", status: "review", ticket: null })).toEqual([]);
   });
 
-  it("launches a stalled ticket again while « En cours », a landing entry of its session moving it out (ticket BR-15)", () => {
-    const handed = { status: "in_progress" as const, handedAt: "2026-11-22T00:00:00.000Z", sessionId: "s-1", stall: "session_ended" as const };
+  it("launches a stalled ticket again while in « Cadrage » or « Construction », a landing entry of its session moving it out (ticket BR-15)", () => {
+    const handed = { status: "building" as const, handedAt: "2026-11-22T00:00:00.000Z", sessionId: "s-1", stall: "session_ended" as const };
     expect(of({ type: "dev", ...handed })).toEqual(["launchDev", "openAgent", "archive"]);
     expect(of({ type: "bug", ...handed })).toEqual(["launchFix", "openAgent", "archive"]);
     expect(of({ type: "idea", ...handed })).toEqual(["launchDev", "openAgent", "archive"]);
-    const [card] = cardsOf([ticket({ type: "dev", ...handed, landingWorktree: "w" })], [entry("w", "s-1")], []);
-    expect(card?.status).toBe("ready");
+    expect(of({ type: "dev", ...handed, status: "framing" })).toEqual(["launchDev", "openAgent", "archive"]);
+    const [card] = cardsOf([ticket({ type: "dev", ...handed, status: "review", landingWorktree: "w" })], [entry("w", "s-1")], []);
+    expect(card?.status).toBe("review");
     expect(card === undefined ? null : actionsOf(card)).toEqual([]);
   });
 
-  it("launches again a handed ticket set back by hand to « Accepté » with no session (ticket BR-15)", () => {
+  it("launches again a handed ticket set back by hand to « À lancer » with no session (ticket BR-15)", () => {
     const setBack = { status: "accepted" as const, isStatusManual: true, handedAt: "2026-11-22T00:00:00.000Z", stall: "no_session" as const };
     expect(of({ type: "dev", ...setBack })).toEqual(["launchDev", "openAgent", "archive"]);
     expect(of({ type: "dev", ...setBack, status: "new" })).toEqual(["launchDev", "openAgent", "archive"]);
@@ -187,21 +192,22 @@ describe("actionsOf (workbench FR-48)", () => {
 
   it("opens the dev agent, never a relaunch, while its question or its pause holds the ticket's work (ticket BR-15)", () => {
     const held = { handedAt: "2026-11-22T00:00:00.000Z", stall: "agent_question" as const };
-    expect(of({ type: "dev", status: "in_progress", ...held })).toEqual(["openAgent", "archive"]);
+    expect(of({ type: "dev", status: "building", ...held })).toEqual(["openAgent", "archive"]);
     expect(of({ type: "bug", status: "accepted", ...held, stall: "agent_paused" })).toEqual(["openAgent", "archive"]);
   });
 
   it("follows an orchestrator's ticket: opened while at work or waiting, relaunched while it stalls (workbench FR-68, ticket BR-25)", () => {
-    const orchestrated = { launchMode: "orchestrator" as const, handedAt: "2026-11-22T00:00:00.000Z", sessionId: "o-1", status: "in_progress" as const };
+    const orchestrated = { launchMode: "orchestrator" as const, handedAt: "2026-11-22T00:00:00.000Z", sessionId: "o-1", status: "building" as const };
     expect(of({ type: "dev", ...orchestrated })).toEqual(["openOrchestrator", "archive"]);
+    expect(of({ type: "dev", ...orchestrated, status: "framing" })).toEqual(["openOrchestrator", "archive"]);
     expect(of({ type: "dev", ...orchestrated, stall: "orchestrator_waiting" })).toEqual(["openOrchestrator", "archive"]);
     expect(of({ type: "bug", ...orchestrated, stall: "session_ended" })).toEqual(["relaunchOrchestrator", "openOrchestrator", "archive"]);
-    expect(of({ type: "dev", ...orchestrated, status: "ready" })).toEqual([]);
+    expect(of({ type: "dev", ...orchestrated, status: "review" })).toEqual([]);
   });
 });
 
 describe("folded columns (FR-56)", () => {
-  it("keeps only « À trier » and « Livré » from what the browser stored", () => {
+  it("keeps only « À trier » and « Mergé » from what the browser stored", () => {
     expect(parseFoldedColumns(["new", "done", "archived", 3, "new"])).toEqual(["new", "done"]);
     expect(parseFoldedColumns(null)).toEqual([]);
     expect(parseFoldedColumns("new")).toEqual([]);
@@ -214,7 +220,7 @@ describe("folded columns (FR-56)", () => {
 
   it("gives a folded column a narrow strip in the grid", () => {
     const wide = "minmax(180px, 1fr)";
-    expect(boardTemplate(new Set(["new", "archived"]))).toBe(["40px", wide, wide, wide, wide, "40px"].join(" "));
-    expect(boardTemplate(new Set())).toBe(Array(6).fill(wide).join(" "));
+    expect(boardTemplate(new Set(["new", "archived"]))).toBe(["40px", wide, wide, wide, wide, wide, "40px"].join(" "));
+    expect(boardTemplate(new Set())).toBe(Array(7).fill(wide).join(" "));
   });
 });

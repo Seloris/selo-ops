@@ -1,0 +1,1610 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le travail en boucle : réglages, review, réflexion</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count (sessions-live FR-100): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status colours, reused by the landing entries, the ticket types and the recette's verdicts (workbench FR-31, FR-42, FR-43): coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --qa-agent   a researcher's and a qa-tester's stripe, icon and category line (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
+   --effort, --effort-text   a ticket's size and quota shares (workbench FR-60): olive, its fill the stronger the bigger the effort, and the text on a full fill; no state, ticket type, lane nor agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --life, --life-soft   the LifeOS space (app FR-38): « LIFEOS » of the wordmark, a note's [[lien]] (life-note FR-01): fuchsia, pink in dark; no state colour
+   --id-1 … --id-4       an Area's identity colour (life BR-01): blue, teal, violet, cyan; identity colours, never a state colour
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   --qs-treated, --qs-discuss, --qs-changed   a question sheet's treated points, points in discussion and changed points (sessions-live FR-167, FR-170): emerald, fuchsia, yellow, from the bugs', the mockup lane's and the delta's tokens
+   --qs-decision, --qs-question, --qs-on-kind   a question sheet's point kind (sessions-live FR-170), its chip, icon and the open card's edge and tint: indigo for a decision, deep cyan for a question, and the text on a filled chip; no state colour
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --life: #c026d3;
+  --life-soft: rgba(192,38,211,.12);
+  --id-1: #2563eb;
+  --id-2: #0d9488;
+  --id-3: #7c3aed;
+  --id-4: #0891b2;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --qa-agent: #0e6e80;
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
+    --effort: #5f6b12;
+    --effort-text: #ffffff;
+    --qs-decision: #4f46e5;
+    --qs-question: #0e7490;
+    --qs-on-kind: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --life: #f0abfc;
+    --life-soft: rgba(240,171,252,.14);
+    --id-1: #93c5fd;
+    --id-2: #5eead4;
+    --id-3: #c4b5fd;
+    --id-4: #67e8f9;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --qa-agent: #3fb3c4;
+    --base-checkout: #d6a46c;
+    --base-checkout-soft: rgba(214,164,108,.16);
+    --effort: #c3cf6a;
+    --effort-text: #1b1f04;
+    --qs-decision: #a5b4fc;
+    --qs-question: #67e8f9;
+    --qs-on-kind: #0b1020;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --life: #c026d3;
+  --life-soft: rgba(192,38,211,.12);
+  --id-1: #2563eb;
+  --id-2: #0d9488;
+  --id-3: #7c3aed;
+  --id-4: #0891b2;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --qa-agent: #0e6e80;
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
+  --effort: #5f6b12;
+  --effort-text: #ffffff;
+  --qs-decision: #4f46e5;
+  --qs-question: #0e7490;
+  --qs-on-kind: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --life: #f0abfc;
+  --life-soft: rgba(240,171,252,.14);
+  --id-1: #93c5fd;
+  --id-2: #5eead4;
+  --id-3: #c4b5fd;
+  --id-4: #67e8f9;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --qa-agent: #3fb3c4;
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  --effort: #c3cf6a;
+  --effort-text: #1b1f04;
+  --qs-decision: #a5b4fc;
+  --qs-question: #67e8f9;
+  --qs-on-kind: #0b1020;
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » and « Merge interrompu » coral, « Orphelin » and « Déjà mergé » slate; no state
+   colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+  --land-interrupted: var(--land-failed);
+  --land-on-base: var(--land-orphan);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-167, FR-170: a question sheet's treated points (emerald), its points in discussion (fuchsia, the mockup
+   lane's) and a point the session changed (yellow, a delta's change), in their chips and its bar, both themes following them;
+   no state colour. */
+:root {
+  --qs-treated: var(--bug-fixed);
+  --qs-discuss: var(--lane-mockup);
+  --qs-changed: var(--delta-change);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+/* ---------- this mockup's layout: skin tokens only ---------- */
+html { scroll-behavior: auto; }
+body { padding: 28px 24px 64px; }
+main { max-width: 1280px; margin: 0 auto; display: grid; gap: 52px; }
+main > * { min-width: 0; }
+h1, h2, h3, h4, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1 { font-size: var(--title-size); font-weight: var(--title-weight); letter-spacing: var(--title-tracking); line-height: 1.1; text-wrap: balance; }
+h2 { font-size: 1.6em; font-weight: 500; line-height: 1.2; }
+h3 { font-size: 1.08em; font-weight: 600; line-height: 1.35; }
+.mono, code { font-family: var(--font-mono); font-size: .88em; overflow-wrap: anywhere; }
+.muted { color: var(--text-muted); }
+.lead { max-width: 76ch; font-size: 1.1em; }
+.note { max-width: 88ch; color: var(--text-muted); }
+.src { font-family: var(--font-mono); font-size: .76em; color: var(--text-muted); overflow-wrap: anywhere; }
+.i { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sec { display: grid; gap: 18px; }
+.sec > * { min-width: 0; }
+.sechead { display: grid; gap: 6px; }
+.box { background: var(--surface); border: var(--panel-border); border-radius: var(--radius); padding: 20px; min-width: 0; }
+.t-warn { --tone: var(--warn); } .t-work { --tone: var(--working); } .t-done { --tone: var(--done); } .t-turn { --tone: var(--done); } .t-off { --tone: var(--text-muted); } .t-danger { --tone: var(--danger); } .t-land { --tone: var(--lane-landing); } .t-next { --tone: var(--hue-next); }
+
+/* figures */
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.fig b { display: block; font-size: 2em; font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.fig .to { color: var(--text-muted); font-size: .6em; margin: 0 4px; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a { color: var(--text); text-decoration: none; padding: 5px 13px; border-radius: var(--radius-pill); background: var(--surface-2); font-size: .9em; }
+.toc a:hover { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+
+/* flow */
+.flow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 34px; }
+.flow > li { position: relative; display: grid; align-content: start; gap: 8px; min-width: 0; }
+.flow > li + li::before { content: "→"; position: absolute; left: -26px; top: 10px; color: var(--text-muted); font-size: 1.15em; line-height: 1.5; }
+.node { display: grid; align-content: center; gap: 1px; min-height: 52px; padding: 8px 12px; border: var(--border-width) solid color-mix(in srgb, var(--tone, var(--border)) 50%, var(--border)); background: color-mix(in srgb, var(--tone, transparent) 12%, transparent); border-radius: var(--radius-control); line-height: 1.3; }
+.node b { font-weight: 600; } .node small { color: var(--text-muted); font-size: .82em; }
+.you { display: grid; gap: 1px; padding: 7px 10px; border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: 0 var(--check-radius) var(--check-radius) 0; font-size: .86em; line-height: 1.35; }
+.you::before { content: "toi"; font-size: .82em; font-weight: 600; color: var(--warn); }
+.you.opt::before { content: "toi, parfois"; }
+.auto { padding: 7px 10px; border-left: 3px solid var(--border); font-size: .86em; line-height: 1.35; color: var(--text-muted); }
+.fork { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 3fr); gap: 34px; align-items: center; }
+.fork > .flow { grid-auto-columns: minmax(0, 1fr); }
+.tracks { position: relative; display: grid; gap: 16px; }
+.tracks::before { content: "→"; position: absolute; left: -26px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 1.15em; }
+.track { border: var(--border-width) solid color-mix(in srgb, var(--tone) 32%, var(--border)); border-radius: var(--radius-control); padding: 14px; display: grid; gap: 12px; background: color-mix(in srgb, var(--tone) 4%, transparent); }
+.trackhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.trackhead b { color: var(--tone); }
+.loop { display: flex; align-items: flex-start; gap: 10px; font-size: .9em; color: var(--text-muted); }
+.loop .i { margin-top: 3px; color: var(--working); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: .86em; color: var(--text-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 14px; height: 10px; border-left: 3px solid var(--warn); background: var(--warn-soft); } .legend i.a { border-color: var(--border); background: transparent; }
+details { border-top: var(--border-width) solid var(--border); padding-top: 12px; } summary { cursor: pointer; font-weight: 600; } details[open] summary { margin-bottom: 12px; }
+summary:focus-visible, .toc a:focus-visible { border-radius: var(--check-radius); }
+
+/* tables: rows on desktop, stacked blocks on a phone */
+.tb { width: 100%; border-collapse: collapse; font-size: .94em; }
+.tb th { text-align: left; font-weight: 600; font-size: .86em; color: var(--text-muted); padding: 0 14px 8px 0; vertical-align: bottom; }
+.tb td { padding: 10px 14px 10px 0; border-top: var(--border-width) solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+.tb td:last-child, .tb th:last-child { padding-right: 0; }
+.tb .n { font-size: 1.3em; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; display: block; }
+.tb .n.z { color: var(--done); } .tb .n.w { color: var(--warn); }
+.tb small { display: block; color: var(--text-muted); font-size: .88em; line-height: 1.4; }
+.tag { display: inline-block; padding: 1px 9px; border-radius: var(--radius-pill); font-size: .8em; font-weight: 600; white-space: nowrap; color: var(--text); background: var(--surface-2); }
+.tag.ex { color: var(--land-ready); background: color-mix(in srgb, var(--land-ready) 14%, transparent); }
+.tag.up { color: var(--working); background: color-mix(in srgb, var(--working) 14%, transparent); }
+.tag.nw { color: var(--hue-next); background: color-mix(in srgb, var(--hue-next) 14%, transparent); }
+.tag.pl { color: var(--lane-mockup); background: color-mix(in srgb, var(--lane-mockup) 14%, transparent); }
+
+/* open points */
+.points { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.pt { display: grid; align-content: start; gap: 12px; }
+.pt h3 { display: flex; gap: 10px; } .pt h3 span { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.opts { display: grid; gap: 6px; }
+.opts li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; padding: 8px 10px; border-radius: var(--check-radius); line-height: 1.4; }
+.opts li > b:first-child { font-family: var(--font-mono); font-weight: 600; color: var(--text-muted); }
+.opts li.reco { background: var(--accent-soft); } .opts li.reco > b:first-child { color: var(--accent-soft-text); }
+.reco-line { line-height: 1.45; } .reco-line b { color: var(--accent-soft-text); }
+
+/* plates */
+.plate { display: grid; gap: 12px; } .plate > * { min-width: 0; }
+.platehead { display: grid; gap: 5px; } .draws { display: flex; flex-wrap: wrap; gap: 6px; }
+.scroll { overflow-x: auto; padding-bottom: 6px; }
+.frame { position: relative; overflow: hidden; border: var(--border-width) solid var(--border); border-radius: var(--radius); background-color: var(--bg); background-image: var(--bg-image); }
+.frame.desk { min-width: 1180px; }
+.phones { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.phones > figure { margin: 0; display: grid; gap: 8px; width: 360px; max-width: 100%; } .phones figcaption { font-weight: 600; }
+.frame.phone { width: 100%; border-radius: var(--radius); }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; } .trio > figure { margin: 0; display: grid; gap: 8px; align-content: start; min-width: 0; } .trio figcaption { font-weight: 600; }
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; } .duo > * { min-width: 0; } .duo > figure { margin: 0; display: grid; gap: 8px; } .duo figcaption { font-weight: 600; }
+
+/* the app, from its own styles */
+.bar { display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 16px; font-size: .93em; color: var(--text-muted); }
+.bar b { letter-spacing: .08em; color: var(--text); font-weight: 600; margin-right: 8px; white-space: nowrap; }
+.bar span { padding: 5px 11px; border-radius: var(--radius-control); white-space: nowrap; } .bar .on { color: var(--text); font-weight: 600; background: var(--surface-2); }
+.sp { flex: 1; }
+.bar .bell { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--text); background: var(--surface-2); border-radius: var(--radius-control); }
+.bell em { position: absolute; top: -5px; right: -5px; min-width: 17px; padding: 0 4px; text-align: center; font-style: normal; font-size: .72em; font-weight: 700; line-height: 17px; color: var(--accent-text); background: var(--accent); border-radius: var(--radius-pill); }
+.work { display: grid; grid-template-columns: 300px minmax(0, 1fr) 56px; gap: 10px; padding: 0 12px 12px; }
+.col { min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: var(--panel-border); border-radius: var(--radius); }
+.blockhead { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: color-mix(in srgb, var(--lg) 24%, transparent); border-bottom: var(--border-width) solid var(--border); font-weight: 600; min-width: 0; }
+.blockhead .r { margin-left: auto; font-size: .86em; font-weight: 500; color: var(--text-muted); white-space: nowrap; } .blockhead .r b { color: var(--text); }
+.logo { flex: none; display: grid; place-items: center; width: 22px; height: 22px; font-size: .66em; font-weight: 700; color: #fff; background: var(--lg); border-radius: var(--radius-logo); }
+.rows { display: grid; gap: 6px; padding: 10px; } .rows > * { min-width: 0; }
+.card { background: var(--surface-2); border: var(--item-border); border-radius: var(--item-radius); box-shadow: var(--shadow-raised); overflow: hidden; }
+.row { display: grid; gap: 4px; padding: 9px 12px; min-width: 0; }
+.row + .row { border-top: var(--border-width) solid var(--border); }
+.row.todo { background: var(--warn-soft); } .row.sel { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 34%, transparent); border-radius: inherit; }
+.row.wide { grid-template-columns: minmax(0, 1fr) 150px 190px 86px; align-items: center; column-gap: 16px; }
+.row.sub { padding-left: 34px; background-color: color-mix(in srgb, var(--text) 3%, transparent); position: relative; } .row.sub.todo { background: var(--warn-soft); }
+.row.sub::before { content: ""; position: absolute; left: 18px; top: 0; height: 22px; width: 9px; border-left: 2px solid var(--border); border-bottom: 2px solid var(--border); border-radius: 0 0 0 5px; }
+.row.agent { box-shadow: inset 3px 0 0 var(--dev-agent); background: var(--dev-agent-soft); }
+.l { display: flex; align-items: center; gap: 8px; min-width: 0; } .l.wrap { flex-wrap: wrap; gap: 5px 8px; }
+.ti { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; } .l > .ti { flex: 1; } .ti.full { white-space: normal; overflow: visible; }
+.cx { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .87em; color: var(--tone, var(--text-muted)); } .cx.full { white-space: normal; overflow: visible; }
+.dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--tone); } .dot.ring { background: transparent; box-shadow: inset 0 0 0 2px var(--tone); }
+.age { flex: none; font-size: .82em; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; } .wide .age { text-align: right; }
+.lane { font-family: var(--font-mono); font-size: .82em; color: var(--lane-pilot); white-space: nowrap; } .lane.f { color: var(--lane-fastlane); } .lane.bp { color: var(--lane-blueprint); } .lane.a { color: var(--text-muted); }
+.st { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 23px; padding: 0 10px 0 8px; font-size: .82em; font-weight: 600; white-space: nowrap; color: var(--tone); background: color-mix(in srgb, var(--tone) 15%, transparent); border-radius: var(--radius-pill); }
+.st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; } .st.ring::before { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+.wt { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 0 8px; font-family: var(--font-mono); font-size: .78em; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); white-space: nowrap; }
+.quiet { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 9px 12px; font-size: .9em; color: var(--text-muted); border: var(--border-width) dashed var(--border); border-radius: var(--item-radius); } .quiet b { color: var(--text); font-weight: 600; } .quiet .r { margin-left: auto; white-space: nowrap; }
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 4px 13px; font: inherit; font-size: .9em; font-weight: 600; line-height: 1.25; color: var(--text); background: var(--surface-2); border: 0; border-radius: var(--radius-control); white-space: nowrap; cursor: pointer; }
+.b:hover { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); } .b.p { color: var(--accent-text); background: var(--accent); } .b.p:hover { filter: brightness(1.07); } .b.g { background: transparent; color: var(--text-muted); } .b.g:hover { color: var(--text); background: var(--surface-2); } .b:disabled { opacity: .55; cursor: not-allowed; }
+.bt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chead { display: grid; gap: 7px; padding: 13px 16px; border-bottom: var(--border-width) solid var(--border); }
+.chead h4 { flex: 1; min-width: 0; font-size: 1.05em; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .chead h4.full { white-space: normal; flex-basis: 100%; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: .84em; color: var(--text-muted); }
+.thread { display: grid; gap: 9px; padding: 14px 16px; align-content: end; flex: 1; }
+.msg { display: grid; gap: 3px; padding: 9px 12px; font-size: .93em; line-height: 1.45; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); background: var(--surface); } .msg > b { font-size: .9em; }
+.msg.me { background: color-mix(in srgb, var(--hue-conversation) 9%, var(--surface)); border-color: color-mix(in srgb, var(--hue-conversation) 25%, var(--border)); } .msg.me > b { color: var(--hue-conversation); }
+.dock { display: grid; gap: 13px; padding: 14px 16px; border-top: 2px solid var(--tone); background: color-mix(in srgb, var(--tone) 6%, transparent); min-width: 0; } .dock > * { min-width: 0; }
+.dockhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; font-weight: 600; } .dockhead .i { color: var(--tone); } .dockhead .muted { font-weight: 400; font-size: .9em; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 22px; }
+.part { display: grid; gap: 7px; align-content: start; min-width: 0; } .part > h5 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: .86em; font-weight: 600; color: var(--text-muted); }
+.ck { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 10px; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); background: var(--surface); line-height: 1.4; cursor: pointer; } .ck small { display: block; color: var(--text-muted); font-size: .88em; }
+.fieldbox { min-height: 74px; padding: 9px 12px; border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); background: var(--control-bg); font-size: .94em; line-height: 1.45; } .fieldbox.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.rail { align-items: center; gap: 4px; padding: 12px 4px; font-size: .7em; color: var(--text-muted); text-align: center; } .rail span { display: grid; justify-items: center; gap: 3px; padding: 7px 0; }
+.nc { background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-pop); overflow: hidden; }
+.nchead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 14px 16px 10px; } .nchead .r { margin-left: auto; font-size: .86em; color: var(--text-muted); }
+.tabs { display: flex; gap: 4px; padding: 0 12px 10px; border-bottom: var(--border-width) solid var(--border); } .tabs span { padding: 5px 12px; border-radius: var(--radius-control); font-size: .92em; color: var(--text-muted); } .tabs .on { background: var(--surface-2); color: var(--text); font-weight: 600; }
+.nt { display: grid; grid-template-columns: 22px minmax(0, 1fr) 9px; gap: 3px 11px; padding: 11px 16px; border-bottom: var(--border-width) solid var(--border); } .nt > .ln { grid-column: 2; min-width: 0; line-height: 1.4; font-size: .94em; } .nt.un > .ln { font-weight: 600; } .nt .un-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text); margin-top: 7px; }
+.states { display: grid; gap: 9px; padding: 14px 16px; } .states label { display: flex; align-items: center; gap: 10px; cursor: pointer; } .states hr { width: 100%; height: 1px; margin: 2px 0; border: 0; background: var(--border); } .gone { color: var(--text-muted); text-decoration: line-through; }
+.toast { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 12px; padding: 14px 16px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); line-height: 1.4; } .toast .app { grid-row: span 3; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-logo); color: #fff; background: var(--logo-1); font-size: .72em; font-weight: 700; }
+.lock { padding: 40px 14px 24px; display: grid; gap: 20px; } .clock { text-align: center; font-size: 3.2em; font-weight: 400; line-height: 1; } .clock small { display: block; font-size: .3em; margin-top: 8px; color: var(--text-muted); }
+.empty2 { display: grid; gap: 4px; justify-items: center; padding: 26px 16px; text-align: center; color: var(--text-muted); } .empty2 b { color: var(--text); } .empty2 .i { width: 24px; height: 24px; color: var(--done); }
+.own { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .own ul, .plain { display: grid; gap: 7px; } .own li, .plain li { position: relative; padding-left: 16px; line-height: 1.45; } .own li::before, .plain li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--text-muted); } .own .box { display: grid; gap: 12px; align-content: start; }
+@media (max-width: 820px) {
+  body { padding: 18px 12px 48px; } main { gap: 40px; } h1 { font-size: 1.75em; } h2 { font-size: 1.35em; }
+  .box { padding: 15px; } .figs, .points, .own, .duo, .trio, .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .flow { grid-auto-flow: row; grid-auto-columns: auto; gap: 30px; } .flow > li + li::before { content: "↓"; left: 14px; top: -27px; }
+  .fork { grid-template-columns: minmax(0, 1fr); gap: 30px; } .tracks::before { content: "↓"; left: 14px; top: -27px; transform: none; }
+  .tb thead { display: none; } .tb, .tb tbody, .tb tr, .tb td { display: block; width: 100%; } .tb tr { padding: 12px 0; border-top: var(--border-width) solid var(--border); } .tb td { border: 0; padding: 3px 0; }
+  .tb td[data-l]::before { content: attr(data-l); display: block; margin-top: 4px; font-size: .8em; font-weight: 600; color: var(--text-muted); }
+  .tb .n { display: inline-block; margin-right: 6px; } .tb td > .tag { margin: 2px 0; }
+}
+.i.s { width: 12px; height: 12px; } .i.bot { color: var(--dev-agent); } .i.done { color: var(--done); }
+.cell { display: grid; gap: 4px; min-width: 0; } .nb { white-space: nowrap; } .part > h5.gap, .bt.gap { margin-top: 6px; }
+.dock.top { border-top: 0; } .todo-n { display: inline-flex; align-items: center; gap: 8px; }
+.phones .dock > .b, .phones .b.p { width: 100%; }
+#ecrans { gap: 48px; } #ecrans > .sechead { margin-bottom: -20px; }
+.row-src { display: block; margin-top: 2px; font-weight: 400; }
+
+/* ---------- draft 2: the loop diagrams, the code view, the reflection ---------- */
+.modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; } .modes > * { min-width: 0; }
+.modehead { display: grid; gap: 4px; margin-bottom: 4px; } .modehead h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.lp { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr); column-gap: 12px; row-gap: 10px; }
+.lp > .hd { font-size: .8em; font-weight: 600; color: var(--text-muted); padding-bottom: 4px; border-bottom: var(--border-width) solid var(--border); }
+.lp > .hd.p { grid-column: 2; color: var(--warn); } .lp > .hd.a { grid-column: 3; } .lp > .hd.z { grid-column: 1; border: 0; }
+.num { grid-column: 1; display: grid; place-items: center; width: 26px; height: 26px; margin-top: 7px; border-radius: 50%; font-size: .8em; font-weight: 700; background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.num.p { background: var(--warn-soft); color: var(--warn); }
+.stp { min-width: 0; display: grid; gap: 5px; align-content: start; padding: 9px 11px; border-radius: var(--radius-control); line-height: 1.35; font-size: .92em; }
+.stp.a { grid-column: 3; border: var(--border-width) solid var(--border); background: var(--item-bg); }
+.stp.p { grid-column: 2; border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+.stp.x { grid-column: 2 / 4; border: var(--border-width) dashed var(--border); color: var(--text-muted); }
+.stp b { font-weight: 600; } .stp small { color: var(--text-muted); font-size: .9em; }
+.ch { display: flex; flex-wrap: wrap; gap: 4px; } .ch span { font-size: .74em; font-weight: 600; line-height: 1.75; padding: 0 7px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text); }
+.ch span.off { color: var(--text-muted); background: transparent; border: var(--border-width) dashed var(--border); }
+.bk { display: flex; gap: 6px; align-items: flex-start; font-size: .88em; line-height: 1.35; color: var(--working); } .bk .i { width: 14px; height: 14px; margin-top: 2px; }
+.bk.l { color: var(--hue-next); }
+.only { justify-self: start; font-size: .74em; font-weight: 600; line-height: 1.75; padding: 0 8px; border-radius: var(--radius-pill); color: var(--hue-files); background: color-mix(in srgb, var(--hue-files) 14%, transparent); }
+.ring { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 30px; }
+.ring > li { position: relative; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.ring > li + li::before { content: "→"; position: absolute; left: -22px; top: 12px; color: var(--text-muted); }
+.ringback { display: flex; align-items: center; gap: 10px; margin-top: 4px; padding: 9px 14px; border: var(--border-width) dashed color-mix(in srgb, var(--hue-next) 45%, var(--border)); border-radius: var(--radius-control); color: var(--hue-next); font-size: .92em; }
+.acq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 22px; } .acq li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; line-height: 1.4; font-size: .94em; } .acq li > b:first-child { font-family: var(--font-mono); color: var(--done); font-size: .9em; }
+.ok-list li::before { background: var(--done) !important; }
+.yes { color: var(--done); font-weight: 700; } .no { color: var(--text-muted); }
+.mode { display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; font-size: .78em; font-weight: 600; line-height: 1.8; border-radius: var(--radius-pill); color: var(--hue-files); background: color-mix(in srgb, var(--hue-files) 14%, transparent); white-space: nowrap; }
+.mode.n { color: var(--text-muted); background: var(--surface-2); }
+.difft { display: grid; grid-template-columns: 220px minmax(0, 1fr); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); overflow: hidden; background: var(--surface); }
+.flist { display: grid; align-content: start; gap: 2px; padding: 8px; border-right: var(--border-width) solid var(--border); font-size: .84em; }
+.flist div { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: var(--check-radius); min-width: 0; } .flist div > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .flist .on { background: var(--surface-2); font-weight: 600; }
+.flist .c { margin-left: auto; flex: none; font-family: var(--font-mono); font-size: .86em; } .add { color: var(--delta-add); } .rem { color: var(--delta-remove); }
+.code { min-width: 0; font-family: var(--font-mono); font-size: .78em; line-height: 1.6; }
+.code > div:not(.cmt) { display: grid; grid-template-columns: 30px 30px minmax(0, 1fr); white-space: pre; } .code > div:not(.cmt) > span { color: var(--text-muted); text-align: right; padding-right: 8px; } .code > div > code { font-size: 1em; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.code .hh { display: block; padding: 2px 10px; color: var(--hue-files); background: color-mix(in srgb, var(--hue-files) 8%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.code .ad { background: color-mix(in srgb, var(--delta-add) 13%, transparent); } .code .rm { background: color-mix(in srgb, var(--delta-remove) 13%, transparent); }
+.code .sel { box-shadow: inset 3px 0 0 var(--warn); }
+.cmt { display: grid; gap: 6px; margin: 4px 10px 6px 60px; padding: 8px 10px; font-family: var(--font-sans); font-size: 1.15em; line-height: 1.4; white-space: normal; border: var(--border-width) solid color-mix(in srgb, var(--warn) 45%, var(--border)); background: var(--warn-soft); border-radius: var(--radius-control); }
+.vtabs { display: flex; flex-wrap: wrap; gap: 4px; } .vtabs span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: var(--radius-control); font-size: .92em; color: var(--text-muted); background: transparent; } .vtabs .on { background: var(--surface-2); color: var(--text); font-weight: 600; } .vtabs em { font-style: normal; font-size: .82em; color: var(--text-muted); font-weight: 500; }
+.lesson { display: grid; gap: 4px; padding: 9px 11px; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); background: var(--surface); line-height: 1.4; } .lesson small { color: var(--text-muted); font-size: .88em; }
+.lesson .bt { margin-top: 4px; }
+.prop { border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
+.tree { margin: 0; padding: 14px 16px; font-family: var(--font-mono); font-size: .84em; line-height: 1.6; white-space: pre; overflow-x: auto; background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.steps { counter-reset: s; display: grid; gap: 8px; } .steps > li { counter-increment: s; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; line-height: 1.45; } .steps > li::before { content: counter(s); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: .8em; font-weight: 700; background: var(--surface-2); }
+.trio > .plate { align-content: start; }
+.own .steps > li { padding-left: 0; } .own .steps > li::before { position: static; width: 26px; height: 26px; background: var(--surface-2); }
+.own .steps > li.hl::before { background: var(--accent-soft); color: var(--accent-soft-text); }
+.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 3px; gap: 3px; border-radius: var(--radius-control); background: var(--surface-2); } .seg span { padding: 5px 12px; border-radius: calc(var(--radius-control) - 3px); font-size: .9em; color: var(--text-muted); white-space: nowrap; } .seg .on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-raised); }
+.setrow { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 6px 16px; align-items: center; padding: 10px 0; border-top: var(--border-width) solid var(--border); } .setrow > span:first-child { font-weight: 600; font-size: .92em; }
+@media (max-width: 820px) {
+  .modes, .acq { grid-template-columns: minmax(0, 1fr); }
+  .lp { grid-template-columns: 30px minmax(0, 1fr); } .lp > .hd { display: none; }
+  .stp.a, .stp.p, .stp.x { grid-column: 2; }
+  .stp.p::before, .stp.a::before { font-size: .8em; font-weight: 600; } .stp.p::before { content: "toi"; color: var(--warn); } .stp.a::before { content: "seul"; color: var(--text-muted); }
+  .ring { grid-template-columns: minmax(0, 1fr); gap: 26px; } .ring > li + li::before { content: "↓"; left: 14px; top: -24px; }
+  .difft { grid-template-columns: minmax(0, 1fr); } .flist { border-right: 0; border-bottom: var(--border-width) solid var(--border); }
+  .setrow { grid-template-columns: minmax(0, 1fr); }
+  .cmt { margin-left: 10px; }
+}
+/* ---------- draft 3: the progress stepper, the branch chain ---------- */
+.stepper { display: flex; flex-wrap: wrap; gap: 5px; } .stepper li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; font-size: .8em; line-height: 1.6; white-space: nowrap; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.stepper li.done { color: var(--text); } .stepper li.done::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--done); }
+.stepper li.now { font-weight: 600; color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, var(--border)); background: var(--warn-soft); }
+.stepper li.now.ok { color: var(--done); border-color: color-mix(in srgb, var(--done) 55%, var(--border)); background: color-mix(in srgb, var(--done) 12%, transparent); }
+.stepper li.now.w { color: var(--working); border-color: color-mix(in srgb, var(--working) 55%, var(--border)); background: color-mix(in srgb, var(--working) 12%, transparent); }
+.stepper li.skip { border-style: dashed; text-decoration: line-through; }
+.branches { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: .86em; min-width: 0; }
+.br { font-family: var(--font-mono); font-size: .9em; padding: 0 8px; line-height: 1.8; border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); color: var(--text); overflow-wrap: anywhere; }
+.br.me { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); color: var(--accent); }
+.brl { font-size: .82em; font-weight: 600; color: var(--text-muted); } .arr { color: var(--text-muted); } .arr small { font-size: .9em; }
+.board { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; padding: 12px; }
+.bcol { display: grid; align-content: start; gap: 6px; min-width: 0; } .bcol > b { font-size: .8em; color: var(--text-muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bcol.hl > b { color: var(--warn); }
+.tk { display: grid; gap: 4px; padding: 7px 9px; font-size: .82em; line-height: 1.35; border-radius: var(--item-radius); background: var(--surface-2); box-shadow: inset 3px 0 0 var(--wi-dev), var(--shadow-raised); min-width: 0; } .tk.sel { outline: 2px solid color-mix(in srgb, var(--text) 34%, transparent); }
+.tkd { display: grid; gap: 12px; padding: 16px; min-width: 0; } .tkd > * { min-width: 0; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; font-size: .78em; font-weight: 600; line-height: 1.8; border-radius: var(--radius-pill); color: var(--wi-dev); background: color-mix(in srgb, var(--wi-dev) 14%, transparent); }
+@media (max-width: 820px) { .board { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 3 7 3 7H3s3-1 3-7M10 20a2 2 0 0 0 4 0"/></symbol>
+<symbol id="loop" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.700L3 8M3 3v5h5"/></symbol>
+<symbol id="tree" viewBox="0 0 24 24"><path d="M12 22v-5M12 2 6 10h3l-4 7h14l-4-7h3z"/></symbol>
+<symbol id="bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+<symbol id="bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.500c.8.8 1 1.500 1 2.500h6c0-1 .2-1.700 1-2.500A6 6 0 0 0 12 3z"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+</svg>
+<main>
+<header class="sec">
+  <p class="muted">Ticket #259 · troisième brouillon</p>
+  <h1>Le travail en boucle&nbsp;: tes réglages, une review quand il faut, une réflexion</h1>
+  <p class="lead">Chaque travail fait le tour d’une boucle : tu demandes, ça se construit seul, tu donnes ton avis quand il le faut, ça merge, puis la boucle regarde ce qui l’a freinée et s’améliore. <b>Tout se règle par projet</b>, jusqu’à « tout automatique, seules les reviews fonctionnelles m’arrêtent ». <b>Pas de review systématique</b> : si rien ne mérite ton regard, rien ne t’arrête. Et sur un ticket comme sur une session, tu vois d’un coup d’œil où en est le travail et quelle branche va où.</p>
+  <div class="figs">
+    <div class="box fig"><b>9 réglages</b>par projet, au lieu de 2 aujourd’hui, et 3 préréglages pour ne pas tout régler à la main</div>
+    <div class="box fig"><b>0 review</b>systématique par défaut : une review dit toujours pourquoi elle t’arrête</div>
+    <div class="box fig"><b>travail <span class="to">→</span> cible <span class="to">→</span> base</b>les trois branches d’un travail, sur le ticket et sur la session</div>
+  </div>
+  <p class="note">Ce qui change depuis le deuxième brouillon : les deux modes deviennent deux préréglages d’un même panneau ; la relecture du code n’est plus bloquante à chaque travail ; un repère d’avancement et les branches sur le ticket et la session ; deux nouveaux points à trancher. Le reste tient : la boucle, la réflexion, le déménagement du plugin.</p>
+  <nav class="toc" aria-label="Sommaire"><a href="#acquis">1. Acquis</a><a href="#boucle">2. La boucle</a><a href="#reglages">3. Les réglages</a><a href="#modes">4. Deux préréglages</a><a href="#notif">5. Qui te prévient</a><a href="#reflexion">6. La réflexion</a><a href="#etat">7. Où en est un travail</a><a href="#points">8. À trancher</a><a href="#ecrans">9. Les écrans</a><a href="#demenagement">10. Tout dans selo-ops</a><a href="#cout">11. Ce que ça coûte</a></nav>
+</header>
+
+<section class="sec" id="acquis">
+  <div class="sechead"><h2>1. Acquis</h2><p class="note">Tu l’as décidé. Ce n’est plus à trancher.</p></div>
+  <div class="box sec">
+    <ul class="plain ok-list">
+      <li>L’idée des reviews et le premier brouillon dans l’ensemble.</li>
+      <li>Le travail est une boucle, et la boucle finit par une réflexion : elle relève les blocages rencontrés et améliore le système à partir d’eux.</li>
+      <li>Deux façons de travailler : en développeur, avec le moyen de relire le code (Kookiz) ; sans relecture du code (Selo Ops, tes autres outils).</li>
+      <li>La review fonctionnelle reste dans les deux : sur les choix, tu as ton mot à dire.</li>
+      <li>Le flux de travail est refait en entier, et tout vit à la fin dans le dépôt selo-ops : le plugin selo y déménage, webapp-factory n’est plus utilisé.</li>
+      <li><b>Tout est réglable par projet</b>, avec la finesse que tu veux : commits, merge, questions, reviews…</li>
+      <li><b>Tout peut être automatique</b>, pour que seules les reviews fonctionnelles t’arrêtent.</li>
+      <li><b>Pas de review systématique</b> : quand le modèle juge qu’il n’y a rien à voir, il n’y a pas de review.</li>
+      <li><b>On voit clairement où en est un ticket ou une session</b> : en cours, en review, mergé.</li>
+      <li><b>On voit clairement les branches</b> : la branche de base, celle du travail, et qui va où.</li>
+    </ul>
+    <details><summary>Les choix du premier brouillon qui restent</summary>
+      <ul class="acq">
+        <li><b>A1</b><span>Une review pour un choix pris en route, un point laissé ouvert, un plan à relire, ou « À relire » coché au lancement.</span></li>
+        <li><b>B1</b><span>« Job done » devient « Terminé » ou « Review attendue ». Sans review, le merge part seul (si ton réglage le permet) ; sinon il attend ta validation.</span></li>
+        <li><b>C1</b><span>Les canaux d’aujourd’hui ; « Review attendue » cochée d’office ; le son de « Job done » s’arrête.</span></li>
+        <li><b>D1</b><span>Des corrections : la même session reprend dans son worktree, puis revient en review.</span></li>
+        <li><b>E1</b><span>Une sous-session en review te prévient elle-même ; son parent affiche « 1 review ».</span></li>
+        <li><b>F1</b><span>Une notification par review ; le panneau passe à la « Suivante ».</span></li>
+        <li><b>G1</b><span>Une review sans réponse attend, sans merger ; un seul rappel, quand un autre travail est bloqué derrière elle.</span></li>
+        <li><b>H1</b><span>L’agent dev choisit en route et te le montre en review.</span></li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<section class="sec" id="boucle">
+  <div class="sechead"><h2>2. La boucle</h2><p class="legend"><span><i></i>tu interviens</span><span><i class="a"></i>ça avance seul</span></p></div>
+  <div class="box sec">
+    <ol class="ring">
+      <li><div class="node t-warn"><b>1. Demander</b><small>tu lances, ou un ticket</small></div><div class="you">Le travail, le projet ; le mode vient du projet</div></li>
+      <li><div class="node"><b>2. Cadrer</b><small>questions, plan si gros</small></div><div class="you opt">Répondre, relire le plan</div></li>
+      <li><div class="node t-work"><b>3. Construire</b><small>tests, code, commits</small></div><div class="auto">Dans son worktree</div></li>
+      <li><div class="node"><b>4. Vérifier</b><small>revue, suites, navigateur</small></div><div class="auto">Puis trie : y a-t-il quelque chose à te montrer ? Rien : pas de review</div></li>
+      <li><div class="node t-warn"><b>5. Review</b><small>seulement si utile : fonctionnelle, code, ou les deux</small></div><div class="you opt">Valider, ou demander des corrections</div></li>
+      <li><div class="node t-land"><b>6. Merger, puis réfléchir</b><small>blocages relevés</small></div><div class="you opt">Oui ou non sur une amélioration proposée</div></li>
+    </ol>
+    <p class="ringback"><svg class="i"><use href="#back"/></svg><span>Ce que la réflexion a appris repart dans la demande suivante : mémoire du projet, règles, skills du plugin.</span></p>
+    <p class="loop"><svg class="i"><use href="#loop"/></svg><span>Des corrections demandées en review renvoient à l’étape 3, dans la même session ; le travail repasse par 4, puis revient en 5.</span></p>
+  </div>
+</section>
+
+<section class="sec" id="reglages">
+  <div class="sechead"><h2>3. Les réglages, par projet</h2><p class="note">Aujourd’hui, presque tout est réglé pour toi, pour tous tes projets ; deux réglages seulement se changent par projet. Proposé : un seul panneau par projet, un réglage par décision, et trois préréglages. Les deux modes du deuxième brouillon deviennent deux préréglages : un seul concept au lieu de deux.</p></div>
+  <details class="box" open><summary>Ce qui existe aujourd’hui</summary>
+    <table class="tb"><thead><tr><th style="width:20%">Réglage</th><th>Ce qu’il fait</th><th style="width:22%">Où il vit</th><th style="width:13%">Portée</th><th style="width:19%">Source</th></tr></thead><tbody>
+      <tr><td><b>Mode</b><small>Manuel · Supervisé · Auto</small></td><td data-l="Ce qu’il fait">Mêle deux choses : demander le oui d’un commit, et celui d’un merge</td><td data-l="Où">SELO_MODE, réglages Claude Code ; ou ceux du projet</td><td data-l="Portée">toi, ou un projet</td><td data-l="Source" class="src">settings BR-01, BR-08 · settings.mjs</td></tr>
+      <tr><td><b>Questions</b><small>Aucune · Imprévus · Métier · Toutes</small></td><td data-l="Ce qu’il fait">Quelles questions un travail autonome te pose en route</td><td data-l="Où">SELO_QUESTIONS, idem</td><td data-l="Portée">toi, ou un projet</td><td data-l="Source" class="src">settings BR-08 · projects FR-26</td></tr>
+      <tr><td><b>Un seul commit</b></td><td data-l="Ce qu’il fait">Le travail commite une fois, à la fin</td><td data-l="Où">SELO_SINGLE_COMMIT</td><td data-l="Portée">toi</td><td data-l="Source" class="src">settings BR-03</td></tr>
+      <tr><td><b>Merge automatique</b></td><td data-l="Ce qu’il fait">L’agent dev merge seul ses travaux « Prêt » ; double « Auto » pour lui seul</td><td data-l="Où">Selo Ops</td><td data-l="Portée">un projet</td><td data-l="Source" class="src">settings BR-21 · dev-agent BR-17</td></tr>
+      <tr><td><b>Notifications</b></td><td data-l="Ce qu’il fait">Les états qui te préviennent ; Par défaut · Personnalisé · Aucune</td><td data-l="Où">Selo Ops, par appareil</td><td data-l="Portée">un projet</td><td data-l="Source" class="src">app FR-36</td></tr>
+      <tr><td><b>Branche de base</b></td><td data-l="Ce qu’il fait">Où les travaux mergent (Kookiz : develop)</td><td data-l="Où">selo.yaml</td><td data-l="Portée">l’équipe</td><td data-l="Source" class="src">selo.yaml base_branch</td></tr>
+      <tr><td><b>Au lancement</b></td><td data-l="Ce qu’il fait">Nouveau worktree, un seul commit, questions, maquette ; pour l’agent dev : Sans worktree, Me griller avant</td><td data-l="Où">le menu de lancement</td><td data-l="Portée">un travail</td><td data-l="Source" class="src">sessions-live FR-95 · dev-agent BR-12</td></tr>
+      <tr><td><b>Restent à toi</b></td><td data-l="Ce qu’il fait">Modèles, aiguillage des demandes, sons, nettoyage des worktrees</td><td data-l="Où">Claude Code ou Selo Ops</td><td data-l="Portée">toi</td><td data-l="Source" class="src">settings BR-02, BR-17, BR-20</td></tr>
+    </tbody></table>
+    <p class="note">Rien ne règle aujourd’hui les reviews, la réflexion ni la branche où merge un travail.</p>
+  </details>
+  <div class="box"><h3 style="margin-bottom:10px">Proposé : un panneau par projet</h3>
+    <table class="tb"><thead><tr><th style="width:19%">Réglage</th><th>Valeurs</th><th style="width:13%">Tout automatique</th><th style="width:13%">Développeur</th><th style="width:13%">Prudent</th><th style="width:15%">Un travail peut changer ?</th></tr></thead><tbody>
+      <tr><td><b>Questions en route</b></td><td data-l="Valeurs">Aucune · Imprévus · Métier · Toutes</td><td data-l="Tout automatique">Aucune</td><td data-l="Développeur">Imprévus</td><td data-l="Prudent">Toutes</td><td data-l="Un travail ?">oui, au lancement</td></tr>
+      <tr><td><b>Commits</b></td><td data-l="Valeurs">Seuls · Je valide</td><td data-l="Tout automatique">Seuls</td><td data-l="Développeur">Seuls</td><td data-l="Prudent">Je valide</td><td data-l="Un travail ?">non</td></tr>
+      <tr><td><b>Un seul commit</b></td><td data-l="Valeurs">Oui · Non</td><td data-l="Tout automatique">Oui</td><td data-l="Développeur">Non</td><td data-l="Prudent">Non</td><td data-l="Un travail ?">oui</td></tr>
+      <tr><td><b>Worktree</b></td><td data-l="Valeurs">Toujours · Jamais</td><td data-l="Tout automatique">Toujours</td><td data-l="Développeur">Toujours</td><td data-l="Prudent">Jamais</td><td data-l="Un travail ?">oui</td></tr>
+      <tr><td><b>Review fonctionnelle</b></td><td data-l="Valeurs">Si utile · Toujours</td><td data-l="Tout automatique">Si utile</td><td data-l="Développeur">Si utile</td><td data-l="Prudent">Toujours</td><td data-l="Un travail ?">oui : « À relire »</td></tr>
+      <tr><td><b>Relecture du code</b></td><td data-l="Valeurs">Non · Possible sans bloquer · Si utile · Toujours</td><td data-l="Tout automatique">Possible sans bloquer</td><td data-l="Développeur">Si utile</td><td data-l="Prudent">Toujours</td><td data-l="Un travail ?">oui : « Relire le code »</td></tr>
+      <tr><td><b>Merge</b></td><td data-l="Valeurs">Seul quand rien n’attend · Je le lance</td><td data-l="Tout automatique">Seul</td><td data-l="Développeur">Seul</td><td data-l="Prudent">Je le lance</td><td data-l="Un travail ?">non</td></tr>
+      <tr><td><b>Branche cible</b></td><td data-l="Valeurs">La base · une autre</td><td data-l="Tout automatique">La base</td><td data-l="Développeur">La base, ou la tienne</td><td data-l="Prudent">La base</td><td data-l="Un travail ?">oui</td></tr>
+      <tr><td><b>Réflexion</b></td><td data-l="Valeurs">Notes seule, le reste proposé · Tout proposé · Non</td><td data-l="Tout automatique">Notes seule</td><td data-l="Développeur">Tout proposé</td><td data-l="Prudent">Tout proposé</td><td data-l="Un travail ?">non</td></tr>
+    </tbody></table>
+    <p class="note" style="margin-top:12px"><b>« Mode » disparaît</b> : il devient « Commits » et « Merge ». <b>« Merge automatique »</b> devient « Merge : Seul », pour tous les travaux du projet, pas seulement l’agent dev. Les notifications restent où elles sont (app FR-36). Changer une valeur passe le préréglage en « Personnalisé ».</p>
+  </div>
+  <div class="own">
+    <div class="box"><h3>« Si utile » : qui décide ?</h3><p class="muted">L’étape « Vérifier, puis trier », à la fin du travail. Une review fonctionnelle s’ouvre sur l’un de ces signaux, et seulement sur eux :</p><ul>
+      <li>un choix pris sans toi, un point de revue laissé ouvert, un écart vu au test navigateur ;</li>
+      <li>un plan à relire avant le code ;</li>
+      <li>« À relire » coché au lancement.</li></ul>
+      <p class="muted">La relecture du code « Si utile » s’ouvre quand le modèle juge le changement risqué : une migration de base, les droits ou la sécurité, des données supprimées, un contrat d’API changé, un très gros changement. Il dit lequel.</p></div>
+    <div class="box"><h3>Rien à voir : rien ne t’arrête</h3><ul>
+      <li>Pas de review, pas de notification : le travail merge seul si « Merge » est sur « Seul ».</li>
+      <li>Chaque review dit pourquoi elle t’arrête ; chaque travail « Terminé » dit pourquoi il ne t’a pas appelé.</li>
+      <li>« Toujours » existe pour qui le veut, jamais par défaut.</li>
+      <li>Le code reste toujours à un clic, même sans relecture demandée.</li></ul></div>
+  </div>
+</section>
+
+<section class="sec" id="modes">
+  <div class="sechead"><h2>4. Deux préréglages, étape par étape</h2><p class="note">Les six étapes de la boucle, détaillées en onze ; les renvois « revient à » suivent cette numérotation. Côte à côte, les deux préréglages que tu as cités : Développeur (Kookiz) et Tout automatique (Selo Ops). Chaque étape où tu interviens dit comment tu es prévenu. Les diagrammes dessinent les recommandations de la section 8.</p></div>
+  <div class="modes">
+    <div class="box sec">
+      <div class="modehead"><h3>Développeur <span class="mode"><svg class="i s"><use href="#code"/></svg>code relu si utile</span></h3><p class="muted">Kookiz : tu relis le code quand le changement le mérite.</p></div>
+      <div class="lp">
+        <span class="hd z"></span><span class="hd p">Toi</span><span class="hd a">Seul</span>
+        <span class="num p">1</span><div class="stp p"><b>Demander</b><small>Le menu de lancement montre le préréglage et la branche cible ; tu peux les changer pour ce travail.</small></div>
+        <span class="num">2</span><div class="stp a"><b>Cadrer</b><small>Questions « Imprévus » ; un plan si le travail est gros.</small></div>
+        <span class="num p">3</span><div class="stp p"><b>Répondre, relire le plan</b><small>Parfois. « Attend ta réponse », ou « Review attendue » pour un plan.</small><div class="ch"><span>centre</span><span>push</span><span>Windows</span><span>son</span></div><p class="bk"><svg class="i"><use href="#back"/></svg>Plan à corriger : revient à 2</p></div>
+        <span class="num">4</span><div class="stp a"><b>Construire</b><small>Tests d’abord, code, commits seuls, dans le worktree. Une permission ou une erreur t’appelle, comme aujourd’hui.</small></div>
+        <span class="num">5</span><div class="stp a"><b>Vérifier, puis trier</b><small>Revue automatique, suites, test navigateur. Puis le tri : un signal, ou un code jugé risqué ? <b>Rien : saute à 9, sans review ni bruit.</b></small></div>
+        <span class="num p">6</span><div class="stp p"><b>Review attendue</b><small>Seulement si 7 ou 8 a quelque chose. Une notification pour les deux, avec la raison.</small><div class="ch"><span>centre</span><span>push</span><span>Windows</span><span>son</span></div></div>
+        <span class="num p">7</span><div class="stp p"><b>Ce qui change</b><small>Si un choix, un point ouvert, un écart ou « À relire » le demande.</small><p class="bk"><svg class="i"><use href="#back"/></svg>Corrections : revient à 4, puis 5, puis 6</p></div>
+        <span class="num p">8</span><div class="stp p"><span class="only">Relecture du code : Si utile</span><b>Le code</b><small>Si le modèle le juge risqué : migration, droits, données supprimées, contrat d’API, très gros changement. Sinon, à un clic sans bloquer.</small><p class="bk"><svg class="i"><use href="#back"/></svg>Corrections : revient à 4, puis 5, puis 6</p></div>
+        <span class="num">9</span><div class="stp a"><b>Merger dans la branche cible</b><small>Dès ta validation, ou seul s’il n’y avait rien à voir. Un conflit métier te pose une question.</small></div>
+        <span class="num">10</span><div class="stp a"><b>Réfléchir</b><small>S’il y a eu un blocage : relève et prépare. Réflexion « Tout proposé » : elle n’écrit rien seule.</small></div>
+        <span class="num p">11</span><div class="stp p"><b>Amélioration à valider</b><small>Parfois. Oui ou non, quand tu veux : rien n’attend derrière. Tu vois les lignes qu’elle changerait.</small><div class="ch"><span>centre</span><span class="off">push</span><span class="off">Windows</span><span class="off">son</span></div><p class="bk l"><svg class="i"><use href="#back"/></svg>Retour à 1 : la demande suivante en profite</p></div>
+      </div>
+    </div>
+    <div class="box sec">
+      <div class="modehead"><h3>Tout automatique <span class="mode n">seules les reviews fonctionnelles</span></h3><p class="muted">Selo Ops, ariastore, tools-factory : seul ce que l’utilisateur voit compte.</p></div>
+      <div class="lp">
+        <span class="hd z"></span><span class="hd p">Toi</span><span class="hd a">Seul</span>
+        <span class="num p">1</span><div class="stp p"><b>Demander</b><small>Le menu de lancement montre le préréglage et la branche cible.</small></div>
+        <span class="num">2</span><div class="stp a"><b>Cadrer</b><small>Aucune question ; un plan si le travail est gros, construit sans attendre.</small></div>
+        <div class="stp x"><b>3. Pas d’arrêt au cadrage.</b> Questions « Aucune » : les choix de l’agent arrivent en review, s’il y en a.</div>
+        <span class="num">4</span><div class="stp a"><b>Construire</b><small>Tests d’abord, code, un seul commit, dans le worktree. Une permission ou une erreur t’appelle, comme aujourd’hui.</small></div>
+        <span class="num">5</span><div class="stp a"><b>Vérifier, puis trier</b><small>Revue automatique, suites, test navigateur. Puis le tri : un signal ? <b>Rien : saute à 9, sans review ni bruit</b> (environ 4 travaux sur 5).</small></div>
+        <span class="num p">6</span><div class="stp p"><b>Review attendue</b><small>Environ 1 travail sur 5, avec la raison.</small><div class="ch"><span>centre</span><span>push</span><span>Windows</span><span>son</span></div></div>
+        <span class="num p">7</span><div class="stp p"><b>Ce qui change</b><small>Les choix pris sans toi, les points ouverts, ce que l’utilisateur verra.</small><p class="bk"><svg class="i"><use href="#back"/></svg>Corrections : revient à 4, puis 5, puis 6</p></div>
+        <div class="stp x"><b>8. Pas de relecture du code.</b> « Voir les fichiers » reste à un clic, sans bloquer.</div>
+        <span class="num">9</span><div class="stp a"><b>Merger dans la branche cible</b><small>Seul s’il n’y avait rien à voir, sinon dès ta validation. Un conflit métier te pose une question.</small></div>
+        <span class="num">10</span><div class="stp a"><b>Réfléchir</b><small>S’il y a eu un blocage : relève, note seule ce qui est une note, prépare le reste.</small></div>
+        <span class="num p">11</span><div class="stp p"><b>Amélioration à valider</b><small>Parfois. Oui ou non, quand tu veux : rien n’attend derrière.</small><div class="ch"><span>centre</span><span class="off">push</span><span class="off">Windows</span><span class="off">son</span></div><p class="bk l"><svg class="i"><use href="#back"/></svg>Retour à 1 : la demande suivante en profite</p></div>
+      </div>
+    </div>
+  </div>
+  <p class="note"><b>Toujours là, quel que soit le préréglage :</b> « Attend ta permission » (centre, push, Windows) et « Arrêtée » (avec son) peuvent surgir à toute étape seule, comme aujourd’hui. Un travail terminé sans toi ne te prévient pas : « Terminé » est décoché partout. Avec « Prudent », chaque travail passe par 3, 6, 7 et 8.</p>
+</section>
+
+<section class="sec" id="notif">
+  <div class="sechead"><h2>5. Qui te prévient, et comment</h2><p class="note">Les canaux existent tous : le centre de notifications, le push du téléphone, la notification Windows de l’app de bureau, le son. Ce tableau dit ce qui est coché par défaut.</p></div>
+  <div class="box"><table class="tb"><thead><tr><th style="width:26%">Moment</th><th>État affiché</th><th>Centre</th><th>Push</th><th>Windows</th><th>Son</th><th style="width:16%">Aujourd’hui</th></tr></thead><tbody>
+    <tr><td>Une question en route, un conflit métier au merge</td><td data-l="État"><span class="st t-warn">Attend ta réponse</span></td><td data-l="Centre" class="yes">oui</td><td data-l="Push" class="yes">oui</td><td data-l="Windows" class="yes">oui</td><td data-l="Son" class="yes">oui</td><td data-l="Aujourd’hui"><small>inchangé</small></td></tr>
+    <tr><td>Un plan à relire avant le code</td><td data-l="État"><span class="st t-warn">Review attendue</span></td><td data-l="Centre" class="yes">oui</td><td data-l="Push" class="yes">oui</td><td data-l="Windows" class="yes">oui</td><td data-l="Son" class="yes">oui</td><td data-l="Aujourd’hui"><small>affiché « Job done », décoché</small></td></tr>
+    <tr><td>La review, quand elle est jugée utile : ce qui change, le code, ou les deux</td><td data-l="État"><span class="st t-warn">Review attendue</span></td><td data-l="Centre" class="yes">oui</td><td data-l="Push" class="yes">oui</td><td data-l="Windows" class="yes">oui</td><td data-l="Son" class="yes">oui</td><td data-l="Aujourd’hui"><small>nouveau ; le son de « Attend ta réponse »</small></td></tr>
+    <tr><td>Une review restée sans réponse bloque un autre travail</td><td data-l="État"><span class="st t-warn">Review attendue</span></td><td data-l="Centre" class="yes">oui</td><td data-l="Push" class="yes">oui, une fois</td><td data-l="Windows" class="no">non</td><td data-l="Son" class="no">non</td><td data-l="Aujourd’hui"><small>nouveau</small></td></tr>
+    <tr><td>Une amélioration proposée par la réflexion</td><td data-l="État"><span class="st t-warn">À valider</span></td><td data-l="Centre" class="yes">oui</td><td data-l="Push" class="no">non</td><td data-l="Windows" class="no">non</td><td data-l="Son" class="no">non</td><td data-l="Aujourd’hui"><small>l’état des recherches, repris</small></td></tr>
+    <tr><td>Une permission, une erreur</td><td data-l="État"><span class="st t-warn">Attend ta permission</span> <span class="st t-danger">Arrêtée</span></td><td data-l="Centre" class="yes">oui</td><td data-l="Push" class="yes">oui</td><td data-l="Windows" class="yes">oui</td><td data-l="Son"><span class="no">permission : non</span><br><span class="yes">arrêt : oui</span></td><td data-l="Aujourd’hui"><small>inchangé</small></td></tr>
+    <tr><td>Un travail fini sans rien à te montrer</td><td data-l="État"><span class="st t-done">Terminé</span></td><td data-l="Centre" class="no">non</td><td data-l="Push" class="no">non</td><td data-l="Windows" class="no">non</td><td data-l="Son" class="no">non</td><td data-l="Aujourd’hui"><small>« Job done », avec son</small></td></tr>
+  </tbody></table></div>
+  <p class="src">app FR-15, FR-16, FR-32, FR-33, FR-36 · desktop FR-06 · researcher BR-05</p>
+</section>
+
+<section class="sec" id="reflexion">
+  <div class="sechead"><h2>6. La réflexion</h2><p class="note">Elle n’est pas neuve : selo a eu une « retro » (ajoutée le 20 octobre, retirée ensuite parce que jamais lancée : elle était seulement proposée), et Kookiz garde la sienne, qui n’a servi qu’une fois. La leçon : <b>elle doit tourner seule</b>, pas attendre qu’on y pense. <span class="src">selo-flow CHANGELOG.md:511, 535 · ELI-FR-KOOKIZ/.claude/skills/retro</span></p></div>
+  <div class="own">
+    <div class="box"><h3>Ce qu’elle relève</h3><p class="muted">Les blocages du travail, lus dans ce que Selo Ops et la session savent déjà :</p><ul>
+      <li>une question posée, et combien de temps elle t’a attendu ;</li>
+      <li>une permission demandée, un arrêt, une erreur ;</li>
+      <li>des suites rouges, une commande relancée, un appel refusé par un hook ;</li>
+      <li>les corrections que tu as demandées en review, et tes commentaires sur le code ;</li>
+      <li>un point de revue laissé ouvert, un conflit au merge.</li></ul>
+      <p class="muted">Aucun blocage : pas de réflexion, rien d’écrit, rien d’inventé.</p></div>
+    <div class="box"><h3>Ce qu’elle en fait</h3><ul>
+      <li><b>Note seule</b> ce qui n’est qu’une note : la mémoire d’équipe du projet, la dette technique, un test en échec connu. Avec le réglage « Réflexion : Tout proposé » (préréglages Développeur et Prudent), ces notes aussi te sont proposées.</li>
+      <li><b>Te propose</b> ce qui change le comportement des agents : le CLAUDE.md d’un projet, une règle, un réglage, une skill du plugin. Une proposition déjà vue sur un autre travail est regroupée avec elle.</li>
+      <li><b>Pour le plugin</b>, ton « Oui » crée un ticket dans selo-ops, construit par la même boucle : le système s’améliore avec son propre flux.</li></ul>
+      <p class="muted">Chaque réflexion est gardée dans le projet, pour repérer un blocage qui revient.</p></div>
+  </div>
+</section>
+
+<section class="sec" id="etat">
+  <div class="sechead"><h2>7. Où en est un travail, et quelle branche va où</h2><p class="note">Un même repère, partout où le travail se montre : le détail d’un ticket, le détail d’une session, les lignes des listes. Il suit les étapes de la boucle et dit, à l’étape en cours, ce qui se passe.</p></div>
+  <div class="box sec">
+    <h3>Le repère d’avancement</h3>
+    <ol class="stepper"><li class="done">Demandé</li><li class="done">Cadré</li><li class="done">Construit</li><li class="done">Vérifié</li><li class="now">En review · code</li><li>Mergé</li><li>Réflexion</li></ol>
+    <ol class="stepper"><li class="done">Demandé</li><li class="done">Cadré</li><li class="done">Construit</li><li class="done">Vérifié</li><li class="skip">Sans review</li><li class="now ok">Mergé dans feat/user/daniel</li><li>Réflexion</li></ol>
+    <p class="muted">En haut, un travail en review, et laquelle (« fonctionnelle », « code », ou les deux). En bas, un travail qui n’a rien eu à te montrer : la review est barrée, le merge dit dans quelle branche. Sur une ligne de liste, seule l’étape en cours s’affiche : « En review · code », « Mergé dans feat/user/daniel ».</p>
+    <h3>Les branches d’un travail</h3>
+    <div class="branches"><span class="brl">travail</span><span class="br">fix/menu-allergens</span><span class="arr">→ <small>Selo Ops merge, après ta review</small></span><span class="brl">cible</span><span class="br me">feat/user/daniel</span><span class="arr">→ <small>toi, plus tard</small></span><span class="brl">base</span><span class="br">develop</span></div>
+    <p class="muted">Le travail part de la cible, y revient au merge, et la base est celle du projet. Quand la cible est la base, la chaîne n’a qu’une flèche : <code>tab-color</code> → <code>main</code>.</p>
+  </div>
+  <div class="own">
+    <div class="box"><h3>Ce que j’ai trouvé</h3><ul>
+      <li>Sur Kookiz, la branche <code>feat/user/daniel</code> existe, sur ta machine et sur le dépôt distant ; c’est elle que le dossier principal de Kookiz a d’extrait.</li>
+      <li>Elle a 69 commits de plus que <code>develop</code>, et 8 de retard.</li>
+      <li>Le <code>selo.yaml</code> de Kookiz dit <code>base_branch: develop</code> ; ses worktrees sont sur des branches <code>fix/…</code>.</li></ul>
+      <p class="src">git branch -a · git rev-list --count origin/develop...feat/user/daniel · ELI-FR-KOOKIZ/selo.yaml</p></div>
+    <div class="box"><h3>À confirmer</h3><ul>
+      <li>« Featuser Daniel », c’est bien <code>feat/user/daniel</code> : ta branche à toi, où tes travaux arrivent avant de rejoindre <code>develop</code>.</li>
+      <li>Le passage de <code>feat/user/daniel</code> à <code>develop</code> se fait par toi (pull request sur Azure ?) : pas vérifié. Selo Ops ne le fait pas.</li>
+      <li>Aujourd’hui, Selo Ops montre la branche d’un projet et d’une session dans le dossier principal, pas celle où un worktree mergera. <span class="src">sessions-live FR-12, FR-155</span></li></ul></div>
+  </div>
+</section>
+
+<section class="sec" id="points">
+  <div class="sechead"><h2>8. À trancher</h2><p class="note">Rien n’est décidé ici. La ligne teintée est la recommandation, et c’est elle que les diagrammes et les écrans dessinent. Les points 1, 2, 3, 8 et 9 sont nouveaux ou changés depuis le deuxième brouillon.</p></div>
+  <div class="points">
+    <article class="box pt"><h3><span>1</span>Où vivent les réglages d’un projet ?</h3><ul class="opts">
+      <li class="reco"><b>1a</b><span>Dans les réglages personnels du projet (<code>.claude/settings.local.json</code>, comme « Mode » et « Questions » aujourd’hui) ; la branche de base reste dans <code>selo.yaml</code></span></li>
+      <li><b>1b</b><span>Dans <code>selo.yaml</code>, partagés avec l’équipe</span></li>
+      <li><b>1c</b><span>Dans la base de Selo Ops, comme « Merge automatique »</span></li></ul>
+      <p class="reco-line"><b>Recommandé : 1a.</b> C’est « ta » finesse : sur Kookiz, chaque collègue règle la sienne, et le plugin les lit sans Selo Ops. Le mécanisme existe déjà pour deux réglages. Le prix : plus de promesse d’équipe (le deuxième brouillon mettait le mode dans <code>selo.yaml</code>) ; « Merge automatique » quitte la base de Selo Ops.</p></article>
+    <article class="box pt"><h3><span>2</span>La relecture du code, dans le préréglage Développeur</h3><ul class="opts">
+      <li class="reco"><b>2a</b><span>« Si utile » : le merge l’attend quand le modèle juge le code risqué ; sinon le code reste à un clic, sans bloquer</span></li>
+      <li><b>2b</b><span>« Toujours » : chaque travail attend ta relecture</span></li>
+      <li><b>2c</b><span>« Possible sans bloquer » : jamais d’attente, le code à un clic</span></li></ul>
+      <p class="reco-line"><b>Recommandé : 2a.</b> Tu veux « le moyen » de relire et pas de review systématique : 2a donne les deux. Le deuxième brouillon recommandait 2b ; il ne tient plus. Le prix : tu fais confiance au tri du modèle ; un changement risqué mal jugé merge sans ton regard. « Toujours » reste une valeur, si l’expérience le demande.</p></article>
+    <article class="box pt"><h3><span>3</span>Qui décide qu’une review est utile ?</h3><ul class="opts">
+      <li class="reco"><b>3a</b><span>Des signaux fixes pour la review fonctionnelle (choix seul, point ouvert, écart, plan, « À relire ») ; le jugement du modèle pour le code. Chaque review dit pourquoi, chaque « Terminé » dit pourquoi pas</span></li>
+      <li><b>3b</b><span>Des signaux fixes seulement, code compris (par exemple : un fichier de migration touché)</span></li>
+      <li><b>3c</b><span>Le modèle seul, pour tout</span></li></ul>
+      <p class="reco-line"><b>Recommandé : 3a.</b> Un choix pris sans toi se voit sans juger ; un code risqué demande un jugement. La raison affichée te permet de corriger le tri par la réflexion. Le prix : un jugement de plus à la fin de chaque travail, en jetons.</p></article>
+    <article class="box pt"><h3><span>4</span>Que peut changer la réflexion seule ?</h3><ul class="opts">
+      <li class="reco"><b>4a</b><span>Un réglage : « Notes seule, le reste proposé » par défaut ; « Tout proposé » dans les préréglages Développeur et Prudent</span></li>
+      <li><b>4b</b><span>Rien seule, partout</span></li>
+      <li><b>4c</b><span>Tout seule ; tu relis après coup</span></li></ul>
+      <p class="reco-line"><b>Recommandé : 4a.</b> Une note ne change pas ce que fait un agent ; une règle, si. Elle tourne après le merge : là où le code se relit, une note écrite seule entrerait sans relecture, d’où « Tout proposé ». Le prix : la mémoire est plafonnée à environ 50 entrées, la réflexion doit aussi en retirer.</p></article>
+    <article class="box pt"><h3><span>5</span>Quand tourne la réflexion ?</h3><ul class="opts">
+      <li class="reco"><b>5a</b><span>Seule, juste après le merge, dans la même session, si le travail a eu un blocage</span></li>
+      <li><b>5b</b><span>Une fois par jour, sur tous les travaux du jour</span></li>
+      <li><b>5c</b><span>Proposée en fin de travail, lancée par toi</span></li></ul>
+      <p class="reco-line"><b>Recommandé : 5a.</b> La session a encore tout en tête, le merge n’est pas retardé, tes corrections sont connues. 5c a échoué deux fois. Le prix : un tour de plus, en jetons, pour chaque travail freiné.</p></article>
+    <article class="box pt"><h3><span>6</span>Où garder ses leçons ?</h3><ul class="opts">
+      <li class="reco"><b>6a</b><span>Dans le projet : une fiche par réflexion sous <code>.planning/retros/</code> (le format de Kookiz), et chaque changement là où les agents lisent déjà</span></li>
+      <li><b>6b</b><span>Dans la base de Selo Ops, ajoutées au début de chaque session</span></li>
+      <li><b>6c</b><span>Seulement là où le changement est fait</span></li></ul>
+      <p class="reco-line"><b>Recommandé : 6a.</b> Versionné, lisible sans Selo Ops, et l’historique montre qu’un blocage revient. Le prix : un dossier de plus par projet, une fiche par travail freiné (combien : pas mesuré).</p></article>
+    <article class="box pt"><h3><span>7</span>Kookiz rejoint-il le plugin ?</h3><ul class="opts">
+      <li class="reco"><b>7a</b><span>Plus tard : la nouvelle boucle d’abord éprouvée sur selo-ops, puis Kookiz remplace sa copie en une fois</span></li>
+      <li><b>7b</b><span>Maintenant, avec le déménagement</span></li>
+      <li><b>7c</b><span>Jamais</span></li></ul>
+      <p class="reco-line"><b>Recommandé : 7a.</b> Kookiz est sur selo 2.4.0, dépôt Azure DevOps, à quatre : deux changements à la fois pour tes collègues, c’est trop. Le prix : le préréglage Développeur n’existe sur ton exemple qu’à la fin.</p></article>
+    <article class="box pt"><h3><span>8</span>Où merge un travail ?</h3><ul class="opts">
+      <li class="reco"><b>8a</b><span>Une « branche cible » par projet dans tes réglages (par défaut la base de <code>selo.yaml</code>), changeable au lancement d’un travail</span></li>
+      <li><b>8b</b><span>Toujours la base de <code>selo.yaml</code></span></li>
+      <li><b>8c</b><span>La branche qu’a le dossier principal au lancement</span></li></ul>
+      <p class="reco-line"><b>Recommandé : 8a.</b> Tes travaux Kookiz vont à <code>feat/user/daniel</code>, ceux d’un collègue ailleurs, sans toucher <code>selo.yaml</code>. 8c suit une branche sans le dire. Le prix : le merge du plugin suppose aujourd’hui une seule base, c’est à changer. <b>À confirmer :</b> ta lecture de <code>feat/user/daniel</code>.</p></article>
+    <article class="box pt"><h3><span>9</span>Une colonne « En review » sur le tableau ?</h3><ul class="opts">
+      <li class="reco"><b>9a</b><span>Oui, entre « En cours » et « Prêt à merger » ; « Livré » dit dans quelle branche</span></li>
+      <li><b>9b</b><span>Non : une étiquette « En review » sur la carte, dans « Prêt à merger »</span></li></ul>
+      <p class="reco-line"><b>Recommandé : 9a.</b> Ce qui t’attend se voit sans lire les cartes. Le prix : sept colonnes, une puce de plus sur téléphone.</p></article>
+  </div>
+</section>
+
+<section class="sec" id="ecrans">
+  <div class="sechead"><h2>9. Les écrans</h2><p class="note">Travaux et textes inventés, projets réels. Les plaques du premier brouillon qui tiennent encore sont reprises (la review fonctionnelle, le plan à relire, le travail fini sans toi, la file de merge, les corrections, la notification) ; celle d’une étape « sans toucher au plugin » disparaît : avec le plugin dans selo-ops, les deux côtés se construisent ensemble.</p></div>
+
+  <div class="plate"><div class="platehead"><h3>La liste, bureau 1280 px</h3><p class="note">Le préréglage et la branche cible se lisent sur l’en-tête du projet. Chaque ligne dit l’étape en cours : une review dit pourquoi elle t’arrête, un travail mergé dit dans quelle branche, une réflexion a sa ligne bleue.</p><p class="draws"><span class="tag">1a</span><span class="tag">2a</span><span class="tag">3a</span><span class="tag">5a</span><span class="tag">8a</span><span class="tag">A1</span></p></div>
+    <div class="scroll"><div class="frame desk">
+      <div class="bar"><b>SELO OPS</b><span class="on">Live</span><span>Projets</span><span>Serveurs</span><span>Livraisons</span><span>Stats</span><i class="sp"></i><span class="todo-n"><i class="dot t-warn"></i>2 à traiter</span><span class="bell"><svg class="i"><use href="#bell"/></svg><em>4</em></span></div>
+      <div style="padding:0 12px 12px;display:grid;gap:10px">
+        <div class="col" style="--lg:var(--logo-2)">
+          <div class="blockhead"><span class="logo">KZ</span>kookiz<span class="mode"><svg class="i s"><use href="#code"/></svg>Développeur</span><span class="br me">→ feat/user/daniel</span><span class="r"><b>1 à traiter</b> · 3 sessions</span></div>
+          <div class="rows">
+            <div class="card"><div class="row wide todo"><div class="cell"><div class="ti">Allergènes affichés sur le menu de la semaine</div><div class="l"><span class="st t-warn">Review attendue</span><span class="cx t-warn">Code à relire : migration de base · 1 choix pris sans toi</span></div></div><span class="lane">pilot autonome</span><span><span class="wt"><svg class="i s"><use href="#tree"/></svg>menu-allergens</span></span><span class="age">il y a 6 min</span></div></div>
+            <div class="card"><div class="row wide"><div class="cell"><div class="ti">Export des commandes du mois en tableur</div><div class="l"><span class="st t-done">Mergé</span><span class="cx">dans feat/user/daniel · sans review : rien de risqué, aucun choix</span></div></div><span class="lane f">fastlane</span><span><span class="wt"><svg class="i s"><use href="#tree"/></svg>orders-export</span></span><span class="age">il y a 22 min</span></div></div>
+            <div class="card"><div class="row wide"><div class="cell"><div class="ti">Filtre par site dans le back-office</div><div class="l"><span class="st t-work">En cours</span><span class="cx">Étape 2 · tests de l’API</span></div></div><span class="lane f">fastlane</span><span><span class="wt"><svg class="i s"><use href="#tree"/></svg>site-filter</span></span><span class="age">1 min</span></div></div>
+          </div></div>
+        <div class="col" style="--lg:var(--logo-1)">
+          <div class="blockhead"><span class="logo">SO</span>selo-ops<span class="mode n">Tout automatique</span><span class="br">→ main</span><span class="r"><b>1 à traiter</b> · 2 sessions</span></div>
+          <div class="rows">
+            <div class="card"><div class="row wide todo"><div class="cell"><div class="ti">Couleur du projet dans l’onglet du navigateur</div><div class="l"><span class="st t-warn">Review attendue</span><span class="cx t-warn">Fonctionnelle : 2 choix pris sans toi</span></div></div><span class="lane">pilot autonome</span><span><span class="wt"><svg class="i s"><use href="#tree"/></svg>tab-color</span></span><span class="age">il y a 9 min</span></div></div>
+            <div class="card"><div class="row wide"><div class="cell"><div class="ti">Garder le filtre des serveurs au rechargement</div><div class="l"><span class="st t-work">Réflexion</span><span class="cx">Mergé dans main, v0.145 · 2 blocages relevés</span></div></div><span class="lane f">fastlane</span><span><span class="wt"><svg class="i s"><use href="#tree"/></svg>servers-filter</span></span><span class="age">1 min</span></div></div>
+            <div class="quiet"><svg class="i done"><use href="#ok"/></svg><b>5 terminées sans toi aujourd’hui</b><span>1 amélioration à valider</span><button class="b g r">Voir</button></div>
+          </div></div>
+      </div>
+    </div></div></div>
+
+  <div class="plate"><div class="platehead"><h3>Le détail d’une session en review, onglet « Le code », bureau 1280 px</h3><p class="note">En tête, le repère d’avancement et les trois branches, nouveaux. Puis le même panneau que la review fonctionnelle, avec un second onglet. La vue des lignes changées est celle qui existe déjà dans « Fichiers modifiés » (arbre, Unifié ou Côte à côte) ; ce qui s’ajoute : commenter une ligne, et le commentaire part avec les corrections.</p><p class="draws"><span class="tag">2a</span><span class="tag">3a</span><span class="tag">8a</span><span class="tag">D1</span><span class="tag ex">vue des fichiers : existe</span><span class="tag nw">commentaire de ligne : nouveau</span></p></div>
+    <div class="scroll"><div class="frame desk">
+      <div class="bar"><b>SELO OPS</b><span class="on">Live</span><span>Projets</span><span>Serveurs</span><span>Livraisons</span><span>Stats</span><i class="sp"></i><span class="todo-n"><i class="dot t-warn"></i>2 à traiter</span><span class="bell"><svg class="i"><use href="#bell"/></svg><em>4</em></span></div>
+      <div class="work">
+        <div class="col" style="--lg:var(--logo-2)"><div class="blockhead"><span class="logo">KZ</span>kookiz<span class="mode"><svg class="i s"><use href="#code"/></svg>Développeur</span></div><div class="rows">
+          <div class="card"><div class="row todo sel"><div class="l"><span class="dot t-warn"></span><span class="ti">Allergènes affichés sur le menu de la semaine</span><span class="age">6 min</span></div><div class="cx t-warn">En review · code : migration de base</div></div></div>
+          <div class="card"><div class="row"><div class="l"><span class="dot t-done"></span><span class="ti">Export des commandes du mois en tableur</span><span class="age">22 min</span></div><div class="cx">Mergé dans feat/user/daniel</div></div></div>
+          <div class="card"><div class="row"><div class="l"><span class="dot t-work"></span><span class="ti">Filtre par site dans le back-office</span><span class="age">1 min</span></div></div></div>
+        </div></div>
+        <div class="col">
+          <div class="chead"><div class="l"><span class="st t-warn">Review attendue</span><span class="lane">pilot autonome</span><h4>Allergènes affichés sur le menu de la semaine</h4><span class="muted nb">1 sur 2</span><button class="b g">Suivante</button></div><div class="meta"><span>kookiz</span><span class="wt"><svg class="i s"><use href="#tree"/></svg>menu-allergens</span><span>merge retenu</span><span>fini il y a 6 min</span></div><ol class="stepper"><li class="done">Demandé</li><li class="done">Cadré</li><li class="done">Construit</li><li class="done">Vérifié</li><li class="now">En review · code</li><li>Mergé</li><li>Réflexion</li></ol><div class="branches"><span class="brl">travail</span><span class="br">fix/menu-allergens</span><span class="arr">→</span><span class="brl">cible</span><span class="br me">feat/user/daniel</span><span class="arr">→ <small>toi, plus tard</small></span><span class="brl">base</span><span class="br">develop</span></div></div>
+          <div class="dock t-warn top" style="flex:1">
+            <div class="dockhead"><svg class="i"><use href="#eye"/></svg>Review attendue<span class="muted">le merge part quand tu valides</span><i class="sp"></i><button class="b g">Plus tard</button></div>
+            <div class="vtabs"><span>Ce qui change <em>1 choix</em></span><span class="on"><svg class="i s"><use href="#code"/></svg>Le code <em>jugé utile : migration de base · 7 fichiers</em></span></div>
+            <div class="difft">
+              <div class="flist">
+                <div class="on"><span>MenuAllergens.cs</span><span class="c"><span class="add">+48</span> <span class="rem">−3</span></span></div>
+                <div><span>MenuController.cs</span><span class="c"><span class="add">+12</span> <span class="rem">−2</span></span></div>
+                <div><span>menu-week.component.ts</span><span class="c"><span class="add">+41</span> <span class="rem">−9</span></span></div>
+                <div><span>menu-week.component.html</span><span class="c"><span class="add">+22</span> <span class="rem">−6</span></span></div>
+                <div><span>allergen-badge.component.ts</span><span class="c"><span class="add">+30</span></span></div>
+                <div><span>MenuAllergensTests.cs</span><span class="c"><span class="add">+27</span></span></div>
+                <div><span>menu-week.spec.ts</span><span class="c"><span class="add">+4</span> <span class="rem">−2</span></span></div>
+              </div>
+              <div class="code">
+                <span class="hh">@@ -18,9 +18,14 @@ public sealed class MenuAllergens</span>
+                <div><span>18</span><span>18</span><code>    public IReadOnlyList&lt;Allergen&gt; For(Dish dish)</code></div>
+                <div><span>19</span><span>19</span><code>    {</code></div>
+                <div class="rm"><span>20</span><span></span><code>-       return dish.Allergens;</code></div>
+                <div class="ad"><span></span><span>20</span><code>+       var fromRecipe = dish.Recipe?.Allergens ?? [];</code></div>
+                <div class="ad sel"><span></span><span>21</span><code>+       return fromRecipe.Union(dish.Allergens).Distinct().ToList();</code></div>
+                <div class="cmt"><b>Ton commentaire</b><span>Une recette sans allergène renseigné doit afficher « À vérifier », pas une liste vide.</span><span class="bt"><button class="b">Modifier</button><button class="b g">Retirer</button></span></div>
+                <div class="ad"><span></span><span>22</span><code>+   }</code></div>
+                <div><span>21</span><span>23</span><code></code></div>
+                <div class="ad"><span></span><span>24</span><code>+   public bool IsComplete(Dish dish) =&gt; dish.Recipe?.AllergensChecked == true;</code></div>
+                <div><span>22</span><span>25</span><code>}</code></div>
+              </div>
+            </div>
+            <div class="bt"><button class="b p">Valider et merger</button><button class="b">Demander des corrections (1 commentaire)</button><span class="muted">Unifié · Côte à côte</span></div>
+          </div>
+        </div>
+        <div class="col rail"><span><svg class="i"><use href="#file"/></svg>Session</span><span><svg class="i"><use href="#code"/></svg>Fichiers</span></div>
+      </div>
+    </div></div></div>
+
+  <div class="duo">
+    <div class="plate"><div class="platehead"><h3>Onglet « Ce qui change », quel que soit le préréglage</h3><p class="note">La review fonctionnelle du premier brouillon ; elle dit en tête pourquoi elle t’arrête. Sans relecture du code, c’est le seul onglet ; « Voir les fichiers » reste un lien discret.</p><p class="draws"><span class="tag">A1</span><span class="tag">B1</span></p></div>
+      <div class="frame"><div class="dock t-warn top">
+        <div class="dockhead"><svg class="i"><use href="#eye"/></svg>Review attendue<span class="muted">pourquoi : 2 choix pris sans toi</span></div>
+        <div class="part"><h5>Coche ce que tu veux changer</h5>
+          <label class="ck"><input class="check" type="checkbox"><span>L’onglet prend la couleur du logo du projet, pas celle de son état<small>Choix pris pendant le build</small></span></label>
+          <label class="ck"><input class="check" type="checkbox"><span>Sans session ouverte, l’onglet garde l’icône de Selo Ops<small>Choix pris pendant le build</small></span></label></div>
+        <div class="part"><h5>Ce qui change pour l’utilisateur</h5><p>L’onglet du navigateur montre la couleur du projet de la session ouverte.</p></div>
+        <div class="bt"><button class="b p">Valider et merger</button><button class="b">Demander des corrections</button><button class="b g"><svg class="i"><use href="#file"/></svg>Voir les 4 fichiers</button></div></div></div></div>
+    <div class="plate"><div class="platehead"><h3>Un ticket livré : mergé, et où</h3><p class="note">Le détail d’un ticket dont le travail est mergé sans review. Le repère le dit, la chaîne de branches dit où il est arrivé, et ce qui reste à faire de ton côté.</p><p class="draws"><span class="tag">3a</span><span class="tag">8a</span><span class="tag">9a</span><span class="tag nw">nouveau</span></p></div>
+      <div class="frame"><div class="tkd">
+        <div class="l wrap"><span class="chip">Dev #214</span><span class="st t-done">Livré</span><i class="sp"></i><button class="b g">Fermer le détail</button></div>
+        <h4 style="margin:0;font-size:1.1em;font-weight:500">Export des commandes du mois en tableur</h4>
+        <ol class="stepper"><li class="done">Demandé</li><li class="done">Cadré</li><li class="done">Construit</li><li class="done">Vérifié</li><li class="skip">Sans review</li><li class="now ok">Mergé dans feat/user/daniel</li><li class="done">Réflexion : rien</li></ol>
+        <div class="branches"><span class="brl">travail</span><span class="br">orders-export</span><span class="arr">→</span><span class="brl">cible</span><span class="br me">feat/user/daniel</span><span class="arr">→ <small>pas encore</small></span><span class="brl">base</span><span class="br">develop</span></div>
+        <p class="muted">Pourquoi pas de review : aucun choix pris sans toi, aucun point ouvert, code jugé sans risque (3 fichiers, pas de migration).</p>
+        <div class="bt"><button class="b">Ouvrir la session</button><button class="b g"><svg class="i"><use href="#file"/></svg>Voir les 3 fichiers</button></div>
+      </div></div></div>
+  </div>
+  </div>
+
+<div class="plate"><div class="platehead"><h3>Le tableau et le détail d’un ticket en review, bureau 1280 px</h3><p class="note">Dashboard Projet de kookiz. Une colonne « En review » entre « En cours » et « Prêt à merger ». Le détail garde ses actions d’aujourd’hui ; la piste des statuts devient le repère de la boucle, avec les branches.</p><p class="draws"><span class="tag">2a</span><span class="tag">3a</span><span class="tag">8a</span><span class="tag">9a</span><span class="tag up">détail du ticket : étendu</span></p></div>
+    <div class="scroll"><div class="frame desk">
+      <div class="bar"><b>KOOKIZ</b><span class="on">Tableau · 9</span><span>Recette · 2</span><i class="sp"></i><span class="mode"><svg class="i s"><use href="#code"/></svg>Développeur</span><span class="br me">→ feat/user/daniel</span><span>Fermer</span></div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:10px;padding:0 12px 12px">
+        <div class="col"><div class="board">
+          <div class="bcol"><b>À trier · 2</b><div class="tk">Ticket repas sans badge</div><div class="tk">Bug · menu vide le lundi</div></div>
+          <div class="bcol"><b>Accepté · 1</b><div class="tk">Commentaire sur une commande</div></div>
+          <div class="bcol"><b>En cours · 1</b><div class="tk">Filtre par site dans le back-office<small class="muted">Construit · tests de l’API</small></div></div>
+          <div class="bcol hl"><b>En review · 1</b><div class="tk sel">Allergènes affichés sur le menu<small style="color:var(--warn)">code : migration</small></div></div>
+          <div class="bcol"><b>Prêt à merger · 1</b><div class="tk">Tri des sites par région<small class="muted">part seul</small></div></div>
+          <div class="bcol"><b>Livré · 3</b><div class="tk">Export des commandes du mois<small class="muted">dans feat/user/daniel</small></div><div class="tk">Import des cuisines V1<small class="muted">dans feat/user/daniel</small></div></div>
+          <div class="bcol"><b>Archivé · 1</b><div class="tk">Ancien export PDF</div></div>
+        </div></div>
+        <div class="col"><div class="tkd">
+          <div class="l wrap"><span class="chip">Dev #212</span><span class="st t-warn">En review · code</span><i class="sp"></i><button class="b g">Fermer le détail</button></div>
+          <h4 style="margin:0;font-size:1.1em;font-weight:500">Allergènes affichés sur le menu de la semaine</h4>
+          <ol class="stepper"><li class="done">Demandé</li><li class="done">Cadré</li><li class="done">Construit</li><li class="done">Vérifié</li><li class="now">En review · code</li><li>Mergé</li><li>Réflexion</li></ol>
+          <div class="branches"><span class="brl">travail</span><span class="br">fix/menu-allergens</span><span class="arr">→</span><span class="brl">cible</span><span class="br me">feat/user/daniel</span><span class="arr">→</span><span class="brl">base</span><span class="br">develop</span></div>
+          <div class="dock t-warn" style="border-radius:var(--radius-control)"><div class="dockhead"><svg class="i"><use href="#eye"/></svg>Review attendue<span class="muted">il y a 6 min</span></div><p>Pourquoi : <b>migration de base</b> (table des allergènes), et 1 choix pris sans toi.</p><div class="bt"><button class="b p">Ouvrir la review</button><button class="b">Ouvrir la session</button></div></div>
+          <p class="muted">Confié à l’agent dev · préréglage Développeur · relecture du code « Si utile »</p>
+        </div></div>
+      </div>
+    </div></div></div>
+
+  <div class="plate"><div class="platehead"><h3>Les réglages du flux d’un projet, bureau 1280 px</h3><p class="note">Sur la page Projets, « Réglages selo » s’agrandit : un préréglage en tête, puis un réglage par décision. Chaque réglage peut rester « Hérité » de tes réglages généraux. À droite, ce qu’un travail peut changer au lancement.</p><p class="draws"><span class="tag">1a</span><span class="tag">2a</span><span class="tag">3a</span><span class="tag">4a</span><span class="tag">8a</span><span class="tag up">Réglages selo : étendu</span></p></div>
+    <div class="scroll"><div class="frame desk" style="padding:16px">
+      <div class="grid2">
+        <div class="part"><h5>Réglages selo · kookiz</h5>
+          <div class="setrow"><span>Préréglage</span><span class="seg"><span>Tout automatique</span><span class="on">Développeur</span><span>Prudent</span><span>Personnalisé</span></span></div>
+          <div class="setrow"><span>Questions en route</span><span class="seg"><span>Aucune</span><span class="on">Imprévus</span><span>Métier</span><span>Toutes</span></span></div>
+          <div class="setrow"><span>Commits</span><span class="seg"><span class="on">Seuls</span><span>Je valide</span></span></div>
+          <div class="setrow"><span>Un seul commit</span><span class="seg"><span>Oui</span><span class="on">Non</span></span></div>
+          <div class="setrow"><span>Worktree</span><span class="seg"><span class="on">Toujours</span><span>Jamais</span></span></div>
+          <div class="setrow"><span>Review fonctionnelle</span><span class="seg"><span class="on">Si utile</span><span>Toujours</span></span></div>
+          <div class="setrow"><span>Relecture du code</span><span class="seg"><span>Non</span><span>Possible sans bloquer</span><span class="on">Si utile</span><span>Toujours</span></span></div>
+          <div class="setrow"><span>Merge</span><span class="seg"><span class="on">Seul quand rien n’attend</span><span>Je le lance</span></span></div>
+          <div class="setrow"><span>Branche cible</span><span class="seg"><span>La base · develop</span><span class="on">feat/user/daniel</span></span></div>
+          <div class="setrow"><span>Réflexion</span><span class="seg"><span>Notes seule</span><span class="on">Tout proposé</span><span>Non</span></span></div>
+          <div class="setrow"><span></span><small class="muted">Enregistré pour toi dans ce projet (.claude/settings.local.json) ; tes collègues ont les leurs. La branche de base vient de selo.yaml.</small></div>
+        </div>
+        <div class="nc" style="align-self:start"><div class="nchead"><b>Nouvelle session · kookiz</b><span class="r">Développeur</span></div><div class="states">
+          <label><input class="check" type="checkbox">À relire <small class="muted">· review fonctionnelle même sans signal</small></label>
+          <label><input class="check" type="checkbox">Relire le code <small class="muted">· même s’il n’est pas jugé risqué</small></label>
+          <label><input class="check" type="checkbox" checked>Nouveau worktree</label>
+          <hr><span class="muted">Branche cible</span><span class="seg"><span class="on">feat/user/daniel</span><span>develop</span><span>Autre…</span></span>
+          <span class="muted">Questions</span><span class="seg"><span>Aucune</span><span class="on">Imprévus</span><span>Métier</span><span>Toutes</span></span></div></div>
+      </div>
+    </div></div></div>
+
+  <div class="trio">
+    <div class="plate"><div class="platehead"><h3>Un plan à relire avant le code</h3><p class="note">Étape 3, repris du premier brouillon. Aujourd’hui ce cas s’affiche « Job done ». Valider lance le build. Le texte du plan reste en anglais.</p><p class="draws"><span class="tag">A1</span></p></div>
+      <div class="frame"><div class="dock t-warn top">
+        <div class="dockhead"><svg class="i"><use href="#eye"/></svg>Review attendue<span class="muted">plan à relire, aucun code écrit</span></div>
+        <div class="part"><h5>Choix du plan, tels qu’écrits</h5><ul class="plain"><li>The allergen list comes from the recipe</li><li>A dish with no recipe shows « À vérifier »</li><li>The print view is left for later</li></ul></div>
+        <div class="part"><h5>3 étapes</h5><p>API, back-office, front-office</p></div>
+        <div class="bt"><button class="b p">Valider et lancer le build</button><button class="b">Corriger le plan</button></div></div></div></div>
+    <div class="plate"><div class="platehead"><h3>Un travail fini sans toi</h3><p class="note">Tout automatique, 4 travaux sur 5. Ni push ni son. Ouvert, son repère dit « Sans review » et pourquoi il ne t’a pas appelé.</p><p class="draws"><span class="tag">B1</span><span class="tag">2a</span></p></div>
+      <div class="frame"><div class="chead"><div class="l wrap"><span class="st t-done">Terminé</span><span class="lane f">fastlane</span></div><h4 class="full">Trier les serveurs par projet</h4></div><div class="dock t-done"><div class="dockhead"><svg class="i"><use href="#ok"/></svg>Terminé sans toi<span class="muted">mergé dans main, v0.145</span></div><ol class="stepper"><li class="done">Construit</li><li class="done">Vérifié</li><li class="skip">Sans review</li><li class="now ok">Mergé dans main</li></ol><p>Les serveurs sont groupés par projet, le plus récent en haut.</p><p class="muted">Rien à revoir : aucun choix signalé, aucun point ouvert. Aucun blocage : pas de réflexion.</p><div class="bt"><button class="b">Faire un autre retour</button><button class="b g">Voir les 3 fichiers</button></div></div></div></div>
+    <div class="plate"><div class="platehead"><h3>La file de merge, préréglage Développeur</h3><p class="note">Seul ce qui a été jugé utile attend ta relecture ; le reste part seul vers feat/user/daniel. « Tout merger » laisse de côté ce qui n’est pas relu.</p><p class="draws"><span class="tag">2a</span><span class="tag">3a</span><span class="tag">G1</span></p></div>
+      <div class="nc"><div class="nchead"><b>File de merge · kookiz · 3</b><span class="r">Merge automatique activé</span></div><div class="rows">
+        <div class="card"><div class="row"><div class="l"><span class="dot t-land"></span><span class="ti">site-filter</span><span class="age">merge en cours</span></div><div class="cx full">Relu et validé il y a 3 min · vers feat/user/daniel</div></div></div>
+        <div class="card"><div class="row todo"><div class="l"><span class="dot t-warn"></span><span class="ti">menu-allergens</span><button class="b">Relire</button></div><div class="cx full t-warn">Retenu : code à relire, migration de base</div></div></div>
+        <div class="card"><div class="row"><div class="l"><span class="dot t-done"></span><span class="ti">orders-export</span><span class="age">mergé</span></div><div class="cx full">Rien à relire : parti seul dans feat/user/daniel</div></div></div></div></div>
+      <div class="frame"><div class="empty2"><svg class="i"><use href="#ok"/></svg><b>Rien ne t’attend</b><span>2 sessions travaillent, 5 se sont terminées sans toi aujourd’hui.</span></div></div></div>
+  </div>
+
+  <div class="plate"><div class="platehead"><h3>La boucle de corrections</h3><p class="note">Tes cases cochées et tes commentaires de ligne partent ensemble, comme une réponse à la session. Elle corrige dans son worktree, repasse les vérifications, et revient avec ce qui a changé, dans les deux onglets.</p><p class="draws"><span class="tag">D1</span><span class="tag">2a</span></p></div>
+    <div class="trio">
+      <figure><figcaption>1. Tu demandes</figcaption><div class="frame"><div class="dock t-warn top"><div class="dockhead"><svg class="i"><use href="#eye"/></svg>Demander des corrections</div><label class="ck"><input class="check" type="checkbox" checked><span>Un plat d’une autre cuisine garde ses allergènes d’origine<small>Choix pris pendant le build</small></span></label><div class="ck"><svg class="i"><use href="#code"/></svg><span>MenuAllergens.cs, ligne 21<small>Une recette sans allergène renseigné affiche « À vérifier »</small></span></div><div class="fieldbox on">Un plat d’une autre cuisine prend les allergènes de la recette du site.</div><div class="bt"><button class="b p">Envoyer</button><button class="b g">Annuler</button></div></div></div></figure>
+      <figure><figcaption>2. Elle corrige seule</figcaption><div class="frame"><div class="dock t-work top"><div class="dockhead"><span class="st t-work">En cours</span><span class="muted">corrections demandées</span></div><div class="msg me"><b>Toi</b>1 choix et 1 ligne à reprendre. Un plat d’une autre cuisine prend les allergènes de la recette du site.</div><p class="muted">Le merge reste retenu. Tests, revue, navigateur repassent avant de te revenir.</p></div></div></figure>
+      <figure><figcaption>3. Elle revient te voir</figcaption><div class="frame"><div class="dock t-warn top"><div class="dockhead"><svg class="i"><use href="#eye"/></svg>Review attendue<span class="muted">2e passage</span></div><div class="part"><h5>Corrigé</h5><ul class="plain"><li>Allergènes pris dans la recette du site</li><li>« À vérifier » si rien n’est renseigné, ligne 21</li></ul></div><div class="vtabs"><span class="on">Ce qui change</span><span>Le code <em>+9 −3 depuis ta review</em></span></div><div class="bt"><button class="b p">Valider et merger</button><button class="b">Demander encore</button></div></div></div></figure>
+    </div></div>
+
+  <div class="duo">
+    <div class="plate"><div class="platehead"><h3>Le résultat de la réflexion</h3><p class="note">Dans le détail de la session, à la place de « Ce qui est attendu », une fois le merge fait. Ce qu’elle a fait seule est déjà commité ; ce qu’elle propose attend ton oui, comme une recherche.</p><p class="draws"><span class="tag">4a</span><span class="tag">5a</span><span class="tag">6a</span><span class="tag up">« À valider » : étendu</span></p></div>
+      <div class="frame"><div class="chead"><div class="l wrap"><span class="st t-done">Terminé</span><span class="lane f">fastlane</span><span class="mode n">Tout automatique</span></div><h4 class="full">Garder le filtre des serveurs au rechargement</h4><div class="meta"><span>mergé dans main, v0.145</span><span>réflexion il y a 2 min</span></div></div>
+        <div class="dock t-next top">
+          <div class="dockhead"><svg class="i"><use href="#bulb"/></svg>Réflexion<span class="muted">2 blocages relevés</span></div>
+          <div class="part"><h5>Ce qui a freiné</h5>
+            <div class="lesson"><span>Une question t’a attendu 38 min : « Le filtre est-il gardé par projet ? »</span><small>La réponse était déjà écrite dans la fiche des serveurs ; l’agent ne l’a pas lue avant de demander.</small></div>
+            <div class="lesson"><span>Suites rouges deux fois : un test des serveurs échoue aussi sans ce travail</span><small>Relancé deux fois pour rien.</small></div></div>
+          <div class="part"><h5>Fait seule</h5><ul class="plain ok-list"><li>Test des serveurs ajouté aux « tests en échec connus » de la mémoire d’équipe</li></ul></div>
+          <div class="part"><h5>À valider · 1</h5>
+            <div class="lesson prop"><span>Plugin selo : avant toute question, le travail relit les fiches de la page touchée</span><small>Vu aussi sur « Couleur du projet dans l’onglet » il y a 2 jours. Ton oui crée un ticket dans selo-ops.</small><div class="bt"><button class="b p">Oui</button><button class="b">Non</button><button class="b g">Voir le changement</button></div></div></div>
+        </div></div></div>
+    <div class="plate"><div class="platehead"><h3>La notification</h3><p class="note">Les mêmes canaux qu’aujourd’hui. Une review dit pourquoi elle t’arrête ; une amélioration à valider n’arrive que dans le centre.</p><p class="draws"><span class="tag">C1</span><span class="tag">4a</span></p></div>
+      <div class="toast"><span class="app" style="background:var(--logo-2)">KZ</span><b>Review attendue · kookiz</b><span>Allergènes affichés sur le menu de la semaine</span><span class="muted">Code à relire : migration de base · 1 choix</span></div>
+      <div class="nc"><div class="nchead"><b>Notifications</b><span class="r">Par projet · kookiz</span></div><div class="tabs"><span>Récentes</span><span class="on">Par projet</span></div><div class="states">
+        <label><input class="check" type="checkbox" checked><b>Review attendue</b></label><label><input class="check" type="checkbox" checked>Attend ta réponse</label><label><input class="check" type="checkbox" checked>Attend ta permission</label><label><input class="check" type="checkbox" checked>Commit à valider</label><label><input class="check" type="checkbox" checked>À valider <small class="muted">· centre seulement</small></label><label><input class="check" type="checkbox" checked>Arrêtée</label><hr><label><input class="check" type="checkbox">Tour terminé</label><label><input class="check" type="checkbox">Terminé</label></div></div></div>
+  </div>
+
+  <div class="plate"><div class="platehead"><h3>Téléphone, 360 px</h3><p class="note">Le push ouvre la review. Sous 640 px, les lignes changées s’affichent en Unifié seulement, un fichier à la fois, comme aujourd’hui. Les réponses restent en bas, sous le pouce.</p><p class="draws"><span class="tag">1a</span><span class="tag">2a</span><span class="tag">3a</span><span class="tag">8a</span><span class="tag">C1</span><span class="tag">D1</span></p></div>
+    <div class="phones">
+      <figure><figcaption>Le push</figcaption><div class="frame phone"><div class="lock"><div class="clock">14:32<small>lundi 14 décembre</small></div><div class="toast"><span class="app" style="background:var(--logo-2)">KZ</span><b>Review attendue · kookiz</b><span>Allergènes affichés sur le menu de la semaine</span><span class="muted">Code à relire : migration de base · 1 choix</span></div></div></div></figure>
+      <figure><figcaption>La liste</figcaption><div class="frame phone"><div class="bar"><b>SELO OPS</b><i class="sp"></i><span class="bell"><svg class="i"><use href="#bell"/></svg><em>4</em></span></div><div style="padding:0 8px 8px;display:grid;gap:8px">
+        <div class="col" style="--lg:var(--logo-2)"><div class="blockhead"><span class="logo">KZ</span>kookiz<span class="mode"><svg class="i s"><use href="#code"/></svg>Développeur</span></div><div class="rows">
+          <div class="card"><div class="row todo"><div class="l"><span class="dot t-warn"></span><span class="ti">Allergènes affichés sur le menu de la semaine</span><span class="age">6 min</span></div><div class="cx full t-warn">En review · code : migration de base</div></div></div>
+          <div class="card"><div class="row"><div class="l"><span class="dot t-done"></span><span class="ti">Export des commandes du mois en tableur</span><span class="age">22 min</span></div><div class="cx full">Mergé dans feat/user/daniel</div></div></div></div></div>
+        <div class="col" style="--lg:var(--logo-1)"><div class="blockhead"><span class="logo">SO</span>selo-ops<span class="mode n">Tout automatique</span></div><div class="rows">
+          <div class="card"><div class="row todo"><div class="l"><span class="dot t-warn"></span><span class="ti">Couleur du projet dans l’onglet du navigateur</span><span class="age">9 min</span></div><div class="cx full t-warn">En review · fonctionnelle : 2 choix</div></div></div>
+          <div class="card"><div class="row"><div class="l"><span class="dot t-work"></span><span class="ti">Garder le filtre des serveurs au rechargement</span></div><div class="cx full">Réflexion · 2 blocages</div></div></div>
+          <div class="quiet"><svg class="i done"><use href="#ok"/></svg><b>5 terminées sans toi</b><button class="b g r">Voir</button></div></div></div></div></div></figure>
+      <figure><figcaption>Ce qui change</figcaption><div class="frame phone"><div class="chead"><div class="l wrap"><span class="st t-warn">Review attendue</span><i class="sp"></i><span class="muted">1 sur 2</span></div><h4 class="full">Allergènes affichés sur le menu de la semaine</h4></div><div class="dock t-warn top"><div class="vtabs"><span class="on">Ce qui change</span><span>Le code <em>7</em></span></div><div class="part"><h5>Ce qui change pour l’utilisateur</h5><p>Chaque plat du menu montre ses allergènes, pris dans sa recette.</p></div><div class="part"><h5>Coche ce que tu veux changer</h5><label class="ck"><input class="check" type="checkbox"><span>Un plat d’une autre cuisine garde ses allergènes d’origine</span></label></div><button class="b p">Valider et merger</button><button class="b">Demander des corrections</button></div></div></figure>
+      <figure><figcaption>Le code</figcaption><div class="frame phone"><div class="chead"><div class="l wrap"><span class="st t-warn">Review attendue</span></div><h4 class="full">Allergènes affichés sur le menu de la semaine</h4></div><div class="dock t-warn top"><div class="vtabs"><span>Ce qui change</span><span class="on">Le code <em>7</em></span></div>
+        <div class="difft"><div class="flist"><div class="on"><span>MenuAllergens.cs</span><span class="c"><span class="add">+48</span> <span class="rem">−3</span></span></div><div><span class="muted">1 sur 7 · fichier suivant ›</span></div></div>
+          <div class="code"><span class="hh">@@ -18,9 +18,14 @@</span><div class="rm"><span>20</span><span></span><code>-  return dish.Allergens;</code></div><div class="ad"><span></span><span>20</span><code>+  var fromRecipe = dish.Recipe?…</code></div><div class="ad sel"><span></span><span>21</span><code>+  return fromRecipe.Union(…</code></div><div class="cmt"><b>Ton commentaire</b><span>Sans allergène renseigné : « À vérifier ».</span></div></div></div>
+        <button class="b p">Valider et merger</button><button class="b">Demander des corrections (1)</button></div></div></figure>
+      <figure><figcaption>La réflexion</figcaption><div class="frame phone"><div class="chead"><div class="l wrap"><span class="st t-done">Terminé</span><span class="muted">v0.145</span></div><h4 class="full">Garder le filtre des serveurs au rechargement</h4></div><div class="dock t-next top"><div class="dockhead"><svg class="i"><use href="#bulb"/></svg>Réflexion<span class="muted">2 blocages</span></div><div class="part"><h5>Ce qui a freiné</h5><ul class="plain"><li>Une question t’a attendu 38 min ; la réponse était écrite</li><li>Un test des serveurs rouge sans lien, relancé deux fois</li></ul></div><div class="part"><h5>Fait seule</h5><ul class="plain ok-list"><li>Test ajouté aux échecs connus</li></ul></div><div class="lesson prop"><span>Plugin selo : relire les fiches de la page avant de poser une question</span><small>Vu deux fois. Ton oui crée un ticket dans selo-ops.</small></div><button class="b p">Oui</button><button class="b">Non</button></div></div></figure>
+<figure><figcaption>Un ticket</figcaption><div class="frame phone"><div class="tkd">
+        <div class="l wrap"><span class="chip">Dev #212</span><span class="st t-warn">En review · code</span></div>
+        <h4 style="margin:0;font-size:1.05em;font-weight:500">Allergènes affichés sur le menu de la semaine</h4>
+        <ol class="stepper"><li class="done">Vérifié</li><li class="now">En review · code</li><li>Mergé</li></ol>
+        <div class="branches"><span class="br">fix/menu-allergens</span><span class="arr">→</span><span class="br me">feat/user/daniel</span><span class="arr">→</span><span class="br">develop</span></div>
+        <p>Pourquoi : <b>migration de base</b>, et 1 choix pris sans toi.</p>
+        <button class="b p">Ouvrir la review</button><button class="b">Ouvrir la session</button></div></div></figure>
+      <figure><figcaption>Les réglages</figcaption><div class="frame phone" style="padding:14px"><div class="part"><h5>Réglages selo · kookiz</h5>
+        <div class="setrow"><span>Préréglage</span><span class="seg"><span>Tout automatique</span><span class="on">Développeur</span><span>Prudent</span><span>Personnalisé</span></span></div>
+        <div class="setrow"><span>Review fonctionnelle</span><span class="seg"><span class="on">Si utile</span><span>Toujours</span></span></div>
+        <div class="setrow"><span>Relecture du code</span><span class="seg"><span>Non</span><span>Possible sans bloquer</span><span class="on">Si utile</span><span>Toujours</span></span></div>
+        <div class="setrow"><span>Merge</span><span class="seg"><span class="on">Seul quand rien n’attend</span><span>Je le lance</span></span></div>
+        <div class="setrow"><span>Branche cible</span><span class="seg"><span>develop</span><span class="on">feat/user/daniel</span></span></div>
+        <p class="muted">5 autres réglages plus bas.</p></div></div></figure>
+    </div></div>
+</section>
+
+<section class="sec" id="demenagement">
+  <div class="sechead"><h2>10. Tout dans selo-ops</h2><p class="note">Le plugin selo quitte webapp-factory pour le dépôt selo-ops. D’abord les faits, lus dans les fichiers ; puis la cible, les étapes, les risques, et ce que chaque projet doit faire.</p></div>
+  <div class="box"><table class="tb"><thead><tr><th style="width:30%">Fait</th><th>Détail</th><th style="width:30%">Source</th></tr></thead><tbody>
+    <tr><td>Deux plugins, un catalogue « selo »</td><td>selo-flow 3.21.0 (283 fichiers : 10 skills, 2 agents, règles, scripts, gabarits, skins, tests) et selo-feed 3.11.0 (25 fichiers : les hooks que Selo Ops lit)</td><td class="src">webapp-factory/.claude-plugin/marketplace.json · plugins/*/.claude-plugin/plugin.json</td></tr>
+    <tr><td>Un seul auteur, propre</td><td>Toi, sous trois adresses ; rien de non commité ; dépôt GitHub « web-factory » ; ni CI ni hook git</td><td class="src">git status, git shortlog (3 mois)</td></tr>
+    <tr><td>Sa propre version</td><td>Un script unique la monte, à partir de fragments <code>changelog.d/</code> par plugin ; tests par <code>node --test</code></td><td class="src">webapp-factory/CLAUDE.md:12-20 · scripts/plugin-version.mjs</td></tr>
+    <tr><td>Les sessions tournent sur une copie</td><td>Le catalogue pointe sur le dossier vivant ; chaque projet tourne sur une copie en cache (3.21.0), rafraîchie par <code>claude plugin update</code>. Une modification non commitée du dossier part avec la mise à jour</td><td class="src">~/.claude/settings.json · plugins/installed_plugins.json · webapp-factory/CLAUDE.md:16</td></tr>
+    <tr><td>Qui l’utilise</td><td>selo-ops, ariastore, tools-factory, par le même chemin <code>C:/WS/webapp-factory</code>. samples/todo-app pointe sur un chemin qui n’existe plus. Kookiz : non, il garde une copie de selo 2.4.0 dans son dépôt</td><td class="src">.claude/settings.json de chaque projet · ELI-FR-KOOKIZ/selo.yaml</td></tr>
+    <tr><td>Dans selo-ops</td><td>Le chemin du catalogue ; des autorisations sur un ancien dossier <code>plugins/selo/</code> qui n’existe plus (aussi dans tools-factory) ; deux textes de prompt et des tests qui nomment webapp-factory. Aucun code de Selo Ops ne lit les fichiers du plugin</td><td class="src">.claude/settings.json:25-30 · settings.local.json · launches.prompt.ts:182 · sessions.bugmonitor.ts:113</td></tr>
+    <tr><td>Chemins internes du plugin</td><td>101 renvois relatifs au plugin lui-même, dans 33 fichiers : ils suivent le déménagement sans changer</td><td class="src">grep CLAUDE_PLUGIN_ROOT plugins/</td></tr>
+    <tr><td>Reconstruction au merge</td><td>Les hooks de selo-ops ne reconstruisent que api, web et desktop quand ils ont changé : un commit du plugin ne relance rien, ni le MSI</td><td class="src">scripts/rebuild-dist.mjs:77</td></tr>
+  </tbody></table></div>
+
+  <div class="own">
+    <div class="box"><h3>La cible</h3>
+<pre class="tree">selo-ops/
+  .claude-plugin/marketplace.json   le catalogue « selo »
+  plugins/
+    selo-flow/    skills, agents, règles, scripts,
+                  gabarits, skins, tests, CHANGELOG.md,
+                  changelog.d/  (fragments du plugin)
+    selo-feed/    hooks, scripts, tests, changelog.d/
+  scripts/plugin-version.mjs        version du plugin
+  scripts/bump-version.mjs          version de Selo Ops
+  VERSION                           Selo Ops seulement
+  api/  web/  desktop/              inchangés
+  .planning/changelog.d/            fragments de Selo Ops</pre>
+      <p class="muted">Deux versions côte à côte, jamais mêlées : <code>VERSION</code> (0.144) pour l’app, <code>plugin.json</code> (3.21.0) pour chaque plugin. Le plugin devient un composant de <code>selo.yaml</code>, avec ses tests.</p></div>
+    <div class="box"><h3>Les étapes</h3><ol class="steps">
+      <li><span>Dans un worktree de selo-ops : copier les deux plugins, le catalogue et le script de version, en un commit qui cite le dernier commit de web-factory (c08029a). L’histoire reste dans web-factory. Se défait d’un revert.</span></li>
+      <li><span>Brancher : le composant « plugin » dans <code>selo.yaml</code> et ses tests ; les règles du plugin dans le CLAUDE.md de selo-ops ; les deux dossiers de fragments séparés dans les scripts de merge ; les autorisations périmées retirées.</span></li>
+      <li><span>Merger sur main. Rien ne change encore : les sessions tournent toujours sur la copie en cache venue de webapp-factory.</span></li>
+      <li><span>Basculer le catalogue « selo » vers une copie propre de selo-ops (un checkout réservé aux versions, jamais le main partagé), à version égale, 3.21.0. Mettre à jour selo-ops, ariastore, tools-factory, puis une session neuve dans chacun pour vérifier.</span></li>
+      <li><span>Geler webapp-factory : un mot dans son README, plus aucun commit. samples et docs y restent.</span></li>
+      <li class="hl"><span>Seulement alors construire les deux modes, la review et la réflexion, dans selo-ops : le plugin qui écrit et Selo Ops qui lit changent dans le même commit, sans l’ordre forcé du premier brouillon.</span></li>
+      <li><span>Kookiz, plus tard (point 7).</span></li>
+    </ol></div>
+  </div>
+  <div class="own">
+    <div class="box"><h3>Les risques</h3><ul>
+      <li><b>Le main partagé.</b> Si le catalogue pointe sur le main de selo-ops, une mise à jour embarque les modifications non commitées des autres sessions, pour tous les projets. D’où le checkout réservé (étape 4). <span class="tag up">pas vérifié</span> qu’un catalogue « dossier » accepte un worktree.</li>
+      <li><b>Deux versions, deux journaux.</b> Les scripts de merge de selo-ops ne doivent pas ranger un fragment du plugin dans le journal de l’app, ni l’inverse.</li>
+      <li><b>Les worktrees.</b> Chaque worktree de selo-ops portera une copie du plugin (environ 300 fichiers). Sans danger, mais une session qui modifie le plugin modifie la source, pas ce qu’elle exécute : il faut une session neuve pour l’essayer.</li>
+      <li><b>L’accès.</b> Qui veut le plugin doit pouvoir lire tout le dépôt de Selo Ops. Pour toi, rien ne change ; pour les collègues de Kookiz, oui. <span class="tag up">pas vérifié</span> : la visibilité des dépôts GitHub.</li>
+      <li><b>La refonte pendant le déménagement.</b> Les faire en même temps mélangerait deux pannes possibles : d’où l’ordre ci-dessus.</li>
+      <li><b>Reconstruction au merge :</b> pas de risque, vérifié.</li></ul></div>
+    <div class="box"><h3>Ce que chaque projet doit faire</h3><table class="tb"><thead><tr><th style="width:30%">Projet</th><th>Quoi</th><th style="width:22%">Quand</th></tr></thead><tbody>
+      <tr><td>Tes réglages Claude Code</td><td data-l="Quoi">Le chemin du catalogue « selo » ; mettre à jour selo-feed</td><td data-l="Quand">étape 4</td></tr>
+      <tr><td>selo-ops</td><td data-l="Quoi">Son <code>.claude/settings.json</code> ; ses autorisations périmées</td><td data-l="Quand">étapes 2 et 4</td></tr>
+      <tr><td>ariastore, tools-factory</td><td data-l="Quoi">Le chemin du catalogue dans <code>.claude/settings.json</code>, puis <code>claude plugin update</code> ; tools-factory, ses autorisations périmées</td><td data-l="Quand">étape 4</td></tr>
+      <tr><td>samples/todo-app</td><td data-l="Quoi">Rien : déjà cassé, reste avec webapp-factory</td><td data-l="Quand">–</td></tr>
+      <tr><td>Kookiz</td><td data-l="Quoi">Rien au déménagement. Pour la nouvelle boucle : remplacer sa copie 2.4.0, et choisir comment ses collègues reçoivent le plugin sans Selo Ops</td><td data-l="Quand">point 7</td></tr>
+    </tbody></table></div>
+  </div>
+</section>
+
+<section class="sec" id="cout">
+  <div class="sechead"><h2>11. Ce que ça coûte, ce que ça ne gagne pas</h2></div>
+  <div class="own">
+    <div class="box"><h3>Ce que ça coûte</h3><ul>
+      <li><b>Neuf réglages par projet :</b> plus de choses à comprendre. Les préréglages évitent d’y toucher ; les anciens « Mode » et « Merge automatique » doivent être lus encore une version, puis convertis, comme le fait déjà le script des réglages pour <code>SELO_LAND</code>.</li>
+      <li><b>« Si utile » :</b> un jugement du modèle à la fin de chaque travail, en jetons ; et un changement risqué mal jugé merge sans ton regard. La raison affichée sur chaque « Terminé » est là pour le repérer.</li>
+      <li><b>La branche cible :</b> le merge du plugin et les scripts de selo-ops supposent une seule base ; merger dans <code>feat/user/daniel</code> demande de les changer, et le repère doit savoir où un travail est arrivé.</li>
+      <li><b>Le préréglage Prudent :</b> chaque travail s’arrête pour ta relecture. Tu gagnes en sûreté, pas en temps.</li>
+      <li><b>La réflexion :</b> un tour de plus pour chaque travail freiné, et de nouvelles propositions à trancher. Mal tenue, elle empile les règles : elle doit aussi en retirer.</li>
+      <li><b>Le déménagement :</b> aucun gain visible à lui seul, et un moment fragile à la bascule du catalogue.</li>
+      <li><b>La refonte entière :</b> toutes les skills réécrites. Pendant ce temps, ton travail quotidien passe par un flux en chantier : à éprouver sur selo-ops d’abord.</li></ul></div>
+    <div class="box"><h3>Ce que ça ne gagne pas</h3><ul>
+      <li>Tout automatique ne fait pas mieux que le premier brouillon : c’est le même flux, réglé.</li>
+      <li>Le repère et les branches ne disent pas ce qui se passe après la cible : le passage de <code>feat/user/daniel</code> à <code>develop</code> reste hors de Selo Ops.</li>
+      <li>Ton exemple du préréglage Développeur, Kookiz, est justement le projet qui n’est pas sur le plugin : il arrive en dernier.</li>
+      <li><b>Rien ne mesure encore que la boucle s’améliore.</b> Sans un chiffre suivi dans le temps (blocages par travail, corrections par review), on ne saura pas si la réflexion sert. Une courbe dans Stats y suffirait ; elle n’est pas dessinée ici.</li>
+      <li>Les questions imprévues, les permissions et les erreurs restent ce qu’elles sont.</li></ul></div>
+  </div>
+  <p class="note"><b>Pas vérifié :</b> si « Merge automatique » est activé sur ton Selo Ops ; si une session reprise remet son travail en file sans consigne de plus ; si Kookiz exige une relecture par pull request sur Azure ; la visibilité des dépôts GitHub ; qu’un catalogue « dossier » accepte un worktree ; que « Featuser Daniel » soit bien <code>feat/user/daniel</code>, et comment elle rejoint <code>develop</code>.</p>
+</section>
+</main>
+</body>
+</html>

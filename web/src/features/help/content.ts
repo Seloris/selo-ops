@@ -326,5 +326,6 @@ export const settings: Row[] = [
   { head: "help.settings.routing.head", text: "help.settings.routing.text" },
   { head: "help.settings.mode.head", text: "help.settings.mode.text" },
   { head: "help.settings.questions.head", text: "help.settings.questions.text" },
+  { head: "help.settings.flow.head", text: "help.settings.flow.text" },
   { head: "help.settings.models.head", text: "help.settings.models.text" },
 ];

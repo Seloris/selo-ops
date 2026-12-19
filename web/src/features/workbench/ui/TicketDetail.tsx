@@ -14,15 +14,15 @@ import { editedFieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./Ti
 import type { UploadAttachment } from "../../sessions/ui/useAttachments.ts";
 import { TicketFiles } from "./TicketFiles.tsx";
 import { intakeTokensText } from "./ticketTokens.ts";
-import { DueTag, dueDateText, EffortPill, SizeBadge, TicketSessions, TypeChip, typeLabel } from "./TicketParts.tsx";
+import { DueTag, dueDateText, EffortPill, SizeBadge, ReviewWaitTag, TicketSessions, TicketSteps, TypeChip, typeLabel } from "./TicketParts.tsx";
 import { localDay } from "../../projects/ui/changelog.ts";
 import { groupedLinks, linksOf } from "./ticketSessions.ts";
+import { reviewWaitOf } from "./ticketSteps.ts";
 import { SIZES, sizeTint, type TodoSize } from "./todoView.ts";
 import styles from "./Tickets.module.css";
 
 type Session = components["schemas"]["SessionRow"];
 const AGE_UNITS = { s: "s", min: "min", h: "h", d: "j" };
-const TRACK: readonly TicketStatus[] = ["new", "accepted", "in_progress", "ready", "done"];
 const sessionLink = (id: string) => `/?session=${encodeURIComponent(id)}`;
 
 const ACTION_ICONS: Record<TicketAction, ReactNode> = {
@@ -39,7 +39,7 @@ const ACTION_ICONS: Record<TicketAction, ReactNode> = {
 };
 
 // `workbench` FR-48, FR-49, FR-52: one detail for the three types: its head (type, number, status menu, title), its
-// sessions, the track of the statuses, the actions of its status, its fiche, then its links and its history; a card of its
+// sessions, its work's steps (`session` BR-91), the actions of its status, its fiche, then its links and its history; a card of its
 // own (`ticket` BR-08) its head alone; `pr` the PR's own detail below (FR-03, FR-27).
 export function TicketDetail({
   card,
@@ -90,7 +90,6 @@ export function TicketDetail({
   const [isStatusOpen, setStatusOpen] = useState(false);
   const [draft, setDraft] = useState<TicketDraft | null>(null);
   const ticket = card.ticket;
-  const nowIndex = TRACK.indexOf(card.status);
   const age = (iso: string) => formatAge(now - new Date(iso).getTime(), AGE_UNITS);
   const isLaunch = (a: TicketAction) => a === "launchDev" || a === "launchFix";
   const intakeTokens = intakeTokensText(ticket?.intakeTokens);
@@ -159,17 +158,24 @@ export function TicketDetail({
           </p>
         )}
       </header>
-      {ticket !== null && <TicketSessions links={sessionLinks}sessions={sessions} linkOf={sessionLink} />}
-      {card.status !== "archived" && (
-        <ol className={styles.track} aria-label={t("workbench.ticket.track")}>
-          {TRACK.map((status, index) => (
-            <li key={status} data-now={index === nowIndex || undefined} data-past={index < nowIndex || undefined}>
-              {columnLabel(status)}
-            </li>
-          ))}
-        </ol>
+      {ticket !== null && <TicketSessions links={sessionLinks} sessions={sessions} linkOf={sessionLink} />}
+      {ticket !== null && <TicketSteps ticket={ticket} />}
+      {/* FR-76: a review waiting on the person, and « Relire », which opens its session's review. */}
+      {ticket !== null && reviewWaitOf(ticket) !== null && (
+        <p className={styles.detailMeta}>
+          <ReviewWaitTag ticket={ticket} />
+          {ticket.review?.reason && <span> {ticket.review.reason}</span>}
+          {ticket.sessionId !== null && (
+            <>
+              {" · "}
+              <Link className={styles.link} to={sessionLink(ticket.sessionId)}>
+                {t("workbench.ticket.reread")}
+              </Link>
+            </>
+          )}
+        </p>
       )}
-      {stallText(card, now, sessions) !== null && draft === null && <p className={styles.detailMeta}>{stallText(card, now, sessions)}</p>}
+      {stallText(card, sessions) !== null && draft === null && <p className={styles.detailMeta}>{stallText(card, sessions)}</p>}
       {ticket !== null && draft === null && (
         <div className={styles.detailActions}>
           {actionsOf(card).map((action) =>
@@ -343,10 +349,15 @@ function eventLabel(h: { kind: string; from: string | null; to: string | null; m
   return t(`workbench.ticket.event.${h.kind}` as MessageKey);
 }
 
-function historyText(h: { kind: string; from: string | null; to: string | null; reason?: "launched" | "accepted" }): string {
-  const label = (v: string | null) => (v === null ? "" : h.kind === "type" ? typeLabel(v as Card["type"]) : (COLUMNS as readonly string[]).includes(v) ? columnLabel(v as TicketStatus) : v.slice(0, 12));
-  if (h.kind === "type" && h.reason !== undefined) return `${label(h.from)} → ${label(h.to)} · ${t(`workbench.ticket.typeReason.${h.reason}`)}`;
-  if (h.kind === "type" || h.kind === "status" || h.kind === "launched") return h.from === null ? label(h.to) : `${label(h.from)} → ${label(h.to)}`;
+// `ticket` BR-09: the history keeps the statuses written before the steps (`session` BR-91), worded as they were then.
+const HISTORY_STATUSES: readonly string[] = [...COLUMNS, "in_progress", "ready"];
+// `ticket` BR-09: why a session was attached (BR-27, BR-28) or a status moved by acting on its session (BR-29).
+function historyText(h: Pick<components["schemas"]["TicketEvent"], "kind" | "from" | "to" | "reason">): string {
+  const label = (v: string | null) => (v === null ? "" : h.kind === "type" ? typeLabel(v as Card["type"]) : HISTORY_STATUSES.includes(v) ? t(`workbench.ticket.status.${v}` as MessageKey) : v.slice(0, 12));
+  if (h.kind === "type" && (h.reason === "launched" || h.reason === "accepted")) return `${label(h.from)} → ${label(h.to)} · ${t(`workbench.ticket.typeReason.${h.reason}`)}`;
+  const why = h.reason === undefined || h.reason === "launched" || h.reason === "accepted" ? null : t(`workbench.ticket.eventReason.${h.reason}`);
+  if (h.kind === "session") return why ?? "";
+  if (h.kind === "type" || h.kind === "status" || h.kind === "launched") return `${h.from === null ? label(h.to) : `${label(h.from)} → ${label(h.to)}`}${why === null ? "" : ` · ${why}`}`;
   if (h.kind === "created") return t("workbench.ticket.createdIn", { status: label(h.to) });
   // `ticket` BR-12: a bug research that failed or answered out of shape, its error worded.
   if (h.kind === "research_failed") return h.to !== null && RESEARCH_ERRORS.has(h.to) ? t(`workbench.ticket.researchError.${h.to}` as MessageKey) : (h.to ?? "");

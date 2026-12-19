@@ -44,6 +44,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
   counter += 1;
   return {
     id: `s${counter}`,
+    review: null,
     projectId: "p-ledger",
     branch: "main",
     folder: "~/code/ledger-api",
@@ -914,18 +915,27 @@ describe("landingLineOf (sessions-live FR-105)", () => {
   });
 
   it("reads « en cours » until the landing session is done, then « mergé », an « Échec » left winning", () => {
-    const landing = buildSession({ isLanding: true, state: "working" });
-    const landed = buildSession({ landedBy: landing.id, landingEntry: { worktree: "w", status: "ready" } });
+    const landed0 = buildSession();
+    const landing = buildSession({ isLanding: true, state: "working", landingWorks: [{ worktree: "w", sessionId: landed0.id, step: "merged", commit: null, reason: null }] });
+    const landed = buildSession({ id: landed0.id, landedBy: landing.id, landingEntry: { worktree: "w", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false } });
     expect(landingLineOf(landed, [landed, landing])?.kind).toBe("landing");
     expect(landingLineOf(landed, [landed, { ...landing, state: "awaiting-answer" }])?.kind).toBe("landing");
     expect(landingLineOf(landed, [landed, { ...landing, state: "job-done" }])?.kind).toBe("landed");
     expect(landingLineOf({ ...landed, landingEntry: null }, [landed, { ...landing, isClosed: true, state: "stopped" }])?.kind).toBe("landed");
-    expect(landingLineOf({ ...landed, landingEntry: { worktree: "w", status: "failed" } }, [landed, { ...landing, state: "job-done" }])).toEqual({ kind: "entry", worktree: "w", status: "failed" });
+    expect(landingLineOf({ ...landed, landingEntry: { worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false } }, [landed, { ...landing, state: "job-done" }])).toEqual({ kind: "entry", worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false });
+  });
+
+  it("reads « Retiré de la file », never « Mergé », when the landing's work did not merge (`session` BR-63)", () => {
+    const landing = buildSession({ isLanding: true, state: "job-done", landingWorks: [] });
+    const landed = buildSession({ landedBy: landing.id, landingEntry: null });
+    expect(landingLineOf(landed, [landed, landing])).toEqual({ kind: "removed", session: landing });
+    const later = { ...landing, landingWorks: [{ worktree: "w", sessionId: landed.id, step: "later" as const, commit: null, reason: "Retiré de la file" }] };
+    expect(landingLineOf(landed, [landed, later])?.kind).toBe("removed");
   });
 
   it("falls back on the worktree's landing entry", () => {
-    const s = buildSession({ landingEntry: { worktree: "size-guide", status: "failed" } });
-    expect(landingLineOf(s, [s])).toEqual({ kind: "entry", worktree: "size-guide", status: "failed" });
+    const s = buildSession({ landingEntry: { worktree: "size-guide", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false } });
+    expect(landingLineOf(s, [s])).toEqual({ kind: "entry", worktree: "size-guide", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false });
     expect(landingLineOf(buildSession(), [])).toBeNull();
   });
 });
@@ -1112,7 +1122,8 @@ describe("mergedSessionsOf (`session` BR-58)", () => {
   const notPinned = () => false;
   const ids = (list: Session[]) => list.map((s) => s.id);
   const agent = buildSession({ id: "agent", isDevAgent: true, isOrchestrator: true, state: "turn-ended" });
-  const train = buildSession({ id: "train", isLanding: true, parentId: "agent", state: "job-done" });
+  const merged = (sessionId: string, worktree = sessionId) => ({ worktree, sessionId, step: "merged" as const, commit: null, reason: null });
+  const train = buildSession({ id: "train", isLanding: true, parentId: "agent", state: "job-done", landingWorks: [merged("first"), merged("second")] });
   const first = buildSession({ id: "first", landedBy: "train", state: "job-done" });
   const second = buildSession({ id: "second", landedBy: "train", state: "turn-ended" });
 
@@ -1129,15 +1140,22 @@ describe("mergedSessionsOf (`session` BR-58)", () => {
   });
 
   it("keeps a landed session whose entry is still « Prêt » or « Échec », or whose landing has not ended", () => {
-    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "ready" } }], notPinned))).toEqual(["train"]);
-    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "failed" } }], notPinned))).toEqual(["train"]);
+    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false } }], notPinned))).toEqual(["train"]);
+    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false } }], notPinned))).toEqual(["train"]);
     expect(mergedSessionsOf([{ ...train, state: "working" }, first], notPinned)).toEqual([]);
     expect(mergedSessionsOf([{ ...train, state: "stopped" }, first], notPinned)).toEqual([]);
     expect(mergedSessionsOf([buildSession({ landedBy: "gone", state: "job-done" })], notPinned)).toEqual([]);
   });
 
+  it("never takes a work only removed from the queue (BR-63), its worktree's merge read too", () => {
+    const removed = { ...train, landingWorks: [merged("second"), { ...merged("first"), step: "later" as const, reason: "Retiré de la file" }] };
+    expect(ids(mergedSessionsOf([removed, first, second], notPinned))).toEqual(["train", "second"]);
+    const byWorktree = { ...train, landingWorks: [merged("relanded", "first-wt")] };
+    expect(ids(mergedSessionsOf([byWorktree, { ...first, folder: "C:/WS/ops/.claude/worktrees/first-wt" }], notPinned))).toEqual(["train", "first"]);
+  });
+
   it("scopes the detail's to its landing", () => {
-    const other = buildSession({ id: "other", isLanding: true, state: "job-done" });
+    const other = buildSession({ id: "other", isLanding: true, state: "job-done", landingWorks: [merged("third")] });
     const sessions = [train, first, other, buildSession({ id: "third", landedBy: "other", state: "job-done" })];
     expect(ids(mergedSessionsOf(sessions, notPinned, other))).toEqual(["other", "third"]);
     expect(ids(mergedSessionsOf(sessions, notPinned))).toEqual(["train", "first", "other", "third"]);

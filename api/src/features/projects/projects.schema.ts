@@ -3,7 +3,7 @@ import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { launchedSessionSchema } from "../launches/launches.schema.js";
 import { BLUEPRINT_STATES } from "../sessions/sessions.export.js";
-import { trainWorktreesSchema, WORKTREE_NAME } from "./projects.landings.js";
+import { entryReviewSchema, trainWorktreesSchema, WORKTREE_NAME } from "./projects.landings.js";
 
 // `project` BR-02: the export's states, in the order the page shows them.
 export const blueprintStateSchema = z.enum(BLUEPRINT_STATES).meta({ id: "BlueprintState" });
@@ -168,6 +168,12 @@ export const landingEntrySchema = z
     stall: z.enum(["interrupted", "on_base"]).nullable(),
     // `session` BR-47: the session whose commits hold the entry's commit; null when the export shows none.
     sessionId: z.string().nullable(),
+    // `project` BR-20: the review its work asks (its points: the choices taken without the person), null when none.
+    review: entryReviewSchema.meta({ id: "LandingReview" }).nullable(),
+    // `project` BR-20, `workbench` FR-75: its review present but unreadable or of an unknown kind (« Retenu : review illisible »).
+    isReviewUnreadable: z.boolean(),
+    // `project` BR-20: « Retenu », its review neither validated nor `none`: never landed alone nor by « Tout merger ».
+    isHeld: z.boolean(),
   })
   .meta({ id: "LandingEntry" });
 
@@ -258,8 +264,6 @@ export const baseBranchResponseSchema = z
   .meta({ id: "BaseBranchResponse" });
 export const saveBaseBranchSchema = z.strictObject({ branch: z.string().min(1).max(255) }).meta({ id: "SaveBaseBranch" });
 export type BaseBranchResponse = z.infer<typeof baseBranchResponseSchema>;
-// `workbench` FR-66, `settings` BR-21: « Merge automatique » of « Réglages du projet ».
-export const automergeSchema = z.strictObject({ isOn: z.boolean() }).meta({ id: "Automerge" });
 
 // `workbench` FR-59, `project` BR-16: why a worktree whose work landed is not removed.
 const cleanupSkipSchema = z.enum(["merge_queue", "live_session", "running_app", "locked", "uncommitted"]);
@@ -487,22 +491,6 @@ registry.registerPath({
     500: problem("selo.yaml could not be written (manifest_write_failed)"),
     502: problem("git could not list the branches (git_failed)"),
   },
-});
-
-registry.registerPath({
-  method: "get",
-  path: "/v1/projects/{id}/automerge",
-  summary: "Whether the project's « Merge automatique » is on: its dev agent then lands its « Prêt » entries by itself",
-  request: { params: projectParamsSchema },
-  responses: { 200: { description: "The switch", content: { "application/json": { schema: automergeSchema } } }, 404: problem("No such project") },
-});
-
-registry.registerPath({
-  method: "put",
-  path: "/v1/projects/{id}/automerge",
-  summary: "Switch the project's « Merge automatique » on or off, kept in Selo Ops' own data, a landing running or not",
-  request: { params: projectParamsSchema, body: { content: { "application/json": { schema: automergeSchema } } } },
-  responses: { 200: { description: "The switch saved", content: { "application/json": { schema: automergeSchema } } }, 400: problem("Not a switch"), 404: problem("No such project") },
 });
 
 registry.registerPath({

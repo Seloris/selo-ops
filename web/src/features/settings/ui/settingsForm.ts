@@ -11,21 +11,39 @@ export type Role = Catalog["roles"][number];
 
 export type SeloOpsSettings = SeloSettings["seloOps"];
 
-// `settings` BR-02: the approvals and the questions during the work, in the order the choices show them.
-type Levels = components["schemas"]["ProjectSeloSettings"]["effective"];
-export type Mode = Levels["mode"];
-export type Questions = Levels["questions"];
-export const MODES: Mode[] = ["manual", "supervised", "auto"];
+// `settings` BR-32: the flow settings chosen among values, in the order they show, each with its values in the order
+// the choices show them, its default and the name of its words (`settings.flow.{name}.…`).
+type Levels = components["schemas"]["FlowLevels"];
+export type FlowKey = Exclude<keyof Levels, "SELO_TARGET">;
+export type Questions = Levels["SELO_QUESTIONS"];
+export interface FlowSetting {
+  key: FlowKey;
+  name: string;
+  values: readonly string[];
+  fallback: string;
+}
+export const FLOW: readonly FlowSetting[] = [
+  { key: "SELO_QUESTIONS", name: "questions", values: ["none", "unforeseen", "business", "all"], fallback: "all" },
+  { key: "SELO_COMMITS", name: "commits", values: ["auto", "ask"], fallback: "ask" },
+  { key: "SELO_SINGLE_COMMIT", name: "singleCommit", values: ["on", "off"], fallback: "off" },
+  { key: "SELO_WORKTREE", name: "worktree", values: ["always", "never"], fallback: "never" },
+  { key: "SELO_REVIEW", name: "review", values: ["useful", "always"], fallback: "useful" },
+  { key: "SELO_CODE_REVIEW", name: "codeReview", values: ["no", "open", "useful", "always"], fallback: "useful" },
+  { key: "SELO_MERGE", name: "merge", values: ["auto", "ask"], fallback: "ask" },
+  { key: "SELO_REFLECTION", name: "reflection", values: ["notes", "propose", "off"], fallback: "notes" },
+];
 export const QUESTIONS: Questions[] = ["none", "unforeseen", "business", "all"];
+// app FR-08: « Un seul commit par travail » keeps its switch; the others are choices.
+export const USER_FLOW = FLOW.filter((f) => f.key !== "SELO_SINGLE_COMMIT");
+type UserFlowKey = Exclude<FlowKey, "SELO_SINGLE_COMMIT">;
 
-// The window's choices: the preset, each role's model ("" follows the preset), routing, one commit per work, the mode and questions, then Selo Ops' own.
+// The window's choices: the preset, each role's model ("" follows the preset), routing, one commit per work, the flow settings, then Selo Ops' own.
 export interface SettingsChoices {
   preset: string;
   roles: Record<Role, string>;
   isRouting: boolean;
   isSingleCommit: boolean;
-  mode: Mode;
-  questions: Questions;
+  flow: Record<UserFlowKey, string>;
   // app FR-13: « Lancer les sessions en CLI » (`settings` BR-05).
   isCliLaunch: boolean;
   // app FR-13: « Moniteur de bugs : écoute des sessions » (`bug-monitor` BR-03).
@@ -65,12 +83,12 @@ export function refusedPaths(problem: unknown, sent: SettingChanges | undefined)
 
 export const roleKey = (role: Role) => `SELO_MODEL_${role.toUpperCase()}` as SettingKey;
 
-// As the selo plugin reads a value: trimmed, empty as absent.
+// As the selo plugin's manifest reads a model: trimmed, empty as absent.
 const set = (v: string | null) => (v !== null && v.trim() !== "" ? v.trim() : null);
 
-// `settings` BR-02: an unknown mode or questions value reads as its default.
-export const modeOf = (value: string | null): Mode => MODES.find((m) => m === set(value)) ?? "manual";
-export const questionsOf = (value: string | null): Questions => QUESTIONS.find((q) => q === set(value)) ?? "all";
+// `settings` BR-32: an unknown or absent value reads as the setting's default; the raw value compared, as the plugin's
+// settings.mjs and the API read a flow setting (only "" is absent, " always" unknown).
+export const flowOf = (setting: FlowSetting, value: string | null): string => setting.values.find((v) => v === value) ?? setting.fallback;
 
 // `settings` BR-02: an unknown preset reads as the default one.
 export function presetOf(value: string | null, catalog: Catalog): string {
@@ -84,8 +102,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     roles: Object.fromEntries(catalog.roles.map((role) => [role, set(values[roleKey(role)]) ?? ""])) as Record<Role, string>,
     isRouting: values.SELO_ROUTING === "on",
     isSingleCommit: values.SELO_SINGLE_COMMIT === "on",
-    mode: modeOf(values.SELO_MODE),
-    questions: questionsOf(values.SELO_QUESTIONS),
+    flow: Object.fromEntries(USER_FLOW.map((f) => [f.key, flowOf(f, values[f.key])])) as Record<UserFlowKey, string>,
     isCliLaunch: seloOps.cliLaunch,
     isBugMonitor: seloOps.bugMonitor,
     isAutoCleanup: seloOps.autoCleanup,
@@ -101,6 +118,36 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     archivedDays: String(seloOps.archivedDays),
     quotaThreshold: String(seloOps.quotaThreshold),
   };
+}
+
+type ProjectSettings = components["schemas"]["ProjectSeloSettings"];
+type ProjectChanges = components["schemas"]["ProjectSeloSettingChanges"];
+export type ProjectChoice = ProjectSettings["choice"];
+// `settings` BR-34: the two choices « Revue » offers; « Personnalisé » only read.
+export const REVIEW_CHOICES = ["functional", "functionalDev"] as const satisfies readonly ProjectChoice[];
+export const INHERIT = "inherit";
+
+// projects FR-26: what a row shows, a save in flight its choice at once; « Hérité » while the project's file lacks the
+// key, else its value, an unknown or empty one read as the default (`settings` BR-08, BR-32).
+export function shownFlowOf(setting: FlowSetting, settings: ProjectSettings, saving: ProjectChanges | undefined): string {
+  const pending = saving?.[setting.key];
+  if (pending !== undefined) return pending ?? INHERIT;
+  const raw = settings.values[setting.key];
+  return raw === null ? INHERIT : flowOf(setting, raw);
+}
+
+// projects FR-26: « Branche cible » as the API takes it (the selo plugin's rule), so a refused name is said in French.
+export const isBranchName = (name: string) => /^[\w][\w./-]*$/u.test(name) && !name.includes("..") && !name.endsWith(".lock") && !name.endsWith("/");
+
+// projects FR-26: a choice being saved shows at once; any other save keeps the read one until the answer derives it.
+export const shownChoiceOf = (settings: ProjectSettings, saving: ProjectChanges | undefined): ProjectChoice => saving?.choice ?? settings.choice;
+
+// sessions-live FR-222: « Nouveau worktree » from « Worktree », the project's file over the user's, any value but
+// « Toujours », an empty one included, reading as « Jamais » (BR-32: the session's env takes the project's key whatever
+// its value); null while neither holds it, FR-49's last choice then holding.
+export function worktreeDefaultOf(projectRaw: string | null, userRaw: string | null | undefined): boolean | null {
+  const raw = projectRaw ?? userRaw ?? null;
+  return raw === null ? null : raw === "always";
 }
 
 // app FR-13: the monitor runs only beside the CLI mode (`bug-monitor` BR-02), so its switch waits for the first one.
@@ -149,9 +196,11 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   }
   if (current.isRouting !== initial.isRouting) changes.SELO_ROUTING = current.isRouting ? "on" : null;
   if (current.isSingleCommit !== initial.isSingleCommit) changes.SELO_SINGLE_COMMIT = current.isSingleCommit ? "on" : null;
-  // `settings` BR-03: « Manuel » and « Toutes » leave `env`.
-  if (current.mode !== initial.mode) changes.SELO_MODE = current.mode === "manual" ? null : current.mode;
-  if (current.questions !== initial.questions) changes.SELO_QUESTIONS = current.questions === "all" ? null : current.questions;
+  // `settings` BR-03: a flow setting's default leaves `env`.
+  for (const f of USER_FLOW) {
+    const value = current.flow[f.key as UserFlowKey];
+    if (value !== initial.flow[f.key as UserFlowKey]) changes[f.key] = value === f.fallback ? null : value;
+  }
   // `settings` BR-05: kept by Selo Ops, not in `env`.
   const seloOps: NonNullable<SettingChanges["seloOps"]> = {};
   if (current.isCliLaunch !== initial.isCliLaunch) seloOps.cliLaunch = current.isCliLaunch;

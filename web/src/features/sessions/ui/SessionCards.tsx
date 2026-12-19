@@ -16,6 +16,7 @@ import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, Commit
 import { WorktreeMark, type SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, fullTitleOf, requestLineOf, workLabel } from "./sessionText.ts";
 import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
+import { childReviewCount } from "./reviewView.ts";
 import { FoldButton, SubSessionList } from "./SubSessions.tsx";
 import { WaitView } from "./WaitView.tsx";
 import styles from "./SessionCards.module.css";
@@ -152,7 +153,7 @@ export function SessionCards({
             {/* sessions-live FR-91, FR-156: the chevron folding the card's worktrees and sub-sessions. */}
             {onFold && (works.length > 0 || childCount > 0) && (
               <div className={styles.command}>
-                <FoldButton count={childCount}worksCount={works.length} depth={0} isFolded={isFolded} onToggle={() => onFold(s.id)} />
+                <FoldButton count={childCount} worksCount={works.length} depth={0} isFolded={isFolded} onToggle={() => onFold(s.id)} reviewCount={childReviewCount(subSessions)} />
               </div>
             )}
             {/* sessions-live FR-156: a landing's worktrees, a line each on its card. */}

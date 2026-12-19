@@ -2575,10 +2575,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Each of the session's files (those it wrote and those of its recorded commits), with its status and lines added and removed over its recorded commits and its uncommitted part, read from git */
+        /** Each of the session's files (those it wrote and those of its recorded commits), with its status and lines added and removed over its recorded commits and its uncommitted part, read from git; with `since`, a reviewed commit, its tree against the working tree (isAvailable false when it is not recorded or gone) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    since?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -2929,6 +2931,321 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/review/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Valider et merger »: record the review validated, then launch the landing of its worktree's « Prêt » entry; a plan's sends its build as a reply (`session` BR-94) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        runId: string;
+                        sha?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Validated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewValidated"];
+                    };
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session's current run is not that run (run_changed), or no review waits on it (review_not_pending), or the entry was registered again since the commit sent (entry_changed); a held entry takes a validation whatever its session's run */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/review/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Demander des corrections »: send the points checked (each with its « Plutôt… »), the line comments and the text as `/selo-flow:pilot fix …` (a plan: `/selo-flow:blueprint revise …`), then clear the comments (`session` BR-94) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        runId: string;
+                        /** @default [] */
+                        points?: {
+                            text: string;
+                            /** @default  */
+                            instead?: string;
+                        }[];
+                        /** @default  */
+                        text?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Sent */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session's current run is not that run (run_changed), or no review waits on it (review_not_pending) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Nothing to send (corrections_empty) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/review/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The person's line comments on the session's review (sessions-live FR-216) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The session's line comments, oldest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewComments"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Comment one changed line */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        file: string;
+                        /**
+                         * @default new
+                         * @enum {string}
+                         */
+                        side?: "old" | "new";
+                        line: number;
+                        text: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The comment */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewComment"];
+                    };
+                };
+                /** @description A file, a line or a text not allowed */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/review/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** « Retirer »: a comment removed */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    commentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such comment */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** « Modifier »: a comment's new text */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    commentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        text: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The comment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewComment"];
+                    };
+                };
+                /** @description No such comment */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/sessions/{id}/recreate": {
@@ -5171,97 +5488,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{id}/automerge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Whether the project's « Merge automatique » is on: its dev agent then lands its « Prêt » entries by itself */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The switch */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Automerge"];
-                    };
-                };
-                /** @description No such project */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        /** Switch the project's « Merge automatique » on or off, kept in Selo Ops' own data, a landing running or not */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["Automerge"];
-                };
-            };
-            responses: {
-                /** @description The switch saved */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Automerge"];
-                    };
-                };
-                /** @description Not a switch */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/projects/{id}/worktrees/cleanup": {
         parameters: {
             query?: never;
@@ -7120,7 +7346,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A project's own SELO_MODE and SELO_QUESTIONS (its .claude/settings.local.json), with what they inherit and the effective values */
+        /** A project's own flow settings (its .claude/settings.local.json), with what they inherit, the effective values and the « Revue » choice */
         get: {
             parameters: {
                 query?: never;
@@ -7132,7 +7358,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The project's own selo settings, the inherited and the effective ones */
+                /** @description The project's own flow settings, the inherited and the effective ones, the « Revue » choice */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7161,7 +7387,7 @@ export interface paths {
                 };
             };
         };
-        /** Save a project's own SELO_MODE and SELO_QUESTIONS: the file read again, only these keys of its env block written, null removing one */
+        /** Save a project's own flow settings, or its « Revue » choice: the file read again, only these keys of its env block written, null removing one, SELO_MODE converted */
         put: {
             parameters: {
                 query?: never;
@@ -7177,7 +7403,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The project's own selo settings, the inherited and the effective ones */
+                /** @description The project's own flow settings, the inherited and the effective ones, the « Revue » choice */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7631,7 +7857,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Edit a ticket, switch its type, move its status, choose its size or set its attached files */
+        /** Edit a ticket, switch its type, move a ticket no session is attached to between « À trier », « À lancer » and « Archivé », choose its size or set its attached files */
         patch: {
             parameters: {
                 query?: never;
@@ -7675,6 +7901,15 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description A status move that acts on its session (move_needs_choice), « Review » (step_follows_session), a retired status (status_retired) or a landed ticket's (move_refused): see the move */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
             };
         };
         trace?: never;
@@ -7709,7 +7944,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The ticket, « En cours » */
+                /** @description The ticket, in « Cadrage » */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7756,6 +7991,128 @@ export interface paths {
                 };
                 /** @description Claude Code did not return within 30 s */
                 504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/tickets/{ticketId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a ticket to a column, acting on its session as the action chosen says, a correction from « Review » sent to its session (`ticket` BR-29, `session` BR-92) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TicketMove"];
+                };
+            };
+            responses: {
+                /** @description The ticket moved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ticket"];
+                    };
+                };
+                /** @description No such project or ticket */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The move asks first (move_needs_choice, a correction without its text included), its session's step decides it (step_follows_session), a retired status (status_retired), a stop while its work waits in the merge queue (ready_follows_queue), the move is not one the ticket takes (move_refused), its session takes no reply for a correction (not_resumable), or the launch, the stop or the reply refused */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/tickets/{ticketId}/attach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach a session waiting for the ticket to it, or refuse it for good (`ticket` BR-27, BR-30) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TicketAttach"];
+                };
+            };
+            responses: {
+                /** @description The ticket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ticket"];
+                    };
+                };
+                /** @description No such project or ticket */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session no longer waits for this ticket (not_a_candidate) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9174,7 +9531,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Your project's tickets: id (its number), type, status, title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId; those neither done (« Livré ») nor archived (« Archivé ») unless status lists the statuses you want. */
+        /** Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review). */
         post: {
             parameters: {
                 query?: never;
@@ -9188,7 +9545,7 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        status?: components["schemas"]["TicketStatus"][];
+                        status?: (components["schemas"]["TicketStatus"] | ("in_progress" | "ready"))[];
                     };
                 };
             };
@@ -9261,7 +9618,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« Accepté »). */
+        /** Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« À lancer »). */
         post: {
             parameters: {
                 query?: never;
@@ -9359,7 +9716,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status, any of the six, set by hand as the person's drag: the links no longer move it until it is launched again. */
+        /** Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status as the person's drag: new, accepted or archived set by hand for a ticket not launched (the links no longer move it until it is launched again), framing or building to launch it (or launch it again while it stalls), done to mark it delivered without a merge, new, accepted or archived to stop its session; review and a move its session's step decides are refused (step_follows_session), in_progress and ready too (status_retired), and from review to building a correction asks for its text (move_needs_choice): reply to its session yourself. */
         post: {
             parameters: {
                 query?: never;
@@ -9376,7 +9733,8 @@ export interface paths {
                         type?: components["schemas"]["TicketType"];
                         title?: string;
                         fields?: components["schemas"]["TicketFields"];
-                        status?: components["schemas"]["TicketStatus"];
+                        /** @enum {string} */
+                        status?: "new" | "accepted" | "framing" | "building" | "review" | "done" | "archived" | "in_progress" | "ready";
                         /** @enum {string} */
                         size?: "S" | "M" | "L" | "XL";
                         /** Format: date */
@@ -9622,7 +9980,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket « En cours » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null. */
+        /** Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket in « Cadrage » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null. */
         post: {
             parameters: {
                 query?: never;
@@ -9642,7 +10000,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The ticket, « En cours », with the other project whose dev agent got its work, else null */
+                /** @description The ticket, in « Cadrage », with the other project whose dev agent got its work, else null */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -9657,7 +10015,7 @@ export interface paths {
                             fields: components["schemas"]["TicketFields"];
                             estimate: components["schemas"]["TicketEstimate"];
                             /** @enum {string} */
-                            intake: "auto" | "manual" | "import";
+                            intake: "auto" | "manual" | "import" | "session";
                             rawText: string | null;
                             suggestedType: components["schemas"]["TicketType"] & (string | null);
                             intakeTokens?: components["schemas"]["Tokens"];
@@ -9678,12 +10036,17 @@ export interface paths {
                             attachments?: components["schemas"]["AttachedFile"][];
                             /** Format: date */
                             dueDate?: string | null;
+                            deliveredAt?: string | null;
+                            refusedSessionIds?: string[];
                             history: components["schemas"]["TicketEvent"][];
+                            passage: number;
                             isEstimating: boolean;
                             /** @enum {string|null} */
                             stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | null;
                             landingWorktree: string | null;
                             landingProjectId: string | null;
+                            review: components["schemas"]["TicketReview"];
+                            isHeld: boolean;
                             handedToProjectId: string | null;
                         };
                     };
@@ -9757,7 +10120,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall), automerge (its « Merge automatique ») and mergedSessionCount (the merged sessions archive_merged_sessions would archive). */
+        /** Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall, isHeld: « Retenu » until the person validates its review, never landed) and mergedSessionCount (the merged sessions archive_merged_sessions would archive). */
         get: {
             parameters: {
                 query?: never;
@@ -9797,6 +10160,9 @@ export interface paths {
                                 /** @enum {string|null} */
                                 stall: "interrupted" | "on_base" | null;
                                 sessionId: string | null;
+                                review: components["schemas"]["LandingReview"];
+                                isReviewUnreadable: boolean;
+                                isHeld: boolean;
                                 ticketId: number | null;
                             }[];
                             skippedFiles: string[];
@@ -9806,7 +10172,6 @@ export interface paths {
                                 worktree: string;
                                 worktrees: string[];
                             } | null;
-                            automerge: boolean;
                             mergedSessionCount: number;
                         };
                     };
@@ -9848,7 +10213,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Land entries of your project's « File de merge », only on the person's explicit request or, while automerge is on, its « Prêt » entries by yourself (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks). */
+        /** Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks). */
         post: {
             parameters: {
                 query?: never;
@@ -10776,6 +11141,15 @@ export interface components {
                 worktree: string;
                 /** @enum {string} */
                 status: "ready" | "failed";
+                isHeld: boolean;
+                sha: string;
+                review: {
+                    /** @enum {string} */
+                    kind: "none" | "functional" | "code" | "functional+code" | "plan";
+                    reason: string | null;
+                    points: string[];
+                } | null;
+                isReviewUnreadable: boolean;
             } | null;
             landingVersion: {
                 version: string;
@@ -10792,6 +11166,7 @@ export interface components {
             } | null;
             error: string | null;
             recap: string | null;
+            review: components["schemas"]["SessionReview"];
             commits: {
                 sha: string;
                 subject: string;
@@ -10882,6 +11257,15 @@ export interface components {
             summary: string | null;
             description: string | null;
         };
+        SessionReview: {
+            /** @enum {string} */
+            kind: "none" | "functional" | "code" | "functional+code" | "plan";
+            reason: string | null;
+            points: string[];
+            isValidated: boolean;
+            pass: number;
+            reviewedSha: string | null;
+        } | null;
         /** @enum {string} */
         CloseBlocker: "not-done" | "pending-commit" | "question" | "dirty-files" | "background-tasks" | "subagents";
         Usage: {
@@ -10996,6 +11380,15 @@ export interface components {
                 worktree: string;
                 /** @enum {string} */
                 status: "ready" | "failed";
+                isHeld: boolean;
+                sha: string;
+                review: {
+                    /** @enum {string} */
+                    kind: "none" | "functional" | "code" | "functional+code" | "plan";
+                    reason: string | null;
+                    points: string[];
+                } | null;
+                isReviewUnreadable: boolean;
             } | null;
             landingVersion: {
                 version: string;
@@ -11012,6 +11405,7 @@ export interface components {
             } | null;
             error: string | null;
             recap: string | null;
+            review: components["schemas"]["SessionReview"];
             commits: {
                 sha: string;
                 subject: string;
@@ -11281,6 +11675,25 @@ export interface components {
         ProjectLogoChange: {
             projectId: string;
             logo: components["schemas"]["ProjectLogo"] | null;
+        };
+        ReviewValidated: {
+            /** @enum {string} */
+            landing: "started" | "refused" | "none";
+            refusal: string | null;
+        };
+        ReviewComments: {
+            comments: components["schemas"]["ReviewComment"][];
+        };
+        ReviewComment: {
+            /** Format: uuid */
+            id: string;
+            file: string;
+            /** @enum {string} */
+            side: "old" | "new";
+            line: number;
+            text: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         LaunchedSession: {
             id: string | null;
@@ -11590,7 +12003,16 @@ export interface components {
             /** @enum {string|null} */
             stall: "interrupted" | "on_base" | null;
             sessionId: string | null;
+            review: components["schemas"]["LandingReview"];
+            isReviewUnreadable: boolean;
+            isHeld: boolean;
         };
+        LandingReview: {
+            /** @enum {string} */
+            kind: "none" | "functional" | "code" | "functional+code" | "plan";
+            reason: string | null;
+            points: string[];
+        } | null;
         LaunchTrain: {
             worktrees: string[];
             isQuotaOverride?: boolean;
@@ -11611,9 +12033,6 @@ export interface components {
         };
         SaveBaseBranch: {
             branch: string;
-        };
-        Automerge: {
-            isOn: boolean;
         };
         CleanupPreview: {
             worktrees: components["schemas"]["CleanupWorktree"][];
@@ -11654,7 +12073,7 @@ export interface components {
             };
         };
         NotifyChoice: {
-            states: (components["schemas"]["SessionState"] | "to-validate")[];
+            states: (components["schemas"]["SessionState"] | ("to-validate" | "awaiting-review"))[];
             projects?: {
                 [key: string]: components["schemas"]["ProjectNotify"];
             };
@@ -11664,7 +12083,7 @@ export interface components {
         ProjectNotify: {
             /** @enum {string} */
             mode: "custom" | "none";
-            states: (components["schemas"]["SessionState"] | "to-validate")[];
+            states: (components["schemas"]["SessionState"] | ("to-validate" | "awaiting-review"))[];
         };
         Notifications: {
             notifications: components["schemas"]["Notification"][];
@@ -11674,7 +12093,7 @@ export interface components {
             sessionId: string;
             projectId: string;
             projectName: string;
-            state: components["schemas"]["SessionState"] | ("to-validate" | "waiting" | "paused" | "reminder");
+            state: components["schemas"]["SessionState"] | ("to-validate" | "awaiting-review" | "waiting" | "paused" | "reminder");
             title: string;
             /** Format: date-time */
             createdAt: string;
@@ -12017,8 +12436,13 @@ export interface components {
             SELO_MODEL_EXPLORER: string | null;
             SELO_ROUTING: string | null;
             SELO_SINGLE_COMMIT: string | null;
-            SELO_MODE: string | null;
             SELO_QUESTIONS: string | null;
+            SELO_COMMITS: string | null;
+            SELO_WORKTREE: string | null;
+            SELO_REVIEW: string | null;
+            SELO_CODE_REVIEW: string | null;
+            SELO_MERGE: string | null;
+            SELO_REFLECTION: string | null;
         };
         SeloOpsSettings: {
             cliLaunch: boolean;
@@ -12044,7 +12468,7 @@ export interface components {
                 /** @enum {string} */
                 sound: "chime" | "bell" | "pop" | "ding" | "alert" | "low";
             };
-            done: {
+            review: {
                 on: boolean;
                 /** @enum {string} */
                 sound: "chime" | "bell" | "pop" | "ding" | "alert" | "low";
@@ -12068,29 +12492,62 @@ export interface components {
                 column: number | null;
             } | null;
             values: {
-                SELO_MODE: string | null;
                 SELO_QUESTIONS: string | null;
+                SELO_COMMITS: string | null;
+                SELO_SINGLE_COMMIT: string | null;
+                SELO_WORKTREE: string | null;
+                SELO_REVIEW: string | null;
+                SELO_CODE_REVIEW: string | null;
+                SELO_MERGE: string | null;
+                SELO_REFLECTION: string | null;
+                SELO_TARGET: string | null;
             };
-            inherited: {
-                /** @enum {string} */
-                mode: "manual" | "supervised" | "auto";
-                /** @enum {string} */
-                questions: "all" | "business" | "unforeseen" | "none";
-            };
-            effective: {
-                /** @enum {string} */
-                mode: "manual" | "supervised" | "auto";
-                /** @enum {string} */
-                questions: "all" | "business" | "unforeseen" | "none";
-            };
+            inherited: components["schemas"]["FlowLevels"];
+            effective: components["schemas"]["FlowLevels"];
+            /** @enum {string} */
+            choice: "functional" | "functionalDev" | "custom";
             /** @enum {string|null} */
             warning: "not_ignored" | null;
         };
+        FlowLevels: {
+            /** @enum {string} */
+            SELO_QUESTIONS: "all" | "business" | "unforeseen" | "none";
+            /** @enum {string} */
+            SELO_COMMITS: "ask" | "auto";
+            /** @enum {string} */
+            SELO_SINGLE_COMMIT: "off" | "on";
+            /** @enum {string} */
+            SELO_WORKTREE: "never" | "always";
+            /** @enum {string} */
+            SELO_REVIEW: "useful" | "always";
+            /** @enum {string} */
+            SELO_CODE_REVIEW: "useful" | "no" | "open" | "always";
+            /** @enum {string} */
+            SELO_MERGE: "ask" | "auto";
+            SELO_TARGET: string | null;
+            /** @enum {string} */
+            SELO_REFLECTION: "notes" | "propose" | "off";
+        };
         ProjectSeloSettingChanges: {
+            /** @enum {string} */
+            choice?: "functional" | "functionalDev";
             /** @enum {string|null} */
-            SELO_MODE: "manual" | "supervised" | "auto" | null;
+            SELO_QUESTIONS?: "all" | "business" | "unforeseen" | "none" | null;
             /** @enum {string|null} */
-            SELO_QUESTIONS: "all" | "business" | "unforeseen" | "none" | null;
+            SELO_COMMITS?: "ask" | "auto" | null;
+            /** @enum {string|null} */
+            SELO_SINGLE_COMMIT?: "off" | "on" | null;
+            /** @enum {string|null} */
+            SELO_WORKTREE?: "never" | "always" | null;
+            /** @enum {string|null} */
+            SELO_REVIEW?: "useful" | "always" | null;
+            /** @enum {string|null} */
+            SELO_CODE_REVIEW?: "useful" | "no" | "open" | "always" | null;
+            /** @enum {string|null} */
+            SELO_MERGE?: "ask" | "auto" | null;
+            SELO_TARGET?: string | null;
+            /** @enum {string|null} */
+            SELO_REFLECTION?: "notes" | "propose" | "off" | null;
         };
         SeloSettingChanges: {
             /** @enum {string|null} */
@@ -12110,9 +12567,19 @@ export interface components {
             /** @enum {string|null} */
             SELO_SINGLE_COMMIT?: "on" | null;
             /** @enum {string|null} */
-            SELO_MODE?: "supervised" | "auto" | null;
-            /** @enum {string|null} */
             SELO_QUESTIONS?: "business" | "unforeseen" | "none" | null;
+            /** @enum {string|null} */
+            SELO_COMMITS?: "auto" | null;
+            /** @enum {string|null} */
+            SELO_WORKTREE?: "always" | null;
+            /** @enum {string|null} */
+            SELO_REVIEW?: "always" | null;
+            /** @enum {string|null} */
+            SELO_CODE_REVIEW?: "no" | "open" | "always" | null;
+            /** @enum {string|null} */
+            SELO_MERGE?: "auto" | null;
+            /** @enum {string|null} */
+            SELO_REFLECTION?: "propose" | "off" | null;
             seloOps?: {
                 cliLaunch?: boolean;
                 bugMonitor?: boolean;
@@ -12207,6 +12674,7 @@ export interface components {
             archivedCount: number;
             archivedLandedShas: string[];
             archivedWaitingWorktrees: string[];
+            gaps: components["schemas"]["TicketGap"][];
         };
         Ticket: {
             id: number;
@@ -12217,7 +12685,7 @@ export interface components {
             fields: components["schemas"]["TicketFields"];
             estimate: components["schemas"]["TicketEstimate"];
             /** @enum {string} */
-            intake: "auto" | "manual" | "import";
+            intake: "auto" | "manual" | "import" | "session";
             rawText: string | null;
             suggestedType: components["schemas"]["TicketType"] & (string | null);
             intakeTokens?: components["schemas"]["Tokens"];
@@ -12238,17 +12706,22 @@ export interface components {
             attachments?: components["schemas"]["AttachedFile"][];
             /** Format: date */
             dueDate?: string | null;
+            deliveredAt?: string | null;
+            refusedSessionIds?: string[];
             history: components["schemas"]["TicketEvent"][];
+            passage: number;
             isEstimating: boolean;
             /** @enum {string|null} */
             stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | null;
             landingWorktree: string | null;
             landingProjectId: string | null;
+            review: components["schemas"]["TicketReview"];
+            isHeld: boolean;
         };
         /** @enum {string} */
         TicketType: "dev" | "idea" | "bug";
         /** @enum {string} */
-        TicketStatus: "new" | "accepted" | "in_progress" | "ready" | "done" | "archived";
+        TicketStatus: "new" | "accepted" | "framing" | "building" | "review" | "done" | "archived";
         TicketFields: {
             description?: string;
             text?: string;
@@ -12285,9 +12758,23 @@ export interface components {
             from: string | null;
             to: string | null;
             /** @enum {string} */
-            reason?: "launched" | "accepted";
+            reason?: "launched" | "accepted" | "cite" | "resume" | "next" | "created" | "stopped" | "delivered" | "corrected";
             /** @enum {string} */
             mode?: "orchestrator";
+        };
+        TicketReview: {
+            /** @enum {string} */
+            kind: "none" | "functional" | "code" | "functional+code" | "plan";
+            reason: string | null;
+        } | null;
+        TicketGap: {
+            ticketId: number;
+            /** @enum {string} */
+            kind: "stalled" | "attach" | "undelivered";
+            /** @enum {string|null} */
+            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | null;
+            sessionId: string | null;
+            fixes: ("resume" | "relaunch" | "deliver" | "attach" | "refuse" | "reopen")[];
         };
         TicketInput: {
             type: components["schemas"]["TicketType"];
@@ -12339,12 +12826,24 @@ export interface components {
             title?: string;
             type?: components["schemas"]["TicketType"];
             fields?: components["schemas"]["TicketFields"];
-            status?: components["schemas"]["TicketStatus"];
+            /** @enum {string} */
+            status?: "new" | "accepted" | "framing" | "building" | "review" | "done" | "archived" | "in_progress" | "ready";
             /** @enum {string} */
             size?: "S" | "M" | "L" | "XL";
             attachments?: string[];
             /** Format: date */
             dueDate?: string | null;
+        };
+        TicketMove: {
+            /** @enum {string} */
+            status: "new" | "accepted" | "framing" | "building" | "review" | "done" | "archived" | "in_progress" | "ready";
+            /** @enum {string} */
+            action?: "launch" | "stop" | "deliver" | "relaunch" | "resume" | "correct";
+            text?: string;
+        };
+        TicketAttach: {
+            sessionId: string;
+            isAccepted: boolean;
         };
         TicketSuggestion: {
             type: components["schemas"]["TicketType"];

@@ -94,7 +94,7 @@ describe("a ticket follows the work of its worktree", () => {
     expect((await list()).map((t) => t.landingWorktree)).toEqual([null, WORKTREE]);
   });
 
-  it("never takes a work registered before its hand-off, nor one of the project's own checkout", async () => {
+  it("never takes a work registered before its hand-off, nor one of the project's own checkout, a session done there reading « Mergé » (`session` BR-91)", async () => {
     // Arrange
     session("s-first", "aaaaaaa1");
     session("s-again", "bbbbbbb2");
@@ -109,7 +109,8 @@ describe("a ticket follows the work of its worktree", () => {
     const inCheckout = await list();
 
     // Assert
-    for (const read of [older, inCheckout]) expect(read.map((t) => [t.landingWorktree, t.stall])).toEqual([[null, "session_ended"]]);
+    expect(older.map((t) => [t.landingWorktree, t.status, t.stall])).toEqual([[null, "building", "session_ended"]]);
+    expect(inCheckout.map((t) => [t.landingWorktree, t.status, t.stall])).toEqual([[null, "done", null]]);
   });
 
   it("reads « Livré » once the work landed under another session of its worktree, the board not read meanwhile", async () => {

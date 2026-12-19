@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, launchAvailability, queueCount, segmentOf, statusOf, trainOf, waitingOf, workbenchParams } from "./workbenchView.ts";
+import { errorText, launchAvailability, queueCount, reviewSessionOf, segmentOf, statusOf, trainOf, waitingOf, workbenchParams } from "./workbenchView.ts";
 
 describe("workbenchParams (workbench FR-01, FR-03)", () => {
   it("names the project, the segment and the entry when given", () => {
@@ -21,7 +21,7 @@ describe("workbenchView", () => {
   });
 
   it("reads a stalled entry interrupted, launched as a « Prêt » one, or already landed, never launched (project BR-17)", () => {
-    const stalled = { status: "landing" as const, isOrphan: false, isLaunched: false };
+    const stalled = { status: "landing" as const, isOrphan: false, isLaunched: false, isHeld: false };
     expect(statusOf({ ...stalled, stall: "interrupted" })).toBe("interrupted");
     expect(launchAvailability({ ...stalled, stall: "interrupted" })).toBe("ready");
     expect(launchAvailability({ ...stalled, stall: "interrupted" }, true)).toBe("running");
@@ -31,7 +31,7 @@ describe("workbenchView", () => {
   });
 
   it("shows « Lancer le merge » for a « Prêt » entry not orphan, disabled once launched for its commit", () => {
-    const ready = { status: "ready" as const, isOrphan: false, stall: null, isLaunched: false };
+    const ready = { status: "ready" as const, isOrphan: false, stall: null, isLaunched: false, isHeld: false };
     expect(launchAvailability(ready)).toBe("ready");
     expect(launchAvailability({ ...ready, isLaunched: true })).toBe("launched");
     // `session` BR-49: another landing of the project runs.
@@ -70,13 +70,22 @@ describe("waitingOf (workbench FR-25)", () => {
 });
 
 describe("trainOf (workbench FR-35)", () => {
-  const waiting = [{ worktree: "a" }, { worktree: "b" }, { worktree: "c" }];
+  const waiting = [{ worktree: "a", isHeld: false }, { worktree: "b", isHeld: false }, { worktree: "c", isHeld: false }];
+
+  it("leaves a held entry out, checked or not, and never launches it (`project` BR-20)", () => {
+    const queue = [{ worktree: "a", isHeld: false }, { worktree: "held", isHeld: true }, { worktree: "c", isHeld: false }];
+    expect(trainOf(queue, new Set())).toEqual(["a", "c"]);
+    expect(trainOf(queue, new Set(["a", "held"]))).toEqual(["a", "c"]);
+    expect(trainOf([{ worktree: "held", isHeld: true }], new Set())).toEqual([]);
+    expect(launchAvailability({ status: "ready", isOrphan: false, stall: null, isLaunched: false, isHeld: true })).toBe("hidden");
+    expect(errorText("landing_held")).not.toBe(errorText(null));
+  });
 
   it("takes every waiting entry while fewer than two are checked", () => {
     expect(trainOf(waiting, new Set())).toEqual(["a", "b", "c"]);
     expect(trainOf(waiting, new Set(["b"]))).toEqual(["a", "b", "c"]);
     // A single entry waiting is landed on its own (FR-11).
-    expect(trainOf([{ worktree: "a" }], new Set(["a"]))).toEqual(["a"]);
+    expect(trainOf([{ worktree: "a", isHeld: false }], new Set(["a"]))).toEqual(["a"]);
   });
 
   it("takes the checked entries still waiting, in the queue's order, once two are", () => {
@@ -91,5 +100,28 @@ describe("queueCount (workbench FR-25)", () => {
     expect(queueCount(null, [])).toBe(0);
     expect(queueCount(null, [{}, {}])).toBe(2);
     expect(queueCount({ sessionId: "s", worktree: "a", worktrees: ["a", "b"] }, [{}])).toBe(3);
+  });
+});
+
+describe("reviewSessionOf (workbench FR-75)", () => {
+  const sessions = [
+    { id: "old", updatedAt: "2026-12-16T10:00:00.000Z", state: "job-done", landingEntry: { worktree: "w" } },
+    { id: "new", updatedAt: "2026-12-17T10:00:00.000Z", state: "job-done", landingEntry: { worktree: "w" } },
+    { id: "other", updatedAt: "2026-12-17T11:00:00.000Z", state: "job-done", landingEntry: { worktree: "x" } },
+    { id: "none", updatedAt: "2026-12-17T12:00:00.000Z", state: "job-done", landingEntry: null },
+  ];
+
+  it("takes the entry's own session, else the newest one of its worktree, else none", () => {
+    expect(reviewSessionOf({ worktree: "w", sessionId: "s1" }, sessions)).toEqual({ id: "s1", isCorrecting: false });
+    // Registered again after a conflict by the landing session: found by its worktree.
+    expect(reviewSessionOf({ worktree: "w", sessionId: null }, sessions)).toEqual({ id: "new", isCorrecting: false });
+    expect(reviewSessionOf({ worktree: "z", sessionId: null }, sessions)).toBeNull();
+    expect(reviewSessionOf({ worktree: "w", sessionId: null })).toBeNull();
+  });
+
+  it("reads its corrections pass at work while its session works, nothing to review until its next footer", () => {
+    const working = [{ ...sessions[1]!, state: "working" }];
+    expect(reviewSessionOf({ worktree: "w", sessionId: "new" }, working)).toEqual({ id: "new", isCorrecting: true });
+    expect(reviewSessionOf({ worktree: "w", sessionId: "new" }, [{ ...sessions[1]!, state: "turn-ended" }])).toEqual({ id: "new", isCorrecting: false });
   });
 });

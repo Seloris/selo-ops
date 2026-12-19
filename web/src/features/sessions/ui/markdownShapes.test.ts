@@ -29,6 +29,7 @@ describe("splitShapes", () => {
           { summary: "Construire l'étape 3", prompt: "/selo-flow:build x.md --stage 3" },
           { summary: "Relire", prompt: null },
         ],
+        review: null,
       },
     ]);
   });
@@ -61,6 +62,30 @@ describe("splitShapes, a done heading that ends nothing", () => {
     const middle = "## ✅ JOB DONE\n\nThen I kept going.";
     expect(splitShapes(middle)).toEqual([{ kind: "markdown", text: middle }]);
   });
+
+  // selo-feed's footer-cases: the Review line (`session` BR-93).
+  it("reads a Review line after the commits, its kind and reason", () => {
+    const text = "## ✅ JOB DONE\n> x\n`f677536` feat(a): b · branch `w` · not merged\nReview: functional+code — une migration, 2 choix pris sans toi\nChangelog: Ajouté — y.";
+    expect(splitShapes(text)).toEqual([
+      { kind: "done", recap: "x", commits: [{ hash: "f677536", subject: "feat(a): b", where: "branch `w` · not merged" }], changelog: "Ajouté — y.", next: [], review: { kind: "functional+code", reason: "une migration, 2 choix pris sans toi" } },
+    ]);
+  });
+
+  it.each(["none", "functional", "code", "plan"])("reads Review: %s, the footer done", (kind) => {
+    expect(splitShapes(`## ✅ JOB DONE\n> x\nReview: ${kind} — r`)).toEqual([{ kind: "done", recap: "x", commits: [], changelog: null, next: [], review: { kind, reason: "r" } }]);
+  });
+
+  it("reads a Review line without its reason, or with a hyphen or an en dash for its dash", () => {
+    const reviewOf = (line: string) => (splitShapes(`## ✅ JOB DONE\n> x\n${line}`)[0] as { review: unknown }).review;
+    expect(reviewOf("Review: none")).toEqual({ kind: "none", reason: null });
+    expect(reviewOf("Review: code - une migration")).toEqual({ kind: "code", reason: "une migration" });
+    expect(reviewOf("Review: code – une migration")).toEqual({ kind: "code", reason: "une migration" });
+  });
+
+  it("ignores a Review line of an unknown kind, the footer kept", () => {
+    expect(splitShapes("## ✅ JOB DONE\n> x\nReview: maybe — r")).toEqual([{ kind: "done", recap: "x", commits: [], changelog: null, next: [], review: null }]);
+  });
+
 
   it("takes a style commit as a commit to approve", () => {
     expect(splitShapes("Ready:\n\n```\nstyle(app): tidy the header\n```")).toEqual([

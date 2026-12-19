@@ -16,14 +16,9 @@ import { agentModelOf, isAgentDisabled } from "../sessions/sessions.agents.js";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, handoverOf, handoverPartOf, handoverRequestOf, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { SessionParent } from "../sessions/sessions.table.js";
-import { launchSessionSchema, type LaunchedSession, type LaunchSession, type RecreateSession } from "./launches.schema.js";
+import { launchSessionSchema, WORK_COMMAND, type LaunchedSession, type LaunchSession, type RecreateSession } from "./launches.schema.js";
 import { MODELS } from "../settings/settings.models.js";
 import type { UsageService } from "../usage/usage.service.js";
-
-// `dev-agent` BR-08: a selo skill that does project work.
-// The command opens with the skill, or with a grill handing off to it (`sessions-live` FR-134):
-// a prompt only quoting one is no work.
-const WORK_COMMAND = /^\s*(?:\/selo-flow:grill\b[\s\S]*? — once settled, run with its answers: )?\/selo-flow:(?:pilot|fastlane|blueprint|build)\b/;
 
 // `session` BR-78: the worktree a follow-up goes on in (its folder, or `--worktree {name}` in its command) is that of the
 // session it follows, which never holds it back; the base checkout is no one's own.
@@ -97,7 +92,12 @@ export function createLaunchService({
   apiUrl: string;
   // `ticket` BR-06: the ticket a session works on records it; reached at call time, the tickets built after.
   // BR-24: a child of a ticket's orchestrator recorded on its ticket, true when it was one.
-  tickets?: { sessionLaunched(projectId: string, ticketId: number, sessionId: string, workProjectId: string): void; childLaunched(projectId: string, parentId: string, sessionId: string): boolean };
+  tickets?: {
+    sessionLaunched(projectId: string, ticketId: number, sessionId: string, workProjectId: string): void;
+    childLaunched(projectId: string, parentId: string, sessionId: string): boolean;
+    nextLaunched(projectId: string, parentId: string, sessionId: string, workProjectId: string): boolean;
+    createdWithSession(projectId: string, sessionId: string, title: string, request: string): void;
+  };
   // `session` BR-68: the quota guard.
   usage: Pick<UsageService, "assertBelow">;
   // `session` BR-78: the queue per spec sheet, reached at call time, the orchestrator events built after.
@@ -309,6 +309,20 @@ export function createLaunchService({
         tickets?.sessionLaunched(input.ticketProjectId ?? projectId, input.ticketId, sessionId, projectId);
       } catch (error) {
         console.error("ticket session not recorded:", error instanceof Error ? error.message : error);
+      }
+    }
+    // `ticket` BR-28: a development launched with no ticket, neither a child an orchestrator named (its dev agent taking
+    // free work under it, `dev-agent` BR-08, aside), a landing, an agent, a research, a recette nor a recreation, is
+    // recorded on the ticket that recorded the session it follows (« Action suivante »), else gets its own; the session
+    // started whatever the record does.
+    const namedParent = input.parentSessionId || input.source?.sessionId || null;
+    const isDevelopment = WORK_COMMAND.test(input.command) || input.isOrchestrator === true;
+    if (sessionId !== null && input.ticketId === undefined && !isTicketChild && isDevelopment && !isLanding && !isDevAgent && !isBugMonitor && sleepingAgent === undefined && !isRecreate) {
+      try {
+        const isFollowed = namedParent !== null && (tickets?.nextLaunched(projectId, namedParent, sessionId, projectId) ?? false);
+        if (!isFollowed && (namedParent === null || !(await orchestrators.list()).some((o) => o.sessionId === namedParent))) tickets?.createdWithSession(projectId, sessionId, input.name || input.title, input.command);
+      } catch (error) {
+        console.error("ticket of the session not created:", error instanceof Error ? error.message : error);
       }
     }
     return { id, sessionId, name, folder: target.root };

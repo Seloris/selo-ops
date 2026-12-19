@@ -103,6 +103,9 @@ export function seedBugResearchTranscript(projectsDir: string, file: SessionFile
 // still runs, in Selo Ops' own project where its ticket goes.
 // `ticket` BR-24: `orchestrated`, a dev handed to an orchestrator 25 minutes ago, with the children it started, and one
 // whose orchestrator waits on the person (BR-25).
+// `session` BR-91: the session of harbor-mobile's ticket #13, landed two days ago, gone from the export since.
+const SYNC_DONE_MERGED = "2c4e6a80-1d3f-4b5a-8e79-d0f2a4c6e813";
+
 export async function seedBugReports(
   db: Database,
   now: number,
@@ -110,6 +113,8 @@ export async function seedBugReports(
   seloOpsId: string,
   sessions: { reported: string; done: string; running: string },
   orchestrated: { orchestrator: string; children: readonly string[]; title: string; waiting: { orchestrator: string; title: string } },
+  launched: { running: string; done: string },
+  steps: { framing: string; review: string; second: string },
 ): Promise<void> {
   const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000);
   const report = (text: string, agentSessionId: string, askedAgo: number, answer: string | null, projectId = project.id): Question => ({
@@ -183,6 +188,34 @@ export async function seedBugReports(
     id: 7, status: "archived", title: "Ancien écran de connexion", fields: { description: "Remplacé par la connexion par lien." },
     history: [...delivered.history, { at: deliveredAt, kind: "status", from: "done", to: "archived" }],
   };
+  // `ticket` BR-27, BR-30: #8 whose session works (another session citing it waits to attach), #9 whose session is « Job
+  // done » with nothing to land; #6 above, « Livré » by hand with no merge, is the third kind of gap.
+  const handedRunning = at(10 * 60).toISOString();
+  const running: StoredTicket = {
+    ...stalled,
+    id: 8, title: "Purger le cache des photos de tournée", fields: { description: "Au démarrage, au-delà de 200 Mo." }, createdAt: handedRunning, handedAt: handedRunning, sessionId: launched.running,
+    history: [{ at: handedRunning, kind: "created", from: null, to: "new" }, { at: handedRunning, kind: "launched", from: "new", to: "in_progress" }, { at: handedRunning, kind: "session", from: null, to: launched.running }],
+  };
+  const handedDone = at(3 * 86_400).toISOString();
+  const ended: StoredTicket = {
+    ...running,
+    id: 9, title: "Icône de l'app en mode sombre", fields: { description: "Pour iOS et Android." }, createdAt: handedDone, handedAt: handedDone, sessionId: launched.done,
+    history: [{ at: handedDone, kind: "created", from: null, to: "new" }, { at: handedDone, kind: "launched", from: "new", to: "in_progress" }, { at: handedDone, kind: "session", from: null, to: launched.done }],
+  };
+  // `session` BR-91, BR-92: one ticket per step of its session: « Cadrage », « Review », « Construction · 2e passage », and
+  // « Mergé », its work landed.
+  const handedStep = (n: number, title: string, description: string, sessionId: string, handedAgo: number): StoredTicket => {
+    const handedAt = at(handedAgo).toISOString();
+    return {
+      ...running, id: n, title, fields: { description }, createdAt: handedAt, handedAt, sessionId,
+      history: [{ at: handedAt, kind: "created", from: null, to: "new" }, { at: handedAt, kind: "launched", from: "new", to: "in_progress" }, { at: handedAt, kind: "session", from: null, to: sessionId }],
+    };
+  };
+  const framing = handedStep(10, "Choisir un créneau de livraison", "À la commande, le client choisit un créneau parmi ceux des tournées du jour.", steps.framing, 300);
+  const review = handedStep(11, "Zoomer sur une photo de preuve", "Un toucher sur la photo l'agrandit en plein écran.", steps.review, 1500);
+  const second = handedStep(12, "Filtrer les arrêts de la tournée", "Un filtre « avec colis » sur la liste des arrêts.", steps.second, 2 * 3600);
+  const mergedAt = at(2 * 86_400).toISOString();
+  const merged: StoredTicket = { ...handedStep(13, "Rappel la veille de la livraison", "Une notification au client la veille.", SYNC_DONE_MERGED, 3 * 86_400), landed: { sha: "e1f3a5c", at: mergedAt } };
   mkdirSync(join(project.root, ".planning"), { recursive: true });
-  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 8, tickets: [ticket, stalled, setBack, withOrchestrator, waiting, delivered, put] }, null, 2)}\n`);
+  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 14, tickets: [ticket, stalled, setBack, withOrchestrator, waiting, delivered, put, running, ended, framing, review, second, merged] }, null, 2)}\n`);
 }

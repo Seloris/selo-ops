@@ -98,7 +98,7 @@ describe("a ticket launched as an orchestrator", () => {
 
       // Assert
       expect(launched.status).toBe(200);
-      expect(launched.body).toMatchObject({ status: "in_progress", sessionId: LAUNCHED_SESSION_ID, launchMode: "orchestrator", handedAt: "2026-11-23T10:00:00.000Z", stall: null });
+      expect(launched.body).toMatchObject({ status: "framing", sessionId: LAUNCHED_SESSION_ID, launchMode: "orchestrator", handedAt: "2026-11-23T10:00:00.000Z", stall: null });
       expect((launched.body.history as { kind: string; mode?: string }[]).filter((h) => h.kind === "launched")).toEqual([expect.objectContaining({ mode: "orchestrator" })]);
       expect(ctx.launches).toHaveLength(1);
       expect(ctx.launches[0]).toMatchObject({ cwd: root, model: "haiku" });
@@ -121,7 +121,7 @@ describe("a ticket launched as an orchestrator", () => {
       const [ticket] = await list();
 
       // Assert
-      expect(ticket).toMatchObject({ type: "dev", sessionId: ORCH, status: "in_progress", launchMode: "orchestrator" });
+      expect(ticket).toMatchObject({ type: "dev", sessionId: ORCH, status: "building", launchMode: "orchestrator" });
       expect(ticket?.history.filter((h) => h.kind === "session").map((h) => [h.from, h.to])).toEqual([
         [null, ORCH],
         [ORCH, CHILD_A],
@@ -211,7 +211,6 @@ describe("a ticket launched as an orchestrator", () => {
       ctx.seed.pending(buildPendingFile({ sessionId: LAUNCHED_SESSION_ID }));
       await request(ctx.app).post(`/v1/projects/${id}/tickets`).send({ type: "dev", title: "Export" }).expect(201);
       await launch({}).expect(200);
-      await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "accepted" }).expect(200);
       const held = (await list())[0]?.stall;
 
       // Act
@@ -233,7 +232,7 @@ describe("a ticket launched as an orchestrator", () => {
       entry("aaaaaaa1");
 
       // Act, Assert
-      expect((await list())[0]).toMatchObject({ landingWorktree: WORKTREE, stall: null, status: "in_progress" });
+      expect((await list())[0]).toMatchObject({ landingWorktree: WORKTREE, stall: null, status: "review" });
     });
 
     it("stays « En cours » while one child landed and another is at work, then reads « Livré » once nothing is left to run", async () => {
@@ -249,7 +248,7 @@ describe("a ticket launched as an orchestrator", () => {
       const done = (await list())[0];
 
       // Assert
-      expect(running).toMatchObject({ status: "in_progress", landed: null, stall: null });
+      expect(running).toMatchObject({ status: "building", landed: null, stall: null });
       expect(done).toMatchObject({ status: "done", stall: null });
       expect(done?.landed).not.toBeNull();
     });
@@ -268,8 +267,8 @@ describe("a ticket launched as an orchestrator", () => {
       const working = (await list())[0];
 
       // Assert
-      expect([chained?.status, chained?.landed]).toEqual(["in_progress", null]);
-      expect([working?.status, working?.landed]).toEqual(["in_progress", null]);
+      expect([chained?.status, chained?.landed]).toEqual(["building", null]);
+      expect([working?.status, working?.landed]).toEqual(["building", null]);
     });
 
     it("keeps an archived ticket archived with its landing when its orchestrator starts a child (`ticket` BR-26)", async () => {
@@ -292,7 +291,7 @@ describe("a ticket launched as an orchestrator", () => {
       expect(stored?.history.at(-1)).toMatchObject({ kind: "session", to: CHILD_B });
     });
 
-    it("goes back to « En cours » when its orchestrator starts a child after it was delivered", async () => {
+    it("goes back to « Construction » when its orchestrator starts a child after it was delivered", async () => {
       // Arrange
       await landChildA();
       session(ORCH, "turn-ended");
@@ -305,8 +304,8 @@ describe("a ticket launched as an orchestrator", () => {
 
       // Assert
       expect(delivered?.status).toBe("done");
-      expect(later).toMatchObject({ status: "in_progress", landed: null });
-      expect(later?.history.slice(-2)).toEqual([expect.objectContaining({ kind: "status", from: "done", to: "in_progress" }), expect.objectContaining({ kind: "session", from: ORCH, to: CHILD_B })]);
+      expect(later).toMatchObject({ status: "building", landed: null });
+      expect(later?.history.slice(-2)).toEqual([expect.objectContaining({ kind: "status", from: "done", to: "building" }), expect.objectContaining({ kind: "session", from: ORCH, to: CHILD_B })]);
     });
   });
 
@@ -389,7 +388,7 @@ describe("a ticket launched as an orchestrator", () => {
       expect(ctx.resumes.map((r) => r.sessionId)).toEqual([ORCH]);
       expect(ctx.resumes[0]?.prompt).toContain("#1");
       expect(ctx.launches).toHaveLength(0);
-      expect(relaunched.body).toMatchObject({ sessionId: ORCH, launchMode: "orchestrator", status: "in_progress", stall: null });
+      expect(relaunched.body).toMatchObject({ sessionId: ORCH, launchMode: "orchestrator", status: "building", stall: null });
       expect((await list())[0]?.stall).toBeNull();
       ctx.clock.set("2026-11-23T10:10:00.000Z");
       expect((await list())[0]?.stall).toBe("session_ended");
@@ -425,7 +424,7 @@ describe("a ticket launched as an orchestrator", () => {
       // Assert
       expect(relaunched.status).toBe(200);
       expect(relaunched.body.launchMode).toBeUndefined();
-      expect(relaunched.body).toMatchObject({ sessionId: null, status: "in_progress" });
+      expect(relaunched.body).toMatchObject({ sessionId: null, status: "framing" });
     });
   });
 });

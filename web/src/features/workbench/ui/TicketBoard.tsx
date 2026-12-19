@@ -18,9 +18,9 @@ import {
   COLUMNS,
   deliveredCount,
   DONE_SHOWN,
-  DRAG_COLUMNS,
   dueOf,
   FOLDED_COLUMNS_KEY,
+  isAtWork,
   isHeld,
   isOrchestrated,
   isStalled,
@@ -36,20 +36,20 @@ import { localDay } from "../../projects/ui/changelog.ts";
 import { statusColor, statusLabel, statusOf } from "./workbenchView.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
-import { DueTag, SizeBadge, TypeChip, TYPE_COLOR, TYPE_ICON } from "./TicketParts.tsx";
+import { DueTag, ReviewWaitTag, SizeBadge, TypeChip, TYPE_COLOR, TYPE_ICON } from "./TicketParts.tsx";
+import { isDeliveredWithoutMerge } from "./ticketMove.ts";
+import { passageOf, reviewWaitOf } from "./ticketSteps.ts";
+import { StateLabel } from "../../sessions/ui/SessionBits.tsx";
 import styles from "./Tickets.module.css";
 
 type Session = components["schemas"]["SessionRow"];
 const AGE_UNITS = { s: "s", min: "min", h: "h", d: "j" };
 export const columnLabel = (status: TicketStatus) => t(`workbench.ticket.status.${status}` as MessageKey);
-// `ticket` BR-15: handed, set back by hand to « À trier » or « Accepté », and no session ever started for it.
-export const isSetBack = (c: Card) => isStalled(c) && c.status !== "in_progress" && c.ticket?.stall === "no_session";
 // `ticket` BR-15: why a stalled or held ticket waits, on its card and in its detail; null while it does not. BR-25: an
 // orchestrator waiting on the person, its question (`sessions`: the export's, undefined while unread).
-export function stallText(c: Card, now: number, sessions?: readonly Session[]): string | null {
+export function stallText(c: Card, sessions?: readonly Session[]): string | null {
   const ticket = c.ticket;
   if (ticket === null || ticket.stall === null || !isStalled(c)) return null;
-  if (isSetBack(c) && ticket.handedAt !== null) return t("workbench.ticket.setBackReason", { age: formatAge(now - new Date(ticket.handedAt).getTime(), AGE_UNITS), column: columnLabel(c.status) });
   const question = ticket.stall === "orchestrator_waiting" ? sessions?.find((s) => s.id === ticket.sessionId)?.question : null;
   return question ?? t(`workbench.ticket.stall.${ticket.stall}`);
 }
@@ -70,9 +70,9 @@ function ChildCounts({ children }: { children: readonly Session[] }) {
   );
 }
 
-// `workbench` FR-42 to FR-45: the board, its filters and search, its columns (« Archivé » folded at the right, « Livré »
-// its newest three then « Voir plus »), a card dragged between « À trier », « Accepté » and « Archivé ». Below 640 px one
-// column at a time, chosen in the status chips, « À trier » first. FR-56: « À trier » and « Livré » fold into a strip.
+// `workbench` FR-42 to FR-45: the board, its filters and search, its columns (« Archivé » folded at the right, « Mergé »
+// its newest three then « Voir plus »), a ticket's card dragged to any column, its move asked first (`ticket` BR-29). Below 640 px one
+// column at a time, chosen in the status chips, « À trier » first. FR-56: « À trier » and « Mergé » fold into a strip.
 export function TicketBoard({
   cards,
   shown,
@@ -128,14 +128,14 @@ export function TicketBoard({
   orchestratorBlock: string | null;
   projectName: string;
   onOpenSession(id: string): void;
-  // « Livré »: more landed works to read.
+  // « Mergé »: more landed works to read.
   hasMoreDone: boolean;
   isMorePending: boolean;
   onMoreDone(): void;
   // `ticket` BR-26: the archived tickets' count while they are not read, null once read; their reading asked on unfolding.
   archivedCount: number | null;
   onArchiveOpen(): void;
-  // FR-73: asks to archive every « Livré » ticket.
+  // FR-73: asks to archive every « Mergé » ticket.
   onArchiveDelivered(): void;
   onSelect(key: string): void;
   onNew(status: "new" | "accepted"): void;
@@ -161,7 +161,7 @@ export function TicketBoard({
     setMenu(null);
   };
   const [isArchiveOpen, setArchiveOpen] = useState(false);
-  // FR-56: « À trier » and « Livré » folded by the person, remembered in this browser.
+  // FR-56: « À trier » and « Mergé » folded by the person, remembered in this browser.
   const [foldedColumns, setFoldedColumns] = useState(() => parseFoldedColumns(readStored(FOLDED_COLUMNS_KEY)));
   const folded = new Set<TicketStatus>(isArchiveOpen ? foldedColumns : [...foldedColumns, "archived"]);
   const toggleFold = (status: TicketStatus) => {
@@ -183,28 +183,30 @@ export function TicketBoard({
     const card = shown.find((c) => c.key === event.dataTransfer.getData("text/plain"));
     if (card !== undefined && card.status !== status) onMove(card, status);
   };
-  const dropProps = (status: TicketStatus) =>
-    DRAG_COLUMNS.has(status)
-      ? {
-          onDragOver: (event: DragEvent) => {
-            if (event.dataTransfer.types.includes("text/plain")) {
-              event.preventDefault();
-              setDragOver(status);
-            }
-          },
-          onDragLeave: () => setDragOver(null),
-          onDrop: drop(status),
-        }
-      : {};
+  const dropProps = (status: TicketStatus) => ({
+    onDragOver: (event: DragEvent) => {
+      if (event.dataTransfer.types.includes("text/plain")) {
+        event.preventDefault();
+        setDragOver(status);
+      }
+    },
+    onDragLeave: () => setDragOver(null),
+    onDrop: drop(status),
+  });
 
   const card = (c: Card) => {
-    const isDraggable = c.ticket !== null && DRAG_COLUMNS.has(c.status);
+    const isDraggable = c.ticket !== null;
     const entryStatus = c.entry === null ? null : statusOf(c.entry);
     const isCardStalled = isStalled(c);
     const isCardHeld = isHeld(c);
-    // `ticket` BR-15: handed, set back by hand to « À trier » or « Accepté », and no session ever started for it.
-    const reason = stallText(c, now, sessions);
+    const reason = stallText(c, sessions);
+    // FR-42: its session's state badge while in « Cadrage » or « Construction », once the export lists it.
+    const session = c.ticket?.sessionId == null ? undefined : sessions?.find((s) => s.id === c.ticket?.sessionId);
     const due = dueOf(c, today);
+    const passage = c.ticket === null ? null : passageOf(c.ticket);
+    // FR-76: a review waiting on the person, its « Relire » opening its session's review.
+    const reviewWait = c.ticket === null ? null : reviewWaitOf(c.ticket);
+    const reread = reviewWait !== null && c.ticket?.sessionId != null;
     // FR-68: an orchestrator's ticket follows its orchestrator and its children.
     const orchestrated = isOrchestrated(c.ticket);
     const actions = orchestrated ? actionsOf(c) : [];
@@ -234,10 +236,17 @@ export function TicketBoard({
           <span className={styles.cardMeta}>
             {isCardStalled && c.ticket?.stall && (
               <span className={styles.tag} style={{ "--c": isCardHeld ? "var(--warn)" : statusColor("failed") } as CSSProperties}>
-                {isCardHeld ? t(`workbench.ticket.held.${c.ticket.stall}` as MessageKey) : isSetBack(c) ? t("workbench.ticket.setBack") : t("workbench.ticket.stalled")}
+                {isCardHeld ? t(`workbench.ticket.held.${c.ticket.stall}` as MessageKey) : t("workbench.ticket.stalled")}
               </span>
             )}
-            {c.status === "in_progress" && !isCardStalled && (
+            {c.ticket !== null && <ReviewWaitTag ticket={c.ticket} />}
+            {isAtWork(c.status) && !isCardStalled && !orchestrated && session !== undefined && reviewWait === null && (
+              <span className={styles.sessionAt}>
+                <StateLabel session={session} />
+                {c.ticket?.handedAt && <span className={styles.age}>{formatAge(now - new Date(c.ticket.handedAt).getTime(), AGE_UNITS)}</span>}
+              </span>
+            )}
+            {isAtWork(c.status) && !isCardStalled && (orchestrated || session === undefined) && (
               <span className={styles.agentAt} data-orchestrator={orchestrated || undefined}>
                 <span className={styles.pulse} />
                 {orchestrated ? <OrchestratorIcon /> : <RobotIcon />}
@@ -248,7 +257,13 @@ export function TicketBoard({
                     : t("workbench.ticket.atWork")}
               </span>
             )}
-            {entryStatus !== null && c.status === "ready" && (
+            {/* `session` BR-92: « {n}e passage », once back from « Review ». */}
+            {passage !== null && (
+              <span className={styles.tag} style={{ "--c": "var(--text-muted)" } as CSSProperties}>
+                {t("workbench.ticket.passage", { n: passage })}
+              </span>
+            )}
+            {entryStatus !== null && c.status === "review" && (
               <>
                 <span className={styles.tag} style={{ "--c": statusColor(entryStatus) } as CSSProperties}>
                   {statusLabel(entryStatus)}
@@ -256,6 +271,7 @@ export function TicketBoard({
                 <code>{c.entry?.worktree}</code>
               </>
             )}
+            {c.ticket !== null && isDeliveredWithoutMerge(c.ticket) && <span className={styles.tag} style={{ "--c": "var(--text-muted)" } as CSSProperties}>{t("workbench.ticket.deliveredWithoutMerge")}</span>}
             {c.landed !== null && c.status === "done" && (
               <>
                 {c.landed.version !== null && <span>{t("workbench.landed.version", { version: c.landed.version })}</span>}
@@ -263,12 +279,12 @@ export function TicketBoard({
               </>
             )}
             {due !== null && <DueTag due={due} />}
-            {c.type === "dev" && c.ticket?.estimate && c.status !== "done" && c.status !== "ready" && <SizeBadge {...c.ticket.estimate} isEstimating={c.ticket.isEstimating} />}
+            {c.type === "dev" && c.ticket?.estimate && c.status !== "done" && c.status !== "review" && <SizeBadge {...c.ticket.estimate} isEstimating={c.ticket.isEstimating} />}
             {c.ticket?.fields.scope !== undefined && <span>{c.ticket.fields.scope}</span>}
             {c.ticket?.fields.where !== undefined && <span>{c.ticket.fields.where}</span>}
           </span>
           {reason !== null && <span className={styles.stallReason}>{reason}</span>}
-          {c.status === "in_progress" && <ChildCounts children={children} />}
+          {isAtWork(c.status) && <ChildCounts children={children} />}
         </button>
         {c.ticket !== null && (
           <span className={styles.cardDelete}>
@@ -277,8 +293,13 @@ export function TicketBoard({
             </IconButton>
           </span>
         )}
-        {(launch || openAgent !== undefined || actions.includes("openOrchestrator")) && (
+        {(launch || reread || openAgent !== undefined || actions.includes("openOrchestrator")) && (
           <span className={styles.cardActions}>
+            {reread && (
+              <Button size="sm" onClick={() => onOpenSession(c.ticket?.sessionId ?? "")}>
+                {t("workbench.ticket.reread")}
+              </Button>
+            )}
             {launch && (
               <DevLaunchButton
               label={t(c.type === "bug" ? (isCardStalled ? "workbench.ticket.relaunchFix" : "workbench.ticket.launchFix") : isCardStalled ? "workbench.ticket.relaunchDev" : "workbench.ticket.launchDev")}

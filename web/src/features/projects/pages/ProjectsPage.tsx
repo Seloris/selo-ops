@@ -310,6 +310,7 @@ export function ProjectsPage() {
                     onOpenWorkbench={(tab, pr) => openWorkbench(project.id, tab, undefined, pr)}
                     seloSettings={
                       <ProjectSeloSettings
+                        projectName={project.name}
                         settings={projectSettings.data}
                         error={projectSettings.isError ? projectSettings.error.message : null}
                         saving={isSavingHere ? saveProjectSettings.variables.changes : undefined}

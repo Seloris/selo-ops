@@ -1212,11 +1212,59 @@
                   "ready",
                   "failed"
                 ]
+              },
+              "isHeld": {
+                "type": "boolean"
+              },
+              "sha": {
+                "type": "string"
+              },
+              "review": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "functional",
+                      "code",
+                      "functional+code",
+                      "plan"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reason",
+                  "points"
+                ]
+              },
+              "isReviewUnreadable": {
+                "type": "boolean"
               }
             },
             "required": [
               "worktree",
-              "status"
+              "status",
+              "isHeld",
+              "sha",
+              "review",
+              "isReviewUnreadable"
             ]
           },
           "landingVersion": {
@@ -1293,6 +1341,9 @@
               "string",
               "null"
             ]
+          },
+          "review": {
+            "$ref": "#/components/schemas/SessionReview"
           },
           "commits": {
             "type": "array",
@@ -1517,6 +1568,7 @@
           "pendingCommit",
           "error",
           "recap",
+          "review",
           "commits",
           "nextAction",
           "nextSteps",
@@ -1784,6 +1836,57 @@
           "toolName",
           "summary",
           "description"
+        ]
+      },
+      "SessionReview": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "functional",
+              "code",
+              "functional+code",
+              "plan"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isValidated": {
+            "type": "boolean"
+          },
+          "pass": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reviewedSha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "reason",
+          "points",
+          "isValidated",
+          "pass",
+          "reviewedSha"
         ]
       },
       "CloseBlocker": {
@@ -2292,11 +2395,59 @@
                   "ready",
                   "failed"
                 ]
+              },
+              "isHeld": {
+                "type": "boolean"
+              },
+              "sha": {
+                "type": "string"
+              },
+              "review": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "functional",
+                      "code",
+                      "functional+code",
+                      "plan"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reason",
+                  "points"
+                ]
+              },
+              "isReviewUnreadable": {
+                "type": "boolean"
               }
             },
             "required": [
               "worktree",
-              "status"
+              "status",
+              "isHeld",
+              "sha",
+              "review",
+              "isReviewUnreadable"
             ]
           },
           "landingVersion": {
@@ -2373,6 +2524,9 @@
               "string",
               "null"
             ]
+          },
+          "review": {
+            "$ref": "#/components/schemas/SessionReview"
           },
           "commits": {
             "type": "array",
@@ -2682,6 +2836,7 @@
           "pendingCommit",
           "error",
           "recap",
+          "review",
           "commits",
           "nextAction",
           "nextSteps",
@@ -3650,6 +3805,81 @@
           "logo"
         ],
         "additionalProperties": false
+      },
+      "ReviewValidated": {
+        "type": "object",
+        "properties": {
+          "landing": {
+            "type": "string",
+            "enum": [
+              "started",
+              "refused",
+              "none"
+            ]
+          },
+          "refusal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "landing",
+          "refusal"
+        ]
+      },
+      "ReviewComments": {
+        "type": "object",
+        "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewComment"
+            }
+          }
+        },
+        "required": [
+          "comments"
+        ]
+      },
+      "ReviewComment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "file": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "old",
+              "new"
+            ]
+          },
+          "line": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "text": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "file",
+          "side",
+          "line",
+          "text",
+          "createdAt"
+        ]
       },
       "LaunchedSession": {
         "type": "object",
@@ -5128,6 +5358,15 @@
               "string",
               "null"
             ]
+          },
+          "review": {
+            "$ref": "#/components/schemas/LandingReview"
+          },
+          "isReviewUnreadable": {
+            "type": "boolean"
+          },
+          "isHeld": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -5147,7 +5386,45 @@
           "isOrphan",
           "isLaunched",
           "stall",
-          "sessionId"
+          "sessionId",
+          "review",
+          "isReviewUnreadable",
+          "isHeld"
+        ]
+      },
+      "LandingReview": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "functional",
+              "code",
+              "functional+code",
+              "plan"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "reason",
+          "points"
         ]
       },
       "LaunchTrain": {
@@ -5247,18 +5524,6 @@
         },
         "required": [
           "branch"
-        ],
-        "additionalProperties": false
-      },
-      "Automerge": {
-        "type": "object",
-        "properties": {
-          "isOn": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "isOn"
         ],
         "additionalProperties": false
       },
@@ -5473,7 +5738,8 @@
                 {
                   "type": "string",
                   "enum": [
-                    "to-validate"
+                    "to-validate",
+                    "awaiting-review"
                   ]
                 }
               ]
@@ -5531,7 +5797,8 @@
                 {
                   "type": "string",
                   "enum": [
-                    "to-validate"
+                    "to-validate",
+                    "awaiting-review"
                   ]
                 }
               ]
@@ -5582,6 +5849,7 @@
                 "type": "string",
                 "enum": [
                   "to-validate",
+                  "awaiting-review",
                   "waiting",
                   "paused",
                   "reminder"
@@ -7282,13 +7550,43 @@
               "null"
             ]
           },
-          "SELO_MODE": {
+          "SELO_QUESTIONS": {
             "type": [
               "string",
               "null"
             ]
           },
-          "SELO_QUESTIONS": {
+          "SELO_COMMITS": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_WORKTREE": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_CODE_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_MERGE": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_REFLECTION": {
             "type": [
               "string",
               "null"
@@ -7304,8 +7602,13 @@
           "SELO_MODEL_EXPLORER",
           "SELO_ROUTING",
           "SELO_SINGLE_COMMIT",
-          "SELO_MODE",
-          "SELO_QUESTIONS"
+          "SELO_QUESTIONS",
+          "SELO_COMMITS",
+          "SELO_WORKTREE",
+          "SELO_REVIEW",
+          "SELO_CODE_REVIEW",
+          "SELO_MERGE",
+          "SELO_REFLECTION"
         ]
       },
       "SeloOpsSettings": {
@@ -7421,7 +7724,7 @@
             ],
             "additionalProperties": false
           },
-          "done": {
+          "review": {
             "type": "object",
             "properties": {
               "on": {
@@ -7480,7 +7783,7 @@
         },
         "required": [
           "waiting",
-          "done",
+          "review",
           "failed",
           "volume",
           "quiet"
@@ -7537,74 +7840,85 @@
           "values": {
             "type": "object",
             "properties": {
-              "SELO_MODE": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
               "SELO_QUESTIONS": {
                 "type": [
                   "string",
                   "null"
                 ]
+              },
+              "SELO_COMMITS": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_SINGLE_COMMIT": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_WORKTREE": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_REVIEW": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_CODE_REVIEW": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_MERGE": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_REFLECTION": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_TARGET": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
-              "SELO_MODE",
-              "SELO_QUESTIONS"
+              "SELO_QUESTIONS",
+              "SELO_COMMITS",
+              "SELO_SINGLE_COMMIT",
+              "SELO_WORKTREE",
+              "SELO_REVIEW",
+              "SELO_CODE_REVIEW",
+              "SELO_MERGE",
+              "SELO_REFLECTION",
+              "SELO_TARGET"
             ]
           },
           "inherited": {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "manual",
-                  "supervised",
-                  "auto"
-                ]
-              },
-              "questions": {
-                "type": "string",
-                "enum": [
-                  "all",
-                  "business",
-                  "unforeseen",
-                  "none"
-                ]
-              }
-            },
-            "required": [
-              "mode",
-              "questions"
-            ]
+            "$ref": "#/components/schemas/FlowLevels"
           },
           "effective": {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "manual",
-                  "supervised",
-                  "auto"
-                ]
-              },
-              "questions": {
-                "type": "string",
-                "enum": [
-                  "all",
-                  "business",
-                  "unforeseen",
-                  "none"
-                ]
-              }
-            },
-            "required": [
-              "mode",
-              "questions"
+            "$ref": "#/components/schemas/FlowLevels"
+          },
+          "choice": {
+            "type": "string",
+            "enum": [
+              "functional",
+              "functionalDev",
+              "custom"
             ]
           },
           "warning": {
@@ -7625,22 +7939,101 @@
           "values",
           "inherited",
           "effective",
+          "choice",
           "warning"
+        ]
+      },
+      "FlowLevels": {
+        "type": "object",
+        "properties": {
+          "SELO_QUESTIONS": {
+            "type": "string",
+            "enum": [
+              "all",
+              "business",
+              "unforeseen",
+              "none"
+            ]
+          },
+          "SELO_COMMITS": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "auto"
+            ]
+          },
+          "SELO_SINGLE_COMMIT": {
+            "type": "string",
+            "enum": [
+              "off",
+              "on"
+            ]
+          },
+          "SELO_WORKTREE": {
+            "type": "string",
+            "enum": [
+              "never",
+              "always"
+            ]
+          },
+          "SELO_REVIEW": {
+            "type": "string",
+            "enum": [
+              "useful",
+              "always"
+            ]
+          },
+          "SELO_CODE_REVIEW": {
+            "type": "string",
+            "enum": [
+              "useful",
+              "no",
+              "open",
+              "always"
+            ]
+          },
+          "SELO_MERGE": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "auto"
+            ]
+          },
+          "SELO_TARGET": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_REFLECTION": {
+            "type": "string",
+            "enum": [
+              "notes",
+              "propose",
+              "off"
+            ]
+          }
+        },
+        "required": [
+          "SELO_QUESTIONS",
+          "SELO_COMMITS",
+          "SELO_SINGLE_COMMIT",
+          "SELO_WORKTREE",
+          "SELO_REVIEW",
+          "SELO_CODE_REVIEW",
+          "SELO_MERGE",
+          "SELO_TARGET",
+          "SELO_REFLECTION"
         ]
       },
       "ProjectSeloSettingChanges": {
         "type": "object",
         "properties": {
-          "SELO_MODE": {
-            "type": [
-              "string",
-              "null"
-            ],
+          "choice": {
+            "type": "string",
             "enum": [
-              "manual",
-              "supervised",
-              "auto",
-              null
+              "functional",
+              "functionalDev"
             ]
           },
           "SELO_QUESTIONS": {
@@ -7655,12 +8048,95 @@
               "none",
               null
             ]
+          },
+          "SELO_COMMITS": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ask",
+              "auto",
+              null
+            ]
+          },
+          "SELO_SINGLE_COMMIT": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "off",
+              "on",
+              null
+            ]
+          },
+          "SELO_WORKTREE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "never",
+              "always",
+              null
+            ]
+          },
+          "SELO_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "useful",
+              "always",
+              null
+            ]
+          },
+          "SELO_CODE_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "useful",
+              "no",
+              "open",
+              "always",
+              null
+            ]
+          },
+          "SELO_MERGE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ask",
+              "auto",
+              null
+            ]
+          },
+          "SELO_TARGET": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "SELO_REFLECTION": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "notes",
+              "propose",
+              "off",
+              null
+            ]
           }
         },
-        "required": [
-          "SELO_MODE",
-          "SELO_QUESTIONS"
-        ],
         "additionalProperties": false
       },
       "SeloSettingChanges": {
@@ -7759,17 +8235,6 @@
               "on"
             ]
           },
-          "SELO_MODE": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "supervised",
-              "auto",
-              null
-            ]
-          },
           "SELO_QUESTIONS": {
             "type": [
               "string",
@@ -7779,6 +8244,65 @@
               "business",
               "unforeseen",
               "none",
+              null
+            ]
+          },
+          "SELO_COMMITS": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "auto"
+            ]
+          },
+          "SELO_WORKTREE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "always"
+            ]
+          },
+          "SELO_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "always"
+            ]
+          },
+          "SELO_CODE_REVIEW": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "no",
+              "open",
+              "always",
+              null
+            ]
+          },
+          "SELO_MERGE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "auto"
+            ]
+          },
+          "SELO_REFLECTION": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "propose",
+              "off",
               null
             ]
           },
@@ -8203,6 +8727,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketGap"
+            }
           }
         },
         "required": [
@@ -8210,7 +8740,8 @@
           "skippedCount",
           "archivedCount",
           "archivedLandedShas",
-          "archivedWaitingWorktrees"
+          "archivedWaitingWorktrees",
+          "gaps"
         ]
       },
       "Ticket": {
@@ -8243,7 +8774,8 @@
             "enum": [
               "auto",
               "manual",
-              "import"
+              "import",
+              "session"
             ]
           },
           "rawText": {
@@ -8350,11 +8882,27 @@
             ],
             "format": "date"
           },
+          "deliveredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "refusedSessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "history": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TicketEvent"
             }
+          },
+          "passage": {
+            "type": "integer",
+            "exclusiveMinimum": 0
           },
           "isEstimating": {
             "type": "boolean"
@@ -8385,6 +8933,12 @@
               "string",
               "null"
             ]
+          },
+          "review": {
+            "$ref": "#/components/schemas/TicketReview"
+          },
+          "isHeld": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -8405,10 +8959,13 @@
           "landed",
           "researchSessionId",
           "history",
+          "passage",
           "isEstimating",
           "stall",
           "landingWorktree",
-          "landingProjectId"
+          "landingProjectId",
+          "review",
+          "isHeld"
         ]
       },
       "TicketType": {
@@ -8424,8 +8981,9 @@
         "enum": [
           "new",
           "accepted",
-          "in_progress",
-          "ready",
+          "framing",
+          "building",
+          "review",
           "done",
           "archived"
         ]
@@ -8598,7 +9156,14 @@
             "type": "string",
             "enum": [
               "launched",
-              "accepted"
+              "accepted",
+              "cite",
+              "resume",
+              "next",
+              "created",
+              "stopped",
+              "delivered",
+              "corrected"
             ]
           },
           "mode": {
@@ -8613,6 +9178,92 @@
           "kind",
           "from",
           "to"
+        ]
+      },
+      "TicketReview": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "functional",
+              "code",
+              "functional+code",
+              "plan"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "reason"
+        ]
+      },
+      "TicketGap": {
+        "type": "object",
+        "properties": {
+          "ticketId": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "stalled",
+              "attach",
+              "undelivered"
+            ]
+          },
+          "stall": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "no_session",
+              "session_ended",
+              "session_gone",
+              "agent_question",
+              "agent_paused",
+              "orchestrator_waiting",
+              null
+            ]
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fixes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "resume",
+                "relaunch",
+                "deliver",
+                "attach",
+                "refuse",
+                "reopen"
+              ]
+            }
+          }
+        },
+        "required": [
+          "ticketId",
+          "kind",
+          "stall",
+          "sessionId",
+          "fixes"
         ]
       },
       "TicketInput": {
@@ -8832,7 +9483,18 @@
             "$ref": "#/components/schemas/TicketFields"
           },
           "status": {
-            "$ref": "#/components/schemas/TicketStatus"
+            "type": "string",
+            "enum": [
+              "new",
+              "accepted",
+              "framing",
+              "building",
+              "review",
+              "done",
+              "archived",
+              "in_progress",
+              "ready"
+            ]
           },
           "size": {
             "type": "string",
@@ -8859,6 +9521,63 @@
             "format": "date"
           }
         },
+        "additionalProperties": false
+      },
+      "TicketMove": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "accepted",
+              "framing",
+              "building",
+              "review",
+              "done",
+              "archived",
+              "in_progress",
+              "ready"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "launch",
+              "stop",
+              "deliver",
+              "relaunch",
+              "resume",
+              "correct"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "TicketAttach": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "isAccepted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sessionId",
+          "isAccepted"
+        ],
         "additionalProperties": false
       },
       "TicketSuggestion": {
@@ -12037,7 +12756,7 @@
     },
     "/v1/sessions/{id}/files": {
       "get": {
-        "summary": "Each of the session's files (those it wrote and those of its recorded commits), with its status and lines added and removed over its recorded commits and its uncommitted part, read from git",
+        "summary": "Each of the session's files (those it wrote and those of its recorded commits), with its status and lines added and removed over its recorded commits and its uncommitted part, read from git; with `since`, a reviewed commit, its tree against the working tree (isAvailable false when it is not recorded or gone)",
         "parameters": [
           {
             "schema": {
@@ -12047,6 +12766,15 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{4,40}$/i"
+            },
+            "required": false,
+            "name": "since",
+            "in": "query"
           }
         ],
         "responses": {
@@ -12353,6 +13081,391 @@
           },
           "400": {
             "description": "Initials, a colour or a key not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/review/validate": {
+      "post": {
+        "summary": "« Valider et merger »: record the review validated, then launch the landing of its worktree's « Prêt » entry; a plan's sends its build as a reply (`session` BR-94)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "sha": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{4,40}$/i"
+                  }
+                },
+                "required": [
+                  "runId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewValidated"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session's current run is not that run (run_changed), or no review waits on it (review_not_pending), or the entry was registered again since the commit sent (entry_changed); a held entry takes a validation whatever its session's run",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/review/corrections": {
+      "post": {
+        "summary": "« Demander des corrections »: send the points checked (each with its « Plutôt… »), the line comments and the text as `/selo-flow:pilot fix …` (a plan: `/selo-flow:blueprint revise …`), then clear the comments (`session` BR-94)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "instead": {
+                          "type": "string",
+                          "maxLength": 1000,
+                          "default": ""
+                        }
+                      },
+                      "required": [
+                        "text"
+                      ]
+                    },
+                    "maxItems": 20,
+                    "default": []
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "default": ""
+                  }
+                },
+                "required": [
+                  "runId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sent"
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session's current run is not that run (run_changed), or no review waits on it (review_not_pending)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Nothing to send (corrections_empty)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/review/comments": {
+      "get": {
+        "summary": "The person's line comments on the session's review (sessions-live FR-216)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session's line comments, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewComments"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Comment one changed line",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "side": {
+                    "type": "string",
+                    "enum": [
+                      "old",
+                      "new"
+                    ],
+                    "default": "new"
+                  },
+                  "line": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "file",
+                  "line",
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The comment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewComment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A file, a line or a text not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/review/comments/{commentId}": {
+      "patch": {
+        "summary": "« Modifier »: a comment's new text",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "commentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The comment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewComment"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such comment",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "« Retirer »: a comment removed",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "commentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "404": {
+            "description": "No such comment",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14683,99 +15796,6 @@
         }
       }
     },
-    "/v1/projects/{id}/automerge": {
-      "get": {
-        "summary": "Whether the project's « Merge automatique » is on: its dev agent then lands its « Prêt » entries by itself",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The switch",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Automerge"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "summary": "Switch the project's « Merge automatique » on or off, kept in Selo Ops' own data, a landing running or not",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Automerge"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The switch saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Automerge"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a switch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/projects/{id}/worktrees/cleanup": {
       "get": {
         "summary": "The worktrees whose work is on the base branch, with their size and, for those never removed, the reason",
@@ -16668,7 +17688,7 @@
     },
     "/v1/projects/{id}/settings": {
       "get": {
-        "summary": "A project's own SELO_MODE and SELO_QUESTIONS (its .claude/settings.local.json), with what they inherit and the effective values",
+        "summary": "A project's own flow settings (its .claude/settings.local.json), with what they inherit, the effective values and the « Revue » choice",
         "parameters": [
           {
             "schema": {
@@ -16682,7 +17702,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The project's own selo settings, the inherited and the effective ones",
+            "description": "The project's own flow settings, the inherited and the effective ones, the « Revue » choice",
             "content": {
               "application/json": {
                 "schema": {
@@ -16714,7 +17734,7 @@
         }
       },
       "put": {
-        "summary": "Save a project's own SELO_MODE and SELO_QUESTIONS: the file read again, only these keys of its env block written, null removing one",
+        "summary": "Save a project's own flow settings, or its « Revue » choice: the file read again, only these keys of its env block written, null removing one, SELO_MODE converted",
         "parameters": [
           {
             "schema": {
@@ -16737,7 +17757,7 @@
         },
         "responses": {
           "200": {
-            "description": "The project's own selo settings, the inherited and the effective ones",
+            "description": "The project's own flow settings, the inherited and the effective ones, the « Revue » choice",
             "content": {
               "application/json": {
                 "schema": {
@@ -17123,7 +18143,7 @@
     },
     "/v1/projects/{id}/tickets/{ticketId}": {
       "patch": {
-        "summary": "Edit a ticket, switch its type, move its status, choose its size or set its attached files",
+        "summary": "Edit a ticket, switch its type, move a ticket no session is attached to between « À trier », « À lancer » and « Archivé », choose its size or set its attached files",
         "parameters": [
           {
             "schema": {
@@ -17174,6 +18194,16 @@
           },
           "404": {
             "description": "No such project or ticket",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A status move that acts on its session (move_needs_choice), « Review » (step_follows_session), a retired status (status_retired) or a landed ticket's (move_refused): see the move",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17286,7 +18316,7 @@
         },
         "responses": {
           "200": {
-            "description": "The ticket, « En cours »",
+            "description": "The ticket, in « Cadrage »",
             "content": {
               "application/json": {
                 "schema": {
@@ -17337,6 +18367,134 @@
           },
           "504": {
             "description": "Claude Code did not return within 30 s",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/tickets/{ticketId}/move": {
+      "post": {
+        "summary": "Move a ticket to a column, acting on its session as the action chosen says, a correction from « Review » sent to its session (`ticket` BR-29, `session` BR-92)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "ticketId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketMove"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket moved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or ticket",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The move asks first (move_needs_choice, a correction without its text included), its session's step decides it (step_follows_session), a retired status (status_retired), a stop while its work waits in the merge queue (ready_follows_queue), the move is not one the ticket takes (move_refused), its session takes no reply for a correction (not_resumable), or the launch, the stop or the reply refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/tickets/{ticketId}/attach": {
+      "post": {
+        "summary": "Attach a session waiting for the ticket to it, or refuse it for good (`ticket` BR-27, BR-30)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "ticketId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketAttach"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or ticket",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session no longer waits for this ticket (not_a_candidate)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19074,7 +20232,7 @@
     },
     "/v1/agent-tools/list_tickets": {
       "post": {
-        "summary": "Your project's tickets: id (its number), type, status, title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId; those neither done (« Livré ») nor archived (« Archivé ») unless status lists the statuses you want.",
+        "summary": "Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review).",
         "parameters": [
           {
             "schema": {
@@ -19096,10 +20254,21 @@
                   "status": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/TicketStatus"
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/TicketStatus"
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "in_progress",
+                            "ready"
+                          ]
+                        }
+                      ]
                     },
                     "minItems": 1,
-                    "maxItems": 6
+                    "maxItems": 9
                   }
                 },
                 "additionalProperties": false
@@ -19240,7 +20409,7 @@
     },
     "/v1/agent-tools/create_ticket": {
       "post": {
-        "summary": "Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« Accepté »).",
+        "summary": "Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« À lancer »).",
         "parameters": [
           {
             "schema": {
@@ -19367,7 +20536,7 @@
     },
     "/v1/agent-tools/update_ticket": {
       "post": {
-        "summary": "Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status, any of the six, set by hand as the person's drag: the links no longer move it until it is launched again.",
+        "summary": "Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status as the person's drag: new, accepted or archived set by hand for a ticket not launched (the links no longer move it until it is launched again), framing or building to launch it (or launch it again while it stalls), done to mark it delivered without a merge, new, accepted or archived to stop its session; review and a move its session's step decides are refused (step_follows_session), in_progress and ready too (status_retired), and from review to building a correction asks for its text (move_needs_choice): reply to its session yourself.",
         "parameters": [
           {
             "schema": {
@@ -19399,7 +20568,18 @@
                     "$ref": "#/components/schemas/TicketFields"
                   },
                   "status": {
-                    "$ref": "#/components/schemas/TicketStatus"
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "accepted",
+                      "framing",
+                      "building",
+                      "review",
+                      "done",
+                      "archived",
+                      "in_progress",
+                      "ready"
+                    ]
                   },
                   "size": {
                     "type": "string",
@@ -19683,7 +20863,7 @@
     },
     "/v1/agent-tools/launch_ticket": {
       "post": {
-        "summary": "Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket « En cours » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null.",
+        "summary": "Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket in « Cadrage » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null.",
         "parameters": [
           {
             "schema": {
@@ -19720,7 +20900,7 @@
         },
         "responses": {
           "200": {
-            "description": "The ticket, « En cours », with the other project whose dev agent got its work, else null",
+            "description": "The ticket, in « Cadrage », with the other project whose dev agent got its work, else null",
             "content": {
               "application/json": {
                 "schema": {
@@ -19753,7 +20933,8 @@
                       "enum": [
                         "auto",
                         "manual",
-                        "import"
+                        "import",
+                        "session"
                       ]
                     },
                     "rawText": {
@@ -19860,11 +21041,27 @@
                       ],
                       "format": "date"
                     },
+                    "deliveredAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "refusedSessionIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "history": {
                       "type": "array",
                       "items": {
                         "$ref": "#/components/schemas/TicketEvent"
                       }
+                    },
+                    "passage": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
                     },
                     "isEstimating": {
                       "type": "boolean"
@@ -19896,6 +21093,12 @@
                         "null"
                       ]
                     },
+                    "review": {
+                      "$ref": "#/components/schemas/TicketReview"
+                    },
+                    "isHeld": {
+                      "type": "boolean"
+                    },
                     "handedToProjectId": {
                       "type": [
                         "string",
@@ -19921,10 +21124,13 @@
                     "landed",
                     "researchSessionId",
                     "history",
+                    "passage",
                     "isEstimating",
                     "stall",
                     "landingWorktree",
                     "landingProjectId",
+                    "review",
+                    "isHeld",
                     "handedToProjectId"
                   ]
                 }
@@ -19996,7 +21202,7 @@
     },
     "/v1/agent-tools/list_landings": {
       "get": {
-        "summary": "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall), automerge (its « Merge automatique ») and mergedSessionCount (the merged sessions archive_merged_sessions would archive).",
+        "summary": "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall, isHeld: « Retenu » until the person validates its review, never landed) and mergedSessionCount (the merged sessions archive_merged_sessions would archive).",
         "parameters": [
           {
             "schema": {
@@ -20101,6 +21307,15 @@
                               "null"
                             ]
                           },
+                          "review": {
+                            "$ref": "#/components/schemas/LandingReview"
+                          },
+                          "isReviewUnreadable": {
+                            "type": "boolean"
+                          },
+                          "isHeld": {
+                            "type": "boolean"
+                          },
                           "ticketId": {
                             "type": [
                               "integer",
@@ -20126,6 +21341,9 @@
                           "isLaunched",
                           "stall",
                           "sessionId",
+                          "review",
+                          "isReviewUnreadable",
+                          "isHeld",
                           "ticketId"
                         ]
                       }
@@ -20164,9 +21382,6 @@
                         "worktrees"
                       ]
                     },
-                    "automerge": {
-                      "type": "boolean"
-                    },
                     "mergedSessionCount": {
                       "type": "integer",
                       "minimum": 0
@@ -20177,7 +21392,6 @@
                     "skippedFiles",
                     "isLandingRunning",
                     "runningLanding",
-                    "automerge",
                     "mergedSessionCount"
                   ]
                 }
@@ -20209,7 +21423,7 @@
     },
     "/v1/agent-tools/land": {
       "post": {
-        "summary": "Land entries of your project's « File de merge », only on the person's explicit request or, while automerge is on, its « Prêt » entries by yourself (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks).",
+        "summary": "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks).",
         "parameters": [
           {
             "schema": {

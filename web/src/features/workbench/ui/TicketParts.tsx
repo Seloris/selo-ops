@@ -9,6 +9,9 @@ import { laneColor, workLabel } from "../../sessions/ui/sessionText.ts";
 import type { Due, Ticket, TicketType } from "./board.ts";
 import { childLane, type TicketSessionLink } from "./ticketSessions.ts";
 import { sizeParts, type EffortTint } from "./todoView.ts";
+import { ticketChipOf } from "./ticketMove.ts";
+import { reviewWaitOf, stepsOf } from "./ticketSteps.ts";
+import { statusColor } from "./workbenchView.ts";
 import styles from "./Tickets.module.css";
 
 type Session = components["schemas"]["SessionRow"];
@@ -80,6 +83,19 @@ export function SessionTicket({ ticket, onOpen }: { ticket: Pick<Ticket, "id" | 
   );
 }
 
+// `sessions-live` FR-214: « #{n} · {statut} » in a session's meta line, its ticket's status as the board computes it,
+// « Bloqué » while it stalls, in the board's colours; a click opens the ticket as FR-145's « Ticket #{n} » does.
+const CHIP_COLOR = { neutral: undefined, failed: statusColor("failed"), warn: "var(--warn)" } as const;
+export function TicketStatusChip({ ticket, onOpen }: { ticket: Ticket; onOpen(): void }) {
+  const chip = ticketChipOf(ticket);
+  const status = chip.label === "stalled" ? t("workbench.ticket.stalled") : chip.label === "deliveredWithoutMerge" ? t("workbench.ticket.deliveredWithoutMerge") : t(`workbench.ticket.status.${chip.label}` as MessageKey);
+  return (
+    <button type="button" className={styles.ticketChip} style={{ "--c": CHIP_COLOR[chip.tone] } as CSSProperties} title={t("workbench.ticket.sessionChipHint", { id: ticket.id, title: ticket.title })} onClick={onOpen}>
+      {t("workbench.ticket.sessionChip", { id: ticket.id, status })}
+    </button>
+  );
+}
+
 // `sessions-live` FR-150: a bug a research noted, its type and title, under the session's ticket.
 export function SessionBug({ bug }: { bug: { id: string; title: string } }) {
   return (
@@ -136,5 +152,38 @@ export function TicketSessions({ links, sessions, linkOf }: { links: readonly (T
         })}
       </ul>
     </section>
+  );
+}
+
+// `workbench` FR-48, `sessions-live` FR-215, `session` BR-91, BR-92: a work's four steps, those done checked, its current
+// one marked, « Construction · {n}e passage » once back from « Review », on one line that wraps; none for an idea or a
+// ticket not launched.
+export function TicketSteps({ ticket }: { ticket: Pick<Ticket, "type" | "status" | "passage" | "handedAt" | "sessionId" | "review" | "isHeld"> }) {
+  const steps = stepsOf(ticket);
+  if (steps === null) return null;
+  return (
+    <ol className={styles.steps} aria-label={t("workbench.ticket.track")}>
+      {steps.map(({ step, state, passage, isAwaited }) => {
+        const label = t(`workbench.ticket.status.${step}` as MessageKey);
+        return (
+          <li key={step} data-state={state} data-awaited={isAwaited || undefined} data-end={(step === "done" && state === "now") || undefined} aria-current={state === "now" ? "step" : undefined}>
+            {passage === null ? label : t("workbench.ticket.stepPassage", { step: label, n: passage })}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// `workbench` FR-76: « Review attendue » (« Plan à relire » for a plan) in amber, with its reason, while a review waits on
+// the person; null otherwise. « Relire » is its caller's, opening the session's review.
+export function ReviewWaitTag({ ticket }: { ticket: Pick<Ticket, "review" | "isHeld"> }) {
+  const wait = reviewWaitOf(ticket);
+  if (wait === null) return null;
+  const reason = ticket.review?.reason ?? (ticket.review === null ? t("workbench.ticket.reviewUnreadable") : null);
+  return (
+    <span className={styles.tag} style={{ "--c": "var(--warn)" } as CSSProperties} title={reason ?? undefined}>
+      {t(wait === "plan" ? "workbench.ticket.planToReview" : "workbench.ticket.reviewAwaited")}
+    </span>
   );
 }

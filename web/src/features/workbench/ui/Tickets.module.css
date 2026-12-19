@@ -457,40 +457,62 @@
   color: var(--text-muted);
 }
 
-.track {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+/* workbench FR-48, sessions-live FR-215: a work's four steps, past ones checked, the current one marked. */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.track li {
-  display: grid;
-  gap: 5px;
-  font-size: 0.72em;
+.steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  font-size: 0.82em;
   color: var(--text-muted);
+  white-space: nowrap;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
 }
 
-.track li::before {
-  height: 4px;
+.steps li::before {
+  width: 7px;
+  height: 7px;
   content: "";
-  background: var(--border);
-  border-radius: 2px;
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-pill);
 }
 
-.track li[data-past]::before {
-  background: color-mix(in srgb, var(--text) 45%, transparent);
-}
-
-.track li[data-now] {
-  font-weight: 600;
+.steps li[data-state="past"] {
   color: var(--text);
 }
 
-.track li[data-now]::before {
-  background: var(--text);
+.steps li[data-state="past"]::before {
+  background: var(--done);
+  border-color: var(--done);
+}
+
+.steps li[data-state="now"] {
+  font-weight: 600;
+  color: var(--working);
+  border-color: currentColor;
+}
+
+.steps li[data-state="now"]::before {
+  background: currentColor;
+}
+
+/* workbench FR-76: the current step while a review waits on the person. */
+.steps li[data-awaited] {
+  color: var(--warn);
+}
+
+.steps li[data-end] {
+  color: var(--done);
 }
 
 .detailActions {
@@ -1019,4 +1041,109 @@ a.ticketSession:hover {
     width: 20px;
     height: 20px;
   }
+}
+
+/* FR-74: « Écarts à régler », above the board, one line per ticket out of sync with its session. */
+.gaps {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: var(--panel-border);
+  border-radius: var(--radius-control);
+}
+
+.gapsHead {
+  margin: 0;
+  font-size: 0.95em;
+  font-weight: 600;
+}
+
+.gapList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: var(--border-width) solid var(--border);
+}
+
+.gap:first-child {
+  border-top: 0;
+}
+
+.gapText {
+  display: flex;
+  flex: 1 1 20em;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.gapTicket,
+.gapSession {
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.gapTicket {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.gapSession {
+  font-size: 0.86em;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.gapFixes {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* sessions-live FR-214: the ticket's status in a session's meta line, in the board's colours. */
+.ticketChip {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 7px;
+  font: inherit;
+  font-size: 0.92em;
+  font-weight: 500;
+  color: var(--c, var(--text));
+  cursor: pointer;
+  background: color-mix(in srgb, var(--c, var(--text-muted)) 10%, transparent);
+  border: var(--border-width) solid color-mix(in srgb, var(--c, var(--text-muted)) 45%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+@media (max-width: 640px) {
+  .gapFixes {
+    flex: 1 1 100%;
+  }
+}
+
+/* FR-42: its session's state badge and since when, while in « Cadrage » or « Construction ». */
+.sessionAt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }

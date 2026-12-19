@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
-import { ticketBatchSchema, ticketInputSchema, ticketsQuerySchema, ticketLaunchSchema, ticketParamsSchema, ticketPatchSchema, ticketSuggestBodySchema } from "./tickets.schema.js";
+import { ticketAttachSchema, ticketBatchSchema, ticketInputSchema, ticketMoveSchema, ticketsQuerySchema, ticketLaunchSchema, ticketParamsSchema, ticketPatchSchema, ticketSuggestBodySchema } from "./tickets.schema.js";
 import type { TicketService } from "./tickets.service.js";
 
 const project = { params: projectParamsSchema };
@@ -12,6 +12,8 @@ const suggest = { params: projectParamsSchema, body: ticketSuggestBodySchema };
 const ticket = { params: ticketParamsSchema };
 const launch = { params: ticketParamsSchema, body: ticketLaunchSchema };
 const patch = { params: ticketParamsSchema, body: ticketPatchSchema };
+const move = { params: ticketParamsSchema, body: ticketMoveSchema };
+const attach = { params: ticketParamsSchema, body: ticketAttachSchema };
 
 // Public, like the whole application (see app.ts).
 export function ticketsRoutes({ tickets }: { tickets: TicketService }): Router {
@@ -20,8 +22,8 @@ export function ticketsRoutes({ tickets }: { tickets: TicketService }): Router {
     const { params, query } = inputOf<typeof read>(res);
     res.json(await tickets.list(params.id, query.status ?? "open"));
   });
-  router.post("/v1/projects/:id/tickets/archive-delivered", validate(project), (_req, res) => {
-    res.json(tickets.archiveDelivered(inputOf<typeof project>(res).params.id));
+  router.post("/v1/projects/:id/tickets/archive-delivered", validate(project), async (_req, res) => {
+    res.json(await tickets.archiveDelivered(inputOf<typeof project>(res).params.id));
   });
   router.post("/v1/projects/:id/tickets", validate(create), (_req, res) => {
     const { params, body } = inputOf<typeof create>(res);
@@ -47,6 +49,16 @@ export function ticketsRoutes({ tickets }: { tickets: TicketService }): Router {
   router.post("/v1/projects/:id/tickets/:ticketId/launch", validate(launch), async (_req, res) => {
     const { params, body } = inputOf<typeof launch>(res);
     res.json((await tickets.launch(params.id, params.ticketId, body?.launch, body?.mode)).ticket);
+  });
+  // `ticket` BR-29: a drag or the detail's menu, its session acted on as the action chosen says.
+  router.post("/v1/projects/:id/tickets/:ticketId/move", validate(move), async (_req, res) => {
+    const { params, body } = inputOf<typeof move>(res);
+    res.json(await tickets.move(params.id, params.ticketId, body));
+  });
+  // `ticket` BR-30: « Rattacher » or « Non ».
+  router.post("/v1/projects/:id/tickets/:ticketId/attach", validate(attach), async (_req, res) => {
+    const { params, body } = inputOf<typeof attach>(res);
+    res.json(await tickets.attach(params.id, params.ticketId, body.sessionId, body.isAccepted));
   });
   router.post("/v1/projects/:id/tickets/:ticketId/research", validate(ticket), async (_req, res) => {
     const { params } = inputOf<typeof ticket>(res);

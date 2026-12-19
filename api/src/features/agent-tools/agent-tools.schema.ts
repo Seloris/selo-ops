@@ -7,7 +7,7 @@ import { questionSchema, researchSchema } from "../questions/questions.schema.js
 import { WORKTREE_NAME } from "../projects/projects.landings.js";
 import { cleanupPreviewSchema, cleanupRequestSchema, cleanupResultSchema, landingEntrySchema, landingsResponseSchema } from "../projects/projects.schema.js";
 import { chainedWorkBodySchema, conversationSchema, devAgentWorkBodySchema, devLaunchSchema, handedWorkSchema, replyBodySchema, sessionSchema, waitAnswerBodySchema, waitParamsSchema } from "../sessions/sessions.schema.js";
-import { TICKET_STATUSES, ticketEstimateSchema, ticketInputSchema, ticketPatchSchema, ticketStatusSchema, ticketViewSchema } from "../tickets/tickets.schema.js";
+import { RETIRED_TICKET_STATUSES, TICKET_STATUSES, ticketEstimateSchema, ticketInputSchema, ticketPatchSchema, ticketStatusSchema, ticketViewSchema } from "../tickets/tickets.schema.js";
 
 // `session` BR-76: the tools Selo Ops gives an orchestrator, a dev agent included, through the selo plugin's proxy, which
 // knows no tool and relays this catalogue; the caller is the session the proxy runs in.
@@ -48,7 +48,17 @@ export const readConversationSchema = z
 
 // `ticket` BR-22: no projectId, the caller's own project alone; BR-23: any status, set by hand as the person's.
 const ticketId = z.number().int().positive();
-export const listTicketsSchema = z.strictObject({ status: z.array(ticketStatusSchema).min(1).max(TICKET_STATUSES.length).optional() });
+// `ticket` BR-07: a status read before the steps lists the steps it became (« En cours » its session's first two, « Prêt à
+// merger » « Review »).
+const readAs = (s: string): string[] => (s === "in_progress" ? ["framing", "building"] : s === "ready" ? ["review"] : [s]);
+export const listTicketsSchema = z.strictObject({
+  status: z
+    .array(z.union([ticketStatusSchema, z.enum(RETIRED_TICKET_STATUSES)]))
+    .min(1)
+    .max(TICKET_STATUSES.length + RETIRED_TICKET_STATUSES.length)
+    .transform((list) => [...new Set(list.flatMap(readAs))])
+    .optional(),
+});
 export const createTicketSchema = ticketInputSchema.pick({ type: true, title: true, fields: true, status: true, dueDate: true }).extend({ size: ticketPatchSchema.shape.size });
 export const updateTicketSchema = ticketPatchSchema
   .pick({ type: true, title: true, fields: true, status: true, size: true, dueDate: true })
@@ -98,10 +108,9 @@ export const toolProjectsSchema = z.object({
 export const toolTicketsSchema = z.object({
   tickets: z.array(ticketViewSchema.pick({ id: true, type: true, status: true, title: true, fields: true, stall: true, handedAt: true, sessionId: true }).extend({ size: ticketEstimateSchema.shape.size, dueDate: z.string().nullable() })),
 });
-// `dev-agent` BR-17: « File de merge » as the Dashboard Projet reads it, its « Merge automatique » and the merged sessions to archive.
+// `dev-agent` BR-17: « File de merge » as the Dashboard Projet reads it and the merged sessions to archive.
 export const toolLandingsSchema = landingsResponseSchema.extend({
   entries: z.array(landingEntrySchema.extend({ ticketId: z.number().int().nullable() })),
-  automerge: z.boolean(),
   mergedSessionCount: z.number().int().nonnegative(),
 });
 // `failed`: the sessions whose archive failed, each with its reason, the others archived all the same.
@@ -126,14 +135,14 @@ export const AGENT_TOOLS = [
   { name: "read_conversation", method: "POST", input: readConversationSchema, description: "Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch, or, when you are a project's dev agent, of any session of your project, a research included, whoever started it: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; any other session is refused not_your_child." },
   { name: "hand_off", method: "POST", input: handOffSchema, description: "Hand a work to another project's dev agent (projectId from list_projects): request, the work with its decisions; when it has one, title, ticketId (its ticket, originProjectId's when given), origin (the idea, bug or todo it comes from, its kind and its id as key; a bug refused bug_fix_elsewhere outside the project holding its defect), attachments (its files' ids, their references in the request), launch (the person's launch choices), folder (the checkout or worktree it goes on in) and source (the session and run whose next step it is). originProjectId, the project it is handed on from: only with it is a missing dev agent started, and a work refused agent_disabled (its dev agent off) or handoff_same_project; without it, a project with no dev agent is refused no_dev_agent." },
   { name: "ask_research", method: "POST", input: askResearchSchema, description: "Ask Selo Ops' research a question on a project (projectId from list_projects): text, the question with its context, 2000 characters at most; its answer comes in the project's « Recherches », which the project's dev agent also reads with read_conversation, its childId the agentSessionId answered." },
-  { name: "list_tickets", method: "POST", input: listTicketsSchema, description: "Your project's tickets: id (its number), type, status, title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId; those neither done (« Livré ») nor archived (« Archivé ») unless status lists the statuses you want." },
-  { name: "create_ticket", method: "POST", input: createTicketSchema, description: "Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« Accepté »)." },
-  { name: "update_ticket", method: "POST", input: updateTicketSchema, description: "Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status, any of the six, set by hand as the person's drag: the links no longer move it until it is launched again." },
+  { name: "list_tickets", method: "POST", input: listTicketsSchema, description: "Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review)." },
+  { name: "create_ticket", method: "POST", input: createTicketSchema, description: "Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« À lancer »)." },
+  { name: "update_ticket", method: "POST", input: updateTicketSchema, description: "Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status as the person's drag: new, accepted or archived set by hand for a ticket not launched (the links no longer move it until it is launched again), framing or building to launch it (or launch it again while it stalls), done to mark it delivered without a merge, new, accepted or archived to stop its session; review and a move its session's step decides are refused (step_follows_session), in_progress and ready too (status_retired), and from review to building a correction asks for its text (move_needs_choice): reply to its session yourself." },
   { name: "delete_ticket", method: "POST", input: ticketRefSchema, description: "Delete one of your project's tickets, only one the person named in your session (else archive it with update_ticket): its number is never given again." },
   { name: "research_ticket", method: "POST", input: ticketRefSchema, description: "Deepen an idea ticket of your project (ticketId) through Selo Ops' research (« Approfondir »), recorded on the ticket: a reply to the ticket's earlier research, refused with its reason while that one takes none for now, or a new research when it has none or that one is gone." },
-  { name: "launch_ticket", method: "POST", input: launchTicketSchema, description: "Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket « En cours » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null." },
-  { name: "list_landings", method: "GET", input: NO_INPUT, description: "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall), automerge (its « Merge automatique ») and mergedSessionCount (the merged sessions archive_merged_sessions would archive)." },
-  { name: "land", method: "POST", input: landSchema, description: "Land entries of your project's « File de merge », only on the person's explicit request or, while automerge is on, its « Prêt » entries by yourself (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks)." },
+  { name: "launch_ticket", method: "POST", input: launchTicketSchema, description: "Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket in « Cadrage » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null." },
+  { name: "list_landings", method: "GET", input: NO_INPUT, description: "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall, isHeld: « Retenu » until the person validates its review, never landed) and mergedSessionCount (the merged sessions archive_merged_sessions would archive)." },
+  { name: "land", method: "POST", input: landSchema, description: "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks)." },
   { name: "remove_landing", method: "POST", input: removeLandingSchema, description: "Remove an entry of your project's « File de merge » (its worktree), only on the person's request: its worktree and branch are left as they are." },
   { name: "archive_merged_sessions", method: "POST", input: NO_INPUT, description: "Archive your project's merged sessions (the landing sessions ended and the works they landed, none running, waiting or pinned), only on the person's request; answers the ids archived and those that failed (failed, each with its reason)." },
   { name: "clean_worktrees", method: "POST", input: cleanWorktreesSchema, description: "Without worktrees: the worktrees of your project « Nettoyer » would remove (their work landed), each with its size and its skip reason. With worktrees (names from that list), only on the person's request: removes them, answering what was removed and what was not." },
@@ -204,7 +213,7 @@ const responses: Record<AgentToolName, Record<number, unknown>> = {
   delete_ticket: { 200: json("The ticket deleted", toolDoneSchema), ...like("DELETE /v1/projects/{id}/tickets/{ticketId}", [404, 500, 503]) },
   research_ticket: { 200: json("The ticket, its research recorded", ticketViewSchema), ...like("POST /v1/projects/{id}/tickets/{ticketId}/research", [404, 409, 502]) },
   launch_ticket: {
-    200: json("The ticket, « En cours », with the other project whose dev agent got its work, else null", launchedTicketSchema),
+    200: json("The ticket, in « Cadrage », with the other project whose dev agent got its work, else null", launchedTicketSchema),
     ...like("POST /v1/projects/{id}/tickets/{ticketId}/launch", [400, 404, 409, 503]),
     500: problem("The tickets file could not be written (tickets_write_failed)"),
   },

@@ -7,6 +7,11 @@ import { trainWorktreesSchema, WORKTREE_NAME } from "../projects/projects.landin
 import { NAME_MAX } from "../sessions/sessions.schema.js";
 import { launchModelSchema } from "../settings/settings.models.js";
 
+// `dev-agent` BR-08, `ticket` BR-27, BR-28: a selo skill that does project work.
+// The command opens with the skill, or with a grill handing off to it (`sessions-live` FR-134):
+// a prompt only quoting one is no work.
+export const WORK_COMMAND = /^\s*(?:\/selo-flow:grill\b[\s\S]*? — once settled, run with its answers: )?\/selo-flow:(?:pilot|fastlane|blueprint|build)\b/;
+
 export const launchParamsSchema = z.object({ id: z.string().min(1) });
 const SHEET_SLUG = /^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?$/;
 
