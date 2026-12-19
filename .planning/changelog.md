@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.155 — 2026-12-19
+
+- Modifié — Les plugins selo (selo-flow, selo-feed et le serveur MCP selo-ops) vivent désormais dans le dépôt de Selo Ops : un bug de selo part à l'agent dev de selo-ops, et non plus à celui de webapp-factory.
+
 ## 0.154 — 2026-12-19
 
 - Modifié — Le statut d'un ticket suit désormais sa session : une session qui cite « #n » ou reprend son worktree s'y rattache, chaque développement lancé a son ticket, déplacer une carte agit sur la session, et « Écarts à régler » liste tout ce qui n'est plus aligné, réglable en un clic.
