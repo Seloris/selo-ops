@@ -1,1 +1,0 @@
-- Ajouté — « Dev pas à pas » dans « Nouvelle session » : la session présente son plan de fichiers, puis écrit un fichier à la fois, que tu lis, modifies ou commentes dans un éditeur façon VS Code avant de le valider ; ses réglages sont dans Réglages › Éditeur de code. ([blueprint](blueprints/2026-12-19-advanced-dev-mode.md))

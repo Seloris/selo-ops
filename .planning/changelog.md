@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.156 — 2026-12-19
+
+- Ajouté — « Dev pas à pas » dans « Nouvelle session » : la session présente son plan de fichiers, puis écrit un fichier à la fois, que tu lis, modifies ou commentes dans un éditeur façon VS Code avant de le valider ; ses réglages sont dans Réglages › Éditeur de code. ([blueprint](blueprints/2026-12-19-advanced-dev-mode.md))
+
 ## 0.155 — 2026-12-19
 
 - Modifié — Les plugins selo (selo-flow, selo-feed et le serveur MCP selo-ops) vivent désormais dans le dépôt de Selo Ops : un bug de selo part à l'agent dev de selo-ops, et non plus à celui de webapp-factory.
