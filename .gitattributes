@@ -1,3 +1,5 @@
 .githooks/* text eol=lf
 bin/selo text eol=lf
 bin/selo.cmd text eol=crlf
+plugins/** -text
+.claude-plugin/** -text

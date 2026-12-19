@@ -1,0 +1,10 @@
+selo: {{plugin_version}}
+name: {{slug}}
+base_branch: {{base_branch}}
+language:
+  chat: {{language_chat}}
+  repo: {{language_repo}}
+fixed_ports: {{fixed_ports}}
+{{services}}
+components:
+{{components}}

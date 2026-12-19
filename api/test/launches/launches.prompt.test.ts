@@ -240,6 +240,9 @@ describe("devAgentInstructionsOf", () => {
     expect(text).not.toContain("agent_disabled");
     expect(text).not.toContain("Selo Ops starts that dev agent");
     expect(text).toContain("tell the person in one line which project's dev agent has the work");
+    // The selo plugins live in selo-ops: their work goes to its dev agent.
+    expect(text).toContain("the project whose `root` holds that code, such as selo-ops for the selo plugins");
+    expect(text).not.toContain("webapp-factory");
   });
 
   it("names its ticket tools, deletes only a ticket the person named, and starts a ticket's work only through its launch (`dev-agent` BR-16)", () => {

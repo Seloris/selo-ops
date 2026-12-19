@@ -1,0 +1,1 @@
+- Modifié — Les plugins selo (selo-flow, selo-feed et le serveur MCP selo-ops) vivent désormais dans le dépôt de Selo Ops : un bug de selo part à l'agent dev de selo-ops, et non plus à celui de webapp-factory.

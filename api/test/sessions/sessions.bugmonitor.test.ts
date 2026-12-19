@@ -40,6 +40,9 @@ const restatesTheRules = (prompt: string) => {
   expect(prompt).toContain("naming that session's id");
   // `bug-monitor` BR-06: a defect outside Selo Ops' checkout names its project, whose dev agent gets its fix.
   expect(prompt).toContain("`fixProjectId` (only when the defect's code lies outside Selo Ops' checkout");
+  // A selo bug is Selo Ops' own: the selo plugins live in its checkout, no other project named.
+  expect(prompt).toContain("absent for a defect of Selo Ops or of selo, whose plugins live in Selo Ops' checkout");
+  expect(prompt).not.toContain("webapp-factory");
   expect(prompt).toContain("would fix it in the project holding the defect");
   // `bug-monitor` BR-05: the four texts in French whatever the session's language, identifiers kept, the fix prompt explained.
   expect(prompt).toContain("Write `title`, `description`, `evidence` and `fixPrompt` in French, even when the session and its conversation are in English");

@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node *scripts/timestamp.mjs)",
+      "Bash(node *scripts/manifest.mjs*)",
+      "Bash(node *scripts/spec-check.mjs*)",
+      "Bash(node *scripts/run.mjs*)",
+      "Bash(node *scripts/settings.mjs)",
+      "Bash(node *scripts/ops.mjs* mark*)",
+      "Bash(node *scripts/landing.mjs*)",
+      "Bash(node *scripts/quiet.mjs*)",
+      "Bash(node *scripts/worktree-unlock.mjs*)"
+    ],
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(git -C * push*)",
+      "Bash(git -c * push*)",
+      "PowerShell(git push:*)",
+      "PowerShell(git -C * push*)",
+      "PowerShell(git -c * push*)"
+    ]
+  },
+  "extraKnownMarketplaces": {
+    "selo": {
+      "source": {
+        "source": "directory",
+        "path": "{{selo_marketplace}}"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "selo-flow@selo": true
+  }
+}

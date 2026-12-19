@@ -349,6 +349,26 @@ describe("tickets", () => {
       expect(ticket).toMatchObject({ sessionId: CHILD, workProjectId: id, status: "review", stall: null, landingWorktree: "fix", landingProjectId: id });
       expect(existsSync(join(root, ".planning/tickets.json"))).toBe(false);
     });
+
+    it("keeps a bug whose fixProjectId names Selo Ops' own project, such as a selo bug now its plugins live in its checkout, with its own dev agent: nothing handed on", async () => {
+      // Arrange
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
+      const ownId = rootKeyOf(seloOps);
+      await ctx.db.insert(appSettings).values({ key: "devAgents", value: { [ownId]: { sessionId: DEV_ID, predecessors: [] } } });
+      const bug = buildBug({ id: "20261117-090000-1", status: "open", fixProjectId: ownId });
+      ctx.bugs.write(`${bug.id}.json`, bug);
+      const board = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${ownId}/tickets`).expect(200)).body).tickets;
+      await board();
+
+      // Act
+      const launched = await request(ctx.app).post(`/v1/projects/${ownId}/tickets/1/launch`);
+
+      // Assert
+      expect(launched.status).toBe(200);
+      expect(launched.body).toMatchObject({ workProjectId: null });
+      expect((await queued())[DEV_ID]).toEqual([{ work: { request: expect.stringContaining("#1 ") as unknown, bugId: bug.id, ticketId: 1 } }]);
+    });
   });
 
   describe("stalled (BR-15)", () => {
