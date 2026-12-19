@@ -217,6 +217,26 @@
   color: var(--text-muted);
 }
 
+/* « Éditeur de code » (FR-42): the languages recognised, then the preview's two files. */
+.languages {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--item-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.editorPreview {
+  height: 190px;
+}
+
 /* « Dictée » (FR-21): the key's field, or that one is saved, then where the audio goes. */
 .dictation {
   display: grid;

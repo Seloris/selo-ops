@@ -65,6 +65,8 @@ export interface SettingsChoices {
   dashboardShortcut: string;
   // app FR-32: « Sons » (`settings` BR-17), saved whole.
   sounds: SeloOpsSettings["sounds"];
+  // app FR-42: « Éditeur de code » (`settings` BR-36), saved whole.
+  editor: SeloOpsSettings["editor"];
   // app FR-34: « Archivées récentes » as typed (`settings` BR-18).
   archivedDays: string;
   // `settings` BR-19: « Seuil de quota » as typed.
@@ -115,6 +117,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     switchShortcut: shortcutOf(seloOps.switchShortcut),
     dashboardShortcut: shortcutOf(seloOps.dashboardShortcut, DEFAULT_DASHBOARD_SHORTCUT),
     sounds: seloOps.sounds,
+    editor: seloOps.editor,
     archivedDays: String(seloOps.archivedDays),
     quotaThreshold: String(seloOps.quotaThreshold),
   };
@@ -220,6 +223,8 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   if (current.dashboardShortcut !== initial.dashboardShortcut) seloOps.dashboardShortcut = current.dashboardShortcut === DEFAULT_DASHBOARD_SHORTCUT ? null : current.dashboardShortcut;
   // `settings` BR-17: sent whole once any of its choices moved.
   if (JSON.stringify(current.sounds) !== JSON.stringify(initial.sounds)) seloOps.sounds = current.sounds;
+  // `settings` BR-36: as « Sons ».
+  if (JSON.stringify(current.editor) !== JSON.stringify(initial.editor)) seloOps.editor = current.editor;
   // `settings` BR-18: saved once it reads as whole days from 0 to 365, else left as it was.
   const days = archivedDaysOf(current.archivedDays);
   if (days !== null && days !== archivedDaysOf(initial.archivedDays)) seloOps.archivedDays = days;

@@ -105,6 +105,14 @@ describe("noticesOf", () => {
     expect(next.seen.get("a")).toBe("awaiting-review");
   });
 
+  it("raises a step waiting where « Attend ta réponse » is checked (`session` BR-97)", () => {
+    const stepByStep = { wait: "file", step: "file", lane: "fastlane", stage: null, files: [], reused: [], current: 1, version: 1, change: null, at: "2026-12-19T10:00:00.000Z" } as Session["stepByStep"];
+    const first = noticesOf(null, [session("a", "working"), session("b", "working")], choice({ states: ["awaiting-answer"] }));
+    const next = noticesOf(first.seen, [session("a", "turn-ended", { stepByStep }), session("b", "turn-ended")], choice({ states: ["awaiting-answer"] }));
+    expect(next.raised.map((s) => s.id)).toEqual(["a"]);
+    expect(next.seen.get("a")).toBe("awaiting-step");
+  });
+
   const checked = choice({ states: ["awaiting-answer"] });
 
   it("raises nothing on the first read, whatever the states", () => {

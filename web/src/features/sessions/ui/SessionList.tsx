@@ -9,7 +9,7 @@ import { AGENT_ORDER, agentKeyOf, agentOf, agentRankOf, isAlwaysPinned, isLaunch
 import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
 import { agentClassOf, agentHint, canOpenAgent, agentKindClass, agentName, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel, StepChip } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
@@ -173,6 +173,7 @@ export function SessionList({
             <span className={styles.request} title={[...new Set([fullTitleOf(s) ?? "", requestText(s)])].filter(Boolean).join("\n")}>
               <AgentMark session={s} />
               {s.title}
+              <StepChip session={s} />
             </span>
             <RowContext session={s} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} />
             <span className={styles.meta}>

@@ -10,6 +10,7 @@ Every skill reads this file first, then only the topic files its branch or its o
 | `rules-single-commit.md` | ` --single-commit`, or the person's `SELO_SINGLE_COMMIT=on` |
 | `rules-run.md` | the app is started, or a browser test runs |
 | `rules-autonomous.md` | the prompt has ` --questions`, or a pilot reads `SELO_QUESTIONS` |
+| `rules-step-by-step.md` | the prompt has ` --step-by-step`: the plan, then one file per turn, each validated by the person |
 | `rules-orchestrator.md` | `pilot` runs in autonomous mode: the session is the orchestrator |
 | `rules-ops.md` | a turn that talks to the person ends (the footer, `Status:`), a mark is written, a mockup is validated |
 
@@ -35,7 +36,7 @@ Run `node ${CLAUDE_PLUGIN_ROOT}/scripts/manifest.mjs` from the root and read the
 | **Blueprint** | A new page, a new entity, a change across several pages, or a change estimated beyond about 300 lines of code | `/selo-flow:blueprint {request}`, then `/selo-flow:build {blueprint}` |
 | **Pilot** | selo picks the lane; ` --questions none`: the person leaves | `/selo-flow:pilot {request \| blueprint}`, `/selo-flow:pilot {request} --mockup [{file}]` |
 
-**Arguments.** A word that changes what a command does is a plain word right after it, a subcommand (`/selo-flow:setup update`, `/selo-flow:review blueprint {file}`, `/selo-flow:run web demo`). An option that changes how it does it is `--{name}` at the end of the prompt, after the request (`--questions none`, `--no-browser`, `--mockup {file}`, `--stage 2`, `--worktree [{name}]`); a two-word name takes a hyphen. Each skill's `argument-hint` shows its arguments after its name; a new subcommand or option updates it in the same change.
+**Arguments.** A word that changes what a command does is a plain word right after it, a subcommand (`/selo-flow:setup update`, `/selo-flow:review blueprint {file}`, `/selo-flow:run web demo`). An option that changes how it does it is `--{name}` at the end of the prompt, after the request (`--questions none`, `--no-browser`, `--mockup {file}`, `--stage 2`, `--step-by-step`, `--worktree [{name}]`); a two-word name takes a hyphen. Each skill's `argument-hint` shows its arguments after its name; a new subcommand or option updates it in the same change.
 
 **The size** is an estimate made when the lane is picked: the lines of application code the change writes, its tests, specs and generated files left out. A fastlane never stops on it, except an autonomous one, forced included: its exploration estimating more than about 300 lines or several pages, it stops before any code and `pilot` takes the blueprint lane (`rules-orchestrator.md`, **Fastlane**). A fastlane that meets a new page or entity, or a second page (a fix may span several), stops before its commit and proposes `/selo-flow:blueprint {same request}`; a new business rule of its own page does not stop it: it goes in its spec delta. A free sentence asking to change something is a fastlane.
 

@@ -3248,6 +3248,350 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/sessions/{id}/step/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The file a step-by-step session waits on, its committed version and the version shown before, recorded as shown (`session` BR-98) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StepFile"];
+                    };
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session waits on no file (step_not_waiting), or the file is not the one the session waits on (step_file_not_current), changed on disk since it was shown (step_file_changed), missing (step_file_missing) or outside the session's folder (step_file_outside) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The file is over 512 KB (step_file_too_large) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description git could not read the committed version */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/step/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Valider le plan et commencer » or « Valider et passer au fichier suivant »: the person's edits written to the file, then the reply (`session` BR-97, BR-98) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        runId: string;
+                        file?: {
+                            path: string;
+                            hash: string;
+                            content?: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Sent */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A file's validation without its file */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting), or the file is not the one the session waits on (step_file_not_current), changed on disk since it was shown (step_file_changed), missing (step_file_missing) or outside the session's folder (step_file_outside); the reply's own refusals (session BR-28) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/step/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Envoyer le retour » on the plan or the file, pending edits sent as a diff, the file left unwritten (`session` BR-98, BR-99) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        runId: string;
+                        text: string;
+                        file?: {
+                            path: string;
+                            hash: string;
+                            content?: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Sent */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting), or the file is not the one the session waits on (step_file_not_current), changed on disk since it was shown (step_file_changed), missing (step_file_missing) or outside the session's folder (step_file_outside); the reply's own refusals (session BR-28) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The edits' diff is too long for a reply (step_edits_too_large) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/step/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Accepter le changement » or « Refuser, garder le plan » on a plan change the session asks (sessions-live FR-227) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        runId: string;
+                        isAccepted: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Sent */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/step/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Finir sans moi »: the session writes the files left without stopping, the mode off (`session` BR-100) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        runId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Sent */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/recreate": {
         parameters: {
             query?: never;
@@ -11167,6 +11511,7 @@ export interface components {
             error: string | null;
             recap: string | null;
             review: components["schemas"]["SessionReview"];
+            stepByStep: components["schemas"]["SessionStepByStep"];
             commits: {
                 sha: string;
                 subject: string;
@@ -11212,7 +11557,7 @@ export interface components {
         SessionState: "awaiting-answer" | "awaiting-permission" | "awaiting-commit" | "start-blocked" | "stopped" | "working" | "starting" | "turn-ended" | "job-done";
         SessionAttention: {
             /** @enum {string} */
-            kind: "question" | "permission" | "commit" | "proposals";
+            kind: "question" | "permission" | "commit" | "proposals" | "step";
             isRead: boolean;
         } | null;
         LandingWork: {
@@ -11265,6 +11610,60 @@ export interface components {
             isValidated: boolean;
             pass: number;
             reviewedSha: string | null;
+        } | null;
+        SessionStepByStep: {
+            /** @enum {string|null} */
+            wait: "plan" | "file" | "change" | null;
+            /** @enum {string} */
+            step: "plan" | "file" | "change" | "done";
+            lane: string | null;
+            stage: string | null;
+            files: {
+                n: number;
+                path: string;
+                component: string | null;
+                isTest: boolean;
+                /** @enum {string} */
+                kind: "new" | "changed";
+                line: string;
+                /** @enum {string} */
+                state: "validated" | "current" | "upcoming";
+                feedbacks: number;
+                isEdited: boolean;
+                isAdded: boolean;
+            }[];
+            reused: {
+                path: string;
+                line: string;
+            }[];
+            current: number | null;
+            version: number;
+            change: {
+                before: number | null;
+                reason: string;
+                added: string[];
+                removed: string[];
+                renamed: {
+                    from: string;
+                    to: string;
+                }[];
+                files: {
+                    n: number;
+                    path: string;
+                    component: string | null;
+                    isTest: boolean;
+                    /** @enum {string} */
+                    kind: "new" | "changed";
+                    line: string;
+                    /** @enum {string} */
+                    state: "validated" | "current" | "upcoming";
+                    feedbacks: number;
+                    isEdited: boolean;
+                    isAdded: boolean;
+                }[];
+            } | null;
+            /** Format: date-time */
+            at: string;
         } | null;
         /** @enum {string} */
         CloseBlocker: "not-done" | "pending-commit" | "question" | "dirty-files" | "background-tasks" | "subagents";
@@ -11406,6 +11805,7 @@ export interface components {
             error: string | null;
             recap: string | null;
             review: components["schemas"]["SessionReview"];
+            stepByStep: components["schemas"]["SessionStepByStep"];
             commits: {
                 sha: string;
                 subject: string;
@@ -11694,6 +12094,20 @@ export interface components {
             text: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        StepFile: {
+            n: number;
+            path: string;
+            /** @enum {string} */
+            kind: "new" | "changed";
+            version: number;
+            content: string;
+            hash: string;
+            base: string | null;
+            seen: {
+                version: number;
+                content: string;
+            } | null;
         };
         LaunchedSession: {
             id: string | null;
@@ -12457,6 +12871,7 @@ export interface components {
             ticketModel: components["schemas"]["TicketModel"];
             autoCleanup: boolean;
             sounds: components["schemas"]["SoundSettings"];
+            editor: components["schemas"]["EditorSettings"];
             archivedDays: number;
             quotaThreshold: number;
         };
@@ -12480,6 +12895,19 @@ export interface components {
             };
             volume: number;
             quiet: boolean;
+        };
+        EditorSettings: {
+            /** @enum {string} */
+            theme: "selo-ops" | "dark-plus" | "light-plus" | "monokai" | "github-dark" | "high-contrast";
+            fontSize: number;
+            tabSize: "project" | 2 | 4;
+            isWordWrap: boolean;
+            hasMinimap: boolean;
+            /** @enum {string} */
+            diff: "side-by-side" | "inline";
+            /** @enum {string} */
+            keys: "vscode" | "vim";
+            isFormatOnValidate: boolean;
         };
         ProjectSeloSettings: {
             path: string;
@@ -12593,6 +13021,7 @@ export interface components {
                 ticketModel?: components["schemas"]["TicketModel"];
                 autoCleanup?: boolean;
                 sounds?: components["schemas"]["SoundSettings"];
+                editor?: components["schemas"]["EditorSettings"];
                 archivedDays?: number;
                 quotaThreshold?: number;
             };

@@ -1,16 +1,16 @@
 ---
 name: fastlane
 description: "Implement a development request directly (feature, change, bug fix) on one page and every component behind it, no blueprint: test-first, spec delta in the same commit, one review, the suites and the browser test at the end. Use for a fix or a change of one page, about 300 lines or less; a new page or entity, or several pages, goes to the blueprint."
-argument-hint: "{request} [--iterate] [--mockup {file}] [--single-commit] [--no-browser] [--model {model}] [--worktree [{name}]] [--questions {none|unforeseen|business|all}] [--review {findings | none}] [--browser {gaps | none}]"
+argument-hint: "{request} [--iterate] [--mockup {file}] [--single-commit] [--no-browser] [--model {model}] [--step-by-step] [--worktree [{name}]] [--questions {none|unforeseen|business|all}] [--review {findings | none}] [--browser {gaps | none}]"
 ---
 
 # Fastlane
 
-Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` first, and `rules-ops.md` when you talk to the person, `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-single-commit.md` with ` --single-commit` (or the person's `SELO_SINGLE_COMMIT=on`), `rules-run.md` for the browser test and ` --iterate`, `rules-autonomous.md` with ` --questions`, `rules-landing.md` at step 12 (all in `reference/`), and `iterate.md` beside this file with ` --iterate`. Then the manifest: the `stages` order, each component's `layers`, `commands` (`build`, `test`, `lint`, `prepare`, `handoff`, `integration_tests`, `demo`, `serve`), `handoff` file, `url`, `serveUrl`, `demoUrl`.
+Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` first, and `rules-ops.md` when you talk to the person, `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-single-commit.md` with ` --single-commit` (or the person's `SELO_SINGLE_COMMIT=on`), `rules-run.md` for the browser test and ` --iterate`, `rules-autonomous.md` with ` --questions`, `rules-step-by-step.md` with ` --step-by-step`, `rules-landing.md` at step 12 (all in `reference/`), and `iterate.md` beside this file with ` --iterate`. Then the manifest: the `stages` order, each component's `layers`, `commands` (`build`, `test`, `lint`, `prepare`, `handoff`, `integration_tests`, `demo`, `serve`), `handoff` file, `url`, `serveUrl`, `demoUrl`.
 
 ## Input
 
-`/selo-flow:fastlane {request}`, of any size, optionally ending with ` --iterate` (**Iterate mode**), ` --mockup .planning/mockups/{file}`, ` --single-commit`, ` --no-browser`, ` --model {model}`, ` --worktree [{name}]`, ` --review {findings | none}` and ` --browser {gaps | none}` (from `pilot`, `rules-orchestrator.md`, **Pipeline**) or ` --questions {none|unforeseen|business|all}` (**Autonomous mode**), combined in that order (`pilot` sends ` --mockup {file} --single-commit --worktree {name} --questions none`; ` --questions all` is no option).
+`/selo-flow:fastlane {request}`, of any size, optionally ending with ` --iterate` (**Iterate mode**), ` --mockup .planning/mockups/{file}`, ` --single-commit`, ` --no-browser`, ` --model {model}`, ` --step-by-step` (**Step by step**), ` --worktree [{name}]`, ` --review {findings | none}` and ` --browser {gaps | none}` (from `pilot`, `rules-orchestrator.md`, **Pipeline**) or ` --questions {none|unforeseen|business|all}` (**Autonomous mode**), combined in that order (`pilot` sends ` --mockup {file} --single-commit --worktree {name} --questions none`; ` --questions all` is no option).
 
 - **One commit** (` --single-commit`, or the person's `singleCommit: on`, `node ${CLAUDE_PLUGIN_ROOT}/scripts/settings.mjs`, never guessed): `rules-single-commit.md`; steps 3, 11 and 12 change as it says.
 - **A blueprint** `.planning/blueprints/{file}`: this skill does not build it; give `/selo-flow:pilot {file}` instead.
@@ -50,6 +50,10 @@ Marks (`rules-ops.md`, **Marks**): step 3 `bootstrap`, step 5 `tests` then `code
 ## Iterate mode
 
 The prompt ends with ` --iterate`: `${CLAUDE_PLUGIN_ROOT}/skills/fastlane/iterate.md`, read now, says how.
+
+## Step by step
+
+The prompt has ` --step-by-step`: `rules-step-by-step.md`, read now. Run in the person's own session, never a subagent. After step 3 (the spec) and step 4, step 5 becomes the plan of the whole work (every component touched, its test files first), then one file per turn, each validated by the person; step 2's five-line approach is the plan. Steps 6 to 13 run once the last file is validated, as without the mode; a failing test on a validated file reopens it step by step.
 
 ## Autonomous mode
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_EDITOR } from "../../../shared/lib/codeEditor.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { FLOW, INHERIT, isBranchName, QUESTIONS, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, worktreeDefaultOf, type ProjectChoice, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
@@ -31,7 +32,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, autoCleanup: true, sounds: { waiting: { on: true, sound: "alert" as const }, review: { on: true, sound: "alert" as const }, failed: { on: true, sound: "low" as const }, volume: 60, quiet: false }, archivedDays: 3, quotaThreshold: 90 };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, autoCleanup: true, sounds: { waiting: { on: true, sound: "alert" as const }, review: { on: true, sound: "alert" as const }, failed: { on: true, sound: "low" as const }, volume: 60, quiet: false }, editor: DEFAULT_EDITOR, archivedDays: 3, quotaThreshold: 90 };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -166,6 +167,14 @@ describe("changesOf", () => {
     expect(changesOf(initial, { ...initial, sounds: { ...initial.sounds } }, catalog)).toEqual({});
     const quiet = { ...initial.sounds, quiet: true };
     expect(changesOf(initial, { ...initial, sounds: quiet }, catalog)).toEqual({ seloOps: { sounds: quiet } });
+  });
+
+  it("saves « Éditeur de code » whole once one of its choices moved, nothing while none did (app FR-42, `settings` BR-36)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(initial.editor).toEqual(DEFAULT_EDITOR);
+    expect(changesOf(initial, { ...initial, editor: { ...initial.editor } }, catalog)).toEqual({});
+    const vim = { ...initial.editor, keys: "vim" as const, tabSize: 4 as const };
+    expect(changesOf(initial, { ...initial, editor: vim }, catalog)).toEqual({ seloOps: { editor: vim } });
   });
 
   it("words « Moniteur de bugs : écoute des sessions » as the listening it is (app FR-13, `bug-monitor` BR-03)", () => {

@@ -26,7 +26,7 @@ const VALIDATABLE: ReadonlySet<string> = new Set(["turn-ended", "job-done", "awa
 // permission or a commit with no wait, kept by its run so that a new turn is unread again; null when it asks nothing, and
 // always once archived.
 export function attentionKeysOf(
-  s: Pick<Session, "id" | "runId" | "state" | "isResearch" | "isClosed" | "isArchived"> & { waits: readonly Pick<Session["waits"][number], "stamp" | "kind">[] },
+  s: Pick<Session, "id" | "runId" | "state" | "isResearch" | "isClosed" | "isArchived"> & { waits: readonly Pick<Session["waits"][number], "stamp" | "kind">[]; stepByStep?: Pick<NonNullable<Session["stepByStep"]>, "wait"> | null },
   proposalKeys: readonly string[],
 ): AttentionKeys | null {
   if (s.isArchived) return null;
@@ -39,6 +39,8 @@ export function attentionKeysOf(
     return s.state === "awaiting-answer" ? { kind: "question", store: "runs", keys: [run] } : { kind: "permission", store: "runs", keys: [`permission:${run}`] };
   }
   if (s.state === "awaiting-commit") return { kind: "commit", store: "runs", keys: [`commit:${run}`] };
+  // `session` BR-97: a step-by-step session's plan, file or plan change, kept by its run as a commit is.
+  if (s.stepByStep?.wait != null) return { kind: "step", store: "runs", keys: [`step:${run}`] };
   return null;
 }
 

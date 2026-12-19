@@ -63,6 +63,35 @@
   vertical-align: middle;
 }
 
+/* sessions-live FR-228: « Pas à pas · n/N », then the current file or « reprend après ton retour », cut before the counts. */
+.step {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 4px;
+  vertical-align: middle;
+}
+
+.step > :first-child {
+  flex: none;
+}
+
+.stepFile,
+.stepNote {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8em;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stepFile {
+  font-family: var(--font-mono);
+}
+
 /* sessions-live FR-155: the branch badge narrows before it runs over the counts of a narrow row; its icon stays. */
 .checkout {
   flex: 0 1 auto;

@@ -1,0 +1,80 @@
+/* The code editor (`settings` BR-36): the editor's surface, then its status bar; it takes the height its parent gives. */
+.editor {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.editor[data-bar] {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+/* A diff's tab bar: its tab, then « Côte à côte » / « En ligne ». */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 2px 10px;
+  font-size: 0.8em;
+  color: var(--text-muted);
+  background: var(--control-bg);
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.tab {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.surface {
+  min-width: 0;
+  min-height: 0;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  padding: 3px 10px;
+  font-size: 0.76em;
+  color: var(--text-muted);
+  background: var(--control-bg);
+  border-top: var(--border-width) solid var(--border);
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* A marked line (sessions-live FR-225: a line the person changed), in Monaco's own layers. */
+.marked {
+  background: color-mix(in srgb, var(--mark) 16%, transparent);
+}
+
+.markedGutter {
+  margin-left: 3px;
+  width: 3px !important;
+  background: var(--mark);
+}
+
+/* Vim's mode and its command line. */
+.vim {
+  font-family: var(--font-mono);
+}
+
+.vim input {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+}

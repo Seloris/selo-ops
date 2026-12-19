@@ -14,12 +14,16 @@ export type Grouping = "project" | "status" | "none";
 
 // `session` BR-02: what a session reads; an agent's own states (`dev-agent` BR-09, `bug-monitor` BR-13) stay on the page,
 // the API keeping its raw state for the rules that act on it (resume, events).
-export type ShownState = SessionState | "paused" | "waiting" | "to-validate" | "awaiting-review";
+export type ShownState = SessionState | "paused" | "waiting" | "to-validate" | "awaiting-review" | "awaiting-step";
 
 type AgentFlags = "isBugMonitor" | "isDevAgent";
 
 // `session` BR-93: a « Job done » whose review is neither validated nor `none`; « Terminé » otherwise.
 export const isReviewWaiting = (s: Pick<Session, "state" | "review">) => s.state === "job-done" && s.review !== null && s.review.kind !== "none" && !s.review.isValidated;
+
+// `session` BR-97: a step-by-step session whose turn ended on its plan, a file or a plan change (the API's `wait`, null
+// while it works, once done or archived).
+export const isStepWaiting = (s: Pick<Session, "state" | "stepByStep">) => s.state === "turn-ended" && (s.stepByStep?.wait ?? null) !== null;
 
 // `session` BR-94, `project` BR-20: the review the panel shows: the run's while it waits, else a held entry's whatever the
 // run says (the person replied after the footer, a later footer with no Review line, a stopped session), so that a held
@@ -37,9 +41,11 @@ export function shownReviewOf(s: Pick<Session, "state" | "review" | "landingEntr
 // `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause »; its open session whose turn
 // ended, « En attente »; an error of its own stays « Arrêtée »; `researcher` BR-05: a research whose proposal waits,
 // « À valider » while it asks the person its proposals (`session` BR-61), until the person marks them read; `session`
-// BR-93: a review waiting, « Review attendue ».
-export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "attention" | "review" | AgentFlags>): ShownState {
+// BR-93: a review waiting, « Review attendue »; BR-97: a step waiting, « Plan à valider », « Fichier à valider » or
+// « Changement de plan à valider ».
+export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "attention" | "review" | "stepByStep" | AgentFlags>): ShownState {
   if (s.attention?.kind === "proposals" && !s.attention.isRead) return "to-validate";
+  if (isStepWaiting(s)) return "awaiting-step";
   return isReviewWaiting(s) ? "awaiting-review" : agentOwnStateOf(s);
 }
 
@@ -52,22 +58,24 @@ function agentOwnStateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "
 // `session` BR-02: the order of urgency.
 export const STATE_ORDER: Record<ShownState, number> = {
   "awaiting-answer": 1,
-  "awaiting-permission": 2,
-  "awaiting-commit": 3,
-  "to-validate": 4,
-  "awaiting-review": 5,
-  "start-blocked": 6,
-  stopped: 7,
-  working: 8,
-  starting: 9,
-  "turn-ended": 10,
-  waiting: 11,
-  "job-done": 12,
-  paused: 13,
+  "awaiting-step": 2,
+  "awaiting-permission": 3,
+  "awaiting-commit": 4,
+  "to-validate": 5,
+  "awaiting-review": 6,
+  "start-blocked": 7,
+  stopped: 8,
+  working: 9,
+  starting: 10,
+  "turn-ended": 11,
+  waiting: 12,
+  "job-done": 13,
+  paused: 14,
 };
 
 const BUCKET: Record<ShownState, Bucket> = {
   "awaiting-answer": "todo",
+  "awaiting-step": "todo",
   "awaiting-permission": "todo",
   "awaiting-commit": "todo",
   "to-validate": "todo",
@@ -86,8 +94,8 @@ export const BUCKETS: Bucket[] = ["todo", "run", "rest", "done"];
 
 export const bucketOf = (state: ShownState): Bucket => BUCKET[state];
 // `session` BR-07: only a run that waits on nobody is archived without a question.
-// A review waiting (`session` BR-93) waits on the person.
-export const isFinished = (s: Session) => !isReviewWaiting(s) && (bucketOf(s.state) === "rest" || bucketOf(s.state) === "done");
+// A review waiting (`session` BR-93) and a step waiting (BR-97) wait on the person.
+export const isFinished = (s: Session) => !isReviewWaiting(s) && !isStepWaiting(s) && (bucketOf(s.state) === "rest" || bucketOf(s.state) === "done");
 export const isOpen = (s: Pick<Session, "isClosed" | "isArchived">) => !s.isClosed && !s.isArchived;
 // `session` BR-70: a reply stops and resumes the session, its new run not shown yet: it raises no notice nor sound, then or
 // back in its state when the resume fails.

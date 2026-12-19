@@ -3,6 +3,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
+import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
@@ -36,6 +37,7 @@ import { Dock } from "./Dock.tsx";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { answerSetOf, answersByWaitOf, composerAnswersOf, isAnswerComplete, type AnswerDraft } from "./waits.ts";
 import { noReviewReasonOf } from "./reviewView.ts";
+import { phaseText } from "./stepView.ts";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, fullTitleOf, laneColor, nextCommands, requestLineOf, resumeCommand, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -106,6 +108,8 @@ export function SessionDetail({
   archiveMerge,
   recapCard,
   reviewPanel = null,
+  stepPanel = null,
+  stepFinish = null,
   ticket,
   ticketChip,
   ticketSteps,
@@ -188,6 +192,11 @@ export function SessionDetail({
   recapCard: ReactNode;
   // sessions-live FR-216: its review in « Ce qui est attendu », while it waits; null otherwise.
   reviewPanel?: ReactNode;
+  // sessions-live FR-224 to FR-228: a step-by-step session's view, in the thread's place (« Fil » a click away); null without
+  // the mode.
+  stepPanel?: ReactNode;
+  // FR-227: « Finir sans moi » in the header while the session waits on its plan or a file; null otherwise.
+  stepFinish?: ReactNode;
   // sessions-live FR-145: « Ticket #{n} » of the ticket it is linked to, under the « Récap » card; null when none.
   ticket: ReactNode;
   // sessions-live FR-214: « #{n} · {statut} » of its ticket in the meta line; null when none.
@@ -222,6 +231,8 @@ export function SessionDetail({
   const toggleRun = (id: string, isOpen: boolean) => setRunChoices((choices) => new Map(choices).set(id, !isOpen));
   // sessions-live FR-54: the text the files are filtered on.
   const [fileFilter, setFileFilter] = useState("");
+  // sessions-live FR-224: the thread shown in the step view's place, by « Fil ».
+  const [isThreadShown, setThreadShown] = useState(false);
   // sessions-live FR-19: under « Action suivante », a landing's end or a wait it cannot go to, the reply on one line until the
   // person opens it; a field they are in never folds under them, one sent does.
   // Opened by its line, until a text is sent; or in use, until the person leaves it empty.
@@ -812,6 +823,13 @@ export function SessionDetail({
         {workLabel(s)}
       </span>
       <OriginTag session={s} />
+      {/* FR-224: « Pas à pas » beside the state, and its step when no ticket's steps say it. */}
+      {s.stepByStep !== null && (
+        <Tag size="sm" color="var(--lane-iterate)">
+          {t("sessions.stepView.tag")}
+        </Tag>
+      )}
+      {s.stepByStep !== null && !ticketSteps && <span className={styles.muted}>{phaseText(s.stepByStep)}</span>}
       {tag.isTag && <Tag>{tag.text}</Tag>}
       <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
     </>
@@ -899,6 +917,7 @@ export function SessionDetail({
       <div className={styles.actions}>
         {line.filter((a) => a !== "archive" && a !== "unarchive").map(lineButton)}
         {sheetLine}
+        {stepFinish}
         <span className={styles.spacer} />
         {line.filter((a) => a === "archive" || a === "unarchive").map(lineButton)}
         {moreMenu}
@@ -920,6 +939,7 @@ export function SessionDetail({
       <div className={styles.row}>
         <span className={styles.state}>{stateTags}</span>
         {line.map(lineButton)}
+        {stepFinish}
       </div>
       {underTitle}
       {meta}
@@ -1084,8 +1104,26 @@ export function SessionDetail({
   const threadBody = (
     <>
       {mergeStrip}
-      <div className={styles.thread}>{!isLaunch(s) && <ConversationThread thread={conversation} now={now} bugFixes={bugFixes} bugTickets={bugTickets} queued={queued} />}</div>
-      {dock}
+      {stepPanel && (
+        <div className={styles.stepSwitch}>
+          <Segmented
+            label={t("sessions.stepView.label")}
+            value={isThreadShown ? "thread" : "steps"}
+            onChange={(shown) => setThreadShown(shown === "thread")}
+            options={[
+              { value: "steps", label: t("sessions.stepView.showSteps") },
+              { value: "thread", label: t("sessions.stepView.showThread") },
+            ]}
+          />
+        </div>
+      )}
+      {stepPanel && !isThreadShown ? (
+        <div className={styles.thread}>{stepPanel}</div>
+      ) : (
+        <div className={styles.thread}>{!isLaunch(s) && <ConversationThread thread={conversation} now={now} bugFixes={bugFixes} bugTickets={bugTickets} queued={queued} />}</div>
+      )}
+      {/* FR-229: below 640 px, a step waiting gives the editor the room; its own buttons answer it, « Fil » shows the dock. */}
+      {!(isSmall && stepPanel && !isThreadShown && s.stepByStep?.wait != null) && dock}
     </>
   );
   // sessions-live FR-83: the panel's « Session »: the work's « Récap » card, its ticket and noted bugs, a landing's
@@ -1176,7 +1214,7 @@ export function SessionDetail({
     );
   }
   return (
-    <section className={`${styles.column} ${styles.single}`} aria-label={t("sessions.detail.label")}>
+    <section className={`${styles.column} ${styles.single}`} data-step={(Boolean(stepPanel) && !isThreadShown && narrowShown === "thread") || undefined} aria-label={t("sessions.detail.label")}>
       {head}
       <PanelTabs tabs={["thread", ...tabs]} shown={narrowShown} counts={counts} onShow={onNarrowTab} panelId={panelId} />
       <div id={panelId} role="tabpanel" className={styles.tabBody}>

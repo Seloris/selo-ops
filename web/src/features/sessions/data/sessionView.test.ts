@@ -45,6 +45,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
   return {
     id: `s${counter}`,
     review: null,
+    stepByStep: null,
     projectId: "p-ledger",
     branch: "main",
     folder: "~/code/ledger-api",
@@ -622,6 +623,45 @@ describe("isFinished", () => {
 
     // Assert
     expect(finished).toEqual([true, true, false, false, false, false]);
+  });
+});
+
+describe("a step-by-step session waiting (`session` BR-97)", () => {
+  const plan = (wait: "plan" | "file" | "change" | null): Session["stepByStep"] => ({
+    wait,
+    step: wait ?? "file",
+    lane: "fastlane",
+    stage: null,
+    files: [],
+    reused: [],
+    current: null,
+    version: 1,
+    change: null,
+    at: ago(1),
+  });
+
+  it("asks the person once its turn ended on its plan, a file or a plan change", () => {
+    for (const wait of ["plan", "file", "change"] as const) {
+      const s = buildSession({ state: "turn-ended", stepByStep: plan(wait), attention: { kind: "step", isRead: false } });
+      expect([stateOf(s), isTodo(s), isFinished(s)]).toEqual(["awaiting-step", true, false]);
+    }
+  });
+
+  it("is no step waiting while it works, once done, or with no wait", () => {
+    expect(stateOf(buildSession({ state: "working", stepByStep: plan("file") }))).toBe("working");
+    expect(stateOf(buildSession({ state: "job-done", stepByStep: plan("file") }))).toBe("job-done");
+    expect(stateOf(buildSession({ state: "turn-ended", stepByStep: plan(null) }))).toBe("turn-ended");
+  });
+
+  it("leaves « à traiter » once marked read, ranked right after a question", () => {
+    const read = buildSession({ state: "turn-ended", stepByStep: plan("file"), attention: { kind: "step", isRead: true } });
+    expect(isTodo(read)).toBe(false);
+    const sorted = sortSessions([
+      buildSession({ id: "perm", state: "awaiting-permission" }),
+      buildSession({ id: "step", state: "turn-ended", stepByStep: plan("plan") }),
+      buildSession({ id: "ask", state: "awaiting-answer" }),
+    ]);
+    expect(ids(sorted)).toEqual(["ask", "step", "perm"]);
   });
 });
 

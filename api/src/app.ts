@@ -74,10 +74,12 @@ import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentI
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
 import { createReplyQueue } from "./features/sessions/sessions.queue.js";
 import { createReviewService, createReviewStore, runKeyOf } from "./features/sessions/sessions.review.js";
+import { createStepService } from "./features/sessions/sessions.steps.js";
+import { EDITOR_KEY, editorOf } from "./features/settings/settings.models.js";
 import { DEV_AGENT_EVENTS_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
-import type { SessionsResponse } from "./features/sessions/sessions.schema.js";
+import { STEP_BODY_MAX, type SessionsResponse } from "./features/sessions/sessions.schema.js";
 import { createSessionService, worktreeKeyOf } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
 import { remoteRoutes } from "./features/remote/remote.routes.js";
@@ -176,6 +178,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
+  // `session` BR-98: a step's file of 512 KB goes past the default 100 KB body; the other routes keep the default.
+  app.use("/v1/sessions/:id/step", express.json({ limit: STEP_BODY_MAX, verify: rejectInvalidUtf8 }));
   app.use(express.json({ verify: rejectInvalidUtf8 }));
   // An action checks the export as it is now, never as a poll of the same turn read it (`oncePerTurn`).
   app.use((req, _res, next) => (req.method === "GET" ? next() : setImmediate(next)));
@@ -432,12 +436,14 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `session` BR-59: the messages typed while a session works, sent on the watch's tick.
   // `session` BR-94: validation and corrections, the tickets' corrections included (`ticket` BR-29).
   const reviews = createReviewService({ store: reviewStore, sessions, reply: (id, body) => replyQueue.reply(id, body), land, projects });
+  // `session` BR-97 to BR-100: a step-by-step session's steps, the person's word as replies.
+  const steps = createStepService({ sessions, reply: (id, body) => replyQueue.reply(id, body), appSettings, git: createGitDiffReader(), isFormatOn: async () => editorOf(await appSettings.read(EDITOR_KEY)).isFormatOnValidate });
   const replyQueue = createReplyQueue({ appSettings, sessions: { list: sessions.all, reply: sessions.reply }, stops: sessionStops, attachments, clock, isHeld: isQuotaHeld, onSettled: (id, itemIds, isSent) => questionSheets.queueSettled(id, itemIds, isSent), isRotating: (id) => orchestratorEvents.isRotating(id) });
   // After the monitor, whose row they serve (sessions-live FR-103).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes(), replies: replyQueue });
   const questionSheets = createQuestionSheetService({ sheets: createQuestionSheetRepository(db), sessions, opsExport, replyQueue, launches, projects, apiUrl, clock });
   app.use(questionSheetsRoutes({ questionSheets }));
-  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews }));
+  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews, steps }));
   // `session` BR-76: the tools of the orchestrators and dev agents, relayed by the selo plugin's proxy.
   app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions, tickets, land, cleanup, pinnedIds: async () => new Set((await push.readChoice()).flagged) }) }));
   app.use(todosRoutes({ todos }));

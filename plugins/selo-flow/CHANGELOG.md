@@ -2,6 +2,10 @@
 
 Why each rule of the process exists. A rule changes with the case that motivated it; the entry says which. Newest first.
 
+## 2026-12-19 — selo-flow: step-by-step development (Selo Ops #273)
+
+A person who wants to follow a feature as if coding it had only two choices: read the whole diff at the end, or iterate on the running app with no tests. ` --step-by-step` on `pilot`, `fastlane` and `build` (`reference/rules-step-by-step.md`): the session announces its dev plan (test files first, then the code in the order of the components and their layers, the files reused unchanged; a build: one plan per stage), then writes one file per turn, each validated, edited or commented by the person in Selo Ops before the next. It runs in the person's own session, never a subagent, whatever ` --questions`; a step turn ends on `ops.mjs step {plan|file|change|done} {plan file}` and its `Status:` line, never a question nor the footer (`rules-ops.md`); the plan is JSON in `{git-common-dir}/selo/steps/{name}.json`, outside the repository, which selo-feed copies into the export. The session never changes the plan alone, a failing test on a validated file reopens it, and the commits stay as the lane makes them. Tests in `rules.test.mjs`.
+
 ## 2026-12-16 — selo-flow 3.21.1: a copy of manifest.mjs that ships no skins checks none
 
 `scripts/manifest.mjs` checks a component's `skin` against `skins/` only when that folder exists. selo-feed's byte-identical copy has no `skins/`, so it refused every skinned project: Selo Ops showed `names unknown skin "aurora"` on the project. selo-flow, which ships the skins, still refuses an unknown one. Copied to selo-feed.

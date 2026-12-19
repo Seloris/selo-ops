@@ -157,14 +157,15 @@ export function TicketSessions({ links, sessions, linkOf }: { links: readonly (T
 
 // `workbench` FR-48, `sessions-live` FR-215, `session` BR-91, BR-92: a work's four steps, those done checked, its current
 // one marked, « Construction · {n}e passage » once back from « Review », on one line that wraps; none for an idea or a
-// ticket not launched.
-export function TicketSteps({ ticket }: { ticket: Pick<Ticket, "type" | "status" | "passage" | "handedAt" | "sessionId" | "review" | "isHeld"> }) {
+// ticket not launched. `buildingLabel` (sessions-live FR-224): a step-by-step session's « Construction · plan », « · fichier
+// {n} sur {N} » or « · vérification », in the place of « Construction » while it is the current step.
+export function TicketSteps({ ticket, buildingLabel }: { ticket: Pick<Ticket, "type" | "status" | "passage" | "handedAt" | "sessionId" | "review" | "isHeld">; buildingLabel?: string }) {
   const steps = stepsOf(ticket);
   if (steps === null) return null;
   return (
     <ol className={styles.steps} aria-label={t("workbench.ticket.track")}>
       {steps.map(({ step, state, passage, isAwaited }) => {
-        const label = t(`workbench.ticket.status.${step}` as MessageKey);
+        const label = step === "building" && state === "now" && buildingLabel !== undefined ? buildingLabel : t(`workbench.ticket.status.${step}` as MessageKey);
         return (
           <li key={step} data-state={state} data-awaited={isAwaited || undefined} data-end={(step === "done" && state === "now") || undefined} aria-current={state === "now" ? "step" : undefined}>
             {passage === null ? label : t("workbench.ticket.stepPassage", { step: label, n: passage })}

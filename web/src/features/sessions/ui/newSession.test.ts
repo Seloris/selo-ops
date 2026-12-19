@@ -14,7 +14,9 @@ import {
   nextLaunchOf,
   isNewWorktree,
   isRawForm,
+  isStepByStep,
   offersNewWorktree,
+  offersStepByStep,
   mockupChoiceOf,
   orchestratePresetOf,
   subSessionPresetOf,
@@ -427,6 +429,44 @@ describe("parsePrefs (sessions-live FR-49, FR-61, FR-95)", () => {
   it("falls back on each value it does not know", () => {
     expect(parsePrefs({ mode: "expert", card: "agent", newWorktree: "no", isAutonomous: "no", isAutoMode: "yes" })).toEqual(defaults);
     expect(parsePrefs("advanced")).toEqual(defaults);
+  });
+});
+
+describe("« Dev pas à pas » (sessions-live FR-223)", () => {
+  it("is offered for the three pilot cards of « Simple » only", () => {
+    for (const card of ["quick", "deliberate", "mockup"] as const) expect(offersStepByStep(simple({ card }))).toBe(true);
+    for (const card of ["question", "grill", "orchestrate", "raw"] as const) expect(offersStepByStep(simple({ card }))).toBe(false);
+  });
+
+  it("is offered in « Avancé » for the pilot, fastlane and build only, never beside « Itérer »", () => {
+    for (const skill of ["pilot", "fastlane", "build"] as const) expect(offersStepByStep(form({ skill }))).toBe(true);
+    for (const skill of ["autonomous", "orchestrate", "mockup", "blueprint", "grill", "review", "try", "free", "raw"] as const) expect(offersStepByStep(form({ skill }))).toBe(false);
+    expect(offersStepByStep(form({ skill: "fastlane", iterate: true }))).toBe(false);
+  });
+
+  it("is off at each window, and never among the choices remembered", () => {
+    expect(EMPTY_FORM.stepByStep).toBe(false);
+    expect(parsePrefs({ stepByStep: true })).not.toHaveProperty("stepByStep");
+  });
+
+  it("puts `--step-by-step` before `--worktree` and `--questions` in « Simple »", () => {
+    expect(commandOf(simple({ request: "x", stepByStep: true, questions: "unforeseen" }))).toBe("/selo-flow:pilot x --fastlane --step-by-step --questions unforeseen");
+    expect(commandOf(simple({ request: "x", card: "mockup", stepByStep: true, newWorktree: true, questions: "none" }))).toBe("/selo-flow:pilot x --mockup --step-by-step --worktree --questions none");
+    expect(commandOf(simple({ resume: { kind: "blueprint", file: "b.md", isWorktreeOnly: false }, stepByStep: true }))).toBe("/selo-flow:pilot b.md --step-by-step --questions all");
+    expect(commandOf(simple({ request: "x", stepByStep: false }))).toBe("/selo-flow:pilot x --fastlane --questions all");
+  });
+
+  it("keeps it on the pilot a grill runs once settled", () => {
+    expect(commandOf(simple({ request: "x", grill: true, stepByStep: true }))).toBe("/selo-flow:grill x — once settled, run with its answers: /selo-flow:pilot x --fastlane --step-by-step --questions all");
+  });
+
+  it("puts `--step-by-step` before `--worktree` in « Avancé », and drops it where it is not offered", () => {
+    expect(commandOf(form({ skill: "pilot", request: "x", stepByStep: true, newWorktree: true }))).toBe("/selo-flow:pilot x --step-by-step --worktree");
+    expect(commandOf(form({ skill: "fastlane", request: "x", noBrowser: true, stepByStep: true }))).toBe("/selo-flow:fastlane x --no-browser --step-by-step");
+    expect(commandOf(form({ skill: "build", blueprintFile: "b.md", stage: 2, stepByStep: true }))).toBe("/selo-flow:build b.md --stage 2 --step-by-step");
+    expect(commandOf(form({ skill: "fastlane", request: "x", iterate: true, stepByStep: true }))).toBe("/selo-flow:fastlane x --iterate");
+    expect(commandOf(form({ request: "x", stepByStep: true }))).toBe("/selo-flow:pilot x --questions none");
+    expect(isStepByStep(simple({ card: "orchestrate", request: "x", stepByStep: true }))).toBe(false);
   });
 });
 

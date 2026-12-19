@@ -29,6 +29,7 @@ import {
   openLinkOf,
   originLabel,
   stateLabel,
+  stepChipOf,
   stopConfirmOf,
   workLabel,
   shownBlockers,
@@ -43,6 +44,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
   return {
     id: "s1",
     review: null,
+    stepByStep: null,
     projectId: "p",
     branch: null,
     folder: "~/code/p",
@@ -176,6 +178,70 @@ describe("ageDisplay", () => {
 
     // Assert
     expect(age.text).toBe("Fermée · 1 h 30");
+  });
+});
+
+describe("a step-by-step session's words (`session` BR-97, sessions-live FR-228)", () => {
+  type Step = NonNullable<Session["stepByStep"]>;
+  const file = (n: number, path: string, over: Partial<Step["files"][number]> = {}): Step["files"][number] => ({
+    n,
+    path,
+    component: "api",
+    isTest: false,
+    kind: "new",
+    line: "",
+    state: "upcoming",
+    feedbacks: 0,
+    isEdited: false,
+    isAdded: false,
+    ...over,
+  });
+  const step = (over: Partial<Step> = {}): Step => ({
+    wait: "file",
+    step: "file",
+    lane: "fastlane",
+    stage: null,
+    files: [file(1, "api/test/a.test.ts", { state: "validated" }), file(2, "api/src/features/returns/createReturnLabel.command.ts", { state: "current" }), file(3, "web/src/B.tsx")],
+    reused: [],
+    current: 2,
+    version: 1,
+    change: null,
+    at: ago(1),
+    ...over,
+  });
+
+  it("names what a waiting step asks", () => {
+    expect(stateLabel(buildSession({ state: "turn-ended", stepByStep: step({ wait: "plan", step: "plan", current: null }) }))).toBe("Plan à valider");
+    expect(stateLabel(buildSession({ state: "turn-ended", stepByStep: step() }))).toBe("Fichier à valider");
+    expect(stateLabel(buildSession({ state: "turn-ended", stepByStep: step({ wait: "change", step: "change" }) }))).toBe("Changement de plan à valider");
+    expect(stateLabel(buildSession({ state: "working", stepByStep: step({ wait: null }) }))).toBe("En cours");
+  });
+
+  it("awaits the file to validate, the plan's size, or the change's reason", () => {
+    expect(awaitedOf(buildSession({ state: "turn-ended", stepByStep: step() }))).toMatchObject({ kind: "question", label: "Fichier à valider", text: "api/src/features/returns/createReturnLabel.command.ts", isCode: true });
+    expect(awaitedOf(buildSession({ state: "turn-ended", stepByStep: step({ wait: "plan", step: "plan", current: null }) }))).toMatchObject({ text: "Plan de 3 fichiers", isCode: false });
+    const change = { before: 3, reason: "A mapper is missing", added: ["api/src/m.ts"], removed: [], renamed: [], files: [] };
+    expect(awaitedOf(buildSession({ state: "turn-ended", stepByStep: step({ wait: "change", step: "change", change }) }))).toMatchObject({ label: "Changement de plan à valider", text: "A mapper is missing" });
+  });
+
+  it("carries « Pas à pas · n/N » and the current file's name while it waits on it", () => {
+    expect(stepChipOf(buildSession({ state: "turn-ended", stepByStep: step() }))).toEqual({ label: "Pas à pas · 2/3", detail: "createReturnLabel.command.ts", isCode: true });
+    expect(stepChipOf(buildSession({ state: "turn-ended", stepByStep: step({ wait: "plan", step: "plan", current: null }) }))).toEqual({ label: "Pas à pas · 0/3", detail: null, isCode: false });
+  });
+
+  it("counts every file once all are validated (sessions-live FR-228)", () => {
+    const done = step({ wait: null, step: "done", current: null, files: [file(1, "a.ts", { state: "validated" }), file(2, "b.ts", { state: "validated" })] });
+    expect(stepChipOf(buildSession({ state: "working", stepByStep: done }))?.label).toBe("Pas à pas · 2/2");
+  });
+
+  it("says « reprend après ton retour » while it rewrites a file after a feedback, nothing while it writes a new one", () => {
+    const fed = step({ wait: null, files: [file(1, "a.ts", { state: "validated" }), file(2, "b.ts", { state: "current", feedbacks: 1 })] });
+    expect(stepChipOf(buildSession({ state: "working", stepByStep: fed }))?.detail).toBe("reprend après ton retour");
+    expect(stepChipOf(buildSession({ state: "working", stepByStep: step({ wait: null }) }))?.detail).toBeNull();
+  });
+
+  it("is no chip without the mode", () => {
+    expect(stepChipOf(buildSession())).toBeNull();
   });
 });
 

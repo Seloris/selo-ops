@@ -4,7 +4,7 @@ import { automergeProjectsOf, clearAutomerge } from "../projects/projects.autome
 import type { RemoteService } from "../remote/remote.service.js";
 import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
-import { ARCHIVED_DAYS_KEY, archivedDaysOf, AUTO_CLEANUP_KEY, isAutoCleanupOf, MODELS, QUOTA_THRESHOLD_KEY, quotaThresholdOf, SOUNDS_KEY, soundsOf, TICKET_MODEL_KEY, ticketModelOf } from "./settings.models.js";
+import { ARCHIVED_DAYS_KEY, archivedDaysOf, AUTO_CLEANUP_KEY, EDITOR_KEY, editorOf, isAutoCleanupOf, MODELS, QUOTA_THRESHOLD_KEY, quotaThresholdOf, SOUNDS_KEY, soundsOf, TICKET_MODEL_KEY, ticketModelOf } from "./settings.models.js";
 import {
   CHOICE_IDS,
   DEFAULT_PRESET,
@@ -165,6 +165,7 @@ export function createSettingsService({
       ticketModel: ticketModelOf(await appSettings.read(TICKET_MODEL_KEY)),
       autoCleanup: isAutoCleanupOf(await appSettings.read(AUTO_CLEANUP_KEY)),
       sounds: soundsOf(await appSettings.read(SOUNDS_KEY)),
+      editor: editorOf(await appSettings.read(EDITOR_KEY)),
       archivedDays: archivedDaysOf(await appSettings.read(ARCHIVED_DAYS_KEY)),
       quotaThreshold: quotaThresholdOf(await appSettings.read(QUOTA_THRESHOLD_KEY)),
     };
@@ -275,6 +276,7 @@ export function createSettingsService({
       if (seloOps?.ticketModel !== undefined) await appSettings.write(TICKET_MODEL_KEY, seloOps.ticketModel);
       if (seloOps?.autoCleanup !== undefined) await appSettings.write(AUTO_CLEANUP_KEY, seloOps.autoCleanup);
       if (seloOps?.sounds !== undefined) await appSettings.write(SOUNDS_KEY, seloOps.sounds);
+      if (seloOps?.editor !== undefined) await appSettings.write(EDITOR_KEY, seloOps.editor);
       if (seloOps?.archivedDays !== undefined) await appSettings.write(ARCHIVED_DAYS_KEY, seloOps.archivedDays);
       if (seloOps?.quotaThreshold !== undefined) await appSettings.write(QUOTA_THRESHOLD_KEY, seloOps.quotaThreshold);
       return toSettings(read);

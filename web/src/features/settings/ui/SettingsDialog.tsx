@@ -35,6 +35,8 @@ import { agentModelOf, launchModelOf, modelOptions, optionOf } from "./launchMod
 import { comboOf, DEFAULT_DASHBOARD_SHORTCUT, DEFAULT_SHORTCUT, refusalOf, shortcutParts } from "./shortcut.ts";
 import { KeyCombo } from "../../../shared/ui/KeyCombo.tsx";
 import { playSound, SOUND_IDS, type SoundSettings } from "../../../shared/lib/sounds.ts";
+import { EDITOR_THEMES, FONT_SIZES, NAMED_LANGUAGES, OTHER_LANGUAGES, type EditorSettings } from "../../../shared/lib/codeEditor.ts";
+import { CodeEditor } from "../../../shared/ui/CodeEditor.tsx";
 import styles from "./SettingsDialog.module.css";
 
 // The agent each role runs, as selo names it.
@@ -283,6 +285,11 @@ export function SettingsDialog({
           <SectionHead label={t("settings.sounds.label")} when="now" />
           <SoundsSection sounds={choices.sounds} onChange={(sounds) => setChoices((c) => ({ ...c, sounds }))} />
         </fieldset>
+        {/* app FR-42, `settings` BR-36: Selo Ops' own, the same for every browser. */}
+        <fieldset className={styles.section}>
+          <SectionHead label={t("settings.editor.label")} when="now" sub={t("settings.editor.desc")} />
+          <EditorSection editor={choices.editor} onChange={(editor) => setChoices((c) => ({ ...c, editor }))} />
+        </fieldset>
         {/* app FR-34, `settings` BR-18: Selo Ops' own, the same for every browser. */}
         <fieldset className={styles.section}>
           <SectionHead label={t("settings.list.label")} when="now" />
@@ -439,6 +446,108 @@ function SoundsSection({ sounds, onChange }: { sounds: SoundSettings; onChange(s
       <div className={styles.option}>
         <Switch label={t("settings.sounds.quiet")} checked={sounds.quiet} onChange={(quiet) => onChange({ ...sounds, quiet })} />
         <span className={styles.desc}>{t("settings.sounds.quietDesc")}</span>
+      </div>
+    </>
+  );
+}
+
+// app FR-42: two files the preview shows, as the settings change.
+const PREVIEW_SQL = `CREATE TABLE return_labels (
+  id serial PRIMARY KEY,
+  order_id integer NOT NULL REFERENCES orders(id),
+  pdf bytea NOT NULL,
+  printed_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX return_labels_order_id ON return_labels (order_id);
+`;
+const PREVIEW_TSX = `export function PrintReturnLabelButton({ orderId }: Props) {
+  const print = usePrintReturnLabel();
+  return (
+    <Button variant="quiet" onClick={() => print(orderId)}>
+      {t("orders.returnLabel.print")}
+    </Button>
+  );
+}
+`;
+const TAB_SIZES = ["project", "2", "4"] as const;
+
+// app FR-42: « Éditeur de code »'s settings (`settings` BR-36), the languages recognised, then a preview that follows them.
+function EditorSection({ editor, onChange }: { editor: EditorSettings; onChange(editor: EditorSettings): void }) {
+  const set = (patch: Partial<EditorSettings>) => onChange({ ...editor, ...patch });
+  const choice = (name: string, control: ReactNode) => (
+    <div className={`${styles.option} ${styles.choice}`}>
+      <span className={styles.name}>{name}</span>
+      {control}
+    </div>
+  );
+  return (
+    <>
+      {choice(
+        t("settings.editor.theme"),
+        <Select aria-label={t("settings.editor.theme")} value={editor.theme} onChange={(e) => set({ theme: EDITOR_THEMES.find((th) => th === e.target.value) ?? editor.theme })}>
+          {EDITOR_THEMES.map((th) => (
+            <option key={th} value={th}>
+              {t(`app.editor.theme.${th}`)}
+            </option>
+          ))}
+        </Select>,
+      )}
+      {choice(
+        t("settings.editor.fontSize"),
+        <Select aria-label={t("settings.editor.fontSize")} value={String(editor.fontSize)} onChange={(e) => set({ fontSize: Number(e.target.value) })}>
+          {FONT_SIZES.map((size) => (
+            <option key={size} value={size}>
+              {t("settings.editor.fontSizeValue", { size })}
+            </option>
+          ))}
+        </Select>,
+      )}
+      {choice(
+        t("settings.editor.tabSize"),
+        <Segmented
+          label={t("settings.editor.tabSize")}
+          value={String(editor.tabSize) as (typeof TAB_SIZES)[number]}
+          onChange={(v) => set({ tabSize: v === "project" ? "project" : v === "2" ? 2 : 4 })}
+          options={TAB_SIZES.map((v) => ({ value: v, label: v === "project" ? t("settings.editor.tabSize.project") : v }))}
+        />,
+      )}
+      <div className={styles.option}>
+        <Switch label={t("settings.editor.wordWrap")} checked={editor.isWordWrap} onChange={(isWordWrap) => set({ isWordWrap })} />
+      </div>
+      <div className={styles.option}>
+        <Switch label={t("settings.editor.minimap")} checked={editor.hasMinimap} onChange={(hasMinimap) => set({ hasMinimap })} />
+      </div>
+      {choice(
+        t("settings.editor.diff"),
+        <Segmented label={t("settings.editor.diff")} value={editor.diff} onChange={(diff) => set({ diff })} options={(["side-by-side", "inline"] as const).map((v) => ({ value: v, label: t(`settings.editor.diff.${v}`) }))} />,
+      )}
+      {choice(
+        t("settings.editor.keys"),
+        <Segmented label={t("settings.editor.keys")} value={editor.keys} onChange={(keys) => set({ keys })} options={(["vscode", "vim"] as const).map((v) => ({ value: v, label: t(`settings.editor.keys.${v}`) }))} />,
+      )}
+      <div className={styles.option}>
+        <Switch label={t("settings.editor.formatOnValidate")} checked={editor.isFormatOnValidate} onChange={(isFormatOnValidate) => set({ isFormatOnValidate })} />
+        <span className={styles.desc}>{t("settings.editor.formatOnValidateDesc")}</span>
+      </div>
+      <div className={styles.languages}>
+        <span className={styles.label}>{t("settings.editor.languages")}</span>
+        <div className={styles.tags}>
+          {NAMED_LANGUAGES.map((name) => (
+            <Tag key={name} size="sm">
+              {name}
+            </Tag>
+          ))}
+          <Tag size="sm">{t("settings.editor.otherLanguages", { count: OTHER_LANGUAGES })}</Tag>
+        </div>
+      </div>
+      <div className={styles.languages}>
+        <span className={styles.label}>{t("settings.editor.preview")}</span>
+        <div className={styles.editorPreview}>
+          <CodeEditor path="preview/0007_return_labels.sql" value={PREVIEW_SQL} settings={editor} isReadOnly label="0007_return_labels.sql" />
+        </div>
+        <div className={styles.editorPreview}>
+          <CodeEditor path="preview/PrintReturnLabelButton.tsx" value={PREVIEW_TSX} settings={editor} isReadOnly label="PrintReturnLabelButton.tsx" />
+        </div>
       </div>
     </>
   );

@@ -1,12 +1,12 @@
 ---
 name: pilot
 description: "selo picks the lane of a free request (fastlane or blueprint) and runs it, interactive or autonomous (--questions); resumes a committed blueprint; lands registered worktrees from the base checkout (land). Use for a request to change the app when the person does not name a lane, or to leave a work to run alone."
-argument-hint: "[request | blueprint | land {worktree…} [--yes]] [--mockup [{file}]] [--fastlane | --blueprint] [--until-blueprint] [--single-commit] [--no-browser] [--model {model}] [--worktree [{name}]] [--questions {none|unforeseen|business|all}]"
+argument-hint: "[request | blueprint | land {worktree…} [--yes]] [--mockup [{file}]] [--fastlane | --blueprint] [--until-blueprint] [--single-commit] [--no-browser] [--model {model}] [--step-by-step] [--worktree [{name}]] [--questions {none|unforeseen|business|all}]"
 ---
 
 # Pilot
 
-For `land` alone, read only `${CLAUDE_PLUGIN_ROOT}/reference/rules-landing.md` (**Who lands**, **Conflicts**, **The landing** step 4), and `rules-ops.md` before the turn's last message; never `rules.md` whole: **Land** below is enough. Otherwise read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` and `rules-autonomous.md` first, `rules-orchestrator.md` in autonomous mode, `rules-ops.md` before a turn's last message, then as needed: `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-landing.md` when its landing comes; `rules-blueprint.md` for the blueprint lane; `rules-single-commit.md` with ` --single-commit` (or the setting); `rules-run.md` for the browser test. Then the manifest: `models` (one per role), `stages`, `baseBranch`, each component's `url` and `commands.demo`.
+For `land` alone, read only `${CLAUDE_PLUGIN_ROOT}/reference/rules-landing.md` (**Who lands**, **Conflicts**, **The landing** step 4), and `rules-ops.md` before the turn's last message; never `rules.md` whole: **Land** below is enough. Otherwise read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` and `rules-autonomous.md` first, `rules-orchestrator.md` in autonomous mode, `rules-ops.md` before a turn's last message, then as needed: `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-landing.md` when its landing comes; `rules-blueprint.md` for the blueprint lane; `rules-single-commit.md` with ` --single-commit` (or the setting); `rules-run.md` for the browser test; `rules-step-by-step.md` with ` --step-by-step`. Then the manifest: `models` (one per role), `stages`, `baseBranch`, each component's `url` and `commands.demo`.
 
 selo picks the lane; the person validates, or leaves. Two modes:
 
@@ -23,7 +23,7 @@ selo picks the lane; the person validates, or leaves. Two modes:
 - **A blueprint** `.planning/blueprints/{file}`: the blueprint lane from its build, resumed at Progress. A file absent from this checkout: say so and stop, naming the worktrees that hold it (`rules-worktree.md`, **The worktree follows the work**). `Spec merged` ticked: done, say so and stop. A `Legacy:` line: never built, say so and stop.
 - **`land {worktree…} [--yes]`**: lands registered worktrees, **Land** below; ` --yes` (a landing request from Selo Ops carries it) is the person's yes.
 
-Options, at the end of the prompt, in this order when combined: ` --mockup {file}`, ` --fastlane` | ` --blueprint`, ` --until-blueprint`, ` --single-commit`, ` --no-browser`, ` --model {model}`, ` --worktree [{name}]`, ` --questions {none|unforeseen|business|all}` (`/selo-flow:pilot {request} --mockup {file} --worktree {name} --questions none`):
+Options, at the end of the prompt, in this order when combined: ` --mockup {file}`, ` --fastlane` | ` --blueprint`, ` --until-blueprint`, ` --single-commit`, ` --no-browser`, ` --model {model}`, ` --step-by-step`, ` --worktree [{name}]`, ` --questions {none|unforeseen|business|all}` (`/selo-flow:pilot {request} --mockup {file} --step-by-step --worktree {name} --questions none`):
 
 - ` --worktree [{name}]`, read first (`rules-worktree.md`, **Choosing the checkout**): entered before anything else is checked, the uncommitted mockup of ` --mockup` copied there first. Passed on to the lane as given.
 - ` --mockup` alone (no file after it): the mockup is drawn first, **Mockup step** below; the run then goes on as with ` --mockup {file}`, the file it validated.
@@ -34,6 +34,11 @@ Options, at the end of the prompt, in this order when combined: ` --mockup {file
 - ` --single-commit` (`rules-single-commit.md`), or the person's `singleCommit` (said in the mode's line when `on`): passed on to every `fastlane` and `build` step, before ` --no-browser`.
 - ` --model {model}`: the review's model (`rules.md`, **A model the person asks for a review**): passed on to a fastlane or build lane run here (not to `blueprint`), and every `reviewer` this skill spawns runs on it, with its override line.
 - ` --no-browser`: passed on to every `fastlane` and `build` step.
+- ` --step-by-step`: **Step by step** below; never with `land` nor ` --until-blueprint` (no code: ignored, said in one line).
+
+## Step by step
+
+` --step-by-step` (`rules-step-by-step.md`): the fastlane or the build runs in this session, never as a subagent, so each step waits on the person whatever ` --questions` says. The lane is placed and said as in either mode; then its skill is called with the Skill tool as **Interactive mode** step 3 says, ` --step-by-step` added before ` --worktree`, and ` --questions {v}` at the end when the run is autonomous (its other questions keep that value). The blueprint lane writes its blueprint as without the mode (in autonomous mode, its subagent; a UX novelty still stops there, `rules-orchestrator.md` **Lane choice**), then calls `selo-flow:build {blueprint} --step-by-step …` here, every stage chained, instead of one subagent per stage; a mockup drawn first (` --mockup` alone) is its build's. The review, the suites, the browser test and the commits then run as the lane does in the person's session.
 
 ## Land
 

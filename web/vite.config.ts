@@ -12,6 +12,10 @@ if (!/^\d+\.\d+$/.test(version)) throw new Error(`VERSION must be MAJOR.MINOR, g
 // ports. strictPort: a taken port fails the start instead of moving the front to another port.
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  // monaco-vim imports monaco-editor's old `esm/vs/…` paths, which its `exports` now serve without the prefix.
+  resolve: { alias: [{ find: /^monaco-editor\/esm\/vs\/(.+)$/, replacement: "monaco-editor/$1" }] },
+  // Monaco's own chunk (about 2.9 MB, loaded only where a code editor shows, `settings` BR-36) is over Vite's 500 kB.
+  build: { chunkSizeWarningLimit: 3000 },
   define: { "import.meta.env.VITE_APP_VERSION": JSON.stringify(version) },
   server: {
     port: Number(process.env.PORT ?? (mode === "demo" ? 5181 : 5173)),

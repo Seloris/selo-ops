@@ -66,6 +66,10 @@ import {
 } from "../data/sessionView.ts";
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
 import { useReview } from "../data/useReview.ts";
+import { useStep } from "../data/useStep.ts";
+import { StepFinishButton, StepPanel } from "../ui/StepPanel.tsx";
+import { phaseText, stepErrorText } from "../ui/stepView.ts";
+import { DEFAULT_EDITOR } from "../../../shared/lib/codeEditor.ts";
 import { ReviewPanel } from "../ui/ReviewPanel.tsx";
 import { isBlueprintOf, lineTotals, reviewErrorText, reviewPositionOf } from "../ui/reviewView.ts";
 import { useRecreateSessionMutation } from "../data/useRecreateSessionMutation.ts";
@@ -148,7 +152,7 @@ import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
 import { SESSIONS_SETTINGS_KEY, hiddenProjectsOf, movedTo, orderedBy, projectOrderOf } from "../ui/projectOrder.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
-import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
+import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stateLabel, stepText, stopConfirmOf, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { DetailSwitch } from "../ui/DetailSwitch.tsx";
 import { frontOf, type Front } from "../ui/detailSwitch.ts";
 import { comboOf, shortcutOf, shortcutParts } from "../../settings/ui/shortcut.ts";
@@ -224,11 +228,12 @@ const subscribeNarrow = (onChange: () => void) => {
 };
 const isNarrowNow = () => window.matchMedia(NARROW).matches;
 
-// A key typed outside a text field and with no window open (sessions-live FR-07, FR-58).
+// A key typed outside a text field and with no window open (sessions-live FR-07, FR-58); a code editor is a text field
+// (FR-225: Monaco types through an edit context that is neither an input nor content editable).
 const isFreeKey = (e: KeyboardEvent) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector("dialog[open]")) return false;
   const target = e.target;
-  return !(target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select")));
+  return !(target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, .monaco-editor")));
 };
 
 // sessions-live FR-58: Z outside a text field, or Ctrl+F11 from one too, with no window open.
@@ -496,6 +501,8 @@ export function SessionsLivePage() {
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
   // sessions-live FR-216, FR-217: the review of the selected session, while it waits.
   const review = useReview(selected, fileSummary.data?.isAvailable ? (fileSummary.data.files[0]?.file ?? null) : null);
+  // sessions-live FR-224 to FR-228: the step-by-step session's file, pending edits and replies.
+  const stepState = useStep(selected !== null && selected.stepByStep !== null && !selected.isArchived ? selected : null);
   // sessions-live FR-68: the transcript is read while the centre shows it, « Fil » on a phone (a launch not yet seen by the
   // export has none, FR-80).
   const conversation = useConversationQuery(selected?.id ?? "", selected !== null && !isLaunch(selected) && (!isNarrow || narrowTab === "thread"));
@@ -607,6 +614,8 @@ export function SessionsLivePage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      // A code editor's own Échap (its search, its cursors, Vim's normal mode) never closes the detail (FR-225).
+      if (e.target instanceof HTMLElement && e.target.closest(".monaco-editor")) return;
       if (isWorkbenchShown) return onWorkbenchEscape();
       // A dialog outside the page's state (the quota's confirm, `session` BR-68).
       if (isDialogOpen || document.querySelector("dialog:modal")) return;
@@ -1198,6 +1207,39 @@ export function SessionsLivePage() {
     mergeHintOf: (s) => mergeHintOf(s, sessions),
     sheetChips: (s) => <SheetChips summary={sheetSummaries.get(s.id)} onOpen={() => showSheet(s.id)} />,
   };
+  // sessions-live FR-224 to FR-229, `session` BR-96 to BR-100: a step-by-step session's view and « Finir sans moi »; null
+  // without the mode, or archived.
+  const stepFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: stepErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" });
+  const stepOf = selected !== null && !selected.isArchived ? selected.stepByStep : null;
+  const stepPanel = selected !== null && stepOf !== null && (
+    <StepPanel
+      step={stepOf}
+      verification={stepOf.step === "done" ? [stateLabel(selected), stepText(selected)].filter(Boolean).join(" · ") : null}
+      file={{ ...stepState.file, error: stepState.file.error === null ? null : stepErrorText(stepState.file.error instanceof ActionFailure ? stepState.file.error.code : null, stepState.file.error.message) }}
+      edits={stepState.edits}
+      lastFeedback={stepState.lastFeedback}
+      settings={cliLaunch.data?.seloOps.editor ?? DEFAULT_EDITOR}
+      isPhone={isNarrow}
+      isPending={stepState.isPending}
+      block={replyBlockText(selected.replyBlock)}
+      onEdit={stepState.onEdit}
+      onCancelEdits={stepState.onCancelEdits}
+      onValidate={() => stepState.validate.mutate(undefined, { onSuccess: () => showToast({ title: t("sessions.stepView.toast.validated"), hint: t("sessions.stepView.toast.validatedHint") }), onError: stepFailed })}
+      onFeedback={(text, onSent) =>
+        stepState.feedback.mutate(text, {
+          onSuccess: () => {
+            onSent();
+            showToast({ title: t("sessions.stepView.toast.sent"), hint: t("sessions.stepView.toast.sentHint") });
+          },
+          onError: stepFailed,
+        })
+      }
+      onChange={(isAccepted) => stepState.change.mutate(isAccepted, { onSuccess: () => showToast({ title: t(isAccepted ? "sessions.stepView.toast.changeAccepted" : "sessions.stepView.toast.changeRefused") }), onError: stepFailed })}
+    />
+  );
+  const stepFinish = stepOf !== null && (stepOf.wait === "plan" || stepOf.wait === "file") && (
+    <StepFinishButton isPending={stepState.isPending} block={replyBlockText(selected?.replyBlock ?? null)} onFinish={() => stepState.finish.mutate(undefined, { onSuccess: () => showToast({ title: t("sessions.stepView.toast.finish") }), onError: stepFailed })} />
+  );
   // sessions-live FR-216 to FR-218, `session` BR-94: the review panel of a session « Review attendue »; null otherwise.
   const reviewFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: reviewErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" });
   const shownReview = selected === null ? null : shownReviewOf(selected);
@@ -1957,6 +1999,8 @@ export function SessionsLivePage() {
             landingWorks={selectedWorks}
             // FR-116: a release train's progress replaces the « Récap » card.
             reviewPanel={reviewPanel}
+            stepPanel={stepPanel}
+            stepFinish={stepFinish}
             recapCard={
               recap !== null &&
               selectedWorks.length <= 1 &&
@@ -1970,7 +2014,7 @@ export function SessionsLivePage() {
             }
             ticketChip={selectedTicket !== null && recapProjectId !== null && <TicketStatusChip ticket={selectedTicket} onOpen={() => openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id)} />}
             // sessions-live FR-215: the ticket's own session alone reads its steps (a research's or a landing's never does).
-            ticketSteps={selectedTicket !== null && selected !== null && selectedTicket.sessionId === selected.id && <TicketSteps ticket={selectedTicket} />}
+            ticketSteps={selectedTicket !== null && selected !== null && selectedTicket.sessionId === selected.id && <TicketSteps ticket={selectedTicket} buildingLabel={selected.stepByStep === null ? undefined : phaseText(selected.stepByStep)} />}
             ticket={
               selectedTicket !== null &&
               recapProjectId !== null && <SessionTicket ticket={selectedTicket} onOpen={() => openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id)} />

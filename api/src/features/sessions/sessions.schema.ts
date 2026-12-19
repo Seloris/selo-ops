@@ -6,7 +6,7 @@ import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
 import { sheetSummarySchema } from "../question-sheets/question-sheets.schema.js";
 import { agentModelSchema, launchModelSchema } from "../settings/settings.models.js";
 import { TODO_ID } from "../todos/todos.file.js";
-import { REVIEW_KINDS, type ExportRun } from "./sessions.export.js";
+import { REVIEW_KINDS, STEP_KINDS, type ExportRun } from "./sessions.export.js";
 
 type Phase = ExportRun["phase"];
 
@@ -123,9 +123,9 @@ export const sessionWaitSchema = z
   .meta({ id: "SessionWait" });
 
 // `session` BR-61: what a session asks of the person (a question, a permission, a commit to validate, a research's proposals
-// waiting), read once every wait, run or proposal it holds is marked read.
+// waiting, a step-by-step session's plan, file or plan change, BR-97), read once every wait, run or proposal it holds is marked read.
 export const sessionAttentionSchema = z
-  .object({ kind: z.enum(["question", "permission", "commit", "proposals"]), isRead: z.boolean() })
+  .object({ kind: z.enum(["question", "permission", "commit", "proposals", "step"]), isRead: z.boolean() })
   .meta({ id: "SessionAttention" });
 export type SessionAttention = z.infer<typeof sessionAttentionSchema>;
 
@@ -162,6 +162,51 @@ export const sessionReviewSchema = z
   })
   .meta({ id: "SessionReview" });
 export type SessionReview = z.infer<typeof sessionReviewSchema>;
+
+// `session` BR-96, BR-97: a step-by-step session's dev plan and its last step, from the newest main run that marked one.
+const stepFileViewSchema = z.object({
+  n: z.number().int(),
+  path: z.string(),
+  component: z.string().nullable(),
+  isTest: z.boolean(),
+  kind: z.enum(["new", "changed"]),
+  line: z.string(),
+  state: z.enum(["validated", "current", "upcoming"]),
+  feedbacks: z.number().int(),
+  // Validated with the person's edits.
+  isEdited: z.boolean(),
+  // Added after the plan was validated.
+  isAdded: z.boolean(),
+});
+export const sessionStepByStepSchema = z
+  .object({
+    // `session` BR-97: what the session waits on, « Plan à valider », « Fichier à valider », « Changement de plan à valider »:
+    // its turn ended on that step; null while it works, once done, or archived.
+    wait: z.enum(["plan", "file", "change"]).nullable(),
+    step: z.enum(STEP_KINDS),
+    lane: z.string().nullable(),
+    stage: z.string().nullable(),
+    files: z.array(stepFileViewSchema),
+    reused: z.array(z.object({ path: z.string(), line: z.string() })),
+    // The file the session waits on, by its `n`; null on the plan and at the end.
+    current: z.number().int().nullable(),
+    // The current file's versions shown, 1 then 2 after a first feedback.
+    version: z.number().int(),
+    // A plan change the session asks (sessions-live FR-227): before which file, why, and the new plan.
+    change: z
+      .object({
+        before: z.number().int().nullable(),
+        reason: z.string(),
+        added: z.array(z.string()),
+        removed: z.array(z.string()),
+        renamed: z.array(z.object({ from: z.string(), to: z.string() })),
+        files: z.array(stepFileViewSchema),
+      })
+      .nullable(),
+    at: z.iso.datetime(),
+  })
+  .meta({ id: "SessionStepByStep" });
+export type SessionStepByStep = z.infer<typeof sessionStepByStepSchema>;
 
 export type LandingWork = z.infer<typeof landingWorkSchema>;
 export type LandingRelease = z.infer<typeof landingReleaseSchema>;
@@ -266,6 +311,8 @@ export const sessionSchema = z
     error: z.string().nullable(),
     recap: z.string().nullable(),
     review: sessionReviewSchema.nullable(),
+    // `session` BR-96: null for a session that never marked a step.
+    stepByStep: sessionStepByStepSchema.nullable(),
     commits: z.array(commitSchema),
     // sessions-live FR-21: the resume prompt, else the first next step's command.
     nextAction: z.string().nullable(),
@@ -1118,4 +1165,94 @@ registry.registerPath({
   summary: "« Retirer »: a comment removed",
   request: { params: reviewCommentParamsSchema },
   responses: { 204: { description: "Removed" }, 404: problem("No such comment") },
+});
+
+// `session` BR-97, BR-98: the person's word on a step-by-step session's step, each on the run it was shown on.
+// The file the page shows, the hash of its content as served, and the person's content when validated or sent with a
+// feedback (pending edits); a file of 512 KB at most.
+export const STEP_FILE_MAX = 512 * 1024;
+// The step routes' own body bound: the content's JSON escapes (quotes, backslashes, line ends) may double it.
+export const STEP_BODY_MAX = 2 * STEP_FILE_MAX + 64 * 1024;
+const stepFileBodySchema = z.object({
+  path: z.string().trim().min(1).max(1000),
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
+  // UTF-16 units, never more than the UTF-8 bytes: the bytes are checked by the service (step_file_too_large).
+  content: z.string().max(STEP_FILE_MAX).optional(),
+});
+export const stepValidateBodySchema = runIdSchema.extend({ file: stepFileBodySchema.optional() });
+export const stepFeedbackBodySchema = runIdSchema.extend({ text: z.string().trim().min(1).max(4000), file: stepFileBodySchema.optional() });
+export const stepChangeBodySchema = runIdSchema.extend({ isAccepted: z.boolean() });
+export const stepFinishBodySchema = runIdSchema;
+export type StepFileBody = z.infer<typeof stepFileBodySchema>;
+
+// sessions-live FR-225, FR-226: the file the session waits on, as on disk, the file as last committed (`base`, null for a
+// file HEAD lacks) and the newest version shown before this one (« Depuis ta lecture », null before a feedback).
+export const stepFileSchema = z
+  .object({
+    n: z.number().int(),
+    path: z.string(),
+    kind: z.enum(["new", "changed"]),
+    version: z.number().int(),
+    content: z.string(),
+    // sha256 of the file's bytes, hex: the validation and a feedback with edits send it back.
+    hash: z.string(),
+    base: z.string().nullable(),
+    seen: z.object({ version: z.number().int(), content: z.string() }).nullable(),
+  })
+  .meta({ id: "StepFile" });
+export type StepFile = z.infer<typeof stepFileSchema>;
+
+const stepNotWaiting = "The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting)";
+const stepFileRefusals = "the file is not the one the session waits on (step_file_not_current), changed on disk since it was shown (step_file_changed), missing (step_file_missing) or outside the session's folder (step_file_outside)";
+const stepBody = <T extends z.ZodType>(schema: T) => ({ body: { content: { "application/json": { schema } } } });
+registry.registerPath({
+  method: "get",
+  path: "/v1/sessions/{id}/step/file",
+  summary: "The file a step-by-step session waits on, its committed version and the version shown before, recorded as shown (`session` BR-98)",
+  request: { params: sessionParamsSchema },
+  responses: {
+    200: { description: "The file", content: { "application/json": { schema: stepFileSchema } } },
+    404: problem("No such session"),
+    409: problem(`The session waits on no file (step_not_waiting), or ${stepFileRefusals}`),
+    422: problem("The file is over 512 KB (step_file_too_large)"),
+    502: problem("git could not read the committed version"),
+  },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/step/validate",
+  summary: "« Valider le plan et commencer » or « Valider et passer au fichier suivant »: the person's edits written to the file, then the reply (`session` BR-97, BR-98)",
+  request: { params: sessionParamsSchema, ...stepBody(stepValidateBodySchema) },
+  responses: {
+    204: { description: "Sent" },
+    400: problem("A file's validation without its file"),
+    404: problem("No such session"),
+    409: problem(`${stepNotWaiting}, or ${stepFileRefusals}; the reply's own refusals (session BR-28)`),
+  },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/step/feedback",
+  summary: "« Envoyer le retour » on the plan or the file, pending edits sent as a diff, the file left unwritten (`session` BR-98, BR-99)",
+  request: { params: sessionParamsSchema, ...stepBody(stepFeedbackBodySchema) },
+  responses: {
+    204: { description: "Sent" },
+    404: problem("No such session"),
+    409: problem(`${stepNotWaiting}, or ${stepFileRefusals}; the reply's own refusals (session BR-28)`),
+    422: problem("The edits' diff is too long for a reply (step_edits_too_large)"),
+  },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/step/change",
+  summary: "« Accepter le changement » or « Refuser, garder le plan » on a plan change the session asks (sessions-live FR-227)",
+  request: { params: sessionParamsSchema, ...stepBody(stepChangeBodySchema) },
+  responses: { 204: { description: "Sent" }, 404: problem("No such session"), 409: problem(stepNotWaiting) },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/step/finish",
+  summary: "« Finir sans moi »: the session writes the files left without stopping, the mode off (`session` BR-100)",
+  request: { params: sessionParamsSchema, ...stepBody(stepFinishBodySchema) },
+  responses: { 204: { description: "Sent" }, 404: problem("No such session"), 409: problem(stepNotWaiting) },
 });

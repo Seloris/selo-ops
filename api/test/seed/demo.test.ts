@@ -11,7 +11,7 @@ import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/q
 import { sheetThreadSchema } from "../../src/features/question-sheets/question-sheets.discussions.schema.js";
 import { questionSheetSchema } from "../../src/features/question-sheets/question-sheets.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
-import { conversationSchema, fileDiffSchema, olderArchivedSchema, sessionSchema, sessionScreenSchema, sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
+import { conversationSchema, fileDiffSchema, olderArchivedSchema, sessionSchema, sessionScreenSchema, sessionsListSchema, stepFileSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
@@ -80,6 +80,35 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(summary.files.length).toBe(3);
     expect(summary.files.every((f) => (f.added ?? 0) > 0)).toBe(true);
     expect(code.landingEntry?.sha).toBe(code.commits.at(-1)?.sha);
+  });
+
+  // `session` BR-96 to BR-98, sessions-live FR-224 to FR-228: the step-by-step sessions the browser test reads.
+  it("seeds a step-by-step session at each step: its plan, a new file, a changed file read before, a plan change, a rewrite and its verification", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
+    const steps = sessions.filter((s) => s.stepByStep !== null);
+    const fileOf = async (id: string) => stepFileSchema.parse((await request(app).get(`/v1/sessions/${id}/step/file`).expect(200)).body);
+
+    // Assert
+    expect(steps.map((s) => s.stepByStep!.wait ?? "none").sort()).toEqual(["change", "file", "file", "none", "none", "plan"]);
+    const [newFile, changed] = steps.filter((s) => s.stepByStep!.wait === "file").map((s) => s.id);
+    const files = await Promise.all([fileOf(newFile!), fileOf(changed!)]);
+    const created = files.find((f) => f.kind === "new")!;
+    const existing = files.find((f) => f.kind === "changed")!;
+    expect(created.content).toMatch(/\S/);
+    expect(created.base).toBeNull();
+    expect(existing.base).not.toBeNull();
+    expect(existing.base).not.toBe(existing.content);
+    // FR-226: « Depuis ta lecture »: the version read before the feedback.
+    expect(existing.seen?.version).toBe(existing.version - 1);
+    const done = steps.find((s) => s.stepByStep!.step === "done")!;
+    expect(done.stepByStep!.files.every((f) => f.state === "validated")).toBe(true);
+    // FR-228: « reprend après ton retour »: at work on a file it was given a feedback on.
+    const resuming = steps.find((s) => s.state === "working" && s.stepByStep!.step === "file")!;
+    expect(resuming.stepByStep!.files.find((f) => f.n === resuming.stepByStep!.current)?.feedbacks).toBeGreaterThan(0);
   });
 
   it("seeds an open question sheet, a closed one, an unreadable one and a dev agent's, each on a session it lists", async () => {

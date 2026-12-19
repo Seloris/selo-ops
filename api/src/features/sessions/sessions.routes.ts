@@ -7,8 +7,9 @@ import type { ProjectLogoService } from "./sessions.logos.js";
 import type { OrchestratorEvents } from "./sessions.orchestrators.js";
 import type { ReplyQueue } from "./sessions.queue.js";
 import type { ReviewService } from "./sessions.review.js";
-import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, fileSummaryQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, fileSummaryQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, sessionParamsSchema, stepChangeBodySchema, stepFeedbackBodySchema, stepFinishBodySchema, stepValidateBodySchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
+import type { StepService } from "./sessions.steps.js";
 
 const byId = { params: sessionParamsSchema };
 const agent = { params: agentParamsSchema };
@@ -32,6 +33,10 @@ const reviewCorrections = { params: sessionParamsSchema, body: reviewCorrections
 const reviewComment = { params: sessionParamsSchema, body: reviewCommentBodySchema };
 const reviewCommentPatch = { params: reviewCommentParamsSchema, body: reviewCommentPatchSchema };
 const reviewCommentItem = { params: reviewCommentParamsSchema };
+const stepValidate = { params: sessionParamsSchema, body: stepValidateBodySchema };
+const stepFeedback = { params: sessionParamsSchema, body: stepFeedbackBodySchema };
+const stepChange = { params: sessionParamsSchema, body: stepChangeBodySchema };
+const stepFinish = { params: sessionParamsSchema, body: stepFinishBodySchema };
 
 // Public, like the whole application (see app.ts).
 export function sessionsRoutes({
@@ -43,6 +48,7 @@ export function sessionsRoutes({
   questionSheets,
   logos,
   reviews,
+  steps,
 }: {
   sessions: SessionService;
   devAgents: Pick<DevAgents, "open" | "handOff">;
@@ -52,6 +58,7 @@ export function sessionsRoutes({
   questionSheets: Pick<QuestionSheetService, "summaries">;
   logos: ProjectLogoService;
   reviews: ReviewService;
+  steps: StepService;
 }): Router {
   const router = Router();
   router.get("/v1/project-logos", async (_req, res) => {
@@ -184,6 +191,30 @@ export function sessionsRoutes({
   router.post("/v1/sessions/:id/review/corrections", validate(reviewCorrections), async (_req, res) => {
     const { params, body } = inputOf<typeof reviewCorrections>(res);
     await reviews.corrections(params.id, body);
+    res.status(204).end();
+  });
+  // `session` BR-97 to BR-100, sessions-live FR-224 to FR-227.
+  router.get("/v1/sessions/:id/step/file", validate(byId), async (_req, res) => {
+    res.json(await steps.file(inputOf<typeof byId>(res).params.id));
+  });
+  router.post("/v1/sessions/:id/step/validate", validate(stepValidate), async (_req, res) => {
+    const { params, body } = inputOf<typeof stepValidate>(res);
+    await steps.validate(params.id, body);
+    res.status(204).end();
+  });
+  router.post("/v1/sessions/:id/step/feedback", validate(stepFeedback), async (_req, res) => {
+    const { params, body } = inputOf<typeof stepFeedback>(res);
+    await steps.feedback(params.id, body);
+    res.status(204).end();
+  });
+  router.post("/v1/sessions/:id/step/change", validate(stepChange), async (_req, res) => {
+    const { params, body } = inputOf<typeof stepChange>(res);
+    await steps.change(params.id, body);
+    res.status(204).end();
+  });
+  router.post("/v1/sessions/:id/step/finish", validate(stepFinish), async (_req, res) => {
+    const { params, body } = inputOf<typeof stepFinish>(res);
+    await steps.finish(params.id, body);
     res.status(204).end();
   });
   router.get("/v1/sessions/:id/review/comments", validate(byId), async (_req, res) => {

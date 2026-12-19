@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_SOUNDS } from "../../src/features/settings/settings.models.js";
+import { DEFAULT_EDITOR, DEFAULT_SOUNDS } from "../../src/features/settings/settings.models.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
@@ -426,7 +426,50 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", autoCleanup: true, sounds: DEFAULT_SOUNDS, archivedDays: 3, quotaThreshold: 90 });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", autoCleanup: true, sounds: DEFAULT_SOUNDS, editor: DEFAULT_EDITOR, archivedDays: 3, quotaThreshold: 90 });
+    });
+
+    // `settings` BR-36: « Éditeur de code ».
+    it("reads « Éditeur de code » at its defaults while never set", async () => {
+      // Act / Assert
+      expect((await read()).seloOps.editor).toEqual({ theme: "selo-ops", fontSize: 13, tabSize: "project", isWordWrap: false, hasMinimap: true, diff: "side-by-side", keys: "vscode", isFormatOnValidate: true });
+    });
+
+    it("saves « Éditeur de code » whole in Selo Ops' data and reads it back, the file left untouched", async () => {
+      // Arrange
+      ctx.settings.write('{"env":{}}');
+      const editor = { theme: "monokai" as const, fontSize: 20, tabSize: 4 as const, isWordWrap: true, hasMinimap: false, diff: "inline" as const, keys: "vim" as const, isFormatOnValidate: false };
+
+      // Act
+      const res = await save({ seloOps: { editor } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect((await read()).seloOps.editor).toEqual(editor);
+      expect(ctx.settings.read()).toBe('{"env":{}}');
+    });
+
+    it.each([
+      ["a text size under 11", { fontSize: 10 }],
+      ["a text size over 20", { fontSize: 21 }],
+      ["a tab of 3", { tabSize: 3 }],
+      ["an unknown theme", { theme: "solarized" }],
+      ["an unknown key", { font: "Fira" }],
+    ])("refuses « Éditeur de code » with %s, nothing written", async (_case, change) => {
+      // Act
+      const res = await save({ seloOps: { editor: { ...DEFAULT_EDITOR, ...change } } });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect((await read()).seloOps.editor).toEqual(DEFAULT_EDITOR);
+    });
+
+    it("reads a kept value that no longer reads as one of « Éditeur de code »'s as its own default, the others kept", async () => {
+      // Arrange
+      await ctx.db.insert(appSettings).values({ key: "editor", value: { ...DEFAULT_EDITOR, theme: "retired-theme", fontSize: 16 } });
+
+      // Act / Assert
+      expect((await read()).seloOps.editor).toEqual({ ...DEFAULT_EDITOR, fontSize: 16 });
     });
 
     // `settings` BR-18: « Archivées récentes ».

@@ -1,0 +1,307 @@
+/* sessions-live FR-224 to FR-229: a step-by-step session's view, in the centre's place of the thread. */
+.panel {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.part {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.part p,
+.panel p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.group {
+  margin: 0;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* FR-225: one segment per file; validated in green, the file waiting in amber, the one at work in blue. */
+.progress {
+  display: grid;
+  gap: 4px;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 3px;
+}
+
+.bar i {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+}
+
+.bar i[data-state="validated"] {
+  background: var(--done);
+}
+
+.bar i[data-state="current"] {
+  background: var(--working);
+}
+
+.bar i[data-waiting] {
+  background: var(--warn);
+}
+
+/* FR-225: the rail beside the file. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+
+.railBox {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rail {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.railItem {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 6px;
+  font-size: 0.85em;
+}
+
+.railItem .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.railMark {
+  grid-row: span 2;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.railItem[data-state="validated"] .railMark {
+  color: var(--done);
+}
+
+.railItem[data-state="current"] {
+  font-weight: 600;
+}
+
+.railItem[data-state="current"] .railMark,
+.railItem[data-state="current"] .railState {
+  color: var(--warn);
+}
+
+.railState {
+  grid-column: 2;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.main {
+  min-width: 0;
+}
+
+/* FR-224: the plan, « Réutilisé sans changement » beside it. */
+.planBox {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.plan {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.planList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.planItem {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 6px 8px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.planItem[data-added] {
+  border-color: var(--delta-add);
+}
+
+.number {
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  grid-column: 2 / -1;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.reused {
+  padding: 8px 10px;
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--radius-control);
+}
+
+/* FR-225, FR-226: the file, its editor filling the room it has. */
+.file {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fileHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.version {
+  color: var(--warn);
+  font-weight: 500;
+}
+
+.say {
+  color: var(--text-muted);
+}
+
+.editor {
+  height: clamp(320px, 58vh, 760px);
+  min-width: 0;
+}
+
+.working {
+  color: var(--working);
+  font-weight: 500;
+}
+
+/* FR-226: « La session reprend le fichier {n} » in the working blue, the file's name beside it. */
+.resumingLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* FR-229: « Voir le plan · {N} fichiers », full width and 44 px high as the phone's buttons. */
+.planToggle {
+  display: grid;
+}
+
+.planToggle > * {
+  width: 100%;
+  min-height: 44px;
+}
+
+.feedback {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--hue-conversation);
+  background: var(--control-bg);
+  border-radius: var(--radius-control);
+}
+
+.changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.changes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* FR-229: below 640 px, the buttons stacked, full width, 44 px high, « Valider » first. */
+.stack {
+  display: grid;
+  gap: 8px;
+}
+
+.stack > * {
+  width: 100%;
+  min-height: 44px;
+}
+
+@media (max-width: 639px) {
+  .panel {
+    padding: 10px;
+  }
+
+  .planBox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editor {
+    height: clamp(280px, 55vh, 600px);
+  }
+}

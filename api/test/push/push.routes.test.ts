@@ -178,6 +178,24 @@ describe("web push", () => {
       expect(ctx.pushes[0]!.payload).toEqual({ title: "Attend ta réponse · ledger-api", body: "Add the due date", tag: file.sessionId, url: `/?session=${file.sessionId}` });
     });
 
+    it("pushes a step-by-step session waiting on its plan as « Attend ta réponse » (`session` BR-97)", async () => {
+      // Arrange
+      await register(PHONE);
+      await choose({ states: ["awaiting-answer"] });
+      const file = seedSession("working");
+      const watch = ctx.watch();
+      await watch.tick();
+      const plan = { lane: "fastlane", stage: null, files: [], reused: [], current: null, version: 1, change: null };
+
+      // Act
+      const current = { ...file.current!, phase: "turn-ended" as const, stepByStep: { step: "plan" as const, file: "x.json", plan, at: "2026-12-19T10:00:00.000Z" } };
+      ctx.seed.session({ ...file, current, runs: [current] });
+      await watch.tick();
+
+      // Assert
+      expect(ctx.pushes.map((p) => (p.payload as { title: string }).title)).toEqual(["Attend ta réponse · ledger-api"]);
+    });
+
     it("names a landing session « Merge {worktree} » in its body (`session` BR-53)", async () => {
       // Arrange
       await register(PHONE);

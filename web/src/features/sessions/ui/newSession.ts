@@ -88,6 +88,8 @@ export interface NewSessionForm {
   isMockupWorktreeOnly: boolean;
   // FR-95: « Nouveau worktree », for the pilot choices from a request and fastlane.
   newWorktree: boolean;
+  // FR-223: « Dev pas à pas », off at each window, never remembered.
+  stepByStep: boolean;
   // FR-96: the free session's exchange attached, sent whatever is chosen.
   exchange: Exchange | null;
   // FR-45: « Questions », for the three pilot cards of « Simple », preset with the project's.
@@ -120,6 +122,7 @@ export const EMPTY_FORM: NewSessionForm = {
   mockupFile: null,
   isMockupWorktreeOnly: false,
   newWorktree: true,
+  stepByStep: false,
   exchange: null,
   questions: "all",
   parent: null,
@@ -160,6 +163,15 @@ export function offersNewWorktree(f: NewSessionForm): boolean {
 }
 export const isNewWorktree = (f: NewSessionForm) => f.newWorktree && offersNewWorktree(f);
 
+// sessions-live FR-223: « Dev pas à pas » for the three pilot cards of « Simple » and, in « Avancé », for « Laisser selo
+// choisir la voie », « Changer quelque chose » and « Construire un blueprint »; never beside « Itérer », which the lane
+// refuses with it (two loops on the person's word).
+export function offersStepByStep(f: NewSessionForm): boolean {
+  if (f.mode === "simple") return isPilotCard(f.card);
+  return f.skill === "pilot" || f.skill === "build" || (f.skill === "fastlane" && !f.iterate);
+}
+export const isStepByStep = (f: NewSessionForm) => f.stepByStep && offersStepByStep(f);
+
 // FR-46, FR-95: « Partir d'une maquette », remembering whether only a worktree holds the mockup chosen.
 export const mockupChoiceOf = (mockups: Mockup[], file: string | null) => ({
   mockupFile: file,
@@ -180,6 +192,7 @@ function flagsOf(f: NewSessionForm): string[] {
   if (f.skill === "fastlane" && f.iterate) flags.push("iterate");
   if (f.skill === "build" && f.stage !== null) flags.push(`stage ${f.stage}`);
   if (hasNoBrowser(f.skill) && f.noBrowser) flags.push("no-browser");
+  if (isStepByStep(f)) flags.push("step-by-step");
   if (isNewWorktree(f)) flags.push("worktree");
   return flags;
 }
@@ -197,13 +210,15 @@ function pilotCommand(f: NewSessionForm): string {
   const lane = PILOT_FLAGS[f.card];
   if (lane === undefined) return request;
   const questions = `--questions ${f.questions}`;
-  if (f.resume?.kind === "blueprint") return joined(["/selo-flow:pilot", f.resume.file, questions]);
+  // FR-223: `--step-by-step` before `--worktree`, both before `--questions`.
+  const stepByStep = isStepByStep(f) ? ["--step-by-step"] : [];
+  if (f.resume?.kind === "blueprint") return joined(["/selo-flow:pilot", f.resume.file, ...stepByStep, questions]);
   const mockupFile = f.resume?.kind === "mockup" ? f.resume.file : null;
   // A chosen mockup is drawn already: « Maquetter d'abord » then builds it, the other cards keep their lane after it.
   const mockup = mockupFile === null ? [] : [`--mockup ${mockupFile}`];
   const flags = lane === "mockup" ? (mockupFile === null ? ["--mockup"] : mockup) : [...mockup, `--${lane}`];
   const worktree = isNewWorktree(f) ? ["--worktree"] : [];
-  return joined(["/selo-flow:pilot", request, ...flags, ...worktree, questions]);
+  return joined(["/selo-flow:pilot", request, ...flags, ...stepByStep, ...worktree, questions]);
 }
 
 // FR-90: an orchestrator, whose instructions Selo Ops adds after its request (`session` BR-39).

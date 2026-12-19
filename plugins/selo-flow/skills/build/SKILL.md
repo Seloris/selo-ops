@@ -1,16 +1,16 @@
 ---
 name: build
 description: "Build a committed blueprint (.planning/blueprints/{file}): its stages test-first, one commit each, then one review, the full suites, the browser test and the spec delta merged; in a worktree, its branch squashed and its landing registered. Use to build a blueprint, or resume one where its Progress stopped."
-argument-hint: "{blueprint} [--stage N] [--single-commit] [--no-browser] [--model {model}] [--worktree [{name}]] [--questions {none|unforeseen|business|all}] [--review {findings | none}] [--browser {gaps | none}]"
+argument-hint: "{blueprint} [--stage N] [--single-commit] [--no-browser] [--model {model}] [--step-by-step] [--worktree [{name}]] [--questions {none|unforeseen|business|all}] [--review {findings | none}] [--browser {gaps | none}]"
 ---
 
 # Build a blueprint
 
-Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` and `rules-blueprint.md` first, plus `rules-ops.md` when talking to the person, `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-landing.md` at its landing, `rules-single-commit.md` with ` --single-commit` (or `SELO_SINGLE_COMMIT=on`), `rules-run.md` for the browser test, `rules-autonomous.md` with ` --questions`. Then the manifest: `stages`, each component's `layers`, `commands` (`build`, `test`, `lint`, `prepare`, `handoff`, `integration_tests`, `demo`, `serve`), `handoff` file, `url`, `serveUrl`, `demoUrl`.
+Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` and `rules-blueprint.md` first, plus `rules-ops.md` when talking to the person, `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-landing.md` at its landing, `rules-single-commit.md` with ` --single-commit` (or `SELO_SINGLE_COMMIT=on`), `rules-run.md` for the browser test, `rules-autonomous.md` with ` --questions`, `rules-step-by-step.md` with ` --step-by-step`. Then the manifest: `stages`, each component's `layers`, `commands` (`build`, `test`, `lint`, `prepare`, `handoff`, `integration_tests`, `demo`, `serve`), `handoff` file, `url`, `serveUrl`, `demoUrl`.
 
 ## Input
 
-`/selo-flow:build .planning/blueprints/{file}`, optionally with ` --stage {N}`, ` --single-commit`, ` --no-browser`, ` --model {model}` (the review's model: `rules.md`, **A model the person asks for a review**), ` --worktree [{name}]`, ` --questions {none|unforeseen|business|all}`, ` --review {findings | none}` and ` --browser {gaps | none}` (from `pilot`, together on its one finish run: what its `reviewer` and its `… try` subagent returned).
+`/selo-flow:build .planning/blueprints/{file}`, optionally with ` --stage {N}`, ` --single-commit`, ` --no-browser`, ` --model {model}` (the review's model: `rules.md`, **A model the person asks for a review**), ` --step-by-step` (**Step by step**), ` --worktree [{name}]`, ` --questions {none|unforeseen|business|all}`, ` --review {findings | none}` and ` --browser {gaps | none}` (from `pilot`, together on its one finish run: what its `reviewer` and its `… try` subagent returned).
 
 - ` --single-commit`, or without it the person's `singleCommit: on` (`node ${CLAUDE_PLUGIN_ROOT}/scripts/settings.mjs`, never guessed): `rules-single-commit.md`; steps 8 to 13 below change as they say. On `baseBranch`, at the work's start (no stage ticked), record the `Dirty at start` snapshot in Progress (in a worktree, none: its `git status` is the work's).
 - ` --worktree [{name}]`: `rules-worktree.md`, **Choosing the checkout**, read first (no name: the blueprint's name). A blueprint absent from this checkout: name the worktrees that hold it (**The worktree follows the work**) and stop.
@@ -46,6 +46,10 @@ For each stage:
     - **Under ` --single-commit`:** `rules-single-commit.md`: the same merge and the work's one commit in place of `docs({name}): spec merged` when no sync is needed; in a worktree whose `baseBranch` moved, the one commit with `Spec: pending (…)`, then the worktree bullet below.
     - **In a worktree:** `rules-landing.md`, **The landing**, steps 1 to 3 (`landing.mjs add` with the blueprint and the changelog entry; under changelog fragments, the entry in the worktree's fragment, `rules.md` **The changelog**), then stop: no question, no step-4 command (`rules-landing.md`, **Who lands**).
 14. **Report and stop:** answer first, at most 5 lines (`rules.md`, **End of turn**): the stages committed, the decisions taken during the build (first), the review findings open, the browser-test result (and the mockup comparison), the final `Spec:` line, the integration-test command; then the done footer (`rules-ops.md`, **End of turn**); a turn answering a side question while the build waits on the person (a conflict, a question) ends without it (**A paused work**). Next prompt: `/selo-flow:pilot {file}` when stages remain (after ` --stage N`) or `Review` stays `[ ]` (`rules-ops.md`, **The next steps**: `pilot` resumes the blueprint at its Progress); none once `Spec merged` is ticked (in a worktree: once the landing is registered).
+
+## Step by step
+
+` --step-by-step`: `rules-step-by-step.md`, read now. Run in the person's own session, never a subagent, every remaining stage chained here (**Autonomous mode**'s one run per stage does not apply). Each stage announces its own plan after step 3 (its component's files, its test files first), then step 4 writes one file per turn, each validated by the person; step 5 goes on as the files come, steps 6 to 8 run once the stage's last file is validated, then the next stage's plan. **End of the work** runs as without the mode; a failing test on a validated file reopens it step by step.
 
 ## Autonomous mode
 

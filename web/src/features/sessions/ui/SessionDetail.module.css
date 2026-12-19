@@ -168,6 +168,12 @@
   flex-direction: column;
 }
 
+/* FR-224: « Pas à pas » or « Fil » above a step-by-step session's centre. */
+.stepSwitch {
+  display: flex;
+  padding: 8px 14px 0;
+}
+
 /* FR-19: what leads the dock (Dock.module.css) colours its edge and its icon. */
 .dockWarn { --tone: var(--warn); }
 .dockDanger { --tone: var(--danger); }
@@ -612,6 +618,20 @@ and the bar saying so. */
 .single .tab {
   flex: 1;
   justify-content: center;
+}
+
+/* FR-229: below 640 px, the step view scrolls with the head, never in a small box under it: the editor gets its height. */
+@media (max-width: 639px) {
+  .single[data-step] {
+    overflow: auto;
+  }
+
+  .single[data-step] .tabBody,
+  .single[data-step] .thread {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+  }
 }
 
 @media (max-width: 639px) {

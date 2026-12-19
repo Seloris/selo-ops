@@ -16,8 +16,11 @@ const REVIEW_ADDED = "notifyReviewAdded";
 // « En attente », a research whose proposals it asks the person (`session` BR-61, read or not: the raising stays as it was)
 // « Proposition à valider » (`researcher` BR-05), a « Job done » whose review waits « Review attendue » (`session` BR-93),
 // as web's `stateOf`; the raw state stays for the rules that act on it.
+// shortcut: a step turn that ends and the next one within one tick read « Attend ta réponse » both: no second push.
 type ShownState = SessionState | "paused" | "waiting" | "to-validate" | "awaiting-review";
-const shownStateOf = (s: Session): ShownState => (s.attention?.kind === "proposals" ? "to-validate" : isReviewPending(s) ? "awaiting-review" : agentOwnStateOf(s));
+// A step-by-step session's plan, file or plan change counts as « Attend ta réponse » (`session` BR-97).
+const shownStateOf = (s: Session): ShownState =>
+  s.attention?.kind === "proposals" ? "to-validate" : isReviewPending(s) ? "awaiting-review" : s.stepByStep?.wait != null ? "awaiting-answer" : agentOwnStateOf(s);
 const agentOwnStateOf = (s: Session): ShownState => {
   if (!s.isBugMonitor && !s.isDevAgent) return s.state;
   if (s.isStopped) return "paused";

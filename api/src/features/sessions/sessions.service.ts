@@ -35,6 +35,7 @@ import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLanding, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
 import { attentionKeysOf, attentionOf, type AttentionReads, type AttentionStore } from "./sessions.attention.js";
+import { STEP_REPLY_TITLE, stepViewOf } from "./sessions.steps.js";
 import { closeBlockerSchema, isReviewPending, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
@@ -205,7 +206,7 @@ const mainRunsOf = (file: SessionFile, current: ExportRun) =>
 // session's request: the latest main run whose request is not one gives it, the current run when every run the export keeps is one.
 const isEventsRun = (r: ExportRun) => {
   const text = cleanRequest(r.request ?? "").text;
-  return isSeloOpsPrompt(text) || isSheetPrompt(text) || isHandoverPrompt(text);
+  return isSeloOpsPrompt(text) || isSheetPrompt(text) || isHandoverPrompt(text) || text.startsWith(STEP_REPLY_TITLE);
 };
 
 // `session` BR-75: the first main run the export keeps whose request is not one of Selo Ops' own prompts, else its first.
@@ -361,7 +362,7 @@ export const DEAD_RUN_MS = 10 * 60_000;
 const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 
 // What the export, a status file or a launch gives of a session; the list adds the rest.
-type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | LandingFields | FollowFields>;
+type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "stepByStep" | LandingFields | FollowFields>;
 
 function toSession(
   file: SessionFile,
@@ -1155,6 +1156,14 @@ export function createSessionService({
           reviewedSha: pass?.reviewedSha ?? null,
         };
       };
+      // `session` BR-96, BR-97: the newest main run's step mark (a reply's run carries none until the session marks again).
+      const stepByStepOf = (session: Pick<Session, "id" | "state" | "isArchived">): Session["stepByStep"] => {
+        const file = fileOf.get(session.id);
+        const current = file === undefined ? null : currentOf(file);
+        if (file === undefined || current === null) return null;
+        const marked = mainRunsOf(file, current).filter((r) => r.stepByStep != null).at(-1)?.stepByStep;
+        return marked == null ? null : stepViewOf(marked, session.state === "turn-ended" && !session.isArchived);
+      };
       const baseByRoot = new Map<string, LandingBase>();
       const linkOfLanding = new Map(landingLinksNow.map((l) => [l.sessionId, l]));
       // `session` BR-56: a session a release train landed takes its own entry's row, not the train's first.
@@ -1257,42 +1266,46 @@ export function createSessionService({
         resumingStates.set(session.id, session.state);
         return { ...session, state: "working", isClosed: false, isStopped: false, question: null, pendingCommit: null, blockers: session.blockers.filter((b) => b !== "question" && b !== "pending-commit") };
       };
-      const withNote =(session: ListedSession): Session => ({
-        ...session,
-        isClosed: isClosedOf(session),
-        // `session` BR-54: the CLI mode comes right after the archive; a reply under way keeps its own reason (BR-70).
-        replyBlock: isCliOn || session.replyBlock === "archived" || resumingStates.has(session.id) ? session.replyBlock : "cli_off",
-        ...launchRequestOf(session.id),
-        slot: slotOf(session.folder, session.projectId, runsOf),
-        worktreeState: worktreeStateOf(session.folder, worktreesOf(session.projectId)),
-        note: noteOf.get(session.id) ?? null,
-        name: nameOf.get(session.id) ?? null,
-        title: titleOfSession(session),
-        // `session` BR-38: a monitor, past or current, has no parent, a link recorded before `dev-agent` BR-08's fix (under the dev agent) ignored.
-        // sessions-live FR-156: a landing shows under its parent only when that is a dev agent, else a root of the list, its
-        // launcher's link (`session_parents`) still routing its events (BR-41).
-        // sessions-live FR-160: a research with no parent of its own shows under the earlier research it follows.
-        parentId: monitorIds.has(session.id) || (landingOfId.has(session.id) && !devAgentIds.has(parentOf.get(session.id) ?? "")) ? null : (parentOf.get(session.id) ?? follows.get(session.id) ?? null),
-        isOrchestrator: orchestratorRequestOf.has(session.id),
-        isBugMonitor: session.id === bugMonitorId,
-        isDevAgent: devAgentIds.has(session.id),
-        isResearch: taskIds.research.has(session.id),
-        isRecette: taskIds.recette.has(session.id),
-        isIterating: isIterating(session),
-        researchFollows: follows.get(session.id) ?? null,
-        researchFollowedBy: followedBy.get(session.id) ?? null,
-        pendingProposals: taskIds.proposals.get(session.id)?.length ?? 0,
-        // `session` BR-61: read while every key it holds is marked read, so that a later wait, run or proposal is unread.
-        attention: attentionOf(attentionKeysOf({ ...session, isClosed: isClosedOf(session), isResearch: taskIds.research.has(session.id) }, taskIds.proposals.get(session.id) ?? []), reads),
-        autoCompactWindow: autoCompactWindows.get(session.model ?? "") ?? null,
-        isLanding: landingOfId.has(session.id),
-        landingOf: landingOfId.get(session.id) ?? null,
-        landedBy: landedById.get(session.id) ?? null,
-        landingEntry: landingEntryOf(session.folder, session.projectId),
-        review: reviewOf(session),
-        landingVersion: landingVersionOfSession(session),
-        ...landingOf(session),
-      });
+      const withNote = (session: ListedSession): Session => {
+        const stepByStep = stepByStepOf(session);
+        return {
+          ...session,
+          stepByStep,
+          isClosed: isClosedOf(session),
+          // `session` BR-54: the CLI mode comes right after the archive; a reply under way keeps its own reason (BR-70).
+          replyBlock: isCliOn || session.replyBlock === "archived" || resumingStates.has(session.id) ? session.replyBlock : "cli_off",
+          ...launchRequestOf(session.id),
+          slot: slotOf(session.folder, session.projectId, runsOf),
+          worktreeState: worktreeStateOf(session.folder, worktreesOf(session.projectId)),
+          note: noteOf.get(session.id) ?? null,
+          name: nameOf.get(session.id) ?? null,
+          title: titleOfSession(session),
+          // `session` BR-38: a monitor, past or current, has no parent, a link recorded before `dev-agent` BR-08's fix (under the dev agent) ignored.
+          // sessions-live FR-156: a landing shows under its parent only when that is a dev agent, else a root of the list, its
+          // launcher's link (`session_parents`) still routing its events (BR-41).
+          // sessions-live FR-160: a research with no parent of its own shows under the earlier research it follows.
+          parentId: monitorIds.has(session.id) || (landingOfId.has(session.id) && !devAgentIds.has(parentOf.get(session.id) ?? "")) ? null : (parentOf.get(session.id) ?? follows.get(session.id) ?? null),
+          isOrchestrator: orchestratorRequestOf.has(session.id),
+          isBugMonitor: session.id === bugMonitorId,
+          isDevAgent: devAgentIds.has(session.id),
+          isResearch: taskIds.research.has(session.id),
+          isRecette: taskIds.recette.has(session.id),
+          isIterating: isIterating(session),
+          researchFollows: follows.get(session.id) ?? null,
+          researchFollowedBy: followedBy.get(session.id) ?? null,
+          pendingProposals: taskIds.proposals.get(session.id)?.length ?? 0,
+          // `session` BR-61: read while every key it holds is marked read, so that a later wait, run or proposal is unread.
+          attention: attentionOf(attentionKeysOf({ ...session, stepByStep, isClosed: isClosedOf(session), isResearch: taskIds.research.has(session.id) }, taskIds.proposals.get(session.id) ?? []), reads),
+          autoCompactWindow: autoCompactWindows.get(session.model ?? "") ?? null,
+          isLanding: landingOfId.has(session.id),
+          landingOf: landingOfId.get(session.id) ?? null,
+          landedBy: landedById.get(session.id) ?? null,
+          landingEntry: landingEntryOf(session.folder, session.projectId),
+          review: reviewOf(session),
+          landingVersion: landingVersionOfSession(session),
+          ...landingOf(session),
+        };
+      };
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.
       const named = new Set([...withRun.map(({ file }) => file.sessionId), ...outside.map((o) => o.status.sessionId)]);

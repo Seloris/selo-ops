@@ -43,6 +43,30 @@ const renamedDone = (stored: unknown): unknown => {
   return { ...rest, review: done };
 };
 export const soundsOf = (stored: unknown): SoundSettings => soundsSchema.safeParse(renamedDone(stored)).data ?? DEFAULT_SOUNDS;
+// `settings` BR-36: « Éditeur de code », kept whole in one row; each value that no longer reads as one of these reads as its
+// own default.
+export const EDITOR_KEY = "editor";
+export const EDITOR_THEMES = ["selo-ops", "dark-plus", "light-plus", "monokai", "github-dark", "high-contrast"] as const;
+export const editorSchema = z
+  .strictObject({
+    theme: z.enum(EDITOR_THEMES),
+    fontSize: z.number().int().min(11).max(20),
+    // « Suivre le projet », else 2 or 4 spaces.
+    tabSize: z.union([z.literal("project"), z.literal(2), z.literal(4)]),
+    isWordWrap: z.boolean(),
+    hasMinimap: z.boolean(),
+    diff: z.enum(["side-by-side", "inline"]),
+    keys: z.enum(["vscode", "vim"]),
+    isFormatOnValidate: z.boolean(),
+  })
+  .meta({ id: "EditorSettings" });
+export type EditorSettings = z.infer<typeof editorSchema>;
+export const DEFAULT_EDITOR: EditorSettings = { theme: "selo-ops", fontSize: 13, tabSize: "project", isWordWrap: false, hasMinimap: true, diff: "side-by-side", keys: "vscode", isFormatOnValidate: true };
+export function editorOf(stored: unknown): EditorSettings {
+  const row = typeof stored === "object" && stored !== null ? (stored as Record<string, unknown>) : {};
+  const valueOf = <K extends keyof EditorSettings>(key: K): EditorSettings[K] => (editorSchema.shape[key].safeParse(row[key]).data as EditorSettings[K] | undefined) ?? DEFAULT_EDITOR[key];
+  return { theme: valueOf("theme"), fontSize: valueOf("fontSize"), tabSize: valueOf("tabSize"), isWordWrap: valueOf("isWordWrap"), hasMinimap: valueOf("hasMinimap"), diff: valueOf("diff"), keys: valueOf("keys"), isFormatOnValidate: valueOf("isFormatOnValidate") };
+}
 // `settings` BR-18: « Archivées récentes », the whole days an archived session stays in the sessions' list, 3 while never set.
 export const ARCHIVED_DAYS_KEY = "archivedDays";
 export const archivedDaysSchema = z.number().int().min(0).max(365);

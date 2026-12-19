@@ -12,7 +12,7 @@ export const argLengthOf = (text: string) => text.length + (text.match(/["\\]/g)
 
 // The options a selo command ends with, as the « Nouvelle session » window writes them (sessions-live FR-46, FR-47): the
 // `--` forms selo still reads, a launch's `--model` among them.
-const OPTION = String.raw` --(?:mockup(?: \S+)?|fastlane|blueprint|until-blueprint|iterate|stage \d+|no-browser|single-commit|model \S+|worktree(?: \S+)?|questions (?:none|unforeseen|business|all))`;
+const OPTION = String.raw` --(?:mockup(?: \S+)?|fastlane|blueprint|until-blueprint|iterate|stage \d+|no-browser|single-commit|step-by-step|model \S+|worktree(?: \S+)?|questions (?:none|unforeseen|business|all))`;
 const WITH_OPTIONS = new RegExp(String.raw`^(/selo-flow:\S+[\s\S]*?)((?:${OPTION})+)$`);
 
 // `session` BR-43: a selo command's request and its trailing options apart, so that the exchange goes between them and

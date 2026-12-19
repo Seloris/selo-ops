@@ -59,6 +59,8 @@ describe("session title", () => {
       expect(fromRequest("/selo-flow:pilot Ajoute un filtre --questions none --single-commit")).toBe("Ajoute un filtre");
       expect(fromRequest("/selo-flow:pilot Ajoute un filtre --worktree filter --mockup .planning/mockups/a.html --model opus --yes")).toBe("Ajoute un filtre");
       expect(fromRequest("/selo-flow:fastlane Corrige le tri --worktree")).toBe("Corrige le tri");
+      // `session` BR-96: « Dev pas à pas ».
+      expect(fromRequest("/selo-flow:pilot Ajoute un filtre --step-by-step --worktree --questions none")).toBe("Ajoute un filtre");
     });
 
     it("keeps a « --word » inside its sentence", () => {
