@@ -1,1 +1,0 @@
-- Modifié — Le coffre se choisit dans Réglages, section « Coffre » : un seul dépôt GitHub pour LifeOS, rangé dans son dossier LifeOS, et pour les artefacts des projets ; un coffre déjà réglé y voit ses notes déplacées une fois, un nouveau dossier n'est jamais réorganisé. ([blueprint](blueprints/2026-12-21-vault-settings.md))
