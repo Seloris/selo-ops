@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.163 — 2026-12-21
+
+- Ajouté — Quand Selo Ops a un coffre, un projet détaché range ses fichiers selo dans son dossier `Artefacts/{dossier}` du coffre, lisible dans Obsidian ; la synchro de LifeOS les pousse sans jamais les committer ni les mêler à ses notes.
+- Ajouté — « Réglages » dans l'en-tête de chaque projet de Sessions live ouvre « Réglages du projet », refait : une section « Où c'est stocké » dit quel fichier garde chaque réglage, un sommaire suit la lecture, chaque réglage a une ligne d'aide, et la branche de base s'y change (le Dashboard Projet perd son « Réglages »). ([blueprint](blueprints/2026-12-21-project-settings-redesign.md))
+
 ## 0.162 — 2026-12-21
 
 - Ajouté — Dans « Recherches », « Lancer un dev » confie toute une recherche répondue (sa question, sa réponse et ses propositions de développement en attente, alors notées envoyées) à l'agent dev du projet et archive la recherche.
