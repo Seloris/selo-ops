@@ -1,0 +1,85 @@
+/* projects FR-31: the window's sections, one under the other. */
+.sections {
+  display: grid;
+  gap: 18px;
+}
+
+.section {
+  display: grid;
+  gap: 8px;
+  font-size: 0.9em;
+}
+
+.heading {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 500;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.mode {
+  margin: 0;
+}
+
+/* Each fact a label and its value, side by side, wrapping as a whole. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0;
+}
+
+.facts > div {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.block {
+  display: grid;
+  gap: 4px;
+}
+
+.rows,
+.warnings,
+.groups,
+.files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows,
+.groups {
+  display: grid;
+  gap: 4px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  overflow-wrap: anywhere;
+}
+
+.files {
+  padding-left: 16px;
+  overflow-wrap: anywhere;
+}

@@ -41,6 +41,8 @@ import { parsePrefs, PREFS_KEY } from "../../sessions/ui/newSession.ts";
 import { AddProjectFailure, useAddProjectMutation, useFolderCheckQuery } from "../data/useAddProject.ts";
 import { addErrorText, folderNameOf } from "../ui/addProject.ts";
 import { AddProjectDialog } from "../ui/AddProjectDialog.tsx";
+import { ProjectSettingsDialog } from "../ui/ProjectSettingsDialog.tsx";
+import { useSettingsOverviewQuery } from "../data/useSettingsOverviewQuery.ts";
 import styles from "./ProjectsPage.module.css";
 
 const PANEL_WIDTH_KEY = "selo-ops/projects/panel-width";
@@ -79,8 +81,8 @@ export function ProjectsPage() {
   const isAsking = askScope !== null;
   // projects FR-24: the filters of the blueprints' list.
   const blueprintFilter = parseFilter(params);
-  // projects FR-30: the project's view opened at « Réglages selo ».
-  const isSettingsFocused = params.get("section") === "settings";
+  // projects FR-30, FR-31: « Réglages du projet » of a project, over the cards or a project's view.
+  const settingsId = params.get("settings");
   const navigate = useNavigate();
 
   const openWorkbench = useOpenWorkbench();
@@ -92,6 +94,7 @@ export function ProjectsPage() {
 
   const projects = useMemo(() => sortProjects(query.data?.projects ?? []), [query.data]);
   const project = projectId === null ? null : (projects.find((p) => p.id === projectId) ?? null);
+  const settingsProject = settingsId === null ? null : (projects.find((p) => p.id === settingsId) ?? null);
   const subject: PanelSubject | null = project && askScope !== null ? { kind: "ask", scope: askScope, title: t(askScope === "specs" ? "projects.ask.specsTitle" : "projects.ask.title") } : project && path ? subjectOf(project, path) : null;
   const isPanelOpen = subject !== null;
   const isFilePanel = subject !== null && subject.kind !== "ask";
@@ -170,6 +173,11 @@ export function ProjectsPage() {
     [setParams],
   );
 
+  // projects FR-30: an address of before the window, `section=settings` on a project's view, opens it.
+  useEffect(() => {
+    if (params.get("section") === "settings" && projectId !== null) setAddress({ section: null, settings: projectId }, { replace: true });
+  }, [params, projectId, setAddress]);
+
   const closePanel = useCallback(() => {
     setFullscreen(false);
     setAddress({ file: null, ask: null });
@@ -195,14 +203,15 @@ export function ProjectsPage() {
   // projects FR-10: Échap leaves the full screen first, then closes the panel.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // The Dashboard Projet's window (`workbench` FR-01) holds Échap while it is open.
-      if (e.key !== "Escape" || params.has("atelier")) return;
+      // The Dashboard Projet's window (`workbench` FR-01) and « Réglages du projet » (FR-31) hold Échap while open; a
+      // `settings` id that names no project opens no window and holds nothing.
+      if (e.key !== "Escape" || params.has("atelier") || settingsProject !== null) return;
       if (isFullscreen) setFullscreen(false);
       else if (path !== null || isAsking) closePanel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen, path, isAsking, closePanel, params]);
+  }, [isFullscreen, path, isAsking, closePanel, params, settingsProject]);
 
   // sessions-live FR-27, for this page's panel: its own remembered width.
   const updateWidth = (width: number | null) => {
@@ -229,11 +238,11 @@ export function ProjectsPage() {
   };
 
   const toastId = useRef(0);
-  // projects FR-26: the project's own selo settings, saved at once.
+  // projects FR-26: the project's own selo settings, saved at once, in its view and in its window (FR-31).
   const projectSettings = useProjectSettingsQuery(project ? project.id : null);
+  const windowSettings = useProjectSettingsQuery(settingsProject ? settingsProject.id : null);
+  const settingsOverview = useSettingsOverviewQuery(settingsProject ? settingsProject.id : null);
   const saveProjectSettings = useSaveProjectSettingsMutation();
-  const isSavingHere = saveProjectSettings.isPending && saveProjectSettings.variables.projectId === project?.id;
-  const isFailedHere = saveProjectSettings.isError && saveProjectSettings.variables.projectId === project?.id;
   const saveSettings = (projectId: string, changes: Parameters<typeof saveProjectSettings.mutate>[0]["changes"]) =>
     saveProjectSettings.mutate(
       { projectId, changes },
@@ -244,6 +253,17 @@ export function ProjectsPage() {
         },
       },
     );
+  // What « Réglages selo » of a project shows, in its view and in its window.
+  const seloPropsOf = (p: ProjectOverview, read: typeof projectSettings) => {
+    const isHere = saveProjectSettings.variables?.projectId === p.id;
+    return {
+      projectName: p.name,
+      settings: read.data,
+      error: read.isError ? read.error.message : null,
+      saving: isHere && saveProjectSettings.isPending ? saveProjectSettings.variables?.changes : undefined,
+      saveError: isHere && saveProjectSettings.isError ? saveProjectSettings.error.message : null,
+    };
+  };
   const copy = async (prompt: string) => {
     toastId.current += 1;
     const isCopied = await copyText(prompt);
@@ -296,6 +316,16 @@ export function ProjectsPage() {
   const updatedSeconds = query.dataUpdatedAt ? Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000)) : null;
   const isOnlyPanel = isPanelOpen && isFullscreen;
   const errorText = query.error?.message || t("projects.page.errorUnknown");
+  const toastNode = toast && (
+    <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={toast.tone === "warn" || toast.sessionId !== undefined ? 14_000 : 3_500} closeLabel={t("projects.toast.close")} onClose={() => setToast(null)}>
+      {toast.hint && <span className={styles.hint}>{toast.hint}</span>}
+      {toast.sessionId !== undefined && (
+        <Button size="sm" variant="ghost" onClick={() => navigate(`/?session=${encodeURIComponent(toast.sessionId ?? "")}`)}>
+          {t("projects.add.viewSession")}
+        </Button>
+      )}
+    </Toast>
+  );
 
   return (
     <div
@@ -357,17 +387,8 @@ export function ProjectsPage() {
                     onAskSpecs={() => setAddress({ file: null, ask: "specs" })}
                     onCopy={(prompt) => void copy(prompt)}
                     onOpenWorkbench={(tab, pr) => openWorkbench(project.id, tab, undefined, pr)}
-                    seloSettings={
-                      <ProjectSeloSettings
-                        projectName={project.name}
-                        settings={projectSettings.data}
-                        error={projectSettings.isError ? projectSettings.error.message : null}
-                        saving={isSavingHere ? saveProjectSettings.variables.changes : undefined}
-                        saveError={isFailedHere ? saveProjectSettings.error.message : null}
-                        isFocused={isSettingsFocused}
-                        onSave={(changes) => saveSettings(project.id, changes)}
-                      />
-                    }
+                    onOpenSettings={() => setAddress({ settings: project.id })}
+                    seloSettings={<ProjectSeloSettings {...seloPropsOf(project, projectSettings)} onSave={(changes) => saveSettings(project.id, changes)} />}
                   />
                 ) : (
                   <>
@@ -387,7 +408,7 @@ export function ProjectsPage() {
                   projects={projects}
                   liveOf={(p) => liveOf(p.sessionIds)}
                   onOpen={(id) => setAddress({ project: id, file: null, ask: null, q: null, sheets: null, section: null })}
-                  onOpenSettings={(id) => setAddress({ project: id, file: null, ask: null, q: null, sheets: null, section: "settings" })}
+                  onOpenSettings={(id) => setAddress({ settings: id })}
                 />
               )}
             </>
@@ -412,15 +433,17 @@ export function ProjectsPage() {
           )}
         </Drawer>
       </div>
-      {toast && (
-        <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={toast.tone === "warn" || toast.sessionId !== undefined ? 14_000 : 3_500} closeLabel={t("projects.toast.close")} onClose={() => setToast(null)}>
-          {toast.hint && <span className={styles.hint}>{toast.hint}</span>}
-          {toast.sessionId !== undefined && (
-            <Button size="sm" variant="ghost" onClick={() => navigate(`/?session=${encodeURIComponent(toast.sessionId ?? "")}`)}>
-              {t("projects.add.viewSession")}
-            </Button>
-          )}
-        </Toast>
+      {!settingsProject && toastNode}
+      {settingsProject && (
+        <ProjectSettingsDialog
+          projectName={settingsProject.name}
+          state={{ overview: settingsOverview.data, error: settingsOverview.isError ? settingsOverview.error.message : null }}
+          seloSettings={<ProjectSeloSettings {...seloPropsOf(settingsProject, windowSettings)} onSave={(changes) => saveSettings(settingsProject.id, changes)} />}
+          onClose={() => setAddress({ settings: null })}
+        >
+          {/* Over the window: the page under it is out of reach while it is open. */}
+          {toastNode}
+        </ProjectSettingsDialog>
       )}
       {isAdding && (
         <AddProjectDialog

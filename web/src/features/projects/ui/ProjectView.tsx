@@ -4,7 +4,8 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
-import { BlueprintIcon, BranchIcon, ChevronRightIcon, GaugeIcon, HistoryIcon, NoteIcon, TextFileIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { BlueprintIcon, BranchIcon, ChevronRightIcon, GaugeIcon, GearIcon, HistoryIcon, NoteIcon, TextFileIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { SpecChip, SpecIcon, specColor } from "../../../shared/ui/SpecKind.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
@@ -51,6 +52,7 @@ export function ProjectView({
   onAskSpecs,
   onCopy,
   onOpenWorkbench,
+  onOpenSettings,
   seloSettings,
 }: {
   project: ProjectOverview;
@@ -75,6 +77,8 @@ export function ProjectView({
   // projects FR-06, FR-10: opens the project's Dashboard Projet over the page, on a segment.
   // `pr`: a landing commit's hash, opening its detail on « PR » (`workbench` FR-27).
   onOpenWorkbench: (tab: "landings" | "ideas", pr?: string) => void;
+  // projects FR-31: « Réglages du projet », from the gear beside its name.
+  onOpenSettings: () => void;
   // projects FR-26: the project's own « Réglages selo », under its facts.
   seloSettings: ReactNode;
 }) {
@@ -192,6 +196,9 @@ export function ProjectView({
             ← {t("projects.view.back")}
           </Button>
           <h2 className={styles.name}>{p.name}</h2>
+          <IconButton label={t("projects.settings.open")} onClick={onOpenSettings}>
+            <GearIcon />
+          </IconButton>
           <span className={styles.askButton}>
             <Button size="sm" onClick={onAsk}>
               {t("projects.ask.open")}

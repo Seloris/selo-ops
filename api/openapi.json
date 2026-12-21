@@ -5864,6 +5864,215 @@
         ],
         "additionalProperties": false
       },
+      "SettingsOverview": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "baseBranch": {
+                "type": "string"
+              },
+              "selo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "language": {
+                "type": "object",
+                "properties": {
+                  "chat": {
+                    "type": "string"
+                  },
+                  "repo": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "chat",
+                  "repo"
+                ]
+              },
+              "changelog": {
+                "type": "string",
+                "enum": [
+                  "file",
+                  "fragments",
+                  "fragments-keep"
+                ]
+              },
+              "fixedPorts": {
+                "type": "boolean"
+              },
+              "components": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "stack": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "skin": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "needs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "path",
+                    "kind",
+                    "stack",
+                    "skin",
+                    "needs"
+                  ]
+                }
+              },
+              "services": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "port": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "port"
+                  ]
+                }
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "baseBranch",
+              "selo",
+              "language",
+              "changelog",
+              "fixedPorts",
+              "components",
+              "services",
+              "warnings"
+            ]
+          },
+          "manifestError": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          },
+          "companion": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "home": {
+                "type": "string"
+              },
+              "isShared": {
+                "type": "boolean"
+              },
+              "branch": {
+                "type": "string"
+              },
+              "remote": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "files": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "filesError": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ]
+              }
+            },
+            "required": [
+              "home",
+              "isShared",
+              "branch",
+              "remote",
+              "files",
+              "filesError"
+            ]
+          }
+        },
+        "required": [
+          "manifest",
+          "manifestError",
+          "companion"
+        ]
+      },
       "CleanupPreview": {
         "type": "object",
         "properties": {
@@ -16828,6 +17037,44 @@
           },
           "502": {
             "description": "git could not list the branches (git_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/settings-overview": {
+      "get": {
+        "summary": "The project's settings: its manifest as the installed selo-feed resolves it, its mode, and a detached project's companion files",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings, each part with its own error (selo_feed_missing, manifest_unreadable, companion_branch_missing, companion_unreadable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOverview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
             "content": {
               "application/problem+json": {
                 "schema": {

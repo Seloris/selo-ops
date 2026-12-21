@@ -5963,6 +5963,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/settings-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The project's settings: its manifest as the installed selo-feed resolves it, its mode, and a detached project's companion files */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The settings, each part with its own error (selo_feed_missing, manifest_unreadable, companion_branch_missing, companion_unreadable) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SettingsOverview"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/worktrees/cleanup": {
         parameters: {
             query?: never;
@@ -12653,6 +12700,47 @@ export interface components {
         };
         SaveBaseBranch: {
             branch: string;
+        };
+        SettingsOverview: {
+            manifest: {
+                baseBranch: string;
+                selo: string | null;
+                language: {
+                    chat: string;
+                    repo: string;
+                };
+                /** @enum {string} */
+                changelog: "file" | "fragments" | "fragments-keep";
+                fixedPorts: boolean;
+                components: {
+                    name: string;
+                    path: string;
+                    kind: string | null;
+                    stack: string | null;
+                    skin: string | null;
+                    needs: string[];
+                }[];
+                services: {
+                    name: string;
+                    port: number;
+                }[];
+                warnings: string[];
+            } | null;
+            manifestError: {
+                code: string;
+                message: string;
+            } | null;
+            companion: {
+                home: string;
+                isShared: boolean;
+                branch: string;
+                remote: string | null;
+                files: string[] | null;
+                filesError: {
+                    code: string;
+                    message: string;
+                } | null;
+            } | null;
         };
         CleanupPreview: {
             worktrees: components["schemas"]["CleanupWorktree"][];

@@ -7,6 +7,7 @@ import type { CleanupService } from "./projects.cleanup.js";
 import type { ProjectAddService } from "./projects.add.js";
 import { addProjectSchema, cleanupRequestSchema, folderCheckQuerySchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, saveBaseBranchSchema } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
+import type { SettingsOverviewService } from "./projects.settings.js";
 
 const file = { params: projectParamsSchema, query: projectFileQuerySchema };
 const project = { params: projectParamsSchema };
@@ -21,7 +22,7 @@ const folderCheck = { query: folderCheckQuerySchema };
 const addProject = { body: addProjectSchema };
 
 // Public, like the whole application (see app.ts).
-export function projectsRoutes({ projects, journal }: { projects: ProjectService; journal: JournalService }): Router {
+export function projectsRoutes({ projects, journal, settingsOverview }: { projects: ProjectService; journal: JournalService; settingsOverview: SettingsOverviewService }): Router {
   const router = Router();
   router.get("/v1/projects", (_req, res) => {
     res.json(projects.list());
@@ -57,6 +58,9 @@ export function projectsRoutes({ projects, journal }: { projects: ProjectService
     const { params } = inputOf<typeof landing>(res);
     await projects.openWorktree(params.id, params.worktree);
     res.status(204).end();
+  });
+  router.get("/v1/projects/:id/settings-overview", validate(project), async (_req, res) => {
+    res.json(await settingsOverview.overview(inputOf<typeof project>(res).params.id));
   });
   router.get("/v1/projects/:id/ideas", validate(project), (_req, res) => {
     res.json({ ideas: projects.ideas(inputOf<typeof project>(res).params.id) });

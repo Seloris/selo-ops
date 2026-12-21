@@ -39,6 +39,7 @@ import { createPushService } from "./features/push/push.service.js";
 import { addProjectRoutes, landRoutes, projectsRoutes } from "./features/projects/projects.routes.js";
 import { createProjectAddService } from "./features/projects/projects.add.js";
 import { createProjectScanner, type ProjectScanner } from "./features/projects/projects.scanner.js";
+import { createSeloFeedManifestReader, createSettingsOverviewService, type SettingsOverviewService } from "./features/projects/projects.settings.js";
 import { createProjectService } from "./features/projects/projects.service.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
 import { createQuestionSheetRepository } from "./features/question-sheets/question-sheets.repository.js";
@@ -173,12 +174,14 @@ export interface AppContext {
   serverSystem: ServerSystem;
   // `project` BR-31: lists a selo project through the installed selo-feed's scan; the plugin's own unless the demo says otherwise.
   projectScanner?: ProjectScanner;
+  // `project` BR-32: a project's settings, read through the installed selo-feed and git; a fixed one in the demo.
+  settingsOverview?: SettingsOverviewService;
   // stats FR-12: the database's, builds', installers' and local files' folders to measure; none (tests, the demo): not shown.
   diskFolders?: DiskFolders | undefined;
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), diskFolders = {} }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), settingsOverview, diskFolders = {} }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -256,7 +259,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const autoCleanups = new Map<string, AutoCleanup>();
   const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots, landings: landingReader, folderOpener, lastAutoCleanup: (id) => autoCleanups.get(id) ?? null });
   const journal = createJournalService({ projects, opsExport, git: createGitDiffReader(), landings: sessionLandings });
-  app.use(projectsRoutes({ projects, journal }));
+  app.use(projectsRoutes({ projects, journal, settingsOverview: settingsOverview ?? createSettingsOverviewService({ projects, git: createGitDiffReader(), manifests: createSeloFeedManifestReader({ pluginsFile: claudePluginsFile }) }) }));
   // `server` BR-01 to BR-11: the dev servers of each project's checkouts; the keeper's tick runs in the server alone.
   const servers = createServerService({
     projects,

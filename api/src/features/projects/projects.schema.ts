@@ -265,6 +265,43 @@ export const baseBranchResponseSchema = z
 export const saveBaseBranchSchema = z.strictObject({ branch: z.string().min(1).max(255) }).meta({ id: "SaveBaseBranch" });
 export type BaseBranchResponse = z.infer<typeof baseBranchResponseSchema>;
 
+// `projects` FR-31 to FR-34, `project` BR-32: a project's settings, read from its base checkout; a part that cannot be
+// read gives its error, the others served.
+const partErrorSchema = z.object({ code: z.string(), message: z.string() });
+export const CHANGELOG_MODES = ["file", "fragments", "fragments-keep"] as const;
+const settingsManifestSchema = z.object({
+  baseBranch: z.string(),
+  // The plugin version that last set the project up; null before 1.0.0.
+  selo: z.string().nullable(),
+  language: z.object({ chat: z.string(), repo: z.string() }),
+  changelog: z.enum(CHANGELOG_MODES),
+  fixedPorts: z.boolean(),
+  // In stage order.
+  components: z.array(z.object({ name: z.string(), path: z.string(), kind: z.string().nullable(), stack: z.string().nullable(), skin: z.string().nullable(), needs: z.array(z.string()) })),
+  services: z.array(z.object({ name: z.string(), port: z.number() })),
+  warnings: z.array(z.string()),
+});
+const settingsCompanionSchema = z.object({
+  // `.selo/{folder}`, or `.selo` for a companion of its own.
+  home: z.string(),
+  isShared: z.boolean(),
+  branch: z.string(),
+  remote: z.string().nullable(),
+  // Paths from the selo home; null when the companion cannot be read (`filesError`).
+  files: z.array(z.string()).nullable(),
+  filesError: partErrorSchema.nullable(),
+});
+export const settingsOverviewSchema = z
+  .object({
+    manifest: settingsManifestSchema.nullable(),
+    manifestError: partErrorSchema.nullable(),
+    // Null for an attached project.
+    companion: settingsCompanionSchema.nullable(),
+  })
+  .meta({ id: "SettingsOverview" });
+export type SettingsOverview = z.infer<typeof settingsOverviewSchema>;
+export type SettingsManifest = z.infer<typeof settingsManifestSchema>;
+
 // `workbench` FR-59, `project` BR-16: why a worktree whose work landed is not removed.
 const cleanupSkipSchema = z.enum(["merge_queue", "live_session", "running_app", "locked", "uncommitted"]);
 export const cleanupWorktreeSchema = z
@@ -524,6 +561,17 @@ registry.registerPath({
     409: problem("A landing session of the project running (landing_running), or no readable selo.yaml (manifest_missing)"),
     500: problem("selo.yaml could not be written (manifest_write_failed)"),
     502: problem("git could not list the branches (git_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/settings-overview",
+  summary: "The project's settings: its manifest as the installed selo-feed resolves it, its mode, and a detached project's companion files",
+  request: { params: projectParamsSchema },
+  responses: {
+    200: { description: "The settings, each part with its own error (selo_feed_missing, manifest_unreadable, companion_branch_missing, companion_unreadable)", content: { "application/json": { schema: settingsOverviewSchema } } },
+    404: problem("No such project"),
   },
 });
 

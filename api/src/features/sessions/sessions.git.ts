@@ -75,6 +75,11 @@ export interface GitDiffReader {
   commonDir(root: string): Promise<string | null>;
   // `project` BR-30: `git init` of the folder on `branch`, the one write of this runner, on the person's request.
   init(root: string, branch: string): Promise<void>;
+  // `project` BR-32: the files the local `branch` holds, under `folder` when given, from the repository's top; null when
+  // git has no such branch.
+  branchTree(root: string, branch: string, folder?: string): Promise<string[] | null>;
+  // `projects` FR-33: the remote's address; null when the repository has no such remote.
+  remoteUrl(root: string, name: string): Promise<string | null>;
 }
 
 export interface CommitHead {
@@ -401,6 +406,20 @@ export function createGitDiffReader(): GitDiffReader {
     async init(root, branch) {
       const res = await git(root, ["init", "--quiet", `--initial-branch=${branch}`]);
       if (res.code !== 0) throw new AppError(502, "git_init_failed", `git init failed in ${root}`);
+    },
+
+    async branchTree(root, branch, folder) {
+      // `-z`: every path as it is, none quoted.
+      const res = await git(root, ["ls-tree", "-r", "-z", "--full-tree", "--name-only", `refs/heads/${branch}`, "--", ...(folder === undefined ? [] : [`${folder}/`])]);
+      if (res.code === UNKNOWN_REVISION) return null;
+      if (res.code !== 0 || res.isCut) throw new GitFailedError();
+      return res.stdout.split("\0").filter((path) => path !== "");
+    },
+
+    async remoteUrl(root, name) {
+      const res = await git(root, ["remote", "get-url", name]);
+      if (failed(res)) throw new GitFailedError();
+      return res.code === 0 ? res.stdout.trim() || null : null;
     },
 
     async localBranches(root) {

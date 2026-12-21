@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
@@ -22,7 +22,6 @@ export function ProjectSeloSettings({
   error,
   saving,
   saveError,
-  isFocused,
   onSave,
 }: {
   projectName: string;
@@ -33,19 +32,9 @@ export function ProjectSeloSettings({
   // The choice being saved, shown at once; a failed save then shows the file's again.
   saving: Changes | undefined;
   saveError: string | null;
-  // projects FR-30: opened from its card's gear, scrolled to and its first choice focused, once read.
-  isFocused: boolean;
   // Only the key changed, or the « Revue » chosen: the server writes its « Relecture du code » (`settings` BR-34).
   onSave: (changes: Changes) => void;
 }) {
-  const sectionRef = useRef<HTMLElement>(null);
-  const isRead = settings !== undefined;
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (!isFocused || !isRead || section === null) return;
-    section.scrollIntoView({ block: "start" });
-    section.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
-  }, [isFocused, isRead]);
   if (error !== null) return <ErrorMessage>{error}</ErrorMessage>;
   if (settings === undefined) return null;
   const isUnreadable = settings.state === "unreadable";
@@ -66,8 +55,8 @@ export function ProjectSeloSettings({
     </div>
   );
   return (
-    <section ref={sectionRef} className={styles.seloSettings} aria-label={t("projects.settings.title")}>
-      <span className={styles.seloSettingsTitle}>{t("projects.settings.heading", { project: projectName })}</span>
+    <section className={styles.seloSettings} aria-label={t("projects.settings.title")}>
+      <h3 className={styles.seloSettingsTitle}>{t("projects.settings.heading", { project: projectName })}</h3>
       {isUnreadable && reason && (
         <ErrorMessage>
           {reason.reason === "json"
