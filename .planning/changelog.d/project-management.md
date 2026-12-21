@@ -1,1 +1,0 @@
-- Ajouté — Ajouter un projet depuis la page Projets, dans un nouveau dossier ou un dossier existant, attaché ou détaché, son setup selo lancé pour toi ; la roue de chaque carte ouvre ses réglages selo. ([blueprint](blueprints/2026-12-21-project-management.md))

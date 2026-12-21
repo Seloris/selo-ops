@@ -1,1 +1,0 @@
-- Ajouté — Tous tes projets détachés partagent un seul dépôt compagnon privé, un dossier par projet : `/selo-flow:setup detached` demande l'URL de ce dépôt et le dossier du projet (refusé s'il est déjà pris), et Selo Ops lit les specs, le Journal et les merges du projet dans son dossier. ([blueprint](blueprints/2026-12-21-shared-companion.md))
