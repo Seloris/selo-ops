@@ -41,9 +41,10 @@ describe("sub-sessions", () => {
     return sessionsListSchema.parse(res.body).sessions;
   };
   const listed = async (id: string) => (await list()).find((s) => s.id === id);
-  // The launched session as the export then sees it.
-  const seen = (phase: ExportRun["phase"]) => {
-    const file = buildSessionFile({ sessionId: LAUNCHED_SESSION_ID, root, current: buildRun({ phase }) });
+  // The launched session as the export then sees it, in a worktree (`session` BR-40: a child on the base checkout is never
+  // archived on its consultation), else in the project's checkout.
+  const seen = (phase: ExportRun["phase"], { isOnBase = false }: { isOnBase?: boolean } = {}) => {
+    const file = buildSessionFile({ sessionId: LAUNCHED_SESSION_ID, root: isOnBase ? root : `${root}/.claude/worktrees/tag`, repo: `${root}/.git`, current: buildRun({ phase }) });
     ctx.seed.session(file);
     return file;
   };
@@ -256,6 +257,27 @@ describe("sub-sessions", () => {
       expect((await listed(LAUNCHED_SESSION_ID))?.isArchived).toBe(true);
     });
 
+    it("keeps listed a consulted child done on the base checkout, until the person archives it (#287)", async () => {
+      // Arrange: a child that worked directly on the base branch, no worktree.
+      await launch({ parentSessionId: PARENT_ID }).expect(201);
+      const file = seen("working", { isOnBase: true });
+      const watch = ctx.watch();
+      await watch.tick();
+      move(file, "job-done");
+      await watch.tick();
+
+      // Act
+      await consult(file.current!.id);
+      await watch.tick();
+      await watch.tick();
+      const before = await listed(LAUNCHED_SESSION_ID);
+      await request(ctx.app).put(`/v1/sessions/${LAUNCHED_SESSION_ID}/archive`).expect(204);
+
+      // Assert
+      expect(before).toMatchObject({ state: "job-done", isArchived: false, worktreeState: null });
+      expect((await listed(LAUNCHED_SESSION_ID))?.isArchived).toBe(true);
+    });
+
     // A child launched in a worktree whose landing entry selo registered (`project` BR-07), the watch past its baseline.
     const startWorktreeChild = async () => {
       const worktree = `${root}/.claude/worktrees/tag-filter`;
@@ -421,7 +443,7 @@ describe("sub-sessions", () => {
       ctx.answerLaunch(() => Promise.resolve({ id: "bg-9999", sessionId: other }));
       await launch({ parentSessionId: PARENT_ID }).expect(201);
       const first = seen("working");
-      const second = buildSessionFile({ sessionId: other, root, current: buildRun({ phase: "working" }) });
+      const second = buildSessionFile({ sessionId: other, root: `${root}/.claude/worktrees/other`, repo: `${root}/.git`, current: buildRun({ phase: "working" }) });
       ctx.seed.session(second);
       const watch = ctx.watch();
       await watch.tick();
@@ -542,7 +564,7 @@ describe("sub-sessions", () => {
       await launch({ parentSessionId: PARENT_ID }).expect(201);
       ctx.answerLaunch(() => Promise.resolve({ id: "bg-9999", sessionId: OTHER_ID }));
       await launch({ parentSessionId: PARENT_ID }).expect(201);
-      const files = new Map([["bg-1234", seen("job-done")], ["bg-9999", buildSessionFile({ sessionId: OTHER_ID, root, current: buildRun({ phase: "job-done" }) })]]);
+      const files = new Map([["bg-1234", seen("job-done")], ["bg-9999", buildSessionFile({ sessionId: OTHER_ID, root: `${root}/.claude/worktrees/other`, repo: `${root}/.git`, current: buildRun({ phase: "job-done" }) })]]);
       for (const file of files.values()) {
         ctx.seed.session(file);
         await request(ctx.app).put(`/v1/sessions/${file.sessionId}/consulted`).send({ runId: file.current!.id }).expect(204);
@@ -567,7 +589,7 @@ describe("sub-sessions", () => {
       await launch({ parentSessionId: PARENT_ID }).expect(201);
       ctx.answerLaunch(() => Promise.resolve({ id: "bg-9999", sessionId: OTHER_ID }));
       await launch({ parentSessionId: PARENT_ID }).expect(201);
-      const files = new Map([["bg-1234", seen("job-done")], ["bg-9999", buildSessionFile({ sessionId: OTHER_ID, root, current: buildRun({ phase: "job-done" }) })]]);
+      const files = new Map([["bg-1234", seen("job-done")], ["bg-9999", buildSessionFile({ sessionId: OTHER_ID, root: `${root}/.claude/worktrees/other`, repo: `${root}/.git`, current: buildRun({ phase: "job-done" }) })]]);
       for (const file of files.values()) {
         ctx.seed.session(file);
         await request(ctx.app).put(`/v1/sessions/${file.sessionId}/consulted`).send({ runId: file.current!.id }).expect(204);

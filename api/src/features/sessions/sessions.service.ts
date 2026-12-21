@@ -1647,8 +1647,8 @@ export function createSessionService({
       await archives.removeArchivedWith(id);
     },
 
-    // `session` BR-40: on the watch's tick, a child its parent named that is in « Job done » is archived as « Archiver » does,
-    // stopped first, once the person consulted that run (sessions-live FR-111) and, in a worktree, once its landing entry
+    // `session` BR-40: on the watch's tick, a child its parent named that is in « Job done », in a worktree, is archived as
+    // « Archiver » does, stopped first, once the person consulted that run (sessions-live FR-111) and once its landing entry
     // went (« landing » reads as gone). Read from the list, never from what the watch saw, so that a restart loses none. A
     // run left listed is never archived: unarchived by the person, or its stop failed, logged, the tick going on with the
     // other children. An orchestrator, the only session with events queued (BR-41, BR-42), waits on its children: never
@@ -1662,8 +1662,9 @@ export function createSessionService({
         left.isSeeded ? left : { isSeeded: true, runs: { ...Object.fromEntries(list.filter((s) => s.isStopped && !s.isArchived && s.parentId !== null).map((s) => [s.id, s.runId])), ...left.runs } },
       );
       // A child Selo Ops stopped (BR-26) left « Job done » for « Arrêtée » on that same run: it waits on as in « Job done ».
-      // One whose review waits (BR-93) stays, so that the person still validates it.
-      const done = list.filter((s) => (s.state === "job-done" || (s.state === "stopped" && s.isStopped)) && !s.isArchived && s.parentId !== null && !s.isOrchestrator && s.landingEntry === null && !isReviewPending(s) && leftListed[s.id] !== s.runId);
+      // One whose review waits (BR-93) stays, so that the person still validates it; one outside a worktree (on the base
+      // branch, or any checkout not a worktree) stays until « Archiver », its work landed by no entry whose end would say so.
+      const done = list.filter((s) => (s.state === "job-done" || (s.state === "stopped" && s.isStopped)) && !s.isArchived && s.parentId !== null && !s.isOrchestrator && s.worktreeState !== null && s.landingEntry === null && !isReviewPending(s) && leftListed[s.id] !== s.runId);
       if (done.length === 0) return;
       const consulted = new Map((await consultations.list()).map((c) => [c.sessionId, c.runId]));
       const waiting = done.filter((s) => consulted.get(s.id) === s.runId);

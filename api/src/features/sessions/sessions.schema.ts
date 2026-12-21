@@ -725,7 +725,7 @@ registry.registerPath({
 registry.registerPath({
   method: "put",
   path: "/v1/sessions/{id}/consulted",
-  summary: "Record that the person consulted this run of the session in « Job done »; a child its parent named is then archived on the watch's next tick (`session` BR-40)",
+  summary: "Record that the person consulted this run of the session in « Job done »; a child its parent named in a worktree is then archived on the watch's next tick (`session` BR-40)",
   request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: consultBodySchema } } } },
   responses: {
     204: { description: "Recorded" },

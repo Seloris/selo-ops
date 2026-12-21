@@ -1026,7 +1026,8 @@ describe("dev agent", () => {
         await arrange();
         entry();
         await launchChild(DEV_ID, FREE_ID);
-        const dev = file(FREE_ID, "working", { current: buildRun({ phase: "working", commits: [{ sha: "a1b2c3d4e5", subject: "feat(home): tag filter" }] }) });
+        // In a worktree of its own (`session` BR-40: one on the base checkout is never archived on its consultation).
+        const dev = file(FREE_ID, "working", { root: `${root}/.claude/worktrees/tag-dev`, repo: `${root}/.git`, current: buildRun({ phase: "working", commits: [{ sha: "a1b2c3d4e5", subject: "feat(home): tag filter" }] }) });
         ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
         await launchFromPage();
         const landing = file(LANDING_ID, "working");

@@ -118,7 +118,9 @@ interface Sources {
 
 // `ticket` BR-18: a session of the export; `worktree`, the `pathKey` of the selo worktree its folder lies in, null elsewhere.
 // `phase`: its main run's (`working`, `awaiting-answer`…), null without one; `run`: that run's facts (`session` BR-91).
-export type SessionFacts = { state: "live" | "ended"; worktree: string | null; phase: string | null; run?: RunFacts | null };
+// `hasCommits`: any run of the session, but a framing one, committed (`session` BR-91: its work on the base branch whichever
+// run committed it).
+export type SessionFacts = { state: "live" | "ended"; worktree: string | null; phase: string | null; run?: RunFacts | null; hasCommits: boolean };
 // `session` BR-91, BR-92: a ticket's work step and its passage (1 plus its returns from « Review »).
 type Steps = ReadonlyMap<number, { step: WorkStep; passage: number }>;
 type ReadStatus = TicketView["status"];
@@ -456,7 +458,7 @@ export function createTicketService({
           ? prev
           : nextStep(sessionId, prev, {
               run: facts.run ?? null,
-              isMerged: w === undefined && facts.worktree === null && facts.phase === "job-done" && facts.run?.hasCommits === true,
+              isMerged: w === undefined && facts.worktree === null && facts.phase === "job-done" && facts.hasCommits === true,
               waitingSince: w?.readyAt ?? null,
               now: now(),
             });

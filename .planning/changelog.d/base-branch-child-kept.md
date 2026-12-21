@@ -1,0 +1,1 @@
+- Corrigé — Une session enfant qui travaille directement sur la branche de base reste listée en « Job done » jusqu'à « Archiver », et son ticket passe en « Mergé » dès que son travail est sur la branche de base, même commité dans un tour précédent.

@@ -5,13 +5,14 @@ import type { SessionStepRow } from "./tickets.table.js";
 export const WORK_STEPS = ["framing", "building", "review", "merged"] as const;
 export type WorkStep = (typeof WORK_STEPS)[number];
 
-// The main run's facts the export gives (`flow`, `skill`, its blueprint and whether that blueprint is committed, whether it
-// committed anything); `review`, the review its done footer asks while it waits on the person (`session` BR-93), else null.
-export type RunFacts = { id: string; flow: string; skill: string | null; isBlueprintCommitted: boolean; hasCommits: boolean; review?: ExportReview | null };
+// The main run's facts the export gives (`flow`, `skill`, its blueprint and whether that blueprint is committed); `review`, the review its done footer asks while it waits on the person (`session` BR-93), else null.
+export type RunFacts = { id: string; flow: string; skill: string | null; isBlueprintCommitted: boolean; review?: ExportReview | null };
 
 // A selo skill that frames a work, and one that builds it (`session` BR-91).
 const FRAMING_SKILLS = new Set(["blueprint", "grill", "mockup"]);
 const BUILDING_SKILLS = new Set(["build", "fastlane"]);
+// A framing run's commits (a blueprint, a mockup) are never its work's (`session` BR-91).
+export const isFramingSkill = (skill: string | null | undefined) => FRAMING_SKILLS.has(skill ?? "");
 
 // `session` BR-91: « Cadrage » while its lane is `blueprint`, or `pilot` before its lane is chosen, until its blueprint is
 // committed and, its plan's review waiting (`session` BR-93), validated, or while a grill or a mockup runs; « Construction »

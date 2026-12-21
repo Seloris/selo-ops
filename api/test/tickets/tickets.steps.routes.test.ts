@@ -154,6 +154,32 @@ describe("a work's steps from its session", () => {
       ]);
     });
 
+    it("reads « Mergé » on the base branch when an earlier run of its session committed its work, its last run committing nothing (#287)", async () => {
+      // Arrange: s-1 built and committed in its first run, then « go land » and « good » committed nothing; s-2 only
+      // committed its blueprint, then answered a free reply.
+      ctx.seed.project(buildProjectFile({ root }));
+      const commits = [{ sha: "ccccccc3", subject: "feat(home): export" }];
+      const runs = (sessionId: string, first: RunOverrides) => [
+        buildRun({ id: `run-${sessionId}-1`, phase: "job-done", since: "2026-11-23T09:30:00.000Z", ...first }),
+        buildRun({ id: `run-${sessionId}-2`, phase: "job-done", flow: "free", skill: null, since: "2026-11-23T09:40:00.000Z" }),
+      ];
+      const sessions: [string, RunOverrides][] = [["s-1", { flow: "pilot", skill: "build", commits }], ["s-2", { flow: "blueprint", skill: "blueprint", commits: [{ sha: "ddddddd4", subject: "docs(export): blueprint" }] }]];
+      for (const [sessionId, first] of sessions) {
+        const [earlier, last] = runs(sessionId, first);
+        ctx.seed.session(buildSessionFile({ sessionId, root, runs: [earlier!, last!], current: buildRun({ id: `run-${sessionId}-3`, phase: "job-done", flow: "free", skill: null, since: "2026-11-23T09:50:00.000Z" }) }));
+      }
+      tickets(ticket(1, "s-1"), ticket(2, "s-2"));
+
+      // Act
+      const res = await read();
+
+      // Assert
+      expect(res.tickets.map((t) => [t.id, t.status, t.stall])).toEqual([
+        [1, "done", null],
+        [2, "building", "session_ended"],
+      ]);
+    });
+
     it("never reads « Mergé » for a worktree's work whose entry was removed from the queue, no landing commit on the base branch (`session` BR-63)", async () => {
       // Arrange: its entry waited, then was removed; its job done with commits, its worktree's work landed nowhere.
       ctx.seed.project(buildProjectFile({ root }));

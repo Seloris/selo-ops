@@ -61,12 +61,14 @@ describe("orchestrator events", () => {
     const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
     return (row?.value ?? {}) as Record<string, { sessionId: string; state: string }[]>;
   };
+  // A child in a worktree (`session` BR-40: one on the base checkout is never archived on its consultation).
+  const inWorktree = () => ({ root: `${root}/.claude/worktrees/tag`, repo: `${root}/.git` });
   // An orchestrator in `phase` with one child working, both launched by Selo Ops, the watch past its baseline.
-  const start = async (phase: ExportRun["phase"] = "working") => {
+  const start = async (phase: ExportRun["phase"] = "working", childExtra: Partial<SessionFile> = {}) => {
     await launchOrchestrator().expect(201);
     await launchAs(CHILD_ID, { parentSessionId: ORCHESTRATOR_ID });
     const orchestrator = file(ORCHESTRATOR_ID, phase);
-    const child = file(CHILD_ID, "working");
+    const child = file(CHILD_ID, "working", {}, childExtra);
     const watch = ctx.watch();
     await watch.tick();
     return { orchestrator, child, watch };
@@ -291,7 +293,7 @@ describe("orchestrator events", () => {
 
     it("queues a child's « Job done » and archives it only once the person consulted it (`session` BR-40)", async () => {
       // Arrange
-      const { child, watch } = await start("working");
+      const { child, watch } = await start("working", inWorktree());
 
       // Act
       move(child, "job-done", { next: [{ text: "Corriger les findings", prompt: "/selo-flow:pilot fix findings" }] });
@@ -313,7 +315,7 @@ describe("orchestrator events", () => {
       await launchAs(CHILD_ID, { parentSessionId: OTHER_ID });
       file(ORCHESTRATOR_ID, "working");
       const orchestrator = file(OTHER_ID, "job-done");
-      const child = file(CHILD_ID, "working");
+      const child = file(CHILD_ID, "working", {}, inWorktree());
       const watch = ctx.watch();
       await watch.tick();
       await request(ctx.app).put(`/v1/sessions/${OTHER_ID}/consulted`).send({ runId: orchestrator.current!.id }).expect(204);
@@ -340,8 +342,8 @@ describe("orchestrator events", () => {
       await launchAs(OTHER_ID, { parentSessionId: ORCHESTRATOR_ID });
       await launchAs(CHILD_ID, { parentSessionId: OTHER_ID });
       file(ORCHESTRATOR_ID, "working");
-      const middle = file(OTHER_ID, "job-done");
-      const child = file(CHILD_ID, "working");
+      const middle = file(OTHER_ID, "job-done", {}, inWorktree());
+      const child = file(CHILD_ID, "working", {}, { root: `${root}/.claude/worktrees/inner`, repo: `${root}/.git` });
       const watch = ctx.watch();
       await watch.tick();
       await request(ctx.app).put(`/v1/sessions/${OTHER_ID}/consulted`).send({ runId: middle.current!.id }).expect(204);

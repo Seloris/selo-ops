@@ -51,6 +51,7 @@ import { createQuestionService } from "./features/questions/questions.service.js
 import { ticketsRoutes } from "./features/tickets/tickets.routes.js";
 import { createTicketLinkReader, createTicketService, type SessionFacts } from "./features/tickets/tickets.service.js";
 import { createSessionStepRepository } from "./features/tickets/tickets.repository.js";
+import { isFramingSkill } from "./features/tickets/tickets.steps.js";
 import { todosRoutes } from "./features/todos/todos.routes.js";
 import { createTodoService } from "./features/todos/todos.service.js";
 import { createSlotReader } from "./features/projects/projects.slots.js";
@@ -396,7 +397,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     bugs,
     links: (projectId) => journal.changelogLinks(projectId),
     // `session` BR-91: with its main run's lane and skill, whether its blueprint is committed (no longer « Brouillon » in any
-    // checkout's export) and whether it committed.
+    // checkout's export), and whether any of its runs committed its work.
     sessionsById: () => {
       const exported = opsExport.read();
       // `session` BR-93: the review a « Job done » run asks while it waits on the person (not `none`, not validated).
@@ -414,7 +415,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
               state: s.status === "ended" ? "ended" : "live",
               worktree: worktreeKeyOf(s.root),
               phase: run?.phase ?? null,
-              run: latest == null ? null : { id: latest.id, flow: latest.flow ?? "free", skill: latest.skill ?? null, isBlueprintCommitted: latest.blueprint != null && committed.has(`${latest.blueprint}.md`), hasCommits: (latest.commits ?? []).length > 0, review: pendingReviewOf(s.sessionId, latest) },
+              run: latest == null ? null : { id: latest.id, flow: latest.flow ?? "free", skill: latest.skill ?? null, isBlueprintCommitted: latest.blueprint != null && committed.has(`${latest.blueprint}.md`), review: pendingReviewOf(s.sessionId, latest) },
+              hasCommits: [...s.runs, ...(s.current == null ? [] : [s.current])].some((r) => (r.commits ?? []).length > 0 && !isFramingSkill(r.skill)),
             },
           ];
         }),

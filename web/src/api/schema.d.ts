@@ -1415,7 +1415,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Record that the person consulted this run of the session in « Job done »; a child its parent named is then archived on the watch's next tick (`session` BR-40) */
+        /** Record that the person consulted this run of the session in « Job done »; a child its parent named in a worktree is then archived on the watch's next tick (`session` BR-40) */
         put: {
             parameters: {
                 query?: never;
