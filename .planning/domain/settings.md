@@ -43,6 +43,5 @@ What holds for the person's selo settings, whatever the page: its terms and its 
 ## Non-goals
 
 - Claude Code's versioned project settings file, and every key of a project's local file but the flow settings of BR-32 (BR-08) and the `SELO_MODE` they replace (BR-33): never shown nor written.
-- Writing a detached project's files into its `Artefacts` folder, and the shared companion repository of `project` BR-28 becoming the vault's: this sheet sets the folder's place and naming only.
 
 Retired: BR-15, BR-21

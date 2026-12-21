@@ -7,7 +7,7 @@ Sessions open at the project's root (or at a worktree of it) with the plugin loa
 | I want to… | Do this |
 |---|---|
 | Set up the project | `/selo-flow:setup` (a front that already has code: its routes scanned, one page stub each) |
-| Set up a team repository with nothing of selo in its history | `/selo-flow:setup detached`: selo's files in `.selo/`, a private companion repository; the project's commits carry the code only (`rules.md`, « A detached project ») |
+| Set up a team repository with nothing of selo in its history | `/selo-flow:setup detached`: selo's files in its folder of the person's vault (else `.selo/`, a private companion repository); the project's commits carry the code only (`rules.md`, « A detached project ») |
 | Bring the project up to date with the plugin | `/selo-flow:setup update` |
 | Write the specs of existing pages from their code | `/selo-flow:setup specs` (every page stub), `/selo-flow:setup specs {page …}` (those): one yes, one commit |
 | Give a front a skin, or switch it | `/selo-flow:setup skin {component} {skin}`, then a blueprint to apply it to existing screens |

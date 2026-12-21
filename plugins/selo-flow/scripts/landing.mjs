@@ -10,6 +10,10 @@
 //       fragment (.planning/changelog.d/{worktree}.md) at HEAD when it has one; refused on the checkout of the base branch
 //   companion {worktree path}  a detached project's: the companion's worktree at {worktree}/.selo, on the worktree's
 //       branch, added from the base checkout's .selo/ (from a worktree's session too); already there: said
+//   home {vault} {folder} [--existing]  setup detached's record of a project's home in the person's vault (`project`
+//       BR-37): `{vault}/Artefacts/{folder}` made (a git checkout's top, a valid folder name, absent there; --existing:
+//       already there with its selo.yaml, the same project on another machine) and recorded in the project's git folder
+//       (`{git-common-dir}/selo/home.json`); another home already recorded: refused
 //   folder {companion path} {name}  setup detached's check of a project's folder of a shared companion (`project`
 //       BR-28): a valid name, free in that clone; taken (a branch under {name}/, or {name}/ on a branch): exit 1, where
 //   list                      every entry, as a JSON array
@@ -52,7 +56,9 @@
 // line `Code: {the project's commit}` (the project's body dropped when it is in selo's format: `teamBody`), and removes
 // the companion's worktree and branch with the project's; a companion commit failing after the project's keeps that
 // commit on the entry (`landedCode`), and the next `land` lands the companion alone; `prune` keeps an entry whose
-// companion's work is not landed yet. `companion` reuses an existing companion branch only when it adds nothing (or
+// companion's work is not landed yet. A home in the vault (`project` BR-37): the vault is the companion, its worktrees'
+// branches `{folder}/{branch}` (companionBranchOf), and `land` refuses (exit 3, nothing landed) a vault on no branch or
+// mid-merge, mid-rebase or mid-cherry-pick. `companion` reuses an existing companion branch only when it adds nothing (or
 // the project's branch adds something too), and forgets stale companion worktree records first.
 // Prints the entry (list: the array) as JSON; exit 1 on an unknown worktree or a git error, 2 on bad arguments.
 import { execFileSync, execSync, spawnSync } from "node:child_process";
@@ -60,7 +66,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findRoot, readManifest, SELO_HOME } from "./manifest.mjs";
+import { companionBranchOf, findRoot, HOME_RECORD, homeRecord, MANIFEST_FILE, readManifest, SELO_HOME, VAULT_DIR } from "./manifest.mjs";
 import { normRoot, seloDir, withLock } from "./slots.mjs";
 import { checkSpec, renumberLine } from "./spec-check.mjs";
 import { liveSession, normalize, worktreeUnlock } from "./worktree-unlock.mjs";
@@ -112,7 +118,7 @@ const changelogOf = (top, cwd) => {
   const mode = manifest?.changelog ?? "file";
   if (manifest?.detached) {
     const pre = manifest.folder ? `${manifest.folder}/` : "";
-    const companion = { top: manifest.companion, base: manifest.companionBranch, mode, file: `${pre}.planning/changelog.md`, fragment: (worktree) => `${pre}.planning/changelog.d/${worktree}.md`, land: [] };
+    const companion = { top: manifest.companion, base: manifest.companionBranch, vault: manifest.vault, branch: (b) => companionBranchOf(manifest, b), mode, file: `${pre}.planning/changelog.md`, fragment: (worktree) => `${pre}.planning/changelog.d/${worktree}.md`, land: [] };
     return { mode: "file", file: null, fragment: () => null, land, companion };
   }
   return { mode, file: at(".planning/changelog.md"), fragment: (worktree) => at(`.planning/changelog.d/${worktree}.md`), land, companion: null };
@@ -184,7 +190,7 @@ export const add = (path, { base, blueprint, changelog }) => {
   if (cl.companion) {
     const ctop = cl.companion.top;
     const cbranch = git(ctop, "branch", "--show-current");
-    if (cbranch !== branch) throw new Error(`the companion worktree ${normRoot(ctop)} is on ${cbranch || "a detached HEAD"}, not ${branch}`);
+    if (cbranch !== cl.companion.branch(branch)) throw new Error(`the companion worktree ${normRoot(ctop)} is on ${cbranch || "a detached HEAD"}, not ${cl.companion.branch(branch)}`);
     const files = git(ctop, "diff", "--name-only", "--no-renames", `refs/heads/${cl.companion.base}...HEAD`).split(/\r?\n/).filter(Boolean);
     if (files.length) companion = { branch: cbranch, sha: git(ctop, "rev-parse", "--short", "HEAD"), subject: git(ctop, "log", "-1", "--format=%s"), body: git(ctop, "log", "-1", "--format=%b"), files };
   }
@@ -198,7 +204,7 @@ export const add = (path, { base, blueprint, changelog }) => {
 };
 
 // A detached project's selo worktree: the companion's worktree at `{worktree}/.selo`, on the branch of the project's
-// worktree (made from the companion's base branch, `{folder}/{baseBranch}` in a shared companion, or the existing
+// worktree (in the vault, `{folder}/{branch}`: companionBranchOf), made from the companion's base branch, `{folder}/{baseBranch}` in a shared companion, or the existing
 // branch of that name), added from the base checkout's `.selo/`. From a worktree's session too: the script runs the
 // git command a worktree's isolation refuses typed (`git -C {checkout}`). Already there: said, nothing done.
 export const companion = (path) => {
@@ -207,45 +213,86 @@ export const companion = (path) => {
   if (!branch) throw new Error(`${path} has no branch checked out`);
   const main = join(dirname(git(top, "rev-parse", "--path-format=absolute", "--git-common-dir")), relative(top, resolve(path)));
   const manifest = findRoot(main) === resolve(main) ? readManifest(main) : null;
-  if (!manifest?.detached) throw new Error(`${normRoot(main)} is no detached project (no ${SELO_HOME}/selo.yaml, nor a project's folder in ${SELO_HOME}/)`);
+  if (!manifest?.detached) throw new Error(`${normRoot(main)} is no detached project (no ${SELO_HOME}/selo.yaml, nor a project's folder in ${SELO_HOME}/, nor a home in a vault)`);
   const home = manifest.companion;
   const target = join(resolve(path), SELO_HOME);
   if (resolve(target) === resolve(home)) throw new Error(`${normRoot(main)} is the base checkout: its companion is ${SELO_HOME} itself`);
-  if (existsSync(target)) return { path: normRoot(target), branch, action: "exists" };
+  const cbranch = companionBranchOf(manifest, branch);
+  if (existsSync(target)) return { path: normRoot(target), branch: cbranch, action: "exists" };
   const base = manifest.companionBranch;
+  if (!base) throw new Error(`the vault ${normRoot(home)} is on no branch (a rebase or a detached HEAD): put it back on its branch first`);
   // A companion worktree whose folder went with a project's worktree removed outside selo: its record forgotten, so
   // its branch can be checked out again.
   tryGit(home, "worktree", "prune");
-  const known = tryGit(home, "rev-parse", "-q", "--verify", `refs/heads/${branch}`).status === 0;
+  const known = tryGit(home, "rev-parse", "-q", "--verify", `refs/heads/${cbranch}`).status === 0;
   // An old companion branch of the same name holds selo work of an earlier work: reused only when it adds nothing, or
   // when the project's branch adds something too (the same work, its companion worktree made again).
   const ahead = (cwd, b) => Number(tryGit(cwd, "rev-list", "--count", `refs/heads/${base}..refs/heads/${b}`).stdout.trim() || 0);
-  if (known && ahead(home, branch) > 0 && ahead(top, branch) === 0)
-    throw new Error(`the companion's branch ${branch} already holds ${ahead(home, branch)} commit(s) beyond ${base}, an earlier work's selo files: land or delete it (\`git -C ${normRoot(home)} branch -D ${branch}\`, from the base checkout, once checked), or name this worktree otherwise`);
-  git(home, "worktree", "add", "-q", target, ...(known ? [branch] : ["-b", branch, `refs/heads/${base}`]));
-  return { path: normRoot(target), branch, action: known ? "added on its branch" : "added" };
+  if (known && ahead(home, cbranch) > 0 && ahead(top, branch) === 0)
+    throw new Error(`the companion's branch ${cbranch} already holds ${ahead(home, cbranch)} commit(s) beyond ${base}, an earlier work's selo files: land or delete it (\`git -C ${normRoot(home)} branch -D ${cbranch}\`, from the base checkout, once checked), or name this worktree otherwise`);
+  git(home, "worktree", "add", "-q", target, ...(known ? [cbranch] : ["-b", cbranch, `refs/heads/${base}`]));
+  return { path: normRoot(target), branch: cbranch, action: known ? "added on its branch" : "added" };
 };
 
 // A project's folder of a shared companion (`project` BR-28), checked in its clone `top` before setup makes it: one
 // git branch segment (no `/`, not starting with `.`), and free: taken when the clone knows a branch under
 // `{folder}/` or named `{folder}` (its own or a remote's) or a branch holding `{folder}` at its top, the refusal naming where. With no
 // branch at all (a `git init`, its remote added later), nothing to compare: free.
-export const folder = (top, name) => {
+const checkName = (top, name) => {
   if (!/^[^/.\\][^/\\]*$/.test(name) || tryGit(top, "check-ref-format", "--branch", `${name}/main`).status !== 0)
     throw new Error(`${name} is no folder name: one git branch segment, no \`/\`, not starting with \`.\``);
-  const refs = git(top, "for-each-ref", "--format=%(refname)%09%(symref)", "refs/heads", "refs/remotes")
+};
+
+// The repository's branches (its own and its remotes'), and the first named `name` or under `{name}/`: a branch named
+// the folder itself (`main`) makes git refuse `{folder}/…` beside it (a ref directory/file conflict).
+const branchRefs = (top) =>
+  git(top, "for-each-ref", "--format=%(refname)%09%(symref)", "refs/heads", "refs/remotes")
     .split(/\r?\n/)
     .map((l) => l.split("\t"))
     .filter(([ref, symref]) => ref && !symref)
     .map(([ref]) => ref);
-  const short = (ref) => ref.replace(/^refs\/(?:heads|remotes)\//, "");
-  const own = (ref) => short(ref.replace(/^refs\/remotes\/[^/]+\//, "refs/heads/"));
-  // A branch named the folder itself (`main`): git cannot make `{folder}/…` beside it (a ref directory/file conflict).
-  const under = refs.find((ref) => own(ref) === name || own(ref).startsWith(`${name}/`));
+const shortRef = (ref) => ref.replace(/^refs\/(?:heads|remotes)\//, "");
+const branchUnder = (refs, name) => refs.find((ref) => {
+  const own = shortRef(ref.replace(/^refs\/remotes\/[^/]+\//, "refs/heads/"));
+  return own === name || own.startsWith(`${name}/`);
+});
+
+export const folder = (top, name) => {
+  checkName(top, name);
+  const refs = branchRefs(top);
+  const short = shortRef;
+  const under = branchUnder(refs, name);
   const holding = under ? null : refs.find((ref) => tryGit(top, "cat-file", "-e", `${ref}:${name}`).status === 0);
   if (under || holding)
     throw new Error(`the folder ${name} is taken in ${normRoot(top)}: ${under ? `branch ${short(under)}` : `${name}/ on branch ${short(holding)}`}; name another`);
   return { folder: name, action: "free" };
+};
+
+// A project's selo home in the person's vault (`project` BR-37), recorded from the project's checkout `cwd`: `vault` a
+// git checkout's top, `name` one branch segment (it names the vault branches of the project's worktrees), the folder
+// `{vault}/Artefacts/{name}` absent and made (`existing`: present with its `selo.yaml`, the project's home cloned
+// with the vault on another machine), then `{git-common-dir}/selo/home.json`. The same record again: said.
+export const recordHome = (cwd, vault, name, { existing = false } = {}) => {
+  const top = git(cwd, "rev-parse", "--show-toplevel");
+  const vtop = tryGit(vault, "rev-parse", "--show-toplevel");
+  const real = (p) => realpathSync.native(p).toLowerCase();
+  if (!existsSync(vault) || vtop.status !== 0 || real(vtop.stdout.trim()) !== real(vault)) throw new Error(`${normRoot(resolve(vault))} is no git checkout's top: the vault is a clone of its repository`);
+  checkName(vault, name);
+  const home = join(resolve(vault), VAULT_DIR, name);
+  const record = { vault: normRoot(resolve(vault)), folder: name };
+  const old = homeRecord(top);
+  if (old && (normRoot(old.vault) !== record.vault || old.folder !== name)) throw new Error(`${normRoot(top)} already records its home in ${normRoot(join(old.vault, VAULT_DIR, old.folder))}`);
+  if (old) return { ...record, home: normRoot(home), action: "exists" };
+  if (existing && !existsSync(join(home, MANIFEST_FILE))) throw new Error(`${normRoot(home)} holds no ${MANIFEST_FILE}: no project's home to record`);
+  if (!existing && existsSync(home)) throw new Error(`the folder ${VAULT_DIR}/${name} is taken in ${record.vault}: name another`);
+  // The folder names its worktrees' vault branches, `{name}/{branch}`: a vault branch named it or under it is taken.
+  const taken = existing ? null : branchUnder(branchRefs(vault), name);
+  if (taken) throw new Error(`the folder ${name} is taken in ${record.vault}: branch ${shortRef(taken)}; name another`);
+  mkdirSync(home, { recursive: true });
+  const path = join(git(top, "rev-parse", "--path-format=absolute", "--git-common-dir"), ...HOME_RECORD);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(record, null, 2) + "\n");
+  return { ...record, home: normRoot(home), action: existing ? "recorded" : "made" };
 };
 
 const update = (worktree, change, cwd = process.cwd()) => {
@@ -456,11 +503,11 @@ const squashAgain = (wt, entry, note, base, renumbers, written, log) => {
 // runs there, its lock is not provably stale, or git refuses. `companionTop`: a detached project's companion, whose
 // worktree (`{worktree}/.selo`) goes first, so the project's `worktree remove` never deletes it unseen, and whose
 // branch goes with the project's (`-D` when the entry landed its work, else `-d`: only when it holds nothing more).
-const removeWorktree = (entry, top, home, companionTop = null) => {
+const removeWorktree = (entry, top, home, companionTop = null, cbranch = entry.branch) => {
   const companionBranch = () => {
     if (companionTop) tryGit(companionTop, "worktree", "prune");
-    if (!companionTop || tryGit(companionTop, "rev-parse", "-q", "--verify", `refs/heads/${entry.branch}`).status !== 0) return "";
-    const br = tryGit(companionTop, "branch", entry.companion ? "-D" : "-d", entry.branch);
+    if (!companionTop || tryGit(companionTop, "rev-parse", "-q", "--verify", `refs/heads/${cbranch}`).status !== 0) return "";
+    const br = tryGit(companionTop, "branch", entry.companion ? "-D" : "-d", cbranch);
     return br.status === 0 ? "" : `, companion branch kept: ${br.stderr.trim()}`;
   };
   if (!existsSync(entry.path)) {
@@ -510,6 +557,8 @@ const squashSide = ({ entry, top, cl, hooks }, { subject, body }) => {
   const before = dirtyIn(top, hooks);
   const printed = [];
   try {
+    // The vault may have started a rebase (LifeOS's sync) since the checks: checked again right before the squash.
+    if (cl.vault) vaultReady(top);
     git(top, "merge", "--squash", `refs/heads/${entry.branch}`);
     foldFragment(entry, top, cl);
     runLand(entry, top, hooks, printed);
@@ -542,6 +591,15 @@ const squashSide = ({ entry, top, cl, hooks }, { subject, body }) => {
   }
 };
 
+// The vault, a home's companion (`project` BR-37), is the person's live checkout: one on no branch, or mid-merge,
+// -rebase or -cherry-pick (LifeOS's sync, the person), lands nothing (exit 3), the entry kept for the next `land`.
+const vaultReady = (top) => {
+  const dir = git(top, "rev-parse", "--absolute-git-dir");
+  const state = [["MERGE_HEAD", "mid-merge"], ["rebase-merge", "mid-rebase"], ["rebase-apply", "mid-rebase"], ["CHERRY_PICK_HEAD", "mid-cherry-pick"]].find(([f]) => existsSync(join(dir, f)))?.[1];
+  const branch = tryGit(top, "branch", "--show-current").stdout.trim();
+  if (state || !branch) throw new LandError("conflict", `the vault ${normRoot(top)} is ${state ?? "on no branch"}: land again once it is back on its branch`);
+};
+
 // A detached project's own commit body: in selo's format (a `Spec:` or `Code:` line), it is selo's, never the team's,
 // and goes whole (the companion's commit carries selo's message); else kept as written.
 export const teamBody = (body) => (/^[ \t]*(?:Spec|Code):/m.test(body ?? "") ? "" : (body ?? ""));
@@ -568,6 +626,7 @@ export const landOne = async (name, { yes = false, cwd = process.cwd(), home = p
   if (companion) sides.push(companion);
   const plan = { worktree: name, branch: entry.branch, sha: entry.sha, subject: entry.subject, body: entry.body, files: entry.files, land: hooks.map((h) => h.name), ...(companion && { companion: entry.companion }) };
   const check = (s, base) => {
+    if (s === companion && cl.companion.vault) vaultReady(s.top);
     if (s === companion) inBase(s.top, s.entry);
     return checkLanding(s.entry, s.top, s.cl, base);
   };
@@ -612,7 +671,7 @@ export const landOne = async (name, { yes = false, cwd = process.cwd(), home = p
   const commit = git(top, "rev-parse", "--short", "HEAD");
   const companionCommit = companion ? git(companion.top, "rev-parse", "--short", "HEAD") : null;
   await remove(name, top).catch(() => {}); // already pruned by another session: landed all the same
-  return { ...plan, action: "landed", checks: "ok", commit, ...(companion && { companionCommit }), worktreeRemoval: removeWorktree(entry, top, home, cl.companion?.top ?? null) };
+  return { ...plan, action: "landed", checks: "ok", commit, ...(companion && { companionCommit }), worktreeRemoval: removeWorktree(entry, top, home, cl.companion?.top ?? null, entry.companion?.branch ?? cl.companion?.branch(entry.branch) ?? entry.branch) };
 };
 
 // Several names land in order, after `prune`; the first failure stops the rest. A name prune removed (a dry run: would
@@ -643,7 +702,7 @@ export const land = async (names, options = {}) => {
 };
 
 const usage = () => {
-  process.stderr.write("usage: node landing.mjs add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}] | companion {worktree path} | folder {companion path} {name} | list | show {worktree} | landing {worktree} | remove {worktree} | fail {worktree} {reason} | prune | resync {worktree} [--note {text}] | land {worktree}… [--yes]\n");
+  process.stderr.write("usage: node landing.mjs add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}] | companion {worktree path} | home {vault} {folder} [--existing] | folder {companion path} {name} | list | show {worktree} | landing {worktree} | remove {worktree} | fail {worktree} {reason} | prune | resync {worktree} [--note {text}] | land {worktree}… [--yes]\n");
   process.exit(2);
 };
 
@@ -697,6 +756,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const run = {
     add: () => arg && add(arg, options(rest)),
     companion: () => arg && !rest.length && companion(arg),
+    home: () => arg && (rest.length === 1 || (rest.length === 2 && rest[1] === "--existing")) && recordHome(process.cwd(), arg, rest[0], { existing: rest[1] === "--existing" }),
     folder: () => arg && rest.length === 1 && folder(arg, rest[0]),
     list: () => !arg && list(),
     prune: () => !arg && prune(),

@@ -147,6 +147,33 @@ describe("GET /v1/projects/:id/settings-overview", () => {
     expect(overview.manifest?.baseBranch).toBe("trunk");
   });
 
+  it("gives a vault home's path, the vault's branch and the files committed under its Artefacts folder only", async () => {
+    // Arrange: `project` BR-37, the project's git folder recording its home `{vault}/Artefacts/ledger`.
+    const root = folder("ledger");
+    repoIn(root, "trunk").commit({ "src/app.ts": "export {};\n" });
+    const vault = folder("vault");
+    const notes = repoIn(vault, "main");
+    notes.commit({ "Artefacts/ledger/selo.yaml": MANIFEST, "Artefacts/ledger/components/api.md": API_BLOCK, "Artefacts/ledger/components/web.md": WEB_BLOCK, "Artefacts/other/selo.yaml": "name: other\n", "LifeOS/Accueil.md": "Bienvenue\n" });
+    notes.git("remote", "add", "origin", "https://example.com/me/vault.git");
+    mkdirSync(join(root, ".git", "selo"), { recursive: true });
+    writeFileSync(join(root, ".git", "selo", "home.json"), JSON.stringify({ vault, folder: "ledger" }));
+    ctx.seed.project(buildProjectFile({ root, baseBranch: "trunk", detached: true }));
+
+    // Act
+    const overview = await overviewOf(rootKeyOf(root));
+
+    // Assert
+    expect(overview.companion).toEqual({
+      home: `${vault}/Artefacts/ledger`,
+      isShared: true,
+      branch: "main",
+      remote: "https://example.com/me/vault.git",
+      files: ["components/api.md", "components/web.md", "selo.yaml"],
+      filesError: null,
+    });
+    expect(overview.manifest?.baseBranch).toBe("trunk");
+  });
+
   it("gives a companion of its own its top's files, less a folder holding another project's manifest, and no remote", async () => {
     // Arrange
     const { id, companion, at } = detached("ledger", "", "trunk");

@@ -93,3 +93,40 @@ export const sharedWorktree = (dir, name, folder = "d") => {
   git(join(dir, ".selo"), "worktree", "add", "-q", join(wt, ".selo"), "-b", name, `refs/heads/${folder}/main`);
   return wt;
 };
+
+// A detached project whose selo home is its folder of the person's vault (`project` BR-37): the project's repository
+// and, beside it, `vault`, a repository holding a LifeOS note and another project's folder `Artefacts/other/`; the home
+// `{vault}/Artefacts/{folder}`, recorded in the project's git folder (`selo/home.json`). `parent` holds both: remove it.
+export const vaultProject = ({ folder = "d", manifest = "name: d\nchangelog: fragments\ncomponents:\n  - {name: api, path: api}\n" } = {}) => {
+  const parent = realpathSync.native(mkdtempSync(join(tmpdir(), "selo-vault-")));
+  const dir = join(parent, "project");
+  const vault = join(parent, "vault");
+  mkdirSync(dir);
+  mkdirSync(vault);
+  git(dir, "init", "-q", "-b", "main");
+  write(join(dir, ".git", "info", "exclude"), ".selo/\n.claude/worktrees/\n.claude/local/\n");
+  write(join(dir, "api", "index.js"), "export default 1;\n");
+  git(dir, "add", ".");
+  git(dir, "commit", "-q", "-m", "init");
+  git(vault, "init", "-q", "-b", "main");
+  write(join(vault, "Daily", "note.md"), "# A LifeOS note\n");
+  write(join(vault, "Artefacts", "other", "selo.yaml"), "name: other\ncomponents:\n  - {name: b, path: b}\n");
+  const home = join(vault, "Artefacts", folder);
+  write(join(home, "selo.yaml"), manifest);
+  write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: b\n  test: t\n```\n");
+  write(join(home, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n");
+  write(join(home, ".planning", "changelog.md"), "# Changelog\n");
+  git(vault, "add", ".");
+  git(vault, "commit", "-q", "-m", "init");
+  write(join(dir, ".git", "selo", "home.json"), JSON.stringify({ vault: vault.replace(/\\/g, "/"), folder }) + "\n");
+  return { parent, dir, vault, home };
+};
+
+// A selo worktree of a vault-home project: the project's worktree on `name` and, at `{worktree}/.selo`, the vault's on
+// `{folder}/{name}`, made from the vault's `main`.
+export const vaultWorktree = (dir, vault, name, folder = "d") => {
+  const wt = join(dir, ".claude", "worktrees", name);
+  git(dir, "worktree", "add", "-q", wt, "-b", name, "refs/heads/main");
+  git(vault, "worktree", "add", "-q", join(wt, ".selo"), "-b", `${folder}/${name}`, "refs/heads/main");
+  return wt;
+};

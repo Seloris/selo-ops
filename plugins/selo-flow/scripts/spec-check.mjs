@@ -13,7 +13,8 @@
 // `+` ids the open blueprints of every worktree propose for it, so two parallel works never pick the same id.
 // A detached project's sheets and blueprints are read under its selo home (`.selo/`, or its folder `.selo/{folder}/` of a
 // shared companion), and git runs in that repository
-// (its worktrees, its base branch, its git dir); `--merge`'s `files` are from the checkout (`.selo/.planning/…`), as
+// (its worktrees, its base branch, its git dir); a home in the vault (`project` BR-37) is found from the project's
+// checkout (the working folder), the vault's own folders naming no project; `--merge`'s `files` are from the checkout (`.selo/.planning/…`), as
 // the export gives them, `--renumber`'s from the companion.
 // Prints JSON; exits 1 when a check fails, 2 on a usage error.
 import { execFileSync } from "node:child_process";
@@ -147,11 +148,21 @@ const slugOf = (projectRoot, file) => {
   return m && (m[1] ?? m[2]);
 };
 
+// The selo home holding `file`: the one around it, else the working folder's project's when `file` is under it (a
+// home in the vault, outside the checkout), else the file's folder.
+const homeFor = (file) => {
+  const around = findHome(dirname(file));
+  if (around) return around;
+  const here = findHome(process.cwd());
+  const rel = here ? relative(here, file) : "..";
+  return here && !rel.startsWith("..") && !isAbsolute(rel) ? here : dirname(file);
+};
+
 // `next` widened by the other works of the repository: the same sheet in every worktree (its working copy) and the
 // `+` ids the open blueprints of every worktree propose for its slug, but those of the blueprint named `self` (the one
 // being merged, whatever its worktree). Missing worktrees, files or git: skipped silently.
 export function nextAcrossWorktrees(file, next, self = null) {
-  const projectRoot = findHome(dirname(file)) ?? dirname(file);
+  const projectRoot = homeFor(file);
   const git = (...args) => execFileSync("git", args, { cwd: projectRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   let top, porcelain;
   try {
@@ -225,7 +236,7 @@ export function renumberLine(line, map, slug, citesOnly = false, bare = () => {}
 // since the base, or uncommitted), so the other work's lines keep their ids. The mapping is also left in the git dir
 // (selo-renumbered.json) for `landing.mjs resync`, which renames the ids of the squashed commit's `Spec:` line.
 export function renumber(file, base) {
-  const root = findHome(dirname(file)) ?? dirname(file);
+  const root = homeFor(file);
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   const top = git("rev-parse", "--show-toplevel").trim();
   const relOf = (p) => relative(top, p).replace(/\\/g, "/");
@@ -321,7 +332,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const exists = existsSync(found) && !found.endsWith("00_spec.md");
       const path = exists ? found : join(root, ".planning", bp.domain.includes(slug) ? "domain" : "pages", `${slug}.md`);
       specs[slug] = exists ? readFileSync(found, "utf8") : null;
-      files[slug] = relative(checkout, path).replace(/\\/g, "/");
+      // A home outside the checkout (the vault's): its absolute path.
+      const rel = relative(checkout, path);
+      files[slug] = (rel.startsWith("..") || isAbsolute(rel) ? path : rel).replace(/\\/g, "/");
       // An id another worktree holds is never handed out again.
       nexts[slug] = nextAcrossWorktrees(path, checkSpec(specs[slug] ?? "").next, basename(file));
     }
@@ -334,7 +347,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!sheet) fail("usage: spec-check.mjs --renumber {slug | sheet .md}");
     const file = specPath(sheet);
     if (!existsSync(file)) fail(`No spec at ${file}`);
-    const root = findRoot(dirname(file));
+    const root = findRoot(dirname(file)) ?? findRoot(process.cwd());
     // A detached project's sheets are renumbered in its companion, against the companion's base branch.
     const m = root ? readManifest(root) : null;
     console.log(JSON.stringify(renumber(file, m?.companionBranch ?? m?.baseBranch ?? "main"), null, 2));

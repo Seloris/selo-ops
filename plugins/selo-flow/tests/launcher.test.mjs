@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -78,5 +78,38 @@ test("selo-run.mjs in a shared companion's project folder .selo/{folder}/: runs 
   } finally {
     for (const pid of pids) killTree(pid);
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test("selo-run.mjs in a home in the vault's Artefacts/{folder}: run from the project's root, runs that checkout", { timeout: 60000 }, async () => {
+  const { dir: given, base } = await project();
+  const dir = realpathSync.native(given); // git names the checkout in its long form (the 8.3 temp folder aside)
+  const vault = mkdtempSync(join(tmpdir(), "selo-vault-"));
+  const pids = [];
+  try {
+    execFileSync("git", ["init", "-q"], { cwd: vault });
+    const home = join(vault, "Artefacts", "cookies");
+    mkdirSync(join(home, "components"), { recursive: true });
+    renameSync(join(dir, "selo.yaml"), join(home, "selo.yaml"));
+    renameSync(join(dir, "srv", "CLAUDE.md"), join(home, "components", "srv.md"));
+    writeFileSync(join(home, "selo-run.mjs"), readFileSync(launcher, "utf8"));
+    mkdirSync(join(dir, ".git", "selo"), { recursive: true });
+    writeFileSync(join(dir, ".git", "selo", "home.json"), JSON.stringify({ vault, folder: "cookies" }));
+    const env = { ...process.env, SELO_PLUGIN_ROOT: join(here, "..") };
+    for (const cwd of [vault, tmpdir()]) {
+      const other = spawnSync(process.execPath, [join(home, "selo-run.mjs"), "--status"], { cwd, env, encoding: "utf8" });
+      assert.equal(other.status, 1, `${cwd}: a checkout that records no such home is never run`);
+      assert.match(other.stderr, /is the selo home of a project in the vault: run it from that project's base checkout/);
+    }
+    const { child, run } = await start(dir, join(home, "selo-run.mjs"), env);
+    pids.push(child.pid);
+    assert.equal(run.components[0].url, `http://localhost:${base}`);
+    assert.equal(slotFile(dir, run.slot).root.toLowerCase(), dir.replace(/\\/g, "/").toLowerCase(), "the slot is the checkout's");
+    stopRun(dir);
+    assert.ok(await waitFree(base));
+  } finally {
+    for (const pid of pids) killTree(pid);
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    rmSync(vault, { recursive: true, force: true });
   }
 });

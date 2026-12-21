@@ -1,0 +1,1 @@
+- Ajouté — Quand Selo Ops a un coffre, un projet détaché range ses fichiers selo dans son dossier `Artefacts/{dossier}` du coffre, lisible dans Obsidian ; la synchro de LifeOS les pousse sans jamais les committer ni les mêler à ses notes.

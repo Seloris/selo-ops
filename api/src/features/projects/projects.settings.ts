@@ -106,8 +106,11 @@ export function createSettingsOverviewService({
   async function companionPart(root: string, baseBranch: string): Promise<SettingsOverview["companion"]> {
     const companion = companionOf(root, baseBranch);
     if (companion === null) return null;
-    const { top, folder, branch } = companion;
+    const { top, folder } = companion;
+    // `project` BR-37: a vault on no branch (a rebase) has no files to list.
+    const branch = companion.branch ?? "HEAD";
     const part = { home: homePrefix(root).replace(/\/$/, ""), isShared: folder !== null, branch };
+    if (companion.branch === null) return { ...part, remote: null, files: null, filesError: { code: "companion_branch_missing", message: `The vault ${top} is on no branch` } };
     // A `.selo/` that is no repository of its own: git would walk up to the project's and read its files as the companion's.
     if (!existsSync(join(top, ".git"))) return { ...part, remote: null, files: null, filesError: { code: "companion_unreadable", message: `${top} is not a git repository` } };
     const remote = await git.remoteUrl(top, "origin").then((url) => (url === null ? null : withoutUserinfo(url)), () => null);

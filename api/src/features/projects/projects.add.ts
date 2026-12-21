@@ -3,7 +3,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { AppError, BusinessRuleError, ConflictError } from "../../shared/errors.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { GitDiffReader } from "../sessions/sessions.git.js";
-import { HOME_DIR } from "./projects.home.js";
+import { isDetached } from "./projects.home.js";
 import { DEFAULT_BASE_BRANCH, MANIFEST_FILE } from "./projects.manifest.js";
 import type { ProjectScanner } from "./projects.scanner.js";
 import type { AddedProject, AddProject, FolderCheck, FolderKind } from "./projects.schema.js";
@@ -53,8 +53,8 @@ export function createProjectAddService({
     if (repo !== null && projects.isRepoListed(repo)) throw new ConflictError("already_listed", `Selo Ops already lists the repository of ${folder}`);
     if (isFolder === null) return { path: folder, kind: "missing", isInRepo: repo !== null };
     if (repo === null) return { path: folder, kind: readdirSync(folder).length === 0 ? "empty" : "plain", isInRepo: false };
-    // `project` BR-21: attached when the folder holds the manifest, detached when only its `.selo/` does.
-    const kind: FolderKind = existsSync(join(folder, MANIFEST_FILE)) ? "attached" : existsSync(join(folder, HOME_DIR, MANIFEST_FILE)) ? "detached" : "git";
+    // `project` BR-21, BR-28, BR-37: attached when the folder holds the manifest, detached when only its selo home does.
+    const kind: FolderKind = existsSync(join(folder, MANIFEST_FILE)) ? "attached" : isDetached(folder) ? "detached" : "git";
     return { path: folder, kind, isInRepo: true };
   }
 

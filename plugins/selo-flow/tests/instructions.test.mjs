@@ -126,3 +126,26 @@ test("hookOutput: a shared companion's project names its folder: CLAUDE.md and r
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("hookOutput: a home in the vault gives its CLAUDE.md and rules, from the base checkout (absolute) and a worktree (.selo/Artefacts/{folder})", async () => {
+  const { vaultProject, vaultWorktree, git } = await import("./fixtures/detached.mjs");
+  const { parent, dir, vault, home } = vaultProject();
+  try {
+    mkdirSync(join(home, "rules"));
+    writeFileSync(join(home, "CLAUDE.md"), "# d\n\nTalk in French.\n");
+    writeFileSync(join(home, "rules", "memory.md"), "# Team memory\n");
+    git(vault, "add", ".");
+    git(vault, "commit", "-q", "-m", "claude");
+    const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const at = home.replace(/\\/g, "/");
+    const text = hookOutput({ hook_event_name: "SessionStart", cwd: join(dir, "api") }).hookSpecificOutput.additionalContext;
+    assert.match(text, new RegExp(`selo home \`${esc(at)}/\`, this project's folder of the person's vault \`${esc(vault.replace(/\\/g, "/"))}\``));
+    assert.match(text, new RegExp(`## ${esc(at)}/CLAUDE\\.md\n\n# d`));
+    const wt = vaultWorktree(dir, vault, "feature");
+    const w = hookOutput({ hook_event_name: "SubagentStart", cwd: wt }).hookSpecificOutput.additionalContext;
+    assert.match(w, /are under `\.selo\/Artefacts\/d\/`\./);
+    assert.match(w, /- `\.selo\/Artefacts\/d\/rules\/memory\.md`: read it before the first change\./);
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});

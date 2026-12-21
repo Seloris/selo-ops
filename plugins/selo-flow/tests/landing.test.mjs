@@ -1149,3 +1149,124 @@ test("folder: a free name passes; taken by a branch of its name or under it, or 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// A home in the vault (`project` BR-37): the project's folder `Artefacts/d/` of the vault, on its branch `main`; a
+// worktree `wt` whose vault worktree, on `d/wt`, adds the fragment and a spec under `Artefacts/d/`.
+const withVault = async (fn) => {
+  const { vaultProject, vaultWorktree, git: g } = await import("./fixtures/detached.mjs");
+  const { parent, dir, vault } = vaultProject();
+  const home = join(parent, "claude-home");
+  try {
+    const wt = vaultWorktree(dir, vault, "wt");
+    writeFileSync(join(wt, "api", "index.js"), "export default 2;\n");
+    g(wt, "commit", "-q", "-am", "Add the second value");
+    const at = join(wt, ".selo", "Artefacts", "d");
+    mkdirSync(join(at, ".planning", "changelog.d"), { recursive: true });
+    writeFileSync(join(at, ".planning", "changelog.d", "wt.md"), "- Ajouté — X.\n");
+    writeFileSync(join(at, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — New.\n");
+    g(join(wt, ".selo"), "add", ".");
+    g(join(wt, ".selo"), "commit", "-q", "-m", "feat(x): two", "-m", "Spec: todo +BR-02");
+    mkdirSync(join(home, "sessions"), { recursive: true });
+    await fn({ dir, vault, wt, g, land: (...args) => landRun(dir, home, ...args) });
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+};
+
+test("vault: home makes Artefacts/{folder} and records it in the git folder; a taken folder, a bad name, a non-checkout refused; --existing records a cloned home", async () => {
+  const { vaultProject, git: g } = await import("./fixtures/detached.mjs");
+  const { parent, dir, vault } = vaultProject();
+  try {
+    const record = join(g(dir, "rev-parse", "--path-format=absolute", "--git-common-dir"), "selo", "home.json");
+    rmSync(record);
+    const taken = run(dir, "home", vault, "other");
+    assert.equal(taken.status, 1);
+    assert.match(taken.stderr, /the folder Artefacts\/other is taken in .*: name another/);
+    for (const bad of ["a/b", ".hidden", "a b"]) assert.match(run(dir, "home", vault, bad).stderr, /is no folder name/, bad);
+    assert.match(run(dir, "home", vault, "main").stderr, /the folder main is taken in .*: branch main; name another/, "a vault branch named the folder");
+    g(vault, "branch", "lab/notes");
+    assert.match(run(dir, "home", vault, "lab").stderr, /the folder lab is taken in .*: branch lab\/notes/, "a vault branch under the folder");
+    assert.ok(!existsSync(join(vault, "Artefacts", "main")) && !existsSync(join(vault, "Artefacts", "lab")));
+    assert.match(run(dir, "home", join(vault, "Artefacts"), "cookies").stderr, /is no git checkout's top/);
+    assert.match(run(dir, "home", join(parent, "nowhere"), "cookies").stderr, /is no git checkout's top/);
+    assert.ok(!existsSync(record), "nothing recorded on a refusal");
+    const made = json(run(dir, "home", vault, "cookies"));
+    assert.deepEqual([made.folder, made.action], ["cookies", "made"]);
+    assert.ok(existsSync(join(vault, "Artefacts", "cookies")));
+    assert.deepEqual(JSON.parse(readFileSync(record, "utf8")), { vault: vault.replace(/\\/g, "/"), folder: "cookies" });
+    assert.equal(json(run(dir, "home", vault, "cookies")).action, "exists");
+    assert.match(run(dir, "home", vault, "d").stderr, /already records its home in .*Artefacts\/cookies/);
+    rmSync(record);
+    assert.match(run(dir, "home", vault, "cookies", "--existing").stderr, /holds no selo\.yaml/);
+    assert.equal(json(run(dir, "home", vault, "d", "--existing")).action, "recorded", "the same project on a second machine");
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("vault: companion adds the vault's worktree on {folder}/{branch} from the vault's branch", async () => {
+  const { vaultProject, git: g } = await import("./fixtures/detached.mjs");
+  const { parent, dir, vault } = vaultProject();
+  try {
+    const wt = join(dir, ".claude", "worktrees", "feat");
+    g(dir, "worktree", "add", "-q", wt, "-b", "feat", "refs/heads/main");
+    const added = json(run(wt, "companion", "."));
+    assert.deepEqual([added.branch, added.action], ["d/feat", "added"]);
+    assert.equal(g(join(wt, ".selo"), "branch", "--show-current"), "d/feat");
+    assert.equal(g(join(wt, ".selo"), "rev-parse", "HEAD"), g(vault, "rev-parse", "refs/heads/main"));
+    assert.ok(existsSync(join(wt, ".selo", "Artefacts", "d", "selo.yaml")));
+    assert.equal(json(run(dir, "companion", wt)).action, "exists");
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("vault: add records the vault's commit, land commits the project's squash then the vault's with Code:, both worktrees and branches removed", () =>
+  withVault(({ dir, vault, wt, g, land }) => {
+    const e = json(run(dir, "add", wt, "--base", "main"));
+    assert.deepEqual([e.companion.branch, e.companion.files], ["d/wt", ["Artefacts/d/.planning/changelog.d/wt.md", "Artefacts/d/.planning/domain/todo.md"]]);
+    assert.equal(e.changelog, "Ajouté — X.");
+    writeFileSync(join(vault, "Daily", "note.md"), "# A LifeOS note, edited\n");
+    assert.equal(json(land("wt"))[0].action, "would land");
+    const [r] = json(land("wt", "--yes"));
+    assert.equal(r.action, "landed", r.reason);
+    const code = g(dir, "rev-parse", "--short", "HEAD");
+    assert.equal(g(vault, "branch", "--show-current"), "main");
+    assert.equal(g(vault, "log", "-1", "--format=%s%n%b"), `feat(x): two\nSpec: todo +BR-02\n\nCode: ${code}`);
+    assert.match(readFileSync(join(vault, "Artefacts", "d", ".planning", "changelog.md"), "utf8"), /- Ajouté — X\./, "folded in the folder's changelog");
+    assert.ok(g(vault, "show", "--name-only", "--format=", "HEAD").split(/\r?\n/).every((f) => f.startsWith("Artefacts/d/")), "the folder's files only");
+    assert.equal(g(vault, "status", "--porcelain"), "M Daily/note.md", "the LifeOS edit left alone");
+    assert.equal(r.worktreeRemoval, "removed: worktree and branch");
+    assert.deepEqual([g(dir, "branch", "--list", "wt"), g(vault, "branch", "--list", "d/wt")], ["", ""]);
+  }));
+
+test("vault: land refuses a vault on no branch or mid-merge, exit 3, nothing landed; the next land lands it", () =>
+  withVault(({ dir, vault, wt, g, land }) => {
+    json(run(dir, "add", wt, "--base", "main"));
+    const before = [g(dir, "rev-parse", "HEAD"), g(vault, "rev-parse", "HEAD")];
+    g(vault, "checkout", "-q", "--detach");
+    const off = land("wt", "--yes");
+    assert.equal(off.status, 3, off.stderr);
+    assert.match(JSON.parse(off.stdout)[0].reason, /the vault .* is on no branch/);
+    g(vault, "checkout", "-q", "main");
+    const gitDir = g(vault, "rev-parse", "--absolute-git-dir");
+    writeFileSync(join(gitDir, "MERGE_HEAD"), `${before[1]}\n`);
+    const mid = land("wt");
+    assert.equal(mid.status, 3, mid.stderr);
+    assert.match(JSON.parse(mid.stdout)[0].reason, /the vault .* is mid-merge/);
+    assert.deepEqual([g(dir, "rev-parse", "HEAD"), g(vault, "rev-parse", "HEAD")], before, "nothing landed");
+    rmSync(join(gitDir, "MERGE_HEAD"));
+    assert.equal(json(land("wt", "--yes"))[0].action, "landed");
+  }));
+
+test("vault: resync merges the vault's branch into {folder}/{branch} and squashes it again", () =>
+  withVault(({ dir, vault, wt, g }) => {
+    json(run(dir, "add", wt, "--base", "main"));
+    writeFileSync(join(vault, "Daily", "other.md"), "# Another note\n");
+    g(vault, "add", "Daily/other.md");
+    g(vault, "commit", "-q", "-m", "vault: sync");
+    const e = json(run(dir, "resync", "wt"));
+    assert.equal(g(join(wt, ".selo"), "rev-parse", "HEAD^"), g(vault, "rev-parse", "HEAD"), "squashed onto the vault's main");
+    assert.equal(g(join(wt, ".selo"), "branch", "--show-current"), "d/wt");
+    assert.equal(e.companion.sha, g(join(wt, ".selo"), "rev-parse", "--short", "HEAD"));
+  }));

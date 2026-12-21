@@ -10,9 +10,13 @@
 export const MANIFEST_FILE = "selo.yaml";
 // A detached project's selo home (rules.md, A detached project): a repository of its own nested in the checkout.
 export const SELO_HOME = ".selo";
+// A detached project's selo home in the person's vault (`project` BR-37): `{vault}/Artefacts/{folder}`, recorded in the
+// project's git common dir (`selo/home.json`, `{vault, folder}`), never in a file of its checkout.
+export const VAULT_DIR = "Artefacts";
+export const HOME_RECORD = ["selo", "home.json"];
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { currentSlot } from "./slots.mjs";
 
@@ -230,18 +234,85 @@ export const fencedBlock = (markdown, lang) => {
 // its `.selo/` when that holds it (a detached project's companion of its own, folder-less), else every folder of
 // `.selo/` holding one (a project's folder of a shared companion, `project` BR-28). An attached root wins: a stray
 // `.selo/` never changes an attached project; so does a folder-less companion over its sub-folders.
+// Last, a home in the vault the project's git folder records (vaultOf, `project` BR-37), when it holds `selo.yaml`.
 const homesOf = (root) => {
+  if (vaultFolder(root)) return [];
   if (existsSync(join(root, MANIFEST_FILE))) return [root];
   const companion = join(root, SELO_HOME);
-  if (!existsSync(companion)) return [];
-  if (existsSync(join(companion, MANIFEST_FILE))) return [companion];
-  let names = [];
-  try {
-    names = readdirSync(companion, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name);
-  } catch {
-    return [];
+  const own = () => {
+    if (!existsSync(companion)) return [];
+    if (existsSync(join(companion, MANIFEST_FILE))) return [companion];
+    let names = [];
+    try {
+      names = readdirSync(companion, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name);
+    } catch {
+      return [];
+    }
+    return names.sort().filter((n) => existsSync(join(companion, n, MANIFEST_FILE))).map((n) => join(companion, n));
+  };
+  const homes = own();
+  if (homes.length) return homes;
+  const vault = vaultOf(root);
+  return vault && existsSync(join(vault.home, MANIFEST_FILE)) ? [vault.home] : [];
+};
+
+// A folder of a vault's `Artefacts` (`{vault}/Artefacts/{folder}`, no repository of its own, the vault's top above):
+// a project's home, never a checkout root, though it holds `selo.yaml` (`project` BR-37).
+const vaultFolder = (dir) => basename(dirname(dir)) === VAULT_DIR && !existsSync(join(dir, ".git")) && existsSync(join(dirname(dirname(dir)), ".git"));
+
+// The vault's home holding `dir` (`{home, companion}`, the companion the vault's top), found from the path alone, or
+// null: a commit run in a vault's folder with no project around (a session opened in the vault) is still kept in it.
+export const vaultHomeAt = (dir) => {
+  for (let cur = resolve(dir); ; cur = dirname(cur)) {
+    if (vaultFolder(cur) && existsSync(join(cur, MANIFEST_FILE))) return { home: cur, companion: dirname(dirname(cur)) };
+    if (existsSync(join(cur, ".git")) || dirname(cur) === cur) return null;
   }
-  return names.sort().filter((n) => existsSync(join(companion, n, MANIFEST_FILE))).map((n) => join(companion, n));
+};
+
+// The home a repository's git folder records (`landing.mjs home`), read from the files: `{vault, folder}` with
+// `vault` absolute, or null (no record, a folder that is no repository's top, a malformed record).
+export const homeRecord = (top) => {
+  if (!existsSync(join(top, ".git"))) return null;
+  const common = gitCommonDir(top);
+  if (common === null) return null;
+  try {
+    const r = JSON.parse(readFileSync(join(common, ...HOME_RECORD), "utf8"));
+    return typeof r?.vault === "string" && r.vault && typeof r?.folder === "string" && r.folder ? { vault: resolve(r.vault), folder: r.folder } : null;
+  } catch {
+    return null;
+  }
+};
+
+// A project's home in the vault (`project` BR-37), from a checkout's top: in the base checkout (its `.git` a folder)
+// the vault's own `Artefacts/{folder}`, in a worktree its companion's (`{worktree}/.selo`, a worktree of the vault);
+// `companion` the repository holding it. Null without a record.
+export const vaultOf = (top) => {
+  const r = homeRecord(top);
+  if (r === null) return null;
+  let base = false;
+  try {
+    base = statSync(join(top, ".git")).isDirectory();
+  } catch {
+    return null;
+  }
+  const companion = base ? r.vault : join(top, SELO_HOME);
+  return { ...r, companion, home: join(companion, VAULT_DIR, r.folder) };
+};
+
+// The branch a checkout has checked out, read from its HEAD (no git process); null on a detached HEAD (a rebase).
+export const headBranch = (top) => {
+  let gitdir = join(top, ".git");
+  try {
+    const own = readFileSync(gitdir, "utf8").match(/^gitdir:\s*(.+?)\s*$/m)?.[1];
+    if (own) gitdir = resolve(top, own);
+  } catch {
+    // `.git` a folder: the gitdir itself
+  }
+  try {
+    return readFileSync(join(gitdir, "HEAD"), "utf8").match(/^ref:\s*refs\/heads\/(.+?)\s*$/m)?.[1] ?? null;
+  } catch {
+    return null;
+  }
 };
 
 // The selo home of a checkout root (homesOf), or null; two folders of a shared companion holding a `selo.yaml` are
@@ -254,12 +325,20 @@ export const seloHome = (root) => {
 
 // A detached project's companion: the clone's top (`.selo/`), its project's folder in it (null for a companion of
 // its own) and the branch its worktrees start from, `{folder}/{baseBranch}` (else `{baseBranch}`). Null attached.
+// A home in the vault: the vault (a worktree's `.selo/`), `Artefacts/{folder}`, the vault's checked-out branch (null
+// on a detached HEAD), with `vault` the vault's path and `prefix` the folder naming its worktrees' branches.
 export const companionOf = (root, home, baseBranch) => {
   if (home === root) return null;
+  const vault = vaultOf(root);
+  if (vault && home === vault.home) return { top: vault.companion, folder: `${VAULT_DIR}/${vault.folder}`, branch: headBranch(vault.vault), vault: vault.vault, prefix: vault.folder };
   const top = join(root, SELO_HOME);
   const folder = home === top ? null : basename(home);
-  return { top, folder, branch: folder === null ? baseBranch : `${folder}/${baseBranch}` };
+  return { top, folder, branch: folder === null ? baseBranch : `${folder}/${baseBranch}`, vault: null, prefix: null };
 };
+
+// The companion's branch of a selo worktree on `branch`: the same name in a `.selo/` clone; `{folder}/{branch}` in the
+// vault, which every project's worktrees share (`manifest` a resolved manifest).
+export const companionBranchOf = (manifest, branch) => (manifest.vault ? `${manifest.folder.split("/").at(-1)}/${branch}` : branch);
 
 const normPath = (p) => p.replace(/\\/g, "/");
 
@@ -270,9 +349,10 @@ const normPath = (p) => p.replace(/\\/g, "/");
 export const findRoot = (dir) => {
   let cur = resolve(dir);
   for (;;) {
-    // `cur` is a companion's top (`.selo/`) or a project's folder in it: the checkout around, when that is its home.
-    const up = basename(cur) === SELO_HOME ? dirname(cur) : basename(dirname(cur)) === SELO_HOME ? dirname(dirname(cur)) : null;
-    if (up !== null && homesOf(up).some((h) => h === cur || dirname(h) === cur)) return up;
+    // `cur` is a companion's top (`.selo/`) or a folder of it holding the home (`.selo/{folder}`, `.selo/Artefacts`,
+    // `.selo/Artefacts/{folder}`): the checkout around, when that is its home.
+    const selo = [cur, dirname(cur), dirname(dirname(cur))].find((p) => basename(p) === SELO_HOME);
+    if (selo && homesOf(dirname(selo)).some((h) => h === cur || h.startsWith(cur + sep))) return dirname(selo);
     if (homesOf(cur).length) return cur;
     if (existsSync(join(cur, ".git"))) return null;
     const parent = dirname(cur);
@@ -350,8 +430,9 @@ export const resolveModels = (env = process.env, warnings = []) => {
 // A component's instructions: its CLAUDE.md, or in a detached project `components/{name}.md` under its home (the team's own
 // CLAUDE.md files are never selo's). `file` is relative to the checkout root.
 const readComponent = (root, home, c, warnings, slot) => {
-  const rel = home === root ? join(c.path, "CLAUDE.md") : join(relative(root, home), "components", `${c.name}.md`);
-  const file = join(root, rel);
+  // A home outside the checkout (the vault's): `rel` is absolute across drives, else from the root.
+  const file = home === root ? join(root, c.path, "CLAUDE.md") : join(home, "components", `${c.name}.md`);
+  const rel = relative(root, file);
   warnings.push(...unknownKeys(c, COMPONENT_KEYS, `selo.yaml, component "${c.name}"`));
   const base = { name: c.name, path: c.path, handoff: c.handoff ?? null, needs: c.needs ?? [], reloads: false, ...addresses(c, {}, slot), file: rel };
   if (!existsSync(file)) return { ...base, missingFile: true, kind: null, stack: null, skin: null, layers: [], commands: {}, logins: null };
@@ -429,17 +510,21 @@ export const readManifest = (dir = process.cwd(), { slot = 0, env = process.env 
   const baseBranch = spec.base_branch ? String(spec.base_branch) : "main";
   const companion = companionOf(root, home, baseBranch);
   // A companion's worktrees branch from its project's branch (companionOf): without it, none can be made.
-  if (companion && !hasBranch(companion.top, companion.branch)) warnings.push(`the companion ${SELO_HOME}/ has no branch ${companion.branch} (the project's base branch${companion.folder ? `, under its folder ${companion.folder}/` : ""}): make it, \`git -C ${SELO_HOME} branch ${companion.branch}\` (or its first commit on it), before any worktree`);
+  if (companion?.vault && !companion.branch) warnings.push(`the vault ${normPath(companion.vault)} is on no branch (a rebase or a detached HEAD): put it back on its branch before any worktree or landing`);
+  else if (companion?.vault && !hasBranch(companion.vault, companion.branch)) warnings.push(`the vault ${normPath(companion.vault)} has no commit on its branch ${companion.branch}: make its first commit before any worktree`);
+  else if (companion && !companion.vault && !hasBranch(companion.top, companion.branch)) warnings.push(`the companion ${SELO_HOME}/ has no branch ${companion.branch} (the project's base branch${companion.folder ? `, under its folder ${companion.folder}/` : ""}): make it, \`git -C ${SELO_HOME} branch ${companion.branch}\` (or its first commit on it), before any worktree`);
   return {
     root,
     // Where selo's files live: the root, or a detached project's `.selo/`, or its folder `.selo/{folder}/` of a shared
-    // companion; `companion` the clone's top (git runs there), `folder` that folder (null: a companion of its own),
-    // `companionBranch` the companion's base branch. All three null attached.
+    // companion, or `{vault}/Artefacts/{folder}` (a worktree's `.selo/Artefacts/{folder}`); `companion` the clone's top
+    // (git runs there), `folder` that folder from it (null: a companion of its own), `companionBranch` the companion's
+    // base branch, `vault` the vault's path (null outside one). All four null attached.
     home,
     detached: home !== root,
     companion: companion?.top ?? null,
     folder: companion?.folder ?? null,
     companionBranch: companion?.branch ?? null,
+    vault: companion?.vault ?? null,
     name: String(spec.name),
     // The plugin version that wrote or last updated the project (`setup`, `setup update`); null before 1.0.0.
     selo: spec["selo"] == null ? null : String(spec["selo"]),

@@ -274,9 +274,11 @@ export function createJournalService({
     return { lines, links: changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions) };
   };
   const linksOf = async (root: string) => (await linkedLinesOf(root)).links;
-  // `project` BR-28: a detached project's base branch in its companion, `{folder}/{baseBranch}` in a shared one.
+  // `project` BR-28: a detached project's base branch in its companion, `{folder}/{baseBranch}` in a shared one; in the
+  // vault (BR-37) the branch it has checked out, its HEAD when on none.
   const refOf = (root: string, baseBranch: string | null) => {
-    const branch = baseBranch === null ? null : (companionOf(root, baseBranch)?.branch ?? baseBranch);
+    const companion = baseBranch === null ? null : companionOf(root, baseBranch);
+    const branch = companion === null ? baseBranch : companion.branch;
     return branch !== null && BRANCH.test(branch) ? `refs/heads/${branch}` : "HEAD";
   };
 

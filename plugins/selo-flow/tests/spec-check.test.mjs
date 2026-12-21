@@ -450,3 +450,66 @@ test("commit hook on a shared companion: a companion commit stays in the project
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("spec-check CLI on a home in the vault: the home from the checkout, the vault's worktrees, --merge paths, --renumber against the vault's branch", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { vaultProject, vaultWorktree, git } = await import("./fixtures/detached.mjs");
+  const cli = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "spec-check.mjs");
+  const { parent, dir, vault, home } = vaultProject();
+  try {
+    const cli$ = (cwd, ...args) => JSON.parse(spawnSync(process.execPath, [cli, ...args], { cwd, encoding: "utf8" }).stdout);
+    assert.equal(specPath("todo", join(dir, "api")), join(home, ".planning", "domain", "todo.md"));
+    assert.equal(cli$(dir, "todo").next.BR, "BR-02");
+    const wt = vaultWorktree(dir, vault, "feature");
+    const sheet = join(wt, ".selo", "Artefacts", "d", ".planning", "domain", "todo.md");
+    writeFileSync(sheet, "- **BR-01** — A todo has a title.\n- **BR-05** — C.\n");
+    assert.equal(cli$(join(dir, "api"), "todo").next.BR, "BR-06", "the vault worktree's copy of the folder counts");
+    mkdirSync(join(home, ".planning", "blueprints"), { recursive: true });
+    const bp = join(home, ".planning", "blueprints", "x.md");
+    writeFileSync(bp, "# X\n\nPages: none · Domain: `todo`\n\n## Spec delta\n- todo + BR-02 — New.\n\n## Progress\n- [ ] Spec merged\n");
+    assert.deepEqual(cli$(wt, "--merge", bp).files, { todo: ".selo/Artefacts/d/.planning/domain/todo.md" });
+    const base = cli$(dir, "--merge", bp);
+    assert.deepEqual(base.files, { todo: join(home, ".planning", "domain", "todo.md").replace(/\\/g, "/") }, "outside the checkout: absolute");
+    assert.equal(base.specLine, "Spec: todo +BR-06");
+    writeFileSync(sheet, "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Mine.\n");
+    git(join(wt, ".selo"), "commit", "-q", "-am", "mine");
+    writeFileSync(join(home, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Theirs.\n");
+    git(vault, "commit", "-q", "-am", "theirs");
+    git(join(wt, ".selo"), "merge", "-q", "-X", "ours", "main");
+    writeFileSync(sheet, "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Theirs.\n- **BR-02** — Mine.\n");
+    const r = cli$(wt, "--renumber", sheet);
+    assert.deepEqual([r.base, r.file, r.renumbered], ["main", "Artefacts/d/.planning/domain/todo.md", [{ from: "BR-02", to: "BR-03" }]]);
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("commit hook on a home in the vault: a vault commit from the project's session stays in Artefacts/{folder} (BR-29), LifeOS and another project refused", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { vaultProject, vaultWorktree } = await import("./fixtures/detached.mjs");
+  const hook = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "commit-hook.mjs");
+  const { parent, dir, vault, home } = vaultProject();
+  try {
+    const run = (command, cwd = dir) => spawnSync(process.execPath, [hook], { input: JSON.stringify({ cwd, tool_input: { command } }), encoding: "utf8" }).stdout;
+    const decision = (command, cwd) => JSON.parse(run(command, cwd) || "{}").hookSpecificOutput;
+    const v = vault.replace(/\\/g, "/");
+    assert.equal(run(`git -C ${v} commit -m "docs(x): y" -m "Spec: todo +BR-01" -- Artefacts/d/.planning/domain/todo.md`), "", "its folder: passes");
+    const lifeos = decision(`git -C ${v} commit -m "docs(x): y" -m "Spec: none (x)" -- Artefacts/d/.planning/ideas.md Daily/note.md`);
+    assert.equal(lifeos.permissionDecision, "deny");
+    assert.match(lifeos.permissionDecisionReason, /folder `Artefacts\/d\/` only .*Daily\/note\.md.*git -C .*vault commit --only/);
+    assert.match(decision(`git -C ${v} commit -m "x" -m "Spec: none (x)" -- Artefacts/other/selo.yaml`).permissionDecisionReason, /Artefacts\/other\/selo\.yaml/, "another project's folder");
+    assert.match(run(`git -C ${v} commit -m "docs(x): y" -m "Spec: todo +BR-09" -- Artefacts/d/.planning/domain/todo.md`), /ids of the Spec: line missing from the spec BR-09/, "spec checks read the folder");
+    assert.equal(run(`git -C ${v} commit -m "x" -- Daily/note.md`, parent), "", "the vault outside a project's session: none of selo's");
+    const h = `${v}/Artefacts/d`;
+    assert.equal(decision(`git -C ${h} commit -m "x" -m "Spec: none (x)" -- ../../Daily/note.md`).permissionDecision, "deny", "-C the home, a ../ path");
+    assert.equal(decision(`git commit -m "x" -m "Spec: none (x)" -- ../../Daily/note.md`, home).permissionDecision, "deny", "a session in the home, a ../ path");
+    assert.equal(decision(`git commit -m "x" -m "Spec: none (x)" -- ../other/selo.yaml`, home).permissionDecision, "deny", "a session in the home, another project");
+    assert.equal(run(`git commit -m "docs(x): y" -m "Spec: todo +BR-01" -- .planning/domain/todo.md`, home), "", "a session in the home, its own files");
+    assert.equal(decision('git commit -m "x" -m "Spec: none (x)" -- api/index.js').permissionDecision, "deny", "the project's own commit refuses a Spec: line");
+    const wt = vaultWorktree(dir, vault, "feature");
+    assert.equal(decision('git -C .selo commit -m "x" -m "Spec: none (x)" -- Daily/note.md', wt).permissionDecision, "deny", "from a worktree, its vault worktree");
+    assert.equal(run('git -C .selo commit -m "docs(x): y" -m "Spec: todo +BR-01" -- Artefacts/d/.planning/domain/todo.md', wt), "");
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});

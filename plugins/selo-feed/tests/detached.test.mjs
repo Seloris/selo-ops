@@ -275,3 +275,118 @@ test("hooks in a shared companion: edits under its folder name the run's sheets,
   assert.equal(c.companion, true);
   assert.equal(c.sha, h("log", "-1", "--format=%h").trim());
 });
+
+// A project's home in the person's vault (`project` BR-37): `{vault}/Artefacts/{folder}`, recorded in the project's git
+// folder (`selo/home.json`); the vault, beside the project, holds a LifeOS note and another project's folder. From the
+// base checkout the home's paths are absolute (forward slashes) and git about them runs in the vault; a worktree's
+// `.selo/` is a worktree of the vault on `{folder}/{branch}`.
+const VFOLDER = "kookiz";
+const vaulted = () => {
+  const parent = realpathSync.native(mkdtempSync(join(tmpdir(), "selo-feed-vault-")));
+  const dir = join(parent, "project");
+  const vault = join(parent, "vault");
+  const home = join(vault, "Artefacts", VFOLDER);
+  mkdirSync(dir);
+  mkdirSync(vault);
+  const g = gitIn(dir);
+  g("init", "-q", "-b", "main");
+  write(join(dir, ".git", "info", "exclude"), ".selo/\n.claude/worktrees/\n.claude/local/\n");
+  write(join(dir, "api", "index.js"), "export default 1;\n");
+  g("add", ".");
+  g("commit", "-q", "-m", "init");
+  const v = gitIn(vault);
+  v("init", "-q", "-b", "main");
+  write(join(vault, "Daily", "note.md"), "# A LifeOS note\n");
+  write(join(vault, "Artefacts", "other", "selo.yaml"), "name: other\ncomponents:\n  - {name: b, path: b}\n");
+  write(join(home, "selo.yaml"), "name: k\ncomponents:\n  - {name: api, path: api}\n");
+  write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: b\n```\n");
+  write(join(home, ".planning", "pages", "home.md"), "# Home\n\nRoute: `/`\n\n## List\n\n- **FR-01** — Lists todos.\n");
+  write(join(home, ".planning", "blueprints", `${NAME}.md`), blueprint());
+  v("add", ".");
+  v("commit", "-q", "-m", "docs(due-date): blueprint");
+  write(join(dir, ".git", "selo", "home.json"), JSON.stringify({ vault: vault.replace(/\\/g, "/"), folder: VFOLDER }) + "\n");
+  const abs = (p) => join(home, p).replace(/\\/g, "/");
+  return { parent, dir, vault, home, g, v, abs };
+};
+
+test("scanProject exports a vault-home project: paths absolute, drafts and commits read in the vault, LifeOS left out", () => {
+  const { parent, dir, home, v, abs } = vaulted();
+  try {
+    assert.deepEqual(rootOf(dir), { root: dir, selo: true });
+    write(join(home, ".planning", "blueprints", "2026-10-22-draft.md"), blueprint().replace("# Due dates", "# Draft"));
+    // A LifeOS note and another project's folder changed: none of this project's.
+    write(join(dirname(dirname(home)), "Daily", "note.md"), "# Changed\n");
+    write(join(dirname(home), "other", "selo.yaml"), "name: other2\ncomponents:\n  - {name: b, path: b}\n");
+    const p = scanProject(dir);
+    assert.equal(p.error, null);
+    assert.equal(p.detached, true);
+    assert.equal(p.manifest.name, "k");
+    assert.equal(p.branch, "main");
+    const bp = p.blueprints.find((b) => b.name === NAME);
+    assert.equal(bp.file, abs(`.planning/blueprints/${NAME}.md`));
+    assert.equal(bp.state, "ready");
+    assert.equal(bp.next.prompt, `/selo-flow:build .planning/blueprints/${NAME}.md`);
+    assert.equal(p.blueprints.find((b) => b.name === "2026-10-22-draft").state, "draft");
+    const page = p.sheets.find((s) => s.slug === "home");
+    assert.equal(page.kind, "page");
+    assert.equal(page.file, abs(".planning/pages/home.md"));
+    assert.equal(page.lastCommit.subject, "docs(due-date): blueprint");
+    assert.equal(p.changedCount, 1, "the draft only");
+    v("add", "--", `Artefacts/${VFOLDER}`);
+    v("commit", "-q", "-m", "feat(due-date): api — optional due date", "-m", `Spec: pending (.planning/blueprints/${NAME}.md)`);
+    const after = scanProject(dir);
+    assert.equal(after.blueprints.find((b) => b.name === NAME).stages[0].sha, v("log", "-1", "--format=%h").trim());
+    assert.equal(after.changedCount, 0);
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("a selo worktree of a vault-home project is exported from its .selo/ worktree of the vault", () => {
+  const { parent, dir, g, v } = vaulted();
+  try {
+    const wt = join(dir, ".claude", "worktrees", "w");
+    g("worktree", "add", "-q", wt, "-b", "w");
+    v("worktree", "add", "-q", join(wt, ".selo"), "-b", `${VFOLDER}/w`, "refs/heads/main");
+    const wh = join(wt, ".selo", "Artefacts", VFOLDER);
+    write(join(wh, ".planning", "blueprints", "2026-10-24-in-wt.md"), blueprint().replace("# Due dates", "# In wt"));
+    assert.deepEqual(rootOf(join(wh, ".planning")), { root: wt, selo: true });
+    const p = scanProject(wt);
+    assert.equal(p.error, null);
+    assert.equal(p.branch, "w");
+    assert.equal(p.blueprints.find((b) => b.name === "2026-10-24-in-wt").state, "draft");
+    assert.equal(p.blueprints.find((b) => b.name === NAME).file, `.selo/Artefacts/${VFOLDER}/.planning/blueprints/${NAME}.md`);
+    assert.equal(p.sheets.find((s) => s.slug === "home").kind, "page");
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("hooks in a vault-home project: an edit in the home names the run's sheet, a `git -C {vault}` commit is the companion's", () => {
+  const { parent, dir, vault, home, v, abs } = vaulted();
+  const ops = mkdtempSync(join(tmpdir(), "selo-feed-ops-"));
+  try {
+    const base = { session_id: "v1", cwd: dir };
+    const session = () => JSON.parse(readFileSync(join(ops, "sessions", "v1.json"), "utf8"));
+    hook(ops, { ...base, hook_event_name: "UserPromptSubmit", prompt: `/selo-flow:build .planning/blueprints/${NAME}.md` });
+    assert.equal(session().current.blueprint, NAME);
+    write(join(home, ".planning", "pages", "home.md"), "# Home\n\nRoute: `/`\n\n## List\n\n- **FR-01** — Lists todos.\n- **FR-02** — Shows dates.\n");
+    hook(ops, { ...base, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: join(home, ".planning", "pages", "home.md") } });
+    // A LifeOS note edited from the session: not the project's.
+    hook(ops, { ...base, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: join(vault, "Daily", "note.md") } });
+    assert.deepEqual(session().current.sheets, ["home"]);
+    assert.deepEqual(session().touchedFiles, [abs(".planning/pages/home.md")]);
+    hook(ops, { ...base, hook_event_name: "Stop", last_assistant_message: "Done." });
+    assert.deepEqual(session().dirtyFiles, [abs(".planning/pages/home.md")]);
+    const out = v("commit", "-am", "fix(home): due dates", "-m", "Spec: home +FR-02");
+    const cmd = `git -C ${vault.replace(/\\/g, "/")} commit -m "fix(home): due dates" -m "Spec: home +FR-02" -- Artefacts/${VFOLDER}/.planning/pages/home.md`;
+    hook(ops, { ...base, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: cmd }, tool_response: { stdout: out } });
+    const c = session().current.commits.at(-1);
+    assert.equal(c.subject, "fix(home): due dates");
+    assert.equal(c.companion, true);
+    assert.equal(c.sha, v("log", "-1", "--format=%h").trim());
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+    rmSync(ops, { recursive: true, force: true });
+  }
+});

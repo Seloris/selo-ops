@@ -42,8 +42,9 @@ const FORBIDDEN = /[<>:"/\\|?*#^[\]\u0000-\u001f]/;
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 export const isValidName = (name: string): boolean => name.length > 0 && name.length <= 120 && !FORBIDDEN.test(name) && !RESERVED.test(name) && !/[. ]$/.test(name) && !name.startsWith(".");
 
-// `life` BR-06: only markdown files outside dot folders are ever staged.
-const MD_PATHSPEC = [":(glob)**/*.md", ":(exclude,glob)**/.*/**"];
+// `life` BR-06: only markdown files outside dot folders and `Artefacts` are ever staged: selo alone commits there, a
+// detached project's selo home (`project` BR-37), so that a selo work is never committed halfway.
+const MD_PATHSPEC = [":(glob)**/*.md", ":(exclude,glob)**/.*/**", `:(exclude,glob,icase)${ARTEFACTS_DIR}/**`];
 // `life` BR-07: `[[Titre]]`, `[[Titre#section]]`, `[[Titre|texte]]`.
 const LINK = /\[\[([^\]|#\n]+)(#[^\]|\n]*)?(\|[^\]\n]*)?\]\]/g;
 const key = (title: string) => title.trim().toLowerCase();
@@ -196,8 +197,9 @@ export function createVault({
       await failed(added);
       return false;
     }
-    if ((await git(dir, ["diff", "--cached", "--quiet"])).isOk) return true;
-    const done = await git(dir, ["commit", "-q", "-m", message]);
+    if ((await git(dir, ["diff", "--cached", "--quiet", "--", ...MD_PATHSPEC])).isOk) return true;
+    // Its own paths only: what selo staged in `Artefacts` (a landing's squash) stays staged, never committed here.
+    const done = await git(dir, ["commit", "-q", "-m", message, "--", ...MD_PATHSPEC]);
     if (!done.isOk) await failed(done);
     return done.isOk;
   };
@@ -441,6 +443,10 @@ export function createVault({
       const dir = vault.path;
       await serial(async () => {
         await layOut(vault);
+        // A selo work under way in `Artefacts` (its files staged, a landing's squash): this tick waits for the next, so
+        // that the rebase's autostash never takes them.
+        const selo = await git(dir, ["diff", "--cached", "--name-only", "--", `:(glob,icase)${ARTEFACTS_DIR}/**`]);
+        if (selo.isOk && selo.out.trim() !== "") return;
         if (!(await commit(dir, "lifeos: notes changed outside Selo Ops"))) return;
         const fetched = await git(dir, ["fetch", "-q", "origin"]);
         if (!fetched.isOk) return failed(fetched);

@@ -81,14 +81,21 @@ describe("« Ajouter un projet »", () => {
         git: repo("repo"),
         attached: attachedProject("attached"),
         detached: detachedProject("detached"),
+        vaulted: repo("vaulted"),
       };
       writeFileSync(join(paths.plain, "notes.txt"), "x");
+      // `project` BR-37: its home in a vault, recorded in its git folder.
+      const vault = folder("vault");
+      mkdirSync(join(vault, "Artefacts", "vaulted"), { recursive: true });
+      writeFileSync(join(vault, "Artefacts", "vaulted", "selo.yaml"), "name: vaulted\n");
+      mkdirSync(join(paths.vaulted, ".git", "selo"), { recursive: true });
+      writeFileSync(join(paths.vaulted, ".git", "selo", "home.json"), JSON.stringify({ vault, folder: "vaulted" }));
 
       // Act
       const kinds = await Promise.all(Object.values(paths).map(async (path) => folderCheckSchema.parse((await check(path)).body).kind));
 
       // Assert
-      expect(kinds).toEqual(["missing", "empty", "plain", "git", "attached", "detached"]);
+      expect(kinds).toEqual(["missing", "empty", "plain", "git", "attached", "detached", "detached"]);
     });
 
     it("refuses a relative path, a file and a folder whose repository is listed", async () => {

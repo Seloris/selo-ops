@@ -538,6 +538,42 @@ describe("LifeOS vault", { timeout: 30_000 }, () => {
       expect(await vaultState()).toEqual({ path: repos.dir, state: "saved", syncedAt: "2026-06-10T08:00:00.000Z", error: null });
     });
 
+    it("commits a LifeOS note but never stages Artefacts, whose selo commits it still pushes", async () => {
+      // Arrange: `project` BR-37, a detached project's selo home committed by selo, then a file of it left halfway.
+      const home = join(repos.dir, "Artefacts", "ledger");
+      mkdirSync(home, { recursive: true });
+      writeFileSync(join(home, "selo.yaml"), "name: ledger\n");
+      git(repos.dir, "add", "--", "Artefacts/ledger/selo.yaml");
+      git(repos.dir, "commit", "-q", "-m", "chore(tooling): ledger");
+      writeFileSync(join(home, "ideas.md"), "# Ideas\n");
+      writeFileSync(join(lifeDir(), "Obsidian.md"), "écrite ailleurs");
+
+      // Act
+      await ctx.vaultSync.tick();
+
+      // Assert
+      expect(originFiles()).toEqual(["Artefacts/ledger/selo.yaml", "LifeOS/Accueil.md", "LifeOS/Obsidian.md"]);
+      expect(git(repos.dir, "status", "--porcelain")).toBe("?? Artefacts/ledger/ideas.md");
+    });
+
+    it("leaves a staged Artefacts file staged and unpushed, its tick waiting, and commits Selo Ops' own notes alone", async () => {
+      // Arrange: a selo landing's squash under way, its file staged in the vault.
+      mkdirSync(join(repos.dir, "Artefacts", "ledger"), { recursive: true });
+      writeFileSync(join(repos.dir, "Artefacts", "ledger", "x.md"), "# Landing\n");
+      git(repos.dir, "add", "--", "Artefacts/ledger/x.md");
+      writeFileSync(join(lifeDir(), "Obsidian.md"), "écrite ailleurs");
+
+      // Act
+      await ctx.vaultSync.tick();
+      const note = await create("Courses");
+
+      // Assert
+      expect(originFiles()).not.toContain("Artefacts/ledger/x.md");
+      expect(git(repos.dir, "show", "--name-only", "--format=", "HEAD").split("\n")).toEqual(["LifeOS/Courses.md", "LifeOS/Obsidian.md"]);
+      expect(note.title).toBe("Courses");
+      expect(git(repos.dir, "diff", "--cached", "--name-only").trim()).toBe("Artefacts/ledger/x.md");
+    });
+
     it("pauses on a conflict with GitHub: rebase aborted, nothing forced, the local commit kept", async () => {
       // Arrange
       const note = await create("Courses");

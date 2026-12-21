@@ -7,7 +7,9 @@
 // usage.mjs reads what each run consumed from the transcript (since 2.2.0: docs/revamp-2.2.0/proposal.md §3 to §5).
 // A detached root (selo's rules.md, A detached project) keeps its selo files in its home, `.selo/` (a companion of its
 // own) or its folder `.selo/{folder}/` of a shared companion: they are read there and git about them runs in the
-// companion, every path still given from the checkout (`.selo/{folder}/.planning/…`).
+// companion, every path still given from the checkout (`.selo/{folder}/.planning/…`). A home in the person's vault
+// (`project` BR-37), `{vault}/Artefacts/{folder}` from the base checkout, lies outside it: its paths are absolute
+// (forward slashes), git about them runs in the vault; a worktree's is `.selo/Artefacts/{folder}/…` as above.
 // Usage: node ops.mjs hook                       a hook: its input on stdin; prints nothing, always exits 0
 //        node ops.mjs mark {substep} [sheet …]   a skill's mark: does nothing, the PostToolUse hook reads the command
 //        node ops.mjs step {plan|file|change|done} {plan file}   a step-by-step mark: the same; the hook copies the plan file into the run
@@ -17,7 +19,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync, openSync, read
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isCommit, parseSpecLine, specSlug } from "./commit-hook.mjs";
-import { findRoot, readManifest, SELO_HOME, seloHome } from "./manifest.mjs";
+import { companionOf, findRoot, readManifest, seloHome } from "./manifest.mjs";
 import { idsIn, checkSpec, parseBlueprint } from "./spec-check.mjs";
 import { normRoot, withLock } from "./slots.mjs";
 import { shapes } from "./footer.mjs";
@@ -102,8 +104,13 @@ const within = (dir, p) => {
   const r = relative(dir, p);
   return !r.startsWith("..") && !isAbsolute(r);
 };
-// A path git gives from the home, from the checkout instead: `.planning/x.md` → `.selo/{folder}/.planning/x.md`.
-const fromHome = (root, home) => (p) => (home ? slash(relative(root, join(home, p))) : p);
+// An absolute path from the checkout: relative inside it, else absolute (a vault home's, from the base checkout).
+const fromCheckout = (root, p) => (within(root, p) ? slash(relative(root, p)) : slash(resolve(p)));
+// A path git gives from the home, from the checkout instead: `.planning/x.md` → `.selo/{folder}/.planning/x.md`
+// (or `{vault}/Artefacts/{folder}/.planning/x.md`, absolute).
+const fromHome = (root, home) => (p) => (home ? fromCheckout(root, join(home, p)) : p);
+// The repository a detached root's selo commits go to: the clone `.selo/`, or the vault (`project` BR-37).
+const companionRepo = (root, home) => (home ? companionOf(root, home, "main")?.top ?? null : null);
 
 const lines = (out) => (out ?? "").split(/\r?\n/).filter(Boolean);
 // `strict`: null when a git command failed or ran out of budget; else what could be read.
@@ -145,9 +152,9 @@ const mtime = (file) => statSync(file).mtime.toISOString();
 const walk = (dir) =>
   existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".md") ? [join(dir, e.name)] : [])) : [];
 
-// `file` from the checkout: a detached root's under `.selo/`, or `.selo/{folder}/`.
+// `file` from the checkout: a detached root's under `.selo/`, or `.selo/{folder}/`, or a vault home's, absolute.
 export function sheetOf(file, text) {
-  const page = /^(?:\.selo\/(?:[^/.][^/]*\/)?)?\.planning\/pages\/(?:([^/]+)\/)?([^/]+)\.md$/.exec(file);
+  const page = /^(?:.*\/)?\.planning\/pages\/(?:([^/]+)\/)?([^/]+)\.md$/.exec(file);
   const slug = page ? page[2] : basename(file, ".md");
   const defined = (k) => new Set([...text.matchAll(new RegExp(`^\\s*-\\s+\\*\\*(${k}-\\d+)\\*\\*`, "gm"))].map((m) => m[1])).size;
   const next = checkSpec(text).next;
@@ -193,9 +200,11 @@ export function blueprintOf(file, text, { subjects = new Map(), draft = false } 
     : stages.length && stages.every((s) => s.done) ? "review"
     : stages.some((s) => s.done || s.sha) ? "building"
     : "ready";
-  const pilot = `/selo-flow:pilot ${file} --questions none`;
-  const next = state === "ready" || state === "building" || state === "merging" ? { label: "build", prompt: `/selo-flow:build ${file}`, pilot }
-    : state === "review" ? { label: "review", prompt: `/selo-flow:review ${file}`, pilot }
+  // A home outside the checkout (absolute `file`): the skills take the path from the home, as at the root.
+  const arg = isAbsolute(file) ? `.planning/blueprints/${name}.md` : file;
+  const pilot = `/selo-flow:pilot ${arg} --questions none`;
+  const next = state === "ready" || state === "building" || state === "merging" ? { label: "build", prompt: `/selo-flow:build ${arg}`, pilot }
+    : state === "review" ? { label: "review", prompt: `/selo-flow:review ${arg}`, pilot }
     : null;
   return {
     name,
@@ -292,7 +301,7 @@ export function scanProject(rootIn, { dir = opsDir(), selo = true, changed: know
       } else if (line && at && !lastCommit.has(toRoot(line))) lastCommit.set(toRoot(line), at);
     }
     const untracked = new Set(lines(git(seloDir, ["ls-files", "--others", "--exclude-standard", "--", ".planning/blueprints"])).map(toRoot));
-    const rel = (f) => slash(relative(root, f));
+    const rel = (f) => fromCheckout(root, f);
     out.blueprints = walk(join(planning, "blueprints"))
       .filter((f) => dirname(f) === join(planning, "blueprints"))
       .map((f) => ({ ...blueprintOf(rel(f), readFileSync(f, "utf8"), { subjects, draft: untracked.has(rel(f)) }), modifiedAt: mtime(f) }))
@@ -838,10 +847,10 @@ const RECENT_MS = 10 * 60 * 1000;
 // falls back to a recent HEAD when its output may be cut; a loud, uncut one with no `[branch sha]` made none.
 // A detached root commits in two repositories: each `git commit` is read in the one its folder (`cwd`, then its `-C`
 // or `cd`) lies in, the companion's (the clone `.selo/`, around a shared companion's project folder) marked
-// `companion: true`; elsewhere, every commit is read at the root.
+// `companion: true` (so is the vault's, for a home in it); elsewhere, every commit is read at the root.
 export const commitsOf = (root, command, response, cwd = root) => {
   const parts = commitParts(command);
-  const home = detachedHome(root) && join(root, SELO_HOME);
+  const home = companionRepo(root, detachedHome(root));
   if (!home) return commitsIn(root, command, response, parts);
   const repoOf = (p) => (within(home, resolve(cwd, p.dir)) ? home : root);
   const repos = parts.length ? [...new Set(parts.map(repoOf))] : [root];
@@ -903,7 +912,7 @@ const stepAfter = (run, subject, project) => {
 const resumeOf = (run, root) => {
   if (!run?.blueprint) return null;
   const file = fromHome(root, detachedHome(root))(`.planning/blueprints/${run.blueprint}.md`);
-  return existsSync(join(root, file)) ? blueprintOf(file, readFileSync(join(root, file), "utf8")).next?.prompt ?? null : null;
+  return existsSync(resolve(root, file)) ? blueprintOf(file, readFileSync(resolve(root, file), "utf8")).next?.prompt ?? null : null;
 };
 
 // One hook: `s` is the session (mutated), `e` the hook's input, `ctx` what readFor read before the lock
@@ -995,13 +1004,14 @@ function applyEvent(s, e, root, ctx) {
     if (tool === "Edit" || tool === "Write" || tool === "NotebookEdit") {
       const path = e.tool_input?.file_path ?? e.tool_input?.notebook_path;
       if (!path) return false;
-      const rel = slash(relative(root, resolve(root, path)));
-      if (rel.startsWith("..")) return false;
+      // A plain root has no blueprints nor sheets; a detached root's are under its home, read from there (a vault
+      // home's files, outside the checkout, count as the checkout's).
+      const home = s.selo ? detachedHome(root) : null;
+      if (!within(root, resolve(root, path)) && !(home && within(home, resolve(root, path)))) return false;
+      const rel = fromCheckout(root, resolve(root, path));
       s.touchedFiles = [...new Set([...s.touchedFiles, rel])];
       const run = runOf(s, agentId);
       if (!run) return false;
-      // A plain root has no blueprints nor sheets; a detached root's are under its home, read from there.
-      const home = s.selo ? detachedHome(root) : null;
       const sel = home ? (within(home, resolve(root, path)) ? slash(relative(home, resolve(root, path))) : null) : rel;
       const bp = s.selo && sel && /^\.planning\/blueprints\/([^/]+)\.md$/.exec(sel)?.[1];
       if (bp) run.blueprint = bp;

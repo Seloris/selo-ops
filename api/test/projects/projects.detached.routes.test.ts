@@ -458,4 +458,137 @@ describe("a detached project", () => {
       expect(repo.companion.git("branch", "--list", "other/main")).toContain("other/main");
     });
   });
+  // `project` BR-37: its selo home `{vault}/Artefacts/{folder}`, recorded in the project's git folder, the vault a repository
+  // of its own holding every project's folder and LifeOS; a worktree's in `{worktree}/.selo`, a worktree of the vault on
+  // `{folder}/{branch}`.
+  describe("in its folder of the vault", () => {
+    const newVaulted = (name: string, files: Record<string, string> = {}) => {
+      const root = slash(realpathSync.native(ctx.code.folder(name)));
+      const project = init(root);
+      project.commit("Initial commit", { "src/app.ts": "export {};\n" });
+      appendFileSync(join(root, ".git", "info", "exclude"), "\n.selo/\n.claude/worktrees/\n");
+      const vaultDir = slash(realpathSync.native(ctx.code.folder(`${name}-vault`)));
+      const vault = init(vaultDir);
+      vault.commit("lifeos: start", { "LifeOS/Accueil.md": "Bienvenue\n", "Artefacts/other/selo.yaml": "name: other\n" });
+      const prefixed = Object.fromEntries(Object.entries({ "selo.yaml": MANIFEST, ...files }).map(([f, c]) => [`Artefacts/${name}/${f}`, c]));
+      vault.commit("chore(tooling): start", prefixed);
+      mkdirSync(join(root, ".git", "selo"), { recursive: true });
+      writeFileSync(join(root, ".git", "selo", "home.json"), JSON.stringify({ vault: vaultDir, folder: name }));
+      return { root, id: rootKeyOf(root), project, vault, vaultDir, home: `${vaultDir}/Artefacts/${name}` };
+    };
+    const seedVaulted = (root: string, home: string, overrides: Parameters<typeof buildProjectFile>[0] = {}) =>
+      ctx.seed.project(buildProjectFile({ root, baseBranch: "main", detached: true, sheets: [buildExportSheet({ file: `${home}/.planning/pages/home.md` })], ...overrides }));
+
+    it("finds its home in the vault, the vault its companion on its checked-out branch, a worktree's in its .selo/", () => {
+      // Arrange
+      const { root, project, vault, vaultDir, home } = newVaulted("ledger");
+      const wt = `${root}/.claude/worktrees/tags`;
+      project.git("worktree", "add", "-q", "-b", "tags", wt, "main");
+      vault.git("worktree", "add", "-q", "-b", "ledger/tags", `${wt}/.selo`, "main");
+
+      // Act
+      const companion = companionOf(root, "main");
+
+      // Assert
+      expect(slash(seloHome(root))).toBe(home);
+      expect(homePrefix(root)).toBe(`${home}/`);
+      expect(companion && { ...companion, top: slash(companion.top) }).toEqual({ top: vaultDir, folder: "Artefacts/ledger", branch: "main", prefix: "ledger" });
+      expect(slash(seloPath(root, ".planning/ideas.md"))).toBe(`${home}/.planning/ideas.md`);
+      expect(slash(seloPath(root, `${home}/.planning/ideas.md`))).toBe(`${home}/.planning/ideas.md`);
+      expect(slash(seloHome(wt))).toBe(`${wt}/.selo/Artefacts/ledger`);
+      expect(homePrefix(wt)).toBe(".selo/Artefacts/ledger/");
+      vault.git("checkout", "-q", "--detach");
+      expect(companionOf(root, "main")?.branch).toBeNull();
+    });
+
+    it("lists the project with its specs, ideas, debt, blueprint and base branch read in the vault", async () => {
+      // Arrange
+      const { root, id, home } = newVaulted("ledger", {
+        "selo.yaml": "name: ledger\nbase_branch: develop\n",
+        ".planning/ideas.md": "# Ideas\n\n## app\n\n- 2026-01-02 — **Dark mode:** A dark theme.\n",
+        ".planning/technical-debt.md": "# Technical debt\n\n- **Slow list (api):** One query per row.\n",
+        ".planning/blueprints/2026-01-02-tags.md": "# Tags\n",
+      });
+      seedVaulted(root, home, { blueprints: [buildExportBlueprint({ name: "2026-01-02-tags", file: `${home}/.planning/blueprints/2026-01-02-tags.md` })] });
+
+      // Act
+      const res = await request(ctx.app).get("/v1/projects");
+      const blueprint = await request(ctx.app).get(`/v1/projects/${id}/file`).query({ path: `${home}/.planning/blueprints/2026-01-02-tags.md` });
+      const debt = await request(ctx.app).get(`/v1/projects/${id}/file`).query({ path: ".planning/technical-debt.md" });
+      const lifeos = await request(ctx.app).get(`/v1/projects/${id}/file`).query({ path: `${home}/../../LifeOS/Accueil.md` });
+
+      // Assert
+      const [project] = projectsResponseSchema.parse(res.body).projects;
+      expect(project).toMatchObject({ id, baseBranch: "develop", ideaCount: 1, debtCount: 1 });
+      expect(projectFileResponseSchema.parse(blueprint.body).text).toBe("# Tags\n");
+      expect(projectFileResponseSchema.parse(debt.body).text).toContain("Slow list");
+      expect(lifeos.status).toBe(404);
+    });
+
+    it("gives each changelog entry of its folder the project's commit its vault commit names", async () => {
+      // Arrange
+      const { root, id, project, vault, home } = newVaulted("ledger");
+      const code = project.commit("Add tags to todos", { "src/tags.ts": "export const tags = [];\n" });
+      const short = project.git("rev-parse", "--short", "HEAD");
+      vault.commit("feat(tags): tags on a todo", { "Artefacts/ledger/.planning/changelog.md": `${HEAD}- Ajouté — Des étiquettes sur une tâche.\n` }, `Spec: todo +FR-04\n\nCode: ${short}`);
+      vault.commit("lifeos: save Courses", { "LifeOS/Courses.md": "Pain\n" });
+      seedVaulted(root, home);
+
+      // Act
+      const links = changelogLinksResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/changelog/links`)).body).links;
+      const prs = landedPrsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/landed`)).body).prs;
+      const detail = landedPrDetailSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/landed/${short}`)).body);
+
+      // Assert
+      expect(links.map((l) => ({ sha: l.sha, subject: l.subject }))).toEqual([{ sha: code, subject: "Add tags to todos" }]);
+      expect(prs.map((p) => p.sha)).toEqual([code]);
+      expect(detail.pr).toMatchObject({ sha: code, subject: "Add tags to todos", version: "0.2", entries: ["Ajouté — Des étiquettes sur une tâche."] });
+      expect(detail.files?.map((f) => f.file)).toEqual(["src/tags.ts"]);
+    });
+
+    it("names a session's blueprint by its path in the vault", async () => {
+      // Arrange
+      const { root, home } = newVaulted("ledger");
+      seedVaulted(root, home);
+      const session = buildSessionFile({ root, current: buildRun({ blueprint: "2026-01-02-tags" }) });
+      ctx.seed.session(session);
+
+      // Act
+      const res = await request(ctx.app).get(`/v1/sessions/${session.sessionId}`);
+
+      // Assert
+      expect((res.body as { blueprint: string | null }).blueprint).toBe(`${home}/.planning/blueprints/2026-01-02-tags.md`);
+    });
+
+    it("cleans a worktree once its vault work on {folder}/{branch} is on the vault's branch, keeping an unlanded one and another project's", async () => {
+      // Arrange
+      const repo = newVaulted("ledger");
+      repo.vault.git("branch", "other/landed");
+      const worktree = (name: string) => {
+        const path = `${repo.root}/.claude/worktrees/${name}`;
+        repo.project.git("worktree", "add", "-q", "-b", name, path, "main");
+        repo.vault.git("worktree", "add", "-q", "-b", `ledger/${name}`, `${path}/.selo`, "main");
+        return { path, companion: gitIn(`${path}/.selo`) };
+      };
+      const landed = worktree("landed");
+      landed.companion.commit("feat(tags): tags", { "Artefacts/ledger/.planning/changelog.d/landed.md": "- Ajouté — Des étiquettes.\n" });
+      repo.vault.commit("feat(tags): tags", { "Artefacts/ledger/.planning/changelog.md": `${HEAD}- Ajouté — Des étiquettes.\n` });
+      const unlanded = worktree("unlanded");
+      unlanded.companion.commit("docs(x): a blueprint", { "Artefacts/ledger/.planning/blueprints/x.md": "# X\n" });
+      seedVaulted(repo.root, repo.home);
+
+      // Act
+      const previewed = cleanupPreviewSchema.parse((await request(ctx.app).get(`/v1/projects/${repo.id}/worktrees/cleanup`)).body).worktrees;
+      const res = await request(ctx.app).post(`/v1/projects/${repo.id}/worktrees/cleanup`).send({ worktrees: ["landed"] });
+
+      // Assert
+      expect(previewed.map(({ worktree, skip }) => ({ worktree, skip }))).toEqual([{ worktree: "landed", skip: null }]);
+      expect(cleanupResultSchema.parse(res.body)).toMatchObject({ removed: [{ worktree: "landed" }], failed: [] });
+      expect(repo.vault.git("branch", "--list", "ledger/landed")).toBe("");
+      expect(repo.vault.git("worktree", "list", "--porcelain")).not.toContain("worktrees/landed");
+      expect(repo.vault.git("branch", "--list", "other/landed")).toContain("other/landed");
+      expect(repo.vault.git("branch", "--list", "ledger/unlanded")).toContain("ledger/unlanded");
+      expect(existsSync(join(repo.vaultDir, "LifeOS", "Accueil.md"))).toBe(true);
+    });
+  });
 });

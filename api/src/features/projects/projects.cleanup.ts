@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import { folderSize } from "../../shared/files.js";
 import { isPidAlive } from "../sessions/sessions.outside.js";
-import { companionOf, HOME_DIR } from "./projects.home.js";
+import { companionBranchOf, companionOf, HOME_DIR } from "./projects.home.js";
 import { pathKey } from "./projects.landings.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AutoCleanup, CleanupResult, CleanupWorktree } from "./projects.schema.js";
@@ -102,9 +102,12 @@ async function isFolded(root: string, landing: string, head: string, file: strin
 
 // `project` BR-16, BR-21: a worktree's companion side: its worktree at `{worktree}/.selo` (null when it has none) and its
 // branch's commit (null when the companion has no branch of that name), or "unlanded" when that commit is not on the
-// companion's base branch (`{folder}/{baseBranch}` in a shared one, BR-28), so that no selo commit is ever lost.
-type CompanionSide = { path: string | null; head: string | null; lock: string | null };
-async function companionSide(home: string, worktree: string, branch: string, base: string, folder: string | null): Promise<CompanionSide | "unlanded"> {
+// companion's base branch (`{folder}/{baseBranch}` in a shared one, BR-28; the vault's checked-out branch, BR-37, none
+// while it is on no branch), so that no selo commit is ever lost. `branch` the companion's own (`{folder}/{branch}` in
+// the vault).
+type CompanionSide = { path: string | null; branch: string; head: string | null; lock: string | null };
+async function companionSide(home: string, worktree: string, branch: string, base: string | null, folder: string | null): Promise<CompanionSide | "unlanded"> {
+  if (base === null) return "unlanded";
   const listed = await git(home, ["worktree", "list", "--porcelain"]);
   if (!listed.isOk) return "unlanded";
   const wanted = pathKey(join(worktree, HOME_DIR));
@@ -113,7 +116,7 @@ async function companionSide(home: string, worktree: string, branch: string, bas
   const head = ref.isOk ? ref.out.trim() : null;
   if (head !== null && !(await isLanded(home, base, head, folder))) return "unlanded";
   // Checked out on another branch, or detached: a commit there no branch holds is not checked; its uncommitted files are.
-  return { path: own === undefined ? null : own.path, head, lock: own?.lock ?? null };
+  return { path: own === undefined ? null : own.path, branch, head, lock: own?.lock ?? null };
 }
 
 // shortcut: removals run 4 at a time so that 40 worktrees fit in the HTTP request's 300 s; a job with its own progress if they do not.
@@ -141,7 +144,8 @@ export function createCleanupService({
     if (!listed.isOk) throw new AppError(502, "git_failed", listed.err);
     // `project` BR-21: a detached project's companion, whose worktree `{worktree}/.selo` holds the worktree's selo work on
     // the branch of the same name; that work must be on the companion's base branch too before either goes. Its git runs
-    // in the clone's top (`project` BR-28: a project's folder of a shared companion, its base branch `{folder}/{base}`).
+    // in the clone's top (`project` BR-28: a project's folder of a shared companion, its base branch `{folder}/{base}`), or
+    // in the vault (BR-37: the worktree's branch `{folder}/{branch}`, the vault's checked-out branch its base).
     const companionRepo = companionOf(root, base);
     const companion = companionRepo?.top ?? null;
     // Only selo's worktrees: one made by hand elsewhere is the person's.
@@ -158,7 +162,7 @@ export function createCleanupService({
     const found = await Promise.all(
       candidates.map(async (w) => {
         if (!(await isLanded(root, base, w.head))) return null;
-        const side = companion === null ? null : await companionSide(companion, w.path, w.branch, companionRepo?.branch ?? base, companionRepo?.folder ?? null);
+        const side = companionRepo === null ? null : await companionSide(companionRepo.top, w.path, companionBranchOf(companionRepo, w.branch), companionRepo.branch, companionRepo.folder);
         if (side === "unlanded") return null;
         const key = pathKey(w.path);
         const skipOf = async (): Promise<Skip | null> => {
@@ -223,7 +227,7 @@ export function createCleanupService({
             if (res.isOk) removed.push(w);
             else {
               // The project's worktree stays (a locked file on Windows): its companion's made again on its branch, still there.
-              if (c?.path != null) await git(c.home, ["worktree", "add", c.path, w.branch]);
+              if (c?.path != null) await git(c.home, ["worktree", "add", c.path, c.branch]);
               failed.push({ worktree: w.worktree, reason: "remove_failed", message: res.err });
             }
           }),
@@ -235,7 +239,7 @@ export function createCleanupService({
         if (!res.isOk) failed.push({ worktree: w.worktree, reason: "branch_kept", message: res.err });
         const c = w.companion;
         if (c?.head == null) continue;
-        const own = await git(c.home, ["update-ref", "-d", `refs/heads/${w.branch}`, c.head]);
+        const own = await git(c.home, ["update-ref", "-d", `refs/heads/${c.branch}`, c.head]);
         if (!own.isOk) failed.push({ worktree: w.worktree, reason: "branch_kept", message: own.err });
       }
       return {

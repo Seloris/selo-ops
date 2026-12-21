@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { fencedBlock, findHome, findRoot, missingCompanion, parseYaml, readManifest, resolveModels, seloHome, stages } from "../scripts/manifest.mjs";
-import { detachedProject, detachedWorktree, git, sharedProject, sharedWorktree } from "./fixtures/detached.mjs";
+import { companionBranchOf, fencedBlock, findHome, findRoot, headBranch, homeRecord, missingCompanion, parseYaml, readManifest, resolveModels, seloHome, stages, vaultHomeAt } from "../scripts/manifest.mjs";
+import { detachedProject, detachedWorktree, git, sharedProject, sharedWorktree, vaultProject, vaultWorktree } from "./fixtures/detached.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const example = join(here, "..", "examples", "two-components");
@@ -388,5 +388,53 @@ test("a detached project: a worktree without its companion is named, a companion
     assert.equal(missingCompanion(join(dir, ".claude", "worktrees", "full")), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a home in the vault: read through the git folder's record, from the root, a sub-folder and a worktree", () => {
+  const { parent, dir, vault, home } = vaultProject();
+  try {
+    assert.deepEqual(homeRecord(dir), { vault, folder: "d" });
+    for (const from of [dir, join(dir, "api")]) assert.equal(findRoot(from), dir, from);
+    assert.equal(findHome(join(dir, "api")), home);
+    for (const from of [home, join(home, ".planning"), vault]) assert.equal(findRoot(from), null, `${from}: the vault's folder is no checkout root`);
+    assert.throws(() => readManifest(home, { env: {} }));
+    assert.deepEqual(vaultHomeAt(join(home, ".planning")), { home, companion: vault });
+    assert.equal(vaultHomeAt(join(vault, "Daily")), null);
+    const m = readManifest(join(dir, "api"), { env: {} });
+    assert.deepEqual([m.root, m.home, m.detached, m.companion, m.folder, m.companionBranch, m.vault], [dir, home, true, vault, "Artefacts/d", "main", vault]);
+    assert.equal(join(dir, m.components[0].file), join(home, "components", "api.md"));
+    assert.equal(m.components[0].kind, "api");
+    assert.equal(companionBranchOf(m, "feature"), "d/feature");
+    assert.deepEqual(m.warnings, []);
+    const wt = vaultWorktree(dir, vault, "feature");
+    for (const from of [join(wt, "api"), join(wt, ".selo"), join(wt, ".selo", "Artefacts", "d", ".planning")]) assert.equal(findRoot(from), wt, from);
+    const w = readManifest(join(wt, "api"), { env: {} });
+    assert.deepEqual([w.root, w.home, w.companion, w.folder, w.companionBranch, w.vault], [wt, join(wt, ".selo", "Artefacts", "d"), join(wt, ".selo"), "Artefacts/d", "main", vault]);
+    assert.equal(headBranch(join(wt, ".selo")), "d/feature");
+    const bare = join(dir, ".claude", "worktrees", "bare");
+    git(dir, "worktree", "add", "-q", bare, "-b", "bare", "refs/heads/main");
+    assert.equal(findRoot(join(bare, "api")), null);
+    assert.deepEqual(missingCompanion(join(bare, "api")), { worktree: bare, base: dir }, "a worktree without its vault worktree");
+    git(vault, "checkout", "-q", "--detach");
+    assert.ok(readManifest(dir, { env: {} }).warnings.some((w) => /the vault .* is on no branch/.test(w)));
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("a home in the vault: a record without its folder's selo.yaml is no home; an attached root and a .selo/ home win", () => {
+  const { parent, dir, home } = vaultProject();
+  try {
+    rmSync(join(home, "selo.yaml"));
+    assert.equal(findRoot(dir), null);
+    writeFileSync(join(home, "selo.yaml"), "name: d\ncomponents:\n  - {name: api, path: api}\n");
+    mkdirSync(join(dir, ".selo"));
+    writeFileSync(join(dir, ".selo", "selo.yaml"), "name: own\ncomponents:\n  - {name: api, path: api}\n");
+    assert.equal(seloHome(dir), join(dir, ".selo"), "a .selo/ made before keeps working");
+    writeFileSync(join(dir, "selo.yaml"), "name: attached\ncomponents:\n  - {name: api, path: api}\n");
+    assert.equal(seloHome(dir), dir);
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
   }
 });
