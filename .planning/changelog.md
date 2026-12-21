@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.168 — 2026-12-21
+
+- Ajouté — Un projet détaché peut garder ses specs, blueprints, mockups et changelog dans son propre dépôt, pour une équipe qui les versionne elle-même : `/selo-flow:setup detached --planning project` n'en sort que les fichiers de selo, et Selo Ops lit ce dossier dans le projet. ([blueprint](blueprints/2026-12-21-partial-detach.md))
+
 ## 0.167 — 2026-12-21
 
 - Corrigé — Une session enfant qui travaille directement sur la branche de base reste listée en « Job done » jusqu'à « Archiver », et son ticket passe en « Mergé » dès que son travail est sur la branche de base, même commité dans un tour précédent.
