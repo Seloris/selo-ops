@@ -384,7 +384,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     ideas: todos,
     bugs,
     seloOps,
-    tickets: { reported: (projectId, bug) => tickets.reported(projectId, bug), update: (projectId, id, patch, researchSessionId) => void tickets.update(projectId, id, patch, researchSessionId).catch(() => undefined) },
+    tickets: { reported: (projectId, bug) => tickets.reported(projectId, bug), update: (projectId, id, patch, researchSessionId) => void tickets.update(projectId, id, patch, researchSessionId).catch(() => undefined), revised: (projectId, researchId, fiche, researchSessionId) => void tickets.revised(projectId, researchId, fiche, researchSessionId).catch(() => undefined) },
     apiUrl,
     usage,
     clock,

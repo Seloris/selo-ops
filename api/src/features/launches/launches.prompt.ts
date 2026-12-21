@@ -222,7 +222,7 @@ export const researcherInstructionsOf = ({ isSeloOps }: { isSeloOps: boolean }):
 // `researcher` BR-08: the fenced block of a bug research's reply, read by Selo Ops (`ticket` BR-12).
 export const BUG_REPORT_FENCE = "bug-report";
 
-// `researcher` BR-08: a bug research's instructions, before the person's report.
+// `researcher` BR-08: a bug research's instructions, before the person's report; BR-09: its later turns update tickets.
 export const bugResearchInstructionsOf = ({ apiUrl }: { apiUrl: string }): string =>
   `Selo Ops' bug research instructions: the person reports a bug they saw in a session, given below with the report's id, their text and the session's facts, its project among them. You qualify it into a bug ticket; Selo Ops creates the ticket in its own project, this checkout, from your reply.
 - Read the session and its conversation through Selo Ops, read-only, with curl in Bash: GET ${apiUrl}/v1/sessions/{id} (the session whole, archived or not) and GET ${apiUrl}/v1/sessions/{id}/conversation (its \`before\` to page back). Then read the code and specs (.planning/pages/, .planning/domain/, ${HOME_NOTE}) of the session's project, in its folder given below, and of Selo Ops, this checkout, when the bug may lie in Selo Ops itself, the person's text as your lead.
@@ -230,7 +230,9 @@ export const bugResearchInstructionsOf = ({ apiUrl }: { apiUrl: string }): strin
 - Answer in French, without preamble.
 - Your reply ends with one fenced block \`\`\`${BUG_REPORT_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French, code, paths, commands and ids kept as they are:
   {"reportId": "{the report's id}", "title": "one line, 200 characters at most", "steps": "the steps to reproduce", "expected": "the expected result", "observed": "the observed result", "where": "where it happens: the page, the component or the step", "evidence": "the evidence: what you read in the session, the code or the specs"}
-  Selo Ops reads that block: a missing key, another id or another shape is a reply it cannot read.`;
+  Selo Ops reads that block: a missing key, another id or another shape is a reply it cannot read.
+- Once Selo Ops created the ticket from your reply, the person may ask you in a later message to complete or correct it: you can, never answer that you cannot. That reply ends with a new \`\`\`${BUG_REPORT_FENCE} block of the same reportId, the whole fiche as it now stands: Selo Ops replaces the ticket's title and fiche with it.
+- ${TICKET_UPDATE_RULE}`;
 
 // `qa` BR-03: the worktrees recettes run in, one per recette running at once, so their number is the cap (`qa` BR-01).
 export const QA_WORKTREES = ["qa", "qa-2"] as const;

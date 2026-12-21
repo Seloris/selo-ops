@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import type { Proposal } from "./questions.schema.js";
 import { questions, type Question } from "./questions.table.js";
@@ -34,7 +34,8 @@ export interface QuestionRepository {
   setProposals(id: string, proposals: Proposal[]): Promise<void>;
   // `researcher` BR-11: the research handed whole to the dev agent, with its proposals as that left them.
   developed(id: string, fields: Pick<Question, "proposals" | "developedAt">): Promise<void>;
-  // `ticket` BR-16: the answered questions, bug researches aside, whose research is one of these sessions.
+  // `ticket` BR-16: the answered questions, and the failed bug researches (their ticket made from the text), whose research
+  // is one of these sessions.
   listAnswered(sessionIds: string[]): Promise<Question[]>;
   // `ticket` BR-16: the last turn of its research read for a ticket update, and its answer with what that update did.
   followed(id: string, fields: Partial<Pick<Question, "sentFromRunId" | "answer">>): Promise<void>;
@@ -118,7 +119,7 @@ export function createQuestionRepository(db: Database): QuestionRepository {
       await db.update(questions).set(fields).where(eq(questions.id, id));
     },
     listAnswered: async (sessionIds) =>
-      sessionIds.length === 0 ? [] : db.select().from(questions).where(and(eq(questions.state, "answered"), ne(questions.targetKind, "session"), inArray(questions.agentSessionId, sessionIds))),
+      sessionIds.length === 0 ? [] : db.select().from(questions).where(and(or(eq(questions.state, "answered"), and(eq(questions.targetKind, "session"), eq(questions.state, "failed"))), inArray(questions.agentSessionId, sessionIds))),
     followed: async (id, fields) => {
       await db.update(questions).set(fields).where(eq(questions.id, id));
     },

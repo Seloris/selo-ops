@@ -4,12 +4,11 @@ import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
-import { createQuestionRepository } from "../../src/features/questions/questions.repository.js";
 import { questionSchema } from "../../src/features/questions/questions.schema.js";
 import { questions } from "../../src/features/questions/questions.table.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
 import { ticketSchema, ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
-import { buildProjectFile, buildQuestion, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
 // `researcher` BR-09, `ticket` BR-16: a research updates an existing ticket on the person's request, through a
@@ -173,17 +172,19 @@ describe("a research's ticket update", () => {
     expect((await rowOf(question.id))?.sentFromRunId).toBe("run-b");
   });
 
-  it("never follows a bug research's turns", async () => {
+  it("ignores a `bug-report` block in an ordinary research's turn", async () => {
     // Arrange
     await createIdea();
-    await createQuestionRepository(ctx.db).insert(buildQuestion({ projectId: id, targetKind: "session", path: "reported", state: "answered", agentSessionId: SUB, answer: "Bug" }));
-    turn({ id: "run-b" }, updateBlock({ ticket: 1, title: "Par un bug" }));
+    const question = await ask();
+    const bug = `\`\`\`bug-report\n${JSON.stringify({ reportId: question.id, title: "Bug", steps: "s", expected: "e", observed: "o", where: "w", evidence: "v" })}\n\`\`\``;
+    turn({ id: "run-b" }, `Voici.\n\n${answered(question.id)}\n\n${bug}`);
 
     // Act
     await ctx.watch().tick();
 
     // Assert
-    expect((await tickets())[0]?.title).toBe("Idée floue");
+    expect((await tickets())[0]?.history.map((h) => h.kind)).toEqual(["created"]);
+    expect(await rowOf(question.id)).toMatchObject({ sentFromRunId: "run-b", answer: "Voici l'idée complète." });
   });
 
   it("changes nothing for a turn with no update", async () => {

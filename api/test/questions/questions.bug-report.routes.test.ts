@@ -390,6 +390,177 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     expect(readFileSync(join(selo, ".planning/tickets.json"), "utf8")).toBe("{ not json");
   });
 
+  describe("a later turn of the bug research (researcher BR-09, ticket BR-16)", () => {
+    const update = (json: unknown) => `Ticket complété.\n\n\`\`\`ticket-update\n${JSON.stringify(json)}\n\`\`\``;
+    const created = async () => {
+      const question = await reported();
+      researchWith({ id: "run-b" }, reply({ reportId: question.id, ...FICHE }));
+      await ctx.watch().tick();
+      return question;
+    };
+    const edits = (ticket: { history: { kind: string }[] } | undefined) => ticket?.history.filter((h) => h.kind === "edited");
+
+    it("tells the bug research it may update a ticket on the person's request, through its block, never editing the tickets file", async () => {
+      // Act
+      await reported();
+
+      // Assert
+      const command = ctx.launches[0]?.command ?? "";
+      expect(command).toContain("Only when the person asks you");
+      expect(command).toContain("```ticket-update");
+      expect(command).toContain("never edit .planning/tickets.json yourself");
+    });
+
+    it("updates the ticket it created from a `ticket-update` block, an « edited » entry by the research", async () => {
+      // Arrange
+      await created();
+      researchWith({ id: "run-c" }, update({ ticket: 1, title: "Le total ignore les remises de ligne", fields: { evidence: "Deuxième constat." } }));
+
+      // Act
+      await ctx.watch().tick();
+      await ctx.watch().tick();
+
+      // Assert
+      const [ticket] = await tickets();
+      expect(ticket).toMatchObject({ title: "Le total ignore les remises de ligne", status: "accepted", fields: { steps: FICHE.steps, evidence: "Deuxième constat." } });
+      expect(edits(ticket)).toEqual([{ at: expect.any(String) as string, kind: "edited", from: "research", to: RESEARCH }]);
+    });
+
+    it("reads a later `bug-report` of the same report as an update of its ticket: title and fiche replaced, once however often it is read", async () => {
+      // Arrange
+      const question = await created();
+      const revised = { ...FICHE, title: "Le total ignore les remises de ligne", observed: "Le total reste brut, ligne par ligne.", where: "" };
+      researchWith({ id: "run-c" }, `Je ne peux pas modifier un ticket existant.\n\n${reply({ reportId: question.id, ...revised })}`);
+
+      // Act
+      await ctx.watch().tick();
+      await ctx.watch().tick();
+
+      // Assert
+      const board = await tickets();
+      expect(board).toHaveLength(1);
+      expect(board[0]?.title).toBe(revised.title);
+      expect(board[0]?.fields).toEqual({ steps: FICHE.steps, expected: FICHE.expected, observed: revised.observed, evidence: FICHE.evidence });
+      expect(edits(board[0])).toEqual([{ at: expect.any(String) as string, kind: "edited", from: "research", to: RESEARCH }]);
+      expect(await rowOf(question.id)).toMatchObject({ state: "answered", answer: FICHE.title, sentFromRunId: "run-c" });
+    });
+
+    it("adds no « edited » entry for a later `bug-report` that changes nothing", async () => {
+      // Arrange
+      const question = await created();
+      researchWith({ id: "run-c" }, reply({ reportId: question.id, ...FICHE }));
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect((await tickets())[0]?.history.map((h) => h.kind)).toEqual(["created", "research"]);
+    });
+
+    it("leaves the ticket untouched for a later `bug-report` naming another report, and says so", async () => {
+      // Arrange
+      const question = await created();
+      researchWith({ id: "run-c" }, reply({ ...FICHE, reportId: "other", title: "Ailleurs" }));
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect((await tickets())[0]).toMatchObject({ title: FICHE.title, history: [{ kind: "created" }, { kind: "research" }] });
+      expect((await rowOf(question.id))?.answer).toBe(`${FICHE.title}\n\nMise à jour de ticket illisible : aucun ticket modifié.`);
+    });
+
+    it("updates the ticket of a failed research too, created from the person's text", async () => {
+      // Arrange
+      const question = await reported("Le total est faux");
+      researchWith({ id: "run-b" }, "Rien de net.");
+      await ctx.watch().tick();
+      researchWith({ id: "run-c" }, reply({ reportId: question.id, ...FICHE }));
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect((await tickets())[0]).toMatchObject({ title: FICHE.title, fields: { steps: FICHE.steps, observed: FICHE.observed } });
+    });
+
+    it("keeps the ticket's title when a later `bug-report` gives none", async () => {
+      // Arrange
+      const question = await created();
+      researchWith({ id: "run-c" }, reply({ reportId: question.id, ...FICHE, title: "  ", observed: "Brut." }));
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect((await tickets())[0]).toMatchObject({ title: FICHE.title, fields: { observed: "Brut." } });
+    });
+
+    it("says the bug's ticket is not found when it was deleted, the tickets untouched", async () => {
+      // Arrange
+      const question = await created();
+      await request(ctx.app).delete(`/v1/projects/${seloId}/tickets/1`).expect(204);
+      researchWith({ id: "run-c" }, reply({ reportId: question.id, ...FICHE, title: "Revenu" }));
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(await tickets()).toEqual([]);
+      expect((await rowOf(question.id))?.answer).toBe(`${FICHE.title}\n\nTicket du bug introuvable : aucun ticket modifié.`);
+    });
+
+    it("writes no second « edited » entry when the same turn is read again, its read not recorded", async () => {
+      // Arrange
+      const question = await created();
+      researchWith({ id: "run-c" }, reply({ reportId: question.id, ...FICHE, observed: "Brut." }));
+      await ctx.watch().tick();
+      await ctx.db.update(questions).set({ sentFromRunId: "run-b" }).where(eq(questions.id, question.id));
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(edits((await tickets())[0])).toHaveLength(1);
+    });
+
+    it("never reads as an update the turn of a bug research settled before its turns were followed, a hand edit kept", async () => {
+      // Arrange: its ticket made by run-b, no turn recorded as read, then the ticket edited by hand
+      const question = await created();
+      await ctx.db.update(questions).set({ sentFromRunId: null }).where(eq(questions.id, question.id));
+      await request(ctx.app).patch(`/v1/projects/${seloId}/tickets/1`).send({ title: "Titre corrigé à la main" }).expect(200);
+
+      // Act
+      await ctx.watch().tick();
+      await ctx.watch().tick();
+
+      // Assert
+      const [ticket] = await tickets();
+      expect(ticket?.title).toBe("Titre corrigé à la main");
+      expect(edits(ticket)?.map((h) => (h as { from?: unknown }).from ?? null)).toEqual([null]);
+      expect(await rowOf(question.id)).toMatchObject({ sentFromRunId: "run-b", answer: FICHE.title });
+    });
+
+    it("never reads as an update the turn its timeout stopped, ending later", async () => {
+      // Arrange
+      const question = await reported();
+      researchWith({ id: "run-b", phase: "working" }, null);
+      ctx.seed.running(buildRunningStatusFile({ sessionId: RESEARCH, kind: "bg", cwd: selo }));
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + TURN_TIMEOUT_MS).toISOString());
+      await ctx.watch().tick();
+      researchWith({ id: "run-b", phase: "stopped" }, reply({ reportId: question.id, ...FICHE }));
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      const [ticket] = await tickets();
+      expect(ticket).toMatchObject({ title: "Le total est faux" });
+      expect(edits(ticket)).toEqual([]);
+      expect(await rowOf(question.id)).toMatchObject({ state: "failed", error: "timeout", answer: null, sentFromRunId: "run-b" });
+    });
+  });
+
   it("hands the reported bug to the dev agent naming the reported session, so that it reads it through Selo Ops", async () => {
     // Arrange
     const question = await reported();

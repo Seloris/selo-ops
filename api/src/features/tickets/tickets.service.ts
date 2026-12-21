@@ -85,6 +85,14 @@ export interface ReportedBug {
   failure: string | null;
 }
 
+// `ticket` BR-12, BR-16: a bug research's fiche as its ticket holds it, flattened and bounded; its title empty when it gives none.
+function bugFicheOf(f: NonNullable<ReportedBug["fiche"]>): { title: string; fields: StoredTicket["fields"] } {
+  return {
+    title: f.title.replace(/\s+/g, " ").trim().slice(0, TITLE_MAX),
+    fields: { steps: f.steps.trim().slice(0, 4000), expected: f.expected.trim().slice(0, 2000), observed: f.observed.trim().slice(0, 2000), where: f.where.trim().slice(0, 200), evidence: f.evidence.trim().slice(0, 8000) },
+  };
+}
+
 export const ideaKeyOf = (idea: Idea) => createHash("sha1").update([idea.scope ?? "", idea.date, idea.title ?? "", idea.text].join("\u0000")).digest("hex").slice(0, 16);
 
 // `ticket` BR-15: the time a hand-off, or a session's listing, may take before its ticket stalls.
@@ -1265,19 +1273,14 @@ export function createTicketService({
     // of its answer creates none; a failed research's from the person's text.
     reported(projectId: string, bug: ReportedBug): void {
       const root = projects.rootOf(projectId);
-      const flat = (text: string, max: number) => text.replace(/\s+/g, " ").trim().slice(0, max);
-      const f = bug.fiche;
+      const fiche = bug.fiche === null ? null : bugFicheOf(bug.fiche);
       update(root, (doc) => {
         if (doc.removed.includes(`report:${bug.researchId}`) || ticketsOf(doc).some((t) => t.source?.kind === "report" && t.source.key === bug.researchId)) return null;
         const ticket = blank(doc.next, {
           type: "bug",
           status: "accepted",
-          title: f === null || flat(f.title, TITLE_MAX) === "" ? cutAtWord(bug.text) : flat(f.title, TITLE_MAX),
-          fields: cleaned(
-            f === null
-              ? { observed: bug.text.slice(0, 2000) }
-              : { steps: f.steps.trim().slice(0, 4000), expected: f.expected.trim().slice(0, 2000), observed: f.observed.trim().slice(0, 2000), where: f.where.trim().slice(0, 200), evidence: f.evidence.trim().slice(0, 8000) },
-          ),
+          title: fiche === null || fiche.title === "" ? cutAtWord(bug.text) : fiche.title,
+          fields: cleaned(fiche === null ? { observed: bug.text.slice(0, 2000) } : fiche.fields),
           intake: "import",
           rawText: bug.text,
           source: { kind: "report", key: bug.researchId },
@@ -1288,6 +1291,19 @@ export function createTicketService({
         });
         return { ...doc, next: doc.next + 1, entries: [...doc.entries, ticket] };
       });
+    },
+
+    // `ticket` BR-16: a later fiche of the same bug research replaces its ticket's title and fiche, as a research's update
+    // (an « edited » entry by `researchSessionId`); one that changes nothing writes nothing, so that the creating turn read
+    // again leaves no entry. A ticket of that report gone: `NotFoundError`.
+    revised(projectId: string, researchId: string, given: NonNullable<ReportedBug["fiche"]>, researchSessionId: string): Promise<unknown> {
+      const ticket = ticketsOf(readDoc(projects.rootOf(projectId))).find((t) => t.source?.kind === "report" && t.source.key === researchId);
+      if (ticket === undefined) throw new NotFoundError("Ticket", `report ${researchId}`);
+      const fiche = bugFicheOf(given);
+      const title = fiche.title === "" ? ticket.title : fiche.title;
+      const fields = cleaned(fiche.fields);
+      const isSame = title === ticket.title && FICHE_OF.bug.every((k) => fields[k as keyof typeof fields] === ticket.fields[k as keyof typeof fields]);
+      return isSame ? Promise.resolve(undefined) : service.update(projectId, ticket.id, { title, fields: fiche.fields }, researchSessionId);
     },
 
     // `ticket` BR-03: one run outside the project, on « Modèle de saisie », 20 s at most; with images attached, its one

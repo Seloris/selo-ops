@@ -1,0 +1,1 @@
+- Corrigé — Une recherche de bug complète désormais, à la demande, le ticket qu'elle a créé (ou un ticket nommé « #N ») : titre et fiche remplacés, une entrée « édité » dans son historique, au lieu de refuser.

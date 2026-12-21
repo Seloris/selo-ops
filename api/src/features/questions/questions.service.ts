@@ -144,7 +144,12 @@ export function createQuestionService({
   // Selo Ops' own project, the only one whose « Bug » goes to the bug list (`bug-monitor` BR-06).
   seloOps: () => { id: string; name: string; folder: string } | null;
   // `ticket` BR-12: a bug research's ticket, reached at call time (the tickets are built after the questions).
-  tickets: { reported(projectId: string, bug: ReportedBug): void; update(projectId: string, id: number, patch: TicketPatch, researchSessionId: string): unknown };
+  // `ticket` BR-16: `revised`, a later fiche of a bug research written to the ticket it made.
+  tickets: {
+    reported(projectId: string, bug: ReportedBug): void;
+    update(projectId: string, id: number, patch: TicketPatch, researchSessionId: string): unknown;
+    revised(projectId: string, researchId: string, fiche: NonNullable<ReportedBug["fiche"]>, researchSessionId: string): unknown;
+  };
   // `researcher` BR-08: the API a bug research reads the session through.
   apiUrl: string;
   // `session` BR-68: a research asked while the quota holds starts are refused before it is written.
@@ -304,6 +309,8 @@ export function createQuestionService({
       const fiche = bug.success && bug.data.reportId === q.id ? bug.data : null;
       if (!reportTicket(q, fiche, fiche === null ? failed : null, now, list)) return false;
       await questions.finish(q.id, fiche === null ? failure(failed, session.error, now) : answered(fiche.title, []));
+      // `ticket` BR-16: the turn that made the ticket is read; its later turns may update it.
+      await questions.followed(q.id, { sentFromRunId: session.runId });
       return true;
     }
     const parsed = answerSchema.safeParse(json);
@@ -322,9 +329,17 @@ export function createQuestionService({
     return true;
   };
 
-  // `ticket` BR-16: each turn of an answered research read once, its first included, for a ticket update; an unknown
-  // number or a block it cannot read leaves the tickets untouched and is said after its answer.
+  // `ticket` BR-16: each turn of an answered research, or of a bug research whatever its outcome, read once, its first
+  // included, for a ticket update: its `ticket-update` block, else a bug research's `bug-report` block of its own report,
+  // which revises the ticket it made; an unknown number or a block it cannot read leaves the tickets untouched and is said
+  // after its answer.
   const followTurn = async (q: Question, session: Session): Promise<void> => {
+    // A bug research with no turn read yet (settled before its turns were followed, or by its timeout, its stopped turn
+    // ending later): that turn is the one that made its ticket, never read as an update.
+    if (q.targetKind === "session" && q.sentFromRunId === null) {
+      await questions.followed(q.id, { sentFromRunId: session.runId });
+      return;
+    }
     // A transcript gone holds no update: its turn is read as one without.
     const page = await sessions.lastExchange(session.id).then(
       (exchange) => exchange.page,
@@ -333,27 +348,38 @@ export function createQuestionService({
         throw error;
       },
     );
-    const body = page === null ? undefined : lastFencedBlockOf(page.messages, TICKET_UPDATE_FENCE);
-    let note: string | null = null;
-    if (body !== undefined) {
-      let json: unknown = null;
+    const parsed = (fence: string): unknown => {
+      const body = page === null ? undefined : lastFencedBlockOf(page.messages, fence);
+      if (body === undefined) return undefined;
       try {
-        json = JSON.parse(body);
+        return JSON.parse(body) as unknown;
       } catch {
-        // Read below as a block out of shape.
+        // Read as a block out of shape.
+        return null;
       }
-      const update = ticketUpdateSchema.safeParse(json);
-      if (!update.success) note = "Mise à jour de ticket illisible : aucun ticket modifié.";
-      else {
-        try {
-          tickets.update(q.projectId, update.data.ticket, { title: update.data.title, fields: update.data.fields }, session.id);
-        } catch (error) {
-          // A project gone has no ticket left to update: the turn is read, nothing said.
-          if (error instanceof NotFoundError && error.message.startsWith("Ticket ")) note = `Ticket #${String(update.data.ticket)} introuvable : aucun ticket modifié.`;
-          else if (error instanceof BusinessRuleError) note = "Mise à jour de ticket illisible : aucun ticket modifié.";
-          else if (!(error instanceof NotFoundError)) throw error;
-        }
+    };
+    const unreadable = "Mise à jour de ticket illisible : aucun ticket modifié.";
+    // The note said after the answer, null when the write went or there was nothing to write.
+    const write = (ticket: string, action: () => unknown): string | null => {
+      try {
+        action();
+      } catch (error) {
+        // A project gone has no ticket left to update: the turn is read, nothing said.
+        if (error instanceof NotFoundError && error.message.startsWith("Ticket ")) return `Ticket ${ticket} introuvable : aucun ticket modifié.`;
+        if (error instanceof BusinessRuleError) return unreadable;
+        if (!(error instanceof NotFoundError)) throw error;
       }
+      return null;
+    };
+    const updateJson = parsed(TICKET_UPDATE_FENCE);
+    const bugJson = updateJson === undefined && q.targetKind === "session" ? parsed(BUG_REPORT_FENCE) : undefined;
+    let note: string | null = null;
+    if (updateJson !== undefined) {
+      const update = ticketUpdateSchema.safeParse(updateJson);
+      note = update.success ? write(`#${String(update.data.ticket)}`, () => tickets.update(q.projectId, update.data.ticket, { title: update.data.title, fields: update.data.fields }, session.id)) : unreadable;
+    } else if (bugJson !== undefined) {
+      const bug = bugReplySchema.safeParse(bugJson);
+      note = bug.success && bug.data.reportId === q.id ? write("du bug", () => tickets.revised(q.projectId, q.id, bug.data, session.id)) : unreadable;
     }
     // shortcut: written after the ticket; a failed write here reads the turn again, a second « edited » entry, rare in-process.
     await questions.followed(q.id, { sentFromRunId: session.runId, ...(note === null ? {} : { answer: `${q.answer ?? ""}\n\n${note}`.trim() }) });
