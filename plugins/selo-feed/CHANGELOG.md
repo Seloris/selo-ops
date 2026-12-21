@@ -2,6 +2,15 @@
 
 Why each change to the ops export exists. Newest first. The export's history before this plugin is in `plugins/selo-flow/CHANGELOG.md` (2.0.0 to 2.0.3).
 
+## 2026-12-21 — selo-feed 3.13.0: the export reads a detached project's folder of a shared companion
+
+selo-flow 3.23.0 shares one companion between a person's detached projects, each in its folder `.selo/{folder}/` on its own branch (`project` BR-28, BR-29), and converts an attached project into a detached one (BR-23). The export read the home at `.selo/` only. A companion of its own, made before, reads as before.
+
+- **The project and session files** (`ops.mjs`): a detached root's home is `.selo/` or its folder `.selo/{folder}/`; its selo files are read there and given from the checkout (`.selo/{folder}/.planning/…`), a page sheet's path matched under the folder; git about them, and a companion commit (`companion: true`), runs in the clone `.selo/`. A clone with two projects' folders checked out reads as no home instead of failing.
+- `scripts/manifest.mjs`, `spec-check.mjs` and `commit-hook.mjs`, byte-identical copies of selo-flow's, follow its shared companion (`folder`, `companion`, `companionBranch`, a companion commit kept to its project's folder) and the conversion (a detached project's commit may delete a root selo path, never add one). Tests: `tests/detached.test.mjs`.
+
+Version 3.13.0.
+
 ## 2026-12-21 — selo-feed 3.12.0: the export reads a detached project's selo home
 
 A detached project keeps selo's files in `.selo/`, a repository of its own nested in the checkout and left out by `.git/info/exclude` (selo-flow's `rules.md` « A detached project », blueprint `2026-12-19-detached-project.md`). The export saw no `selo.yaml` at its root and wrote it as a plain root. Plain and attached roots are unchanged.

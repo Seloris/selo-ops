@@ -2,6 +2,18 @@
 
 Why each rule of the process exists. A rule changes with the case that motivated it; the entry says which. Newest first.
 
+## 2026-12-21 — selo-flow 3.23.0: one shared companion, one folder per detached project; setup detached converts an attached project
+
+A person with several detached projects needed one private repository per project, and a project already set up with selo had no way to become detached but by hand. The companion is now shared: each detached project holds one folder of it on its own branch (`project` BR-28, BR-29, blueprint `shared-companion`), and `/selo-flow:setup detached` converts an attached project (`project` BR-23). A companion of its own, made before, is read and landed as before: no migration.
+
+- **The selo home** (`manifest.mjs`): `findRoot` also stops on a folder holding one `.selo/{folder}/selo.yaml` (a root's own `selo.yaml` wins, then `.selo/selo.yaml`; two folders checked out in one clone: the manifest's error); the resolved manifest adds `folder`, `companion` (the clone) and `companionBranch` (`{folder}/{baseBranch}`, an orphan branch holding that folder only). `spec-check`, `instructions.mjs` and the launcher (`node .selo/{folder}/selo-run.mjs`) follow the folder.
+- **The commit hook**: a companion commit touches its project's folder only, never another's nor the companion's top (BR-29). A detached project's commit may delete a root selo path (named: gone from disk; staged: `git rm`), never add one: the conversion's removal commit.
+- **Companion worktrees and landing** (`landing.mjs`): `folder {companion path} {name}` checks a folder before setup makes it (one git branch segment, not starting with `.`; taken when a branch is under `{folder}/`, is named `{folder}`, or holds `{folder}/` at its top); `companion`, `add`, `land`, `resync` and `prune` branch from and land on `companionBranch`, the changelog and fragments under the folder.
+- **`/selo-flow:setup detached`** (`skills/setup/detached.md`, `templates/detached.md`): asks the folder (the project repository's folder name by default; a taken one asked again, even under ` --questions none`), writes every file under `.selo/{folder}/`. On an attached project it converts: the tracked selo files copied under the folder (the root `CLAUDE.md` with the detached block, components' `CLAUDE.md` as `components/{name}.md`, `.claude/rules/` as `rules/`), one companion commit, then one project commit in the team's convention removing them and the selo parts of team files (marketplace, plugin and permissions in `.claude/settings.json`, the contributing block, the `app` scripts); refused while a worktree is open, a landing entry waits or a selo file has uncommitted changes. The history is never rewritten.
+- **Rules**: `rules.md` « A detached project » (paths under `{home}`, git, worktrees, never pushed: the person pushes the project's branch `{folder}/{baseBranch}`), `rules-worktree.md`, `docs/manifest.md`, `setup update`. Tests: `manifest`, `spec-check` (commit hook included), `landing`, `launcher`, `instructions`. selo-feed's copies follow.
+
+Version 3.23.0.
+
 ## 2026-12-21 — selo-flow 3.22.0: a detached project, selo's files in a private companion repository
 
 A team repository (Cookies) must show nothing of selo: no file, no `Spec:` line, no changelog, no convention of it. Its selo files now live in `.selo/`, a repository of its own nested in the checkout and left out by `.git/info/exclude` (its blueprint `2026-12-19-detached-project.md`, `project` BR-21, BR-22). An attached project is unchanged.
