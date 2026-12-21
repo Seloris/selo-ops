@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.166 — 2026-12-21
+
+- Corrigé — Une recherche de bug complète désormais, à la demande, le ticket qu'elle a créé (ou un ticket nommé « #N ») : titre et fiche remplacés, une entrée « édité » dans son historique, au lieu de refuser.
+- Corrigé — Une session qui sort de son worktree ne disparaît plus un moment de Sessions live : elle reste listée pendant que Claude Code déplace sa conversation.
+
 ## 0.165 — 2026-12-21
 
 - Ajouté — Selo Ops compare les versions des plugins selo de chaque session et de chaque projet avec celles développées dans selo-ops : un badge « En retard » sur les sessions à relancer, l'état de la version selo de chaque projet avec `/selo-flow:setup update` à copier, et une section « Plugins selo » dans Réglages. ([blueprint](blueprints/2026-12-21-plugin-versions.md))

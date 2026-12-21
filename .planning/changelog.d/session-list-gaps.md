@@ -1,1 +1,0 @@
-- Corrigé — Une session qui sort de son worktree ne disparaît plus un moment de Sessions live : elle reste listée pendant que Claude Code déplace sa conversation.
