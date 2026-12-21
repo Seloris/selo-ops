@@ -28,6 +28,9 @@ import { createAppSettingsRepository } from "../../src/features/settings/setting
 import { normRoot } from "../../src/features/sessions/sessions.outside.js";
 import { serversResponseSchema } from "../../src/features/servers/servers.schema.js";
 import { appsResponseSchema } from "../../src/features/apps/apps.schema.js";
+import { createDemoSettingsOverview } from "../../src/seed/demo.settings.js";
+import { settingsOverviewSchema } from "../../src/features/projects/projects.schema.js";
+import { projectSettingsSchema } from "../../src/features/settings/settings.schema.js";
 
 async function demoApp() {
   const dir = mkdtempSync(join(tmpdir(), "selo-ops-demo-test-"));
@@ -47,7 +50,7 @@ async function demoApp() {
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
   const servers = await seedDemoServers(normRoot(folders.codeDir), clock.now().getTime(), createAppSettingsRepository(db));
-  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } });
+  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
@@ -176,6 +179,30 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(apps.filter((a) => a.isShown).map((a) => [a.component, a.name]).sort()).toEqual([["frontoffice", "Harbor client"], ["web", null]]);
     expect(apps.find((a) => a.component === "backoffice")?.isLocked).toBe(true);
     expect(after.find((a) => a.component === "frontoffice")?.state).toBe("running");
+  });
+
+  // `projects` FR-38: the places « Réglages du projet » reads, a forced « Ports fixes » on the detached project and a set B,
+  // ignored by git, on an attached one.
+  it("gives each project's settings overview in the shape the API validates, its local settings file read from disk", async () => {
+    // Arrange
+    const app = await demoApp();
+    const { projects } = projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body);
+    const idOf = (name: string) => projects.find((p) => p.name === name)!.id;
+
+    // Act
+    const overviewOf = async (name: string) => settingsOverviewSchema.parse((await request(app).get(`/v1/projects/${idOf(name)}/settings-overview`).expect(200)).body);
+    const [harbor, atelier, ledger] = [await overviewOf("harbor-mobile"), await overviewOf("atelier-web"), await overviewOf("ledger-api")];
+    const atelierSettings = projectSettingsSchema.parse((await request(app).get(`/v1/projects/${idOf("atelier-web")}/settings`).expect(200)).body);
+
+    // Assert
+    expect(harbor.companion).not.toBeNull();
+    expect(harbor.isFixedPortsForced).toBe(true);
+    expect(atelier.companion).toBeNull();
+    expect(atelier.isFixedPortsForced).toBe(false);
+    expect(atelier.localSettings.isPresent).toBe(true);
+    expect(ledger.localSettings.isPresent).toBe(false);
+    expect(atelierSettings.values.SELO_WORKTREE).toBe("always");
+    expect(atelierSettings.warning).toBeNull();
   });
 
   it("suggests a ticket and sizes a to-do without Claude Code, in the shape the API validates", async () => {

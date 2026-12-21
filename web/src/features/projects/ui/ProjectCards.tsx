@@ -6,7 +6,7 @@ import type { ProjectOverview } from "../data/projectView.ts";
 import { LiveDots, StateBar, type LiveItem } from "./ProjectParts.tsx";
 import styles from "./ProjectCards.module.css";
 
-// projects FR-02: one card per project; FR-30: its gear, beside the card's button, opens its « Réglages selo ».
+// projects FR-02: one card per project; FR-30: its gear, beside the card's button, opens its « Réglages du projet » (FR-31).
 export function ProjectCards({
   projects,
   liveOf,

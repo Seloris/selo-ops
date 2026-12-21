@@ -861,3 +861,89 @@ export function OrchestratorIcon() {
     </svg>
   );
 }
+
+// « Où c’est stocké » (projects FR-38).
+export function MapIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z" />
+      <path d="M9 4v14M15 6v14" />
+    </svg>
+  );
+}
+
+export function EyeIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+export function BookIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z" />
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+    </svg>
+  );
+}
+
+// Read, never written here.
+export function LockIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+export function PersonIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </svg>
+  );
+}
+
+export function TeamIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="9" cy="8" r="3.5" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+      <path d="M15.5 14.5A5 5 0 0 1 21.5 19" />
+    </svg>
+  );
+}
+
+// Kept out of git.
+export function UnversionedIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M4 4l16 16" />
+      <circle cx="6" cy="19" r="2" />
+      <path d="M6 7v10" />
+    </svg>
+  );
+}
+
+export function InfoIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 8h.01M11 12h1v5h1" />
+    </svg>
+  );
+}
+
+export function ArrowRightIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}

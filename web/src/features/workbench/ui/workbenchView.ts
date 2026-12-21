@@ -110,8 +110,6 @@ const REFUSALS: Record<string, MessageKey> = {
   run_changed: "workbench.error.researchRunChanged",
   stop_not_landed: "workbench.error.researchNotStopped",
   no_job_id: "workbench.error.researchNoJob",
-  manifest_missing: "workbench.error.manifestMissing",
-  manifest_write_failed: "workbench.error.manifestWriteFailed",
   git_failed: "workbench.error.gitFailed",
   // `session` BR-68: a start held by the quota.
   quota_near: "workbench.error.quotaNear",

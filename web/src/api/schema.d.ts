@@ -12730,6 +12730,11 @@ export interface components {
                     message: string;
                 } | null;
             } | null;
+            isFixedPortsForced: boolean;
+            localSettings: {
+                isPresent: boolean;
+                isIgnored: boolean | null;
+            };
         };
         CleanupPreview: {
             worktrees: components["schemas"]["CleanupWorktree"][];

@@ -1,0 +1,73 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { t } from "../../../shared/lib/i18n/index.ts";
+import { Toast } from "../../../shared/ui/Toast.tsx";
+import { useProjectLogosQuery } from "../../sessions/data/useProjectLogosQuery.ts";
+import { LogoTile } from "../../sessions/ui/ProjectLogo.tsx";
+import { logoOf } from "../../sessions/ui/projectLogo.ts";
+import { useProjectSettingsQuery } from "../../settings/data/useProjectSettingsQuery.ts";
+import { useSaveProjectSettingsMutation, type ProjectSettingChanges } from "../../settings/data/useSaveProjectSettingsMutation.ts";
+import { useBaseBranchQuery, useSaveBaseBranchMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
+import { projectsKeys } from "../data/projectsKeys.ts";
+import { useSettingsOverviewQuery } from "../data/useSettingsOverviewQuery.ts";
+import { ProjectSettingsDialog } from "../ui/ProjectSettingsDialog.tsx";
+import { baseBranchErrorText } from "../ui/projectSettings.ts";
+
+const codeOf = (error: Error) => (error instanceof WorkbenchFailure ? error.code : null);
+
+// projects FR-31: « Réglages du projet » of a project, over whatever page opened it (the projects page, Sessions live's
+// « Réglages », `sessions-live` FR-232), its reads and saves, and its toast over it.
+export function ProjectSettingsWindow({ project, onClose }: { project: { id: string; name: string; root: string }; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const overview = useSettingsOverviewQuery(project.id);
+  const settings = useProjectSettingsQuery(project.id);
+  const saveSettings = useSaveProjectSettingsMutation();
+  const baseBranch = useBaseBranchQuery(project.id, true);
+  const saveBaseBranch = useSaveBaseBranchMutation(project.id);
+  const logos = useProjectLogosQuery();
+  const [toast, setToast] = useState<{ id: number; title: string } | null>(null);
+  const toastId = useRef(0);
+  const showToast = (title: string) => {
+    toastId.current += 1;
+    setToast({ id: toastId.current, title });
+  };
+
+  const onSaveSettings = (changes: ProjectSettingChanges) =>
+    saveSettings.mutate(
+      { projectId: project.id, changes },
+      {
+        onSuccess: () => {
+          showToast(t("projects.settings.saved"));
+          // Place B's state (FR-38): the file may have just been written.
+          void queryClient.invalidateQueries({ queryKey: projectsKeys.settingsOverview(project.id) });
+        },
+      },
+    );
+
+  return (
+    <ProjectSettingsDialog
+      projectName={project.name}
+      root={project.root}
+      logo={<LogoTile logo={logoOf(project.name, logos.data?.[project.id])} size="xs" />}
+      state={{ overview: overview.data, error: overview.isError ? overview.error.message : null }}
+      selo={{
+        settings: settings.data,
+        error: settings.isError ? settings.error.message : null,
+        saving: saveSettings.isPending ? saveSettings.variables.changes : undefined,
+        saveError: saveSettings.isError ? { message: saveSettings.error.message, isChoice: saveSettings.variables.changes.choice !== undefined } : null,
+        onSave: onSaveSettings,
+      }}
+      baseBranch={{
+        data: baseBranch.data,
+        readError: baseBranch.isError ? baseBranchErrorText(codeOf(baseBranch.error)) : null,
+        saving: saveBaseBranch.isPending ? saveBaseBranch.variables : undefined,
+        saveError: saveBaseBranch.isError ? baseBranchErrorText(codeOf(saveBaseBranch.error)) : null,
+        onSave: (branch) => saveBaseBranch.mutate(branch, { onSuccess: () => showToast(t("projects.repo.saved", { branch })) }),
+      }}
+      onClose={onClose}
+    >
+      {/* Over the window: the page under it is out of reach while it is open. */}
+      {toast && <Toast key={toast.id} title={toast.title} duration={3_500} closeLabel={t("projects.toast.close")} onClose={() => setToast(null)} />}
+    </ProjectSettingsDialog>
+  );
+}

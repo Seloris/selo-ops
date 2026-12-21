@@ -6065,12 +6065,35 @@
               "files",
               "filesError"
             ]
+          },
+          "isFixedPortsForced": {
+            "type": "boolean"
+          },
+          "localSettings": {
+            "type": "object",
+            "properties": {
+              "isPresent": {
+                "type": "boolean"
+              },
+              "isIgnored": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "isPresent",
+              "isIgnored"
+            ]
           }
         },
         "required": [
           "manifest",
           "manifestError",
-          "companion"
+          "companion",
+          "isFixedPortsForced",
+          "localSettings"
         ]
       },
       "CleanupPreview": {

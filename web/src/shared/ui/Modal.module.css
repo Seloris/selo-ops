@@ -25,7 +25,7 @@
 }
 
 .box {
-  width: min(880px, calc(100% - 32px));
+  width: min(var(--box-w, 880px), calc(100% - 32px));
   /* In viewport units: a percentage of the grid cell would let the box grow with its content. */
   max-height: calc(100dvh - 64px);
   display: flex;
@@ -40,7 +40,7 @@
 
 /* A tall, wide box: its body lays out its own panes, which scroll on their own. */
 .wide {
-  width: min(1280px, calc(100% - 32px));
+  width: min(var(--box-w, 1280px), calc(100% - 32px));
   height: calc(100dvh - 64px);
 }
 

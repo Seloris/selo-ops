@@ -259,14 +259,16 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const autoCleanups = new Map<string, AutoCleanup>();
   const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots, landings: landingReader, folderOpener, lastAutoCleanup: (id) => autoCleanups.get(id) ?? null });
   const journal = createJournalService({ projects, opsExport, git: createGitDiffReader(), landings: sessionLandings });
-  app.use(projectsRoutes({ projects, journal, settingsOverview: settingsOverview ?? createSettingsOverviewService({ projects, git: createGitDiffReader(), manifests: createSeloFeedManifestReader({ pluginsFile: claudePluginsFile }) }) }));
+  const serverSettings = createServerSettingsStore(appSettings);
+  const isFixedPortsForced = async (projectId: string) => (await serverSettings.read()).projects[projectId]?.isFixedPortsForced === true;
+  app.use(projectsRoutes({ projects, journal, settingsOverview: settingsOverview ?? createSettingsOverviewService({ projects, git: createGitDiffReader(), manifests: createSeloFeedManifestReader({ pluginsFile: claudePluginsFile }), isFixedPortsForced }) }));
   // `server` BR-01 to BR-11: the dev servers of each project's checkouts; the keeper's tick runs in the server alone.
   const servers = createServerService({
     projects,
     slots,
     runner: serverRunner,
     system: serverSystem,
-    settings: createServerSettingsStore(appSettings),
+    settings: serverSettings,
     // `servers` FR-03: a session's title (`session` BR-75), the list's; open while neither ended nor archived, linked while not archived.
     sessions: async (withTitles) => {
       const titles = withTitles ? new Map((await sessions.all()).sessions.map((s) => [s.id, s.title])) : new Map<string, string>();

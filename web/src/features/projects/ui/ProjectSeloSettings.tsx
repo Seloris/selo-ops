@@ -2,112 +2,142 @@ import { useState } from "react";
 import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
+import { InfoIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
 import { FLOW, INHERIT, isBranchName, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, type FlowSetting } from "../../settings/ui/settingsForm.ts";
-import styles from "./ProjectView.module.css";
+import { changedCount, flowHeadText } from "./projectSettings.ts";
+import { Mono } from "./SettingsPlaces.tsx";
+import styles from "./ProjectSettingsDialog.module.css";
 
 type Settings = components["schemas"]["ProjectSeloSettings"];
 type Changes = components["schemas"]["ProjectSeloSettingChanges"];
 
-const flowWord = (setting: FlowSetting, value: string) => t(`settings.flow.${setting.name}.${value}` as MessageKey);
-// « Branche cible » between « Merge » and « Réflexion », as `settings` BR-32 lists them.
-const BEFORE_TARGET = FLOW.findIndex((f) => f.key === "SELO_REFLECTION");
-
-// projects FR-26, FR-27: the project's « Revue », then « Avancé », folded, its own flow settings, each « Hérité » or one
-// of its values.
-export function ProjectSeloSettings({
-  projectName,
-  settings,
-  error,
-  saving,
-  saveError,
-  onSave,
-}: {
-  projectName: string;
+export interface SeloSettingsState {
   // undefined while read.
   settings: Settings | undefined;
   // The read's failure.
   error: string | null;
   // The choice being saved, shown at once; a failed save then shows the file's again.
   saving: Changes | undefined;
-  saveError: string | null;
+  // A failed save, said in the group whose setting it saved.
+  saveError: { message: string; isChoice: boolean } | null;
   // Only the key changed, or the « Revue » chosen: the server writes its « Relecture du code » (`settings` BR-34).
   onSave: (changes: Changes) => void;
-}) {
-  if (error !== null) return <ErrorMessage>{error}</ErrorMessage>;
+}
+
+const flowWord = (setting: FlowSetting, value: string) => t(`settings.flow.${setting.name}.${value}` as MessageKey);
+const byName = (name: string) => FLOW.filter((f) => f.name === name);
+// projects FR-26: the nine flow settings in three themes; « Branche cible » closes « Commits et branches ».
+const THEMES = [
+  { title: "projects.flow.theme.questions", settings: [...byName("questions"), ...byName("reflection")], hasTarget: false },
+  { title: "projects.flow.theme.commits", settings: [...byName("commits"), ...byName("singleCommit"), ...byName("worktree")], hasTarget: true },
+  { title: "projects.flow.theme.reviews", settings: [...byName("review"), ...byName("codeReview"), ...byName("merge")], hasTarget: false },
+] as const satisfies readonly { title: MessageKey; settings: FlowSetting[]; hasTarget: boolean }[];
+
+// projects FR-26: « Revue », two cards, each with what stops the person; « Personnalisé » said while « Déroulé du travail »
+// sets another « Relecture du code » (`settings` BR-34).
+export function ReviewChoices({ state, name }: { state: SeloSettingsState; name: string }) {
+  const { settings, saving, saveError, onSave } = state;
+  if (settings === undefined) return null;
+  const choice = shownChoiceOf(settings, saving);
+  return (
+    <>
+      <fieldset className={styles.choices} disabled={settings.state === "unreadable"}>
+        <legend className={styles.hidden}>{t("settings.choice.label")}</legend>
+        {REVIEW_CHOICES.map((c) => (
+          <label key={c} className={styles.choice}>
+            <input type="radio" className={styles.radio} name={name} checked={choice === c} onChange={() => onSave({ choice: c })} />
+            <span className={styles.choiceBody}>
+              <b>{t(`settings.choice.${c}`)}</b>
+              <span>{t(`settings.choice.${c}Desc`)}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {choice === "custom" && (
+        <p className={styles.note}>
+          <span className={`${styles.tag} ${styles.tagWarn}`}>{t("settings.choice.custom")}</span> {t("projects.review.custom")}
+        </p>
+      )}
+      {saveError?.isChoice && <ErrorMessage>{t("projects.settings.saveFailed", { message: saveError.message })}</ErrorMessage>}
+    </>
+  );
+}
+
+// projects FR-26, FR-27: « Déroulé du travail », folded by default, its head counting the settings this project sets; each
+// setting « Hérité » or one of its values, with its help line.
+export function FlowSettings({ state }: { state: SeloSettingsState }) {
+  const [isOpen, setOpen] = useState(false);
+  const { settings, saving, saveError, onSave } = state;
   if (settings === undefined) return null;
   const isUnreadable = settings.state === "unreadable";
   const reason = settings.error;
-  const choice = shownChoiceOf(settings, saving);
   const inherited = (label: string) => t("projects.settings.inherited", { value: label });
-  const row = (setting: FlowSetting) => (
-    <div key={setting.key} className={styles.seloSetting}>
-      <span className={styles.seloSettingName}>{t(`settings.flow.${setting.name}.label` as MessageKey)}</span>
-      <div className={styles.seloSettingControl}>
-      <Segmented
-        label={t(`settings.flow.${setting.name}.label` as MessageKey)}
-        value={shownFlowOf(setting, settings, saving)}
-        onChange={(v) => onSave({ [setting.key]: v === INHERIT ? null : v })}
-        options={[{ value: INHERIT, label: inherited(flowWord(setting, settings.inherited[setting.key])) }, ...setting.values.map((v) => ({ value: v, label: flowWord(setting, v) }))]}
-      />
+  const row = (setting: FlowSetting) => {
+    const label = t(`settings.flow.${setting.name}.label` as MessageKey);
+    return (
+      <div key={setting.key} className={styles.row}>
+        <div className={styles.rowText}>
+          <span className={styles.rowLabel}>{label}</span>
+          <span className={styles.help}>{t(`projects.flow.help.${setting.name}` as MessageKey)}</span>
+          {setting.key === "SELO_CODE_REVIEW" && (
+            <span className={styles.linked}>
+              <InfoIcon />
+              {t("projects.flow.linked")}
+            </span>
+          )}
+        </div>
+        <div className={styles.control}>
+          <Segmented
+            label={label}
+            value={shownFlowOf(setting, settings, saving)}
+            onChange={(v) => onSave({ [setting.key]: v === INHERIT ? null : v })}
+            options={[{ value: INHERIT, label: inherited(flowWord(setting, settings.inherited[setting.key])) }, ...setting.values.map((v) => ({ value: v, label: flowWord(setting, v) }))]}
+          />
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
   return (
-    <section className={styles.seloSettings} aria-label={t("projects.settings.title")}>
-      <h3 className={styles.seloSettingsTitle}>{t("projects.settings.heading", { project: projectName })}</h3>
+    <>
       {isUnreadable && reason && (
         <ErrorMessage>
           {reason.reason === "json"
             ? reason.line !== null
-              ? t("settings.unreadable.json", { path: settings.path, line: reason.line, column: reason.column ?? 1 })
-              : t("settings.unreadable.jsonNoPosition", { path: settings.path })
-            : t(`settings.unreadable.${reason.reason}`, { path: settings.path })}
+              ? t("projects.flow.unreadable.json", { path: settings.path, line: reason.line, column: reason.column ?? 1 })
+              : t("projects.flow.unreadable.jsonNoPosition", { path: settings.path })
+            : t(`projects.flow.unreadable.${reason.reason}`, { path: settings.path })}
         </ErrorMessage>
       )}
-      <fieldset className={styles.seloSettingsRows} disabled={isUnreadable}>
-        <div className={styles.seloSetting}>
-          <span className={styles.seloSettingName}>{t("settings.choice.label")}</span>
-          <div className={styles.seloSettingControl}>
-            <Segmented
-              label={t("settings.choice.label")}
-              value={choice}
-              onChange={(next) => next !== "custom" && onSave({ choice: next })}
-              options={[
-                ...REVIEW_CHOICES.map((c) => ({ value: c, label: t(`settings.choice.${c}`) })),
-                // `settings` BR-34: derived from « Avancé », never chosen; shown only while it holds.
-                ...(choice === "custom" ? [{ value: "custom" as const, label: t("settings.choice.custom"), disabled: true, title: t("settings.choice.customHint") }] : []),
-              ]}
-            />
-          </div>
-        </div>
-        {/* What stops the person under each choice. */}
-        <ul className={styles.seloChoices}>
-          {REVIEW_CHOICES.map((c) => (
-            <li key={c}>
-              <b>{t(`settings.choice.${c}`)}</b> · {t(`settings.choice.${c}Desc`)}
-            </li>
+      <button type="button" className={styles.disclose} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+        <span className={`${styles.chev} ${isOpen ? styles.open : ""}`}>
+          <ChevronRightIcon />
+        </span>
+        {flowHeadText(changedCount(settings.values))}
+      </button>
+      {isOpen && (
+        <fieldset className={styles.fields} disabled={isUnreadable}>
+          {THEMES.map((theme) => (
+            <div key={theme.title} className={styles.theme}>
+              <h4 className={styles.sub}>{t(theme.title)}</h4>
+              {theme.settings.map(row)}
+              {theme.hasTarget && <TargetRow settings={settings} saving={saving} onSave={onSave} />}
+            </div>
           ))}
-        </ul>
-        <details className={styles.seloAdvanced}>
-          <summary>{t("projects.settings.advanced")}</summary>
-          <div className={styles.seloSettingsRows}>
-            {FLOW.slice(0, BEFORE_TARGET).map(row)}
-            <TargetRow settings={settings} saving={saving} onSave={onSave} />
-            {FLOW.slice(BEFORE_TARGET).map(row)}
-          </div>
-        </details>
-      </fieldset>
-      <small className={styles.seloSettingsNote}>{t("projects.settings.where")}</small>
-      {saveError !== null && <ErrorMessage>{t("projects.settings.saveFailed", { message: saveError })}</ErrorMessage>}
+        </fieldset>
+      )}
+      <p className={styles.foot}>
+        <Mono text={t("projects.settings.where")} />
+      </p>
+      {saveError && !saveError.isChoice && <ErrorMessage>{t("projects.settings.saveFailed", { message: saveError.message })}</ErrorMessage>}
       {/* `settings` BR-10: shown while the file exists and git does not ignore it. */}
       {settings.warning === "not_ignored" && (
-        <p role="status" className={styles.seloSettingsWarning}>
+        <p role="status" className={styles.warning}>
           {t("projects.settings.notIgnored")}
         </p>
       )}
-    </section>
+    </>
   );
 }
 
@@ -128,21 +158,26 @@ function TargetRow({ settings, saving, onSave }: { settings: Settings; saving: C
   const label = t("settings.flow.target.label");
   return (
     <>
-      <div className={styles.seloSetting}>
-        <span className={styles.seloSettingName}>{label}</span>
-        <TextInput
-          aria-label={label}
-          aria-invalid={isInvalid}
-          value={typed ?? held ?? ""}
-          placeholder={t("projects.settings.inherited", { value: settings.inherited.SELO_TARGET ?? t("settings.flow.target.base") })}
-          spellCheck={false}
-          onChange={(event) => {
-            setTyped(event.target.value);
-            setInvalid(false);
-          }}
-          onBlur={save}
-          onKeyDown={(event) => event.key === "Enter" && save()}
-        />
+      <div className={styles.row}>
+        <div className={styles.rowText}>
+          <span className={styles.rowLabel}>{label}</span>
+          <span className={styles.help}>{t("projects.flow.help.target")}</span>
+        </div>
+        <div className={`${styles.control} ${styles.field}`}>
+          <TextInput
+            aria-label={label}
+            aria-invalid={isInvalid}
+            value={typed ?? held ?? ""}
+            placeholder={t("projects.settings.inherited", { value: settings.inherited.SELO_TARGET ?? t("settings.flow.target.base") })}
+            spellCheck={false}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setInvalid(false);
+            }}
+            onBlur={save}
+            onKeyDown={(event) => event.key === "Enter" && save()}
+          />
+        </div>
       </div>
       {isInvalid && <ErrorMessage>{t("projects.settings.invalidBranch")}</ErrorMessage>}
     </>

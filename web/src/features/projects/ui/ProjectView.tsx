@@ -53,7 +53,6 @@ export function ProjectView({
   onCopy,
   onOpenWorkbench,
   onOpenSettings,
-  seloSettings,
 }: {
   project: ProjectOverview;
   // The file open in the panel, marked in the lists.
@@ -79,8 +78,6 @@ export function ProjectView({
   onOpenWorkbench: (tab: "landings" | "ideas", pr?: string) => void;
   // projects FR-31: « Réglages du projet », from the gear beside its name.
   onOpenSettings: () => void;
-  // projects FR-26: the project's own « Réglages selo », under its facts.
-  seloSettings: ReactNode;
 }) {
   const open = p.blueprints.filter(isOpenBlueprint);
   const { listed, legacy } = blueprintLists(p.blueprints);
@@ -286,7 +283,6 @@ export function ProjectView({
             </dd>
           </div>
         </dl>
-        {seloSettings}
         {p.error && (
           <ErrorMessage>
             {t("projects.view.error")} : {p.error}

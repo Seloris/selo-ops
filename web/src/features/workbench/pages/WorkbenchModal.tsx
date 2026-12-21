@@ -42,11 +42,9 @@ import {
   useLaunchLandingMutation,
   useLaunchTrainMutation,
   useLaunchQaMutation,
-  useBaseBranchQuery,
   useCleanupMutation,
   useCleanupQuery,
   useOpenWorktreeMutation,
-  useSaveBaseBranchMutation,
   useQaRunQuery,
   useQaRunsQuery,
   useRemoveLandingMutation,
@@ -82,7 +80,6 @@ import { TicketDetail } from "../ui/TicketDetail.tsx";
 import type { TicketDraft } from "../ui/TicketForm.tsx";
 import { EntryDetail, Gone, LandedDetail, LandingQueue, LaunchButton } from "../ui/WorkbenchParts.tsx";
 import { errorText, launchAvailability, moveErrorText, reviewSessionOf, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
-import { ProjectSettingsDialog } from "../ui/ProjectSettingsDialog.tsx";
 import { CleanupDialog } from "../ui/CleanupDialog.tsx";
 import { autoCleanupText, cleanupToastOf } from "../ui/cleanup.ts";
 import styles from "./WorkbenchModal.module.css";
@@ -157,10 +154,6 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const launchTrain = useLaunchTrainMutation(projectId);
   const remove = useRemoveLandingMutation(projectId);
   const openFolder = useOpenWorktreeMutation(projectId);
-  // `workbench` FR-58: « Réglages du projet », its base branch read only while it is open.
-  const [isSettingsOpen, setSettingsOpen] = useState(false);
-  const baseBranch = useBaseBranchQuery(projectId, isSettingsOpen);
-  const saveBaseBranch = useSaveBaseBranchMutation(projectId);
   // `workbench` FR-59: « Nettoyer les worktrees », its worktrees read only while it is open.
   const [isCleanupOpen, setCleanupOpen] = useState(false);
   const cleanupList = useCleanupQuery(projectId, isCleanupOpen);
@@ -717,14 +710,9 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       title={t("workbench.page.title", { project: project?.name ?? "…" })}
       subtitle={[choice === null ? null : t("settings.choice.shown", { choice: t(`settings.choice.${choice}`) }), autoCleanupText(project?.autoCleanup ?? null)].filter((s) => s !== null).join(" · ") || undefined}
       aside={
-        <>
-          <Button size="sm" onClick={() => setCleanupOpen(true)}>
-            {t("workbench.cleanup.open")}
-          </Button>
-          <Button size="sm" onClick={() => setSettingsOpen(true)}>
-            {t("workbench.settings.open")}
-          </Button>
-        </>
+        <Button size="sm" onClick={() => setCleanupOpen(true)}>
+          {t("workbench.cleanup.open")}
+        </Button>
       }
       size="wide"
       inline={isInline}
@@ -960,19 +948,6 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         }}
         onCancel={() => setDeleting(null)}
       />
-      {isSettingsOpen && (
-        <ProjectSettingsDialog
-          baseBranch={baseBranch.data}
-          readError={baseBranch.isError ? errorText(codeOf(baseBranch.error)) : null}
-          saving={saveBaseBranch.isPending ? saveBaseBranch.variables : undefined}
-          saveError={saveBaseBranch.isError ? errorText(codeOf(saveBaseBranch.error)) : null}
-          onSave={(branch) => saveBaseBranch.mutate(branch, { onSuccess: () => showToast(t("workbench.settings.saved", { branch }), "done") })}
-          onClose={() => {
-            saveBaseBranch.reset();
-            setSettingsOpen(false);
-          }}
-        />
-      )}
       {isGenerating && reportedRun !== null && (
         <QaTicketsDialog
           initial={generationOf(reportedRun, tickets.data?.tickets ?? [])}

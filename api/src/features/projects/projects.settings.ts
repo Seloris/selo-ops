@@ -6,6 +6,7 @@ import { z } from "zod";
 import { AppError, BusinessRuleError } from "../../shared/errors.js";
 import type { GitDiffReader } from "../sessions/sessions.git.js";
 import { pluginOf } from "../servers/servers.runner.js";
+import { isIgnoredByGit } from "../settings/settings.file.js";
 import { companionOf, homePrefix } from "./projects.home.js";
 import { DEFAULT_BASE_BRANCH, MANIFEST_FILE } from "./projects.manifest.js";
 import { CHANGELOG_MODES, type SettingsManifest, type SettingsOverview } from "./projects.schema.js";
@@ -13,6 +14,8 @@ import type { ProjectService } from "./projects.service.js";
 
 const run = promisify(execFile);
 const MANIFEST_TIMEOUT_MS = 15_000;
+// `settings` BR-08: the project's own flow settings, in its base checkout.
+const LOCAL_SETTINGS = ".claude/settings.local.json";
 
 // `project` BR-32: a project's manifest as selo resolves it, from its selo home.
 export interface ProjectManifestReader {
@@ -78,17 +81,26 @@ export function createSeloFeedManifestReader({ pluginsFile }: { pluginsFile: str
 // machine through the page.
 export const withoutUserinfo = (url: string) => url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*@/i, "$1");
 
+// `settings` BR-10, `projects` FR-38's place B: whether the project's own file exists, and whether git ignores it.
+export const localSettingsOf = async (root: string): Promise<SettingsOverview["localSettings"]> => ({
+  isPresent: existsSync(join(root, LOCAL_SETTINGS)),
+  isIgnored: await isIgnoredByGit(root, LOCAL_SETTINGS),
+});
+
 const partError = (error: unknown, code: string) => (error instanceof AppError ? { code: error.code, message: error.message } : { code, message: error instanceof Error ? error.message : String(error) });
 
-// `projects` FR-31 to FR-34, `project` BR-32: read each time it is asked; a part that fails gives its error, the others served.
+// `projects` FR-31 to FR-34, FR-38,`project` BR-32: read each time it is asked; a part that fails gives its error, the others served.
 export function createSettingsOverviewService({
   projects,
   git,
   manifests,
+  isFixedPortsForced,
 }: {
   projects: Pick<ProjectService, "baseOf">;
   git: Pick<GitDiffReader, "branchTree" | "remoteUrl">;
   manifests: ProjectManifestReader;
+  // `server` BR-08: the servers' settings, Selo Ops' own.
+  isFixedPortsForced: (projectId: string) => Promise<boolean>;
 }) {
   // `project` BR-29: a shared companion's own folder only; a companion of its own its top, less any folder holding another
   // project's manifest.
@@ -128,14 +140,16 @@ export function createSettingsOverviewService({
   return {
     overview: async (projectId: string): Promise<SettingsOverview> => {
       const { root, baseBranch } = projects.baseOf(projectId);
-      const [manifest, companion] = await Promise.all([
+      const [manifest, companion, isForced, localSettings] = await Promise.all([
         manifests.read(root).then(
           (m) => ({ manifest: m, manifestError: null }),
           (error: unknown) => ({ manifest: null, manifestError: partError(error, "manifest_unreadable") }),
         ),
         companionPart(root, baseBranch ?? DEFAULT_BASE_BRANCH),
+        isFixedPortsForced(projectId),
+        localSettingsOf(root),
       ]);
-      return { ...manifest, companion };
+      return { ...manifest, companion, isFixedPortsForced: isForced, localSettings };
     },
   };
 }

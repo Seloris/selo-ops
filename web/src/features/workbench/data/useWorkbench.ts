@@ -171,7 +171,7 @@ export function useRemoveLandingMutation(projectId: string) {
   });
 }
 
-// `workbench` FR-58: the base branch and the local branches, read while « Réglages du projet » is open (git runs behind it,
+// `projects` FR-39: the base branch and the local branches, read while « Réglages du projet » is open (git runs behind it,
 // `session` BR-01: never on the 5 s refresh).
 export function useBaseBranchQuery(projectId: string, isOpen: boolean) {
   return useQuery({
@@ -185,7 +185,7 @@ export function useBaseBranchQuery(projectId: string, isOpen: boolean) {
   });
 }
 
-// `workbench` FR-58, `project` BR-15: the manifest written, then every reader of the base branch read again.
+// `projects` FR-39, `project` BR-15: the manifest written, then every reader of the base branch read again.
 export function useSaveBaseBranchMutation(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({

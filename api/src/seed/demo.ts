@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { Database } from "../db/client.js";
@@ -708,6 +708,10 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   const repoOf = (project: string) => `${ROOT}/${project}/.git`;
   const rootOf = (s: DemoSession) => (s.worktree ? `${ROOT}/${s.project}/.claude/worktrees/${s.worktree}` : `${ROOT}/${s.project}`);
   for (const [name, p] of Object.entries(PROJECTS)) if (name !== "selo-ops") writeProjectRepository(`${ROOT}/${name}`, p.branch);
+  // `projects` FR-38's place B: atelier-web's own flow settings, ignored by git as `settings` BR-10 asks.
+  writeJson(`${ROOT}/atelier-web/.claude`, "settings.local.json", { env: { SELO_WORKTREE: "always", SELO_CODE_REVIEW: "always" } });
+  mkdirSync(`${ROOT}/atelier-web/.git/info`, { recursive: true });
+  appendFileSync(`${ROOT}/atelier-web/.git/info/exclude`, "\n.claude/settings.local.json\n");
   const realShas = writeDiffRepository(`${ROOT}/selo-ops`, PROJECTS["selo-ops"]?.branch ?? "main");
 
   // `project` BR-01: each project's planning, its worktrees' own blueprints in their folder.

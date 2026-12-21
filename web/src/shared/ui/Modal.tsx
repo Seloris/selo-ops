@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "./Button.tsx";
 import { IconButton } from "./IconButton.tsx";
 import { CloseIcon, CollapseIcon, ExpandIcon } from "./icons.tsx";
@@ -15,6 +15,7 @@ export function Modal({
   subtitle,
   aside,
   size = "md",
+  width,
   fullscreen,
   footer,
   inline = false,
@@ -26,6 +27,8 @@ export function Modal({
   subtitle?: ReactNode;
   aside?: ReactNode;
   size?: "md" | "wide" | "full";
+  // The box's own width in px, in place of its size's (still within the screen).
+  width?: number;
   closeLabel: string;
   fullscreen?: { enter: string; exit: string };
   footer?: ReactNode;
@@ -113,7 +116,10 @@ export function Modal({
         if (!inline && event.target === event.currentTarget && pressTarget.current === event.currentTarget) event.currentTarget.close();
       }}
     >
-      <div className={[styles.box, size === "md" ? "" : styles.wide, isFull || size === "full" ? styles.full : ""].filter(Boolean).join(" ")}>
+      <div
+        className={[styles.box, size === "md" ? "" : styles.wide, isFull || size === "full" ? styles.full : ""].filter(Boolean).join(" ")}
+        style={width === undefined ? undefined : ({ "--box-w": `${width}px` } as CSSProperties)}
+      >
         <div className={isTitleWrapped ? `${styles.head} ${styles.titleWrapped}` : styles.head}>
           <div className={styles.titles}>
             <h2 id={titleId} className={styles.title}>

@@ -297,6 +297,11 @@ export const settingsOverviewSchema = z
     manifestError: partErrorSchema.nullable(),
     // Null for an attached project.
     companion: settingsCompanionSchema.nullable(),
+    // `server` BR-08: Selo Ops' own « Ports fixes », whatever the manifest says.
+    isFixedPortsForced: z.boolean(),
+    // `settings` BR-10, `projects` FR-38's place B: the base checkout's `.claude/settings.local.json`; `isIgnored` null when
+    // git cannot say.
+    localSettings: z.object({ isPresent: z.boolean(), isIgnored: z.boolean().nullable() }),
   })
   .meta({ id: "SettingsOverview" });
 export type SettingsOverview = z.infer<typeof settingsOverviewSchema>;

@@ -22,7 +22,8 @@ const SELO_FEED = fileURLToPath(new URL("../../../plugins/selo-feed", import.met
 function repoIn(cwd: string, branch: string) {
   const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
   git("init", "-q", "-b", branch);
-  for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as [string, string][]) git("config", key, value);
+  // The machine's own global ignore list stays out of the test (`settings` BR-10).
+  for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"], ["core.excludesFile", join(cwd, ".git", "no-excludes")]] as [string, string][]) git("config", key, value);
   const write = (files: Record<string, string>) => {
     for (const [file, content] of Object.entries(files)) {
       mkdirSync(dirname(join(cwd, file)), { recursive: true });
@@ -92,6 +93,14 @@ describe("GET /v1/projects/:id/settings-overview", () => {
     const companion = repoIn(top, branch);
     ctx.seed.project(buildProjectFile({ root, baseBranch: "trunk", detached: true }));
     return { id: rootKeyOf(root), companion, at: (file: string) => (home === "" ? file : `${home}/${file}`) };
+  };
+
+  // The project's own flow settings file, uncommitted; gives the checkout's folder.
+  const localSettingsIn = (name: string) => {
+    const root = folder(name);
+    mkdirSync(join(root, ".claude"), { recursive: true });
+    writeFileSync(join(root, ".claude", "settings.local.json"), "{\"env\":{\"SELO_REVIEW\":\"always\"}}\n");
+    return root;
   };
 
   const overviewOf = async (id: string) => {
@@ -289,7 +298,7 @@ describe("GET /v1/projects/:id/settings-overview", () => {
     const root = folder("ledger");
     const git = { ...createGitDiffReader(), branchTree: () => Promise.reject(new GitFailedError()) };
     const manifest = { baseBranch: "trunk", selo: null, language: { chat: "fr", repo: "en" }, changelog: "file" as const, fixedPorts: false, components: [], services: [], warnings: [] };
-    const service = createSettingsOverviewService({ projects: { baseOf: () => ({ root, baseBranch: "trunk" }) }, git, manifests: { read: () => Promise.resolve(manifest) } });
+    const service = createSettingsOverviewService({ projects: { baseOf: () => ({ root, baseBranch: "trunk" }) }, git, manifests: { read: () => Promise.resolve(manifest) }, isFixedPortsForced: () => Promise.resolve(false) });
 
     // Act
     const overview = await service.overview("ledger");
@@ -298,6 +307,71 @@ describe("GET /v1/projects/:id/settings-overview", () => {
     expect(overview.companion?.files).toBeNull();
     expect(overview.companion?.filesError?.code).toBe("companion_unreadable");
     expect(overview.manifest?.baseBranch).toBe("trunk");
+  });
+
+  // `projects` FR-38's place E, `server` BR-08.
+  it("says Selo Ops does not force the fixed ports until the servers' settings force them", async () => {
+    // Arrange
+    const id = attached("ledger");
+    const before = await overviewOf(id);
+
+    // Act
+    await request(ctx.app).put(`/v1/servers/${id}/settings`).send({ isFixedPortsForced: true }).expect(200);
+    const after = await overviewOf(id);
+
+    // Assert
+    expect(before.isFixedPortsForced).toBe(false);
+    expect(after.isFixedPortsForced).toBe(true);
+    expect(after.manifest?.fixedPorts).toBe(false);
+  });
+
+  // `projects` FR-38's place B, `settings` BR-10.
+  it("says the project's own settings file is absent", async () => {
+    // Arrange
+    const id = attached("ledger");
+
+    // Act
+    const overview = await overviewOf(id);
+
+    // Assert
+    expect(overview.localSettings).toEqual({ isPresent: false, isIgnored: false });
+  });
+
+  it("says the project's own settings file is present and ignored by git", async () => {
+    // Arrange
+    const id = attached("ledger");
+    const root = localSettingsIn("ledger");
+    appendFileSync(join(root, ".git", "info", "exclude"), "\n.claude/settings.local.json\n");
+
+    // Act
+    const overview = await overviewOf(id);
+
+    // Assert
+    expect(overview.localSettings).toEqual({ isPresent: true, isIgnored: true });
+  });
+
+  it("says the project's own settings file is present and not ignored by git", async () => {
+    // Arrange
+    const id = attached("ledger");
+    localSettingsIn("ledger");
+
+    // Act
+    const overview = await overviewOf(id);
+
+    // Assert
+    expect(overview.localSettings).toEqual({ isPresent: true, isIgnored: false });
+  });
+
+  it("says git cannot tell whether the file is ignored when the checkout is no repository", async () => {
+    // Arrange
+    const root = folder("plain");
+    ctx.seed.project(buildProjectFile({ root, baseBranch: "trunk" }));
+
+    // Act
+    const overview = await overviewOf(rootKeyOf(root));
+
+    // Assert
+    expect(overview.localSettings).toEqual({ isPresent: false, isIgnored: null });
   });
 
   it("returns 404 for a project the export does not list", async () => {

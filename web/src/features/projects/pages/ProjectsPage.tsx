@@ -31,9 +31,6 @@ import type { LiveItem } from "../ui/ProjectParts.tsx";
 import type { QuestionsState } from "../ui/QuestionsTab.tsx";
 import { DEBT_FILE, ProjectView } from "../ui/ProjectView.tsx";
 import { useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
-import { ProjectSeloSettings } from "../ui/ProjectSeloSettings.tsx";
-import { useProjectSettingsQuery } from "../../settings/data/useProjectSettingsQuery.ts";
-import { useSaveProjectSettingsMutation } from "../../settings/data/useSaveProjectSettingsMutation.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { devLaunchDefaultsOf } from "../../workbench/ui/devLaunch.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
@@ -41,8 +38,7 @@ import { parsePrefs, PREFS_KEY } from "../../sessions/ui/newSession.ts";
 import { AddProjectFailure, useAddProjectMutation, useFolderCheckQuery } from "../data/useAddProject.ts";
 import { addErrorText, folderNameOf } from "../ui/addProject.ts";
 import { AddProjectDialog } from "../ui/AddProjectDialog.tsx";
-import { ProjectSettingsDialog } from "../ui/ProjectSettingsDialog.tsx";
-import { useSettingsOverviewQuery } from "../data/useSettingsOverviewQuery.ts";
+import { ProjectSettingsWindow } from "./ProjectSettingsWindow.tsx";
 import styles from "./ProjectsPage.module.css";
 
 const PANEL_WIDTH_KEY = "selo-ops/projects/panel-width";
@@ -238,32 +234,6 @@ export function ProjectsPage() {
   };
 
   const toastId = useRef(0);
-  // projects FR-26: the project's own selo settings, saved at once, in its view and in its window (FR-31).
-  const projectSettings = useProjectSettingsQuery(project ? project.id : null);
-  const windowSettings = useProjectSettingsQuery(settingsProject ? settingsProject.id : null);
-  const settingsOverview = useSettingsOverviewQuery(settingsProject ? settingsProject.id : null);
-  const saveProjectSettings = useSaveProjectSettingsMutation();
-  const saveSettings = (projectId: string, changes: Parameters<typeof saveProjectSettings.mutate>[0]["changes"]) =>
-    saveProjectSettings.mutate(
-      { projectId, changes },
-      {
-        onSuccess: () => {
-          toastId.current += 1;
-          setToast({ id: toastId.current, title: t("projects.settings.saved") });
-        },
-      },
-    );
-  // What « Réglages selo » of a project shows, in its view and in its window.
-  const seloPropsOf = (p: ProjectOverview, read: typeof projectSettings) => {
-    const isHere = saveProjectSettings.variables?.projectId === p.id;
-    return {
-      projectName: p.name,
-      settings: read.data,
-      error: read.isError ? read.error.message : null,
-      saving: isHere && saveProjectSettings.isPending ? saveProjectSettings.variables?.changes : undefined,
-      saveError: isHere && saveProjectSettings.isError ? saveProjectSettings.error.message : null,
-    };
-  };
   const copy = async (prompt: string) => {
     toastId.current += 1;
     const isCopied = await copyText(prompt);
@@ -388,7 +358,6 @@ export function ProjectsPage() {
                     onCopy={(prompt) => void copy(prompt)}
                     onOpenWorkbench={(tab, pr) => openWorkbench(project.id, tab, undefined, pr)}
                     onOpenSettings={() => setAddress({ settings: project.id })}
-                    seloSettings={<ProjectSeloSettings {...seloPropsOf(project, projectSettings)} onSave={(changes) => saveSettings(project.id, changes)} />}
                   />
                 ) : (
                   <>
@@ -434,17 +403,7 @@ export function ProjectsPage() {
         </Drawer>
       </div>
       {!settingsProject && toastNode}
-      {settingsProject && (
-        <ProjectSettingsDialog
-          projectName={settingsProject.name}
-          state={{ overview: settingsOverview.data, error: settingsOverview.isError ? settingsOverview.error.message : null }}
-          seloSettings={<ProjectSeloSettings {...seloPropsOf(settingsProject, windowSettings)} onSave={(changes) => saveSettings(settingsProject.id, changes)} />}
-          onClose={() => setAddress({ settings: null })}
-        >
-          {/* Over the window: the page under it is out of reach while it is open. */}
-          {toastNode}
-        </ProjectSettingsDialog>
-      )}
+      {settingsProject && <ProjectSettingsWindow key={settingsProject.id} project={settingsProject} onClose={() => setAddress({ settings: null })} />}
       {isAdding && (
         <AddProjectDialog
           folder={{

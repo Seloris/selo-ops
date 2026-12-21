@@ -1,5 +1,173 @@
 import { describe, expect, it } from "vitest";
-import { changelogModeKey, filesByFolder } from "./projectSettings.ts";
+import type { components } from "../../../api/schema.d.ts";
+import {
+  baseBranchErrorText,
+  changedCount,
+  changelogModeKey,
+  filesByFolder,
+  flowHeadText,
+  inheritedLine,
+  localSettingsLine,
+  manifestStateText,
+  remoteText,
+  sectionInView,
+  sectionsOf,
+  uncommittedText,
+  type SectionId,
+} from "./projectSettings.ts";
+
+type Values = components["schemas"]["ProjectSeloSettings"]["values"];
+type Levels = components["schemas"]["FlowLevels"];
+
+const NONE: Values = {
+  SELO_QUESTIONS: null,
+  SELO_COMMITS: null,
+  SELO_SINGLE_COMMIT: null,
+  SELO_WORKTREE: null,
+  SELO_REVIEW: null,
+  SELO_CODE_REVIEW: null,
+  SELO_MERGE: null,
+  SELO_REFLECTION: null,
+  SELO_TARGET: null,
+};
+const LEVELS: Levels = {
+  SELO_QUESTIONS: "business",
+  SELO_COMMITS: "auto",
+  SELO_SINGLE_COMMIT: "off",
+  SELO_WORKTREE: "always",
+  SELO_REVIEW: "useful",
+  SELO_CODE_REVIEW: "useful",
+  SELO_MERGE: "auto",
+  SELO_TARGET: null,
+  SELO_REFLECTION: "notes",
+};
+
+describe("sectionsOf", () => {
+  it("orders an attached project's sections, without the companion's files", () => {
+    expect(sectionsOf(false)).toEqual(["places", "review", "flow", "repo", "config"]);
+  });
+
+  it("ends a detached project's with the companion's files", () => {
+    expect(sectionsOf(true)).toEqual(["places", "review", "flow", "repo", "config", "companion"]);
+  });
+});
+
+describe("sectionInView", () => {
+  // A content 831 px tall scrolling 1298 px, its sections' tops from the content's top when unscrolled.
+  const TOPS: [SectionId, number][] = [["places", 0], ["review", 878], ["flow", 1108], ["repo", 1346], ["config", 1700]];
+  const at = (scrolled: number) => sectionInView(TOPS.map(([id, top]) => [id, top - scrolled]), 831, scrolled, 1298 - scrolled);
+
+  it("marks the first section unscrolled, and the last one whose top passed the line near the top", () => {
+    expect(at(0)).toBe("places");
+    expect(at(300)).toBe("places");
+    expect(at(700)).toBe("review");
+  });
+
+  it("marks every section on a full scroll, in order, the last one at the end", () => {
+    const seen = [...new Set(Array.from({ length: 1299 }, (_, s) => at(s)))];
+    expect(seen).toEqual(["places", "review", "flow", "repo", "config"]);
+    expect(at(1298)).toBe("config");
+  });
+
+  it("marks the first section of a content that does not scroll", () => {
+    expect(sectionInView([["places", 0], ["review", 300]], 831, 0, 0)).toBe("places");
+  });
+});
+
+describe("manifestStateText", () => {
+  it("says the manifest equals its last commit, in the project or in the companion", () => {
+    expect(manifestStateText(false, false)).toBe("identique au dernier commit");
+    expect(manifestStateText(false, true)).toBe("identique au dernier commit du compagnon");
+  });
+
+  it("says the base branch waits for a commit in the repository holding the manifest", () => {
+    expect(manifestStateText(true, false)).toBe("modifié, à commiter dans le projet");
+    expect(manifestStateText(true, true)).toBe("modifié, à commiter dans le compagnon");
+  });
+
+  it("says nothing while the commit state is unread", () => {
+    expect(manifestStateText(null, false)).toBeNull();
+  });
+});
+
+describe("uncommittedText", () => {
+  it("names the repository to commit the base branch in", () => {
+    expect(uncommittedText(false)).toBe("modifié, à commiter dans le projet");
+    expect(uncommittedText(true)).toBe("modifié, à commiter dans le compagnon");
+  });
+});
+
+describe("localSettingsLine", () => {
+  it("says an absent file leaves everything inherited", () => {
+    expect(localSettingsLine({ isPresent: false, isIgnored: true }, NONE, false)).toEqual({ text: "Absent : tout est « Hérité » de C", tone: "muted" });
+  });
+
+  it("names the settings the file sets, and that git ignores it", () => {
+    expect(localSettingsLine({ isPresent: true, isIgnored: true }, { ...NONE, SELO_COMMITS: "ask", SELO_CODE_REVIEW: "useful" }, false)).toEqual({
+      text: "2 réglages posés : Commits, Relecture du code · ignoré par git",
+      tone: "ok",
+    });
+  });
+
+  it("counts one setting in the singular, « Branche cible » included", () => {
+    expect(localSettingsLine({ isPresent: true, isIgnored: null }, { ...NONE, SELO_TARGET: "develop" }, false)).toEqual({ text: "1 réglage posé : Branche cible", tone: "ok" });
+  });
+
+  it("warns while git does not ignore the file", () => {
+    expect(localSettingsLine({ isPresent: true, isIgnored: false }, { ...NONE, SELO_MERGE: "ask" }, false)).toEqual({ text: "1 réglage posé : Merge · pas ignoré par git", tone: "warn" });
+  });
+
+  it("says a present file that sets nothing", () => {
+    expect(localSettingsLine({ isPresent: true, isIgnored: true }, NONE, false)).toEqual({ text: "Aucun réglage posé : tout est « Hérité » de C · ignoré par git", tone: "ok" });
+  });
+
+  it("says an unreadable file, whatever it holds", () => {
+    expect(localSettingsLine({ isPresent: true, isIgnored: true }, NONE, true)).toEqual({ text: "Illisible · ignoré par git", tone: "warn" });
+  });
+
+  it("says only that the file is there while its settings are unread", () => {
+    expect(localSettingsLine({ isPresent: true, isIgnored: true }, null, false)).toEqual({ text: "Présent · ignoré par git", tone: "ok" });
+  });
+});
+
+describe("inheritedLine", () => {
+  it("counts the values « Hérité » shows and names the first three", () => {
+    expect(inheritedLine(LEVELS)).toBe("8 valeurs : Questions Métier, Commits Seuls, Un seul commit Non…");
+  });
+
+  it("counts « Branche cible » when it is set, by its branch", () => {
+    expect(inheritedLine({ ...LEVELS, SELO_TARGET: "develop" })).toBe("9 valeurs : Questions Métier, Commits Seuls, Un seul commit Non…");
+  });
+});
+
+describe("changedCount and flowHeadText", () => {
+  it("counts the settings the project sets", () => {
+    expect(changedCount(NONE)).toBe(0);
+    expect(changedCount({ ...NONE, SELO_COMMITS: "ask", SELO_TARGET: "develop" })).toBe(2);
+  });
+
+  it("heads « Réglages avancés » with its nine settings, and the changed ones when there are", () => {
+    expect(flowHeadText(0)).toBe("Réglages avancés · 9");
+    expect(flowHeadText(1)).toBe("Réglages avancés · 9 · 1 changé");
+    expect(flowHeadText(2)).toBe("Réglages avancés · 9 · 2 changés");
+  });
+});
+
+describe("remoteText", () => {
+  it("drops the scheme of the companion's remote", () => {
+    expect(remoteText("https://github.com/harbor-labs/selo-companion.git")).toBe("github.com/harbor-labs/selo-companion.git");
+    expect(remoteText("git@github.com:a/b.git")).toBe("git@github.com:a/b.git");
+  });
+});
+
+describe("baseBranchErrorText", () => {
+  it("words each refusal of the base branch by its code", () => {
+    expect(baseBranchErrorText("landing_running")).toBe("une session de merge du projet tourne, réessaie quand elle a fini");
+    expect(baseBranchErrorText("manifest_missing")).toBe("le checkout du projet n’a pas de selo.yaml lisible");
+    expect(baseBranchErrorText("git_failed")).toBe("les branches du dépôt sont illisibles");
+    expect(baseBranchErrorText(null)).toBe("erreur inconnue");
+  });
+});
 
 describe("filesByFolder", () => {
   it("groups the files by their folder, the home's own files first, each folder in order", () => {

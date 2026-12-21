@@ -170,17 +170,23 @@
   display: inline-flex;
 }
 
-/* sessions-live FR-106, FR-179: the band's second line, its quick accesses always on its right. */
+/* sessions-live FR-106, FR-179, FR-232: the band's second line, « Réglages » on its left, the other quick accesses on its right. */
 .actions {
   /* The band's width, its labels queried on it (a container on the band itself would trap the logo editor's popover). */
   container: project-band / inline-size;
   flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
   gap: 8px;
   padding: 2px 0 4px;
+}
+
+/* The clear gap between « Réglages » and the others. */
+.actionsGap {
+  flex: 1 1 24px;
+  min-width: 24px;
 }
 
 /* sessions-live FR-179: the server's state, in the servers page's dot tones. */
@@ -208,9 +214,14 @@
 }
 
 /* The labels whenever the band has room for them, the icons alone only when it lacks it. */
-@container project-band (max-width: 239.98px) {
+@container project-band (max-width: 329.98px) {
   .actionLabel {
     display: none;
+  }
+
+  .actionsGap {
+    flex-basis: 12px;
+    min-width: 12px;
   }
 }
 

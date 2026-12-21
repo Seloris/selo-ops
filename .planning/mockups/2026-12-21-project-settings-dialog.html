@@ -1,0 +1,2927 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette · Réglages du projet, depuis la liste et repensés</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count (sessions-live FR-100): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status colours, reused by the landing entries, the ticket types and the recette's verdicts (workbench FR-31, FR-42, FR-43): coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --qa-agent   a researcher's and a qa-tester's stripe, icon and category line (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
+   --effort, --effort-text   a ticket's size and quota shares (workbench FR-60): olive, its fill the stronger the bigger the effort, and the text on a full fill; no state, ticket type, lane nor agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   --qs-treated, --qs-discuss, --qs-changed   a question sheet's treated points, points in discussion and changed points (sessions-live FR-167, FR-170): emerald, fuchsia, yellow, from the bugs', the mockup lane's and the delta's tokens
+   --qs-decision, --qs-question, --qs-on-kind   a question sheet's point kind (sessions-live FR-170), its chip, icon and the open card's edge and tint: indigo for a decision, deep cyan for a question, and the text on a filled chip; no state colour
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --qa-agent: #0e6e80;
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
+    --effort: #5f6b12;
+    --effort-text: #ffffff;
+    --qs-decision: #4f46e5;
+    --qs-question: #0e7490;
+    --qs-on-kind: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --qa-agent: #3fb3c4;
+    --base-checkout: #d6a46c;
+    --base-checkout-soft: rgba(214,164,108,.16);
+    --effort: #c3cf6a;
+    --effort-text: #1b1f04;
+    --qs-decision: #a5b4fc;
+    --qs-question: #67e8f9;
+    --qs-on-kind: #0b1020;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --qa-agent: #0e6e80;
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
+  --effort: #5f6b12;
+  --effort-text: #ffffff;
+  --qs-decision: #4f46e5;
+  --qs-question: #0e7490;
+  --qs-on-kind: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --qa-agent: #3fb3c4;
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  --effort: #c3cf6a;
+  --effort-text: #1b1f04;
+  --qs-decision: #a5b4fc;
+  --qs-question: #67e8f9;
+  --qs-on-kind: #0b1020;
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » and « Merge interrompu » coral, « Orphelin » and « Déjà mergé » slate; no state
+   colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+  --land-interrupted: var(--land-failed);
+  --land-on-base: var(--land-orphan);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-167, FR-170: a question sheet's treated points (emerald), its points in discussion (fuchsia, the mockup
+   lane's) and a point the session changed (yellow, a delta's change), in their chips and its bar, both themes following them;
+   no state colour. */
+:root {
+  --qs-treated: var(--bug-fixed);
+  --qs-discuss: var(--lane-mockup);
+  --qs-changed: var(--delta-change);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+.b-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+.b-btn:focus-visible {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.b-btn:active {
+  transform: translate(1px, 1px);
+}
+.b-btn:disabled,
+.b-btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+.b-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.b-danger {
+  background: var(--danger);
+  color: var(--danger-text);
+}
+.b-primary:hover:not(:disabled, [aria-disabled="true"]),
+.b-danger:hover:not(:disabled, [aria-disabled="true"]) {
+  filter: brightness(1.07);
+}
+.b-quiet {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.b-quiet:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--surface-2), var(--text) 8%);
+}
+.b-ghost {
+  height: auto;
+  padding: 6px 10px;
+  font-size: 0.86em;
+  font-weight: 500;
+  background: transparent;
+  color: var(--text-muted);
+  border-color: transparent;
+  box-shadow: none;
+}
+.b-ghost:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.b-ghost svg {
+  width: 15px;
+  height: 15px;
+}
+.b-sm {
+  height: calc(var(--control-h) - 10px);
+  padding: 0 12px;
+  gap: 7px;
+  font-size: 0.87em;
+}
+.b-sm svg {
+  width: 15px;
+  height: 15px;
+}
+.ib-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--control-h) - 8px);
+  height: calc(var(--control-h) - 8px);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 3px);
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+.ib-muted {
+  color: var(--text-muted);
+}
+.ib-icon:disabled,
+.ib-icon[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ib-muted:hover:not(:disabled, [aria-disabled="true"]) {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.ib-accent {
+  color: var(--accent);
+}
+.ib-accent:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.ib-mark {
+  color: var(--mark);
+}
+.ib-mark:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.ib-flag {
+  color: var(--flag);
+  background: var(--flag-soft);
+  box-shadow: inset 0 0 0 var(--border-width) color-mix(in srgb, var(--flag) 50%, transparent);
+}
+.ib-flag:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--flag) 28%, transparent);
+}
+.ib-wrap {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+}
+.ib-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: -6px;
+  z-index: 30;
+  width: max-content;
+  max-width: min(320px, 70vw);
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px) scale(0.98);
+  transform-origin: top right;
+  transition: opacity 0.14s ease-out, transform 0.14s ease-out, visibility 0s linear 0.14s;
+}
+.ib-tip::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: calc(6px + (var(--control-h) - 8px) / 2 - 5px);
+  width: 10px;
+  height: 10px;
+  background: var(--pop-bg);
+  border-top: var(--border-width) solid var(--border);
+  border-left: var(--border-width) solid var(--border);
+  transform: rotate(45deg);
+}
+.ib-wrap:hover > .ib-tip,
+.ib-wrap:has(> :focus-visible) > .ib-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.ib-wrap:hover > .ib-tip {
+  transition: opacity 0.14s ease-out 0.25s, transform 0.14s ease-out 0.25s, visibility 0s linear 0.25s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ib-tip,
+  .ib-wrap:hover > .ib-tip {
+    transform: none;
+    transition: none;
+  }
+}
+.sw-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--control-h);
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.92em;
+}
+.sw-switch input {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.sw-switch input::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.sw-switch input:checked {
+  background: var(--accent);
+  border-color: var(--control-border-on);
+}
+.sw-switch input:checked::before {
+  transform: translateX(16px);
+  background: var(--accent-text);
+}
+.sw-switch input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sw-sm input {
+  width: 30px;
+  height: 16px;
+}
+.sw-sm input::before {
+  width: calc(12px - 2 * var(--border-width));
+  height: calc(12px - 2 * var(--border-width));
+}
+.sw-sm input:checked::before {
+  transform: translateX(14px);
+}
+.md-modal {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+}
+.md-modal::backdrop {
+  background: var(--scrim);
+}
+.md-modal[open] {
+  display: grid;
+  
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  animation: md-fade 0.15s ease-out;
+}
+.md-box {
+  width: min(880px, calc(100% - 32px));
+  
+  max-height: calc(100dvh - 64px);
+  display: flex;
+  flex-direction: column;
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.md-wide {
+  width: min(1280px, calc(100% - 32px));
+  height: calc(100dvh - 64px);
+}
+.md-wide > .md-body {
+  flex: 1;
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.md-full {
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  border: 0;
+}
+.md-full > .md-body {
+  flex: 1;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+.md-wide.full > .md-body {
+  max-width: none;
+}
+.md-inline {
+  position: absolute;
+  inset: 0;
+}
+.md-inline[open] {
+  grid-template-rows: minmax(0, 1fr);
+}
+.md-inline > .md-box {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+.md-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 24px;
+  border-bottom: var(--border-width) solid var(--border);
+}
+.md-titles {
+  flex: 1;
+  min-width: 0;
+}
+.md-subtitle {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+.md-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.3em;
+  font-weight: var(--title-weight);
+  line-height: 1.2;
+  text-transform: var(--title-transform);
+}
+.md-body {
+  min-height: 0;
+  overflow: auto;
+  
+  overscroll-behavior: contain;
+  padding: 20px 24px 28px;
+}
+.md-foot {
+  padding: 14px 24px;
+  border-top: var(--border-width) solid var(--border);
+}
+.narrow .md-fullscreen {
+    display: none;
+  }
+.narrow .md-modal[open] {
+    align-items: start;
+  }
+.narrow .md-box {
+    width: 100%;
+    max-height: var(--vvh, 100dvh);
+    height: var(--vvh, 100dvh);
+    
+    margin-top: var(--vvt, 0px);
+    border-radius: 0;
+    border: 0;
+  }
+.narrow .md-body {
+    flex: 1;
+  }
+.narrow .md-wide > .md-body {
+    padding: 0;
+  }
+.narrow .md-head, .narrow .md-body, .narrow .md-foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+.narrow .md-head > button {
+    min-height: 44px;
+  }
+@keyframes md-fade {
+  from {
+    opacity: 0;
+  }
+}
+.sd-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.sd-warn {
+  background: var(--warn);
+}
+.sd-danger {
+  background: var(--danger);
+}
+.sd-pulse {
+  background: var(--working);
+  
+  animation: sd-pulse 1.6s steps(1, end) infinite;
+}
+.sd-turn {
+  box-shadow: inset 0 0 0 1.5px var(--done);
+}
+.sd-idle {
+  background: var(--text-muted);
+}
+.sd-done {
+  background: var(--done);
+}
+.sd-off {
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+@keyframes sd-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  25%, 75% { opacity: 0.65; transform: scale(0.85); }
+  50% { opacity: 0.3; transform: scale(0.7); }
+}
+.lg-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--logo-fg);
+  background: var(--logo-bg);
+  border-radius: var(--radius-logo);
+}
+.lg-xs {
+  width: 16px;
+  height: 16px;
+  font-size: 0.56em;
+  vertical-align: -3px;
+}
+.lg-xl {
+  width: 52px;
+  height: 52px;
+  font-size: 1.15em;
+}
+.lg-anchor {
+  position: relative;
+  display: inline-flex;
+  margin-right: -4px;
+}
+.lg-trigger {
+  display: inline-grid;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-logo);
+  cursor: pointer;
+}
+.lg-trigger:focus-visible,
+.lg-trigger[aria-expanded="true"] {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.lg-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -6px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 16px;
+  font-size: 0.92em;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.lg-head,
+.lg-foot,
+.lg-mini,
+.lg-textRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lg-head {
+  justify-content: space-between;
+}
+.lg-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lg-previewText,
+.lg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lg-label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  color: var(--text-muted);
+}
+.lg-hint,
+.lg-hex,
+.lg-warning {
+  font-size: 0.86em;
+  color: var(--text-muted);
+}
+.lg-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+.lg-warning svg {
+  width: 14px;
+  height: 14px;
+}
+.lg-initials {
+  width: 90px;
+  height: var(--control-h);
+  padding: 0 12px;
+  font: inherit;
+  font-family: var(--font-mono);
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+}
+.lg-initials:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.lg-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lg-swatch {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: var(--swatch);
+  border: 0;
+  border-radius: var(--radius-logo);
+  cursor: pointer;
+}
+.lg-swatch[aria-pressed="true"],
+.lg-swatch:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--pop-bg), 0 0 0 4px var(--accent);
+}
+.lg-custom {
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: var(--border-width) dashed var(--text-muted);
+}
+.lg-custom:focus-within {
+  box-shadow: 0 0 0 2px var(--pop-bg), 0 0 0 4px var(--accent);
+}
+.lg-colour {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.lg-textColour {
+  width: 34px;
+  height: 30px;
+  padding: 2px;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.lg-hex {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lg-hexDot {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-logo);
+}
+.lg-mono {
+  font-family: var(--font-mono);
+}
+.lg-spacer {
+  flex: 1;
+}
+.sg-group {
+  padding: 0 6px 6px;
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.sg-group {
+  position: relative;
+}
+.sg-group:hover,
+.sg-group:focus-within,
+.sg-group:has([aria-expanded="true"]) {
+  z-index: 1;
+}
+.sg-flat {
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.sg-group:not(.sg-flat) > .sg-head,
+.sg-group:not(.sg-flat) > .sg-toggle {
+  min-height: 42px;
+  margin: 0 -6px 6px;
+  padding: 6px 12px;
+  background: var(--surface-2);
+  border-bottom: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+.sg-group:not(.sg-flat) > .sg-head > .sg-name {
+  font-size: 1.05em;
+}
+.sg-tinted {
+  border-color: color-mix(in srgb, var(--group-tint) 30%, var(--border));
+}
+.sg-tinted > .sg-head {
+  background: color-mix(in srgb, var(--group-tint) 16%, var(--surface-2));
+  border-bottom-color: color-mix(in srgb, var(--group-tint) 28%, var(--border));
+}
+.sg-muted {
+  --card-bg: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  --card-shadow: none;
+}
+.sg-muted > .sg-head > .sg-name,
+.sg-muted > .sg-toggle > .sg-name {
+  color: var(--text-muted);
+}
+.sg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 32px;
+  padding: 2px 8px;
+}
+.sg-name {
+  font-weight: 600;
+}
+.sg-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.83em;
+  color: var(--text-muted);
+}
+.sg-meta svg {
+  width: 13px;
+  height: 13px;
+}
+.sg-mono {
+  font-family: var(--font-mono);
+}
+.sg-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+  font-size: 0.83em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.sg-count b {
+  font-weight: 600;
+  color: var(--text);
+}
+.sg-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: calc(var(--control-h) - 8px);
+  padding: 2px 8px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.sg-toggle:hover {
+  background: var(--surface-2);
+}
+.sg-chevron {
+  display: grid;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+.sg-fold {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0 -6px 0 -4px;
+  padding: 4px;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.sg-fold:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.sg-group:not(.sg-flat) > .sg-head:last-child {
+  margin-bottom: -6px;
+  border-bottom: none;
+  border-radius: var(--radius-control);
+}
+.sg-toggleOpen .sg-chevron {
+  transform: rotate(90deg);
+}
+.sg-badged {
+  position: relative;
+  display: inline-flex;
+}
+.narrow .sg-workbenchLabel {
+    display: none;
+  }
+.sg-badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: 0.7em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+  color: var(--text);
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--land-ready);
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+}
+.sp-project {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+.sp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+.sp-chevron {
+  display: inline-flex;
+}
+.sp-headChevron {
+  margin-left: -6px;
+}
+.sp-chevron svg {
+  transition: transform 0.15s ease;
+}
+.sp-open svg {
+  transform: rotate(90deg);
+}
+.sp-count {
+  margin-left: auto;
+  font-size: 0.82em;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sp-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88em;
+}
+.sp-tbl th {
+  padding: 4px 8px;
+  text-align: left;
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.sp-tbl td {
+  padding: 3px 8px;
+  border-top: var(--border-width) solid color-mix(in srgb, var(--border) 70%, transparent);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.sp-row:hover > td {
+  background: var(--item-bg);
+}
+.sp-coCell {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-coCell > * + * {
+  margin-left: 6px;
+}
+.sp-c,
+.sp-ra {
+  width: 1%;
+}
+.sp-ra {
+  text-align: right;
+}
+.sp-ra > * {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.sp-absent {
+  color: var(--text-muted);
+}
+.sp-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+.sp-on {
+  color: var(--accent);
+}
+.sp-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.sp-dot.stop {
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+.sp-dot.run {
+  background: var(--done);
+}
+.sp-dot.start {
+  background: var(--working);
+}
+.sp-dot.crash {
+  background: var(--danger);
+}
+.sp-dot.else {
+  background: var(--done);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-muted) 40%, transparent);
+}
+.sp-cname {
+  display: none;
+}
+.sp-exp > td {
+  padding: 2px 6px 8px;
+  white-space: normal;
+  background: var(--item-bg);
+}
+.sp-expHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 4px 4px 2px;
+}
+.sp-foldRow > td {
+  padding: 4px 2px;
+  font-size: 0.95em;
+}
+.sp-foldRow > td > * + * {
+  margin-left: 8px;
+}
+.sp-foldRow b {
+  font-weight: 600;
+}
+.sp-names {
+  font-size: 0.92em;
+  color: var(--text-muted);
+}
+.sp-co {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0 2px;
+  border-top: var(--border-width) solid var(--border);
+}
+.sp-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  font-weight: 600;
+}
+.sp-branch svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+.sp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  vertical-align: middle;
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+.sp-head .sp-chip {
+  font-size: 0.76em;
+}
+.sp-base {
+  color: var(--base-checkout);
+  background: var(--base-checkout-soft);
+}
+.sp-fixed {
+  color: var(--text);
+  box-shadow: inset 0 0 0 var(--border-width) var(--border);
+}
+.sp-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+.sp-svcHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px 2px;
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  color: var(--text-muted);
+}
+.sp-hint {
+  margin-left: auto;
+  font-size: 0.95em;
+}
+.sp-empty {
+  margin: 2px 4px 6px;
+  padding: 10px 14px;
+  font-size: 0.9em;
+  color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+.sp-empty b {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 600;
+  color: var(--text);
+}
+.sp-mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.narrow .sp-project {
+    padding: 10px;
+  }
+.narrow .sp-tbl, .narrow .sp-tbl tbody, .narrow .sp-exp, .narrow .sp-exp > td, .narrow .sp-foldRow, .narrow .sp-foldRow > td {
+    display: block;
+  }
+.narrow .sp-tbl thead {
+    display: none;
+  }
+.narrow .sp-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 6px 2px 6px 6px;
+    border-top: var(--border-width) solid color-mix(in srgb, var(--border) 70%, transparent);
+  }
+.narrow .sp-row::after {
+    content: "";
+    order: 2;
+    flex-basis: 100%;
+  }
+.narrow .sp-tbl .sp-row > td {
+    padding: 0;
+    border: 0;
+  }
+.narrow .sp-tbl .sp-coCell {
+    flex: 1 1 0;
+    max-width: none;
+    white-space: normal;
+  }
+.narrow .sp-ra {
+    order: 2;
+    width: auto;
+  }
+.narrow .sp-c {
+    order: 3;
+    width: auto;
+    font-size: 0.92em;
+  }
+.narrow .sp-absent {
+    display: none;
+  }
+.narrow .sp-cname {
+    display: inline;
+  }
+.narrow .sp-port {
+    display: none;
+  }
+.narrow .sp-cell {
+    font-family: inherit;
+  }
+.sr-srv {
+  display: grid;
+  grid-template-columns: 136px 120px 170px 200px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 6px;
+  padding: 7px 8px;
+  border-radius: calc(var(--radius-control) - 4px);
+}
+.sr-srv:hover {
+  background: var(--item-bg);
+}
+.sr-state {
+  --tone: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  height: 22px;
+  padding: 0 9px 0 7px;
+  font-size: 0.8em;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  border-radius: var(--radius-pill);
+}
+.sr-state::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.sr-run {
+  --tone: var(--done);
+}
+.sr-start {
+  --tone: var(--working);
+}
+.sr-start::before {
+  animation: sr-pulse 1.2s ease-in-out infinite;
+}
+.sr-stop::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--tone);
+}
+.sr-crash {
+  --tone: var(--danger);
+}
+.sr-else {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--border-width) var(--border);
+}
+.sr-else::before {
+  background: var(--done);
+}
+@keyframes sr-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.sr-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.93em;
+  font-weight: 600;
+}
+.sr-url {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  white-space: nowrap;
+  color: var(--accent);
+  text-decoration: none;
+}
+a.url:hover {
+  text-decoration: underline;
+}
+.sr-off {
+  color: var(--text-muted);
+}
+.sr-since {
+  min-width: 0;
+  font-size: 0.83em;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sr-by {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sr-by b {
+  font-weight: 600;
+  color: var(--text);
+}
+.sr-by a {
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+.sr-by a:hover {
+  text-decoration: underline;
+}
+.sr-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  min-width: 0;
+}
+.sr-self {
+  font-size: 0.8em;
+  font-style: italic;
+  color: var(--text-muted);
+}
+.sr-acts {
+  display: inline-flex;
+  gap: 2px;
+  justify-self: end;
+}
+.sr-wide {
+  grid-column: 5 / -1;
+  font-size: 0.83em;
+  color: var(--text-muted);
+}
+.sr-need {
+  grid-column: 2 / -1;
+  font-size: 0.8em;
+  font-style: italic;
+  color: var(--text-muted);
+}
+.sr-note {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 10px;
+  font-size: 0.83em;
+  background: var(--item-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: calc(var(--radius-control) - 4px);
+}
+.sr-note code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+.sr-note.warn {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+}
+.sr-note.crash {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.sr-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.sr-lead svg {
+  width: 14px;
+  height: 14px;
+}
+.sr-warn .sr-lead {
+  color: var(--warn);
+}
+.sr-crash .sr-lead {
+  color: var(--danger);
+}
+.sr-muted {
+  color: var(--text-muted);
+}
+.sr-push {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 4px;
+}
+.narrow .sr-srv {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 8px;
+    padding: 9px 6px;
+    border-top: var(--border-width) solid var(--border);
+    border-radius: 0;
+  }
+.narrow .sr-acts {
+    grid-column: 3;
+    grid-row: 1;
+  }
+.narrow .sr-url, .narrow .sr-since, .narrow .sr-opts, .narrow .sr-note, .narrow .sr-need, .narrow .sr-wide {
+    grid-column: 1 / -1;
+  }
+@media (prefers-reduced-motion: reduce) {
+  .sr-start::before {
+    animation: sr-none;
+  }
+}
+
+/* ---------- mockup frame ---------- */
+body { margin: 0; padding: 32px; background-color: var(--bg); background-image: var(--bg-image); background-attachment: fixed; color: var(--text); font-family: var(--font-sans); font-size: var(--font-size); line-height: 1.5; }
+.intro { max-width: 900px; margin: 0 0 28px; }
+.intro h1 { margin: 0 0 6px; font-size: 1.6em; font-weight: 500; }
+.intro p { margin: 0; color: var(--text-muted); }
+.plate { margin: 0 0 48px; }
+.plate > h2 { margin: 0 0 4px; font-size: 1.1em; font-weight: 600; }
+.pnote { margin: 0 0 12px; max-width: 900px; font-size: 0.9em; color: var(--text-muted); }
+.frame { position: relative; padding: 16px; border: 1px dashed var(--border); border-radius: var(--radius); overflow: hidden; }
+.frame.narrow { padding: 0; border-width: 1px; box-sizing: content-box; }
+.frame.narrow .x-list { padding: 8px; }
+.x-list { display: flex; flex-direction: column; gap: 12px; }
+.x-sub { min-height: 30px; }
+.x-sub .sg-chevron { transform: rotate(90deg); }
+.x-card { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 9px 12px; font-size: 0.9em; background: var(--surface-2); box-shadow: var(--shadow-raised); border-radius: var(--item-radius); }
+.x-ctitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.x-cmeta { font-size: 0.85em; color: var(--text-muted); white-space: nowrap; }
+.narrow .x-cmeta { display: none; }
+/* The modal drawn open in its frame: the [open] rules of Modal.module.css, without the dialog element. */
+.md-modal.x-open { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
+.md-modal.md-inline.x-open { grid-template-rows: minmax(0, 1fr); }
+.x-split { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; height: 640px; }
+.x-zone { position: relative; }
+.x-phone { position: relative; height: 720px; }
+.x-phone .md-modal { position: absolute; inset: 0; background: var(--scrim); }
+.x-phone .md-box { height: 100%; max-height: none; }
+
+/* NEW: in the pop-up's narrower box, the server rows' columns tightened (servers page: 136 120 170 200). */
+.x-zone .sr-srv { grid-template-columns: 112px 44px 128px 168px minmax(0, 1fr) auto; column-gap: 10px; }
+
+.x-zone .sp-tbl { table-layout: fixed; }
+.x-zone .sp-tbl th:nth-child(2), .x-zone .sp-tbl th:nth-child(3) { width: 72px; }
+.x-zone .sp-tbl th:last-child { width: 112px; }
+
+/* NEW: on a phone, the window's title on its own line, its buttons under it. */
+.x-phone .md-head { flex-wrap: wrap; gap: 8px 12px; }
+.x-phone .md-titles { flex-basis: 100%; }
+
+/* ---------- NEW: the header's second line ---------- */
+/* Line 2 of the band: the quick-access buttons, always on the right. */
+.x-actions { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding: 2px 0 4px; }
+/* Labels whenever the band has room; icons alone only when it lacks it (a container query on the band in the code). */
+.x-actions .sg-badged { display: inline-flex; }
+/* The server's state on its button: the servers page's dot tones. */
+.x-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.x-run { background: var(--done); }
+.x-start { background: var(--working); }
+.x-crash { background: var(--danger); }
+.x-stop { box-shadow: inset 0 0 0 1.5px var(--text-muted); }
+
+/* ---------- this mockup (#283) ---------- */
+/* Session list: « Réglages » alone at the row's left, a clear gap, then « Serveur » and « Dashboard » at its right end. */
+.ps-actions { justify-content: flex-start; }
+.ps-spacer { flex: 1 1 24px; min-width: 24px; }
+.ps-new { outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+
+/* The window: the shared Modal (880 px), a section nav on the left, the groups on the right. */
+.ps-box { position: relative; width: 1000px; height: 760px; max-height: none; }
+.ps-head .md-titles { display: grid; gap: 6px; }
+.ps-ident { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.9em; color: var(--text-muted); }
+.ps-ident b { color: var(--text); font-weight: 600; }
+.ps-branch { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; height: 22px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text); }
+.ps-branch svg { width: 13px; height: 13px; color: var(--text-muted); }
+.ps-branchWord { color: var(--text-muted); font-size: 0.92em; }
+.ps-body { flex: 1; display: grid; grid-template-columns: 196px minmax(0, 1fr); padding: 0; overflow: hidden; }
+.ps-nav { display: flex; flex-direction: column; gap: 2px; padding: 18px 10px; border-right: var(--border-width) solid var(--border); }
+.ps-navItem { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: var(--radius-control); color: var(--text-muted); text-decoration: none; font-size: 0.92em; font-weight: 500; }
+.ps-navItem svg { width: 16px; height: 16px; flex: none; }
+.ps-navItem span { flex: 1; min-width: 0; }
+.ps-navItem:hover { background: var(--surface-2); color: var(--text); }
+.ps-navItem[aria-current="true"] { background: var(--accent-soft); color: var(--accent-soft-text); font-weight: 600; }
+.ps-navRo { display: inline-flex; opacity: 0.7; }
+.ps-content { overflow: auto; overscroll-behavior: contain; padding: 22px 26px 32px; display: flex; flex-direction: column; gap: 28px; }
+
+.ps-group { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; background: var(--surface-2); border: var(--border-width) solid var(--border); border-radius: var(--radius); }
+.ps-groupRo { background: transparent; }
+.ps-gHead { display: flex; align-items: flex-start; gap: 12px; }
+.ps-gIcon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-control); color: var(--hue); background: color-mix(in srgb, var(--hue) 14%, transparent); }
+.ps-gTitles { flex: 1; min-width: 0; }
+.ps-gTitle { margin: 0; font-family: var(--font-display); font-size: 1.08em; font-weight: 600; line-height: 1.3; }
+.ps-gDesc { margin: 2px 0 0; font-size: 0.88em; color: var(--text-muted); }
+.ps-scope { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; font-size: 0.78em; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); white-space: nowrap; }
+.ps-scope svg { width: 12px; height: 12px; }
+
+.ps-sub { margin: 10px 0 0; padding-top: 14px; border-top: var(--border-width) solid var(--border); font-size: var(--label-size); font-weight: var(--label-weight); text-transform: var(--label-transform); letter-spacing: var(--label-tracking); color: var(--text-muted); }
+.ps-fields .ps-sub:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.ps-count { margin-left: 6px; font-weight: 500; color: var(--text-muted); font-size: 0.9em; }
+.ps-row { display: grid; grid-template-columns: minmax(180px, 1fr) auto; align-items: center; gap: 8px 24px; }
+.ps-rowText { display: grid; gap: 2px; }
+.ps-rowLabel { font-weight: 500; }
+.ps-help { font-size: 0.84em; color: var(--text-muted); line-height: 1.4; }
+.ps-control { display: flex; justify-content: flex-end; min-width: 0; }
+.ps-stack { flex-direction: column; align-items: flex-end; gap: 6px; }
+.ps-select { width: 220px; }
+.ps-target { width: 220px; }
+.ps-linked { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 0.8em; color: var(--accent-soft-text); }
+.ps-fields { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ps-fields:disabled { opacity: 0.55; }
+
+/* Segmented (shared/ui/Segmented.module.css), wrapping when its row is short. */
+.ps-seg { display: inline-flex; flex-wrap: nowrap; justify-content: flex-end; gap: 2px; padding: 3px; background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); }
+.ps-opt { display: inline-flex; align-items: center; height: calc(var(--control-h) - 12px); padding: 0 11px; font: inherit; font-size: 0.84em; font-weight: 500; white-space: nowrap; color: var(--text-muted); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 3px); cursor: pointer; }
+.ps-opt:hover:not(:disabled) { color: var(--text); background: var(--surface-2); }
+.ps-opt[aria-pressed="true"] { font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); }
+.ps-opt:disabled { cursor: not-allowed; }
+.ps-inherit { font-style: italic; }
+.ps-inherit[aria-pressed="true"] { font-style: normal; }
+
+/* « Revue »: two choice cards, each its effect written in full. */
+.ps-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ps-choice { display: flex; gap: 12px; padding: 14px 16px; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); background: var(--control-bg); cursor: pointer; }
+.ps-choice:has(.ps-radio:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.ps-radio { appearance: none; flex: none; width: 18px; height: 18px; margin: 2px 0 0; border: 1.5px solid var(--control-border); border-radius: 50%; background: var(--control-bg); }
+.ps-radio:checked { border-color: var(--accent); box-shadow: inset 0 0 0 4px var(--control-bg); background: var(--accent); }
+.ps-choiceBody { display: grid; gap: 4px; }
+.ps-choiceBody span { font-size: 0.86em; color: var(--text-muted); line-height: 1.45; }
+
+.ps-disclose { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 0; font: inherit; font-weight: 600; font-size: 0.92em; color: var(--text); background: none; border: 0; cursor: pointer; }
+.ps-chev { display: inline-flex; transition: transform 0.12s; }
+.ps-chev.ps-open { transform: rotate(90deg); }
+.ps-foot { margin: 0; font-size: 0.82em; color: var(--text-muted); }
+
+.ps-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; font-size: 0.8em; white-space: nowrap; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.ps-tagWarn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.ps-mode { display: inline-flex; align-items: center; gap: 8px; }
+.ps-modeText { font-size: 0.84em; color: var(--text-muted); text-align: right; max-width: 300px; }
+.ps-note { margin: 0; font-size: 0.86em; color: var(--text-muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.ps-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; margin: 0; }
+.ps-facts div { min-width: 0; }
+.ps-facts dt { font-size: var(--label-size); color: var(--text-muted); }
+.ps-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.ps-factsInGroup { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 14px; border-radius: var(--radius-control); background: var(--control-bg); }
+.ps-wide { grid-column: 1 / -1; }
+.ps-inline { margin: 0; }
+.ps-table { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+.ps-table th { text-align: left; font-weight: 500; font-size: 0.9em; color: var(--text-muted); padding: 0 10px 6px 0; }
+.ps-table td { padding: 7px 10px 7px 0; border-top: var(--border-width) solid var(--border); }
+.ps-none { color: var(--text-muted); }
+.ps-chips { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.ps-chips li { display: inline-flex; gap: 8px; padding: 4px 10px; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); font-size: 0.88em; }
+.ps-warnings { margin: 0; padding-left: 18px; font-size: 0.88em; color: var(--text-muted); }
+.ps-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 0.88em; }
+.ps-tree ul { list-style: none; margin: 4px 0 0; padding: 0 0 0 26px; display: grid; gap: 2px; font-family: var(--font-mono); }
+.ps-folder { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); color: var(--text-muted); }
+.ps-folder svg { width: 14px; height: 14px; }
+.ps-mono { font-family: var(--font-mono); font-size: 0.95em; }
+.ps-error { margin: 0; padding: 10px 12px; font-size: 0.86em; color: var(--danger); border: var(--border-width) solid color-mix(in srgb, var(--danger) 40%, transparent); background: color-mix(in srgb, var(--danger) 8%, transparent); border-radius: var(--radius-control); }
+.ps-toast { position: absolute; right: 20px; bottom: 20px; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 0.9em; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); }
+.ps-toast svg { color: var(--done); }
+.ps-loading { padding: 40px 0; color: var(--text-muted); text-align: center; }
+
+/* Phone: the window full screen, the nav a scrolling row of chips, each row stacked. */
+.ps-phone { width: 360px; height: 760px; }
+.ps-phone .ps-box { width: 100%; height: 100%; border-radius: 0; border: 0; }
+.ps-phone .md-head { padding: 12px 12px 12px 16px; align-items: flex-start; gap: 8px; }
+.ps-phone .ps-head > button { min-height: 44px; }
+.ps-phone .ps-branchWord { display: none; }
+.ps-phone .ps-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.ps-phone .ps-nav { flex-direction: row; overflow-x: auto; padding: 8px 12px; border-right: 0; border-bottom: var(--border-width) solid var(--border); }
+.ps-phone .ps-navItem { flex: none; min-height: 36px; }
+.ps-phone .ps-navItem span { white-space: nowrap; }
+.ps-phone .ps-content { padding: 16px 12px 24px; gap: 18px; }
+.ps-phone .ps-group { padding: 16px 14px; }
+.ps-phone .ps-gHead { flex-wrap: wrap; }
+.ps-phone .ps-gTitles { flex-basis: calc(100% - 44px); }
+.ps-phone .ps-nav { scrollbar-width: none; }
+.ps-phone .ps-scope { margin-left: 44px; }
+.ps-phone .ps-row { grid-template-columns: minmax(0, 1fr); }
+.ps-phone .ps-control { justify-content: flex-start; }
+.ps-phone .ps-stack { align-items: flex-start; }
+.ps-phone .ps-seg { flex-wrap: wrap; justify-content: flex-start; }
+.ps-phone .ps-choices { grid-template-columns: minmax(0, 1fr); }
+.ps-phone .ps-select, .ps-phone .ps-target { width: 100%; }
+.ps-phone .ps-modeText { text-align: left; }
+.ps-phone .ps-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ps-phone .ps-table, .ps-phone .ps-table tbody { display: block; }
+.ps-phone .ps-table thead, .ps-phone .ps-table .ps-none { display: none; }
+.ps-phone .ps-table tr { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 8px 0; border-top: var(--border-width) solid var(--border); }
+.ps-phone .ps-table td { padding: 0; border: 0; }
+.ps-phone .ps-table td:first-child { flex-basis: 100%; }
+
+/* Before / after plates. */
+.ps-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.ps-cap { margin: 0 0 8px; font-size: 0.85em; font-weight: 600; color: var(--text-muted); }
+.ps-gone { outline: 2px dashed color-mix(in srgb, var(--danger) 70%, transparent); outline-offset: 2px; opacity: 0.75; text-decoration: line-through; }
+.ps-dash { width: 100%; }
+.ps-dashBody { display: grid; gap: 10px; }
+.ps-ghost { padding: 12px 14px; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); color: var(--text-muted); font-size: 0.88em; }
+.ps-ghostRow { display: flex; gap: 16px; font-size: 0.88em; color: var(--text-muted); }
+.ps-ghostCols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; height: 90px; }
+.ps-ghostCols i { border-radius: var(--radius-control); background: var(--surface-2); }
+.ps-old { width: 420px; margin-top: 12px; }
+.ps-view { display: grid; gap: 16px; padding: 18px 20px; background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius); }
+.ps-viewTitle { display: flex; align-items: center; gap: 10px; }
+.ps-viewName { margin: 0; font-family: var(--font-display); font-size: 1.4em; font-weight: var(--title-weight); }
+.ps-grow { flex: 1; }
+.ps-viewFacts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ps-oldBlock { display: grid; gap: 8px; padding: 14px; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); font-size: 0.88em; }
+.ps-oldBlock small { color: var(--text-muted); }
+.ps-oldRow { display: flex; align-items: center; gap: 16px; }
+.ps-oldList { margin: 0; padding-left: 18px; color: var(--text-muted); }
+.ps-oldAdv { color: var(--text-muted); }
+.ps-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.ps-tiles div { display: grid; padding: 10px 12px; border-radius: var(--radius-control); background: var(--surface-2); }
+.ps-tiles b { font-size: 1.3em; }
+.ps-tiles span { font-size: 0.8em; color: var(--text-muted); }
+.ps-states { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.ps-states > div { min-width: 0; }
+
+.ps-icons .x-label { display: none; }
+.ps-icons .ps-spacer { flex-basis: 12px; }
+.ps-factHelp { display: block; margin-top: 3px; }
+.ps-facts:has(.ps-factHelp) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; }
+.ps-factsInGroup:has(.ps-factHelp) { grid-template-columns: minmax(0, 1fr); }
+.ps-subHelp { margin: -6px 0 0; }
+.ps-inline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ps-modeHelp { text-align: right; max-width: 300px; }
+.ps-phone .ps-modeHelp { text-align: left; }
+.ps-phone .ps-facts:has(.ps-factHelp) { grid-template-columns: minmax(0, 1fr); }
+/* « Où c’est stocké »: the map of the files. */
+.ps-map { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+.ps-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ps-colHead { margin: 0; font-size: var(--label-size); font-weight: var(--label-weight); text-transform: var(--label-transform); letter-spacing: var(--label-tracking); color: var(--text-muted); overflow-wrap: anywhere; }
+.ps-node { display: grid; gap: 8px; padding: 12px 14px; background: var(--control-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); scroll-margin-top: 16px; }
+.ps-ghostNode { background: transparent; border-style: dashed; }
+.ps-ghostNode .ps-nodeTitle, .ps-ghostNode .ps-letter { opacity: 0.75; }
+.ps-nodeHead { display: flex; align-items: center; gap: 10px; }
+.ps-nodeTitles { display: grid; min-width: 0; }
+.ps-nodeTitle { font-weight: 600; font-size: 0.94em; }
+.ps-path { font-size: 0.82em; color: var(--text-muted); overflow-wrap: anywhere; }
+.ps-letter { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-pill); font-size: 0.78em; font-weight: 700; color: var(--hue-files); background: color-mix(in srgb, var(--hue-files) 16%, transparent); }
+.ps-ovTags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ps-ovTag { gap: 5px; height: 20px; font-size: 0.74em; }
+.ps-ovTag svg { width: 11px; height: 11px; }
+.ps-nodeFacts { display: grid; gap: 4px; margin: 0; font-size: 0.84em; }
+.ps-nodeFacts div { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; }
+.ps-nodeFacts dt { color: var(--text-muted); }
+.ps-nodeFacts dd { margin: 0; overflow-wrap: anywhere; }
+.ps-secLink { color: var(--text); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 35%, transparent); text-underline-offset: 2px; }
+.ps-live { display: flex; align-items: baseline; gap: 8px; margin: 0; padding-top: 8px; border-top: var(--border-width) solid var(--border); font-size: 0.82em; color: var(--text-muted); overflow-wrap: anywhere; }
+.ps-liveDot { flex: none; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-1px); }
+.ps-ok { background: var(--done); }
+.ps-warnDot { background: var(--warn); }
+.ps-muted { box-shadow: inset 0 0 0 1.5px var(--text-muted); }
+.ps-inherit-arrow { display: flex; gap: 8px; align-items: flex-start; margin: -2px 0 0; padding: 0 4px; font-size: 0.8em; color: var(--text-muted); }
+.ps-inherit-arrow svg { flex: none; transform: rotate(-90deg); margin-top: 2px; }
+/* The section's chip: its file's letter, a link to its node. */
+.ps-store { gap: 6px; padding-left: 3px; text-decoration: none; color: var(--text-muted); }
+.ps-store .ps-letter { width: 16px; height: 16px; font-size: 0.85em; }
+.ps-store:hover { color: var(--text); border-color: var(--control-border); }
+.ps-chips2 { flex: none; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ps-sep { font-size: 0.76em; color: var(--text-muted); }
+.ps-phone .ps-map { grid-template-columns: minmax(0, 1fr); }
+.ps-phone .ps-chips2 { margin-left: 44px; justify-content: flex-start; }
+.ps-phone .ps-store .ps-mono { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.ps-phone .ps-chips2 .ps-scope { margin-left: 0; }
+.ps-phone .ps-chips2 { flex: 1 1 calc(100% - 44px); min-width: 0; }
+.ps-live { display: block; }
+.ps-live .ps-liveDot { display: inline-block; margin-right: 8px; transform: none; vertical-align: 1px; }
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>#283 · Réglages du projet : depuis la liste, et repensés</h1>
+  <p>« Réglages » arrive à gauche de la ligne d’accès rapides de chaque projet ; la fenêtre « Réglages du projet » est redessinée par thème et devient le seul endroit des réglages d’un projet : le Dashboard Projet et la vue du projet sur Projets n’en portent plus.</p>
+</div>
+
+<section class="plate">
+  <h2>Aujourd’hui · la ligne d’accès rapides (pour comparer)</h2><p class="pnote">« Dashboard » puis « Serveur », à droite.</p>
+  <div class="frame" style="width:760px"><div class="x-list">
+
+<section class="sg-group sg-tinted" style="--group-tint:var(--logo-6)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier selo-ops"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-6);--logo-fg:#fff" aria-hidden="true">SO</span>
+  <span class="sg-name">selo-ops</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/main</span></span>
+  <span class="sg-meta">· 3 fichiers non commités</span>
+  <span class="sg-count"><b>1 à traiter</b><span>6 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans selo-ops" title="Nouveau ticket dans selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+  
+  <div class="x-actions" role="group" aria-label="Accès rapides de selo-ops"><span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button><span class="sg-badge" aria-hidden="true">2</span></span><button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="x-label">Serveur</span><i class="x-dot x-run" aria-hidden="true"></i></button></div></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-warn"></span><span class="x-ctitle">Réglages du projet depuis la liste</span><span class="x-cmeta">mockup · attend ta réponse</span></div></div></section>
+</div></div>
+</section>
+
+<section class="plate">
+  <h2>1. Liste des sessions · en-tête des projets · 760 px</h2><p class="pnote">Ligne 2 : « Réglages » seul à gauche (encadré en pointillés : le nouveau), un espace franc, puis « Serveur » et « Dashboard » tout à droite (Dashboard le dernier). Libellés dès que la bande a la place, icônes seules sinon, comme aujourd’hui. Clic : la fenêtre « Réglages du projet » par-dessus la page, comme depuis l’engrenage d’une carte sur Projets.</p>
+  <div class="frame" style="width:760px"><div class="x-list">
+
+<section class="sg-group sg-tinted" style="--group-tint:var(--logo-6)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier selo-ops"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-6);--logo-fg:#fff" aria-hidden="true">SO</span>
+  <span class="sg-name">selo-ops</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/main</span></span>
+  <span class="sg-meta">· 3 fichiers non commités</span>
+  <span class="sg-count"><b>1 à traiter</b><span>6 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans selo-ops" title="Nouveau ticket dans selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+  
+  <div class="x-actions ps-actions" role="group" aria-label="Accès rapides de selo-ops">
+    <button type="button" class="b-btn b-quiet b-sm ps-new" title="Réglages du projet selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="x-label">Réglages</span></button>
+    <span class="ps-spacer" aria-hidden="true"></span>
+    <button type="button" class="b-btn b-quiet b-sm" title="Serveur de selo-ops · 4 serveurs en marche"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="x-label">Serveur</span><i class="x-dot x-run" aria-hidden="true"></i></button>
+    <span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm" title="Dashboard Projet de selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button><span class="sg-badge" aria-hidden="true">2</span></span>
+  </div></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-warn"></span><span class="x-ctitle">Réglages du projet depuis la liste</span><span class="x-cmeta">mockup · attend ta réponse</span></div><div class="x-card"><span class="sd-dot sd-pulse"></span><span class="x-ctitle">Tickets : date d'échéance</span><span class="x-cmeta">fastlane · en cours · 12 min</span></div><div class="x-card"><span class="sd-dot sd-turn"></span><span class="x-ctitle">Journal des changements groupé par jour</span><span class="x-cmeta">blueprint · tour fini</span></div></div></section>
+
+<section class="sg-group sg-tinted" style="--group-tint:var(--logo-2)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier harbor-mobile"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-2);--logo-fg:#fff" aria-hidden="true">HM</span>
+  <span class="sg-name">harbor-mobile</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/develop</span></span>
+  <span class="sg-meta">· rien à commiter</span>
+  <span class="sg-count"><span>3 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans harbor-mobile" title="Nouveau ticket dans harbor-mobile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+  
+  <div class="x-actions ps-actions" role="group" aria-label="Accès rapides de harbor-mobile">
+    <button type="button" class="b-btn b-quiet b-sm ps-new" title="Réglages du projet harbor-mobile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="x-label">Réglages</span></button>
+    <span class="ps-spacer" aria-hidden="true"></span>
+    <button type="button" class="b-btn b-quiet b-sm" title="Serveur de harbor-mobile · 1 serveur planté"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="x-label">Serveur</span><i class="x-dot x-crash" aria-hidden="true"></i></button>
+    <span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm" title="Dashboard Projet de harbor-mobile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button></span>
+  </div></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-pulse"></span><span class="x-ctitle">Écran de réservation : créneaux</span><span class="x-cmeta">fastlane · en cours · 4 min</span></div></div></section>
+</div></div>
+</section>
+
+<section class="plate">
+  <h2>2. Liste des sessions · 360 px</h2><p class="pnote">Même ordre ; la place manque pour les trois libellés et l’espace : icônes seules (« Réglages du projet selo-ops » au survol et pour les lecteurs d’écran).</p>
+  <div class="frame narrow" style="width:360px"><div class="ps-icons"><div class="x-list">
+
+<section class="sg-group sg-tinted" style="--group-tint:var(--logo-6)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier selo-ops"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-6);--logo-fg:#fff" aria-hidden="true">SO</span>
+  <span class="sg-name">selo-ops</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/main</span></span>
+  <span class="sg-meta">· 3 fichiers non commités</span>
+  <span class="sg-count"><b>1 à traiter</b><span>6 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans selo-ops" title="Nouveau ticket dans selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+  
+  <div class="x-actions ps-actions" role="group" aria-label="Accès rapides de selo-ops">
+    <button type="button" class="b-btn b-quiet b-sm ps-new" title="Réglages du projet selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="x-label">Réglages</span></button>
+    <span class="ps-spacer" aria-hidden="true"></span>
+    <button type="button" class="b-btn b-quiet b-sm" title="Serveur de selo-ops · 4 serveurs en marche"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="x-label">Serveur</span><i class="x-dot x-run" aria-hidden="true"></i></button>
+    <span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm" title="Dashboard Projet de selo-ops"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button><span class="sg-badge" aria-hidden="true">2</span></span>
+  </div></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-warn"></span><span class="x-ctitle">Réglages du projet depuis la liste</span><span class="x-cmeta">mockup · attend ta réponse</span></div><div class="x-card"><span class="sd-dot sd-pulse"></span><span class="x-ctitle">Tickets : date d'échéance</span><span class="x-cmeta">fastlane · en cours · 12 min</span></div></div></section>
+
+<section class="sg-group sg-tinted" style="--group-tint:var(--logo-2)"><div class="sg-head">
+  <button type="button" class="sg-fold sg-toggleOpen" aria-expanded="true" aria-label="Replier harbor-mobile"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>
+  <span class="lg-tile" style="--logo-bg:var(--logo-2);--logo-fg:#fff" aria-hidden="true">HM</span>
+  <span class="sg-name">harbor-mobile</span>
+  <span class="sg-meta"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="sg-mono">heads/develop</span></span>
+  <span class="sg-meta">· rien à commiter</span>
+  <span class="sg-count"><span>3 sessions</span><button type="button" class="ib-icon ib-muted" aria-label="Nouveau ticket dans harbor-mobile" title="Nouveau ticket dans harbor-mobile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>
+  
+  <div class="x-actions ps-actions" role="group" aria-label="Accès rapides de harbor-mobile">
+    <button type="button" class="b-btn b-quiet b-sm ps-new" title="Réglages du projet harbor-mobile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="x-label">Réglages</span></button>
+    <span class="ps-spacer" aria-hidden="true"></span>
+    <button type="button" class="b-btn b-quiet b-sm" title="Serveur de harbor-mobile · 1 serveur planté"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="x-label">Serveur</span><i class="x-dot x-crash" aria-hidden="true"></i></button>
+    <span class="sg-badged"><button type="button" class="b-btn b-quiet b-sm" title="Dashboard Projet de harbor-mobile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="x-label">Dashboard</span></button></span>
+  </div></div><div><div class="sg-toggle x-sub"><span class="sg-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sg-name">Agents</span><span class="sg-meta">2</span></div>
+  <div class="x-card"><span class="sd-dot sd-pulse"></span><span class="x-ctitle">Écran de réservation : créneaux</span><span class="x-cmeta">fastlane · en cours · 4 min</span></div></div></section>
+</div></div></div>
+</section>
+
+<section class="plate">
+  <h2>3. Fenêtre « Réglages du projet » · projet attaché · 1280 px</h2><p class="pnote">En tête : le projet, sa <b>branche de base</b> et son mode. Nouveau, en premier : « Où c’est stocké », la carte des fichiers qui tiennent ces réglages (A à E), chacun avec ce qu’il contient, qui l’écrit, partagé ou personnel, versionné ou non, et son état lu à l’ouverture ; la pastille de chaque section (« B · settings.local.json »…) y renvoie. À gauche, les sections (un clic fait défiler) ; le cadenas marque ce qui se lit sans s’écrire. Les groupes modifiables sur fond, les lectures seules sans fond. « Revue » en deux cartes qui disent ce qui t’arrête ; « Déroulé du travail » = l’ancien « Avancé », ses 9 réglages rangés en 3 thèmes, chacun avec une ligne d’aide ; « Branche de base » se choisit ici (elle quitte le Dashboard Projet) ; « Configuration selo » = selo.yaml en lecture. Toast « Réglage enregistré » après un choix.</p>
+  <div class="frame" style="width:1280px;height:820px;background:var(--scrim)"><div class="md-modal x-open" style="height:100%">
+<div class="md-box ps-box">
+  
+  <div class="md-head ps-head"><div class="md-titles"><h2 class="md-title">Réglages du projet</h2>
+    <div class="ps-ident"><span class="lg-tile lg-xs" style="--logo-bg:var(--logo-6);--logo-fg:#fff" aria-hidden="true">SO</span><b>selo-ops</b><span class="ps-branch" title="Branche de base"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="ps-mono">main</span><span class="ps-branchWord">branche de base</span></span><span class="ps-tag ">Attaché</span></div></div>
+    <button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Fermer</button></div>
+  <div class="md-body ps-body"><nav class="ps-nav" aria-label="Sections des réglages"><a class="ps-navItem" href="#stockage" aria-current="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Où c’est stocké</span></a><a class="ps-navItem" href="#revue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Revue</span></a><a class="ps-navItem" href="#deroule"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10"/><path d="M4 12h16"/><path d="M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Déroulé du travail</span></a><a class="ps-navItem" href="#depot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></svg><span>Branche et dépôt</span></a><a class="ps-navItem" href="#configuration"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg><span>Configuration selo</span><i class="ps-navRo" title="Lecture seule"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></i></a></nav><div class="ps-content">
+<section class="ps-group ps-overview" id="stockage" aria-label="Où c’est stocké">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-files)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Où c’est stocké</h3><p class="ps-gDesc">Chaque réglage de cette fenêtre vit dans un de ces fichiers, lus à l’ouverture. Les pastilles A à D des sections y renvoient.</p></div></header>
+  <div class="ps-map">
+    <div class="ps-col"><p class="ps-colHead">Dans le dossier du projet · <span class="ps-mono">C:\WS\ia-projects\selo-ops</span></p>
+  <article class="ps-node" id="stockage-a">
+    <header class="ps-nodeHead"><b class="ps-letter">A</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Manifeste selo</span><span class="ps-mono ps-path">selo.yaml</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 14.5A5 5 0 0 1 21.5 19"/></svg>Partagé avec l’équipe</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg>Versionné avec le code</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd><a class="ps-secLink" href="#depot">Branche de base</a> (clé <span class="ps-mono">base_branch</span>) · <a class="ps-secLink" href="#configuration">Configuration selo</a></dd></div><div><dt>Écrit par</dt><dd><span class="ps-mono">/selo-flow:setup</span> ; cette fenêtre, la clé <span class="ps-mono">base_branch</span> seule, jamais commitée</dd></div></dl>
+    <p class="ps-live"><i class="ps-liveDot ps-ok"></i><span class="ps-mono">base_branch: main</span> · identique au dernier commit</p>
+  </article>
+  <article class="ps-node" id="stockage-b">
+    <header class="ps-nodeHead"><b class="ps-letter">B</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Tes réglages selo pour ce projet</span><span class="ps-mono ps-path">.claude/settings.local.json</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Personnel</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10"/></svg>Non versionné, ignoré par git</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd><a class="ps-secLink" href="#revue">Revue</a> · <a class="ps-secLink" href="#deroule">Déroulé du travail</a> : les clés <span class="ps-mono">SELO_…</span> de son bloc <span class="ps-mono">env</span></dd></div><div><dt>Écrit par</dt><dd>Cette fenêtre ; Claude Code l’applique aux sessions de ce checkout</dd></div></dl>
+    <p class="ps-live"><i class="ps-liveDot ps-ok"></i>2 réglages posés : Commits, Relecture du code · ignoré par git</p>
+  </article>
+  <article class="ps-node ps-ghostNode" id="stockage-d">
+    <header class="ps-nodeHead"><b class="ps-letter">D</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Dépôt compagnon</span><span class="ps-mono ps-path">aucun : projet attaché</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 14.5A5 5 0 0 1 21.5 19"/></svg>Mode attaché</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd>Rien : A, les specs et le changelog sont versionnés avec le code (<a class="ps-secLink" href="#depot">Mode</a>)</dd></div><div><dt>Écrit par</dt><dd><span class="ps-mono">/selo-flow:setup detached</span> le crée, s’il le faut un jour</dd></div></dl>
+    
+  </article></div>
+    <div class="ps-col"><p class="ps-colHead">Sur ta machine, hors du projet</p>
+  <article class="ps-node" id="stockage-c">
+    <header class="ps-nodeHead"><b class="ps-letter">C</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Tes réglages selo, tous projets</span><span class="ps-mono ps-path">~/.claude/settings.json</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Personnel</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10"/></svg>Non versionné</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd>Les valeurs que « Hérité » affiche dans <a class="ps-secLink" href="#deroule">Déroulé du travail</a></dd></div><div><dt>Écrit par</dt><dd>La page Réglages de Selo Ops ; cette fenêtre le lit seulement</dd></div></dl>
+    <p class="ps-live"><i class="ps-liveDot ps-ok"></i>8 valeurs : Questions Métier, Commits Seuls, Worktree Toujours…</p>
+  </article><p class="ps-inherit-arrow"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Un réglage absent de B prend la valeur de C, sinon celle de selo par défaut.</span></p>
+  <article class="ps-node ps-ghostNode" id="stockage-e">
+    <header class="ps-nodeHead"><b class="ps-letter">E</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Données de Selo Ops</span><span class="ps-mono ps-path">base de Selo Ops (api/.data)</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Cette machine</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10"/></svg>Non versionné</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd>Hors de cette fenêtre : le logo du projet, les modèles de ses agents dev, recherche et recette, « Ports fixes » forcés (Serveur › Réglages)</dd></div><div><dt>Écrit par</dt><dd>Selo Ops, depuis la liste des sessions et la fenêtre Serveur</dd></div></dl>
+    
+  </article></div>
+  </div>
+</section>
+<section class="ps-group" id="revue" aria-label="Revue">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-recap)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Revue</h3><p class="ps-gDesc">Ce qui t’arrête avant qu’un travail soit mergé.</p></div><a class="ps-scope ps-store" href="#stockage-b" title="Où c’est stocké : settings.local.json"><b class="ps-letter">B</b><span class="ps-mono">settings.local.json</span></a></header>
+  <div class="ps-choices" role="radiogroup" aria-label="Revue">
+    <label class="ps-choice"><input type="radio" class="ps-radio" name="revue0"><span class="ps-choiceBody"><b>Fonctionnel</b><span>Seule la review fonctionnelle t’arrête ; un travail qui touche la base, les droits ou les données attend toujours ta review, sans code montré.</span></span></label>
+    <label class="ps-choice"><input type="radio" class="ps-radio" name="revue0" checked><span class="ps-choiceBody"><b>Fonctionnel + dev</b><span>La relecture du code ne t’arrête que si le changement est risqué ; sinon son code reste à un clic, sans rien bloquer.</span></span></label>
+  </div>
+  
+</section>
+<section class="ps-group" id="deroule" aria-label="Déroulé du travail">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-trail)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10"/><path d="M4 12h16"/><path d="M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Déroulé du travail</h3><p class="ps-gDesc">Comment l’agent mène un travail, du premier prompt au merge. « Hérité » suit tes réglages globaux (page Réglages).</p></div><span class="ps-chips2"><a class="ps-scope ps-store" href="#stockage-b" title="Où c’est stocké : settings.local.json"><b class="ps-letter">B</b><span class="ps-mono">settings.local.json</span></a><span class="ps-sep">sinon</span><a class="ps-scope ps-store ps-ro" href="#stockage-c" title="Où c’est stocké : ~/.claude/settings.json"><b class="ps-letter">C</b><span class="ps-mono">~/.claude/settings.json</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></span></header>
+  
+  <button type="button" class="ps-disclose" aria-expanded="true"><span class="ps-chev ps-open"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>Réglages avancés · 9</button>
+  <fieldset class="ps-fields">
+  <h4 class="ps-sub">Questions et réflexion</h4>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Questions en route</span><span class="ps-help">Ce que l’agent te demande pendant le travail.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Questions en route"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Métier</button><button type="button" class="ps-opt" aria-pressed="false">Aucune</button><button type="button" class="ps-opt" aria-pressed="false">Imprévus</button><button type="button" class="ps-opt" aria-pressed="false">Métier</button><button type="button" class="ps-opt" aria-pressed="false">Toutes</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Réflexion</span><span class="ps-help">Ce que l’agent note ou te propose une fois le travail fini.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Réflexion"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Notes seule</button><button type="button" class="ps-opt" aria-pressed="false">Notes seule</button><button type="button" class="ps-opt" aria-pressed="false">Tout proposé</button><button type="button" class="ps-opt" aria-pressed="false">Non</button></div></div>
+</div>
+  <h4 class="ps-sub">Commits et branches</h4>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Commits</span><span class="ps-help">Qui valide chaque commit.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Commits"><button type="button" class="ps-opt ps-inherit" aria-pressed="false">Hérité · Seuls</button><button type="button" class="ps-opt" aria-pressed="false">Seuls</button><button type="button" class="ps-opt" aria-pressed="true">Je valide</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Un seul commit</span><span class="ps-help">Un commit à la fin du travail plutôt qu’un par étape.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Un seul commit"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Non</button><button type="button" class="ps-opt" aria-pressed="false">Oui</button><button type="button" class="ps-opt" aria-pressed="false">Non</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Worktree</span><span class="ps-help">Un worktree isolé pour chaque travail, ou le checkout principal.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Worktree"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Toujours</button><button type="button" class="ps-opt" aria-pressed="false">Toujours</button><button type="button" class="ps-opt" aria-pressed="false">Jamais</button></div></div>
+</div>
+  <div class="ps-row">
+    <div class="ps-rowText"><span class="ps-rowLabel">Branche cible</span><span class="ps-help">Où le travail est mergé ; vide, la branche de base.</span></div>
+    <div class="ps-control"><input class="input ps-mono ps-target" aria-label="Branche cible" placeholder="Hérité · la base" spellcheck="false"></div>
+  </div>
+  <h4 class="ps-sub">Relectures et merge</h4>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Review fonctionnelle</span><span class="ps-help">Quand le résultat t’est montré avant le merge.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Review fonctionnelle"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Si utile</button><button type="button" class="ps-opt" aria-pressed="false">Si utile</button><button type="button" class="ps-opt" aria-pressed="false">Toujours</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Relecture du code</span><span class="ps-help">Quand le code t’attend avant le merge.</span><span class="ps-linked"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>Suit « Revue » ci-dessus</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Relecture du code"><button type="button" class="ps-opt ps-inherit" aria-pressed="false">Hérité · Non</button><button type="button" class="ps-opt" aria-pressed="false">Non</button><button type="button" class="ps-opt" aria-pressed="false">Possible sans bloquer</button><button type="button" class="ps-opt" aria-pressed="true">Si utile</button><button type="button" class="ps-opt" aria-pressed="false">Toujours</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Merge</span><span class="ps-help">Qui lance le merge d’un travail fini.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Merge"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Seul quand rien n’attend</button><button type="button" class="ps-opt" aria-pressed="false">Seul quand rien n’attend</button><button type="button" class="ps-opt" aria-pressed="false">Je le lance</button></div></div>
+</div>
+  </fieldset>
+  <p class="ps-foot">Enregistré pour toi dans ce projet (<span class="ps-mono">.claude/settings.local.json</span>) ; tes collègues ont les leurs.</p>
+</section>
+<section class="ps-group" id="depot" aria-label="Branche et dépôt">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-files)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Branche et dépôt</h3><p class="ps-gDesc">La branche où les travaux arrivent, et où vivent les fichiers selo.</p></div><span class="ps-chips2"><a class="ps-scope ps-store" href="#stockage-a" title="Où c’est stocké : selo.yaml"><b class="ps-letter">A</b><span class="ps-mono">selo.yaml</span></a></span></header>
+  <div class="ps-row">
+    <div class="ps-rowText"><span class="ps-rowLabel">Branche de base</span><span class="ps-help">Les branches locales du dépôt. Écrite dans selo.yaml du checkout du projet, jamais commitée : les merges, worktrees et PR la lisent aussitôt.</span></div>
+    <div class="ps-control ps-stack"><span class="select-wrap ps-select"><select class="select ps-mono" aria-label="Branche de base"><option>main</option></select></span></div>
+  </div>
+  
+  <div class="ps-row">
+    <div class="ps-rowText"><span class="ps-rowLabel">Mode</span><span class="ps-help">Se change avec <span class="ps-mono">/selo-flow:setup</span>, pas d’ici.</span></div>
+    <div class="ps-control ps-stack ps-modeBox"><span class="ps-mode"><b>Attaché</b></span><span class="ps-modeText">Les fichiers selo sont versionnés avec le code.</span></div>
+  </div>
+  
+</section>
+<section class="ps-group ps-groupRo" id="configuration" aria-label="Configuration selo">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--text-muted)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Configuration selo</h3><p class="ps-gDesc">Ce que selo.yaml, le manifeste du projet, décrit de lui ; les sessions et Selo Ops le lisent. Se change avec <span class="ps-mono">/selo-flow:setup</span>.</p></div><a class="ps-scope ps-store ps-ro" href="#stockage-a" title="Où c’est stocké : selo.yaml"><b class="ps-letter">A</b><span class="ps-mono">selo.yaml</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></header>
+  <dl class="ps-facts">
+    <div><dt>Version selo</dt><dd class="ps-mono">3.10.0</dd><span class="ps-help ps-factHelp">La version du plugin selo qui a configuré le projet en dernier (clé selo de selo.yaml).</span></div>
+    <div><dt>Conversation</dt><dd>fr</dd><span class="ps-help ps-factHelp">La langue dans laquelle les agents te parlent.</span></div>
+    <div><dt>Dépôt</dt><dd>en</dd><span class="ps-help ps-factHelp">La langue de ce qui est écrit dans le dépôt : code, commits, specs.</span></div>
+    <div><dt>Journal des changements</dt><dd>Fragments conservés</dd><span class="ps-help ps-factHelp">Comment les travaux écrivent le changelog : un fichier, ou un fragment par worktree fusionné au merge (conservé ou non).</span></div>
+  </dl>
+  
+  <h4 class="ps-sub">Composants <span class="ps-count">3</span></h4>
+  <p class="ps-help ps-subHelp">Les parties du projet dans leur ordre d’implémentation : dossier, type, stack, skin du front, et ce dont chacune dépend.</p>
+  <table class="ps-table">
+    <thead><tr><th>Composant</th><th>Dossier</th><th>Type</th><th>Stack</th><th>Skin</th><th>Dépend de</th></tr></thead>
+    <tbody><tr><td><b>api</b></td><td class="ps-mono">api</td><td>api</td><td>react-express</td><td class="ps-none">—</td><td class="ps-none">—</td></tr>
+      <tr><td><b>web</b></td><td class="ps-mono">web</td><td>front</td><td>react-express</td><td>aurora</td><td>api</td></tr>
+      <tr><td><b>desktop</b></td><td class="ps-mono">desktop</td><td>worker</td><td>tauri</td><td class="ps-none">—</td><td>web</td></tr></tbody>
+  </table>
+  
+</section></div></div><div class="ps-toast" role="status"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Réglage enregistré</div>
+</div></div></div>
+</section>
+
+<section class="plate">
+  <h2>4. Même fenêtre · projet détaché</h2><p class="pnote">« Où c’est stocké » d’un projet détaché : son manifeste vit dans le compagnon (D), aucun réglage posé pour ce projet (B absent, tout hérité de C). Puis, sections sautées jusqu’à « Branche et dépôt » : détaché : son dossier selo, compagnon partagé ou à lui, sa branche et son dépôt distant dans « Branche et dépôt » ; puis « Configuration selo » (ici avec « Ports fixes », un service et un avertissement) et « Fichiers du compagnon », par dossier, en lecture seule.</p>
+  <div class="frame" style="width:1280px;height:820px;background:var(--scrim)"><div class="md-modal x-open" style="height:100%">
+<div class="md-box ps-box">
+  
+  <div class="md-head ps-head"><div class="md-titles"><h2 class="md-title">Réglages du projet</h2>
+    <div class="ps-ident"><span class="lg-tile lg-xs" style="--logo-bg:var(--logo-2);--logo-fg:#fff" aria-hidden="true">HM</span><b>harbor-mobile</b><span class="ps-branch" title="Branche de base"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="ps-mono">develop</span><span class="ps-branchWord">branche de base</span></span><span class="ps-tag ">Détaché</span></div></div>
+    <button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Fermer</button></div>
+  <div class="md-body ps-body"><nav class="ps-nav" aria-label="Sections des réglages"><a class="ps-navItem" href="#stockage" aria-current="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Où c’est stocké</span></a><a class="ps-navItem" href="#revue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Revue</span></a><a class="ps-navItem" href="#deroule"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10"/><path d="M4 12h16"/><path d="M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Déroulé du travail</span></a><a class="ps-navItem" href="#depot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></svg><span>Branche et dépôt</span></a><a class="ps-navItem" href="#configuration"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg><span>Configuration selo</span><i class="ps-navRo" title="Lecture seule"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></i></a><a class="ps-navItem" href="#compagnon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Fichiers du compagnon</span><i class="ps-navRo" title="Lecture seule"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></i></a></nav><div class="ps-content">
+<section class="ps-group ps-overview" id="stockage" aria-label="Où c’est stocké">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-files)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Où c’est stocké</h3><p class="ps-gDesc">Chaque réglage de cette fenêtre vit dans un de ces fichiers, lus à l’ouverture. Les pastilles A à D des sections y renvoient.</p></div></header>
+  <div class="ps-map">
+    <div class="ps-col"><p class="ps-colHead">Dans le dossier du projet · <span class="ps-mono">C:\WS\harbor-mobile</span></p>
+  <article class="ps-node" id="stockage-a">
+    <header class="ps-nodeHead"><b class="ps-letter">A</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Manifeste selo</span><span class="ps-mono ps-path">.selo/harbor-mobile/selo.yaml</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Privé : ton compagnon</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg>Versionné dans le compagnon</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd><a class="ps-secLink" href="#depot">Branche de base</a> (clé <span class="ps-mono">base_branch</span>) · <a class="ps-secLink" href="#configuration">Configuration selo</a></dd></div><div><dt>Écrit par</dt><dd><span class="ps-mono">/selo-flow:setup</span> ; cette fenêtre, la clé <span class="ps-mono">base_branch</span> seule, jamais commitée</dd></div></dl>
+    <p class="ps-live"><i class="ps-liveDot ps-ok"></i><span class="ps-mono">base_branch: develop</span> · identique au dernier commit du compagnon</p>
+  </article>
+  <article class="ps-node" id="stockage-b">
+    <header class="ps-nodeHead"><b class="ps-letter">B</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Tes réglages selo pour ce projet</span><span class="ps-mono ps-path">.claude/settings.local.json</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Personnel</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10"/></svg>Non versionné, ignoré par git</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd><a class="ps-secLink" href="#revue">Revue</a> · <a class="ps-secLink" href="#deroule">Déroulé du travail</a> : les clés <span class="ps-mono">SELO_…</span> de son bloc <span class="ps-mono">env</span></dd></div><div><dt>Écrit par</dt><dd>Cette fenêtre ; Claude Code l’applique aux sessions de ce checkout</dd></div></dl>
+    <p class="ps-live"><i class="ps-liveDot ps-muted"></i>Absent : tout est « Hérité » de C</p>
+  </article>
+  <article class="ps-node" id="stockage-d">
+    <header class="ps-nodeHead"><b class="ps-letter">D</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Dépôt compagnon</span><span class="ps-mono ps-path">.selo/  (clone, exclu du git du projet)</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Privé</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg>Versionné, poussé à la main</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd>A, les specs et le changelog du projet · <a class="ps-secLink" href="#depot">Mode</a> · <a class="ps-secLink" href="#compagnon">Fichiers du compagnon</a></dd></div><div><dt>Écrit par</dt><dd>Les sessions selo (commits sur sa branche) ; <span class="ps-mono">/selo-flow:setup detached</span></dd></div></dl>
+    <p class="ps-live"><i class="ps-liveDot ps-ok"></i>Branche <span class="ps-mono">main</span> · 9 fichiers · distant github.com/harbor-labs/selo-companion.git</p>
+  </article></div>
+    <div class="ps-col"><p class="ps-colHead">Sur ta machine, hors du projet</p>
+  <article class="ps-node" id="stockage-c">
+    <header class="ps-nodeHead"><b class="ps-letter">C</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Tes réglages selo, tous projets</span><span class="ps-mono ps-path">~/.claude/settings.json</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Personnel</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10"/></svg>Non versionné</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd>Les valeurs que « Hérité » affiche dans <a class="ps-secLink" href="#deroule">Déroulé du travail</a></dd></div><div><dt>Écrit par</dt><dd>La page Réglages de Selo Ops ; cette fenêtre le lit seulement</dd></div></dl>
+    <p class="ps-live"><i class="ps-liveDot ps-ok"></i>8 valeurs : Questions Métier, Commits Seuls, Worktree Toujours…</p>
+  </article><p class="ps-inherit-arrow"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Un réglage absent de B prend la valeur de C, sinon celle de selo par défaut.</span></p>
+  <article class="ps-node ps-ghostNode" id="stockage-e">
+    <header class="ps-nodeHead"><b class="ps-letter">E</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Données de Selo Ops</span><span class="ps-mono ps-path">base de Selo Ops (api/.data)</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Cette machine</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10"/></svg>Non versionné</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd>Hors de cette fenêtre : le logo du projet, les modèles de ses agents dev, recherche et recette, « Ports fixes » forcés (Serveur › Réglages)</dd></div><div><dt>Écrit par</dt><dd>Selo Ops, depuis la liste des sessions et la fenêtre Serveur</dd></div></dl>
+    
+  </article></div>
+  </div>
+</section>
+<section class="ps-group" id="depot" aria-label="Branche et dépôt">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-files)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Branche et dépôt</h3><p class="ps-gDesc">La branche où les travaux arrivent, et où vivent les fichiers selo.</p></div><span class="ps-chips2"><a class="ps-scope ps-store" href="#stockage-a" title="Où c’est stocké : selo.yaml"><b class="ps-letter">A</b><span class="ps-mono">selo.yaml</span></a><a class="ps-scope ps-store ps-ro" href="#stockage-d" title="Où c’est stocké : .selo/"><b class="ps-letter">D</b><span class="ps-mono">.selo/</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></span></header>
+  <div class="ps-row">
+    <div class="ps-rowText"><span class="ps-rowLabel">Branche de base</span><span class="ps-help">Les branches locales du dépôt. Écrite dans selo.yaml du checkout du projet, jamais commitée : les merges, worktrees et PR la lisent aussitôt.</span></div>
+    <div class="ps-control ps-stack"><span class="select-wrap ps-select"><select class="select ps-mono" aria-label="Branche de base"><option>develop</option></select></span></div>
+  </div>
+  
+  <div class="ps-row">
+    <div class="ps-rowText"><span class="ps-rowLabel">Mode</span><span class="ps-help">Se change avec <span class="ps-mono">/selo-flow:setup</span>, pas d’ici.</span></div>
+    <div class="ps-control ps-stack ps-modeBox"><span class="ps-mode"><b>Détaché</b><span class="ps-tag ">Compagnon partagé</span></span><span class="ps-modeText">Les fichiers selo vivent dans un dépôt compagnon privé : rien de selo dans l'historique de l'équipe.</span><span class="ps-help ps-modeHelp">« Compagnon partagé » : un dépôt compagnon tient les fichiers selo de plusieurs projets ; « Compagnon à lui » : un compagnon pour ce seul projet.</span></div>
+  </div>
+  <dl class="ps-facts ps-factsInGroup">
+    <div><dt>Dossier selo</dt><dd class="ps-mono">.selo/harbor-mobile</dd><span class="ps-help ps-factHelp">Où vivent les fichiers selo du projet dans le compagnon (.selo/{projet}, ou .selo pour un compagnon à lui). Les sessions y lisent specs et blueprints.</span></div>
+    <div><dt>Branche du compagnon</dt><dd class="ps-mono">main</dd><span class="ps-help ps-factHelp">La branche du dépôt compagnon où selo commite les fichiers de ce projet.</span></div>
+    <div class="ps-wide"><dt>Dépôt distant</dt><dd class="ps-mono">https://github.com/harbor-labs/selo-companion.git</dd><span class="ps-help ps-factHelp">L’adresse du compagnon sur son serveur git (sans identifiants), là où un humain le pousse. Aucun si le compagnon reste local.</span></div>
+  </dl>
+</section>
+<section class="ps-group ps-groupRo" id="configuration" aria-label="Configuration selo">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--text-muted)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Configuration selo</h3><p class="ps-gDesc">Ce que selo.yaml, le manifeste du projet, décrit de lui ; les sessions et Selo Ops le lisent. Se change avec <span class="ps-mono">/selo-flow:setup</span>.</p></div><a class="ps-scope ps-store ps-ro" href="#stockage-a" title="Où c’est stocké : selo.yaml"><b class="ps-letter">A</b><span class="ps-mono">selo.yaml</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></header>
+  <dl class="ps-facts">
+    <div><dt>Version selo</dt><dd class="ps-mono">3.8.2</dd><span class="ps-help ps-factHelp">La version du plugin selo qui a configuré le projet en dernier (clé selo de selo.yaml).</span></div>
+    <div><dt>Conversation</dt><dd>fr</dd><span class="ps-help ps-factHelp">La langue dans laquelle les agents te parlent.</span></div>
+    <div><dt>Dépôt</dt><dd>en</dd><span class="ps-help ps-factHelp">La langue de ce qui est écrit dans le dépôt : code, commits, specs.</span></div>
+    <div><dt>Journal des changements</dt><dd>Fichier</dd><span class="ps-help ps-factHelp">Comment les travaux écrivent le changelog : un fichier, ou un fragment par worktree fusionné au merge (conservé ou non).</span></div>
+  </dl>
+  <p class="ps-inline"><span class="ps-tag ">Ports fixes</span><span class="ps-help">Chaque composant garde le port de selo.yaml, quel que soit le slot du worktree : un seul lancement à la fois.</span></p>
+  <h4 class="ps-sub">Composants <span class="ps-count">2</span></h4>
+  <p class="ps-help ps-subHelp">Les parties du projet dans leur ordre d’implémentation : dossier, type, stack, skin du front, et ce dont chacune dépend.</p>
+  <table class="ps-table">
+    <thead><tr><th>Composant</th><th>Dossier</th><th>Type</th><th>Stack</th><th>Skin</th><th>Dépend de</th></tr></thead>
+    <tbody><tr><td><b>backend</b></td><td class="ps-mono">backend</td><td>api</td><td>node-fastify</td><td class="ps-none">—</td><td class="ps-none">—</td></tr>
+      <tr><td><b>app</b></td><td class="ps-mono">app</td><td>front</td><td>expo</td><td>soft</td><td>backend</td></tr></tbody>
+  </table>
+  <h4 class="ps-sub">Services <span class="ps-count">1</span></h4>
+  <p class="ps-help ps-subHelp">Ce que l’app démarre à côté de ses composants (base, file…), avec son port.</p>
+  <ul class="ps-chips"><li><b>postgres</b><span class="ps-mono">port 5432</span></li></ul>
+  <h4 class="ps-sub">Avertissements <span class="ps-count">1</span></h4>
+  <p class="ps-help ps-subHelp">Ce que selo-feed a relevé d’incomplet ou d’incohérent dans selo.yaml ; /selo-flow:setup update le corrige.</p>
+  <ul class="ps-warnings"><li>app : la skin « soft » n’a pas de overrides.css.</li></ul>
+</section>
+<section class="ps-group ps-groupRo" id="compagnon" aria-label="Fichiers du compagnon">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--text-muted)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Fichiers du compagnon <span class="ps-count">9 fichiers</span></h3><p class="ps-gDesc">Les fichiers que le compagnon commite pour ce projet, par dossier, chemins depuis son dossier selo (.selo/harbor-mobile) : ce que les sessions lisent à la place des fichiers selo du dépôt.</p></div><a class="ps-scope ps-store ps-ro" href="#stockage-d" title="Où c’est stocké : .selo/"><b class="ps-letter">D</b><span class="ps-mono">.selo/</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></header>
+  <ul class="ps-tree">
+    <li><span class="ps-folder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>.selo/harbor-mobile/</span><ul><li>CLAUDE.md</li><li>selo.yaml</li></ul></li>
+    <li><span class="ps-folder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>.planning/pages/</span><ul><li>booking.md</li><li>home.md</li><li>profile.md</li></ul></li>
+    <li><span class="ps-folder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>.planning/domain/</span><ul><li>app.md</li><li>reservation.md</li></ul></li>
+    <li><span class="ps-folder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>.planning/</span><ul><li>changelog.md</li><li>ideas.md</li></ul></li>
+  </ul>
+</section></div></div>
+</div></div></div>
+</section>
+
+<section class="plate">
+  <h2>5. Fenêtre · 360 px</h2><p class="pnote">Plein écran ; les sections deviennent une rangée de puces qui défile ; chaque réglage passe sur deux lignes (libellé et aide, puis le choix, qui revient à la ligne si besoin).</p>
+  <div class="frame narrow ps-phone">
+<div class="md-box ps-box">
+  
+  <div class="md-head ps-head"><div class="md-titles"><h2 class="md-title">Réglages du projet</h2>
+    <div class="ps-ident"><span class="lg-tile lg-xs" style="--logo-bg:var(--logo-6);--logo-fg:#fff" aria-hidden="true">SO</span><b>selo-ops</b><span class="ps-branch" title="Branche de base"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg><span class="ps-mono">main</span><span class="ps-branchWord">branche de base</span></span><span class="ps-tag ">Attaché</span></div></div>
+    <button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Fermer</button></div>
+  <div class="md-body ps-body"><nav class="ps-nav" aria-label="Sections des réglages"><a class="ps-navItem" href="#stockage" aria-current="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Où c’est stocké</span></a><a class="ps-navItem" href="#revue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Revue</span></a><a class="ps-navItem" href="#deroule"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10"/><path d="M4 12h16"/><path d="M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span>Déroulé du travail</span></a><a class="ps-navItem" href="#depot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></svg><span>Branche et dépôt</span></a><a class="ps-navItem" href="#configuration"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg><span>Configuration selo</span><i class="ps-navRo" title="Lecture seule"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></i></a></nav><div class="ps-content">
+<section class="ps-group ps-overview" id="stockage" aria-label="Où c’est stocké">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-files)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Où c’est stocké</h3><p class="ps-gDesc">Chaque réglage de cette fenêtre vit dans un de ces fichiers, lus à l’ouverture. Les pastilles A à D des sections y renvoient.</p></div></header>
+  <div class="ps-map">
+    <div class="ps-col"><p class="ps-colHead">Dans le dossier du projet · <span class="ps-mono">C:\WS\ia-projects\selo-ops</span></p>
+  <article class="ps-node" id="stockage-a">
+    <header class="ps-nodeHead"><b class="ps-letter">A</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Manifeste selo</span><span class="ps-mono ps-path">selo.yaml</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 14.5A5 5 0 0 1 21.5 19"/></svg>Partagé avec l’équipe</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-7 4-11.5 8.5"/></svg>Versionné avec le code</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd><a class="ps-secLink" href="#depot">Branche de base</a> (clé <span class="ps-mono">base_branch</span>) · <a class="ps-secLink" href="#configuration">Configuration selo</a></dd></div><div><dt>Écrit par</dt><dd><span class="ps-mono">/selo-flow:setup</span> ; cette fenêtre, la clé <span class="ps-mono">base_branch</span> seule, jamais commitée</dd></div></dl>
+    <p class="ps-live"><i class="ps-liveDot ps-ok"></i><span class="ps-mono">base_branch: main</span> · identique au dernier commit</p>
+  </article>
+  <article class="ps-node" id="stockage-b">
+    <header class="ps-nodeHead"><b class="ps-letter">B</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Tes réglages selo pour ce projet</span><span class="ps-mono ps-path">.claude/settings.local.json</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Personnel</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10"/></svg>Non versionné, ignoré par git</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd><a class="ps-secLink" href="#revue">Revue</a> · <a class="ps-secLink" href="#deroule">Déroulé du travail</a> : les clés <span class="ps-mono">SELO_…</span> de son bloc <span class="ps-mono">env</span></dd></div><div><dt>Écrit par</dt><dd>Cette fenêtre ; Claude Code l’applique aux sessions de ce checkout</dd></div></dl>
+    <p class="ps-live"><i class="ps-liveDot ps-ok"></i>2 réglages posés : Commits, Relecture du code · ignoré par git</p>
+  </article>
+  <article class="ps-node ps-ghostNode" id="stockage-d">
+    <header class="ps-nodeHead"><b class="ps-letter">D</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Dépôt compagnon</span><span class="ps-mono ps-path">aucun : projet attaché</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 14.5A5 5 0 0 1 21.5 19"/></svg>Mode attaché</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd>Rien : A, les specs et le changelog sont versionnés avec le code (<a class="ps-secLink" href="#depot">Mode</a>)</dd></div><div><dt>Écrit par</dt><dd><span class="ps-mono">/selo-flow:setup detached</span> le crée, s’il le faut un jour</dd></div></dl>
+    
+  </article></div>
+    <div class="ps-col"><p class="ps-colHead">Sur ta machine, hors du projet</p>
+  <article class="ps-node" id="stockage-c">
+    <header class="ps-nodeHead"><b class="ps-letter">C</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Tes réglages selo, tous projets</span><span class="ps-mono ps-path">~/.claude/settings.json</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Personnel</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10"/></svg>Non versionné</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd>Les valeurs que « Hérité » affiche dans <a class="ps-secLink" href="#deroule">Déroulé du travail</a></dd></div><div><dt>Écrit par</dt><dd>La page Réglages de Selo Ops ; cette fenêtre le lit seulement</dd></div></dl>
+    <p class="ps-live"><i class="ps-liveDot ps-ok"></i>8 valeurs : Questions Métier, Commits Seuls, Worktree Toujours…</p>
+  </article><p class="ps-inherit-arrow"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Un réglage absent de B prend la valeur de C, sinon celle de selo par défaut.</span></p>
+  <article class="ps-node ps-ghostNode" id="stockage-e">
+    <header class="ps-nodeHead"><b class="ps-letter">E</b><div class="ps-nodeTitles"><span class="ps-nodeTitle">Données de Selo Ops</span><span class="ps-mono ps-path">base de Selo Ops (api/.data)</span></div></header>
+    <div class="ps-ovTags"><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Cette machine</span><span class="ps-tag ps-ovTag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10"/></svg>Non versionné</span></div>
+    <dl class="ps-nodeFacts"><div><dt>Contient</dt><dd>Hors de cette fenêtre : le logo du projet, les modèles de ses agents dev, recherche et recette, « Ports fixes » forcés (Serveur › Réglages)</dd></div><div><dt>Écrit par</dt><dd>Selo Ops, depuis la liste des sessions et la fenêtre Serveur</dd></div></dl>
+    
+  </article></div>
+  </div>
+</section>
+<section class="ps-group" id="revue" aria-label="Revue">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-recap)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Revue</h3><p class="ps-gDesc">Ce qui t’arrête avant qu’un travail soit mergé.</p></div><a class="ps-scope ps-store" href="#stockage-b" title="Où c’est stocké : settings.local.json"><b class="ps-letter">B</b><span class="ps-mono">settings.local.json</span></a></header>
+  <div class="ps-choices" role="radiogroup" aria-label="Revue">
+    <label class="ps-choice"><input type="radio" class="ps-radio" name="revue0"><span class="ps-choiceBody"><b>Fonctionnel</b><span>Seule la review fonctionnelle t’arrête ; un travail qui touche la base, les droits ou les données attend toujours ta review, sans code montré.</span></span></label>
+    <label class="ps-choice"><input type="radio" class="ps-radio" name="revue0" checked><span class="ps-choiceBody"><b>Fonctionnel + dev</b><span>La relecture du code ne t’arrête que si le changement est risqué ; sinon son code reste à un clic, sans rien bloquer.</span></span></label>
+  </div>
+  
+</section>
+<section class="ps-group" id="deroule" aria-label="Déroulé du travail">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-trail)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10"/><path d="M4 12h16"/><path d="M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Déroulé du travail</h3><p class="ps-gDesc">Comment l’agent mène un travail, du premier prompt au merge. « Hérité » suit tes réglages globaux (page Réglages).</p></div><span class="ps-chips2"><a class="ps-scope ps-store" href="#stockage-b" title="Où c’est stocké : settings.local.json"><b class="ps-letter">B</b><span class="ps-mono">settings.local.json</span></a><span class="ps-sep">sinon</span><a class="ps-scope ps-store ps-ro" href="#stockage-c" title="Où c’est stocké : ~/.claude/settings.json"><b class="ps-letter">C</b><span class="ps-mono">~/.claude/settings.json</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></span></header>
+  
+  <button type="button" class="ps-disclose" aria-expanded="true"><span class="ps-chev ps-open"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>Réglages avancés · 9</button>
+  <fieldset class="ps-fields">
+  <h4 class="ps-sub">Questions et réflexion</h4>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Questions en route</span><span class="ps-help">Ce que l’agent te demande pendant le travail.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Questions en route"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Métier</button><button type="button" class="ps-opt" aria-pressed="false">Aucune</button><button type="button" class="ps-opt" aria-pressed="false">Imprévus</button><button type="button" class="ps-opt" aria-pressed="false">Métier</button><button type="button" class="ps-opt" aria-pressed="false">Toutes</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Réflexion</span><span class="ps-help">Ce que l’agent note ou te propose une fois le travail fini.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Réflexion"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Notes seule</button><button type="button" class="ps-opt" aria-pressed="false">Notes seule</button><button type="button" class="ps-opt" aria-pressed="false">Tout proposé</button><button type="button" class="ps-opt" aria-pressed="false">Non</button></div></div>
+</div>
+  <h4 class="ps-sub">Commits et branches</h4>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Commits</span><span class="ps-help">Qui valide chaque commit.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Commits"><button type="button" class="ps-opt ps-inherit" aria-pressed="false">Hérité · Seuls</button><button type="button" class="ps-opt" aria-pressed="false">Seuls</button><button type="button" class="ps-opt" aria-pressed="true">Je valide</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Un seul commit</span><span class="ps-help">Un commit à la fin du travail plutôt qu’un par étape.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Un seul commit"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Non</button><button type="button" class="ps-opt" aria-pressed="false">Oui</button><button type="button" class="ps-opt" aria-pressed="false">Non</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Worktree</span><span class="ps-help">Un worktree isolé pour chaque travail, ou le checkout principal.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Worktree"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Toujours</button><button type="button" class="ps-opt" aria-pressed="false">Toujours</button><button type="button" class="ps-opt" aria-pressed="false">Jamais</button></div></div>
+</div>
+  <div class="ps-row">
+    <div class="ps-rowText"><span class="ps-rowLabel">Branche cible</span><span class="ps-help">Où le travail est mergé ; vide, la branche de base.</span></div>
+    <div class="ps-control"><input class="input ps-mono ps-target" aria-label="Branche cible" placeholder="Hérité · la base" spellcheck="false"></div>
+  </div>
+  <h4 class="ps-sub">Relectures et merge</h4>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Review fonctionnelle</span><span class="ps-help">Quand le résultat t’est montré avant le merge.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Review fonctionnelle"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Si utile</button><button type="button" class="ps-opt" aria-pressed="false">Si utile</button><button type="button" class="ps-opt" aria-pressed="false">Toujours</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Relecture du code</span><span class="ps-help">Quand le code t’attend avant le merge.</span><span class="ps-linked"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>Suit « Revue » ci-dessus</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Relecture du code"><button type="button" class="ps-opt ps-inherit" aria-pressed="false">Hérité · Non</button><button type="button" class="ps-opt" aria-pressed="false">Non</button><button type="button" class="ps-opt" aria-pressed="false">Possible sans bloquer</button><button type="button" class="ps-opt" aria-pressed="true">Si utile</button><button type="button" class="ps-opt" aria-pressed="false">Toujours</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Merge</span><span class="ps-help">Qui lance le merge d’un travail fini.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Merge"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Seul quand rien n’attend</button><button type="button" class="ps-opt" aria-pressed="false">Seul quand rien n’attend</button><button type="button" class="ps-opt" aria-pressed="false">Je le lance</button></div></div>
+</div>
+  </fieldset>
+  <p class="ps-foot">Enregistré pour toi dans ce projet (<span class="ps-mono">.claude/settings.local.json</span>) ; tes collègues ont les leurs.</p>
+</section>
+<section class="ps-group" id="depot" aria-label="Branche et dépôt">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-files)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Branche et dépôt</h3><p class="ps-gDesc">La branche où les travaux arrivent, et où vivent les fichiers selo.</p></div><span class="ps-chips2"><a class="ps-scope ps-store" href="#stockage-a" title="Où c’est stocké : selo.yaml"><b class="ps-letter">A</b><span class="ps-mono">selo.yaml</span></a></span></header>
+  <div class="ps-row">
+    <div class="ps-rowText"><span class="ps-rowLabel">Branche de base</span><span class="ps-help">Les branches locales du dépôt. Écrite dans selo.yaml du checkout du projet, jamais commitée : les merges, worktrees et PR la lisent aussitôt.</span></div>
+    <div class="ps-control ps-stack"><span class="select-wrap ps-select"><select class="select ps-mono" aria-label="Branche de base"><option>main</option></select></span></div>
+  </div>
+  
+  <div class="ps-row">
+    <div class="ps-rowText"><span class="ps-rowLabel">Mode</span><span class="ps-help">Se change avec <span class="ps-mono">/selo-flow:setup</span>, pas d’ici.</span></div>
+    <div class="ps-control ps-stack ps-modeBox"><span class="ps-mode"><b>Attaché</b></span><span class="ps-modeText">Les fichiers selo sont versionnés avec le code.</span></div>
+  </div>
+  
+</section>
+<section class="ps-group ps-groupRo" id="configuration" aria-label="Configuration selo">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--text-muted)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Configuration selo</h3><p class="ps-gDesc">Ce que selo.yaml, le manifeste du projet, décrit de lui ; les sessions et Selo Ops le lisent. Se change avec <span class="ps-mono">/selo-flow:setup</span>.</p></div><a class="ps-scope ps-store ps-ro" href="#stockage-a" title="Où c’est stocké : selo.yaml"><b class="ps-letter">A</b><span class="ps-mono">selo.yaml</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></header>
+  <dl class="ps-facts">
+    <div><dt>Version selo</dt><dd class="ps-mono">3.10.0</dd><span class="ps-help ps-factHelp">La version du plugin selo qui a configuré le projet en dernier (clé selo de selo.yaml).</span></div>
+    <div><dt>Conversation</dt><dd>fr</dd><span class="ps-help ps-factHelp">La langue dans laquelle les agents te parlent.</span></div>
+    <div><dt>Dépôt</dt><dd>en</dd><span class="ps-help ps-factHelp">La langue de ce qui est écrit dans le dépôt : code, commits, specs.</span></div>
+    <div><dt>Journal des changements</dt><dd>Fragments conservés</dd><span class="ps-help ps-factHelp">Comment les travaux écrivent le changelog : un fichier, ou un fragment par worktree fusionné au merge (conservé ou non).</span></div>
+  </dl>
+  
+  <h4 class="ps-sub">Composants <span class="ps-count">3</span></h4>
+  <p class="ps-help ps-subHelp">Les parties du projet dans leur ordre d’implémentation : dossier, type, stack, skin du front, et ce dont chacune dépend.</p>
+  <table class="ps-table">
+    <thead><tr><th>Composant</th><th>Dossier</th><th>Type</th><th>Stack</th><th>Skin</th><th>Dépend de</th></tr></thead>
+    <tbody><tr><td><b>api</b></td><td class="ps-mono">api</td><td>api</td><td>react-express</td><td class="ps-none">—</td><td class="ps-none">—</td></tr>
+      <tr><td><b>web</b></td><td class="ps-mono">web</td><td>front</td><td>react-express</td><td>aurora</td><td>api</td></tr>
+      <tr><td><b>desktop</b></td><td class="ps-mono">desktop</td><td>worker</td><td>tauri</td><td class="ps-none">—</td><td>web</td></tr></tbody>
+  </table>
+  
+</section></div></div>
+</div></div>
+</section>
+
+<section class="plate">
+  <h2>6. États</h2><p class="pnote">À l’ouverture : « Réglages avancés » replié, le nombre de réglages changés dans ce projet à côté. Lecture en cours. Fichier de réglages illisible (les choix grisés, le message nomme le fichier). « Personnalisé ». Branche de base « modifié, à commiter », et refusée pendant un merge. selo.yaml illisible : les autres groupes restent.</p>
+  <div class="ps-states">
+  <div><p class="ps-cap">À l’ouverture : avancés repliés</p>
+<section class="ps-group" id="revue" aria-label="Revue">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-recap)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Revue</h3><p class="ps-gDesc">Ce qui t’arrête avant qu’un travail soit mergé.</p></div><a class="ps-scope ps-store" href="#stockage-b" title="Où c’est stocké : settings.local.json"><b class="ps-letter">B</b><span class="ps-mono">settings.local.json</span></a></header>
+  <div class="ps-choices" role="radiogroup" aria-label="Revue">
+    <label class="ps-choice"><input type="radio" class="ps-radio" name="revue1"><span class="ps-choiceBody"><b>Fonctionnel</b><span>Seule la review fonctionnelle t’arrête ; un travail qui touche la base, les droits ou les données attend toujours ta review, sans code montré.</span></span></label>
+    <label class="ps-choice"><input type="radio" class="ps-radio" name="revue1" checked><span class="ps-choiceBody"><b>Fonctionnel + dev</b><span>La relecture du code ne t’arrête que si le changement est risqué ; sinon son code reste à un clic, sans rien bloquer.</span></span></label>
+  </div>
+  
+</section><div style="height:12px"></div>
+<section class="ps-group" id="deroule" aria-label="Déroulé du travail">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-trail)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10"/><path d="M4 12h16"/><path d="M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Déroulé du travail</h3><p class="ps-gDesc">Comment l’agent mène un travail, du premier prompt au merge. « Hérité » suit tes réglages globaux (page Réglages).</p></div><span class="ps-chips2"><a class="ps-scope ps-store" href="#stockage-b" title="Où c’est stocké : settings.local.json"><b class="ps-letter">B</b><span class="ps-mono">settings.local.json</span></a><span class="ps-sep">sinon</span><a class="ps-scope ps-store ps-ro" href="#stockage-c" title="Où c’est stocké : ~/.claude/settings.json"><b class="ps-letter">C</b><span class="ps-mono">~/.claude/settings.json</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></span></header>
+  
+  <button type="button" class="ps-disclose" aria-expanded="false"><span class="ps-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>Réglages avancés · 9 · 2 changés</button>
+  
+  <p class="ps-foot">Enregistré pour toi dans ce projet (<span class="ps-mono">.claude/settings.local.json</span>) ; tes collègues ont les leurs.</p>
+</section></div>
+  <div><p class="ps-cap">Lecture en cours</p><div class="ps-group"><p class="ps-loading">Lecture des réglages…</p></div><div style="height:12px"></div><p class="ps-cap">« Revue » personnalisée</p>
+<section class="ps-group" id="revue" aria-label="Revue">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-recap)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Revue</h3><p class="ps-gDesc">Ce qui t’arrête avant qu’un travail soit mergé.</p></div><a class="ps-scope ps-store" href="#stockage-b" title="Où c’est stocké : settings.local.json"><b class="ps-letter">B</b><span class="ps-mono">settings.local.json</span></a></header>
+  <div class="ps-choices" role="radiogroup" aria-label="Revue">
+    <label class="ps-choice"><input type="radio" class="ps-radio" name="revue2"><span class="ps-choiceBody"><b>Fonctionnel</b><span>Seule la review fonctionnelle t’arrête ; un travail qui touche la base, les droits ou les données attend toujours ta review, sans code montré.</span></span></label>
+    <label class="ps-choice"><input type="radio" class="ps-radio" name="revue2" ><span class="ps-choiceBody"><b>Fonctionnel + dev</b><span>La relecture du code ne t’arrête que si le changement est risqué ; sinon son code reste à un clic, sans rien bloquer.</span></span></label>
+  </div>
+  <p class="ps-note ps-custom"><span class="ps-tag ps-tagWarn">Personnalisé</span> « Relecture du code » est réglée autrement dans « Déroulé du travail » : choisis Fonctionnel ou Fonctionnel + dev pour revenir.</p>
+</section></div>
+  <div><p class="ps-cap">Fichier de réglages illisible</p>
+<section class="ps-group" id="deroule" aria-label="Déroulé du travail">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-trail)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10"/><path d="M4 12h16"/><path d="M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Déroulé du travail</h3><p class="ps-gDesc">Comment l’agent mène un travail, du premier prompt au merge. « Hérité » suit tes réglages globaux (page Réglages).</p></div><span class="ps-chips2"><a class="ps-scope ps-store" href="#stockage-b" title="Où c’est stocké : settings.local.json"><b class="ps-letter">B</b><span class="ps-mono">settings.local.json</span></a><span class="ps-sep">sinon</span><a class="ps-scope ps-store ps-ro" href="#stockage-c" title="Où c’est stocké : ~/.claude/settings.json"><b class="ps-letter">C</b><span class="ps-mono">~/.claude/settings.json</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></span></header>
+  <p class="ps-error" role="alert">Fichier illisible : C:\WS\ia-projects\selo-ops\.claude\settings.local.json, ligne 12, colonne 4. Corrige-le pour changer ces réglages.</p>
+  <button type="button" class="ps-disclose" aria-expanded="true"><span class="ps-chev ps-open"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>Réglages avancés · 9</button>
+  <fieldset class="ps-fields" disabled>
+  <h4 class="ps-sub">Questions et réflexion</h4>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Questions en route</span><span class="ps-help">Ce que l’agent te demande pendant le travail.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Questions en route"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Métier</button><button type="button" class="ps-opt" aria-pressed="false">Aucune</button><button type="button" class="ps-opt" aria-pressed="false">Imprévus</button><button type="button" class="ps-opt" aria-pressed="false">Métier</button><button type="button" class="ps-opt" aria-pressed="false">Toutes</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Réflexion</span><span class="ps-help">Ce que l’agent note ou te propose une fois le travail fini.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Réflexion"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Notes seule</button><button type="button" class="ps-opt" aria-pressed="false">Notes seule</button><button type="button" class="ps-opt" aria-pressed="false">Tout proposé</button><button type="button" class="ps-opt" aria-pressed="false">Non</button></div></div>
+</div>
+  <h4 class="ps-sub">Commits et branches</h4>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Commits</span><span class="ps-help">Qui valide chaque commit.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Commits"><button type="button" class="ps-opt ps-inherit" aria-pressed="false">Hérité · Seuls</button><button type="button" class="ps-opt" aria-pressed="false">Seuls</button><button type="button" class="ps-opt" aria-pressed="true">Je valide</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Un seul commit</span><span class="ps-help">Un commit à la fin du travail plutôt qu’un par étape.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Un seul commit"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Non</button><button type="button" class="ps-opt" aria-pressed="false">Oui</button><button type="button" class="ps-opt" aria-pressed="false">Non</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Worktree</span><span class="ps-help">Un worktree isolé pour chaque travail, ou le checkout principal.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Worktree"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Toujours</button><button type="button" class="ps-opt" aria-pressed="false">Toujours</button><button type="button" class="ps-opt" aria-pressed="false">Jamais</button></div></div>
+</div>
+  <div class="ps-row">
+    <div class="ps-rowText"><span class="ps-rowLabel">Branche cible</span><span class="ps-help">Où le travail est mergé ; vide, la branche de base.</span></div>
+    <div class="ps-control"><input class="input ps-mono ps-target" aria-label="Branche cible" placeholder="Hérité · la base" spellcheck="false" disabled></div>
+  </div>
+  <h4 class="ps-sub">Relectures et merge</h4>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Review fonctionnelle</span><span class="ps-help">Quand le résultat t’est montré avant le merge.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Review fonctionnelle"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Si utile</button><button type="button" class="ps-opt" aria-pressed="false">Si utile</button><button type="button" class="ps-opt" aria-pressed="false">Toujours</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Relecture du code</span><span class="ps-help">Quand le code t’attend avant le merge.</span><span class="ps-linked"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>Suit « Revue » ci-dessus</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Relecture du code"><button type="button" class="ps-opt ps-inherit" aria-pressed="false">Hérité · Non</button><button type="button" class="ps-opt" aria-pressed="false">Non</button><button type="button" class="ps-opt" aria-pressed="false">Possible sans bloquer</button><button type="button" class="ps-opt" aria-pressed="true">Si utile</button><button type="button" class="ps-opt" aria-pressed="false">Toujours</button></div></div>
+</div>
+  
+<div class="ps-row">
+  <div class="ps-rowText"><span class="ps-rowLabel">Merge</span><span class="ps-help">Qui lance le merge d’un travail fini.</span></div>
+  <div class="ps-control"><div class="ps-seg" role="group" aria-label="Merge"><button type="button" class="ps-opt ps-inherit" aria-pressed="true">Hérité · Seul quand rien n’attend</button><button type="button" class="ps-opt" aria-pressed="false">Seul quand rien n’attend</button><button type="button" class="ps-opt" aria-pressed="false">Je le lance</button></div></div>
+</div>
+  </fieldset>
+  <p class="ps-foot">Enregistré pour toi dans ce projet (<span class="ps-mono">.claude/settings.local.json</span>) ; tes collègues ont les leurs.</p>
+</section></div>
+  <div><p class="ps-cap">Branche de base : à commiter, puis refusée</p>
+<section class="ps-group" id="depot" aria-label="Branche et dépôt">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--hue-files)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Branche et dépôt</h3><p class="ps-gDesc">La branche où les travaux arrivent, et où vivent les fichiers selo.</p></div><span class="ps-chips2"><a class="ps-scope ps-store" href="#stockage-a" title="Où c’est stocké : selo.yaml"><b class="ps-letter">A</b><span class="ps-mono">selo.yaml</span></a></span></header>
+  <div class="ps-row">
+    <div class="ps-rowText"><span class="ps-rowLabel">Branche de base</span><span class="ps-help">Les branches locales du dépôt. Écrite dans selo.yaml du checkout du projet, jamais commitée : les merges, worktrees et PR la lisent aussitôt.</span></div>
+    <div class="ps-control ps-stack"><span class="select-wrap ps-select"><select class="select ps-mono" aria-label="Branche de base"><option>main</option></select></span><span class="ps-tag ps-tagWarn">modifié, à commiter</span></div>
+  </div>
+  <p class="ps-error" role="alert">Branche de base non enregistrée : une session de merge du projet tourne, réessaie quand elle a fini.</p>
+  <div class="ps-row">
+    <div class="ps-rowText"><span class="ps-rowLabel">Mode</span><span class="ps-help">Se change avec <span class="ps-mono">/selo-flow:setup</span>, pas d’ici.</span></div>
+    <div class="ps-control ps-stack ps-modeBox"><span class="ps-mode"><b>Attaché</b></span><span class="ps-modeText">Les fichiers selo sont versionnés avec le code.</span></div>
+  </div>
+  
+</section><div style="height:12px"></div><p class="ps-cap">selo.yaml illisible</p>
+<section class="ps-group ps-groupRo" id="configuration" aria-label="Configuration selo">
+  <header class="ps-gHead"><span class="ps-gIcon" style="--hue:var(--text-muted)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg></span><div class="ps-gTitles"><h3 class="ps-gTitle">Configuration selo</h3><p class="ps-gDesc">Ce que selo.yaml, le manifeste du projet, décrit de lui ; les sessions et Selo Ops le lisent. Se change avec <span class="ps-mono">/selo-flow:setup</span>.</p></div><a class="ps-scope ps-store ps-ro" href="#stockage-a" title="Où c’est stocké : selo.yaml"><b class="ps-letter">A</b><span class="ps-mono">selo.yaml</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></header>
+  <p class="ps-error" role="alert">Configuration illisible : selo.yaml, ligne 9 : indentation inattendue.</p>
+</section></div>
+</div>
+</section>
+
+<section class="plate">
+  <h2>7. Dashboard Projet · son en-tête, avant / après</h2><p class="pnote">Le bouton « Réglages » du Dashboard Projet et sa petite fenêtre « Branche de base » disparaissent : la branche de base se règle dans la fenêtre ci-dessus. « Revue : … » reste lu dans le sous-titre ; « Nettoyer » reste (une action, pas un réglage).</p>
+  <div class="ps-pair">
+  <div><p class="ps-cap">Aujourd’hui</p>
+<div class="md-box ps-dash"><div class="md-head"><div class="md-titles"><h2 class="md-title">Dashboard Projet · selo-ops</h2><div class="md-subtitle">Revue : Fonctionnel + dev · 3 worktrees nettoyés · 1,2 Go libérés</div></div>
+  <button type="button" class="b-btn b-quiet b-sm">Nettoyer</button><button type="button" class="b-btn b-quiet b-sm ps-gone">Réglages</button>
+  <span class="md-fullscreen"><button type="button" class="ib-icon ib-muted" aria-label="Plein écran"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg></button></span>
+  <button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Fermer</button></div>
+  <div class="md-body ps-dashBody"><div class="ps-ghost">Nouveau ticket : un dev, une idée, un bug… à créer ou à lancer tout de suite</div><div class="ps-ghostRow"><span>Tableau · 7</span><span>Recette · 2</span></div><div class="ps-ghostCols"><i></i><i></i><i></i><i></i></div></div></div><div class="md-box ps-old"><div class="md-head"><div class="md-titles"><h2 class="md-title">Réglages du projet</h2></div><button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Fermer</button></div>
+  <div class="md-body"><div class="field"><span class="label">Branche de base</span><span class="select-wrap"><select class="select ps-mono"><option>main</option></select></span></div><p class="ps-help" style="margin-top:10px">Les branches locales du dépôt. Écrite dans selo.yaml du checkout du projet, jamais commitée : les merges, worktrees et PR la lisent aussitôt.</p></div></div></div>
+  <div><p class="ps-cap">Après</p>
+<div class="md-box ps-dash"><div class="md-head"><div class="md-titles"><h2 class="md-title">Dashboard Projet · selo-ops</h2><div class="md-subtitle">Revue : Fonctionnel + dev · 3 worktrees nettoyés · 1,2 Go libérés</div></div>
+  <button type="button" class="b-btn b-quiet b-sm">Nettoyer</button>
+  <span class="md-fullscreen"><button type="button" class="ib-icon ib-muted" aria-label="Plein écran"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg></button></span>
+  <button type="button" class="b-btn b-quiet b-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Fermer</button></div>
+  <div class="md-body ps-dashBody"><div class="ps-ghost">Nouveau ticket : un dev, une idée, un bug… à créer ou à lancer tout de suite</div><div class="ps-ghostRow"><span>Tableau · 7</span><span>Recette · 2</span></div><div class="ps-ghostCols"><i></i><i></i><i></i><i></i></div></div></div></div>
+</div>
+</section>
+
+<section class="plate">
+  <h2>8. Projets · vue du projet, avant / après</h2><p class="pnote">Le bloc « Réglages selo · selo-ops » sous les faits du projet disparaît ; l’engrenage à côté du nom ouvre la fenêtre, comme celui des cartes. Les tuiles remontent.</p>
+  <div class="ps-pair">
+  <div><p class="ps-cap">Aujourd’hui</p>
+<div class="ps-view">
+  <div class="ps-viewTitle"><button type="button" class="b-btn b-quiet b-sm">← Tous les projets</button><h2 class="ps-viewName">selo-ops</h2><button type="button" class="ib-icon ib-muted" aria-label="Réglages du projet" title="Réglages du projet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><span class="ps-grow"></span><button type="button" class="b-btn b-quiet b-sm">Demander à Claude</button></div>
+  <dl class="ps-facts ps-viewFacts"><div><dt>Dossier</dt><dd class="ps-mono">C:\WS\ia-projects\selo-ops</dd></div><div><dt>Branche</dt><dd class="ps-mono">main</dd></div><div><dt>Branche de base</dt><dd class="ps-mono">main</dd></div><div><dt>selo</dt><dd class="ps-mono">3.10.0</dd></div><div><dt>Non commités</dt><dd>3</dd></div><div><dt>Non poussés</dt><dd>12</dd></div></dl>
+  <div class="ps-oldBlock ps-gone"><b>Réglages selo · selo-ops</b><div class="ps-oldRow"><span>Revue</span><div class="ps-seg" role="group" aria-label="Revue"><button type="button" class="ps-opt" aria-pressed="false">Fonctionnel</button><button type="button" class="ps-opt" aria-pressed="true">Fonctionnel + dev</button></div></div><ul class="ps-oldList"><li><b>Fonctionnel</b> · seule la review fonctionnelle t’arrête ; …</li><li><b>Fonctionnel + dev</b> · la relecture du code ne t’arrête que si le changement est risqué ; …</li></ul><span class="ps-oldAdv">▸ Avancé</span><small>Enregistré pour toi dans ce projet (.claude/settings.local.json) ; tes collègues ont les leurs. La branche de base vient de selo.yaml.</small></div>
+  <div class="ps-tiles"><div><b>41/52</b><span>Blueprints fermés</span></div><div><b>15</b><span>Pages</span></div><div><b>19</b><span>Fiches domaine</span></div><div><b>1 204</b><span>FR</span></div><div><b>388</b><span>BR</span></div><div><b>23</b><span>Idées</span></div></div>
+</div></div>
+  <div><p class="ps-cap">Après</p>
+<div class="ps-view">
+  <div class="ps-viewTitle"><button type="button" class="b-btn b-quiet b-sm">← Tous les projets</button><h2 class="ps-viewName">selo-ops</h2><button type="button" class="ib-icon ib-muted" aria-label="Réglages du projet" title="Réglages du projet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><span class="ps-grow"></span><button type="button" class="b-btn b-quiet b-sm">Demander à Claude</button></div>
+  <dl class="ps-facts ps-viewFacts"><div><dt>Dossier</dt><dd class="ps-mono">C:\WS\ia-projects\selo-ops</dd></div><div><dt>Branche</dt><dd class="ps-mono">main</dd></div><div><dt>Branche de base</dt><dd class="ps-mono">main</dd></div><div><dt>selo</dt><dd class="ps-mono">3.10.0</dd></div><div><dt>Non commités</dt><dd>3</dd></div><div><dt>Non poussés</dt><dd>12</dd></div></dl>
+  
+  <div class="ps-tiles"><div><b>41/52</b><span>Blueprints fermés</span></div><div><b>15</b><span>Pages</span></div><div><b>19</b><span>Fiches domaine</span></div><div><b>1 204</b><span>FR</span></div><div><b>388</b><span>BR</span></div><div><b>23</b><span>Idées</span></div></div>
+</div></div>
+</div>
+</section>
+</body>
+</html>

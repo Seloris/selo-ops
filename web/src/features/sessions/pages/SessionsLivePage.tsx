@@ -221,6 +221,7 @@ interface ToastState {
 const NARROW = "(max-width: 1023px)";
 const WorkbenchModal = lazy(async () => ({ default: (await import("../../workbench/pages/WorkbenchModal.tsx")).WorkbenchModal }));
 const ServerModal = lazy(async () => ({ default: (await import("../../servers/pages/ServerModal.tsx")).ServerModal }));
+const ProjectSettingsWindow = lazy(async () => ({ default: (await import("../../projects/pages/ProjectSettingsWindow.tsx")).ProjectSettingsWindow }));
 const subscribeNarrow = (onChange: () => void) => {
   const media = window.matchMedia(NARROW);
   media.addEventListener("change", onChange);
@@ -298,6 +299,15 @@ export function SessionsLivePage() {
       return next;
     });
   const closeZone = workbenchId !== null ? closeWorkbench : closeServer;
+  // sessions-live FR-232: the project whose « Réglages du projet » is open over the page, the list as it was behind.
+  const settingsId = params.get("settings");
+  const setSettingsId = (projectId: string | null) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      if (projectId === null) next.delete("settings");
+      else next.set("settings", projectId);
+      return next;
+    });
 
   const [settings, setSettings] = useState(readSettings);
   const [isFiltersOpen, setFiltersOpen] = useState(false);
@@ -439,15 +449,17 @@ export function SessionsLivePage() {
   const front = frontOf(selected !== null, zoneId !== null, params.get("front"));
   const isSwitching = selected !== null && zoneId !== null;
   const isWorkbenchShown = front === "workbench";
-  // The Dashboard Projet's window (`workbench` FR-01) holds the keys while it shows.
-  const isDialogOpen = isWorkbenchShown || feedbackFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || ticketFor !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
-  useConsultOnLeave(selectedId, selected);
   // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
+  // sessions-live FR-106: and for each project block's « Dashboard Projet », the list compact or not; FR-105: and for a
+  // session's landing entry, opened in its project's Dashboard Projet; FR-232: and for « Réglages du projet », shown
+  // only once its project is listed.
+  const projectsQuery = useProjectsQuery();
+  const settingsProject = settingsId === null ? undefined : projectsQuery.data?.projects.find((p) => p.id === settingsId);
+  // The Dashboard Projet's window (`workbench` FR-01) and « Réglages du projet » hold the keys while they show.
+  const isDialogOpen = isWorkbenchShown || settingsProject !== undefined || feedbackFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || ticketFor !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  useConsultOnLeave(selectedId, selected);
   // sessions-live FR-45: « Questions » preset with the project the window shows.
   const shownQuestions = useShownProjectQuestions(newSession !== null);
-  // sessions-live FR-106: and for each project block's « Dashboard Projet », the list compact or not; FR-105: and for a
-  // session's landing entry, opened in its project's Dashboard Projet.
-  const projectsQuery = useProjectsQuery();
   // sessions-live FR-179: each project block's « Serveur » dot, every 30 s as the shell's tab count (`app` FR-03), the same cache.
   const serversQuery = useServersQuery(30_000);
   const canOrchestrateSelected = selected !== null && canOrchestrateFrom(selected, projectsQuery.data?.projects ?? []);
@@ -1666,6 +1678,7 @@ export function SessionsLivePage() {
           onNewTicket={listed && selo ? () => setTicketFor({ projectId: listed.id, folder: selo.folder }) : undefined}
           isFolded={isBlockFolded(b)}
           onToggleFold={() => toggleProjectFold(b.key)}
+          settings={listed ? { onOpen: () => setSettingsId(listed.id) } : undefined}
           workbench={workbench}
           server={server}
           logo={
@@ -2053,6 +2066,11 @@ export function SessionsLivePage() {
       {zoneId !== null && isNarrow && !isSwitching && (
         <Suspense fallback={null}>
           {workbenchId !== null ? <WorkbenchModal key={workbenchId} projectId={workbenchId} onClose={closeWorkbench} /> : <ServerModal key={zoneId} projectId={zoneId} onClose={closeServer} />}
+        </Suspense>
+      )}
+      {settingsProject && (
+        <Suspense fallback={null}>
+          <ProjectSettingsWindow key={settingsProject.id} project={settingsProject} onClose={() => setSettingsId(null)} />
         </Suspense>
       )}
       <ConfirmDialog
