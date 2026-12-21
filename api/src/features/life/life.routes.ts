@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { areaBodySchema, favouriteBodySchema, lifeIdParamsSchema, noteCreateSchema, notePathQuerySchema, noteSaveSchema, notesQuerySchema, projectBodySchema, todoBodySchema, todoCheckSchema, vaultBodySchema } from "./life.schema.js";
+import { areaBodySchema, favouriteBodySchema, lifeIdParamsSchema, noteCreateSchema, notePathQuerySchema, noteSaveSchema, notesQuerySchema, projectBodySchema, scratchpadBodySchema, todoBodySchema, todoCheckSchema, vaultBodySchema } from "./life.schema.js";
 import type { LifeService } from "./life.service.js";
 import type { VaultService } from "./life.vault.js";
 
@@ -9,6 +9,7 @@ const area = { body: areaBodySchema };
 const areaEdit = { params: lifeIdParamsSchema, body: areaBodySchema };
 const project = { body: projectBodySchema };
 const projectEdit = { params: lifeIdParamsSchema, body: projectBodySchema };
+const scratchpad = { params: lifeIdParamsSchema, body: scratchpadBodySchema };
 const todo = { body: todoBodySchema };
 const todoEdit = { params: lifeIdParamsSchema, body: todoBodySchema };
 const check = { params: lifeIdParamsSchema, body: todoCheckSchema };
@@ -49,6 +50,10 @@ export function lifeRoutes({ life, vault }: { life: LifeService; vault: VaultSer
   router.delete("/v1/life/projects/:id", validate(byId), async (_req, res) => {
     await life.removeProject(inputOf<typeof byId>(res).params.id);
     res.status(204).end();
+  });
+  router.put("/v1/life/projects/:id/scratchpad", validate(scratchpad), async (_req, res) => {
+    const { params, body } = inputOf<typeof scratchpad>(res);
+    res.json(await life.saveScratchpad(params.id, body.text));
   });
 
   router.post("/v1/life/todos/clear-done", async (_req, res) => {

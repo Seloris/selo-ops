@@ -14,7 +14,7 @@ const filingOfRow = (row: { areaId: number | null; projectId: number | null }): 
 const columnsOf = (filing: Filing) => ({ areaId: filing?.kind === "area" ? filing.id : null, projectId: filing?.kind === "project" ? filing.id : null });
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-const toProject = ({ id, areaId, name, description, dueDate }: LifeProjectRow): LifeProject => ({ id, areaId, name, description, dueDate });
+const toProject = ({ id, areaId, name, description, dueDate, scratchpad }: LifeProjectRow): LifeProject => ({ id, areaId, name, description, dueDate, scratchpad });
 const toFavourite = (row: LifeFavouriteRow): Favourite => ({ id: row.id, label: row.label, url: row.url, filing: filingOfRow(row) });
 const toTodo = (row: LifeTodoRow, today: string): LifeTodo => ({
   id: row.id,
@@ -109,6 +109,10 @@ export function createLifeService({ life, vault, remind, clock }: { life: LifeRe
       const area = await areaOr404(project.areaId);
       await vault.releaseFolder([area.name, project.name]);
       await life.removeProject(id);
+    },
+    async saveScratchpad(id: number, text: string): Promise<LifeProject> {
+      await projectOr404(id);
+      return toProject(await life.updateProject(id, { scratchpad: text }));
     },
 
     async addTodo(body: TodoBody): Promise<LifeTodo> {

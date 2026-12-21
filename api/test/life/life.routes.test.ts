@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { lifeTodos } from "../../src/features/life/life.table.js";
+import { lifeProjects, lifeTodos } from "../../src/features/life/life.table.js";
 import { favouriteSchema, lifeAreaSchema, lifeProjectSchema, lifeSchema, lifeTodoSchema } from "../../src/features/life/life.schema.js";
 import { notificationsSchema } from "../../src/features/push/push.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
@@ -39,7 +39,7 @@ describe("LifeOS routes", () => {
       const life = await read();
       expect(life.today).toBe("2026-06-10");
       expect(life.areas).toEqual([{ id: area.id, name: "Maison", color: "id-1" }]);
-      expect(life.projects).toEqual([{ id: project.id, areaId: area.id, name: "Travaux salle de bain", description: "Devis, artisans", dueDate: "2027-03-01" }]);
+      expect(life.projects).toEqual([{ id: project.id, areaId: area.id, name: "Travaux salle de bain", description: "Devis, artisans", dueDate: "2027-03-01", scratchpad: "" }]);
       expect(life.vault).toEqual({ path: null, state: "none", syncedAt: null, error: null });
       expect(life.counts.notes).toBeNull();
     });
@@ -123,6 +123,71 @@ describe("LifeOS routes", () => {
     it("answers 404 for an unknown Area or project", async () => {
       await request(ctx.app).put("/v1/life/areas/999").send({ name: "X", color: "id-1" }).expect(404);
       await request(ctx.app).delete("/v1/life/projects/999").expect(404);
+    });
+  });
+
+  describe("scratchpad", () => {
+    const save = (id: number, text: unknown) => request(ctx.app).put(`/v1/life/projects/${String(id)}/scratchpad`).send({ text });
+
+    it("saves a project's scratchpad, read back as written", async () => {
+      // Arrange
+      const project = await addProject((await addArea()).id);
+
+      // Act
+      const res = await save(project.id, "  Appeler le plombier\n- devis A\n");
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(lifeProjectSchema.parse(res.body).scratchpad).toBe("  Appeler le plombier\n- devis A\n");
+      expect((await read()).projects[0]?.scratchpad).toBe("  Appeler le plombier\n- devis A\n");
+      const [row] = await ctx.db.select().from(lifeProjects).where(eq(lifeProjects.id, project.id));
+      expect(row?.scratchpad).toBe("  Appeler le plombier\n- devis A\n");
+    });
+
+    it("keeps one scratchpad per project, the last save winning", async () => {
+      const area = await addArea();
+      const [a, b] = [await addProject(area.id, "A"), await addProject(area.id, "B")];
+      await save(a.id, "premier").expect(200);
+      await save(a.id, "second").expect(200);
+      await save(a.id, "second").expect(200);
+      await save(b.id, "autre").expect(200);
+      expect((await read()).projects.map((p) => p.scratchpad)).toEqual(["second", "autre"]);
+    });
+
+    it("empties a scratchpad", async () => {
+      const project = await addProject((await addArea()).id);
+      await save(project.id, "texte").expect(200);
+      await save(project.id, "").expect(200);
+      expect((await read()).projects[0]?.scratchpad).toBe("");
+    });
+
+    it("leaves the scratchpad as it is when the project is edited", async () => {
+      const area = await addArea();
+      const project = await addProject(area.id);
+      await save(project.id, "à garder").expect(200);
+      await request(ctx.app).put(`/v1/life/projects/${String(project.id)}`).send({ areaId: area.id, name: "Salle de bain", description: "", dueDate: null }).expect(200);
+      expect((await read()).projects[0]).toMatchObject({ name: "Salle de bain", scratchpad: "à garder" });
+    });
+
+    it("refuses a text over 20 000 characters or missing, and keeps the one saved", async () => {
+      const project = await addProject((await addArea()).id);
+      await save(project.id, "gardé").expect(200);
+      await save(project.id, "x".repeat(20_001)).expect(400);
+      await request(ctx.app).put(`/v1/life/projects/${String(project.id)}/scratchpad`).send({}).expect(400);
+      await save(project.id, 12).expect(400);
+      expect((await read()).projects[0]?.scratchpad).toBe("gardé");
+      await save(project.id, "x".repeat(20_000)).expect(200);
+    });
+
+    it("answers 404 for an unknown project", async () => {
+      await save(999, "x").expect(404);
+    });
+
+    it("goes with its project", async () => {
+      const project = await addProject((await addArea()).id);
+      await save(project.id, "x").expect(200);
+      await request(ctx.app).delete(`/v1/life/projects/${String(project.id)}`).expect(204);
+      expect(await ctx.db.select().from(lifeProjects)).toEqual([]);
     });
   });
 

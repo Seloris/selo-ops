@@ -18,6 +18,8 @@ export const lifeProjects = pgTable("life_projects", {
   description: text().notNull(),
   // A local day, `YYYY-MM-DD`.
   dueDate: text(),
+  // `life` BR-09: its « Bloc-notes », in the database, never in the vault.
+  scratchpad: text().notNull().default(""),
   createdAt: timestamp({ withTimezone: true }).notNull(),
 });
 

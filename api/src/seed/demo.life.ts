@@ -37,6 +37,8 @@ export async function seedDemoLife(db: Database, clock: Clock, vaultDir: string)
   const jardin = await project(aria, "Aria Jardin", "Suivi du potager", null);
   await project(aria, "Aria Marque", "Nom, logo, site vitrine", null);
   const sdb = await project(maison, "Travaux salle de bain", "Devis, artisans, planning", day(80));
+  // `life` BR-09: a « Bloc-notes » already written.
+  await life.updateProject(cuisine, { scratchpad: "Idées de lancement\n- une recette par jour la première semaine\n- demander à Léa pour les photos\n\nPrix : entre 2 et 4 € par mois ?" });
 
   type Filing = { areaId: number } | { projectId: number } | Record<string, never>;
   const todo = async (title: string, filing: Filing, dueDate: string | null, more: { reminderTime?: string; repeat?: "monthly"; doneOn?: string; remindedFor?: string } = {}) =>

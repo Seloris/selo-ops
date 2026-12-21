@@ -25,7 +25,7 @@ export const filingSchema = z.object({ kind: z.enum(["area", "project"]), id: id
 
 export const lifeAreaSchema = z.object({ id: z.number().int(), name: z.string(), color: areaColorSchema }).meta({ id: "LifeArea" });
 export const lifeProjectSchema = z
-  .object({ id: z.number().int(), areaId: z.number().int(), name: z.string(), description: z.string(), dueDate: z.string().nullable() })
+  .object({ id: z.number().int(), areaId: z.number().int(), name: z.string(), description: z.string(), dueDate: z.string().nullable(), scratchpad: z.string() })
   .meta({ id: "LifeProject" });
 export const lifeTodoSchema = z
   .object({
@@ -71,6 +71,8 @@ export const lifeSchema = z
 
 export const areaBodySchema = z.object({ name: nameSchema, color: areaColorSchema });
 export const projectBodySchema = z.object({ areaId: idSchema, name: nameSchema, description: z.string().trim().max(300), dueDate: daySchema.nullable() });
+// `life` BR-09: kept as typed, never trimmed.
+export const scratchpadBodySchema = z.object({ text: z.string().max(20_000) });
 export const todoBodySchema = z.object({
   title: z.string().trim().min(1).max(300),
   filing: filingSchema,
@@ -128,6 +130,7 @@ export type Filing = z.infer<typeof filingSchema>;
 export type Vault = z.infer<typeof vaultSchema>;
 export type AreaBody = z.infer<typeof areaBodySchema>;
 export type ProjectBody = z.infer<typeof projectBodySchema>;
+export type ScratchpadBody = z.infer<typeof scratchpadBodySchema>;
 export type TodoBody = z.infer<typeof todoBodySchema>;
 export type FavouriteBody = z.infer<typeof favouriteBodySchema>;
 export type NoteSummary = z.infer<typeof noteSummarySchema>;
@@ -172,6 +175,13 @@ registry.registerPath({
   summary: "Delete a project, its to-dos and favourites; its notes go to the vault's root",
   request: { params: lifeIdParamsSchema },
   responses: { 204: { description: "Deleted" }, 404: notFound, 409: problem("folder_busy") },
+});
+registry.registerPath({
+  method: "put",
+  path: "/v1/life/projects/{id}/scratchpad",
+  summary: "Replace a project's « Bloc-notes »",
+  request: { params: lifeIdParamsSchema, ...body(scratchpadBodySchema) },
+  responses: { 200: json("The project", lifeProjectSchema), 400: invalid, 404: notFound },
 });
 
 registry.registerPath({ method: "post", path: "/v1/life/todos", summary: "Add a to-do", request: body(todoBodySchema), responses: { 201: json("The to-do", lifeTodoSchema), 400: invalid, 404: notFound } });

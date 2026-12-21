@@ -24,7 +24,7 @@ const life = {
     { id: 1, name: "Aria", color: "id-3" as const },
     { id: 2, name: "Maison", color: "id-1" as const },
   ],
-  projects: [{ id: 10, areaId: 1, name: "Aria Cuisine", description: "", dueDate: null }],
+  projects: [{ id: 10, areaId: 1, name: "Aria Cuisine", description: "", dueDate: null, scratchpad: "" }],
 };
 
 describe("days", () => {

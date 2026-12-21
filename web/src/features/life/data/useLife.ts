@@ -70,6 +70,22 @@ export const useSaveProjectMutation = () =>
   useWrite(({ id, body }: { id: number | null; body: ProjectBody }) => (id === null ? run(api.POST("/v1/life/projects", { body })) : run(api.PUT("/v1/life/projects/{id}", { params: { path: { id } }, body }))), true);
 export const useDeleteProjectMutation = () => useWrite((id: number) => run(api.DELETE("/v1/life/projects/{id}", { params: { path: { id } } })), true);
 
+// `life` BR-09: a project's « Bloc-notes » saved. The cache takes the text at once, a read in flight cancelled, so that
+// the page left and opened again before the save ends shows it; LifeOS is read again once it settles. `isLeaving`:
+// sent as the page closes, kept alive by the browser; nothing awaited before the call, so that it leaves in time.
+export function useSaveScratchpadMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, text, isLeaving }: { id: number; text: string; isLeaving: boolean }) =>
+      run(api.PUT("/v1/life/projects/{id}/scratchpad", { params: { path: { id } }, body: { text }, keepalive: isLeaving })),
+    onMutate: ({ id, text }) => {
+      void queryClient.cancelQueries({ queryKey: lifeKeys.life() });
+      queryClient.setQueryData<components["schemas"]["Life"]>(lifeKeys.life(), (life) => life && { ...life, projects: life.projects.map((p) => (p.id === id ? { ...p, scratchpad: text } : p)) });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: lifeKeys.life() }),
+  });
+}
+
 export const useSaveTodoMutation = () =>
   useWrite(({ id, body }: { id: number | null; body: TodoBody }) => (id === null ? run(api.POST("/v1/life/todos", { body })) : run(api.PUT("/v1/life/todos/{id}", { params: { path: { id } }, body }))));
 // `fromDueDate`: the due date seen, so that a repeated to-do checked twice moves once (`life` BR-02).

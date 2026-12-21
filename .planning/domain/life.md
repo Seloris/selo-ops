@@ -13,6 +13,7 @@ What holds for LifeOS, the person's personal space beside Selo Code, on every pa
 | `note` | `Note` | A markdown file of the vault |
 | `coffre` | `vault` | The person's notes folder, a git checkout of their private GitHub repository |
 | `favori` | `Favourite` | A labelled web address |
+| `Bloc-notes` | `scratchpad` | A LifeOS project's free text, kept by Selo Ops |
 | `Citée par` | `backlinks` | The notes citing a note through `[[…]]` |
 
 ## Business rules
@@ -25,6 +26,7 @@ What holds for LifeOS, the person's personal space beside Selo Code, on every pa
 - **BR-06** — Selo Ops commits each change of a note it writes, and every 10 minutes commits the notes changed outside it, takes GitHub's changes and pushes to `origin` with the machine's git credentials; it stages only markdown files, so that a file dropped in the vault is never pushed unseen; it never forces a push, and a conflict with GitHub stops the sync, shown (`app` FR-39), until it is resolved in the folder; only the app commits and pushes the vault, never an agent.
 - **BR-07** — `[[Titre]]` (or `[[Titre|texte]]`) in a note cites the note of that title, case ignored; « Citée par » lists the notes citing it; renaming a note rewrites every `[[ancien titre]]` of the vault in the same commit.
 - **BR-08** — A favourite is a label and an `http` or `https` address, global or filed under an Area or a project, opened in a new tab.
+- **BR-09** — Each LifeOS project has one « Bloc-notes », free text of at most 20 000 characters, empty when the project is created; Selo Ops keeps it in its own database, never as a note of the vault (it is neither committed nor pushed, BR-06), an edit of the project leaves it as it is, and it goes with its project (BR-01).
 
 ## Functional requirements
 

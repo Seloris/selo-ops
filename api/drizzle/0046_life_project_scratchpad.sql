@@ -1,0 +1,1 @@
+ALTER TABLE "life_projects" ADD COLUMN "scratchpad" text DEFAULT '' NOT NULL;
