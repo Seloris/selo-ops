@@ -1,1 +1,0 @@
-- Ajouté — Chaque projet LifeOS a son bloc-notes sur sa page : un texte libre, enregistré tout seul pendant que tu écris et retrouvé à chaque visite.

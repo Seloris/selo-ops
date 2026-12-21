@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.160 — 2026-12-21
+
+- Ajouté — Chaque projet LifeOS a son bloc-notes sur sa page : un texte libre, enregistré tout seul pendant que tu écris et retrouvé à chaque visite.
+- Ajouté — La roue d'un projet, sur sa carte ou dans sa vue, ouvre « Réglages du projet » : sa configuration selo, son mode attaché ou détaché avec son compagnon, ses réglages selo et, pour un projet détaché, les fichiers que son compagnon garde. ([blueprint](blueprints/2026-12-21-project-settings-dialog.md))
+
 ## 0.159 — 2026-12-21
 
 - Ajouté — Ajouter un projet depuis la page Projets, dans un nouveau dossier ou un dossier existant, attaché ou détaché, son setup selo lancé pour toi ; la roue de chaque carte ouvre ses réglages selo. ([blueprint](blueprints/2026-12-21-project-management.md))

@@ -1,1 +1,0 @@
-- Ajouté — La roue d'un projet, sur sa carte ou dans sa vue, ouvre « Réglages du projet » : sa configuration selo, son mode attaché ou détaché avec son compagnon, ses réglages selo et, pour un projet détaché, les fichiers que son compagnon garde. ([blueprint](blueprints/2026-12-21-project-settings-dialog.md))
