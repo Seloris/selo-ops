@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.157 — 2026-12-21
+
+- Ajouté — Un projet d'équipe peut désormais être « détaché » : les fichiers de selo (specs, blueprints, changelog, instructions) vivent dans un dépôt privé `.selo/` à part, l'équipe ne voit rien de selo dans son historique, et Selo Ops lit ses specs, son Journal et ses merges comme pour un autre projet. ([blueprint](blueprints/2026-12-19-detached-project.md))
+- Corrigé — Une session parente (orchestrateur ou agent dev) qui relayait la question d'une session enfant n'attend plus une seconde réponse : dès que tu réponds dans l'enfant, Selo Ops lève sa question et lui transmet la réponse quand il la connaît.
+
 ## 0.156 — 2026-12-19
 
 - Ajouté — « Dev pas à pas » dans « Nouvelle session » : la session présente son plan de fichiers, puis écrit un fichier à la fois, que tu lis, modifies ou commentes dans un éditeur façon VS Code avant de le valider ; ses réglages sont dans Réglages › Éditeur de code. ([blueprint](blueprints/2026-12-19-advanced-dev-mode.md))
