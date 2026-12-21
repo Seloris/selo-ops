@@ -17,6 +17,7 @@ import { seedQuestionSheets } from "./demo.sheets.js";
 import { seedWaits } from "./demo.waits.js";
 import { STEP_SEEN, STEP_SESSIONS, writeStepWorktrees, type DemoStepMark } from "./demo.steps.js";
 import { historySessions } from "./demo.stats.js";
+import { createProjectScratchpadRepository } from "../features/projects/projects.repository.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
 import { createNotificationRepository } from "../features/push/push.repository.js";
 import { createSessionArchiveRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
@@ -857,6 +858,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   await appSettings.write("devAgents", { [keyOf(`${ROOT}/harbor-mobile`)]: { sessionId: ORCHESTRATOR, predecessors: [] } });
   // `settings` BR-33: its former « Merge automatique » on, read as « Merge : Seul quand rien n'attend » until its first save.
   await appSettings.write("automerge", [keyOf(`${ROOT}/harbor-mobile`)]);
+  // `project` BR-42: a « Bloc-notes » already written, every other project's empty.
+  await createProjectScratchpadRepository(db).save(keyOf(`${ROOT}/harbor-mobile`), "À voir avec Léa\n- le mode hors connexion\n- la maquette de la carte");
   await seedQaRuns(db, keyOf(`${ROOT}/harbor-mobile`), now, HARBOR_QA_TESTER);
   // app FR-35, FR-36: the centre's notifications, the 3 newest unread, the oldest one's session gone from the export; a
   // default choice and one project on « Aucune ».

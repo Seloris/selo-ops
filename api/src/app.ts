@@ -40,6 +40,8 @@ import { addProjectRoutes, landRoutes, projectsRoutes } from "./features/project
 import { createProjectAddService } from "./features/projects/projects.add.js";
 import { createProjectScanner, type ProjectScanner } from "./features/projects/projects.scanner.js";
 import { createSeloFeedManifestReader, createSettingsOverviewService, type SettingsOverviewService } from "./features/projects/projects.settings.js";
+import { createProjectScratchpadRepository } from "./features/projects/projects.repository.js";
+import { createProjectScratchpadService } from "./features/projects/projects.scratchpad.js";
 import { createProjectService } from "./features/projects/projects.service.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
 import { createQuestionSheetRepository } from "./features/question-sheets/question-sheets.repository.js";
@@ -268,7 +270,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(pluginVersionsRoutes({ pluginVersions: createPluginVersionService({ projects, sessions, installed: installedPlugins, reference: createReferenceReader() }) }));
   const serverSettings = createServerSettingsStore(appSettings);
   const isFixedPortsForced = async (projectId: string) => (await serverSettings.read()).projects[projectId]?.isFixedPortsForced === true;
-  app.use(projectsRoutes({ projects, journal, settingsOverview: settingsOverview ?? createSettingsOverviewService({ projects, git: createGitDiffReader(), manifests: createSeloFeedManifestReader({ pluginsFile: claudePluginsFile }), isFixedPortsForced }) }));
+  app.use(projectsRoutes({ projects, journal, scratchpads: createProjectScratchpadService({ projects, scratchpads: createProjectScratchpadRepository(db) }), settingsOverview: settingsOverview ?? createSettingsOverviewService({ projects, git: createGitDiffReader(), manifests: createSeloFeedManifestReader({ pluginsFile: claudePluginsFile }), isFixedPortsForced }) }));
   // `server` BR-01 to BR-11: the dev servers of each project's checkouts; the keeper's tick runs in the server alone.
   const servers = createServerService({
     projects,

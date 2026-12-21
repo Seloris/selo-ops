@@ -1,58 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { t } from "../../../shared/lib/i18n/index.ts";
+import { createScratchpadSaver } from "../../../shared/lib/scratchpadSaver.ts";
+import { useScratchpad } from "../../../shared/lib/useScratchpad.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import { useNotesQuery, useSaveScratchpadMutation } from "../data/useLife.ts";
 import { Dot, Empty, Muted, Section } from "../ui/LifeParts.tsx";
-import { createScratchpadSaver, type ScratchpadState } from "../ui/scratchpadSaver.ts";
 import { colorVar, longDay, type Filing } from "../ui/lifeView.ts";
 import { FiledLinks, FiledNotes, FiledTodos } from "./FiledBlocks.tsx";
 import { useLifePage } from "./lifePage.ts";
 import styles from "./LifePages.module.css";
 
-const SAVE_DELAY_MS = 1000;
-const SCRATCHPAD_MAX = 20_000;
-
-// `life-project` FR-02: the project's « Bloc-notes », saved by itself a second after the last keystroke, on blur, on
-// leaving for another page and when the window closes.
+// `life-project` FR-02: the project's « Bloc-notes », saved by itself.
 function Scratchpad({ projectId, saved }: { projectId: number; saved: string }) {
   const { mutateAsync } = useSaveScratchpadMutation();
-  const [text, setText] = useState(saved);
-  const [state, setState] = useState<ScratchpadState>("idle");
-  const [saver] = useState(() => createScratchpadSaver(saved, (next, isLeaving) => mutateAsync({ id: projectId, text: next, isLeaving }), setState));
-  const timer = useRef<number | undefined>(undefined);
-  const flush = useCallback(
-    (isLeaving = false) => {
-      window.clearTimeout(timer.current);
-      saver.flush(isLeaving);
-    },
-    [saver],
-  );
-  useEffect(() => {
-    const leave = () => flush(true);
-    window.addEventListener("pagehide", leave);
-    return () => {
-      window.removeEventListener("pagehide", leave);
-      flush();
-    };
-  }, [flush]);
+  const [saver] = useState(() => createScratchpadSaver(saved, (text, isLeaving) => mutateAsync({ id: projectId, text, isLeaving })));
+  const { state, field } = useScratchpad(saver);
   return (
     <Section title={t("life.project.scratchpad.title")} end={state === "idle" || state === "editing" ? undefined : <Muted>{t(`life.project.scratchpad.${state}`)}</Muted>}>
-      <TextArea
-        aria-label={t("life.project.scratchpad.label")}
-        placeholder={t("life.project.scratchpad.placeholder")}
-        rows={10}
-        maxLength={SCRATCHPAD_MAX}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          saver.edit(e.target.value);
-          window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => flush(), SAVE_DELAY_MS);
-        }}
-        onBlur={() => flush()}
-      />
+      <TextArea aria-label={t("life.project.scratchpad.label")} placeholder={t("life.project.scratchpad.placeholder")} rows={10} {...field} />
     </Section>
   );
 }

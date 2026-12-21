@@ -125,6 +125,9 @@ export const projectsResponseSchema = z.object({ projects: z.array(projectSchema
 
 export const projectParamsSchema = z.object({ id: z.string().min(1) });
 export const projectFileQuerySchema = z.object({ path: z.string().min(1) });
+// `project` BR-42: kept as typed, never trimmed.
+export const projectScratchpadSchema = z.object({ text: z.string().max(20_000) }).meta({ id: "ProjectScratchpad" });
+export type ProjectScratchpad = z.infer<typeof projectScratchpadSchema>;
 export const projectFileResponseSchema = z.object({ path: z.string(), text: z.string() }).meta({ id: "ProjectFile" });
 
 // `projects` FR-18: one changelog entry (its bullet line, without the bullet) with its landing commit and the session that
@@ -581,6 +584,22 @@ registry.registerPath({
     200: { description: "The settings, each part with its own error (selo_feed_missing, manifest_unreadable, companion_branch_missing, companion_unreadable)", content: { "application/json": { schema: settingsOverviewSchema } } },
     404: problem("No such project"),
   },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/scratchpad",
+  summary: "The project's « Bloc-notes », empty until the person writes in it",
+  request: { params: projectParamsSchema },
+  responses: { 200: { description: "The text", content: { "application/json": { schema: projectScratchpadSchema } } }, 404: problem("No such project") },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/v1/projects/{id}/scratchpad",
+  summary: "Replace the project's « Bloc-notes »",
+  request: { params: projectParamsSchema, body: { content: { "application/json": { schema: projectScratchpadSchema } } } },
+  responses: { 200: { description: "The text saved", content: { "application/json": { schema: projectScratchpadSchema } } }, 400: problem("A text missing or over 20 000 characters"), 404: problem("No such project") },
 });
 
 registry.registerPath({

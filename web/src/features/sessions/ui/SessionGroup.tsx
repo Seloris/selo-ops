@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { BranchIcon, ChevronRightIcon, GearIcon, PlusIcon, ServerIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, ChevronRightIcon, GearIcon, PlusIcon, ServerIcon, TextFileIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import type { Bucket, Project } from "../data/sessionView.ts";
 import { changedText } from "./sessionText.ts";
@@ -22,8 +22,8 @@ export function SessionGroup({ header, isFlat = false, tint, isMuted = false, ch
 }
 
 // sessions-live FR-12: `onNewTicket`, the « + » of a project Selo Ops lists, its « Nouveau ticket » window.
-// FR-106, FR-179, FR-232: `settings`, `server` and `workbench` for a project Selo Ops lists, on the band's second line:
-// « Réglages » alone on its left, a clear gap, then « Serveur » and « Dashboard » on its right.
+// FR-106, FR-179, FR-232, FR-234: `settings`, `server`, `scratchpad` and `workbench` for a project Selo Ops lists, on the band's second line:
+// « Réglages » alone on its left, a clear gap, then « Serveur », « Bloc-notes » and « Dashboard » on its right.
 // FR-82: whatever the list's width, its counts going under its name when the list lacks room.
 // FR-176: the chevron first, folding the block down to this band.
 export function ProjectHeader({
@@ -36,6 +36,7 @@ export function ProjectHeader({
   settings,
   workbench,
   server,
+  scratchpad,
   logo,
 }: {
   project: Project;
@@ -49,6 +50,8 @@ export function ProjectHeader({
   workbench?: { readyCount: number; onOpen: () => void };
   // FR-179: the project's servers, their dot and state once read.
   server?: { tone: "run" | "start" | "crash" | "stop" | null; state: string | null; onOpen: () => void };
+  // FR-234: the project's « Bloc-notes ».
+  scratchpad?: { onOpen: () => void };
   // sessions-live FR-118: the project's logo tile, its editor behind a click.
   logo: ReactNode;
 }) {
@@ -77,7 +80,7 @@ export function ProjectHeader({
           </IconButton>
         )}
       </span>
-      {(settings || workbench || server) && (
+      {(settings || workbench || server || scratchpad) && (
         <div className={styles.actions} role="group" aria-label={t("sessions.group.quick", { project: project.name })}>
           {settings && (
             <Button size="sm" aria-label={t("sessions.projectSettings.open", { project: project.name })} title={t("sessions.projectSettings.open", { project: project.name })} onClick={settings.onOpen}>
@@ -96,6 +99,12 @@ export function ProjectHeader({
               <ServerIcon />
               <span className={styles.actionLabel}>{t("sessions.server.label")}</span>
               {server.tone !== null && <i className={`${styles.serverDot} ${styles[server.tone]}`} aria-hidden="true" />}
+            </Button>
+          )}
+          {scratchpad && (
+            <Button size="sm" aria-label={t("projects.scratchpad.of", { project: project.name })} title={t("projects.scratchpad.of", { project: project.name })} onClick={scratchpad.onOpen}>
+              <TextFileIcon />
+              <span className={styles.actionLabel}>{t("sessions.scratchpad.label")}</span>
             </Button>
           )}
           {workbench && (

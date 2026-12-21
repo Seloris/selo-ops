@@ -11,8 +11,8 @@ function setup(saved = "") {
       new Promise<void>((resolve, reject) => {
         sends.push({ text, isLeaving, resolve, reject: () => reject(new Error("refused")) });
       }),
-    (state) => states.push(state),
   );
+  saver.listen((state) => states.push(state));
   const settled = () => new Promise((r) => setTimeout(r, 0));
   return { saver, sends, states, settled, last: () => states.at(-1) };
 }
@@ -98,6 +98,79 @@ describe("scratchpad saver", () => {
     sends[2]?.resolve();
     await settled();
     expect(last()).toBe("saved");
+  });
+
+  it("sends a text put back as it was saved while another one is on its way", async () => {
+    const { saver, sends, settled, last } = setup("a");
+    saver.edit("ab");
+    saver.flush();
+    saver.edit("a");
+    saver.flush();
+    sends[0]?.resolve();
+    await settled();
+    expect(sends.map((s) => s.text)).toEqual(["ab", "a"]);
+    sends[1]?.resolve();
+    await settled();
+    expect(last()).toBe("saved");
+  });
+
+  it("sends a text put back as it was saved after a failure, the server's text being unknown", async () => {
+    const { saver, sends, settled, last } = setup("a");
+    saver.edit("ab");
+    saver.flush();
+    sends[0]?.reject();
+    await settled();
+    saver.edit("a");
+    expect(saver.isSaved()).toBe(false);
+    saver.flush();
+    expect(sends.map((s) => s.text)).toEqual(["ab", "a"]);
+    sends[1]?.resolve();
+    await settled();
+    expect([last(), saver.isSaved()]).toEqual(["saved", true]);
+  });
+
+  it("sends a text put back as it was saved while a save that then fails is on its way, once by itself", async () => {
+    const { saver, sends, settled, last } = setup("a");
+    saver.edit("ab");
+    saver.flush();
+    saver.edit("a");
+    saver.flush();
+    sends[0]?.reject();
+    await settled();
+    expect(sends.map((s) => s.text)).toEqual(["ab", "a"]);
+    sends[1]?.reject();
+    await settled();
+    expect([sends.length, last(), saver.isSaved()]).toEqual([2, "failed", false]);
+    saver.flush();
+    sends[2]?.resolve();
+    await settled();
+    expect([sends[2]?.text, last(), saver.isSaved()]).toEqual(["a", "saved", true]);
+  });
+
+  it("keeps the latest text and its state for a field shown again, unsaved until the server took it", async () => {
+    const { saver, sends, settled } = setup("a");
+    expect([saver.text(), saver.state(), saver.isSaved()]).toEqual(["a", "idle", true]);
+    saver.edit("ab");
+    saver.flush();
+    expect([saver.text(), saver.state(), saver.isSaved()]).toEqual(["ab", "saving", false]);
+    sends[0]?.reject();
+    await settled();
+    expect([saver.text(), saver.state(), saver.isSaved()]).toEqual(["ab", "failed", false]);
+    saver.flush();
+    sends[1]?.resolve();
+    await settled();
+    expect([saver.text(), saver.state(), saver.isSaved()]).toEqual(["ab", "saved", true]);
+  });
+
+  it("tells its state to the last one listening only", async () => {
+    const { saver, sends, states, settled } = setup();
+    const heard: ScratchpadState[] = [];
+    saver.edit("a");
+    saver.flush();
+    saver.listen((state) => heard.push(state));
+    sends[0]?.reject();
+    await settled();
+    expect([states, heard]).toEqual([["editing", "saving"], ["failed"]]);
   });
 
   it("sends at once on leaving, even while a save is in flight", () => {

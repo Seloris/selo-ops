@@ -223,6 +223,7 @@ const NARROW = "(max-width: 1023px)";
 const WorkbenchModal = lazy(async () => ({ default: (await import("../../workbench/pages/WorkbenchModal.tsx")).WorkbenchModal }));
 const ServerModal = lazy(async () => ({ default: (await import("../../servers/pages/ServerModal.tsx")).ServerModal }));
 const ProjectSettingsWindow = lazy(async () => ({ default: (await import("../../projects/pages/ProjectSettingsWindow.tsx")).ProjectSettingsWindow }));
+const ProjectScratchpadWindow = lazy(async () => ({ default: (await import("../../projects/pages/ProjectScratchpadWindow.tsx")).ProjectScratchpadWindow }));
 const subscribeNarrow = (onChange: () => void) => {
   const media = window.matchMedia(NARROW);
   media.addEventListener("change", onChange);
@@ -357,6 +358,8 @@ export function SessionsLivePage() {
   const [newSession, setNewSession] = useState<{ folder: string | null; preset?: Partial<NewSessionForm> } | null>(null);
   // sessions-live FR-12: the project whose « Nouveau ticket » window a block's « + » opened, and the folder « Session libre… » opens on.
   const [ticketFor, setTicketFor] = useState<{ projectId: string; folder: string } | null>(null);
+  // sessions-live FR-234: the project whose « Bloc-notes » is open over the page.
+  const [scratchpadFor, setScratchpadFor] = useState<{ id: string; name: string } | null>(null);
   // sessions-live FR-87: the session being renamed.
   const [renameFor, setRenameFor] = useState<Session | null>(null);
   // sessions-live FR-66: the « Action suivante » launched, while it runs or once it failed (its error under its command).
@@ -461,7 +464,7 @@ export function SessionsLivePage() {
   const projectsQuery = useProjectsQuery();
   const settingsProject = settingsId === null ? undefined : projectsQuery.data?.projects.find((p) => p.id === settingsId);
   // The Dashboard Projet's window (`workbench` FR-01) and « Réglages du projet » hold the keys while they show.
-  const isDialogOpen = isWorkbenchShown || settingsProject !== undefined || feedbackFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || ticketFor !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  const isDialogOpen = isWorkbenchShown || settingsProject !== undefined || scratchpadFor !== null || feedbackFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || ticketFor !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
   useConsultOnLeave(selectedId, selected);
   // sessions-live FR-45: « Questions » preset with the project the window shows.
   const shownQuestions = useShownProjectQuestions(newSession !== null);
@@ -1700,6 +1703,7 @@ export function SessionsLivePage() {
           settings={listed ? { onOpen: () => setSettingsId(listed.id) } : undefined}
           workbench={workbench}
           server={server}
+          scratchpad={listed ? { onOpen: () => setScratchpadFor({ id: listed.id, name: listed.name }) } : undefined}
           logo={
             <LogoEditor
               name={project.name}
@@ -2090,6 +2094,16 @@ export function SessionsLivePage() {
       {settingsProject && (
         <Suspense fallback={null}>
           <ProjectSettingsWindow key={settingsProject.id} project={settingsProject} onClose={() => setSettingsId(null)} />
+        </Suspense>
+      )}
+      {scratchpadFor && (
+        <Suspense fallback={null}>
+          <ProjectScratchpadWindow
+            key={scratchpadFor.id}
+            project={scratchpadFor}
+            onLost={() => showToast({ title: t("projects.scratchpad.lost", { project: scratchpadFor.name }), hint: t("projects.scratchpad.lostHint"), tone: "warn" })}
+            onClose={() => setScratchpadFor(null)}
+          />
         </Suspense>
       )}
       <ConfirmDialog

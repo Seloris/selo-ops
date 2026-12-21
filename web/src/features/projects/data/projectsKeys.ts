@@ -5,6 +5,8 @@ export const projectsKeys = {
   folder: (path: string) => [...projectsKeys.all, "folder", path] as const,
   // projects FR-31: the « Réglages du projet » window's manifest, mode and companion files.
   settingsOverview: (projectId: string) => [...projectsKeys.all, "settingsOverview", projectId] as const,
+  // sessions-live FR-234: the « Bloc-notes » window's text.
+  scratchpad: (projectId: string) => [...projectsKeys.all, "scratchpad", projectId] as const,
   file: (projectId: string, path: string) => [...projectsKeys.all, "file", projectId, path] as const,
   changelog: (projectId: string) => [...projectsKeys.all, "changelog", projectId] as const,
   // Keyed on the file's text, so that the links are read again only when it changes.

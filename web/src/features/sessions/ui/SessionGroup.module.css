@@ -214,7 +214,7 @@
 }
 
 /* The labels whenever the band has room for them, the icons alone only when it lacks it. */
-@container project-band (max-width: 329.98px) {
+@container project-band (max-width: 490.98px) {
   .actionLabel {
     display: none;
   }

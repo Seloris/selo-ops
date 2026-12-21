@@ -5,7 +5,8 @@ import type { LandService } from "./projects.land.js";
 import type { BaseBranchService } from "./projects.basebranch.js";
 import type { CleanupService } from "./projects.cleanup.js";
 import type { ProjectAddService } from "./projects.add.js";
-import { addProjectSchema, cleanupRequestSchema, folderCheckQuerySchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, saveBaseBranchSchema } from "./projects.schema.js";
+import { addProjectSchema, cleanupRequestSchema, folderCheckQuerySchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, projectScratchpadSchema, saveBaseBranchSchema } from "./projects.schema.js";
+import type { ProjectScratchpadService } from "./projects.scratchpad.js";
 import type { ProjectService } from "./projects.service.js";
 import type { SettingsOverviewService } from "./projects.settings.js";
 
@@ -16,13 +17,14 @@ const launchLanding = { params: landingParamsSchema, body: launchLandingSchema }
 const landed = { params: projectParamsSchema, query: landedPrsQuerySchema };
 const landedPr = { params: landedPrParamsSchema };
 const train = { params: projectParamsSchema, body: launchTrainSchema };
+const saveScratchpad = { params: projectParamsSchema, body: projectScratchpadSchema };
 const saveBase = { params: projectParamsSchema, body: saveBaseBranchSchema };
 const clean = { params: projectParamsSchema, body: cleanupRequestSchema };
 const folderCheck = { query: folderCheckQuerySchema };
 const addProject = { body: addProjectSchema };
 
 // Public, like the whole application (see app.ts).
-export function projectsRoutes({ projects, journal, settingsOverview }: { projects: ProjectService; journal: JournalService; settingsOverview: SettingsOverviewService }): Router {
+export function projectsRoutes({ projects, journal, settingsOverview, scratchpads }: { projects: ProjectService; journal: JournalService; settingsOverview: SettingsOverviewService; scratchpads: ProjectScratchpadService }): Router {
   const router = Router();
   router.get("/v1/projects", (_req, res) => {
     res.json(projects.list());
@@ -61,6 +63,13 @@ export function projectsRoutes({ projects, journal, settingsOverview }: { projec
   });
   router.get("/v1/projects/:id/settings-overview", validate(project), async (_req, res) => {
     res.json(await settingsOverview.overview(inputOf<typeof project>(res).params.id));
+  });
+  router.get("/v1/projects/:id/scratchpad", validate(project), async (_req, res) => {
+    res.json(await scratchpads.read(inputOf<typeof project>(res).params.id));
+  });
+  router.put("/v1/projects/:id/scratchpad", validate(saveScratchpad), async (_req, res) => {
+    const { params, body } = inputOf<typeof saveScratchpad>(res);
+    res.json(await scratchpads.save(params.id, body.text));
   });
   router.get("/v1/projects/:id/ideas", validate(project), (_req, res) => {
     res.json({ ideas: projects.ideas(inputOf<typeof project>(res).params.id) });

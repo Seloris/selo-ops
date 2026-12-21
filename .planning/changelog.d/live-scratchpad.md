@@ -1,0 +1,1 @@
+- Ajouté — Dans Sessions live, l'en-tête de chaque projet a un bouton « Bloc-notes » qui ouvre, au-dessus de la page, un texte libre propre à ce projet, enregistré tout seul et retrouvé à la prochaine ouverture.
