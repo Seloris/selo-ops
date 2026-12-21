@@ -1,0 +1,1 @@
+- Corrigé — Une session parente (orchestrateur ou agent dev) qui relayait la question d'une session enfant n'attend plus une seconde réponse : dès que tu réponds dans l'enfant, Selo Ops lève sa question et lui transmet la réponse quand il la connaît.

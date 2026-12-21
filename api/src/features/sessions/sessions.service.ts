@@ -36,7 +36,7 @@ import type { SessionArchive, SessionLanding, SessionLaunch, SessionLink, Sessio
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
 import { attentionKeysOf, attentionOf, type AttentionReads, type AttentionStore } from "./sessions.attention.js";
 import { STEP_REPLY_TITLE, stepViewOf } from "./sessions.steps.js";
-import { closeBlockerSchema, isReviewPending, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
+import { ANSWER_MAX, closeBlockerSchema, isReviewPending, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
 const REQUEST_LIMIT = 200;
@@ -334,6 +334,19 @@ function answerOf(wait: PendingFile, body: WaitAnswerBody): WaitAnswer {
   }
   if (Object.keys(errors).length > 0) throw new ValidationError(errors);
   return { stamp: wait.stamp, answers: body.answers };
+}
+
+// `session` BR-95: what Selo Ops answers an orchestrator's relayed wait once its children were answered elsewhere, each
+// child's latest answer when Selo Ops sent it; the free text of every question, at most ANSWER_MAX characters as the person's.
+function relayAnswerOf(wait: PendingFile, childAnswers: [string, [string, string | string[]][]][]): WaitAnswer {
+  const known = childAnswers.flatMap(([childId, answers]) => answers.map(([question, answer]) => `child ${childId}: « ${question} » → « ${Array.isArray(answer) ? answer.join(", ") : answer} »`));
+  const text = [
+    "Selo Ops: no answer needed here. The question you relayed was answered in the child itself (by the person, in Selo Ops or in Claude Code), so Selo Ops lifted this wait: never ask it again, and go on.",
+    known.length === 0 ? "Selo Ops does not know the child's answer: read the child's state if you need it." : `The child's answer: ${known.join("; ")}.`,
+    "If your question was about something else, ask it again.",
+  ].join(" ");
+  const answer = text.length > ANSWER_MAX ? `${text.slice(0, ANSWER_MAX - 1)}…` : text;
+  return { stamp: wait.stamp, answers: Object.fromEntries((wait.questions ?? []).map((q) => [q.question, answer])) };
 }
 
 // A session of the export, else a running one outside selo: its current run, and what its status file gave it.
@@ -978,6 +991,12 @@ export function createSessionService({
   // at its deadline still shows, read-only, while Claude Code's dialog asks it (BR-17); `isShown` once shown so, dropped
   // when the session no longer shows it. In memory: a restart forgets them.
   let lastQuestions = new Map<string, { runId: string; waits: PendingFile[]; isShown: boolean }>();
+  // `session` BR-95: each session's latest question answer Selo Ops sent, so that the orchestrator relaying it is told it.
+  // shortcut: in memory, a restart forgets them (the orchestrator is then told its child's answer is not known).
+  const sentAnswers = new Map<string, { at: number; answers: [string, string | string[]][] }>();
+  // `session` BR-95: the orchestrators' own question waits seen held while a child they relayed still waited. In memory: a
+  // restart leaves the waits it held to the person.
+  const relayingStamps = new Set<string>();
   const readRepliedRuns = async (): Promise<RepliedRuns> => repliedRunsSchema.safeParse(await appSettings.read(REPLIED_RUNS_KEY)).data ?? {};
   // A guard whose hold lapsed is dropped at each write; a copy's stays, it holds its run for good.
   const updateRepliedRuns = storeOf<RepliedRuns>(appSettings, REPLIED_RUNS_KEY, repliedRunsSchema, {});
@@ -1371,6 +1390,35 @@ export function createSessionService({
         const children = relays[id] ?? [];
         return children.length > 0 && !children.some((child) => waitingIds.has(child));
       };
+      // `session` BR-95: the question wait an orchestrator's events turn holds itself (BR-31), seen held while a child it
+      // relayed still waited, is answered by Selo Ops once every one of them is answered elsewhere, so that the person never
+      // answers it a second time; a subagent's, or one asked after its children were answered, is left.
+      const liveStamps = new Set<string>();
+      for (const { file, current } of withRun) {
+        const live = liveOf.get(file.sessionId) ?? [];
+        live.forEach((w) => liveStamps.add(w.stamp));
+        if ((relays[file.sessionId] ?? []).length === 0 || !cleanRequest(current.request ?? "").text.startsWith(EVENTS_TITLE)) continue;
+        const since = Date.parse(current.since);
+        const ownWaits = live.filter((w) => w.kind === "question" && !w.agentId && isHeld(w, now) && Date.parse(w.at) >= since);
+        if (!isAnswered(file.sessionId)) {
+          ownWaits.forEach((w) => relayingStamps.add(w.stamp));
+          continue;
+        }
+        const relayedWaits = ownWaits.filter((w) => relayingStamps.has(w.stamp) || waitFiles.hasAnswer(w.stamp));
+        if (relayedWaits.length === 0) continue;
+        const childAnswers = (relays[file.sessionId] ?? []).flatMap((child): [string, [string, string | string[]][]][] => {
+          const sent = sentAnswers.get(child);
+          return sent !== undefined && sent.at >= since ? [[child, sent.answers]] : [];
+        });
+        // Checked and written with no await between them: the person's answer, or another read's, is never overwritten.
+        for (const w of relayedWaits) {
+          relayingStamps.delete(w.stamp);
+          if (!waitFiles.hasAnswer(w.stamp)) waitFiles.write(relayAnswerOf(w, childAnswers));
+        }
+        liveOf.set(file.sessionId, live.filter((w) => !relayedWaits.includes(w)));
+      }
+      // A stamp no longer live (answered, gone, given up) is forgotten.
+      for (const stamp of relayingStamps) if (!liveStamps.has(stamp)) relayingStamps.delete(stamp);
       const listed = firstListed.map((s, i) => (i < withRun.length && s.state === "awaiting-answer" && isAnswered(s.id) ? exportSession(withRun[i]!, true) : s));
       // `session` BR-30: the question waits on file join those kept in the run (two parallel calls' hooks give up apart);
       // with none on file, the kept ones go once shown and then no longer shown. Read again after the awaits above, so that
@@ -1557,6 +1605,7 @@ export function createSessionService({
         throw new ConflictError("wait_resolved", "The wait is answered, gone, not held by its hook or past its deadline");
       }
       waitFiles.write(answerOf(wait, body));
+      if ("answers" in body) sentAnswers.set(id, { at: clock.now().getTime(), answers: Object.entries(body.answers) });
       // Answered or released here: never shown again as a question its hook gave up on (`session` BR-30).
       const kept = lastQuestions.get(id);
       if (kept) lastQuestions.set(id, { ...kept, waits: kept.waits.filter((w) => w.stamp !== stamp) });

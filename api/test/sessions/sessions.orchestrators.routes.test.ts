@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
-import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
+import type { ExportRun, PendingFile, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { AGENT_RESUME_TITLE, apiUrlLineOf, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
@@ -1016,6 +1016,215 @@ describe("orchestrator events", () => {
 
       // Assert
       expect(orchestrator).toMatchObject({ state: "awaiting-answer", question: "L'enfant demande : quel nom ?" });
+    });
+
+    // The orchestrator relays the child's question through its own question tool: its hook holds a wait (BR-31).
+    describe("through its own question tool", () => {
+      const RELAY_QUESTION = "L'enfant demande : quel nom ?";
+      const relayQuestion = { question: RELAY_QUESTION, header: "Nom", options: [{ label: "Atlas", description: null }, { label: "Orion", description: null }], multiSelect: false };
+      const toolWait = (extra: Partial<PendingFile> = {}) => {
+        const wait = buildPendingFile({ sessionId: ORCHESTRATOR_ID, questions: [relayQuestion], ...extra });
+        ctx.seed.pending(wait);
+        return wait;
+      };
+      // The orchestrator's wait, seen by a read of Selo Ops while the child still waits.
+      const relayedByTool = async (request?: string, extra: Partial<PendingFile> = {}) => {
+        const asked = await relayed(request);
+        const wait = toolWait(extra);
+        await list();
+        return { asked, wait };
+      };
+      const answered = (asked: SessionFile) => move(asked, "working", { id: "child-again", question: null });
+
+      it("answers the orchestrator's relayed wait once the person answered the child in Claude Code, « En cours » while the child works", async () => {
+        // Arrange
+        const { asked, wait } = await relayedByTool();
+        const before = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+        // Act
+        answered(asked);
+        const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+        // Assert
+        expect(before).toMatchObject({ state: "awaiting-answer", waits: [expect.objectContaining({ stamp: wait.stamp, isWaiting: true })] });
+        expect(ctx.written.answer(wait.stamp)).toEqual({ stamp: wait.stamp, answers: { [RELAY_QUESTION]: expect.stringContaining("answered in the child") } });
+        expect(orchestrator).toMatchObject({ state: "working", waits: [], question: null, canReply: true });
+      });
+
+      it("tells the orchestrator the answer the person gave the child through Selo Ops", async () => {
+        // Arrange
+        const { asked, wait } = await relayedByTool();
+        const childWait = buildPendingFile({ sessionId: CHILD_ID, questions: [{ question: "Quel nom ?", header: "Nom", options: [{ label: "Atlas", description: null }], multiSelect: false }] });
+        ctx.seed.pending(childWait);
+
+        // Act
+        await request(ctx.app).post(`/v1/sessions/${CHILD_ID}/waits/${childWait.stamp}/answer`).send({ answers: { "Quel nom ?": "Atlas" } }).expect(204);
+        answered(asked);
+        await list();
+
+        // Assert
+        expect(ctx.written.answer(wait.stamp)).toEqual({ stamp: wait.stamp, answers: { [RELAY_QUESTION]: expect.stringContaining("« Quel nom ? » → « Atlas »") } });
+      });
+
+      it("gives every question of the wait, a multi-select one included, the free text", async () => {
+        // Arrange
+        const second = { question: "Quelles étiquettes ?", header: "Tags", options: [{ label: "a", description: null }, { label: "b", description: null }], multiSelect: true };
+        const { asked, wait } = await relayedByTool(undefined, { questions: [relayQuestion, second] });
+
+        // Act
+        answered(asked);
+        await list();
+
+        // Assert
+        const text = expect.stringContaining("answered in the child");
+        expect(ctx.written.answer(wait.stamp)).toEqual({ stamp: wait.stamp, answers: { [RELAY_QUESTION]: text, "Quelles étiquettes ?": text } });
+      });
+
+      it("answers the wait once, never over an answer written since", async () => {
+        // Arrange
+        const { asked, wait } = await relayedByTool();
+        answered(asked);
+        await list();
+        const since = JSON.stringify({ stamp: wait.stamp, answers: { [RELAY_QUESTION]: "Orion" } });
+
+        // Act
+        ctx.seed.answer(wait.stamp, since);
+        await list();
+
+        // Assert
+        expect(ctx.written.answer(wait.stamp)).toEqual(JSON.parse(since));
+      });
+
+      it("leaves the person's own answer to the orchestrator, relayed to the child, as it is", async () => {
+        // Arrange
+        const { asked, wait } = await relayedByTool();
+        const person = JSON.stringify({ stamp: wait.stamp, answers: { [RELAY_QUESTION]: "Orion" } });
+
+        // Act
+        ctx.seed.answer(wait.stamp, person);
+        answered(asked);
+        await list();
+
+        // Assert
+        expect(ctx.written.answer(wait.stamp)).toEqual(JSON.parse(person));
+      });
+
+      it("leaves a wait the orchestrator asks after its children were answered", async () => {
+        // Arrange
+        const asked = await relayed();
+        answered(asked);
+        await list();
+
+        // Act
+        const wait = toolWait();
+        const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+        // Assert
+        expect(ctx.written.answer(wait.stamp)).toBeNull();
+        expect(orchestrator).toMatchObject({ state: "awaiting-answer" });
+      });
+
+      it("leaves the orchestrator's wait while the child still waits", async () => {
+        // Arrange
+        const { wait } = await relayedByTool();
+
+        // Act
+        const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+        // Assert
+        expect(ctx.written.answer(wait.stamp)).toBeNull();
+        expect(orchestrator).toMatchObject({ state: "awaiting-answer" });
+      });
+
+      it("leaves the orchestrator's wait while a second child it relayed still waits", async () => {
+        // Arrange: two children ask, one events prompt relays both.
+        const { orchestrator, child, watch } = await start("turn-ended");
+        await launchAs(OTHER_ID, { parentSessionId: ORCHESTRATOR_ID });
+        const other = file(OTHER_ID, "working");
+        await watch.tick();
+        const asked = move(child, "awaiting-answer", { question: "Quel nom ?" });
+        move(other, "awaiting-answer", { question: "Quelle couleur ?" });
+        await watch.tick();
+        await resumed();
+        await drained();
+        await vi.waitFor(async () => {
+          const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorRelays"));
+          expect((row?.value as Record<string, string[]> | undefined)?.[ORCHESTRATOR_ID]?.sort()).toEqual([CHILD_ID, OTHER_ID].sort());
+        });
+        move(orchestrator, "awaiting-answer", { id: "events-run", request: `${EVENTS_TITLE}\n\nSelo Ops' events`, question: null });
+        const wait = toolWait();
+        await list();
+
+        // Act
+        answered(asked);
+        const shown = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+        // Assert
+        expect(ctx.written.answer(wait.stamp)).toBeNull();
+        expect(shown).toMatchObject({ state: "awaiting-answer" });
+      });
+
+      it("answers the orchestrator's wait relaying a grandchild's once the grandchild is answered", async () => {
+        // Arrange
+        const { orchestrator, child, watch } = await start("turn-ended");
+        await launchAs(GRANDCHILD_ID, { parentSessionId: CHILD_ID });
+        const grandchild = file(GRANDCHILD_ID, "awaiting-answer", { question: "Quel nom ?" });
+        move(child, "turn-ended", { recap: { text: "Le petit-enfant demande : quel nom ?" } });
+        await watch.tick();
+        await resumed();
+        await drained();
+        await vi.waitFor(async () => {
+          const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorRelays"));
+          expect(row?.value).toEqual({ [ORCHESTRATOR_ID]: [GRANDCHILD_ID] });
+        });
+        move(orchestrator, "awaiting-answer", { id: "events-run", request: `${EVENTS_TITLE}\n\nSelo Ops' events`, question: null });
+        const wait = toolWait();
+        await list();
+
+        // Act
+        move(grandchild, "working", { id: "grandchild-again", question: null });
+        await list();
+
+        // Assert
+        expect(ctx.written.answer(wait.stamp)).toEqual({ stamp: wait.stamp, answers: { [RELAY_QUESTION]: expect.stringContaining("answered in the child") } });
+      });
+
+      it("leaves a wait the orchestrator holds in a turn of the person's, its children answered", async () => {
+        // Arrange
+        const { asked, wait } = await relayedByTool("Et la suite ?");
+
+        // Act
+        answered(asked);
+        const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+        // Assert
+        expect(ctx.written.answer(wait.stamp)).toBeNull();
+        expect(orchestrator).toMatchObject({ state: "awaiting-answer" });
+      });
+
+      it("leaves a wait one of the orchestrator's subagents holds", async () => {
+        // Arrange
+        const { asked, wait } = await relayedByTool(undefined, { agentId: "agent-1" });
+
+        // Act
+        answered(asked);
+        await list();
+
+        // Assert
+        expect(ctx.written.answer(wait.stamp)).toBeNull();
+      });
+
+      it("leaves a permission wait of the orchestrator", async () => {
+        // Arrange
+        const { asked, wait } = await relayedByTool(undefined, { kind: "permission", questions: undefined, toolName: "Bash", summary: "npm test" });
+
+        // Act
+        answered(asked);
+        await list();
+
+        // Assert
+        expect(ctx.written.answer(wait.stamp)).toBeNull();
+      });
     });
   });
 });
