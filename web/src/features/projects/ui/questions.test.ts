@@ -19,6 +19,7 @@ const question = (overrides: Partial<Question> = {}): Question => ({
   askedAt: "2026-01-01T00:00:00.000Z",
   startedAt: "2026-01-01T00:00:00.000Z",
   answeredAt: null,
+  developedAt: null,
   proposals: [],
   agentSessionId: null,
   ...overrides,
@@ -79,6 +80,7 @@ describe("proposals (sessions-live FR-131)", () => {
 
   it("says why a « Oui » was refused", () => {
     expect(settleErrorText("no_dev_agent", "ledger")).toBe("Démarre ledger/dev pour lui confier ce développement");
+    expect(settleErrorText("research_developed", "ledger")).toBe("Cette recherche est déjà envoyée à ledger/dev");
     expect(settleErrorText(null, "ledger")).toBe("Selo Ops ne répond pas.");
   });
 });

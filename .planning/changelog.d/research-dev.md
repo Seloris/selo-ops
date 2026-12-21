@@ -1,0 +1,1 @@
+- Ajouté — Dans « Recherches », « Lancer un dev » confie toute une recherche répondue (sa question, sa réponse et ses propositions de développement en attente, alors notées envoyées) à l'agent dev du projet et archive la recherche.

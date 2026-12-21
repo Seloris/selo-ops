@@ -7035,6 +7035,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/questions/{id}/develop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand a whole answered research to the project's dev agent, its question and answer as the work's context, then archive its session */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DevelopResearch"];
+                };
+            };
+            responses: {
+                /** @description The question, sent to the dev agent, its « Développement » proposals waiting accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Question"];
+                    };
+                };
+                /** @description No such question */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The question is not answered (question_not_answered), was sent already (research_developed), or the project has no dev agent (no_dev_agent) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/questions/{id}": {
         parameters: {
             query?: never;
@@ -12872,6 +12932,7 @@ export interface components {
             askedAt: string;
             startedAt: string | null;
             answeredAt: string | null;
+            developedAt: string | null;
             agentSessionId: string | null;
         };
         /** @enum {string|null} */
@@ -12907,6 +12968,9 @@ export interface components {
         };
         SettleProposal: {
             isAccepted: boolean;
+            launch?: components["schemas"]["DevLaunch"];
+        };
+        DevelopResearch: {
             launch?: components["schemas"]["DevLaunch"];
         };
         Remote: {

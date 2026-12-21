@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQuestionRepository } from "../../src/features/questions/questions.repository.js";
 import { questionSchema, questionsResponseSchema, type Proposal } from "../../src/features/questions/questions.schema.js";
 import { questions } from "../../src/features/questions/questions.table.js";
@@ -12,7 +12,7 @@ import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
 import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
-import { buildExportBlueprint, buildExportSheet, buildProjectFile, buildQuestion, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
+import { buildExportBlueprint, buildExportSheet, buildProjectFile, buildQuestion, buildRun, buildRunningStatusFile, buildSessionFile, buildStatusFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `question` BR-01 to BR-06, `researcher` BR-03 to BR-06: a question asked of a project, answered by its own research
@@ -407,6 +407,165 @@ describe("questions", () => {
 
       // Assert
       expect(responses.map((r) => r.status)).toEqual([404, 404]);
+    });
+  });
+
+  // `researcher` BR-11, sessions-live FR-231: « Lancer un dev » on a whole research.
+  describe("POST /v1/questions/{id}/develop", () => {
+    const proposal = (kind: Proposal["kind"], text: string): Proposal => ({ kind, title: `Titre ${text}`, text, status: "waiting", settledAt: null, bugId: null });
+    const withDevAgent = () => ctx.db.insert(appSettings).values({ key: "devAgents", value: { [id]: { sessionId: DEV_ID, predecessors: [] } } });
+    const answered = async (overrides: Parameters<typeof buildQuestion>[0] = {}) => {
+      const row = buildQuestion({ projectId: id, agentSessionId: RESEARCHER, text: "Comment accélérer les factures ?", answer: "Indexer la table par date.", ...overrides });
+      await createQuestionRepository(ctx.db).insert(row);
+      return row;
+    };
+    const develop = (questionId: string, body: object = {}) => request(ctx.app).post(`/v1/questions/${questionId}/develop`).send(body);
+    const works = async () => Object.values(((await read("orchestratorEvents")) ?? {}) as Record<string, { work?: { request: string; launch?: unknown } }[]>).flat().flatMap((e) => (e.work === undefined ? [] : [e.work]));
+    const listedResearch = async () => sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions.find((s) => s.id === RESEARCHER);
+
+    it("hands the question, the answer and the « Développement » proposals waiting to the dev agent, with the launch choices, and archives the research", async () => {
+      // Arrange
+      await withDevAgent();
+      researcher({ id: "run-a" }, null);
+      const row = await answered({ proposals: [proposal("development", "Ajouter un index."), proposal("idea", "Une idée."), { ...proposal("development", "Déjà refusée."), status: "refused", settledAt: "2026-01-01T00:00:00.000Z" }] });
+
+      // Act
+      const res = await develop(row.id, { launch: { lane: "fastlane" } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      const question = questionSchema.parse(res.body);
+      expect(question.developedAt).toBe("2026-01-01T00:00:00.000Z");
+      expect(question.proposals.map((p) => p.status)).toEqual(["accepted", "waiting", "refused"]);
+      const [work, ...others] = await works();
+      expect(others).toHaveLength(0);
+      expect(work?.request).toContain("Comment accélérer les factures ?");
+      expect(work?.request).toContain("Indexer la table par date.");
+      expect(work?.request).toContain("Ajouter un index.");
+      expect(work?.request).toContain(RESEARCHER);
+      expect(work?.request).not.toContain("Une idée.");
+      expect(work?.request).not.toContain("Déjà refusée.");
+      expect(work?.launch).toEqual({ lane: "fastlane" });
+      expect((await rowOf(row.id))?.developedAt?.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+      expect(await listedResearch()).toMatchObject({ isArchived: true });
+    });
+
+    it("refuses a second « Lancer un dev » with 409, the work handed once", async () => {
+      // Arrange
+      await withDevAgent();
+      const row = await answered();
+      await develop(row.id).expect(200);
+
+      // Act
+      const res = await develop(row.id);
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("research_developed");
+      expect(await works()).toHaveLength(1);
+    });
+
+    it("hands a « Développement » once when its « Oui » and « Lancer un dev » come at once", async () => {
+      // Arrange
+      await withDevAgent();
+      const row = await answered({ proposals: [proposal("development", "Ajouter un index.")] });
+
+      // Act
+      await Promise.all([develop(row.id).expect(200), settle(row.id, 0, true)]);
+
+      // Assert
+      const handed = (await works()).filter((w) => w.request.includes("Ajouter un index."));
+      expect(handed).toHaveLength(1);
+    });
+
+    it("refuses a question not answered with 409", async () => {
+      // Arrange
+      await withDevAgent();
+      const row = await answered({ state: "running", answer: null, answeredAt: null });
+
+      // Act
+      const res = await develop(row.id);
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("question_not_answered");
+      expect(await works()).toHaveLength(0);
+    });
+
+    it("refuses without a dev agent, changing nothing", async () => {
+      // Arrange
+      researcher({ id: "run-a" }, null);
+      const row = await answered({ proposals: [proposal("development", "Ajouter un index.")] });
+
+      // Act
+      const res = await develop(row.id);
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("no_dev_agent");
+      expect(await rowOf(row.id)).toMatchObject({ developedAt: null, proposals: [{ status: "waiting" }] });
+      expect(await listedResearch()).toMatchObject({ isArchived: false });
+    });
+
+    it("keeps the work handed when the research's session cannot be archived, its stop failing", async () => {
+      // Arrange
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      await withDevAgent();
+      researcher({ id: "run-a", phase: "working" }, null);
+      ctx.seed.status(buildStatusFile({ sessionId: RESEARCHER, kind: "bg", entrypoint: "cli", jobId: "job-research" }));
+      ctx.answerStop(() => Promise.reject(new Error("daemon down")));
+      const row = await answered();
+
+      // Act
+      const res = await develop(row.id);
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(questionSchema.parse(res.body).developedAt).not.toBeNull();
+      expect(await works()).toHaveLength(1);
+      expect(ctx.stops).toEqual(["job-research"]);
+      expect(await listedResearch()).toMatchObject({ isArchived: false });
+      expect(logged).toHaveBeenCalledWith(expect.stringContaining("not archived"), expect.anything());
+      logged.mockRestore();
+    });
+
+    it("hands a research with no session, archiving nothing", async () => {
+      // Arrange
+      await withDevAgent();
+      researcher({ id: "run-a" }, null);
+      const row = await answered({ agentSessionId: null });
+
+      // Act
+      const res = await develop(row.id);
+
+      // Assert
+      expect(res.status).toBe(200);
+      const [work] = await works();
+      expect(work?.request).toContain(": Develop what this research found.");
+      expect(work?.request).not.toContain("null");
+      expect(await listedResearch()).toMatchObject({ isArchived: false });
+    });
+
+    it("titles a quick question's work as the page does, its label then its file", async () => {
+      // Arrange
+      await withDevAgent();
+      const row = await answered({ preset: "explain", text: null, path: BLUEPRINT, targetKind: "blueprint" });
+
+      // Act
+      await develop(row.id).expect(200);
+
+      // Assert
+      const [work] = await works();
+      expect(work?.request.startsWith(`Explique-moi vite · ${BLUEPRINT}: `)).toBe(true);
+      expect(work?.request).toContain(`About: ${BLUEPRINT}`);
+    });
+
+    it("returns 404 for an unknown question", async () => {
+      // Act
+      const res = await develop("nope");
+
+      // Assert
+      expect(res.status).toBe(404);
     });
   });
 

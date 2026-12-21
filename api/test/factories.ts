@@ -253,6 +253,7 @@ export function buildQuestion(overrides: Partial<Question> = {}): Question {
     proposals: [],
     askedAt: new Date(EPOCH),
     answeredAt: new Date(EPOCH),
+    developedAt: null,
     ...overrides,
   };
 }

@@ -1912,6 +1912,14 @@ export function SessionsLivePage() {
                         { onError: (error) => showToast({ title: settleErrorText(error instanceof SettleError ? error.code : null, projectName(researcherAgent.projectId)), tone: "danger" }) },
                       ),
                   }}
+                  develop={{
+                    developing: researcherQuestions.develop.isPending ? researcherQuestions.develop.variables.id : null,
+                    onDevelop: (q, launch) =>
+                      researcherQuestions.develop.mutate(
+                        { id: q.id, launch },
+                        { onError: (error) => showToast({ title: settleErrorText(error instanceof SettleError ? error.code : null, projectName(researcherAgent.projectId)), tone: "danger" }) },
+                      ),
+                  }}
                 />
               }
               isLoading={researcherQuestions.query.isPending}

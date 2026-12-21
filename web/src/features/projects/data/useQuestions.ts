@@ -91,6 +91,18 @@ export function useQuestions(projectId: string | null, target: QuestionTarget) {
       void queryClient.invalidateQueries({ queryKey: sessionsKeys.list() });
     },
   });
+  // sessions-live FR-231: « Lancer un dev » on a whole research; read again as a settle is.
+  const develop = useMutation({
+    mutationFn: async ({ id, launch }: { id: string; launch?: components["schemas"]["DevLaunch"] | undefined }) => {
+      const { data, error } = await api.POST("/v1/questions/{id}/develop", { params: { path: { id } }, body: launch === undefined ? {} : { launch } });
+      if (error !== undefined) throw new SettleError((error as Partial<ProblemDetails>).code ?? null, problemMessage(error));
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: projectsKeys.questionsOf(projectId ?? "") });
+      void queryClient.invalidateQueries({ queryKey: sessionsKeys.list() });
+    },
+  });
   // Another target's panel starts with no error of the last one.
   const { reset: resetAsk } = ask;
   const { reset: resetRemove } = remove;
@@ -98,5 +110,5 @@ export function useQuestions(projectId: string | null, target: QuestionTarget) {
     resetAsk();
     resetRemove();
   }, [projectId, path, isSpecs, resetAsk, resetRemove]);
-  return { query, ask, remove, settle };
+  return { query, ask, remove, settle, develop };
 }

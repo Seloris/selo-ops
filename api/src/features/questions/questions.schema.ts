@@ -57,6 +57,8 @@ export const questionSchema = z
     // When the researcher was sent it (« En cours »); null while « En file ».
     startedAt: z.string().nullable(),
     answeredAt: z.string().nullable(),
+    // `researcher` BR-11: when « Lancer un dev » handed the whole research to the dev agent; null until then.
+    developedAt: z.string().nullable(),
     // `researcher` BR-06: its research session, once started (`ticket` BR-10 records it).
     agentSessionId: z.string().nullable(),
   })
@@ -90,6 +92,8 @@ export const askQuestionSchema = z
 export const questionParamsSchema = z.object({ id: z.string().min(1) });
 export const proposalParamsSchema = questionParamsSchema.extend({ index: z.coerce.number().int().min(0).max(99) });
 // `researcher` BR-04: « Oui » or « Non »; the launch choices taken by a « Oui » on a « Développement » alone (`dev-agent` BR-12).
+// `researcher` BR-11: « Lancer un dev » on a whole research, with the person's launch choices (`dev-agent` BR-12).
+export const developResearchSchema = z.strictObject({ launch: devLaunchSchema.optional() }).meta({ id: "DevelopResearch" });
 export const settleProposalSchema = z.strictObject({ isAccepted: z.boolean(), launch: devLaunchSchema.optional() }).meta({ id: "SettleProposal" });
 
 // `researcher` BR-06, `sessions-live` FR-135: a research's question on the whole project.
@@ -172,6 +176,18 @@ registry.registerPath({
     404: problem("No such question, or no such proposal"),
     409: problem("The proposal is settled already or being settled (proposal_settled), or the project has no dev agent (no_dev_agent)"),
     422: problem("A « Bug » outside Selo Ops' own project (bug_elsewhere)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/questions/{id}/develop",
+  summary: "Hand a whole answered research to the project's dev agent, its question and answer as the work's context, then archive its session",
+  request: { params: questionParamsSchema, body: { content: { "application/json": { schema: developResearchSchema } } } },
+  responses: {
+    200: { description: "The question, sent to the dev agent, its « Développement » proposals waiting accepted", content: { "application/json": { schema: questionSchema } } },
+    404: problem("No such question"),
+    409: problem("The question is not answered (question_not_answered), was sent already (research_developed), or the project has no dev agent (no_dev_agent)"),
   },
 });
 

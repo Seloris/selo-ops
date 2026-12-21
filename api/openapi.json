@@ -7061,6 +7061,12 @@
               "null"
             ]
           },
+          "developedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "agentSessionId": {
             "type": [
               "string",
@@ -7086,6 +7092,7 @@
           "askedAt",
           "startedAt",
           "answeredAt",
+          "developedAt",
           "agentSessionId"
         ]
       },
@@ -7242,6 +7249,15 @@
         "required": [
           "isAccepted"
         ],
+        "additionalProperties": false
+      },
+      "DevelopResearch": {
+        "type": "object",
+        "properties": {
+          "launch": {
+            "$ref": "#/components/schemas/DevLaunch"
+          }
+        },
         "additionalProperties": false
       },
       "Remote": {
@@ -18087,6 +18103,63 @@
           },
           "422": {
             "description": "A « Bug » outside Selo Ops' own project (bug_elsewhere)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/questions/{id}/develop": {
+      "post": {
+        "summary": "Hand a whole answered research to the project's dev agent, its question and answer as the work's context, then archive its session",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevelopResearch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The question, sent to the dev agent, its « Développement » proposals waiting accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such question",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The question is not answered (question_not_answered), was sent already (research_developed), or the project has no dev agent (no_dev_agent)",
             "content": {
               "application/problem+json": {
                 "schema": {

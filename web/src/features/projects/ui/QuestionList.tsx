@@ -4,6 +4,8 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
+import type { DevLaunch } from "../../workbench/ui/devLaunch.ts";
+import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
 import type { Question } from "../data/useQuestions.ts";
 import { Markdown } from "./Markdown.tsx";
 import { ProposalList, type ProposalActions } from "./ProposalList.tsx";
@@ -22,6 +24,13 @@ function Tokens({ question }: { question: Question }) {
   );
 }
 
+// sessions-live FR-231: « Lancer un dev » on a whole research, in the research panel alone.
+export interface DevelopActions {
+  // The question being sent; its button waits for it.
+  developing: string | null;
+  onDevelop: (question: Question, launch: DevLaunch | undefined) => void;
+}
+
 // projects FR-21: newest first, each with its text, its age and its state, its proposals under a « Répondu »
 // (sessions-live FR-131); « Supprimer » after a confirmation.
 export function QuestionList({
@@ -32,11 +41,13 @@ export function QuestionList({
   deleteError,
   onDelete,
   proposals,
+  develop,
   isPathShown = false,
 }: {
   questions: Question[];
   // sessions-live FR-131: a « Répondu » question's proposals, settled from the list.
   proposals: ProposalActions;
+  develop?: DevelopActions;
   // sessions-live FR-130: every question of the project, each naming its file.
   isPathShown?: boolean;
   now: number;
@@ -74,6 +85,23 @@ export function QuestionList({
                 <Markdown source={q.answer ?? ""} />
               </div>
             )}
+            {q.state === "answered" &&
+              develop &&
+              (q.developedAt !== null ? (
+                <p className={styles.developed}>{t("projects.questions.developed", { project: proposals.project, age: age(now - Date.parse(q.developedAt)) })}</p>
+              ) : (
+                <div className={styles.develop}>
+                  <DevLaunchButton
+                    label={t("projects.questions.develop")}
+                    variant="primary"
+                    align="start"
+                    disabled={develop.developing === q.id}
+                    defaults={proposals.launchDefaults}
+                    summary={t("workbench.devLaunch.toDev", { project: proposals.project, subject: questionTitle(q) })}
+                    onLaunch={(launch) => develop.onDevelop(q, launch)}
+                  />
+                </div>
+              ))}
             {q.state === "answered" && <ProposalList question={q} actions={proposals} now={now} age={age} />}
             {q.state === "failed" && <p className={styles.failure}>{failureText(q)}</p>}
           </li>

@@ -10,7 +10,12 @@ export type Preset = (typeof PRESETS)[number];
 export const TARGET_KINDS = ["blueprint", "sheet", "specs", "project", "session"] as const;
 export type TargetKind = (typeof TARGET_KINDS)[number];
 
-const PRESET_INSTRUCTIONS: Record<Preset, string> = {
+// `researcher` BR-11: a quick question's title, as the page shows it (`projects` FR-21).
+export const PRESET_TITLES: Record<Preset, string> = {
+  explain: "Explique-moi vite",
+};
+
+export const PRESET_INSTRUCTIONS: Record<Preset, string> = {
   explain: "Explain quickly, in plain words, what this file says and why. Keep it brief.",
 };
 

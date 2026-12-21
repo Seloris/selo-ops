@@ -12,14 +12,14 @@ The only imports from another feature, by the page or feature that reads, then b
 
 - **sessions:** `useSessionsQuery` and the pure helpers `sessionText.ts`, `panelWidth.ts`, `isOpen` of `sessionView.ts` and `usage.ts` (an answer's tokens), for its live sessions and its panel; `sessionsKeys`, by which its `useQuestions` reads the sessions' list again once a proposal is settled (its agents' counts, `researcher` BR-05). « Ajouter un projet » (projects FR-28, FR-29): `useQuotaConfirm` and `sendAskingQuota` (a setup at the quota's threshold), `sessionsKeys` (the list read again once a setup starts), `PREFS_KEY` and `parsePrefs` of `newSession.ts` (« Mode auto », sessions-live FR-61), and the words `sessions.new.cliOff` and `sessions.new.apiDown` (FR-60).
 - **settings:** a project's own selo settings, `useProjectSettingsQuery`, `useSaveProjectSettingsMutation`, and `FLOW`, `INHERIT`, `REVIEW_CHOICES`, `isBranchName`, `shownFlowOf` and `shownChoiceOf` of `settingsForm.ts` (projects FR-26); `useCliLaunchQuery` for the presets of `ProposalList` (sessions-live FR-131). `useCliLaunchQuery` and `newSessionBlock`: « Ajouter un projet » disabled while the CLI mode is off or unread (projects FR-29).
-- **workbench:** `DevLaunchButton`, with `devLaunchDefaultsOf` and the `DevLaunch` types of `devLaunch.ts`, for a « Développement »'s « Oui » in `ProposalList` (workbench FR-53, sessions-live FR-131); `useOpenWorkbench`.
+- **workbench:** `DevLaunchButton`, with `devLaunchDefaultsOf` and the `DevLaunch` types of `devLaunch.ts`, for a « Développement »'s « Oui » in `ProposalList` (workbench FR-53, sessions-live FR-131), and « Lancer un dev » in `QuestionList` (sessions-live FR-231); `useOpenWorkbench`.
 
 ## Sessions page
 
 - **projects:**
   - `useProjectsQuery`, whatever the list's width: the « Nouvelle session » window (sessions-live FR-44), a free session's « Orchestrer la suite » (FR-96), the project holding a session's folder, which « Faire un retour de bug » needs (FR-99), a session's landing entry (FR-105), each project block's « Dashboard Projet » (FR-106), a plan's review, its blueprint's decisions and stages (FR-218).
   - `useFetchProjects`, read once when an « Action suivante » or « Faire un autre retour » starts a new session (sessions-live FR-66, FR-147).
-  - The researcher's panel: `useQuestions` (`AskError`, `SettleError`), `AskForm`, `QuestionList`, and `askErrorText`, `settleErrorText` and `settlingKey` of `questions.ts` (sessions-live FR-130, FR-131).
+  - The researcher's panel: `useQuestions` (`AskError`, `SettleError`), `AskForm`, `QuestionList`, and `askErrorText`, `settleErrorText` and `settlingKey` of `questions.ts` (sessions-live FR-130, FR-131, FR-231).
 - **settings:**
   - `useShownProjectQuestions` and the `QUESTIONS` choices and `ProjectChoice` type of `settingsForm.ts`: the project's « Questions », « Revue » and « Nouveau worktree » in the « Nouvelle session » window (sessions-live FR-45, FR-222).
   - `useProjectSettingsQuery`: the project's « Relecture du code » for a review's « Le code » (sessions-live FR-221).

@@ -30,14 +30,15 @@ const columnsOf = (tokens: Tokens | null) => ({
 const proposal = (kind: Proposal["kind"], title: string, text: string, settled: Pick<Proposal, "status" | "settledAt"> = { status: "waiting", settledAt: null }): Proposal => ({ kind, title, text, bugId: null, ...settled });
 
 // The questions the browser tests read: an answered and a failed one on a blueprint, an answered one on all the specs, and
-// an answered one on the project kept without its tokens; the proposals under two of them.
-export async function seedQuestions(db: Database, now: number, projectId: string, researcherId: string): Promise<void> {
+// an answered one on the project kept without its tokens; the proposals under two of them. `researcher` BR-11: one answered
+// research of `devProjectId`, the project with a dev agent, so that « Lancer un dev » goes through.
+export async function seedQuestions(db: Database, now: number, projectId: string, researcherId: string, devProjectId: string): Promise<void> {
   const repo = createQuestionRepository(db);
   const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000);
   const settled = (status: "accepted" | "refused", secondsAgo: number) => ({ status, settledAt: at(secondsAgo).toISOString() });
   const base = {
     projectId, error: null, errorDetail: null, preset: null, text: null, answer: null, model: null, durationMs: null, ...columnsOf(null),
-    runSessionId: null, isResearch: false, followsSessionId: null, agentSessionId: researcherId, sentFromRunId: null, startedAt: null, proposals: [],
+    runSessionId: null, isResearch: false, followsSessionId: null, agentSessionId: researcherId, sentFromRunId: null, startedAt: null, proposals: [], developedAt: null,
   };
   const rows: Question[] = [
     {
@@ -63,11 +64,20 @@ export async function seedQuestions(db: Database, now: number, projectId: string
     },
     {
       ...base, id: randomUUID(), targetKind: "project", path: null,
-      text: "Quelles pages restent sans spec ?", state: "answered", model: DEMO_MODEL, durationMs: 73_000, askedAt: at(5 * 3600), answeredAt: at(5 * 3600 - 73),
+      text: "Quelles pages restent sans spec ?", state: "answered", model: DEMO_MODEL, durationMs: 73_000, askedAt: at(5 * 3600), answeredAt: at(5 * 3600 - 73), developedAt: at(4 * 3600),
       answer: "Toutes les pages ont une spec. **Monthly balance** vient d'être amorcée (`docs(balance): bootstrap spec`) et ne compte qu'une exigence.",
       proposals: [
         proposal("idea", "Compléter la spec du solde mensuel", "Décrire ses zones restantes : filtres, export et totaux.", settled("accepted", 4 * 3600)),
         proposal("development", "Supprimer la page « Brouillons »", "Elle n'est plus liée depuis le menu.", settled("refused", 4 * 3600)),
+      ],
+    },
+    {
+      ...base, projectId: devProjectId, agentSessionId: null, id: randomUUID(), targetKind: "project", path: null,
+      text: "Comment rendre la synchronisation des tournées plus rapide ?", state: "answered", model: DEMO_MODEL, durationMs: 58_000, askedAt: at(2 * 3600), answeredAt: at(2 * 3600 - 58),
+      answer: "La synchronisation relit **toutes les tournées** à chaque ouverture. Ne relire que celles modifiées depuis la dernière synchro diviserait le trafic par dix.",
+      proposals: [
+        proposal("development", "Synchroniser les tournées modifiées seulement", "Envoyer la date de dernière synchro et ne recevoir que les tournées changées depuis."),
+        proposal("idea", "Afficher l'heure de la dernière synchro", "Montrer « Synchronisé il y a 5 min » en haut de la liste des tournées."),
       ],
     },
   ];
@@ -120,7 +130,7 @@ export async function seedBugReports(
   const report = (text: string, agentSessionId: string, askedAgo: number, answer: string | null, projectId = project.id): Question => ({
     id: randomUUID(), projectId, targetKind: "session", path: sessions.reported, preset: null, text, error: null, errorDetail: null,
     model: answer === null ? null : DEMO_MODEL, durationMs: answer === null ? null : 240_000, ...columnsOf(null), runSessionId: null, isResearch: true,
-    agentSessionId, followsSessionId: null, sentFromRunId: null, startedAt: at(askedAgo), proposals: [], askedAt: at(askedAgo),
+    agentSessionId, followsSessionId: null, sentFromRunId: null, startedAt: at(askedAgo), proposals: [], developedAt: null, askedAt: at(askedAgo),
     state: answer === null ? "running" : "answered", answer, answeredAt: answer === null ? null : at(askedAgo - 240),
   });
   const done = report("Le tri des arrêts revient à l'ordre alphabétique après un rafraîchissement", sessions.done, 3 * 3600, BUG_RESEARCH_TITLE);

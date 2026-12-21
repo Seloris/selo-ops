@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { askQuestionSchema, bugReportParamsSchema, bugReportSchema, projectQuestionsParamsSchema, proposalParamsSchema, questionParamsSchema, questionsQuerySchema, researchSchema, settleProposalSchema } from "./questions.schema.js";
+import { askQuestionSchema, bugReportParamsSchema, developResearchSchema, bugReportSchema, projectQuestionsParamsSchema, proposalParamsSchema, questionParamsSchema, questionsQuerySchema, researchSchema, settleProposalSchema } from "./questions.schema.js";
 import type { QuestionService } from "./questions.service.js";
 
 const listInput = { params: projectQuestionsParamsSchema, query: questionsQuerySchema };
 const askInput = { params: projectQuestionsParamsSchema, body: askQuestionSchema };
 const researchInput = { params: projectQuestionsParamsSchema, body: researchSchema };
 const bugReportInput = { params: bugReportParamsSchema, body: bugReportSchema };
+const developInput = { params: questionParamsSchema, body: developResearchSchema };
 const removeInput = { params: questionParamsSchema };
 const settleInput = { params: proposalParamsSchema, body: settleProposalSchema };
 
@@ -33,6 +34,10 @@ export function questionsRoutes({ questions }: { questions: QuestionService }): 
   router.post("/v1/questions/:id/proposals/:index", validate(settleInput), async (_req, res) => {
     const { params, body } = inputOf<typeof settleInput>(res);
     res.json(await questions.settleProposal(params.id, params.index, body.isAccepted, body.launch));
+  });
+  router.post("/v1/questions/:id/develop", validate(developInput), async (_req, res) => {
+    const { params, body } = inputOf<typeof developInput>(res);
+    res.json(await questions.develop(params.id, body.launch));
   });
   router.delete("/v1/questions/:id", validate(removeInput), async (_req, res) => {
     const { params } = inputOf<typeof removeInput>(res);

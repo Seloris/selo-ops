@@ -12,7 +12,7 @@ import type { SessionService } from "../sessions/sessions.service.js";
 import { quietly, READ_ONLY } from "../sessions/sessions.agents.js";
 import { ticketPatchSchema, type TicketPatch } from "../tickets/tickets.schema.js";
 import { cutTitle, type ReportedBug } from "../tickets/tickets.service.js";
-import { bugReportPromptOf, promptOf, type TargetKind } from "./questions.prompt.js";
+import { bugReportPromptOf, PRESET_INSTRUCTIONS, PRESET_TITLES, promptOf, type Preset, type TargetKind } from "./questions.prompt.js";
 import type { QuestionOutcome, QuestionRepository, QuestionScope } from "./questions.repository.js";
 import { proposalKindSchema, type AskQuestion, type Proposal, type QuestionDto, type Research } from "./questions.schema.js";
 import type { Question } from "./questions.table.js";
@@ -72,6 +72,7 @@ const toDto = (q: Question): QuestionDto => ({
   askedAt: q.askedAt.toISOString(),
   startedAt: q.startedAt?.toISOString() ?? null,
   answeredAt: q.answeredAt?.toISOString() ?? null,
+  developedAt: q.developedAt?.toISOString() ?? null,
   agentSessionId: q.agentSessionId,
 });
 
@@ -108,7 +109,7 @@ export function createQuestionService({
   questions: QuestionRepository;
   projects: { questionTarget(id: string, path: string | null, isSpecs: boolean): QuestionTarget } & Pick<ProjectService, "projectIdsHolding" | "rootOf" | "launchTarget">;
   launches: Pick<LaunchService, "launch">;
-  sessions: Pick<SessionService, "lastExchange" | "stop" | "list" | "reply" | "unarchive">;
+  sessions: Pick<SessionService, "lastExchange" | "stop" | "list" | "reply" | "unarchive" | "archive">;
   appSettings: { isCliLaunch(): Promise<boolean> };
   devAgents: { handOff(projectId: string, input: { title: string; request: string; launch?: DevLaunch }): Promise<unknown> };
   ideas: { appendIdea(projectId: string, input: { text: string }): unknown };
@@ -125,6 +126,15 @@ export function createQuestionService({
 }) {
   // One settling at a time per question: its proposals are written back whole, and a double « Oui » hands its work once.
   const settlings = new Map<string, Promise<unknown>>();
+  const oneAtATime = async <T>(id: string, action: () => Promise<T>): Promise<T> => {
+    const run = (settlings.get(id) ?? Promise.resolve()).catch(() => undefined).then(action);
+    settlings.set(id, run);
+    try {
+      return await run;
+    } finally {
+      if (settlings.get(id) === run) settlings.delete(id);
+    }
+  };
 
   // `researcher` BR-06: a question started as its own research session, in the project's checkout, read-only, on « Modèle
   // du researcher »; one that cannot start fails.
@@ -176,6 +186,7 @@ export function createQuestionService({
     proposals: [],
     askedAt: clock.now(),
     answeredAt: null,
+    developedAt: null,
   });
 
   const insertAndStart = async (projectId: string, fields: Pick<Question, "targetKind" | "path" | "preset" | "text" | "isResearch"> & Partial<Pick<Question, "followsSessionId">>, subject?: string): Promise<QuestionDto> => {
@@ -443,13 +454,42 @@ export function createQuestionService({
         await questions.setProposals(id, proposals);
         return toDto({ ...q, proposals });
       };
-      const run = (settlings.get(id) ?? Promise.resolve()).catch(() => undefined).then(settleNow);
-      settlings.set(id, run);
-      try {
-        return await run;
-      } finally {
-        if (settlings.get(id) === run) settlings.delete(id);
-      }
+      return oneAtATime(id, settleNow);
+    },
+
+    // `researcher` BR-11: « Lancer un dev » hands the whole answered research to the dev agent, its « Développement »
+    // proposals waiting folded into the work, then archives its session; once per research.
+    async develop(id: string, launch?: DevLaunch): Promise<QuestionDto> {
+      return oneAtATime(id, async () => {
+        const q = await questions.find(id);
+        if (q === undefined) throw new NotFoundError("Question", id);
+        if (q.state !== "answered") throw new ConflictError("question_not_answered", "The question is not answered");
+        if (q.developedAt !== null) throw new ConflictError("research_developed", "The research was sent to the dev agent already");
+        // The question's title as the page shows it: a quick question's label, else its text, then its file.
+        const preset = q.preset as Preset | null;
+        const title = [preset === null ? q.text : PRESET_TITLES[preset], q.path].filter((part) => part !== null && part !== "").join(" · ") || "Recherche";
+        const waiting = q.proposals.filter((p) => p.status === "waiting" && p.kind === "development");
+        const request = [
+          q.agentSessionId === null ? "Develop what this research found." : `Develop what research ${q.agentSessionId} found; read its conversation through Selo Ops when this context is not enough.`,
+          `Question: ${preset === null ? (q.text ?? "") : PRESET_INSTRUCTIONS[preset]}`,
+          ...(q.path === null ? [] : [`About: ${q.path}`]),
+          `Answer:\n${q.answer ?? ""}`,
+          ...(waiting.length === 0 ? [] : [`Developments it proposes:\n${waiting.map((p) => `- ${p.title}: ${p.text}`).join("\n")}`]),
+        ].join("\n\n");
+        const now = clock.now();
+        const proposals = q.proposals.map((p): Proposal => (waiting.includes(p) ? { ...p, status: "accepted", settledAt: now.toISOString() } : p));
+        // Written before the hand-off, put back when it is refused: a write failing after it would hand the work twice.
+        await questions.developed(id, { proposals, developedAt: now });
+        try {
+          await devAgents.handOff(q.projectId, { title: cutTitle(title), request, ...(launch === undefined ? {} : { launch }) });
+        } catch (error) {
+          await questions.developed(id, { proposals: q.proposals, developedAt: null });
+          throw error;
+        }
+        // The work is handed: a session that cannot be archived is left as it is.
+        if (q.agentSessionId !== null) await sessions.archive(q.agentSessionId).catch((error: unknown) => console.error(`research ${q.agentSessionId ?? ""} not archived:`, messageOf(error)));
+        return toDto({ ...q, proposals, developedAt: now });
+      });
     },
 
     // `researcher` BR-05: the proposals waiting, by project id.

@@ -67,6 +67,7 @@ export function settleErrorText(code: string | null, project: string): string {
   if (code === "no_dev_agent") return t("projects.proposals.error.noDevAgent", { project });
   if (code === "proposal_settled") return t("projects.proposals.error.settled");
   if (code === "bug_elsewhere") return t("projects.proposals.error.bugElsewhere");
+  if (code === "research_developed") return t("projects.proposals.error.developed", { project });
   return t("projects.questions.sendErrorUnknown");
 }
 

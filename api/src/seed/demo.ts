@@ -973,7 +973,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   seedOutside(folders, ROOT, now);
   const sessionOf = (id: string) => SESSIONS.find((s) => s.id === id);
   seedWaits(opsDir, folders.claudeSessionsDir, (id) => { const s = sessionOf(id); return s ? rootOf(s) : ROOT; }, now);
-  await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`), LEDGER_RESEARCHER);
+  await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`), LEDGER_RESEARCHER, keyOf(`${ROOT}/harbor-mobile`));
   await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, keyOf(`${ROOT}/selo-ops`), { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING }, { orchestrator: TICKET_ORCHESTRATOR, children: TICKET_CHILDREN, title: TICKET_TITLE, waiting: { orchestrator: WAITING_ORCHESTRATOR, title: WAITING_TITLE } }, { running: SYNC_RUNNING, done: SYNC_DONE }, { framing: STEP_FRAMING, review: STEP_REVIEW, second: STEP_SECOND });
   await seedQuestionSheets(db, now, folders, {
     open: "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58",

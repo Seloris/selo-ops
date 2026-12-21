@@ -39,6 +39,8 @@ export const questions = pgTable("questions", {
   followsSessionId: text(),
   // `researcher` BR-04: the proposals of its answer, each with the person's « Oui » or « Non ».
   proposals: jsonb().$type<Proposal[]>().notNull().default([]),
+  // `researcher` BR-11: when « Lancer un dev » handed the whole research to the dev agent; null until then.
+  developedAt: timestamp({ withTimezone: true }),
   askedAt: timestamp({ withTimezone: true }).notNull(),
   answeredAt: timestamp({ withTimezone: true }),
 });
