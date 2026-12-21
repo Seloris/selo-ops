@@ -7,6 +7,17 @@
   list-style: none;
 }
 
+/* The gear sits over the card's corner, a sibling of its button: never a button inside a button (projects FR-30). */
+.item {
+  position: relative;
+}
+
+.gear {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
 .card {
   display: flex;
   flex-direction: column;
@@ -36,6 +47,8 @@ button.card:focus-visible {
 }
 
 .head {
+  /* Room for the gear. */
+  padding-right: 28px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

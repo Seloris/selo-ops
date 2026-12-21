@@ -114,6 +114,14 @@
   transition: none;
 }
 
+/* projects FR-15, FR-28: the empty page says why, then offers « Ajouter un projet ». */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
 .error {
   display: flex;
   flex-direction: column;

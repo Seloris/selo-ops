@@ -1,0 +1,38 @@
+.dialog {
+  composes: dialog from "../../../shared/ui/ConfirmDialog.module.css";
+  width: min(520px, calc(100% - 32px));
+}
+
+.form {
+  display: grid;
+  gap: 12px;
+}
+
+.hint,
+.folder {
+  margin: 0;
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+
+.folder {
+  color: var(--text);
+}
+
+.mode {
+  display: grid;
+  gap: 6px;
+}
+
+.label {
+  font-size: 0.9em;
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}

@@ -36,7 +36,9 @@ import type { Pusher } from "./features/push/push.pusher.js";
 import { createNotificationRepository, createPushDeviceRepository } from "./features/push/push.repository.js";
 import { pushRoutes } from "./features/push/push.routes.js";
 import { createPushService } from "./features/push/push.service.js";
-import { landRoutes, projectsRoutes } from "./features/projects/projects.routes.js";
+import { addProjectRoutes, landRoutes, projectsRoutes } from "./features/projects/projects.routes.js";
+import { createProjectAddService } from "./features/projects/projects.add.js";
+import { createProjectScanner, type ProjectScanner } from "./features/projects/projects.scanner.js";
 import { createProjectService } from "./features/projects/projects.service.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
 import { createQuestionSheetRepository } from "./features/question-sheets/question-sheets.repository.js";
@@ -169,12 +171,14 @@ export interface AppContext {
   serverRunner: ServerRunner;
   // `server` BR-05, BR-09: the machine's ports and processes in the server, a fake in the tests and the demo.
   serverSystem: ServerSystem;
+  // `project` BR-31: lists a selo project through the installed selo-feed's scan; the plugin's own unless the demo says otherwise.
+  projectScanner?: ProjectScanner;
   // stats FR-12: the database's, builds', installers' and local files' folders to measure; none (tests, the demo): not shown.
   diskFolders?: DiskFolders | undefined;
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, diskFolders = {} }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), diskFolders = {} }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -349,6 +353,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     });
   app.use(landRoutes({ land, baseBranch, cleanup }));
   app.use(launchesRoutes({ launches }));
+  app.use(addProjectRoutes({ adds: createProjectAddService({ projects, launches, git: createGitDiffReader(), scanner: projectScanner }) }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_EVENTS_REMINDER }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, nextLaunches: sessionNextLaunches, orchestratorEvents, bugs, notify: push, sessions, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
@@ -8,7 +8,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { Drawer, type DrawerResize } from "../../../shared/ui/Drawer.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
-import { RefreshIcon } from "../../../shared/ui/icons.tsx";
+import { PlusIcon, RefreshIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { PageTitle } from "../../../shared/ui/PageTitle.tsx";
 import { Toast } from "../../../shared/ui/Toast.tsx";
@@ -36,6 +36,11 @@ import { useProjectSettingsQuery } from "../../settings/data/useProjectSettingsQ
 import { useSaveProjectSettingsMutation } from "../../settings/data/useSaveProjectSettingsMutation.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { devLaunchDefaultsOf } from "../../workbench/ui/devLaunch.ts";
+import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
+import { parsePrefs, PREFS_KEY } from "../../sessions/ui/newSession.ts";
+import { AddProjectFailure, useAddProjectMutation, useFolderCheckQuery } from "../data/useAddProject.ts";
+import { addErrorText, folderNameOf } from "../ui/addProject.ts";
+import { AddProjectDialog } from "../ui/AddProjectDialog.tsx";
 import styles from "./ProjectsPage.module.css";
 
 const PANEL_WIDTH_KEY = "selo-ops/projects/panel-width";
@@ -45,6 +50,8 @@ interface ToastState {
   title: string;
   hint?: string;
   tone?: "done" | "warn";
+  // projects FR-29: « Voir la session » of a setup launched.
+  sessionId?: string;
 }
 
 // What the panel shows for a path of the project: one of its blueprints or sheets, or its debt; the ideas open the
@@ -72,6 +79,9 @@ export function ProjectsPage() {
   const isAsking = askScope !== null;
   // projects FR-24: the filters of the blueprints' list.
   const blueprintFilter = parseFilter(params);
+  // projects FR-30: the project's view opened at « Réglages selo ».
+  const isSettingsFocused = params.get("section") === "settings";
+  const navigate = useNavigate();
 
   const openWorkbench = useOpenWorkbench();
   const [panelWidth, setPanelWidth] = useState(() => parsePanelWidth(readStored(PANEL_WIDTH_KEY)));
@@ -244,6 +254,44 @@ export function ProjectsPage() {
     );
   };
 
+  // projects FR-28, FR-29: « Ajouter un projet », its folder read for « Dossier existant ».
+  const [isAdding, setAdding] = useState(false);
+  const [checkPath, setCheckPath] = useState<string | null>(null);
+  const folderCheck = useFolderCheckQuery(isAdding ? checkPath : null);
+  const addProject = useAddProjectMutation();
+  const addBlock = newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
+  const failureText = (error: Error) => addErrorText(error instanceof AddProjectFailure ? error.code : null, error.message);
+  const openAdd = () => {
+    addProject.reset();
+    setCheckPath(null);
+    setAdding(true);
+  };
+  const closeAdd = () => {
+    if (!addProject.isPending) setAdding(false);
+  };
+  const add = (body: Parameters<typeof addProject.mutate>[0]) =>
+    addProject.mutate(
+      // sessions-live FR-61: « Mode auto » as the « Nouvelle session » window last remembered it.
+      { ...body, isAutoMode: parsePrefs(readStored(PREFS_KEY)).isAutoMode },
+      {
+        onSuccess: (added) => {
+          setAdding(false);
+          toastId.current += 1;
+          setToast(
+            added.outcome === "setup"
+              ? { id: toastId.current, title: t("projects.add.setupLaunched", { folder: folderNameOf(body.path) }), sessionId: added.session?.sessionId ?? undefined }
+              : { id: toastId.current, title: t("projects.add.added") },
+          );
+        },
+      },
+    );
+  const addButton = (
+    <Button size="sm" onClick={openAdd}>
+      <PlusIcon />
+      {t("projects.add.open")}
+    </Button>
+  );
+
   const counts = pageCounts(projects);
   const updatedSeconds = query.dataUpdatedAt ? Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000)) : null;
   const isOnlyPanel = isPanelOpen && isFullscreen;
@@ -267,6 +315,7 @@ export function ProjectsPage() {
             )}
           </div>
           <span className={styles.grow} />
+          {addButton}
           {updatedSeconds !== null && (
             <span className={styles.updated}>
               <span className={query.isFetching ? styles.spin : ""}>
@@ -302,7 +351,7 @@ export function ProjectsPage() {
                     ageOf={ageOf}
                     filter={blueprintFilter}
                     onFilter={(f) => setAddress(writeFilter(f), { replace: true })}
-                    onBack={() => setAddress({ project: null, file: null, ask: null, q: null, sheets: null })}
+                    onBack={() => setAddress({ project: null, file: null, ask: null, q: null, sheets: null, section: null })}
                     onOpenFile={(p) => setAddress({ file: p, ask: null })}
                     onAsk={() => setAddress({ file: null, ask: "project" })}
                     onAskSpecs={() => setAddress({ file: null, ask: "specs" })}
@@ -315,22 +364,31 @@ export function ProjectsPage() {
                         error={projectSettings.isError ? projectSettings.error.message : null}
                         saving={isSavingHere ? saveProjectSettings.variables.changes : undefined}
                         saveError={isFailedHere ? saveProjectSettings.error.message : null}
+                        isFocused={isSettingsFocused}
                         onSave={(changes) => saveSettings(project.id, changes)}
                       />
                     }
                   />
                 ) : (
                   <>
-                    <Button size="sm" onClick={() => setAddress({ project: null, file: null, ask: null, q: null, sheets: null })}>
+                    <Button size="sm" onClick={() => setAddress({ project: null, file: null, ask: null, q: null, sheets: null, section: null })}>
                       ← {t("projects.view.back")}
                     </Button>
                     <EmptyState>{t("projects.empty.notFound")}</EmptyState>
                   </>
                 )
               ) : projects.length === 0 ? (
-                <EmptyState>{t("projects.empty.none")}</EmptyState>
+                <div className={styles.empty}>
+                  <EmptyState>{t("projects.empty.none")}</EmptyState>
+                  {addButton}
+                </div>
               ) : (
-                <ProjectCards projects={projects} liveOf={(p) => liveOf(p.sessionIds)} onOpen={(id) => setAddress({ project: id, file: null, ask: null, q: null, sheets: null })} />
+                <ProjectCards
+                  projects={projects}
+                  liveOf={(p) => liveOf(p.sessionIds)}
+                  onOpen={(id) => setAddress({ project: id, file: null, ask: null, q: null, sheets: null, section: null })}
+                  onOpenSettings={(id) => setAddress({ project: id, file: null, ask: null, q: null, sheets: null, section: "settings" })}
+                />
               )}
             </>
           )}
@@ -355,9 +413,31 @@ export function ProjectsPage() {
         </Drawer>
       </div>
       {toast && (
-        <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={toast.tone === "warn" ? 14_000 : 3_500} closeLabel={t("projects.toast.close")} onClose={() => setToast(null)}>
+        <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={toast.tone === "warn" || toast.sessionId !== undefined ? 14_000 : 3_500} closeLabel={t("projects.toast.close")} onClose={() => setToast(null)}>
           {toast.hint && <span className={styles.hint}>{toast.hint}</span>}
+          {toast.sessionId !== undefined && (
+            <Button size="sm" variant="ghost" onClick={() => navigate(`/?session=${encodeURIComponent(toast.sessionId ?? "")}`)}>
+              {t("projects.add.viewSession")}
+            </Button>
+          )}
         </Toast>
+      )}
+      {isAdding && (
+        <AddProjectDialog
+          folder={{
+            path: checkPath,
+            kind: folderCheck.data?.kind,
+            isChecking: folderCheck.isFetching,
+            error: folderCheck.isError ? failureText(folderCheck.error) : null,
+          }}
+          cliBlock={addBlock}
+          isPending={addProject.isPending}
+          error={addProject.isError ? failureText(addProject.error) : null}
+          onCheck={setCheckPath}
+          onEdit={addProject.reset}
+          onAdd={add}
+          onClose={closeAdd}
+        />
       )}
     </div>
   );

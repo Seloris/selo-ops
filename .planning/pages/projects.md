@@ -7,11 +7,14 @@ The selo projects of the developer, read from the ops export and their `.plannin
 ## Header
 
 - **FR-01** — The subtitle counts the projects, their open blueprints and those « En construction » (`project` BR-02); the page refreshes itself every 5 s and shows « Mis à jour il y a X s ».
+- **FR-28** — « Ajouter un projet », in the header and in the empty page (FR-15), opens a window: « Nouveau projet » (« Selo Ops crée le dossier et initialise son dépôt git. ») or « Dossier existant », then « Dossier », an absolute path; for « Dossier existant », once the path is read, what the folder is (« Pas un dépôt git : il sera initialisé », « Dépôt git · pas encore selo », « Projet selo · attaché », « Projet selo · détaché ») and « Mode », « Attaché » (« Les fichiers selo sont versionnés avec le code. ») or « Détaché » (« Les fichiers selo vivent dans un dépôt compagnon privé : rien de selo dans l'historique de l'équipe. »), « Attaché » by default, « Détaché » alone for a detached project (`project` BR-30, BR-31); a new project is attached.
+- **FR-29** — « Ajouter » stays disabled while « Dossier » is empty, and while a setup session is needed and « Lancer les sessions en CLI » is off or unread, with `sessions-live` FR-60's reasons; a setup launched closes the window with the toast « Setup selo lancé dans {dossier} » and « Voir la session », which opens it in Sessions live, where its questions are answered; a project rescanned closes it with « Projet ajouté », its card showing; a refusal or a failure keeps the window and its text, its reason under the field.
 
 ## Projects
 
 - **FR-02** — With no project chosen, the page shows one card per project (`project` BR-01): name, branch, uncommitted files, commits not pushed, counts of pages, domain sheets and blueprints, a bar splitting its blueprints by state, and its live sessions; projects with an open blueprint first, then by name.
 - **FR-04** — A click on a card shows that project's view in place of the cards; the address keeps the chosen project, and « Tous les projets » goes back.
+- **FR-30** — Each project's card (FR-02) has a gear button, « Réglages du projet » on hover and for assistive tech, that opens the project's view scrolled to « Réglages selo » (FR-26), its first choice focused, without the card's own click (FR-04); the address keeps it.
 
 ## Project's view
 
@@ -49,7 +52,7 @@ The selo projects of the developer, read from the ops export and their `.plannin
 
 ## Non-goals
 
-- Editing a file or running a selo command: the page reads, copies prompts, asks questions (`researcher` BR-03), settles their proposals (`researcher` BR-04) and writes the project's own selo settings (FR-26) only.
+- Editing a project's files: the page reads, copies prompts, asks questions (`researcher` BR-03), settles their proposals (`researcher` BR-04), writes the project's own selo settings (FR-26) and adds a project (FR-28), whose setup a selo session does.
 - A blueprint's mockup image and a spec's commit history.
 
 Retired: FR-03

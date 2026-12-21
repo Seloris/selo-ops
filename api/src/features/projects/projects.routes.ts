@@ -4,7 +4,8 @@ import type { JournalService } from "./projects.journal.js";
 import type { LandService } from "./projects.land.js";
 import type { BaseBranchService } from "./projects.basebranch.js";
 import type { CleanupService } from "./projects.cleanup.js";
-import { cleanupRequestSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, saveBaseBranchSchema } from "./projects.schema.js";
+import type { ProjectAddService } from "./projects.add.js";
+import { addProjectSchema, cleanupRequestSchema, folderCheckQuerySchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, saveBaseBranchSchema } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 const file = { params: projectParamsSchema, query: projectFileQuerySchema };
@@ -16,6 +17,8 @@ const landedPr = { params: landedPrParamsSchema };
 const train = { params: projectParamsSchema, body: launchTrainSchema };
 const saveBase = { params: projectParamsSchema, body: saveBaseBranchSchema };
 const clean = { params: projectParamsSchema, body: cleanupRequestSchema };
+const folderCheck = { query: folderCheckQuerySchema };
+const addProject = { body: addProjectSchema };
 
 // Public, like the whole application (see app.ts).
 export function projectsRoutes({ projects, journal }: { projects: ProjectService; journal: JournalService }): Router {
@@ -88,6 +91,18 @@ export function landRoutes({ land, baseBranch, cleanup }: { land: LandService; b
   router.post("/v1/projects/:id/landings/:worktree/launch", validate(launchLanding), async (_req, res) => {
     const { params, body } = inputOf<typeof launchLanding>(res);
     res.status(201).json(await land.launchLanding(params.id, params.worktree, body?.isQuotaOverride));
+  });
+  return router;
+}
+
+// Public, like the whole application (see app.ts). Apart: it reaches the launches, built after the projects.
+export function addProjectRoutes({ adds }: { adds: ProjectAddService }): Router {
+  const router = Router();
+  router.get("/v1/projects/folder", validate(folderCheck), async (_req, res) => {
+    res.json(await adds.check(inputOf<typeof folderCheck>(res).query.path));
+  });
+  router.post("/v1/projects", validate(addProject), async (_req, res) => {
+    res.status(201).json(await adds.add(inputOf<typeof addProject>(res).body));
   });
   return router;
 }

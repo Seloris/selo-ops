@@ -1,0 +1,124 @@
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+import { AppError, BusinessRuleError, ConflictError } from "../../shared/errors.js";
+import type { LaunchService } from "../launches/launches.service.js";
+import type { GitDiffReader } from "../sessions/sessions.git.js";
+import { HOME_DIR } from "./projects.home.js";
+import { DEFAULT_BASE_BRANCH, MANIFEST_FILE } from "./projects.manifest.js";
+import type { ProjectScanner } from "./projects.scanner.js";
+import type { AddedProject, AddProject, FolderCheck, FolderKind } from "./projects.schema.js";
+import type { ProjectService } from "./projects.service.js";
+
+// On Windows, a path rooted on the current drive (`\code`) is no absolute path of this machine: a drive or a UNC share.
+const isMachinePath = (path: string) => isAbsolute(path) && (process.platform !== "win32" || /^(?:[A-Za-z]:[\\/]|\\\\)/.test(path));
+
+const SETUP_COMMAND = "/selo-flow:setup";
+const DETACHED_SETUP_COMMAND = "/selo-flow:setup detached";
+
+// `project` BR-30, BR-31: « Ajouter un projet », a folder of this machine checked, created and initialised, then set up by a
+// selo session in it, or listed by selo-feed's scan; never a selo file written by Selo Ops.
+export function createProjectAddService({
+  projects,
+  launches,
+  git,
+  scanner,
+}: {
+  projects: Pick<ProjectService, "isRepoListed" | "projectIdOf">;
+  launches: Pick<LaunchService, "assertSetupLaunchable" | "launchSetup">;
+  git: Pick<GitDiffReader, "commonDir" | "init">;
+  scanner: ProjectScanner;
+}) {
+  // A missing folder's nearest existing parent: the repository it would land in.
+  function existingParentOf(folder: string): string {
+    let parent = dirname(folder);
+    while (!existsSync(parent) && dirname(parent) !== parent) parent = dirname(parent);
+    return parent;
+  }
+
+  // `project` BR-30: the refusals that hold whatever is asked of the folder; nothing written before them. `isInRepo`: a
+  // missing folder whose nearest existing parent lies in a git repository.
+  async function inspect(path: string): Promise<FolderCheck & { isInRepo: boolean }> {
+    if (!isMachinePath(path)) throw new BusinessRuleError("path_not_absolute", "The path is not an absolute path of this machine");
+    const folder = resolve(path);
+    let isFolder: boolean | null;
+    try {
+      isFolder = statSync(folder).isDirectory();
+    } catch {
+      isFolder = null;
+    }
+    if (isFolder === false) throw new BusinessRuleError("not_a_folder", `${folder} is a file`);
+    const parent = isFolder === null ? existingParentOf(folder) : folder;
+    if (isFolder === null && !statSync(parent, { throwIfNoEntry: false })?.isDirectory()) throw new BusinessRuleError("not_a_folder", `${parent} is a file`);
+    const repo = await git.commonDir(parent);
+    if (repo !== null && projects.isRepoListed(repo)) throw new ConflictError("already_listed", `Selo Ops already lists the repository of ${folder}`);
+    if (isFolder === null) return { path: folder, kind: "missing", isInRepo: repo !== null };
+    if (repo === null) return { path: folder, kind: readdirSync(folder).length === 0 ? "empty" : "plain", isInRepo: false };
+    // `project` BR-21: attached when the folder holds the manifest, detached when only its `.selo/` does.
+    const kind: FolderKind = existsSync(join(folder, MANIFEST_FILE)) ? "attached" : existsSync(join(folder, HOME_DIR, MANIFEST_FILE)) ? "detached" : "git";
+    return { path: folder, kind, isInRepo: true };
+  }
+
+  async function check(path: string): Promise<FolderCheck> {
+    const { path: folder, kind } = await inspect(path);
+    return { path: folder, kind };
+  }
+
+  // Two adds of one folder at once would start two setup sessions: the second is refused while the first runs.
+  const adding = new Set<string>();
+  const keyOf = (folder: string) => (process.platform === "win32" ? folder.toLowerCase() : folder);
+
+  async function add(input: AddProject): Promise<AddedProject> {
+    if (!isMachinePath(input.path)) throw new BusinessRuleError("path_not_absolute", "The path is not an absolute path of this machine");
+    const key = keyOf(resolve(input.path));
+    if (adding.has(key)) throw new ConflictError("add_in_progress", `${resolve(input.path)} is being added`);
+    adding.add(key);
+    try {
+      return await addFolder(input);
+    } finally {
+      adding.delete(key);
+    }
+  }
+
+  async function addFolder({ path, kind: asked, mode, isAutoMode, isQuotaOverride = false }: AddProject): Promise<AddedProject> {
+    const { path: folder, kind, isInRepo } = await inspect(path);
+    const isNew = asked === "new";
+    if (isNew && ((kind !== "missing" && kind !== "empty") || isInRepo)) throw new BusinessRuleError("folder_not_new", `${folder} is not empty, or lies in a git repository`);
+    if (!isNew && kind === "missing") throw new BusinessRuleError("folder_missing", `${folder} does not exist`);
+    // `project` BR-31: a detached project never turns back to attached.
+    if (kind === "detached" && mode === "attached") throw new BusinessRuleError("detached_to_attached", "A detached project is never turned back to attached");
+    if ((kind === "attached" && mode === "attached") || (kind === "detached" && mode === "detached")) {
+      await scanner.scan(folder);
+      return { outcome: "rescanned", session: null, projectId: projects.projectIdOf(folder) };
+    }
+    await launches.assertSetupLaunchable(isQuotaOverride);
+    // What this call writes, undone when the setup does not start: the folders it created, else the repository it initialised.
+    let undo = () => {};
+    if (kind === "missing" || kind === "empty" || kind === "plain") {
+      let created: string | undefined;
+      try {
+        created = mkdirSync(folder, { recursive: true });
+      } catch (error) {
+        throw new AppError(502, "folder_create_failed", error instanceof Error ? error.message : String(error));
+      }
+      undo = created === undefined ? () => rmSync(join(folder, ".git"), { recursive: true, force: true }) : () => rmSync(created, { recursive: true, force: true });
+    }
+    try {
+      if (kind === "missing" || kind === "empty" || kind === "plain") await git.init(folder, DEFAULT_BASE_BRANCH);
+      const command = mode === "detached" ? DETACHED_SETUP_COMMAND : SETUP_COMMAND;
+      // Checked just above: the launch asks the quota no second time.
+      const session = await launches.launchSetup(folder, { command, isAutoMode, isQuotaOverride: true });
+      return { outcome: "setup", session, projectId: null };
+    } catch (error) {
+      try {
+        undo();
+      } catch {
+        // The failure the person sees is the launch's; a leftover is theirs to remove.
+      }
+      throw error;
+    }
+  }
+
+  return { check, add };
+}
+
+export type ProjectAddService = ReturnType<typeof createProjectAddService>;

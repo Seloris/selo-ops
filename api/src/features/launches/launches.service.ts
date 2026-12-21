@@ -41,6 +41,17 @@ const HANDOVER_WAIT_MS = 5 * 60_000;
 const HANDOVER_POLL_MS = 1_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).
+function launchFailureOf(error: unknown): AppError {
+  if (error instanceof LaunchError && error.code === "missing-binary") return new AppError(502, "claude_not_found", error.detail ?? "");
+  if (error instanceof LaunchError && error.code === "timeout") return new AppError(504, "launch_timeout", "");
+  return new AppError(502, "launch_failed", error instanceof LaunchError ? (error.detail ?? "") : error instanceof Error ? error.message : String(error));
+}
+
+// `project` BR-31: the request a project's setup session carries in its name.
+export const SETUP_TITLE = "setup selo";
+const lastSegment = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() ?? path;
+
 interface LaunchFlags {
   isDevAgent?: boolean;
   isBugMonitor?: boolean;
@@ -208,10 +219,7 @@ export function createLaunchService({
       const command = [request, exchange, options, instructions].filter((part) => part !== null).join("\n\n");
       ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, ...(input.isRaw === true ? { isRaw: true } : {}), model, ...(disallowedTools === undefined ? {} : { disallowedTools }) }));
     } catch (error) {
-      // The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).
-      if (error instanceof LaunchError && error.code === "missing-binary") throw new AppError(502, "claude_not_found", error.detail ?? "");
-      if (error instanceof LaunchError && error.code === "timeout") throw new AppError(504, "launch_timeout", "");
-      throw new AppError(502, "launch_failed", error instanceof LaunchError ? (error.detail ?? "") : error instanceof Error ? error.message : String(error));
+      throw launchFailureOf(error);
     }
     // `session` BR-25: a session Selo Ops launched is a CLI one from its launch; its status file completes the rest once
     // seen, and gives it all when Claude Code's session id was not known yet.
@@ -414,10 +422,33 @@ export function createLaunchService({
 
   // `session` BR-76: the launches under way, so that a session asking for its tools as it starts waits for its record.
   const inFlight = new Set<Promise<unknown>>();
+  async function launchSetupSession(folder: string, command: string, isAutoMode: boolean, isQuotaOverride: boolean): Promise<LaunchedSession> {
+    await assertSetupLaunchable(isQuotaOverride);
+    const name = remoteControlNameOf(lastSegment(folder), SETUP_TITLE);
+    let id: string | null;
+    let sessionId: string | null;
+    try {
+      ({ id, sessionId } = await launcher.launch({ cwd: folder, name, command, isAutoMode, model: await appSettings.sessionModel() }));
+    } catch (error) {
+      throw launchFailureOf(error);
+    }
+    // `session` BR-25, BR-35: as any launch, a CLI session listed from now until the export sees it.
+    const jobId = jobIdOf(id);
+    if (sessionId !== null) await links.saveMany([{ sessionId, origin: "cli", jobId, bridgeSessionId: null, desktopSessionId: null }]);
+    if (sessionId !== null && jobId !== null) await launches.save({ sessionId, jobId, folder, request: SETUP_TITLE, launchedAt: clock.now() });
+    return { id, sessionId, name, folder };
+  }
+
   const tracked = <T>(launching: Promise<T>): Promise<T> => {
     inFlight.add(launching);
     void launching.catch(() => undefined).finally(() => inFlight.delete(launching));
     return launching;
+  };
+
+  // `session` BR-24, `project` BR-31: what a project's setup launch refuses, checked before the folder is written.
+  const assertSetupLaunchable = async (isQuotaOverride: boolean): Promise<void> => {
+    if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+    if (!isQuotaOverride) await usage.assertBelow();
   };
 
   return {
@@ -447,6 +478,14 @@ export function createLaunchService({
         recreating.delete(id);
       }
     },
+
+    assertSetupLaunchable,
+
+    // `session` BR-24, `project` BR-31: a project's setup, in the folder its add checked, the one folder outside the
+    // projects' checkouts a session starts in; on « Modèle des sessions », named « {dossier} · setup selo ».
+    // `session` BR-76: tracked as any launch, so that `settled` waits for it.
+    launchSetup: (folder: string, { command, isAutoMode, isQuotaOverride }: { command: string; isAutoMode: boolean; isQuotaOverride: boolean }): Promise<LaunchedSession> =>
+      tracked(launchSetupSession(folder, command, isAutoMode, isQuotaOverride)),
 
     async launch(projectId: string, input: LaunchSession, flags: LaunchFlags = {}): Promise<LaunchedSession> {
       // `session` BR-78: a project's launches declaring sheets run one at a time, check to record, so that two at once never both pass.

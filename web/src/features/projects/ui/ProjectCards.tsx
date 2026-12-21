@@ -1,19 +1,22 @@
-import { tn } from "../../../shared/lib/i18n/index.ts";
-import { BranchIcon } from "../../../shared/ui/icons.tsx";
+import { t, tn } from "../../../shared/lib/i18n/index.ts";
+import { BranchIcon, GearIcon } from "../../../shared/ui/icons.tsx";
+import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SpecChip } from "../../../shared/ui/SpecKind.tsx";
 import type { ProjectOverview } from "../data/projectView.ts";
 import { LiveDots, StateBar, type LiveItem } from "./ProjectParts.tsx";
 import styles from "./ProjectCards.module.css";
 
-// projects FR-02: one card per project.
+// projects FR-02: one card per project; FR-30: its gear, beside the card's button, opens its « Réglages selo ».
 export function ProjectCards({
   projects,
   liveOf,
   onOpen,
+  onOpenSettings,
 }: {
   projects: ProjectOverview[];
   liveOf: (p: ProjectOverview) => LiveItem[];
   onOpen: (id: string) => void;
+  onOpenSettings: (id: string) => void;
 }) {
   return (
     <ul className={styles.grid}>
@@ -21,7 +24,7 @@ export function ProjectCards({
         const live = liveOf(p);
         const pages = p.sheets.filter((s) => s.kind === "page").length;
         return (
-          <li key={p.id}>
+          <li key={p.id} className={styles.item}>
             <button type="button" className={styles.card} onClick={() => onOpen(p.id)}>
               <span className={styles.head}>
                 <span className={styles.name}>{p.name}</span>
@@ -58,6 +61,11 @@ export function ProjectCards({
               </span>
               <StateBar blueprints={p.blueprints} />
             </button>
+            <span className={styles.gear}>
+              <IconButton label={t("projects.settings.open")} onClick={() => onOpenSettings(p.id)}>
+                <GearIcon />
+              </IconButton>
+            </span>
           </li>
         );
       })}

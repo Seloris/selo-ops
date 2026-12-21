@@ -301,6 +301,40 @@ export type LandedPrsResponse = z.infer<typeof landedPrsResponseSchema>;
 export type LandedPrDetail = z.infer<typeof landedPrDetailSchema>;
 export type PrFilesResponse = z.infer<typeof prFilesResponseSchema>;
 
+// `project` BR-30: what a folder offered to « Ajouter un projet » is: absent, empty (in no repository), a folder in no
+// repository, one in a repository with no selo manifest, or a selo project attached or detached.
+export const folderKindSchema = z.enum(["missing", "empty", "plain", "git", "attached", "detached"]).meta({ id: "FolderKind" });
+const folderPathSchema = z.string().trim().min(1).max(1_000);
+export const folderCheckQuerySchema = z.object({ path: folderPathSchema });
+export const folderCheckSchema = z.object({ path: z.string(), kind: folderKindSchema }).meta({ id: "FolderCheck" });
+export const addProjectSchema = z
+  .strictObject({
+    path: folderPathSchema,
+    // « Nouveau projet » or « Dossier existant ».
+    kind: z.enum(["new", "existing"]),
+    mode: z.enum(["attached", "detached"]),
+    // sessions-live FR-61's « Mode auto », as the browser last remembered it, for a setup session.
+    isAutoMode: z.boolean(),
+    // `session` BR-68: the person's « lancer quand même ».
+    isQuotaOverride: z.boolean().optional(),
+  })
+  // `project` BR-30: a new project is attached.
+  .refine((b) => b.kind === "existing" || b.mode === "attached", { path: ["mode"], message: "A new project is attached" })
+  .meta({ id: "AddProject" });
+export const addedProjectSchema = z
+  .object({
+    // `project` BR-31: a setup session started, or the project rescanned.
+    outcome: z.enum(["setup", "rescanned"]),
+    session: launchedSessionSchema.nullable(),
+    // The project listed once rescanned; null for a setup, listed once its manifest is written (BR-04).
+    projectId: z.string().nullable(),
+  })
+  .meta({ id: "AddedProject" });
+export type FolderKind = z.infer<typeof folderKindSchema>;
+export type FolderCheck = z.infer<typeof folderCheckSchema>;
+export type AddProject = z.infer<typeof addProjectSchema>;
+export type AddedProject = z.infer<typeof addedProjectSchema>;
+
 const problem = (description: string) => ({
   description,
   content: { "application/problem+json": { schema: problemDetailsSchema } },
@@ -516,5 +550,34 @@ registry.registerPath({
     404: problem("No such project"),
     409: problem("A landing session of the project running (landing_running)"),
     502: problem("git could not list the worktrees (git_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/folder",
+  summary: "What a folder of this machine is, for « Ajouter un projet »: absent, empty, in no repository, in a repository with no selo manifest, or a selo project attached or detached",
+  request: { query: folderCheckQuerySchema },
+  responses: {
+    200: { description: "The folder's kind", content: { "application/json": { schema: folderCheckSchema } } },
+    400: problem("No path"),
+    409: problem("A folder whose repository Selo Ops already lists as a project (already_listed)"),
+    422: problem("A path not absolute (path_not_absolute), or a file (not_a_folder)"),
+    502: problem("git could not read the folder (git_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects",
+  summary: "Add a project: a new folder created and initialised, an existing one initialised when in no repository, then a setup session started in it, or a selo project already in the mode chosen rescanned by selo-feed",
+  request: { body: { content: { "application/json": { schema: addProjectSchema } } } },
+  responses: {
+    201: { description: "The setup session started, or the project rescanned", content: { "application/json": { schema: addedProjectSchema } } },
+    400: problem("An invalid body, or a new project asked detached"),
+    409: problem("A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written"),
+    422: problem("A path not absolute (path_not_absolute), a file (not_a_folder), an existing folder absent (folder_missing), a new project's folder not empty or in a repository (folder_not_new), a detached project asked attached (detached_to_attached), or selo-feed not installed for a rescan (selo_feed_missing): nothing written"),
+    502: problem("git could not read or initialise the folder (git_failed, git_init_failed), the folder could not be created (folder_create_failed), selo-feed's scan failed (rescan_failed), or Claude Code failed to start the session (claude_not_found, launch_failed)"),
+    504: problem("Claude Code did not return within 30 s"),
   },
 });

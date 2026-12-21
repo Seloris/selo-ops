@@ -356,6 +356,8 @@ export function createProjectService({
     },
     // stats FR-12: the folders of every listed project's worktrees, as the export lists them.
     worktreeRoots: (): string[] => checkoutsOf().groups.flatMap((g) => g.worktrees.map((w) => w.root)),
+    // `project` BR-30: whether a listed project's checkout lies in that repository (its git common dir).
+    isRepoListed: (repo: string): boolean => checkoutsOf().groups.some((g) => [g.base, ...g.worktrees].some((c) => c.repo != null && norm(c.repo) === norm(repo))),
     // `bug-monitor` BR-01: the project one of whose checkouts is this folder, null when the export lists none.
     projectIdOf: (folder: string): string | null => {
       const group = checkoutsOf().groups.find((g) => [g.base, ...g.worktrees].some((c) => norm(c.root) === norm(folder)));

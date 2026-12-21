@@ -71,6 +71,10 @@ export interface GitDiffReader {
   localBranches(root: string): Promise<string[]>;
   // `project` BR-22: each hex sha's commit (any abbreviation), keyed on the sha asked; one git lacks is left out.
   commitsOf(root: string, shas: readonly string[]): Promise<Map<string, CommitHead>>;
+  // `project` BR-30: the absolute git common dir of the repository holding the folder; null when none holds it.
+  commonDir(root: string): Promise<string | null>;
+  // `project` BR-30: `git init` of the folder on `branch`, the one write of this runner, on the person's request.
+  init(root: string, branch: string): Promise<void>;
 }
 
 export interface CommitHead {
@@ -386,6 +390,17 @@ export function createGitDiffReader(): GitDiffReader {
         for (const sha of asked) if (head.sha.startsWith(sha.toLowerCase())) found.set(sha, head);
       }
       return found;
+    },
+
+    async commonDir(root) {
+      const res = await git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+      if (failed(res)) throw new GitFailedError();
+      return res.code === 0 ? res.stdout.trim() : null;
+    },
+
+    async init(root, branch) {
+      const res = await git(root, ["init", "--quiet", `--initial-branch=${branch}`]);
+      if (res.code !== 0) throw new AppError(502, "git_init_failed", `git init failed in ${root}`);
     },
 
     async localBranches(root) {

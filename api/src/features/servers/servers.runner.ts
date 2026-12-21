@@ -65,12 +65,12 @@ const isOlder = (version: string, than: string) => version.localeCompare(than, "
 const installSchema = z.object({ installPath: z.string(), version: z.string(), scope: z.string().nullish(), projectPath: z.string().nullish() });
 
 // As the project's selo-run.mjs finds it: the install of the checkout or of its main checkout, else the user's, else the first.
-export function pluginOf(pluginsFile: string, root: string): { path: string; version: string } | null {
+export function pluginOf(pluginsFile: string, root: string, name = "selo-flow"): { path: string; version: string } | null {
   let installs: z.infer<typeof installSchema>[];
   try {
     const plugins = (JSON.parse(readFileSync(pluginsFile, "utf8")) as { plugins?: Record<string, unknown> }).plugins ?? {};
     installs = Object.entries(plugins)
-      .filter(([key]) => key.split("@")[0] === "selo-flow")
+      .filter(([key]) => key.split("@")[0] === name)
       .flatMap(([, list]) => (Array.isArray(list) ? list : []))
       .flatMap((i) => {
         const parsed = installSchema.safeParse(i);
