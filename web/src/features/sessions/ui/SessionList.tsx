@@ -37,6 +37,10 @@ export interface SessionActions {
   parentOf: (session: Session) => Session | undefined;
   // FR-149: the presets of a dev command's launch menu, undefined while the settings are unread.
   launchDefaults: DevLaunchDefaults | undefined;
+  // sessions-live FR-231: « Lancer un dev » on a research answered and not sent yet, with the person's launch choices
+  // (none: the dev agent's own); `developingId`: the question on its way, its entries waiting for it.
+  onDevelop: (session: Session, launch?: DevLaunch) => void;
+  developingId: string | null;
   // sessions-live FR-117: « Oui, commit » sent as the session's reply, absent while the CLI mode is off; `replyingId`: the
   // session whose reply is on its way, one at a time on the page.
   onYesCommit?: (session: Session) => void;

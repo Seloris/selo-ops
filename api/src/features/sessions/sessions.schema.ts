@@ -269,6 +269,9 @@ export const sessionSchema = z
     researchFollowedBy: z.string().nullable(),
     // `researcher` BR-05: a research's proposals waiting for the person's yes; 0 for any other session.
     pendingProposals: z.number().int().nonnegative(),
+    // `researcher` BR-11, sessions-live FR-231: a research's newest question once « Répondu », and when « Lancer un dev »
+    // sent it to the dev agent (null until then); null for any other session.
+    researchQuestion: z.object({ id: z.string(), developedAt: z.string().nullable() }).nullable(),
     // `session` BR-61: what the session asks of the person, and whether the person marked it read (« J'ai lu »); null
     // when it asks nothing.
     attention: sessionAttentionSchema.nullable(),

@@ -23,6 +23,10 @@ export interface QuestionRepository {
   agentSessionIds(): Promise<Set<string>>;
   // `ticket` BR-10: each research session started as the successor of a gone one, mapped to that earlier session.
   successions(): Promise<Map<string, string>>;
+  // `researcher` BR-11: each research session's newest answered question, bug researches aside.
+  answeredBySession(): Promise<Map<string, Pick<Question, "id" | "developedAt">>>;
+  // `researcher` BR-11: the id of a research session's newest question, bug researches aside, whatever its state.
+  newestIn(sessionId: string): Promise<string | undefined>;
   // Only a question still queued: one deleted meanwhile stays deleted.
   start(id: string, sent: Pick<Question, "agentSessionId" | "sentFromRunId" | "startedAt">): Promise<void>;
   // Only a question still queued or running: one deleted meanwhile stays deleted.
@@ -78,6 +82,24 @@ export function createQuestionRepository(db: Database): QuestionRepository {
           r.id === null || r.follows === null ? [] : [[r.id, r.follows] as const],
         ),
       ),
+    answeredBySession: async () => {
+      const rows = await db
+        .select({ id: questions.id, sessionId: questions.agentSessionId, developedAt: questions.developedAt })
+        .from(questions)
+        .where(and(eq(questions.state, "answered"), isNotNull(questions.agentSessionId), ne(questions.targetKind, "session")))
+        .orderBy(asc(questions.askedAt));
+      // Oldest first: each session ends on its newest answered question.
+      return new Map(rows.map((r) => [r.sessionId ?? "", { id: r.id, developedAt: r.developedAt }]));
+    },
+    newestIn: async (sessionId) =>
+      (
+        await db
+          .select({ id: questions.id })
+          .from(questions)
+          .where(and(eq(questions.agentSessionId, sessionId), ne(questions.targetKind, "session")))
+          .orderBy(desc(questions.askedAt))
+          .limit(1)
+      )[0]?.id,
     start: async (id, sent) => {
       await db
         .update(questions)

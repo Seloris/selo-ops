@@ -7,7 +7,7 @@ import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService, QuestionTarget } from "../projects/projects.service.js";
 import { lastFencedBlockOf } from "../qa/qa.service.js";
 import { cut, messageOf } from "../sessions/sessions.orchestrators.js";
-import type { DevLaunch, Session, SessionsResponse } from "../sessions/sessions.schema.js";
+import type { ConversationMessage, DevLaunch, Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import { quietly, READ_ONLY } from "../sessions/sessions.agents.js";
 import { ticketPatchSchema, type TicketPatch } from "../tickets/tickets.schema.js";
@@ -47,6 +47,33 @@ const ticketUpdateSchema = ticketPatchSchema
   .extend({ ticket: z.number().int().positive() })
   // Something to change, and never a text emptied.
   .refine((u) => (u.title !== undefined || Object.keys(u.fields ?? {}).length > 0) && Object.values(u.fields ?? {}).every((v) => v !== ""));
+
+// `researcher` BR-11: the follow-ups a whole research carries, bounded so that its work keeps under the events' cut.
+const FOLLOW_UPS_KEPT = 5;
+const FOLLOW_UP_MAX = 600;
+const LATEST_ANSWER_MAX = 3_000;
+const FOLLOWED_ANSWER_MAX = 3_000;
+const textOf = (message: ConversationMessage) =>
+  message.parts
+    .flatMap((p) => (p.kind === "text" || p.kind === "pasted" ? [p.text] : []))
+    .join("\n\n")
+    .trim();
+
+// `researcher` BR-11: what the person typed in the research after its answer (its `research-answer` block), newest kept,
+// and Claude's last reply after the last of them; none when the person wrote nothing since.
+export function followUpsOf(messages: ConversationMessage[]): string | null {
+  const answeredAt = messages.map((m) => m.role === "claude" && textOf(m).includes(`\`\`\`${RESEARCH_ANSWER_FENCE}`)).lastIndexOf(true);
+  const later = messages.slice(answeredAt + 1);
+  const asked = later.flatMap((m, i) => (m.role === "person" && m.received === null && textOf(m) !== "" ? [i] : []));
+  const last = asked.at(-1);
+  if (last === undefined) return null;
+  const reply = later.slice(last + 1).filter((m) => m.role === "claude" && textOf(m) !== "").at(-1);
+  return [
+    `Follow-ups the person wrote in the research after its answer, oldest first${asked.length > FOLLOW_UPS_KEPT ? " (the newest ones)" : ""}:`,
+    ...asked.slice(-FOLLOW_UPS_KEPT).map((i) => `- ${cut(textOf(later[i] as ConversationMessage), FOLLOW_UP_MAX)}`),
+    ...(reply === undefined ? [] : [`\nThe research's latest answer, which revises the first one where they differ:\n${cut(textOf(reply), LATEST_ANSWER_MAX)}`]),
+  ].join("\n");
+}
 
 // A turn that ended: its reply is there to read.
 const ENDED = new Set<Session["state"]>(["turn-ended", "job-done", "awaiting-commit", "stopped"]);
@@ -469,11 +496,24 @@ export function createQuestionService({
         const preset = q.preset as Preset | null;
         const title = [preset === null ? q.text : PRESET_TITLES[preset], q.path].filter((part) => part !== null && part !== "").join(" · ") || "Recherche";
         const waiting = q.proposals.filter((p) => p.status === "waiting" && p.kind === "development");
+        // The person's later messages and the research's latest answer, read only for its session's newest question: an
+        // older one's turns are a later question's; a transcript that cannot be read adds none.
+        const followUps =
+          q.agentSessionId === null || (await questions.newestIn(q.agentSessionId)) !== q.id
+            ? null
+            : await sessions.lastExchange(q.agentSessionId).then(
+                ({ page }) => (page === null ? null : followUpsOf(page.messages)),
+                (error: unknown) => {
+                  if (!(error instanceof NotFoundError)) console.error(`follow-ups of research ${q.agentSessionId ?? ""} not read:`, messageOf(error));
+                  return null;
+                },
+              );
         const request = [
           q.agentSessionId === null ? "Develop what this research found." : `Develop what research ${q.agentSessionId} found; read its conversation through Selo Ops when this context is not enough.`,
           `Question: ${preset === null ? (q.text ?? "") : PRESET_INSTRUCTIONS[preset]}`,
           ...(q.path === null ? [] : [`About: ${q.path}`]),
-          `Answer:\n${q.answer ?? ""}`,
+          `Answer:\n${followUps === null ? (q.answer ?? "") : cut(q.answer ?? "", FOLLOWED_ANSWER_MAX)}`,
+          ...(followUps === null ? [] : [followUps]),
           ...(waiting.length === 0 ? [] : [`Developments it proposes:\n${waiting.map((p) => `- ${p.title}: ${p.text}`).join("\n")}`]),
         ].join("\n\n");
         const now = clock.now();

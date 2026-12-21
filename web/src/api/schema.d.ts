@@ -11718,6 +11718,10 @@ export interface components {
             researchFollows: string | null;
             researchFollowedBy: string | null;
             pendingProposals: number;
+            researchQuestion: {
+                id: string;
+                developedAt: string | null;
+            } | null;
             attention: components["schemas"]["SessionAttention"];
             isLanding: boolean;
             landingOf: string | null;
@@ -12012,6 +12016,10 @@ export interface components {
             researchFollows: string | null;
             researchFollowedBy: string | null;
             pendingProposals: number;
+            researchQuestion: {
+                id: string;
+                developedAt: string | null;
+            } | null;
             attention: components["schemas"]["SessionAttention"];
             isLanding: boolean;
             landingOf: string | null;

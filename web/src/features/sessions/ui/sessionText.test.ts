@@ -77,6 +77,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     researchFollows: null,
     researchFollowedBy: null,
     pendingProposals: 0,
+    researchQuestion: null,
     attention: null,
     isLanding: false,
     landingOf: null,

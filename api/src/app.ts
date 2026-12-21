@@ -246,7 +246,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     ticketLinks: createTicketLinkReader(),
     reviews: reviewStore,
     // `session` BR-22, `researcher` BR-05: the questions are reached at call time, once built.
-    tasks: async () => ({ research: await questionRepository.agentSessionIds(), follows: await questionRepository.successions(), recette: await qaRunRepository.agentSessionIds(), proposals: await questions.pendingBySession() }),
+    tasks: async () => ({ research: await questionRepository.agentSessionIds(), follows: await questionRepository.successions(), recette: await qaRunRepository.agentSessionIds(), proposals: await questions.pendingBySession(), answered: await questionRepository.answeredBySession() }),
     // Reached at call time, the sheets built after.
     discussionFilter: () => questionSheets.discussionFilter(),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),

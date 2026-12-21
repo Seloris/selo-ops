@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { ContextMenu, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
-import { ArchiveIcon, ChatIcon, CopyIcon, OpenIcon, PinIcon, PromptIcon, RefreshIcon, RenameIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, ChatIcon, CodeIcon, CopyIcon, OpenIcon, PinIcon, PromptIcon, RefreshIcon, RenameIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import type { Agent, Session } from "../data/sessionView.ts";
 import { AgentMenuItems, AgentResetConfirm } from "./AgentControls.tsx";
 import { replyKeyOf, type ReplyPlace } from "./InlineReply.tsx";
@@ -59,6 +59,9 @@ export function SessionMenu({
         const label = t(launchedNextOf(s, command) ? "sessions.launched.rowLabel" : "sessions.actions.next");
         return <DropdownItem key={action} icon={<PromptIcon />} label={label} hint={command} onSelect={pick(() => (actions.onStartNext ?? actions.onCopyNext)(s))} />;
       }
+      case "develop":
+        // FR-231: the dev agent's own launch choices, as the button's main part.
+        return <DropdownItem key={action} icon={<CodeIcon />} label={t("projects.questions.develop")} disabled={actions.developingId !== null && actions.developingId === s.researchQuestion?.id} onSelect={pick(() => actions.onDevelop(s))} />;
       case "reply": {
         const key = replyKeyOf((menu.row.dataset.menuPlace ?? "row") as ReplyPlace, s);
         // As its button, still folding a field left open.

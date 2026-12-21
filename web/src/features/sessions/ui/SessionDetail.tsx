@@ -5,7 +5,7 @@ import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
@@ -26,6 +26,7 @@ import { AwaitedIcon, BaseCheckoutTag, BugCountChip, ContextGauge, NoteText, Ori
 import type { SessionActions } from "./SessionList.tsx";
 import { PinButton, NotifySwitch } from "./PinControls.tsx";
 import { DevNextButton, LaunchButton, LaunchedMark } from "./NextAction.tsx";
+import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
 import { SubSessionList } from "./SubSessions.tsx";
 import { isDevCommand, launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
@@ -678,6 +679,26 @@ export function SessionDetail({
     { resume: canResume, review: canReview, feedback: hasFeedback(s), orchestrate: onOrchestrateFrom !== undefined, addSubSession: onAddSubSession !== undefined, isPhone },
   );
   const busy = actions.isBusy(s.id);
+  // sessions-live FR-231: « Lancer un dev » on a research answered, and once sent, since when.
+  const research = s.researchQuestion;
+  const isDeveloping = research !== null && actions.developingId === research.id;
+  const developBlock = research !== null && (
+    <div className={styles.develop}>
+      {research.developedAt !== null ? (
+        <p className={styles.developed}>{t("projects.questions.developed", { project: projectName, age: age(now - Date.parse(research.developedAt)) })}</p>
+      ) : (
+        <DevLaunchButton
+          label={t("projects.questions.develop")}
+          variant="primary"
+          align="start"
+          disabled={isDeveloping}
+          defaults={actions.launchDefaults}
+          summary={t("workbench.devLaunch.toDev", { project: projectName, subject: s.title })}
+          onLaunch={(launch) => actions.onDevelop(s, launch)}
+        />
+      )}
+    </div>
+  );
   // FR-19: « Renommer », « Arrêter » and « Reprendre » keep their name on hover and for assistive tech when a narrow
   // centre shows their icon alone.
   const labelled = (label: string) => ({ title: label, "aria-label": label });
@@ -751,6 +772,9 @@ export function SessionDetail({
   };
   const moreItem = (action: MoreAction): ReactNode => {
     switch (action) {
+      case "develop":
+        // FR-231: the dev agent's own launch choices, as the button's main part.
+        return <DropdownItem key={action} icon={<CodeIcon />} label={t("projects.questions.develop")} disabled={isDeveloping} onSelect={more(() => actions.onDevelop(s))} />;
       case "rename":
         return <DropdownItem key={action} icon={<RenameIcon />} label={t("sessions.actions.rename")} onSelect={more(() => actions.onRename(s))} />;
       case "archive":
@@ -781,6 +805,7 @@ export function SessionDetail({
         return <DropdownItem key={action} icon={<ArchiveIcon />} label={t("sessions.more.stopArchive")} tone="danger" onSelect={more(() => actions.onArchive(s))} />;
     }
   };
+  const [developGroup, otherGroups] = moreGroups[0]?.[0] === "develop" ? [moreGroups[0], moreGroups.slice(1)] : [[], moreGroups];
   const moreMenu = (moreGroups.length > 0 || sheetMore.length > 0) && (
     <Dropdown
       trigger={<MoreIcon />}
@@ -795,12 +820,15 @@ export function SessionDetail({
       closeLabel={t("sessions.more.close")}
       panelLabel={t("sessions.actions.more")}
     >
+      {/* FR-231: « Lancer un dev » first, before the question sheet's entry. */}
+      {developGroup.map(moreItem)}
+      {developGroup.length > 0 && sheetMore.length > 0 && <DropdownSeparator />}
       {sheetMore.map((item) => (
         <DropdownItem key={item.label} icon={<SheetIcon />} label={item.label} hint={item.hint} disabled={item.disabled} onSelect={more(item.onSelect)} />
       ))}
-      {moreGroups.map((group, i) => (
+      {otherGroups.map((group, i) => (
         <Fragment key={group[0]}>
-          {(i > 0 || sheetMore.length > 0) && <DropdownSeparator />}
+          {(i > 0 || sheetMore.length > 0 || developGroup.length > 0) && <DropdownSeparator />}
           {group.map(moreItem)}
         </Fragment>
       ))}
@@ -1132,8 +1160,9 @@ export function SessionDetail({
     <div className={styles.scroll}>
       <div className={styles.sections}>
         {!isLaunch(s) && <div className={styles.notify}><NotifySwitch session={s} flags={actions.flags} /></div>}
-        {(recapCard || ticket || notedBugs) && (
+        {(recapCard || ticket || notedBugs || developBlock) && (
           <div className={`${styles.recapStack} ${styles.panelTop}`}>
+            {developBlock}
             {recapCard}
             {ticket}
             {notedBugs}

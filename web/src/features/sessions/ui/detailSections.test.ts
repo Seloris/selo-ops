@@ -138,7 +138,15 @@ describe("waitKeyOf", () => {
 
 describe("detailActionsOf", () => {
   const can = { resume: false, review: true, feedback: true, orchestrate: false, addSubSession: false, isPhone: false };
-  const base = { state: "working", canStop: true, canArchive: true, isArchived: false, isClosed: false, isStopped: false, origin: "cli", note: null, hasScreen: false, isLaunch: false } as const;
+  const base = { state: "working", canStop: true, canArchive: true, isArchived: false, isClosed: false, isStopped: false, origin: "cli", note: null, hasScreen: false, isLaunch: false, researchQuestion: null } as const;
+
+  it("leads the menu with « Lancer un dev » on a research answered and not sent yet (FR-231)", () => {
+    const research = { ...base, state: "job-done", researchQuestion: { id: "q1", developedAt: null } } as const;
+    expect(detailActionsOf(research, can).more[0]).toEqual(["develop"]);
+    expect(detailActionsOf(research, { ...can, isPhone: true }).more[0]).toEqual(["develop"]);
+    expect(detailActionsOf({ ...research, canArchive: false, isArchived: true }, can).more[0]).toEqual(["develop"]);
+    expect(detailActionsOf({ ...research, researchQuestion: { id: "q1", developedAt: "2026-01-01T00:00:00.000Z" } }, can).more.flat()).not.toContain("develop");
+  });
 
   it("keeps the usual actions in the line, « Arrêter » while it runs, the rest in the menu", () => {
     expect(detailActionsOf(base, can)).toEqual({

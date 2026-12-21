@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sessionMenuOf } from "./sessionMenu.ts";
 
-const base: Parameters<typeof sessionMenuOf>[0] = { flow: "fastlane", isArchived: false, canArchive: true, nextAction: null, nextSteps: [], isBugMonitor: false, isDevAgent: false, isOrchestrator: false, isLanding: false, isResearch: false, isRecette: false };
+const base: Parameters<typeof sessionMenuOf>[0] = { flow: "fastlane", isArchived: false, canArchive: true, nextAction: null, nextSteps: [], isBugMonitor: false, isDevAgent: false, isOrchestrator: false, isLanding: false, isResearch: false, isRecette: false, researchQuestion: null };
 
 describe("sessionMenuOf", () => {
   it("holds the row's actions, then the copies, then « Archiver »", () => {
@@ -27,6 +27,19 @@ describe("sessionMenuOf", () => {
   it("offers no recreation on an archived session, an orchestrator, an agent, a landing, a research or a recette", () => {
     expect(sessionMenuOf({ ...base, isArchived: true, canArchive: false }, true)[2]).toEqual(["unarchive"]);
     for (const flag of ["isOrchestrator", "isDevAgent", "isBugMonitor", "isLanding", "isResearch", "isRecette"] as const) expect(sessionMenuOf({ ...base, [flag]: true }, true)[2]).toEqual(["archive"]);
+  });
+
+  it("leads with « Lancer un dev » on a research answered and not sent yet (FR-231)", () => {
+    const research = { ...base, isResearch: true, researchQuestion: { id: "q1", developedAt: null } };
+    expect(sessionMenuOf(research)[0]).toEqual(["develop", "reply", "pin", "rename", "open"]);
+    expect(sessionMenuOf({ ...research, nextAction: "/selo-flow:build x.md" })[0]).toEqual(["next", "develop", "reply", "pin", "rename", "open"]);
+    // An archived research never sent still offers it.
+    expect(sessionMenuOf({ ...research, isArchived: true, canArchive: false })[0]).toContain("develop");
+  });
+
+  it("offers no « Lancer un dev » once the research was sent, nor before its answer", () => {
+    expect(sessionMenuOf({ ...base, isResearch: true, researchQuestion: { id: "q1", developedAt: "2026-01-01T00:00:00.000Z" } })[0]).not.toContain("develop");
+    expect(sessionMenuOf({ ...base, isResearch: true })[0]).not.toContain("develop");
   });
 
   it("is empty on a launch the export has not seen yet", () => {

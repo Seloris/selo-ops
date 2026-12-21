@@ -1179,6 +1179,27 @@
             "type": "integer",
             "minimum": 0
           },
+          "researchQuestion": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "developedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "developedAt"
+            ]
+          },
           "attention": {
             "$ref": "#/components/schemas/SessionAttention"
           },
@@ -1557,6 +1578,7 @@
           "researchFollows",
           "researchFollowedBy",
           "pendingProposals",
+          "researchQuestion",
           "attention",
           "isLanding",
           "landingOf",
@@ -2630,6 +2652,27 @@
             "type": "integer",
             "minimum": 0
           },
+          "researchQuestion": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "developedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "developedAt"
+            ]
+          },
           "attention": {
             "$ref": "#/components/schemas/SessionAttention"
           },
@@ -3093,6 +3136,7 @@
           "researchFollows",
           "researchFollowedBy",
           "pendingProposals",
+          "researchQuestion",
           "attention",
           "isLanding",
           "landingOf",

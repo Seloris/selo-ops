@@ -20,7 +20,7 @@ The only imports from another feature, by the page or feature that reads, then b
 - **projects:**
   - `useProjectsQuery`, whatever the list's width: the « Nouvelle session » window (sessions-live FR-44), a free session's « Orchestrer la suite » (FR-96), the project holding a session's folder, which « Faire un retour de bug » needs (FR-99), a session's landing entry (FR-105), each project block's « Dashboard Projet » (FR-106), a plan's review, its blueprint's decisions and stages (FR-218).
   - `useFetchProjects`, read once when an « Action suivante » or « Faire un autre retour » starts a new session (sessions-live FR-66, FR-147).
-  - The researcher's panel: `useQuestions` (`AskError`, `SettleError`), `AskForm`, `QuestionList`, and `askErrorText`, `settleErrorText` and `settlingKey` of `questions.ts` (sessions-live FR-130, FR-131, FR-231).
+  - The researcher's panel: `useQuestions` (`AskError`, `SettleError`), `AskForm`, `QuestionList`, and `askErrorText`, `settleErrorText` and `settlingKey` of `questions.ts` (sessions-live FR-130, FR-131, FR-231). `useDevelopResearchMutation` with `SettleError` and `settleErrorText`: « Lancer un dev » from a research's own detail and menus (FR-231).
   - `ProjectSettingsWindow` (lazy), « Réglages du projet » over the page, opened by a project block's « Réglages » (sessions-live FR-232).
 - **settings:**
   - `useShownProjectQuestions` and the `QUESTIONS` choices and `ProjectChoice` type of `settingsForm.ts`: the project's « Questions », « Revue » and « Nouveau worktree » in the « Nouvelle session » window (sessions-live FR-45, FR-222).
@@ -31,7 +31,7 @@ The only imports from another feature, by the page or feature that reads, then b
   - `useCliLaunchQuery`'s `seloOps.editor`: « Éditeur de code » for a step-by-step session's editor (sessions-live FR-225, `settings` BR-36).
 - **workbench:**
   - `useHandOffMutation`, `WorkbenchFailure` and `errorText` of `workbenchView.ts`: the conversation thread hands a bug's fix to Selo Ops' dev agent (`bug-monitor` BR-17, sessions-live FR-107), and an « Action suivante » goes to a project's dev agent (FR-183).
-  - `DevLaunchButton`, with `devLaunchDefaultsOf` and the `DevLaunch` types of `devLaunch.ts` (workbench FR-53): the fix buttons, and the « Action suivante » of a dev command (`DevNextButton`, and `devLaunchFlags` in `nextLaunched.ts`, sessions-live FR-149).
+  - `DevLaunchButton`, with `devLaunchDefaultsOf` and the `DevLaunch` types of `devLaunch.ts` (workbench FR-53): the fix buttons, the « Action suivante » of a dev command (`DevNextButton`, and `devLaunchFlags` in `nextLaunched.ts`, sessions-live FR-149), and « Lancer un dev » in a research's detail (FR-231).
   - `useOpenWorkbench`; `WorkbenchModal`, rendered by the page itself (lazy, `isInline` in the zone of a session's detail from 1024 px, and below it beside an open session, workbench FR-01, sessions-live FR-123) and closed with `useCloseWorkbench`.
   - `useStartResearchMutation` and `useLaunchQaMutation`: the « Nouvelle session » window starts a research or a recette, its text held to `MULTI_MAX` of `multiAction.ts` (sessions-live FR-135, FR-136).
   - `ProjectTicketDialog` (the « Nouveau ticket » window, with `useTicketCreation`, also the Dashboard Projet's), opened by a project block's « + »; its « Session libre… » opens the page's « Nouvelle session » window on `freePresetOf` of `launcher.ts` (sessions-live FR-12).

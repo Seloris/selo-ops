@@ -115,7 +115,7 @@ import { useAgentMutation } from "../data/useAgentMutation.ts";
 import { isSameAgent, type AgentActions } from "../ui/AgentControls.tsx";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { launchModelsOf, modelLabel, modelOptions, optionOf, type LaunchModel } from "../../settings/ui/launchModels.ts";
-import { AskError, SettleError, useQuestions } from "../../projects/data/useQuestions.ts";
+import { AskError, SettleError, useDevelopResearchMutation, useQuestions } from "../../projects/data/useQuestions.ts";
 import { AskForm } from "../../projects/ui/AskForm.tsx";
 import { QuestionList } from "../../projects/ui/QuestionList.tsx";
 import { askErrorText, settleErrorText, settlingKey } from "../../projects/ui/questions.ts";
@@ -439,6 +439,8 @@ export function SessionsLivePage() {
   const researcherId = params.get("researcher");
   const researcherAgent = selected === null && researcherId !== null ? query.data?.agents.find((a) => a.kind === "researcher" && a.targetId === researcherId) : undefined;
   const researcherQuestions = useQuestions(researcherAgent?.targetId ?? null, { kind: "all" });
+  // sessions-live FR-231: « Lancer un dev » from a research's own detail and menus.
+  const developResearch = useDevelopResearchMutation();
   // sessions-live FR-128: the projects whose « Agents » line the person folded, remembered in this browser.
   const [foldedAgents, setFoldedAgents] = useState<string[]>(() => parseFolded(readStored(FOLDED_KEY)));
   // sessions-live FR-139: the categories the person unfolded, as « {project}:{category} », remembered in this browser.
@@ -1156,6 +1158,19 @@ export function SessionsLivePage() {
           else ask({ kind: "next", session: s, confirm: relaunchConfirmOf(launched, now), step, place: where, launch });
         },
     parentOf,
+    // sessions-live FR-231: a research handed whole to its project's dev agent, one at a time; a refusal says why.
+    onDevelop: (s, launch) => {
+      const question = s.researchQuestion;
+      if (question === null || developResearch.isPending) return;
+      developResearch.mutate(
+        { id: question.id, launch },
+        {
+          onSuccess: () => showToast({ title: t("sessions.develop.toast", { project: projectName(s.projectId) }), tone: "done" }),
+          onError: (error) => showToast({ title: settleErrorText(error instanceof SettleError ? error.code : null, projectName(s.projectId)), tone: "danger" }),
+        },
+      );
+    },
+    developingId: developResearch.isPending ? developResearch.variables.id : null,
     // sessions-live FR-149: the presets of a dev command's launch menu.
     launchDefaults: devLaunchDefaultsOf(cliLaunch.data),
     // sessions-live FR-117: « Oui, commit » in one click, sent as « Répondre » sends it (FR-71, FR-72), one reply at a time.

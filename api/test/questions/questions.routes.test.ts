@@ -560,6 +560,190 @@ describe("questions", () => {
       expect(work?.request).toContain(`About: ${BLUEPRINT}`);
     });
 
+    // The research's transcript: Selo Ops' prompt, its answer, then `later` turns, a person's text or Claude's.
+    const conversation = (later: { role: "person" | "claude"; text: string }[]) => {
+      const lines = [
+        { type: "assistant", timestamp: "2026-01-01T00:01:00.000Z", message: { id: "msg_answer", role: "assistant", content: [{ type: "text", text: answerText({ questionId: "q", answer: "Indexer.", proposals: [] }) }] } },
+        ...later.map((turn, i) =>
+          turn.role === "person"
+            ? { type: "user", timestamp: "2026-01-01T00:02:00.000Z", message: { role: "user", content: turn.text } }
+            : { type: "assistant", timestamp: "2026-01-01T00:02:00.000Z", message: { id: `msg_${String(i)}`, role: "assistant", content: [{ type: "text", text: turn.text }] } },
+        ),
+      ];
+      const transcriptPath = ctx.seed.transcript("researcher", RESEARCHER, [{ type: "user", timestamp: "2026-01-01T00:00:30.000Z", message: { role: "user", content: "Selo Ops: question" } }, ...lines]);
+      ctx.seed.session(buildSessionFile({ sessionId: RESEARCHER, root, transcriptPath, current: buildRun({ id: "run-b", phase: "turn-ended" }) }));
+    };
+
+    it("carries the person's later messages in the research and its latest answer, after the first answer", async () => {
+      // Arrange
+      await withDevAgent();
+      conversation([
+        { role: "person", text: "Et si on prend en compte ce qui est fait sur #284 ?" },
+        { role: "claude", text: "Première relecture." },
+        { role: "claude", text: "Recommandation révisée : réutiliser le lecteur de #284." },
+      ]);
+      const row = await answered();
+
+      // Act
+      await develop(row.id).expect(200);
+
+      // Assert
+      const [work] = await works();
+      const request = work?.request ?? "";
+      expect(request).toContain("Et si on prend en compte ce qui est fait sur #284 ?");
+      expect(request).toContain("Recommandation révisée : réutiliser le lecteur de #284.");
+      expect(request).not.toContain("Première relecture.");
+      expect(request.indexOf("Et si on prend")).toBeGreaterThan(request.indexOf("Indexer la table par date."));
+    });
+
+    it("adds no follow-up when the person wrote nothing after the answer", async () => {
+      // Arrange
+      await withDevAgent();
+      conversation([]);
+      const row = await answered();
+
+      // Act
+      await develop(row.id).expect(200);
+
+      // Assert
+      const [work] = await works();
+      expect(work?.request).not.toContain("Follow-ups");
+    });
+
+    it("bounds the follow-ups: the newest messages kept, each cut", async () => {
+      // Arrange
+      await withDevAgent();
+      const older = Array.from({ length: 6 }, (_, i) => ({ role: "person" as const, text: `Relance ${String(i)}` }));
+      conversation([...older, { role: "person", text: "x".repeat(5_000) }, { role: "claude", text: "y".repeat(10_000) }]);
+      const row = await answered();
+
+      // Act
+      await develop(row.id).expect(200);
+
+      // Assert
+      const [work] = await works();
+      const request = work?.request ?? "";
+      expect(request).not.toContain("Relance 0");
+      expect(request).toContain("Relance 5");
+      expect(request).not.toContain("x".repeat(1_000));
+      expect(request).not.toContain("y".repeat(4_000));
+      expect(request).toContain("y".repeat(1_000));
+      expect(request.length).toBeLessThan(10_000);
+    });
+
+    it("hands the research when its transcript cannot be read, with no follow-up", async () => {
+      // Arrange
+      await withDevAgent();
+      const row = await answered();
+
+      // Act
+      const res = await develop(row.id);
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect((await works())[0]?.request).not.toContain("Follow-ups");
+    });
+
+    it("lists a research session's newest question once answered, sent or not, for « Lancer un dev »", async () => {
+      // Arrange
+      await withDevAgent();
+      researcher({ id: "run-a" }, null);
+      const row = await answered({ askedAt: new Date("2026-01-01T00:00:00.000Z") });
+
+      // Act
+      const before = (await listedResearch())?.researchQuestion;
+      await develop(row.id).expect(200);
+      const after = (await listedResearch())?.researchQuestion;
+
+      // Assert
+      expect(before).toEqual({ id: row.id, developedAt: null });
+      expect(after).toEqual({ id: row.id, developedAt: "2026-01-01T00:00:00.000Z" });
+    });
+
+    it("lists the research's newest answered question, a later failed or running one not hiding it", async () => {
+      // Arrange
+      researcher({ id: "run-a" }, null);
+      const row = await answered({ askedAt: new Date("2026-01-01T00:00:00.000Z") });
+      await answered({ id: randomUUID(), state: "failed", answer: null, answeredAt: null, askedAt: new Date("2026-01-01T00:05:00.000Z") });
+      await answered({ id: randomUUID(), state: "running", answer: null, answeredAt: null, askedAt: new Date("2026-01-01T00:10:00.000Z") });
+
+      // Act
+      const listed = await listedResearch();
+
+      // Assert
+      expect(listed?.researchQuestion).toEqual({ id: row.id, developedAt: null });
+    });
+
+    it("lists none while no question of the research is answered", async () => {
+      // Arrange
+      researcher({ id: "run-a" }, null);
+      await answered({ state: "running", answer: null, answeredAt: null });
+
+      // Act
+      const listed = await listedResearch();
+
+      // Assert
+      expect(listed?.isResearch).toBe(true);
+      expect(listed?.researchQuestion).toBeNull();
+    });
+
+    it("lists none on a bug research, answered as it is", async () => {
+      // Arrange
+      researcher({ id: "run-a" }, null);
+      await answered({ targetKind: "session", path: randomUUID(), isResearch: true });
+
+      // Act
+      const listed = await listedResearch();
+
+      // Assert
+      expect(listed?.researchQuestion).toBeNull();
+    });
+
+    it("carries no follow-up for an older question of a deepened research, the later turns being its newer question's", async () => {
+      // Arrange
+      await withDevAgent();
+      conversation([{ role: "person", text: "Et pour le ticket #12 ?" }, { role: "claude", text: "Réponse au ticket." }]);
+      const older = await answered({ askedAt: new Date("2026-01-01T00:00:00.000Z") });
+      await answered({ id: randomUUID(), text: "Approfondis", askedAt: new Date("2026-01-01T00:05:00.000Z") });
+
+      // Act
+      await develop(older.id).expect(200);
+
+      // Assert
+      const [work] = await works();
+      expect(work?.request).not.toContain("Et pour le ticket #12 ?");
+      expect(work?.request).not.toContain("Follow-ups");
+    });
+
+    it("cuts a long answer when follow-ups come with it, so that the latest answer stays in the work", async () => {
+      // Arrange
+      await withDevAgent();
+      conversation([{ role: "person", text: "Et si on prend en compte #284 ?" }, { role: "claude", text: "Recommandation révisée." }]);
+      const row = await answered({ answer: "a".repeat(9_000) });
+
+      // Act
+      await develop(row.id).expect(200);
+
+      // Assert
+      const request = (await works())[0]?.request ?? "";
+      expect(request).not.toContain("a".repeat(3_000));
+      expect(request).toContain("a".repeat(2_000));
+      expect(request).toContain("Recommandation révisée.");
+    });
+
+    it("keeps a long answer whole when no follow-up comes with it", async () => {
+      // Arrange
+      await withDevAgent();
+      conversation([]);
+      const row = await answered({ answer: "a".repeat(5_000) });
+
+      // Act
+      await develop(row.id).expect(200);
+
+      // Assert
+      expect((await works())[0]?.request).toContain("a".repeat(5_000));
+    });
+
     it("returns 404 for an unknown question", async () => {
       // Act
       const res = await develop("nope");

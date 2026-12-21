@@ -105,6 +105,8 @@ const LEDGER_RESEARCHER = "8a3d5f17-2c9e-4b60-a1d4-6e7f0b2c9a35";
 const HARBOR_QA_TESTER = "9b4e6a28-3d0f-4c71-b2e5-7f8a1c3d0b46";
 // `researcher` BR-07: two bug researches of harbor-mobile on one of its sessions, one done (its ticket seeded), one running.
 const HARBOR_REPORTED = "48e0a6d1-7b2c-4f39-a5e8-0c9d3f7b2e16";
+// `researcher` BR-11, sessions-live FR-231: a research of harbor-mobile answered, not sent to its dev agent yet.
+const HARBOR_RESEARCHER = "5e2b8d4f-7a1c-4f93-b6e0-2d9c4a7f1b38";
 const HARBOR_BUG_RESEARCH = "a1c7e5f3-2b8d-4e69-9f04-5d3b7a1e8c62";
 const HARBOR_BUG_RESEARCH_RUNNING = "f3b9d7c5-4e1a-4c82-8b26-7e5d9c3a1f04";
 const REVIEW_FUNCTIONAL = "e2a4c6f8-1b3d-4e5f-8a7b-9c0d1e2f3a41";
@@ -283,6 +285,8 @@ const SESSIONS: DemoSession[] = [
     request: "Comment la balance mensuelle traite-t-elle les avoirs ?", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
   { id: HARBOR_QA_TESTER, project: "harbor-mobile", flow: "free", skill: "try", phase: "turn-ended", age: 2400, origin: "cli", stoppedAge: 2390,
     request: "Le tri des arrêts suit l’ordre de passage", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
+  { id: HARBOR_RESEARCHER, project: "harbor-mobile", flow: "free", phase: "turn-ended", age: 7140, origin: "cli", stoppedAge: 7130,
+    request: "Comment rendre la synchronisation des tournées plus rapide ?", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
   { id: HARBOR_BUG_RESEARCH, project: "harbor-mobile", flow: "free", phase: "turn-ended", age: 10800, origin: "cli", stoppedAge: 10560,
     request: "Le tri des arrêts revient à l'ordre alphabétique après un rafraîchissement", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
   { id: HARBOR_BUG_RESEARCH_RUNNING, project: "harbor-mobile", flow: "free", phase: "working", age: 120, origin: "cli",
@@ -977,7 +981,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   seedOutside(folders, ROOT, now);
   const sessionOf = (id: string) => SESSIONS.find((s) => s.id === id);
   seedWaits(opsDir, folders.claudeSessionsDir, (id) => { const s = sessionOf(id); return s ? rootOf(s) : ROOT; }, now);
-  await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`), LEDGER_RESEARCHER, keyOf(`${ROOT}/harbor-mobile`));
+  await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`), LEDGER_RESEARCHER, { projectId: keyOf(`${ROOT}/harbor-mobile`), researcherId: HARBOR_RESEARCHER });
   await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, keyOf(`${ROOT}/selo-ops`), { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING }, { orchestrator: TICKET_ORCHESTRATOR, children: TICKET_CHILDREN, title: TICKET_TITLE, waiting: { orchestrator: WAITING_ORCHESTRATOR, title: WAITING_TITLE } }, { running: SYNC_RUNNING, done: SYNC_DONE }, { framing: STEP_FRAMING, review: STEP_REVIEW, second: STEP_SECOND });
   await seedQuestionSheets(db, now, folders, {
     open: "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58",

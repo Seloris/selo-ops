@@ -1,5 +1,6 @@
 import type { ConversationMessage } from "../data/conversation.ts";
 import { isTodo, type Session } from "../data/sessionView.ts";
+import { isDevelopable } from "./sessionMenu.ts";
 
 // sessions-live FR-31: the sections of the panel's « Session » and « Détails » the person folded, remembered in the
 // browser for every session, one set for the usual view and one for the full screen.
@@ -105,10 +106,10 @@ export function waitKeyOf(s: Session): string {
 // a separator splits; on a phone « Renommer » and « Archiver » (or « Désarchiver ») head the menu, the line keeping
 // its icons.
 export type LineAction = "open" | "rename" | "pin" | "stop" | "resume" | "archive" | "unarchive";
-export type MoreAction = "rename" | "archive" | "unarchive" | "reportBug" | "feedback" | "orchestrate" | "codeReview" | "addSubSession" | "copyId" | "copyResume" | "showScreen" | "stop" | "clearNote" | "stopArchive";
+export type MoreAction = "develop" | "rename" | "archive" | "unarchive" | "reportBug" | "feedback" | "orchestrate" | "codeReview" | "addSubSession" | "copyId" | "copyResume" | "showScreen" | "stop" | "clearNote" | "stopArchive";
 
 export function detailActionsOf(
-  s: Pick<Session, "state" | "canStop" | "canArchive" | "isArchived" | "isClosed" | "isStopped" | "origin" | "note" | "hasScreen"> & { isLaunch: boolean },
+  s: Pick<Session, "state" | "canStop" | "canArchive" | "isArchived" | "isClosed" | "isStopped" | "origin" | "note" | "hasScreen" | "researchQuestion"> & { isLaunch: boolean },
   can: { resume: boolean; review: boolean; feedback: boolean; orchestrate: boolean; addSubSession: boolean; isPhone: boolean },
 ): { line: LineAction[]; more: MoreAction[][] } {
   // sessions-live FR-80: a launch the export has not seen yet is only stopped.
@@ -118,6 +119,8 @@ export function detailActionsOf(
   const shelf: ("archive" | "unarchive")[] = s.canArchive ? ["archive"] : s.isArchived ? ["unarchive"] : [];
   const line: LineAction[] = ["open", "rename", "pin", ...(s.canStop && isRunning ? ["stop" as const] : []), ...(can.resume ? ["resume" as const] : []), ...(can.isPhone ? [] : shelf)];
   const more: MoreAction[][] = [
+    // FR-231: « Lancer un dev » first, on a research answered and not sent yet.
+    isDevelopable(s) ? ["develop"] : [],
     can.isPhone ? ["rename", ...shelf] : [],
     [...(can.feedback ? ["reportBug" as const, "feedback" as const] : []), ...(can.orchestrate ? ["orchestrate" as const] : []), ...(can.review ? ["codeReview" as const] : []), ...(can.addSubSession ? ["addSubSession" as const] : [])],
     ["copyId", "copyResume", ...(s.hasScreen ? ["showScreen" as const] : []), ...(s.canStop && !isRunning ? ["stop" as const] : [])],

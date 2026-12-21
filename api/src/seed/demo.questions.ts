@@ -31,8 +31,9 @@ const proposal = (kind: Proposal["kind"], title: string, text: string, settled: 
 
 // The questions the browser tests read: an answered and a failed one on a blueprint, an answered one on all the specs, and
 // an answered one on the project kept without its tokens; the proposals under two of them. `researcher` BR-11: one answered
-// research of `devProjectId`, the project with a dev agent, so that « Lancer un dev » goes through.
-export async function seedQuestions(db: Database, now: number, projectId: string, researcherId: string, devProjectId: string): Promise<void> {
+// research of `dev`, the project with a dev agent, in its own research session, so that « Lancer un dev » goes through from
+// the panel and from that session; the newest answered one of `researcherId` sent already (sessions-live FR-231).
+export async function seedQuestions(db: Database, now: number, projectId: string, researcherId: string, dev: { projectId: string; researcherId: string }): Promise<void> {
   const repo = createQuestionRepository(db);
   const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000);
   const settled = (status: "accepted" | "refused", secondsAgo: number) => ({ status, settledAt: at(secondsAgo).toISOString() });
@@ -64,15 +65,15 @@ export async function seedQuestions(db: Database, now: number, projectId: string
     },
     {
       ...base, id: randomUUID(), targetKind: "project", path: null,
-      text: "Quelles pages restent sans spec ?", state: "answered", model: DEMO_MODEL, durationMs: 73_000, askedAt: at(5 * 3600), answeredAt: at(5 * 3600 - 73), developedAt: at(4 * 3600),
+      text: "Quelles pages restent sans spec ?", state: "answered", model: DEMO_MODEL, durationMs: 73_000, askedAt: at(5400), answeredAt: at(5400 - 73), developedAt: at(3600),
       answer: "Toutes les pages ont une spec. **Monthly balance** vient d'être amorcée (`docs(balance): bootstrap spec`) et ne compte qu'une exigence.",
       proposals: [
-        proposal("idea", "Compléter la spec du solde mensuel", "Décrire ses zones restantes : filtres, export et totaux.", settled("accepted", 4 * 3600)),
-        proposal("development", "Supprimer la page « Brouillons »", "Elle n'est plus liée depuis le menu.", settled("refused", 4 * 3600)),
+        proposal("idea", "Compléter la spec du solde mensuel", "Décrire ses zones restantes : filtres, export et totaux.", settled("accepted", 3600)),
+        proposal("development", "Supprimer la page « Brouillons »", "Elle n'est plus liée depuis le menu.", settled("refused", 3600)),
       ],
     },
     {
-      ...base, projectId: devProjectId, agentSessionId: null, id: randomUUID(), targetKind: "project", path: null,
+      ...base, projectId: dev.projectId, agentSessionId: dev.researcherId, isResearch: true, id: randomUUID(), targetKind: "project", path: null,
       text: "Comment rendre la synchronisation des tournées plus rapide ?", state: "answered", model: DEMO_MODEL, durationMs: 58_000, askedAt: at(2 * 3600), answeredAt: at(2 * 3600 - 58),
       answer: "La synchronisation relit **toutes les tournées** à chaque ouverture. Ne relire que celles modifiées depuis la dernière synchro diviserait le trafic par dix.",
       proposals: [

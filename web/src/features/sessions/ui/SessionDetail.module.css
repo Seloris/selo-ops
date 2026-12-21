@@ -20,6 +20,17 @@
   gap: 8px;
 }
 
+/* sessions-live FR-231: « Lancer un dev » on a research answered, and once sent. */
+.develop {
+  display: flex;
+}
+
+.developed {
+  margin: 0;
+  font-size: 0.88em;
+  color: var(--text-muted);
+}
+
 .panelTop {
   padding-top: 14px;
 }

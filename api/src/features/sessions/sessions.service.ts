@@ -378,7 +378,7 @@ export const DEAD_RUN_MS = 10 * 60_000;
 const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 
 // What the export, a status file or a launch gives of a session; the list adds the rest.
-type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "stepByStep" | LandingFields | FollowFields>;
+type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "researchQuestion" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "stepByStep" | LandingFields | FollowFields>;
 
 function toSession(
   file: SessionFile,
@@ -817,7 +817,7 @@ export function createSessionService({
   // `session` BR-22: the research and recette sessions, and each research's proposals waiting (`researcher` BR-05), keyed
   // `{question id}:{index}`.
   // `ticket` BR-10: each research started as a gone one's successor, mapped to it.
-  tasks?: () => Promise<{ research: Set<string>; follows?: Map<string, string>; recette: Set<string>; proposals: Map<string, string[]> }>;
+  tasks?: () => Promise<{ research: Set<string>; follows?: Map<string, string>; recette: Set<string>; proposals: Map<string, string[]>; answered?: Map<string, { id: string; developedAt: Date | null }> }>;
   // `question-sheet` BR-13: which sessions are a question sheet's discussion.
   discussionFilter?: () => Promise<(session: Pick<Session, "id" | "request">) => boolean>;
   replyStopPoll?: { intervalMs: number; attempts: number };
@@ -1108,6 +1108,7 @@ export function createSessionService({
       const taskIds = await tasks();
       const follows = taskIds.follows ?? new Map<string, string>();
       const followedBy = new Map([...follows].map(([next, earlier]) => [earlier, next]));
+      const researchQuestionOf = (q: { id: string; developedAt: Date | null } | undefined) => (q === undefined ? null : { id: q.id, developedAt: q.developedAt?.toISOString() ?? null });
       const autoCompactWindows = autoCompactWindowsOf(claudeSettings);
       // Each repository's slot files read once per list.
       const runsByRepo = new Map<string, SlotRun[]>();
@@ -1317,6 +1318,7 @@ export function createSessionService({
           researchFollows: follows.get(session.id) ?? null,
           researchFollowedBy: followedBy.get(session.id) ?? null,
           pendingProposals: taskIds.proposals.get(session.id)?.length ?? 0,
+          researchQuestion: researchQuestionOf(taskIds.answered?.get(session.id)),
           // `session` BR-61: read while every key it holds is marked read, so that a later wait, run or proposal is unread.
           attention: attentionOf(attentionKeysOf({ ...session, stepByStep, isClosed: isClosedOf(session), isResearch: taskIds.research.has(session.id) }, taskIds.proposals.get(session.id) ?? []), reads),
           autoCompactWindow: autoCompactWindows.get(session.model ?? "") ?? null,

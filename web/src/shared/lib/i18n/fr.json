@@ -2358,6 +2358,7 @@
   "projects.questions.delete": "Supprimer",
   "projects.questions.develop": "Lancer un dev",
   "projects.questions.developed": "Recherche envoyée à {project}/dev · {age}",
+  "sessions.develop.toast": "Recherche confiée à {project}/dev",
   "projects.questions.deleteTitle": "Supprimer cette question ?",
   "projects.questions.deleteMessage": "La question et sa réponse seront effacées.",
   "projects.questions.deleteCancel": "Annuler",

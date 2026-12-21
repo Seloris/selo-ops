@@ -591,10 +591,26 @@ describe("demo", { timeout: 30_000 }, () => {
     // The demo's CLI mode is off: no research starts.
     expect(asked.status).toBe(409);
     expect(agents.find((a) => a.targetId === project?.id && a.kind === "researcher")).toMatchObject({ sessionId: null, pendingProposals: 2 });
-    // ledger-api's research, and harbor-mobile's two bug researches (`researcher` BR-07), which propose nothing.
-    expect(sessions.filter((s) => s.isResearch).map((s) => s.pendingProposals).sort()).toEqual([0, 0, 2]);
+    // ledger-api's research, harbor-mobile's (`researcher` BR-11), and its two bug researches (`researcher` BR-07), which
+    // propose nothing.
+    expect(sessions.filter((s) => s.isResearch).map((s) => s.pendingProposals).sort()).toEqual([0, 0, 2, 2]);
     expect(sessions.filter((s) => s.isRecette)).toHaveLength(1);
     expect(agents.find((a) => a.targetId === harbor?.id && a.kind === "qaTester")).toMatchObject({ sessionId: null, lastRecette: { state: "reported" } });
+  });
+
+  it("seeds a research of harbor-mobile to send to its dev agent and one of ledger-api sent already (sessions-live FR-231)", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
+
+    // Assert
+    const researched = sessions.filter((s) => s.researchQuestion !== null);
+    expect(researched.map((s) => [s.folder.split(/[\\/]/).at(-1), s.researchQuestion?.developedAt === null]).sort()).toEqual([
+      ["harbor-mobile", true],
+      ["ledger-api", false],
+    ]);
   });
 
   it("seeds a bug reported from a session as a « Bug · Accepté » ticket of harbor-mobile, its links recorded", async () => {
