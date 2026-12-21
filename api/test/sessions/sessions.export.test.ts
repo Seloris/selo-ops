@@ -275,5 +275,74 @@ describe("ops export reader", () => {
       expect(again).toEqual(["s-moved"]);
       expect(deleted).toEqual(["s-moved"]);
     });
+
+    it("keeps a session whose transcript moved back to its base folder or to another worktree's, its file still naming the worktree's folder it left", () => {
+      // Arrange: the files still name the worktree's folder, which Claude Code removed with the move
+      writeTranscript("C--code-ledger-api", "s-back");
+      writeTranscript("C--code-ledger-api--claude-worktrees-other", "s-across");
+      writeSession("s-back", join(codeDir, "C--code-ledger-api--claude-worktrees-due-date", "s-back.jsonl"));
+      writeSession("s-across", join(codeDir, "C--code-ledger-api--claude-worktrees-due-date", "s-across.jsonl"));
+      writeSession("s-gone", join(codeDir, "C--code-ledger-api--claude-worktrees-due-date", "s-gone.jsonl"));
+
+      // Act
+      const read = createOpsExportReader(dir).read();
+
+      // Assert
+      expect(new Map(read.sessions.map((s) => [s.sessionId, s.transcriptPath]))).toEqual(
+        new Map([
+          ["s-back", join(codeDir, "C--code-ledger-api", "s-back.jsonl")],
+          ["s-across", join(codeDir, "C--code-ledger-api--claude-worktrees-other", "s-across.jsonl")],
+        ]),
+      );
+      expect([...read.deletedSessionIds]).toEqual(["s-gone"]);
+    });
+
+    it("keeps listing a session while it leaves its worktree, its transcript moved back before its file names it again", () => {
+      // Arrange: inside the worktree, the hooks name the transcript under the worktree's folder
+      writeTranscript("C--code-ledger-api--claude-worktrees-due-date", "s-leaving");
+      writeSession("s-leaving", join(codeDir, "C--code-ledger-api--claude-worktrees-due-date", "s-leaving.jsonl"));
+      const reader = createOpsExportReader(dir);
+      const inside = reader.read().sessions.map((s) => s.sessionId);
+
+      // Act: the session leaves the worktree, Claude Code moves the transcript back, no hook has written since
+      rmSync(join(codeDir, "C--code-ledger-api--claude-worktrees-due-date"), { recursive: true });
+      writeTranscript("C--code-ledger-api", "s-leaving");
+      const left = reader.read();
+
+      // Assert
+      expect(inside).toEqual(["s-leaving"]);
+      expect(left.sessions.map((s) => [s.sessionId, s.transcriptPath])).toEqual([["s-leaving", join(codeDir, "C--code-ledger-api", "s-leaving.jsonl")]]);
+      expect([...left.deletedSessionIds]).toEqual([]);
+    });
+
+    it("finds a live session's transcript once its move ends, though a read in the middle of the move missed it", () => {
+      // Arrange: read while the transcript has left the worktree's folder and is not in the base folder yet
+      writeSession("s-moving", join(codeDir, "C--code-ledger-api--claude-worktrees-due-date", "s-moving.jsonl"));
+      const reader = createOpsExportReader(dir);
+      const during = [...reader.read().deletedSessionIds];
+
+      // Act: the move ends, no hook has written since
+      writeTranscript("C--code-ledger-api", "s-moving");
+      const after = reader.read();
+
+      // Assert
+      expect(during).toEqual(["s-moving"]);
+      expect(after.sessions.map((s) => [s.sessionId, s.transcriptPath])).toEqual([["s-moving", join(codeDir, "C--code-ledger-api", "s-moving.jsonl")]]);
+    });
+
+    it("leaves an ended session whose transcript was missing gone until its file changes, its folders not scanned again", () => {
+      // Arrange
+      mkdirSync(join(dir, "sessions"), { recursive: true });
+      writeFileSync(join(dir, "sessions", "s-ended.json"), JSON.stringify(buildSessionFile({ sessionId: "s-ended", status: "ended", transcriptPath: join(codeDir, "C--code-ledger-api--claude-worktrees-due-date", "s-ended.jsonl") })));
+      const reader = createOpsExportReader(dir);
+      reader.read();
+
+      // Act
+      writeTranscript("C--code-ledger-api", "s-ended");
+      const again = reader.read();
+
+      // Assert
+      expect([...again.deletedSessionIds]).toEqual(["s-ended"]);
+    });
   });
 });

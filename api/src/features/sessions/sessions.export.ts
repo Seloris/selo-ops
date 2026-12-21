@@ -412,22 +412,30 @@ const isThere = (path: string): boolean => {
 // `session` BR-14: deleting a session in Claude Code, or its cleanup of old transcripts, removes the transcript
 // but runs no hook, so the file stays as it was; a file that names no transcript is kept.
 // A session that entered a worktree may keep the transcript under the worktree's folder of Claude Code's projects
-// (`{folder}--claude-worktrees-{name}`) while its file still names the folder it started in: found there, it is not gone.
-function transcriptOf(path: string): string | null {
+// (`{folder}--claude-worktrees-{name}`) while its file still names the folder it started in, and one that left the
+// worktree moves it back to that folder while its file still names the worktree's: found there, it is not gone.
+const WORKTREE_FOLDER = "--claude-worktrees-";
+// `foldersOf`: Claude Code's projects folder listed, once per read of the export whatever the sessions missing.
+function transcriptOf(path: string, foldersOf: (projectsDir: string) => string[]): string | null {
   if (isThere(path)) return path;
-  const folder = dirname(path);
-  const prefix = `${basename(folder)}--claude-worktrees-`;
-  try {
-    for (const sibling of readdirSync(dirname(folder))) {
-      if (!sibling.startsWith(prefix)) continue;
-      const moved = join(dirname(folder), sibling, basename(path));
-      if (isThere(moved)) return moved;
-    }
-  } catch {
-    // no projects folder: gone
+  const projectsDir = dirname(dirname(path));
+  const named = basename(dirname(path));
+  const base = named.includes(WORKTREE_FOLDER) ? named.slice(0, named.indexOf(WORKTREE_FOLDER)) : named;
+  for (const sibling of foldersOf(projectsDir)) {
+    if (sibling === named || (sibling !== base && !sibling.startsWith(`${base}${WORKTREE_FOLDER}`))) continue;
+    const moved = join(projectsDir, sibling, basename(path));
+    if (isThere(moved)) return moved;
   }
   return null;
 }
+
+const listFolders = (dir: string): string[] => {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return []; // no projects folder: gone
+  }
+};
 
 // `folderGone`: the system's check unless a test says otherwise (`project` BR-10).
 export function createOpsExportReader(opsDir: string, folderGone: (path: string) => boolean = isFolderGone): OpsExportReader {
@@ -438,16 +446,15 @@ export function createOpsExportReader(opsDir: string, folderGone: (path: string)
   const isImagePrompt = createImagePromptReader();
   const relayedOf = createRelayedPromptReader();
   const contextOf = createContextReader();
-  // Per parsed file, so that the worktrees' folders are scanned once until its file changes; the path found, or the one
-  // recorded, still checked on each read. shortcut: a transcript that appears under a worktree's folder after a miss is
-  // seen at the session file's next write only; upgrade if a session ever stays hidden.
+  // Per parsed file: the path found, or the one recorded, checked on each read. A live session's miss is looked for again
+  // on each read (its transcript may be moving between its folders, #286); an ended one's stays a miss until its file changes.
   const transcripts = new WeakMap<SessionFile, string | null>();
-  const transcriptPathOf = (file: SessionFile, path: string): string | null => {
+  const transcriptPathOf = (file: SessionFile, path: string, foldersOf: (projectsDir: string) => string[]): string | null => {
     const known = transcripts.get(file);
     let found: string | null;
-    if (known === undefined) found = transcriptOf(path);
-    else if (known === null) found = isThere(path) ? path : null;
-    else found = isThere(known) ? known : transcriptOf(path);
+    if (known === null && file.status === "ended") found = isThere(path) ? path : null;
+    else if (known) found = isThere(known) ? known : transcriptOf(path, foldersOf);
+    else found = transcriptOf(path, foldersOf);
     transcripts.set(file, found);
     return found;
   };
@@ -455,8 +462,10 @@ export function createOpsExportReader(opsDir: string, folderGone: (path: string)
     read: () => {
       const files: SessionFile[] = [];
       const deleted: SessionFile[] = [];
+      const listed = new Map<string, string[]>();
+      const foldersOf = (projectsDir: string) => listed.get(projectsDir) ?? listed.set(projectsDir, listFolders(projectsDir)).get(projectsDir) ?? [];
       for (const file of readSessions()) {
-        const path = file.transcriptPath == null ? null : transcriptPathOf(file, file.transcriptPath);
+        const path = file.transcriptPath == null ? null : transcriptPathOf(file, file.transcriptPath, foldersOf);
         if (file.transcriptPath != null && path === null) deleted.push(file);
         else files.push(path === null || path === file.transcriptPath ? file : { ...file, transcriptPath: path });
       }
