@@ -1,10 +1,11 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { BlameLine, FileCommit, GitDiffReader } from "../sessions/sessions.git.js";
+import type { BlameLine, CommitHead, FileCommit, GitDiffReader } from "../sessions/sessions.git.js";
 import type { OpsExportReader, SessionFile } from "../sessions/sessions.export.js";
 import type { SessionLandingRepository } from "../sessions/sessions.repository.js";
 import type { SessionLanding } from "../sessions/sessions.table.js";
-import { committingSessionOf, developingSessionOf, pathKey } from "./projects.landings.js";
+import { codeOf, seloHome, seloPath } from "./projects.home.js";
+import { committingSessionOf, developingSessionOf, pathKey, sameCommit } from "./projects.landings.js";
 import type { ChangelogLink, DeliveriesResponse, LandedPrDetail, LandedPrsResponse, PrFilesResponse } from "./projects.schema.js";
 import { CHANGELOG_FILE, type ProjectService } from "./projects.service.js";
 
@@ -138,7 +139,7 @@ export function createJournalService({
 }: {
   projects: Pick<ProjectService, "list" | "rootOf" | "baseOf" | "landingEntry">;
   opsExport: OpsExportReader;
-  git: Pick<GitDiffReader, "blame" | "fileLog" | "fileCommit" | "fileAt" | "commitFiles" | "branchFiles">;
+  git: Pick<GitDiffReader, "blame" | "fileLog" | "fileCommit" | "fileAt" | "commitFiles" | "branchFiles" | "commitsOf">;
   landings: Pick<SessionLandingRepository, "list">;
 }) {
   // What git says of HEAD, kept while neither its branch nor the changelog moves: the tickets ask for the links every 5 s.
@@ -263,29 +264,97 @@ export function createJournalService({
 
   // `project` BR-14: each line a release commit wrote takes the commit that added its entry's fragment.
   const linkedLinesOf = async (root: string) => {
-    const { folded } = await releases(root, "HEAD");
-    const lines = (await linesOf(root)).map((l) => {
+    const home = seloHome(root);
+    const { folded } = await releases(home, "HEAD");
+    const companionLines = (await linesOf(home)).map((l) => {
       const adder = l.sha === null || !BULLET.test(l.text) ? undefined : folded.get(l.sha)?.get(entryKeyOf(l.text));
       return adder === undefined ? l : { ...l, sha: adder.sha, subject: adder.subject, at: adder.date };
     });
+    const lines = await asProjectLines(root, home, companionLines);
     return { lines, links: changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions) };
   };
   const linksOf = async (root: string) => (await linkedLinesOf(root)).links;
   const refOf = (baseBranch: string | null) => (baseBranch !== null && BRANCH.test(baseBranch) ? `refs/heads/${baseBranch}` : "HEAD");
 
+  // `project` BR-21, BR-22: a detached project's changelog is read in its companion repository (`home`), and each of its
+  // commits stands for the project's commit its `Code:` line names; a companion commit without one (a work that changed
+  // no project file) stands for itself. A commit never changes: each is kept once resolved, by repository.
+  const resolved = new Map<string, CommitHead | null>();
+  const projectCommitsOf = async (root: string, home: string, shas: string[]): Promise<Map<string, CommitHead | null>> => {
+    const keyOf = (sha: string) => `${pathKey(home)}@${sha.toLowerCase()}`;
+    const heads = new Map<string, CommitHead | null>();
+    const missing: string[] = [];
+    for (const sha of new Set(shas)) {
+      const known = resolved.get(keyOf(sha));
+      if (known === undefined) missing.push(sha);
+      else heads.set(sha, known);
+    }
+    if (missing.length === 0) return heads;
+    const companion = await git.commitsOf(home, missing);
+    const codes = new Map([...companion].map(([sha, c]) => [sha, codeOf(c.body)]));
+    const project = await git.commitsOf(root, [...codes.values()].filter((code): code is string => code !== null));
+    for (const [sha, c] of companion) {
+      const code = codes.get(sha) ?? null;
+      const head = code === null ? null : project.get(code);
+      // A project commit git does not have yet (not fetched): its hash with the companion's words, read again next time.
+      if (head === undefined) heads.set(sha, { ...c, sha: code ?? c.sha });
+      else {
+        resolved.set(keyOf(sha), head);
+        heads.set(sha, head);
+      }
+    }
+    return heads;
+  };
+  // Each line's commit as the project's.
+  const asProjectLines = async (root: string, home: string, lines: JournalLine[]): Promise<JournalLine[]> => {
+    if (home === root) return lines;
+    const heads = await projectCommitsOf(root, home, lines.flatMap((l) => (l.sha === null ? [] : [l.sha])));
+    return lines.map((l) => {
+      const head = l.sha === null ? null : heads.get(l.sha);
+      return head == null ? l : { ...l, sha: head.sha, subject: head.subject, at: head.date };
+    });
+  };
+  const asProjectPrs = async (root: string, home: string, prs: LandedPrsResponse["prs"]): Promise<LandedPrsResponse["prs"]> => {
+    if (home === root) return prs;
+    const heads = await projectCommitsOf(root, home, prs.map((p) => p.sha));
+    return prs.map((p) => {
+      const head = heads.get(p.sha);
+      return head == null ? p : { ...p, sha: head.sha, subject: head.subject, date: head.date };
+    });
+  };
+  // `project` BR-22: the companion commit whose `Code:` line names the project's commit, among the newest first-parent
+  // commits of its changelog, then of its fragments. shortcut: as many as REWRITE_SCAN; an older landing reads as none.
+  const namingCommitOf = async (home: string, ref: string, sha: string): Promise<FileCommit | null> => {
+    for (const file of [CHANGELOG_FILE, FRAGMENTS]) {
+      let log: FileCommit[];
+      try {
+        log = await git.fileLog(home, ref, file, 0, REWRITE_SCAN);
+      } catch {
+        continue;
+      }
+      const found = log.find((c) => {
+        const code = codeOf(c.body);
+        return code !== null && sameCommit(code, sha);
+      });
+      if (found !== undefined) return found;
+    }
+    return null;
+  };
+
   return {
     // `workbench` FR-26: git failing (no repository, no base branch, a timeout) is a 502, the page then saying so.
     async landedPrs(id: string, skip: number): Promise<LandedPrsResponse> {
       const { root, baseBranch } = projects.baseOf(id);
+      const home = seloHome(root);
       const ref = refOf(baseBranch);
-      const { folded } = await releases(root, ref);
+      const { folded } = await releases(home, ref);
       const prs: LandedPrsResponse["prs"] = [];
       // `nextSkip` counts the git commits read before the 31st PR, so that a changelog commit adding no entry never shortens a page.
       let read = skip;
       for (;;) {
-        const commits = await git.fileLog(root, ref, CHANGELOG_FILE, read, LANDED_PAGE + 1);
+        const commits = await git.fileLog(home, ref, CHANGELOG_FILE, read, LANDED_PAGE + 1);
         // Empty rather than short: a cut log returns fewer commits than asked while older ones remain.
-        if (commits.length === 0) return { prs, nextSkip: null };
+        if (commits.length === 0) return { prs: await asProjectPrs(root, home, prs), nextSkip: null };
         for (const c of commits) {
           // `project` BR-14: a release commit is one PR per commit adding a fragment it folded, newest first.
           const foldedHere = folded.get(c.sha);
@@ -294,10 +363,10 @@ export function createJournalService({
           const isOwn = entriesOf(c).some((e) => foldedHere?.has(e) !== true);
           const count = adders.length + (isOwn ? 1 : 0);
           // Past the page: the next page starts on it, a release's PRs kept together; « Voir plus » shows only while one remains.
-          if (count > 0 && prs.length > 0 && prs.length + count > LANDED_PAGE) return { prs, nextSkip: read };
+          if (count > 0 && prs.length > 0 && prs.length + count > LANDED_PAGE) return { prs: await asProjectPrs(root, home, prs), nextSkip: read };
           read++;
           if (count === 0) continue;
-          const version = await versionOf(root, c);
+          const version = await versionOf(home, c);
           if (isOwn) prs.push({ sha: c.sha, subject: c.subject, version, date: c.date });
           prs.push(...adders.map((a) => ({ sha: a.sha, subject: a.subject, version, date: a.date })));
         }
@@ -308,29 +377,34 @@ export function createJournalService({
     // added lines, their session found the same way.
     async landedPr(id: string, sha: string): Promise<LandedPrDetail> {
       const { root, baseBranch } = projects.baseOf(id);
-      // `project` BR-14: a release train's landing commit changes its fragment alone.
-      const c = (await git.fileCommit(root, sha, CHANGELOG_FILE)) ?? (await git.fileCommit(root, sha, FRAGMENTS));
+      const home = seloHome(root);
+      const ref = refOf(baseBranch);
+      // `project` BR-14: a release train's landing commit changes its fragment alone. `project` BR-22: a detached
+      // project's PR is the project's commit, the companion's commit naming it holding its entries.
+      const c = (await git.fileCommit(home, sha, CHANGELOG_FILE)) ?? (await git.fileCommit(home, sha, FRAGMENTS)) ?? (home === root ? null : await namingCommitOf(home, ref, sha));
       if (c === null) return { pr: null, files: null };
+      const shown = home === root ? c : ((await projectCommitsOf(root, home, [c.sha])).get(c.sha) ?? c);
       // `project` BR-14: a commit adding a fragment a release folded takes its entries and the release's version.
-      const { folded, releaseOf } = await releases(root, refOf(baseBranch));
+      const { folded, releaseOf } = await releases(home, ref);
       const releaseSha = releaseOf.get(c.sha);
-      const release = releaseSha === undefined ? null : await git.fileCommit(root, releaseSha, CHANGELOG_FILE);
+      const release = releaseSha === undefined ? null : await git.fileCommit(home, releaseSha, CHANGELOG_FILE);
       const foldedEntries = releaseSha === undefined ? [] : [...(folded.get(releaseSha) ?? [])].filter(([, a]) => a.sha === c.sha).map(([entry]) => entry);
       let links: ChangelogLink[] = [];
       try {
-        links = (await linksOf(root)).filter((l) => l.sha === c.sha);
+        links = (await linksOf(root)).filter((l) => l.sha === shown.sha);
       } catch {
         // git failing on the blame: the commit's own lines below.
       }
       let entries = links.map((l) => l.entry);
       if (links.length === 0) {
         entries = release === null ? entriesOf(c).filter((e) => folded.get(c.sha)?.has(e) !== true) : foldedEntries;
-        const lines = entries.map((e) => ({ text: `- ${e}`, sha: c.sha, subject: c.subject, at: c.date, line: 0 }));
+        const lines = entries.map((e) => ({ text: `- ${e}`, sha: shown.sha, subject: shown.subject, at: shown.date, line: 0 }));
         links = changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions);
       }
-      const files = await git.commitFiles(root, c.sha);
+      // A companion commit standing for itself shows its own files.
+      const files = await git.commitFiles(shown === c || shown.sha === c.sha ? home : root, shown.sha);
       return {
-        pr: { sha: c.sha, subject: c.subject, version: await versionOf(root, release ?? c), date: c.date, body: c.body, entries, sessionId: links.find((l) => l.sessionId !== null)?.sessionId ?? null },
+        pr: { sha: shown.sha, subject: shown.subject, version: await versionOf(home, release ?? c), date: shown.date, body: shown.body, entries, sessionId: links.find((l) => l.sessionId !== null)?.sessionId ?? null },
         files,
       };
     },
@@ -355,7 +429,7 @@ export function createJournalService({
             // `sessions-live` FR-05 orders the projects by their id in Sessions live: the repository the export names.
             const file = files.find((f) => pathKey(f.root) === pathKey(root));
             const project = { id: projectId, sessionsProjectId: file?.repo ?? file?.root ?? root, name };
-            if (!existsSync(join(root, CHANGELOG_FILE))) return { ...project, error: null, entries: [] };
+            if (!existsSync(seloPath(root, CHANGELOG_FILE))) return { ...project, error: null, entries: [] };
             try {
               const { lines, links } = await linkedLinesOf(root);
               const versions = versionsOf(lines);

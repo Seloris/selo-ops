@@ -4,6 +4,8 @@
 
 ## 1. Version and shape
 
+- **A detached project** (`rules.md`, **A detached project**): every file below is the one under `.selo/` (`.selo/selo.yaml`, `.selo/CLAUDE.md` with its `detached` block rewritten from `templates/detached.md`, `.selo/rules/`, `.selo/selo-run.mjs`, `.selo/.planning/`); `.claude/settings.json`, `.gitignore`, `docs/CONTRIBUTING.md`, the launcher's shortcut, the skins' tokens and the components' own `CLAUDE.md` are the team's, never touched; the plugin's permissions are checked in the person's `~/.claude/settings.json` and proposed there. Its commit is the companion's (`git -C .selo …`).
+
 - The plugin's version is the `version` of `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`.
 - The manifest is `selo.yaml`. A 1.0 project has `selo-flow.yaml`, a project from before 1.0.0 `factory.yaml`: `git mv {old} selo.yaml` first, then run the manifest script. The project's version is its `selo` (or, in a renamed manifest, the old `selo-flow:` key, which the script reports as unknown); none: before 1.0.0.
 - **A 1.0 project** is one whose manifest was renamed here, whose version is below 2.0.0, or that has a `.planning/features/*/00_spec.md`. It gets the steps of `from-1.0.md`: read it now.

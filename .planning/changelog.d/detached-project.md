@@ -1,0 +1,1 @@
+- Ajouté — Un projet d'équipe peut désormais être « détaché » : les fichiers de selo (specs, blueprints, changelog, instructions) vivent dans un dépôt privé `.selo/` à part, l'équipe ne voit rien de selo dans son historique, et Selo Ops lit ses specs, son Journal et ses merges comme pour un autre projet. ([blueprint](blueprints/2026-12-19-detached-project.md))

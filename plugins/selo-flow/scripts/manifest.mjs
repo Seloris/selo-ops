@@ -1,5 +1,5 @@
-// The single reader of a project's manifest: the `selo.yaml` at its root and the ```component
-// block of each component's CLAUDE.md. Used by the skills, through the CLI below. No dependency:
+// The single reader of a project's manifest: the `selo.yaml` of its selo home and the ```component
+// block of each component's CLAUDE.md (a detached project's: `.selo/components/{name}.md`). Used by the skills, through the CLI below. No dependency:
 // a small YAML subset is parsed here (maps, lists, scalars, inline [a, b] and {a: b}, # comments),
 // which is all a manifest needs.
 //
@@ -8,9 +8,11 @@
 // From the project's root: node ${CLAUDE_PLUGIN_ROOT}/scripts/manifest.mjs
 
 export const MANIFEST_FILE = "selo.yaml";
+// A detached project's selo home (rules.md, A detached project): a repository of its own nested in the checkout.
+export const SELO_HOME = ".selo";
 
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { currentSlot } from "./slots.mjs";
 
@@ -224,17 +226,74 @@ export const fencedBlock = (markdown, lang) => {
 
 // ---------- manifest ----------
 
-// Walks up from `dir` to the nearest folder holding a `selo.yaml`: the project's root, from any
-// folder under it. Stops at the repository boundary (a folder holding `.git`) once it is passed: a
-// nested repository never inherits the manifest of the one around it.
+// The selo home of a checkout root: the root itself when it holds `selo.yaml` (attached), else its `.selo/` when that
+// holds it (detached), else null. An attached root wins: a stray `.selo/` never changes an attached project.
+export const seloHome = (root) =>
+  existsSync(join(root, MANIFEST_FILE)) ? root : existsSync(join(root, SELO_HOME, MANIFEST_FILE)) ? join(root, SELO_HOME) : null;
+
+// Walks up from `dir` to the nearest checkout root, a folder holding a `selo.yaml` or a `.selo/selo.yaml`: the
+// project's root, from any folder under it. From inside a detached project's `.selo/`, the checkout around it.
+// Stops at the repository boundary (a folder holding `.git`) once it is passed: a nested repository never inherits
+// the manifest of the one around it.
 export const findRoot = (dir) => {
   let cur = resolve(dir);
   for (;;) {
-    if (existsSync(join(cur, MANIFEST_FILE))) return cur;
+    if (basename(cur) === SELO_HOME && existsSync(join(cur, MANIFEST_FILE)) && !existsSync(join(dirname(cur), MANIFEST_FILE))) return dirname(cur);
+    if (seloHome(cur) !== null) return cur;
     if (existsSync(join(cur, ".git"))) return null;
     const parent = dirname(cur);
     if (parent === cur) return null;
     cur = parent;
+  }
+};
+
+// The selo home of the project holding `dir`, or null outside one.
+export const findHome = (dir) => {
+  const root = findRoot(dir);
+  return root === null ? null : seloHome(root);
+};
+
+// A git folder's common dir, read from the files (no git process): `.git` a folder is its own; a worktree's `.git`
+// file names its gitdir, whose `commondir` leads to the base checkout's. Null when unreadable.
+export const gitCommonDir = (top) => {
+  const dotGit = join(top, ".git");
+  try {
+    const own = readFileSync(dotGit, "utf8").match(/^gitdir:\s*(.+?)\s*$/m)?.[1];
+    if (!own) return null;
+    const gitdir = resolve(top, own);
+    const common = existsSync(join(gitdir, "commondir")) ? readFileSync(join(gitdir, "commondir"), "utf8").trim() : ".";
+    return resolve(gitdir, common);
+  } catch (e) {
+    return e.code === "EISDIR" ? dotGit : null;
+  }
+};
+
+// A detached project's worktree whose companion is missing (`{worktree}/.selo` not made): findRoot finds no home
+// there, yet the base checkout, through the git common dir, holds a `.selo/selo.yaml`. `{worktree, base}` (absolute),
+// or null (a selo project, a plain folder, an attached base).
+export const missingCompanion = (dir) => {
+  if (findRoot(dir) !== null) return null;
+  let cur = resolve(dir);
+  while (!existsSync(join(cur, ".git"))) {
+    if (dirname(cur) === cur) return null;
+    cur = dirname(cur);
+  }
+  const common = gitCommonDir(cur);
+  if (common === null || basename(common) !== ".git") return null;
+  const base = dirname(common);
+  if (resolve(base) === resolve(cur) || existsSync(join(base, MANIFEST_FILE)) || !existsSync(join(base, SELO_HOME, MANIFEST_FILE))) return null;
+  return { worktree: cur, base };
+};
+
+// Whether a repository (its top folder) has the branch `name`, read from its refs (loose or packed), no git process.
+export const hasBranch = (top, name) => {
+  const common = gitCommonDir(top);
+  if (common === null) return false;
+  if (existsSync(join(common, "refs", "heads", ...name.split("/")))) return true;
+  try {
+    return readFileSync(join(common, "packed-refs"), "utf8").split(/\r?\n/).some((l) => l.endsWith(` refs/heads/${name}`));
+  } catch {
+    return false;
   }
 };
 
@@ -253,10 +312,13 @@ export const resolveModels = (env = process.env, warnings = []) => {
   return out;
 };
 
-const readComponent = (root, c, warnings, slot) => {
-  const file = join(root, c.path, "CLAUDE.md");
+// A component's instructions: its CLAUDE.md, or in a detached project `.selo/components/{name}.md` (the team's own
+// CLAUDE.md files are never selo's). `file` is relative to the checkout root.
+const readComponent = (root, home, c, warnings, slot) => {
+  const rel = home === root ? join(c.path, "CLAUDE.md") : join(SELO_HOME, "components", `${c.name}.md`);
+  const file = join(root, rel);
   warnings.push(...unknownKeys(c, COMPONENT_KEYS, `selo.yaml, component "${c.name}"`));
-  const base = { name: c.name, path: c.path, handoff: c.handoff ?? null, needs: c.needs ?? [], reloads: false, ...addresses(c, {}, slot), file: join(c.path, "CLAUDE.md") };
+  const base = { name: c.name, path: c.path, handoff: c.handoff ?? null, needs: c.needs ?? [], reloads: false, ...addresses(c, {}, slot), file: rel };
   if (!existsSync(file)) return { ...base, missingFile: true, kind: null, stack: null, skin: null, layers: [], commands: {}, logins: null };
   const block = fencedBlock(readFileSync(file, "utf8"), "component");
   if (block === null) return { ...base, missingFile: false, missingBlock: true, kind: null, stack: null, skin: null, layers: [], commands: {}, logins: null };
@@ -305,7 +367,8 @@ const services = (spec, names, warnings) => {
 export const readManifest = (dir = process.cwd(), { slot = 0, env = process.env } = {}) => {
   const root = findRoot(dir);
   if (!root) throw new Error(`No ${MANIFEST_FILE} found from ${resolve(dir)} upwards`);
-  const spec = parseYaml(readFileSync(join(root, MANIFEST_FILE), "utf8")) ?? {};
+  const home = seloHome(root);
+  const spec = parseYaml(readFileSync(join(home, MANIFEST_FILE), "utf8")) ?? {};
   if (!spec.name) throw new Error("Manifest: `name` is required");
   if (!Array.isArray(spec.components) || spec.components.length === 0) throw new Error("Manifest: `components` must list at least one component");
   const warnings = [
@@ -318,7 +381,7 @@ export const readManifest = (dir = process.cwd(), { slot = 0, env = process.env 
   if (fixedPorts) slot = 0;
   const components = spec.components.map((c, i) => {
     if (!c || !c.name || !c.path) throw new Error(`Manifest: component #${i + 1} needs \`name\` and \`path\``);
-    return readComponent(root, c, warnings, slot);
+    return readComponent(root, home, c, warnings, slot);
   });
   const names = new Set(components.map((c) => c.name));
   const declared = services(spec, names, warnings);
@@ -328,15 +391,21 @@ export const readManifest = (dir = process.cwd(), { slot = 0, env = process.env 
     c.needs = c.needs.filter((n) => !c.services.includes(n));
     for (const n of c.needs) if (!names.has(n)) throw new Error(`Manifest: component "${c.name}" needs unknown component "${n}"`);
   }
+  const baseBranch = spec.base_branch ? String(spec.base_branch) : "main";
+  // A companion's worktrees branch from its branch named like the project's base branch: without it, none can be made.
+  if (home !== root && !hasBranch(home, baseBranch)) warnings.push(`the companion ${SELO_HOME}/ has no branch ${baseBranch} (the project's base branch): make it, \`git -C ${SELO_HOME} branch ${baseBranch}\` (or its first commit on it), before any worktree`);
   return {
     root,
+    // Where selo's files live: the root, or a detached project's `.selo/` (its own repository).
+    home,
+    detached: home !== root,
     name: String(spec.name),
     // The plugin version that wrote or last updated the project (`setup`, `setup update`); null before 1.0.0.
     selo: spec["selo"] == null ? null : String(spec["selo"]),
     slot,
     fixedPorts,
     changelog: spec.changelog ?? "file",
-    baseBranch: spec.base_branch ? String(spec.base_branch) : "main",
+    baseBranch,
     language: { chat: spec.language?.chat ?? "en", repo: spec.language?.repo ?? "en" },
     models: resolveModels(env, warnings),
     services: declared,
@@ -364,6 +433,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const slot = at < 0 ? null : Number(args.splice(at, 2)[1]);
     if (slot !== null && !(Number.isInteger(slot) && slot >= 0)) throw new Error("--slot takes a slot number (0, 1, …)");
     const dir = args[0] ?? process.cwd();
+    const lost = missingCompanion(dir);
+    if (lost) throw new Error(`${lost.worktree} is a worktree of the detached project ${lost.base} without its companion: run \`node \${CLAUDE_PLUGIN_ROOT}/scripts/landing.mjs companion ${lost.worktree.replace(/\\/g, "/")}\` first`);
     const current = slot ?? currentSlot(findRoot(dir) ?? dir);
     const m = readManifest(dir, { slot: current });
     process.stdout.write(JSON.stringify({ ...m, stages: stages(m).map((c) => c.name) }, null, 2) + "\n");

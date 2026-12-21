@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
+import { seloPath } from "./projects.home.js";
 
 // The `.planning` files of a project's checkout, read on request, never written here (`session` BR-01; the to-do list
-// and the ideas' conversion and append write theirs, `todo` BR-01, BR-05, `project` BR-08).
+// and the ideas' conversion and append write theirs, `todo` BR-01, BR-05, `project` BR-08); a detached project's under
+// its selo home (`project` BR-21).
 export interface PlanningReader {
   // The file's text, or null when it is outside the root or cannot be read.
   read(root: string, path: string): string | null;
@@ -11,7 +13,7 @@ export interface PlanningReader {
 export function createPlanningReader(): PlanningReader {
   return {
     read: (root, path) => {
-      const full = resolve(root, path);
+      const full = resolve(seloPath(root, path));
       const rel = relative(resolve(root), full);
       if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return null;
       try {

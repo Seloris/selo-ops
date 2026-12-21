@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import { folderSize } from "../../shared/files.js";
 import { isPidAlive } from "../sessions/sessions.outside.js";
+import { HOME_DIR, seloHome } from "./projects.home.js";
 import { pathKey } from "./projects.landings.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AutoCleanup, CleanupResult, CleanupWorktree } from "./projects.schema.js";
@@ -97,6 +98,22 @@ async function isFolded(root: string, landing: string, head: string, file: strin
   return fragment.out.split(/\r?\n/).every((l) => l.trim() === "" || lines.has(l.trim()));
 }
 
+// `project` BR-16, BR-21: a worktree's companion side: its worktree at `{worktree}/.selo` (null when it has none) and its
+// branch's commit (null when the companion has no branch of that name), or "unlanded" when that commit is not on the
+// companion's base branch, so that no selo commit is ever lost.
+type CompanionSide = { path: string | null; head: string | null; lock: string | null };
+async function companionSide(home: string, worktree: string, branch: string, base: string): Promise<CompanionSide | "unlanded"> {
+  const listed = await git(home, ["worktree", "list", "--porcelain"]);
+  if (!listed.isOk) return "unlanded";
+  const wanted = pathKey(join(worktree, HOME_DIR));
+  const own = parseWorktrees(listed.out).find((w) => pathKey(w.path) === wanted);
+  const ref = await git(home, ["rev-parse", "-q", "--verify", `refs/heads/${branch}^{commit}`]);
+  const head = ref.isOk ? ref.out.trim() : null;
+  if (head !== null && !(await isLanded(home, base, head))) return "unlanded";
+  // Checked out on another branch, or detached: a commit there no branch holds is not checked; its uncommitted files are.
+  return { path: own === undefined ? null : own.path, head, lock: own?.lock ?? null };
+}
+
 // shortcut: removals run 4 at a time so that 40 worktrees fit in the HTTP request's 300 s; a job with its own progress if they do not.
 const REMOVE_CONCURRENCY = 4;
 
@@ -120,8 +137,12 @@ export function createCleanupService({
     const base = baseBranch ?? "main";
     const listed = await git(root, ["worktree", "list", "--porcelain"]);
     if (!listed.isOk) throw new AppError(502, "git_failed", listed.err);
+    // `project` BR-21: a detached project's companion, whose worktree `{worktree}/.selo` holds the worktree's selo work on
+    // the branch of the same name; that work must be on the companion's base branch too before either goes.
+    const home = seloHome(root);
+    const companion = home === root ? null : home;
     // Only selo's worktrees: one made by hand elsewhere is the person's.
-    const home = pathKey(join(root, ".claude", "worktrees"));
+    const worktreesKey = pathKey(join(root, ".claude", "worktrees"));
     const entries = new Set(projects.landings(projectId).entries.map((e) => pathKey(e.path)));
     const running = (projects.list().projects.find((p) => p.id === projectId)?.slots ?? []).filter((s) => s.isRunning).map((s) => pathKey(s.root));
     const live = await liveFolders();
@@ -129,11 +150,13 @@ export function createCleanupService({
       .slice(1)
       .filter((w): w is ListedWorktree & { branch: string; head: string } => {
         const key = pathKey(w.path);
-        return w.branch !== null && w.head !== null && w.branch !== base && key.startsWith(`${home}/`) && !key.slice(home.length + 1).includes("/") && existsSync(w.path);
+        return w.branch !== null && w.head !== null && w.branch !== base && key.startsWith(`${worktreesKey}/`) && !key.slice(worktreesKey.length + 1).includes("/") && existsSync(w.path);
       });
     const found = await Promise.all(
       candidates.map(async (w) => {
         if (!(await isLanded(root, base, w.head))) return null;
+        const side = companion === null ? null : await companionSide(companion, w.path, w.branch, base);
+        if (side === "unlanded") return null;
         const key = pathKey(w.path);
         const skipOf = async (): Promise<Skip | null> => {
           if (entries.has(key)) return "merge_queue";
@@ -141,10 +164,14 @@ export function createCleanupService({
           if (running.includes(key)) return "running_app";
           if (w.lock !== null && !isStaleClaudeLock(w.lock, alive)) return CLAUDE_LOCK.test(w.lock) ? "live_session" : "locked";
           const status = await git(w.path, ["status", "--porcelain"]);
-          return !status.isOk || status.out.trim() !== "" ? "uncommitted" : null;
+          if (!status.isOk || status.out.trim() !== "") return "uncommitted";
+          if (side?.path == null) return null;
+          if (side.lock !== null && !isStaleClaudeLock(side.lock, alive)) return "locked";
+          const own = await git(side.path, ["status", "--porcelain"]);
+          return !own.isOk || own.out.trim() !== "" ? "uncommitted" : null;
         };
         const [skip, sizeBytes] = await Promise.all([skipOf(), withSizes ? folderSize(w.path) : Promise.resolve(0)]);
-        return { worktree: w.path.replace(/\\/g, "/").split("/").pop() ?? w.path, path: w.path, branch: w.branch, head: w.head, sizeBytes, skip, lock: w.lock };
+        return { worktree: w.path.replace(/\\/g, "/").split("/").pop() ?? w.path, path: w.path, branch: w.branch, head: w.head, sizeBytes, skip, lock: w.lock, companion: side === null ? null : { home: companion ?? "", ...side } };
       }),
     );
     return { root, worktrees: found.filter((w) => w !== null).sort((a, b) => a.worktree.localeCompare(b.worktree)) };
@@ -178,10 +205,24 @@ export function createCleanupService({
       for (let i = 0; i < sized.length; i += REMOVE_CONCURRENCY) {
         await Promise.all(
           sized.slice(i, i + REMOVE_CONCURRENCY).map(async (w) => {
+            // The companion's worktree first: the project's removal would delete its folder, git's own record left behind.
+            const c = w.companion;
+            if (c?.path != null) {
+              if (c.lock !== null) await git(c.home, ["worktree", "unlock", c.path]);
+              const own = await git(c.home, ["worktree", "remove", c.path]);
+              if (!own.isOk) {
+                failed.push({ worktree: w.worktree, reason: "remove_failed", message: own.err });
+                return;
+              }
+            }
             if (w.lock !== null) await git(root, ["worktree", "unlock", w.path]);
             const res = await git(root, ["worktree", "remove", w.path]);
             if (res.isOk) removed.push(w);
-            else failed.push({ worktree: w.worktree, reason: "remove_failed", message: res.err });
+            else {
+              // The project's worktree stays (a locked file on Windows): its companion's made again on its branch, still there.
+              if (c?.path != null) await git(c.home, ["worktree", "add", c.path, w.branch]);
+              failed.push({ worktree: w.worktree, reason: "remove_failed", message: res.err });
+            }
           }),
         );
       }
@@ -189,6 +230,10 @@ export function createCleanupService({
       for (const w of removed) {
         const res = await git(root, ["update-ref", "-d", `refs/heads/${w.branch}`, w.head]);
         if (!res.isOk) failed.push({ worktree: w.worktree, reason: "branch_kept", message: res.err });
+        const c = w.companion;
+        if (c?.head == null) continue;
+        const own = await git(c.home, ["update-ref", "-d", `refs/heads/${w.branch}`, c.head]);
+        if (!own.isOk) failed.push({ worktree: w.worktree, reason: "branch_kept", message: own.err });
       }
       return {
         removed: removed.map((w) => ({ worktree: w.worktree, sizeBytes: w.sizeBytes })),

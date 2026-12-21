@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import { REVIEW_KINDS, type SessionFile } from "../sessions/sessions.export.js";
+import { seloPath } from "./projects.home.js";
 
 // `project` BR-07: a worktree's name, as selo names its entry file; nothing else reaches a path.
 export const WORKTREE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -90,10 +91,10 @@ const dirOf = (gitDir: string) => join(gitDir, "selo", "landings");
 const ENTRY = /^- (Ajouté|Modifié|Corrigé|Added|Changed|Fixed) — \S/;
 // `project` BR-07: the first entry line of the worktree's changelog fragment (one per work; the version and link lookups
 // compare one line), read on disk (no git process on the refresh); an absent or unreadable fragment, or one with no entry
-// line, gives none.
+// line, gives none; a detached project's in the worktree's own selo home (`project` BR-21).
 function fragmentOf(path: string, worktree: string): string | null {
   try {
-    return readFileSync(join(path, ".planning", "changelog.d", `${worktree}.md`), "utf8").split(/\r?\n/).find((l) => ENTRY.test(l.normalize("NFC"))) ?? null;
+    return readFileSync(seloPath(path, join(".planning", "changelog.d", `${worktree}.md`)), "utf8").split(/\r?\n/).find((l) => ENTRY.test(l.normalize("NFC"))) ?? null;
   } catch {
     return null;
   }
@@ -214,11 +215,11 @@ export interface LandingBase {
   version: string | null;
 }
 
-// The base checkout's changelog and VERSION, read once per list by the caller.
+// The base checkout's changelog and VERSION, read once per list by the caller; a detached project's under its selo home.
 export function readLandingBase(mainRoot: string): LandingBase {
   const read = (file: string) => {
     try {
-      return readFileSync(join(mainRoot, file), "utf8");
+      return readFileSync(seloPath(mainRoot, file), "utf8");
     } catch {
       return "";
     }

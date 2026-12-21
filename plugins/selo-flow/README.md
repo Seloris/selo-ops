@@ -19,7 +19,7 @@ Then `/selo-flow:setup`. It writes both into the project's `.claude/settings.jso
 ```
 .claude-plugin/plugin.json
 skills/
-  setup/                set up the project, update / migrate it (setup update), specs of existing pages (setup specs)
+  setup/                set up the project (setup detached: selo's files in a private .selo/ companion), update / migrate it (setup update), specs of existing pages (setup specs)
   fastlane/             a request on one page or component: code, spec delta, review, commit(s); --iterate: a loop of changes, committed once
   mockup/               a static mockup on the front's skin, iterated and validated before any code
   blueprint/            one screen: spec delta, decisions, stages, tests; one yes, one commit
@@ -30,7 +30,8 @@ skills/
   try/                  click through a front component locally, on this worktree's slot
   run/                  start the app on this worktree's slot, give its URLs, stop it
 agents/                 reviewer.md (read-only review), runner.md (builds, tests, lint)
-scripts/                manifest.mjs (the manifest parser), spec-check.mjs (spec ids, --merge), commit-hook.mjs, agent-model.mjs, lane-hint.mjs, settings.mjs, timestamp.mjs,
+scripts/                manifest.mjs (the manifest parser, the selo home), spec-check.mjs (spec ids, --merge), commit-hook.mjs, agent-model.mjs, lane-hint.mjs,
+                        instructions.mjs (a detached project's .selo/CLAUDE.md and rules, given at session and subagent start), settings.mjs, timestamp.mjs,
                         run.mjs + slots.mjs (the app on a slot per worktree, its services, the registry of runs), ops.mjs (the marks' stub),
                         landing.mjs (the landing queue of the worktrees), worktree-unlock.mjs (a stale lock lifted before a landing),
                         selo-ops-mcp.mjs (the selo-ops MCP server of .mcp.json: Selo Ops' agent tools relayed to the sessions it starts)

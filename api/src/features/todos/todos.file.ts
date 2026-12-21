@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
+import { seloPath } from "../projects/projects.home.js";
 import { AppError } from "../../shared/errors.js";
 
 // `todo` BR-01: a project's to-do list, `.planning/todo.md` of its base checkout, read and written by Selo Ops, never
@@ -132,7 +133,7 @@ export function appended(doc: TodoDoc, item: TodoItem): TodoDoc {
 // An absent file is an empty list, created with its intro on the first write.
 export function readTodos(root: string): TodoDoc {
   try {
-    return parseTodos(readFileSync(join(root, TODO_FILE), "utf8"));
+    return parseTodos(readFileSync(seloPath(root, TODO_FILE), "utf8"));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return { intro: INTRO, sections: [], eol: "\n" };
     throw new AppError(503, "todos_unreadable", `${TODO_FILE} cannot be read: ${error instanceof Error ? error.message : String(error)}`);
@@ -152,4 +153,4 @@ export function writeAtomically(file: string, text: string, code: string): void 
   }
 }
 
-export const writeTodos = (root: string, doc: TodoDoc): void => writeAtomically(join(root, TODO_FILE), textOf(doc), "todo_write_failed");
+export const writeTodos = (root: string, doc: TodoDoc): void => writeAtomically(seloPath(root, TODO_FILE), textOf(doc), "todo_write_failed");

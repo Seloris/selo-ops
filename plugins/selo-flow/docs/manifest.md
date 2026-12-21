@@ -9,6 +9,8 @@ Both are YAML (a small subset: maps, lists, scalars, inline `[a, b]` and `{a: b}
 
 The parser walks up from the folder it is given to the nearest `selo.yaml`, so a component's folder finds the project's manifest; it never walks past a `.git` folder, so a nested repository never inherits the manifest around it.
 
+**A detached project** (`reference/rules.md`, « A detached project ») keeps both under its selo home, `.selo/`, a repository of its own nested in the checkout: `.selo/selo.yaml`, and `.selo/components/{name}.md` for each component's block (the team's own `CLAUDE.md` files are never read). The parser stops on a folder holding `selo.yaml` or `.selo/selo.yaml` (from inside `.selo/`, the checkout around it); a root's own `selo.yaml` wins. The resolved manifest gives `root` (the checkout: components' paths, commands, runs), `home` (the root, or its `.selo/`) and `detached`; a component's `file` is its instructions' path from the root. `findHome(dir)` and `seloHome(root)` give the home to a script.
+
 ## `selo.yaml`
 
 ```yaml

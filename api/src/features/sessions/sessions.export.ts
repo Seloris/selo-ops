@@ -9,7 +9,8 @@ import { createContextReader, createImagePromptReader, createRelayedPromptReader
 export const PHASES = ["awaiting-answer", "awaiting-commit", "stopped", "working", "turn-ended", "job-done"] as const;
 
 // `at`: when the commit was made, as git gives it (an offset, not always UTC); absent in an older export.
-const commitSchema = z.object({ sha: z.string(), subject: z.string(), at: z.string().nullish().catch(null) });
+// `companion`: a detached project's companion commit (`project` BR-21), whose sha the project's repository lacks.
+const commitSchema = z.object({ sha: z.string(), subject: z.string(), at: z.string().nullish().catch(null), companion: z.boolean().nullish().catch(null) });
 
 // `session` BR-18: what a run, or the whole session, consumed. Read leniently: a usage that does not match becomes null,
 // never a reason to skip the file; a run before its first stop has no `usage` key at all.
@@ -226,6 +227,9 @@ export const projectFileSchema = z.object({
   changedCount: z.number().nullish(),
   manifest: z.object({ name: z.string() }).nullish(),
   selo: z.string().nullish().catch(null),
+  // `project` BR-21: its selo files under `.selo/`, the export's paths from the checkout (`.selo/.planning/…`); absent
+  // from an older export.
+  detached: z.boolean().nullish().catch(null),
   baseBranch: z.string().nullish().catch(null),
   aheadCount: z.number().nullish().catch(null),
   unpushedCount: z.number().nullish().catch(null),

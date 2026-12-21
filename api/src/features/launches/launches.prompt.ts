@@ -1,3 +1,4 @@
+import { HOME_NOTE } from "../projects/projects.home.js";
 import type { ConversationMessage } from "../sessions/sessions.schema.js";
 import { ANSWER_IN_FRENCH, EVENTS_TITLE } from "../sessions/sessions.orchestrators.js";
 
@@ -224,7 +225,7 @@ export const BUG_REPORT_FENCE = "bug-report";
 // `researcher` BR-08: a bug research's instructions, before the person's report.
 export const bugResearchInstructionsOf = ({ apiUrl }: { apiUrl: string }): string =>
   `Selo Ops' bug research instructions: the person reports a bug they saw in a session, given below with the report's id, their text and the session's facts, its project among them. You qualify it into a bug ticket; Selo Ops creates the ticket in its own project, this checkout, from your reply.
-- Read the session and its conversation through Selo Ops, read-only, with curl in Bash: GET ${apiUrl}/v1/sessions/{id} (the session whole, archived or not) and GET ${apiUrl}/v1/sessions/{id}/conversation (its \`before\` to page back). Then read the code and specs (.planning/pages/, .planning/domain/) of the session's project, in its folder given below, and of Selo Ops, this checkout, when the bug may lie in Selo Ops itself, the person's text as your lead.
+- Read the session and its conversation through Selo Ops, read-only, with curl in Bash: GET ${apiUrl}/v1/sessions/{id} (the session whole, archived or not) and GET ${apiUrl}/v1/sessions/{id}/conversation (its \`before\` to page back). Then read the code and specs (.planning/pages/, .planning/domain/, ${HOME_NOTE}) of the session's project, in its folder given below, and of Selo Ops, this checkout, when the bug may lie in Selo Ops itself, the person's text as your lead.
 - You only read: never write or edit a file, never start a session, never commit, never run a command that changes anything; curl only for those GET requests.
 - Answer in French, without preamble.
 - Your reply ends with one fenced block \`\`\`${BUG_REPORT_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French, code, paths, commands and ids kept as they are:
@@ -242,7 +243,7 @@ export function qaCommandOf({ mode, request, worktree }: { mode: "targeted" | "f
   const what =
     mode === "targeted"
       ? `Recette « Ciblée »: test what the person's text below names, and nothing else.\nThe person's text:\n${request ?? ""}`
-      : `Recette « Libre »: test the whole app, page by page, from its page specs (.planning/pages/*.md) and its domain sheets, to find bugs. Read the clock (\`date\`) before anything else; start no new check 30 minutes after that time, then write your report.`;
+      : `Recette « Libre »: test the whole app, page by page, from its page specs (.planning/pages/*.md, ${HOME_NOTE}) and its domain sheets, to find bugs. Read the clock (\`date\`) before anything else; start no new check 30 minutes after that time, then write your report.`;
   return `/selo-flow:try ${what}
 
 The recette's rules, which come before the skill's own:

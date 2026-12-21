@@ -11,12 +11,15 @@
 //            references included (renumber below); a sheet path may name another worktree's copy.
 // `next` also counts the ids of the same sheet in every other worktree of the repository (its working copy) and the
 // `+` ids the open blueprints of every worktree propose for it, so two parallel works never pick the same id.
+// A detached project's sheets and blueprints are read under its selo home (`.selo/`), and git runs in that repository
+// (its worktrees, its base branch, its git dir); `--merge`'s `files` are from the checkout (`.selo/.planning/…`), as
+// the export gives them, `--renumber`'s from the companion.
 // Prints JSON; exits 1 when a check fails, 2 on a usage error.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findRoot, readManifest } from "./manifest.mjs";
+import { findHome, findRoot, readManifest } from "./manifest.mjs";
 
 const KINDS = ["FR", "BR", "US", "Q"];
 const ID = /\b(?:FR|BR|US|Q)-\d+\b/g;
@@ -70,7 +73,7 @@ export function checkCitations(text, load) {
 // The spec file of a slug, from the project's root: a page, else a domain sheet, else a 1.0 area; a path ending in .md as it is.
 export const specPath = (arg, cwd = process.cwd()) => {
   if (arg.endsWith(".md")) return resolve(cwd, arg);
-  const root = findRoot(cwd) ?? cwd;
+  const root = findHome(cwd) ?? cwd;
   const candidates = [join(root, ".planning", "pages", `${arg}.md`), join(root, ".planning", "domain", `${arg}.md`), join(root, ".planning", "features", arg, "00_spec.md")];
   return candidates.find((p) => existsSync(p)) ?? candidates[0];
 };
@@ -147,7 +150,7 @@ const slugOf = (projectRoot, file) => {
 // `+` ids the open blueprints of every worktree propose for its slug, but those of the blueprint named `self` (the one
 // being merged, whatever its worktree). Missing worktrees, files or git: skipped silently.
 export function nextAcrossWorktrees(file, next, self = null) {
-  const projectRoot = findRoot(dirname(file)) ?? dirname(file);
+  const projectRoot = findHome(dirname(file)) ?? dirname(file);
   const git = (...args) => execFileSync("git", args, { cwd: projectRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   let top, porcelain;
   try {
@@ -221,7 +224,7 @@ export function renumberLine(line, map, slug, citesOnly = false, bare = () => {}
 // since the base, or uncommitted), so the other work's lines keep their ids. The mapping is also left in the git dir
 // (selo-renumbered.json) for `landing.mjs resync`, which renames the ids of the squashed commit's `Spec:` line.
 export function renumber(file, base) {
-  const root = findRoot(dirname(file)) ?? dirname(file);
+  const root = findHome(dirname(file)) ?? dirname(file);
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   const top = git("rev-parse", "--show-toplevel").trim();
   const relOf = (p) => relative(top, p).replace(/\\/g, "/");
@@ -303,7 +306,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (blueprint !== null) {
     const file = resolve(blueprint);
     if (!existsSync(file)) fail(`No blueprint at ${file}`);
-    const root = findRoot(process.cwd()) ?? process.cwd();
+    const root = findHome(process.cwd()) ?? process.cwd();
+    // `files` from the checkout, as the export gives them (`.selo/.planning/…` in a detached project): written from
+    // the root, a sheet never lands at a root-level `.planning/`.
+    const checkout = findRoot(process.cwd()) ?? root;
     const text = readFileSync(file, "utf8");
     const bp = parseBlueprint(text);
     const specs = {};
@@ -314,7 +320,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const exists = existsSync(found) && !found.endsWith("00_spec.md");
       const path = exists ? found : join(root, ".planning", bp.domain.includes(slug) ? "domain" : "pages", `${slug}.md`);
       specs[slug] = exists ? readFileSync(found, "utf8") : null;
-      files[slug] = relative(root, path).replace(/\\/g, "/");
+      files[slug] = relative(checkout, path).replace(/\\/g, "/");
       // An id another worktree holds is never handed out again.
       nexts[slug] = nextAcrossWorktrees(path, checkSpec(specs[slug] ?? "").next, basename(file));
     }

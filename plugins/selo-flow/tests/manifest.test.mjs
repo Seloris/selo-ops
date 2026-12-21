@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { fencedBlock, findRoot, parseYaml, readManifest, resolveModels, stages } from "../scripts/manifest.mjs";
+import { fencedBlock, findHome, findRoot, missingCompanion, parseYaml, readManifest, resolveModels, seloHome, stages } from "../scripts/manifest.mjs";
+import { detachedProject, detachedWorktree, git } from "./fixtures/detached.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const example = join(here, "..", "examples", "two-components");
@@ -189,6 +190,49 @@ test("findRoot: the project's selo.yaml from any folder under it, never past a n
   }
 });
 
+test("a detached project: root and home from the root, a sub-folder, the home itself and a worktree; components from .selo/components/", () => {
+  const { dir, home } = detachedProject();
+  try {
+    assert.equal(findRoot(dir), dir);
+    assert.equal(findRoot(join(dir, "api")), dir, "from a sub-folder");
+    assert.equal(findRoot(join(home, ".planning", "domain")), dir, "from inside .selo/: the checkout around it");
+    assert.equal(findHome(join(dir, "api")), home);
+    assert.equal(seloHome(dir), home);
+    const m = readManifest(join(dir, "api"), { env: {} });
+    assert.equal(m.root, dir);
+    assert.equal(m.home, home);
+    assert.equal(m.detached, true);
+    assert.equal(m.changelog, "fragments");
+    const [api] = m.components;
+    assert.equal(api.file, join(".selo", "components", "api.md"), "the team's api/CLAUDE.md is never read");
+    assert.equal(api.missingFile, false);
+    assert.equal(api.kind, "api");
+    assert.deepEqual(api.commands, { build: "b", test: "t" });
+    const wt = detachedWorktree(dir, "feature");
+    assert.equal(findRoot(join(wt, "api")), wt);
+    const w = readManifest(join(wt, "api"), { env: {} });
+    assert.deepEqual([w.root, w.home, w.detached], [wt, join(wt, ".selo"), true]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an attached project is unchanged: home is the root, a stray .selo/ never wins over its selo.yaml", () => {
+  const m = readManifest(join(example, "web"), { env: {} });
+  assert.deepEqual([m.home, m.detached, m.components[0].file], [example, false, join(m.components[0].path, "CLAUDE.md")]);
+  const dir = mkdtempSync(join(tmpdir(), "selo-attached-"));
+  try {
+    writeFileSync(join(dir, "selo.yaml"), "name: x\ncomponents:\n  - {name: a, path: a}\n");
+    mkdirSync(join(dir, ".selo"));
+    writeFileSync(join(dir, ".selo", "selo.yaml"), "name: other\ncomponents:\n  - {name: b, path: b}\n");
+    const a = readManifest(dir, { env: {} });
+    assert.deepEqual([a.name, a.home, a.detached], ["x", dir, false]);
+    assert.equal(findRoot(join(dir, ".selo")), join(dir, ".selo"), "an attached root's .selo/ is a folder like another");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("readManifest: an unknown key is a warning, never an error", () => {
   const dir = mkdtempSync(join(tmpdir(), "selo-keys-"));
   try {
@@ -280,6 +324,28 @@ test("readManifest: services, fixed_ports, reloads; `needs` may name a service, 
     assert.throws(() => readManifest(dir), /`changelog` is file, fragments, fragments-keep/);
     write("");
     assert.throws(() => readManifest(dir), /needs unknown component "store"/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a detached project: a worktree without its companion is named, a companion without the base branch warned", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { dir, home } = detachedProject({ manifest: "name: d\nbase_branch: develop\ncomponents:\n  - {name: api, path: api}\n" });
+  try {
+    assert.ok(readManifest(dir).warnings.some((w) => /no branch develop/.test(w)), "the companion's only branch is main");
+    git(home, "branch", "develop");
+    assert.ok(!readManifest(dir).warnings.some((w) => /no branch/.test(w)));
+    const wt = join(dir, ".claude", "worktrees", "bare");
+    git(dir, "worktree", "add", "-q", wt, "-b", "bare", "refs/heads/main");
+    assert.deepEqual(missingCompanion(join(wt, "api")), { worktree: wt, base: dir });
+    assert.equal(missingCompanion(dir), null, "the base checkout itself");
+    assert.equal(missingCompanion(tmpdir()), null);
+    const cli = spawnSync(process.execPath, [join(here, "..", "scripts", "manifest.mjs")], { cwd: wt, encoding: "utf8" });
+    assert.equal(cli.status, 1);
+    assert.match(cli.stderr, /without its companion: run `node \$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/landing\.mjs companion/);
+    detachedWorktree(dir, "full");
+    assert.equal(missingCompanion(join(dir, ".claude", "worktrees", "full")), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

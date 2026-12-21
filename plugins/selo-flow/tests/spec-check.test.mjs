@@ -276,3 +276,85 @@ test("spec-check CLI: next counts the sheet and the open blueprints of every wor
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("spec-check CLI on a detached project: sheets, blueprints and worktrees of the companion, --merge from its home", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { detachedProject, detachedWorktree } = await import("./fixtures/detached.mjs");
+  const cli = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "spec-check.mjs");
+  const { dir, home } = detachedProject();
+  try {
+    const cli$ = (cwd, ...args) => JSON.parse(spawnSync(process.execPath, [cli, ...args], { cwd, encoding: "utf8" }).stdout);
+    assert.equal(specPath("todo", join(dir, "api")), join(home, ".planning", "domain", "todo.md"));
+    assert.equal(cli$(dir, "todo").next.BR, "BR-02");
+    const wt = detachedWorktree(dir, "feature");
+    writeFileSync(join(wt, ".selo", ".planning", "domain", "todo.md"), "- **BR-01** — A todo has a title.\n- **BR-05** — C.\n");
+    assert.equal(cli$(join(dir, "api"), "todo").next.BR, "BR-06", "the companion worktree's copy counts");
+    mkdirSync(join(home, ".planning", "blueprints"), { recursive: true });
+    const bp = join(home, ".planning", "blueprints", "x.md");
+    writeFileSync(bp, "# X\n\nPages: none · Domain: `todo`\n\n## Spec delta\n- todo + BR-02 — New.\n- todo ~ BR-01 — « A todo has a title » → « A todo has a name »\n\n## Progress\n- [ ] Spec merged\n");
+    const merge = cli$(wt, "--merge", bp);
+    assert.equal(merge.ok, true);
+    assert.deepEqual(merge.files, { todo: ".selo/.planning/domain/todo.md" }, "paths from the checkout, as the export gives them");
+    assert.deepEqual(merge.renames, [{ slug: "todo", from: "BR-02", to: "BR-06" }]);
+    assert.equal(merge.specLine, "Spec: todo +BR-06 ~BR-01");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("commit hook on a detached project: no Spec: line asked of a project commit, a .selo/ path refused, the companion's commits checked", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { detachedProject, git } = await import("./fixtures/detached.mjs");
+  const hook = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "commit-hook.mjs");
+  const { dir, home } = detachedProject();
+  try {
+    const run = (command, cwd = dir) => spawnSync(process.execPath, [hook], { input: JSON.stringify({ cwd, tool_input: { command } }), encoding: "utf8" }).stdout;
+    assert.equal(run('git commit -m "feat: add x" -- api/index.js'), "", "the team's commit: no Spec: line asked");
+    assert.equal(run('git commit -m "feat: add x" -- api/index.js', join(dir, "api")), "", "from a sub-folder too");
+    const denied = JSON.parse(run('git commit -m "x" -- api/index.js .selo/selo.yaml')).hookSpecificOutput;
+    assert.equal(denied.permissionDecision, "deny");
+    assert.match(denied.permissionDecisionReason, /\.selo\/selo\.yaml/);
+    assert.equal(JSON.parse(run('git add .selo && git commit -m "x"')).hookSpecificOutput.permissionDecision, "deny", "a git add of .selo before the commit");
+    assert.equal(JSON.parse(run('git commit -a -m "x"')).hookSpecificOutput.additionalContext.includes("-a"), true, "the other warnings still hold");
+    assert.match(run('git -C .selo commit -m "feat(x): y" -- tools/a.mjs'), /no `Spec:` line/, "a companion commit asks its Spec: line");
+    assert.match(run('git commit -m "docs(x): y" -m "Spec: todo +BR-09" -- .planning/domain/todo.md', home), /ids of the Spec: line missing from the spec BR-09/, "checked from the home");
+    assert.equal(run('git -C .selo commit -m "docs(x): y" -m "Spec: todo +BR-01" -- .planning/domain/todo.md'), "");
+    writeFileSync(join(home, ".planning", "domain", "todo.md"), "- **BR-01** — A.\n- **BR-01** — B.\n");
+    git(home, "add", ".planning/domain/todo.md");
+    assert.match(run('git -C .selo commit -m "docs(x): y" -m "Spec: todo +BR-01"'), /duplicate ids BR-01/, "the companion's staged files");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("commit hook on a detached project: root-level selo paths, Spec:/Code: lines, .selo/ by any path form, a worktree without its companion", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { detachedProject, git } = await import("./fixtures/detached.mjs");
+  const { seloPaths, seloLines } = await import("../scripts/commit-hook.mjs");
+  const hook = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "commit-hook.mjs");
+  const { dir } = detachedProject();
+  try {
+    const run = (command, cwd = dir) => spawnSync(process.execPath, [hook], { input: JSON.stringify({ cwd, tool_input: { command } }), encoding: "utf8" }).stdout;
+    const denied = (command, cwd) => JSON.parse(run(command, cwd) || "{}").hookSpecificOutput?.permissionDecision === "deny";
+    for (const f of [".planning/domain/todo.md", "selo.yaml", "VERSION", "selo-run.mjs"]) assert.ok(denied(`git commit -m "x" -- api/index.js ${f}`), f);
+    assert.ok(!denied('git commit -m "x" -- api/VERSION api/selo.yaml'), "a component's own files of the same name are the team's");
+    assert.ok(denied('git commit -m "feat: x" -m "Spec: todo +BR-01" -- api/index.js'), "a Spec: line");
+    assert.ok(denied('git commit -m "feat: x" -m "Code: abc123" -- api/index.js'), "a Code: line");
+    assert.ok(!denied('git commit -m "feat: the Spec: parser" -- api/index.js'), "Spec: inside a sentence is no selo line");
+    const api = join(dir, "api");
+    assert.ok(denied('git add -f ../.selo && git commit -m "x"', api), "../.selo from a sub-folder");
+    assert.ok(denied('git commit -m "x" -- ../.selo/selo.yaml', api));
+    if (process.platform === "win32") assert.ok(denied('git commit -m "x" -- .\\.selo\\selo.yaml'), ".\\.selo\\…");
+    assert.ok(denied(`git commit -m "x" -- ${join(dir, ".selo", "selo.yaml").replace(/\\/g, "/")}`), "an absolute path");
+    assert.deepEqual(seloPaths([join(dir, ".selo", "a"), join(dir, "api", "x"), join(dir, "..", "other")], dir), [".selo/a"]);
+    assert.deepEqual(seloLines('-m "x" -m "Spec: none (y)\nCode: 1a2b"'), ["Spec:", "Code:"]);
+    // A worktree of the project whose companion was never made: still guarded.
+    const wt = join(dir, ".claude", "worktrees", "bare");
+    git(dir, "worktree", "add", "-q", wt, "-b", "bare", "refs/heads/main");
+    assert.equal(run('git commit -m "feat: x" -- api/index.js', wt), "", "the team's commit passes");
+    const reason = JSON.parse(run('git commit -m "x" -m "Spec: todo +BR-01" -- api/index.js', wt)).hookSpecificOutput.permissionDecisionReason;
+    assert.match(reason, /landing\.mjs companion/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

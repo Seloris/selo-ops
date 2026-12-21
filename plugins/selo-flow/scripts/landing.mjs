@@ -8,6 +8,8 @@
 //       keeping its blueprint and changelog when the flag is absent (a re-squash registers again with no flag);
 //       under the manifest's `changelog: fragments | fragments-keep`, the changelog is the entries of the worktree's
 //       fragment (.planning/changelog.d/{worktree}.md) at HEAD when it has one; refused on the checkout of the base branch
+//   companion {worktree path}  a detached project's: the companion's worktree at {worktree}/.selo, on the worktree's
+//       branch, added from the base checkout's .selo/ (from a worktree's session too); already there: said
 //   list                      every entry, as a JSON array
 //   show {worktree}           the entry, read only (a worktree checks its own entry with it); none: exit 6, the
 //       existing entries named
@@ -41,13 +43,22 @@
 //       remove is kept, said, not an error.
 //       Prints a JSON array, one result per name tried; exit 3 conflict (duplicate ids included), 4 branch moved,
 //       5 dirty files, 6 missing entry, 1 any other error (a malformed fragment included).
+// A detached project (rules.md, A detached project): the worktree's companion (`{worktree}/.selo`, on the same branch)
+// is squashed too; `add` records its commit as the entry's `companion` ({branch, sha, subject, body, files}, null
+// when its branch adds nothing) and reads the fragment from it; `resync` merges both branches before squashing either;
+// `land` checks both, commits the project's squash, then the companion's in the base checkout's `.selo/` with a last
+// line `Code: {the project's commit}` (the project's body dropped when it is in selo's format: `teamBody`), and removes
+// the companion's worktree and branch with the project's; a companion commit failing after the project's keeps that
+// commit on the entry (`landedCode`), and the next `land` lands the companion alone; `prune` keeps an entry whose
+// companion's work is not landed yet. `companion` reuses an existing companion branch only when it adds nothing (or
+// the project's branch adds something too), and forgets stale companion worktree records first.
 // Prints the entry (list: the array) as JSON; exit 1 on an unknown worktree or a git error, 2 on bad arguments.
 import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findRoot, readManifest } from "./manifest.mjs";
+import { findRoot, readManifest, SELO_HOME } from "./manifest.mjs";
 import { normRoot, seloDir, withLock } from "./slots.mjs";
 import { checkSpec, renumberLine } from "./spec-check.mjs";
 import { liveSession, normalize, worktreeUnlock } from "./worktree-unlock.mjs";
@@ -87,14 +98,25 @@ export const list = (cwd = process.cwd()) => {
 };
 
 // The project's changelog mode (the manifest of the project holding `cwd`) and its paths from the repository's top,
-// with the components that have a `land` command (`path` from the top, `dir` absolute).
+// with the components that have a `land` command (`path` from the top, `dir` absolute). A detached project (rules.md,
+// A detached project): the project's repository holds no changelog (mode `file`, no fragment); `companion` is its selo
+// home's repository, whose top is the home, holding the changelog and the fragments.
 const changelogOf = (top, cwd) => {
   const root = findRoot(cwd);
   const at = (p) => [relative(top, root ?? top).replace(/\\/g, "/"), p].filter(Boolean).join("/");
   const manifest = root ? readManifest(root) : null;
   const land = (manifest?.components ?? []).filter((c) => c.commands.land).map((c) => ({ name: c.name, path: at(c.path), dir: join(root, c.path), command: c.commands.land }));
-  return { mode: manifest?.changelog ?? "file", file: at(".planning/changelog.md"), fragment: (worktree) => at(`.planning/changelog.d/${worktree}.md`), land };
+  const mode = manifest?.changelog ?? "file";
+  if (manifest?.detached) {
+    const companion = { top: manifest.home, mode, file: ".planning/changelog.md", fragment: (worktree) => `.planning/changelog.d/${worktree}.md`, land: [] };
+    return { mode: "file", file: null, fragment: () => null, land, companion };
+  }
+  return { mode, file: at(".planning/changelog.md"), fragment: (worktree) => at(`.planning/changelog.d/${worktree}.md`), land, companion: null };
 };
+
+// A side of the landing: the project's repository, or a detached project's companion (its entry's `companion`,
+// with the entry's base branch and worktree name).
+const companionEntry = (entry) => entry.companion && { ...entry.companion, baseBranch: entry.baseBranch, worktree: entry.worktree };
 
 // The `land` commands of the components the entry's files touch.
 const landHooks = (entry, cl) => cl.land.filter((h) => entry.files.some((f) => f.startsWith(`${h.path}/`)));
@@ -153,12 +175,50 @@ export const add = (path, { base, blueprint, changelog }) => {
     reason: null,
   };
   const cl = changelogOf(top, path);
-  const fragment = cl.mode === "file" ? null : tryGit(top, "show", `HEAD:${cl.fragment(entry.worktree)}`);
-  const fromFragment = fragment?.status === 0 ? fragmentEntries(fragment.stdout, cl.fragment(entry.worktree)).join("\n") : null;
+  // A detached project: the companion's worktree, on the same branch, squashed too; null when its branch adds nothing.
+  let companion = null;
+  if (cl.companion) {
+    const ctop = cl.companion.top;
+    const cbranch = git(ctop, "branch", "--show-current");
+    if (cbranch !== branch) throw new Error(`the companion worktree ${normRoot(ctop)} is on ${cbranch || "a detached HEAD"}, not ${branch}`);
+    const files = git(ctop, "diff", "--name-only", "--no-renames", `refs/heads/${base}...HEAD`).split(/\r?\n/).filter(Boolean);
+    if (files.length) companion = { branch: cbranch, sha: git(ctop, "rev-parse", "--short", "HEAD"), subject: git(ctop, "log", "-1", "--format=%s"), body: git(ctop, "log", "-1", "--format=%b"), files };
+  }
+  const side = cl.companion ? { top: cl.companion.top, cl: cl.companion } : { top, cl };
+  const fragment = side.cl.mode === "file" ? null : tryGit(side.top, "show", `HEAD:${side.cl.fragment(entry.worktree)}`);
+  const fromFragment = fragment?.status === 0 ? fragmentEntries(fragment.stdout, side.cl.fragment(entry.worktree)).join("\n") : null;
   return lock(dir, () => {
     const old = existsSync(file(dir, entry.worktree)) ? read(dir, entry.worktree) : {};
-    return write(dir, { ...entry, changelog: fromFragment ?? changelog ?? old.changelog ?? null, blueprint: blueprint ?? old.blueprint ?? null });
+    return write(dir, { ...entry, ...(cl.companion && { companion }), changelog: fromFragment ?? changelog ?? old.changelog ?? null, blueprint: blueprint ?? old.blueprint ?? null });
   });
+};
+
+// A detached project's selo worktree: the companion's worktree at `{worktree}/.selo`, on the branch of the project's
+// worktree (made from the companion's base branch, or the existing branch of that name), added from the base
+// checkout's `.selo/`. From a worktree's session too: the script runs the git command a worktree's isolation refuses
+// typed (`git -C {checkout}`). Already there: said, nothing done.
+export const companion = (path) => {
+  const top = git(path, "rev-parse", "--show-toplevel");
+  const branch = git(top, "branch", "--show-current");
+  if (!branch) throw new Error(`${path} has no branch checked out`);
+  const main = join(dirname(git(top, "rev-parse", "--path-format=absolute", "--git-common-dir")), relative(top, resolve(path)));
+  const home = join(main, SELO_HOME);
+  if (!existsSync(join(home, "selo.yaml"))) throw new Error(`${normRoot(main)} is no detached project (no ${SELO_HOME}/selo.yaml)`);
+  const target = join(resolve(path), SELO_HOME);
+  if (resolve(target) === resolve(home)) throw new Error(`${normRoot(main)} is the base checkout: its companion is ${SELO_HOME} itself`);
+  if (existsSync(target)) return { path: normRoot(target), branch, action: "exists" };
+  const base = readManifest(main).baseBranch;
+  // A companion worktree whose folder went with a project's worktree removed outside selo: its record forgotten, so
+  // its branch can be checked out again.
+  tryGit(home, "worktree", "prune");
+  const known = tryGit(home, "rev-parse", "-q", "--verify", `refs/heads/${branch}`).status === 0;
+  // An old companion branch of the same name holds selo work of an earlier work: reused only when it adds nothing, or
+  // when the project's branch adds something too (the same work, its companion worktree made again).
+  const ahead = (cwd, b) => Number(tryGit(cwd, "rev-list", "--count", `refs/heads/${base}..refs/heads/${b}`).stdout.trim() || 0);
+  if (known && ahead(home, branch) > 0 && ahead(top, branch) === 0)
+    throw new Error(`the companion's branch ${branch} already holds ${ahead(home, branch)} commit(s) beyond ${base}, an earlier work's selo files: land or delete it (\`git -C ${normRoot(home)} branch -D ${branch}\`, from the base checkout, once checked), or name this worktree otherwise`);
+  git(home, "worktree", "add", "-q", target, ...(known ? [branch] : ["-b", branch, `refs/heads/${base}`]));
+  return { path: normRoot(target), branch, action: known ? "added on its branch" : "added" };
 };
 
 const update = (worktree, change, cwd = process.cwd()) => {
@@ -261,17 +321,25 @@ const findEntry = (top, name) => list(top).find((e) => e.worktree === name) ?? l
 // squash-landed: merging the branch leaves the base's tree as it is). A worktree folder gone is no reason: land works
 // from the branch. Every status: a `landing` entry left by a dead session too (a live landing removes its own entry
 // afterwards, gone or not).
+const reasonIn = (repo, e) => {
+  const branch = `refs/heads/${e.branch}`;
+  const base = `refs/heads/${e.baseBranch}`;
+  if (tryGit(repo, "rev-parse", "-q", "--verify", branch).status !== 0) return "branch gone";
+  if (tryGit(repo, "merge-base", "--is-ancestor", branch, base).status === 0) return "already in base";
+  const merged = tryGit(repo, "merge-tree", "--write-tree", base, branch);
+  const baseTree = tryGit(repo, "rev-parse", `${base}^{tree}`).stdout.trim();
+  return merged.status === 0 && baseTree && merged.stdout.split(/\r?\n/)[0] === baseTree ? "already in base" : null;
+};
+
 export const prune = (cwd = process.cwd(), { dryRun = false } = {}) => {
   const top = git(cwd, "rev-parse", "--show-toplevel");
   const dir = landingsDir(top);
+  // A detached project's entry is stale only when its companion's work is landed (or gone) too.
+  const companionTop = list(top).some((e) => e.companion) ? changelogOf(top, cwd).companion?.top : null;
   const reasonOf = (e) => {
-    const branch = `refs/heads/${e.branch}`;
-    const base = `refs/heads/${e.baseBranch}`;
-    if (tryGit(top, "rev-parse", "-q", "--verify", branch).status !== 0) return "branch gone";
-    if (tryGit(top, "merge-base", "--is-ancestor", branch, base).status === 0) return "already in base";
-    const merged = tryGit(top, "merge-tree", "--write-tree", base, branch);
-    const baseTree = tryGit(top, "rev-parse", `${base}^{tree}`).stdout.trim();
-    return merged.status === 0 && baseTree && merged.stdout.split(/\r?\n/)[0] === baseTree ? "already in base" : null;
+    const reason = reasonIn(top, e);
+    if (!reason || !e.companion || !companionTop) return reason;
+    return reasonIn(companionTop, { ...e.companion, baseBranch: e.baseBranch }) && reason;
   };
   const stale = () => list(top).map((e) => ({ worktree: e.worktree, branch: e.branch, reason: reasonOf(e) })).filter((r) => r.reason);
   if (dryRun) return stale(); // reads only: no wait on a landing that holds the lock
@@ -288,6 +356,21 @@ export const resync = async (name, { note, cwd = process.cwd() } = {}) => {
   inBase(top, entry);
   const wt = entry.path;
   if (!existsSync(wt)) throw new Error(`the worktree ${wt} is gone`);
+  // A detached project: the companion's worktree too, every merge before any squash, so a conflict on either side
+  // leaves both branches where a second run finds them (the entry's sha, or a merge concluded on it).
+  // The note is selo's: never in a detached project's own commit.
+  const detached = Boolean(changelogOf(top, cwd).companion);
+  if (entry.companion && !existsSync(join(wt, ".selo"))) throw new Error(`the companion worktree ${normRoot(join(wt, ".selo"))} is gone: \`landing.mjs companion ${normRoot(wt)}\` adds it again on its branch`);
+  const sides = [];
+  if (!entry.companion || entry.files.length) sides.push({ wt, entry, note: detached ? null : note });
+  if (entry.companion) sides.push({ wt: join(wt, ".selo"), entry: companionEntry(entry), note });
+  const squashes = sides.map((s) => prepareResync(s.wt, s.entry, s.note));
+  for (const squash of squashes) squash();
+  return add(wt, { base: entry.baseBranch });
+};
+
+// One repository of a resync: checks and merge now; the squash it returns runs once every side merged.
+const prepareResync = (wt, entry, note) => {
   const base = `refs/heads/${entry.baseBranch}`;
   const lines = (out) => out.split(/\r?\n/).filter(Boolean);
   const unmerged = () => lines(git(wt, "diff", "--name-only", "--diff-filter=U"));
@@ -319,6 +402,10 @@ export const resync = async (name, { note, cwd = process.cwd() } = {}) => {
   }
   // step 3's reset --soft onto a base the branch does not contain would silently revert the other work
   if (!contains()) throw new Error(`${entry.branch} does not contain ${entry.baseBranch}`);
+  return () => squashAgain(wt, entry, note, base, renumbers, written, log);
+};
+
+const squashAgain = (wt, entry, note, base, renumbers, written, log) => {
   // The renamed ids, one map per sheet (a later run chains on an earlier one).
   const maps = {};
   for (const { slug, from, to } of renumbers) {
@@ -334,17 +421,25 @@ export const resync = async (name, { note, cwd = process.cwd() } = {}) => {
   git(wt, "reset", "--soft", base);
   git(wt, "commit", "-m", entry.subject, ...(message ? ["-m", message] : []));
   rmSync(log, { force: true });
-  return add(wt, { base: entry.baseBranch });
 };
 
 // The worktree and its branch removed after the landing, never forced; kept, with the reason, when a session still
-// runs there, its lock is not provably stale, or git refuses.
-const removeWorktree = (entry, top, home) => {
+// runs there, its lock is not provably stale, or git refuses. `companionTop`: a detached project's companion, whose
+// worktree (`{worktree}/.selo`) goes first, so the project's `worktree remove` never deletes it unseen, and whose
+// branch goes with the project's (`-D` when the entry landed its work, else `-d`: only when it holds nothing more).
+const removeWorktree = (entry, top, home, companionTop = null) => {
+  const companionBranch = () => {
+    if (companionTop) tryGit(companionTop, "worktree", "prune");
+    if (!companionTop || tryGit(companionTop, "rev-parse", "-q", "--verify", `refs/heads/${entry.branch}`).status !== 0) return "";
+    const br = tryGit(companionTop, "branch", entry.companion ? "-D" : "-d", entry.branch);
+    return br.status === 0 ? "" : `, companion branch kept: ${br.stderr.trim()}`;
+  };
   if (!existsSync(entry.path)) {
     // the folder already gone: git forgets the worktree, then the branch goes
     tryGit(top, "worktree", "prune");
+    if (companionTop) tryGit(companionTop, "worktree", "prune");
     const br = tryGit(top, "branch", "-D", entry.branch);
-    return br.status === 0 ? "removed: branch (worktree folder already gone)" : `branch kept: ${br.stderr.trim()}`;
+    return (br.status === 0 ? "removed: branch (worktree folder already gone)" : `branch kept: ${br.stderr.trim()}`) + companionBranch();
   }
   let real = entry.path;
   try {
@@ -360,13 +455,72 @@ const removeWorktree = (entry, top, home) => {
   } catch (e) {
     return `kept: ${e.message}`;
   }
+  const companionWt = join(entry.path, ".selo");
+  if (companionTop && existsSync(companionWt)) {
+    const crm = tryGit(companionTop, "worktree", "remove", companionWt);
+    if (crm.status !== 0) return `kept: companion worktree: ${crm.stderr.trim()}`;
+  }
   const rm = tryGit(top, "worktree", "remove", entry.path);
   if (rm.status !== 0) return `kept: ${rm.stderr.trim()}`;
   const br = tryGit(top, "branch", "-D", entry.branch);
-  return br.status === 0 ? "removed: worktree and branch" : `worktree removed, branch kept: ${br.stderr.trim()}`;
+  return (br.status === 0 ? "removed: worktree and branch" : `worktree removed, branch kept: ${br.stderr.trim()}`) + companionBranch();
 };
 
+// One repository's squash and commit (the project's, or a detached project's companion): `merge --squash` of the
+// side's branch, its fragment folded, its land commands run, `commit --only` of the entry's files it staged (and
+// changelog.md, and the land commands' files) with `message`. Only those files are committed: a file deleted on both
+// sides is not, and `--only` would refuse it. On a failure, only those files go back to HEAD (other sessions' staged
+// and unstaged changes in this shared checkout stay as they were) and the error is returned.
+const squashSide = ({ entry, top, cl, hooks }, { subject, body }) => {
+  const name = entry.worktree;
+  const candidates = cl.mode === "fragments" ? [...entry.files, cl.file] : [...entry.files];
+  const stagedOfEntry = () => {
+    const staged = new Set(tryGit(top, "diff", "--cached", "--name-only", "--no-renames").stdout.split(/\r?\n/).filter(Boolean));
+    return [...new Set(candidates)].filter((f) => staged.has(f));
+  };
+  const before = dirtyIn(top, hooks);
+  const printed = [];
+  try {
+    git(top, "merge", "--squash", `refs/heads/${entry.branch}`);
+    foldFragment(entry, top, cl);
+    runLand(entry, top, hooks, printed);
+    candidates.push(...printed);
+    const clash = printed.filter((f) => before.has(f));
+    if (clash.length) throw new LandError("dirty", `dirty files in the base checkout that a land command wrote: ${clash.join(", ")}`);
+    const files = stagedOfEntry();
+    if (!files.length) throw new Error("the squash staged none of the entry's files");
+    git(top, "commit", "--only", "-m", subject, ...(body ? ["-m", body] : []), "--", ...files);
+    return null;
+  } catch (e) {
+    candidates.push(...printed);
+    const files = stagedOfEntry();
+    if (files.length) tryGit(top, "restore", "--source=HEAD", "--staged", "--worktree", "--", ...files);
+    // The fold may have failed between writing changelog.md and staging it: both files back to HEAD, staged or not
+    // (the dirty check proved them clean before, so nothing of another session's is lost).
+    if (cl.mode === "fragments")
+      for (const f of [cl.file, cl.fragment(name)]) {
+        if (tryGit(top, "cat-file", "-e", `HEAD:${f}`).status === 0) tryGit(top, "restore", "--source=HEAD", "--staged", "--worktree", "--", f);
+        else tryGit(top, "rm", "-q", "-f", "--cached", "--ignore-unmatch", "--", f), rmSync(join(top, f), { force: true });
+      }
+    // Another session's edit a land command wrote over: their content back (unstaged).
+    // shortcut: a land command that fails after writing leaves its writes; its contract is to write nothing on failure.
+    for (const f of printed.filter((p) => before.has(p))) {
+      const content = before.get(f);
+      if (content === null) rmSync(join(top, f), { force: true });
+      else writeFileSync(join(top, f), content);
+    }
+    return e instanceof LandError ? e : new Error(e.stderr?.toString().trim() || e.message);
+  }
+};
+
+// A detached project's own commit body: in selo's format (a `Spec:` or `Code:` line), it is selo's, never the team's,
+// and goes whole (the companion's commit carries selo's message); else kept as written.
+export const teamBody = (body) => (/^[ \t]*(?:Spec|Code):/m.test(body ?? "") ? "" : (body ?? ""));
+
 // `chain` (a dry run of several names): per base branch, the commit the names checked before would leave.
+// A detached project's entry lands its companion's branch after the project's, in the base checkout's companion, its
+// message ending with `Code: {the project's commit}` (rules.md, A detached project); both sides are checked before
+// either commits, so a companion conflict stops the landing as a project conflict does.
 export const landOne = async (name, { yes = false, cwd = process.cwd(), home = process.env.SELO_CLAUDE_HOME || join(homedir(), ".claude"), chain = {} } = {}) => {
   const top = git(cwd, "rev-parse", "--show-toplevel");
   const entry = findEntry(top, name);
@@ -375,73 +529,61 @@ export const landOne = async (name, { yes = false, cwd = process.cwd(), home = p
   name = entry.worktree;
   const cl = changelogOf(top, cwd);
   const hooks = landHooks(entry, cl);
-  const plan = { worktree: name, branch: entry.branch, sha: entry.sha, subject: entry.subject, body: entry.body, files: entry.files, land: hooks.map((h) => h.name) };
+  const project = { entry, top, cl, hooks, chainKey: entry.baseBranch };
+  // The project's side is skipped when only the companion's branch adds something, or when an earlier run landed it
+  // and the companion's commit failed after it (its commit kept on the entry as `landedCode`): the companion lands alone.
+  const projectLanded = Boolean(entry.companion) && entry.files.length > 0 && reasonIn(top, entry) === "already in base";
+  const sides = [...((!entry.companion || entry.files.length) && !projectLanded ? [project] : [])];
+  const companion = entry.companion && cl.companion ? { entry: companionEntry(entry), top: cl.companion.top, cl: cl.companion, hooks: [], chainKey: `companion:${entry.baseBranch}` } : null;
+  if (entry.companion && !cl.companion) throw new Error(`${name} has a companion's work, and this checkout is no detached project`);
+  if (companion) sides.push(companion);
+  const plan = { worktree: name, branch: entry.branch, sha: entry.sha, subject: entry.subject, body: entry.body, files: entry.files, land: hooks.map((h) => h.name), ...(companion && { companion: entry.companion }) };
+  const check = (s, base) => {
+    if (s === companion) inBase(s.top, entry);
+    return checkLanding(s.entry, s.top, s.cl, base);
+  };
   if (!yes) {
-    const base = chain[entry.baseBranch] ?? `refs/heads/${entry.baseBranch}`;
-    const tree = checkLanding(entry, top, cl, base);
-    // shortcut: the chained tree leaves the fragment unfolded; folding never conflicts, so the next checks hold.
-    chain[entry.baseBranch] = git(top, "-c", "user.name=selo", "-c", "user.email=selo@localhost", "commit-tree", tree, "-p", base, "-p", `refs/heads/${entry.branch}`, "-m", `dry run: ${name}`);
+    for (const s of sides) {
+      const base = chain[s.chainKey] ?? `refs/heads/${entry.baseBranch}`;
+      const tree = check(s, base);
+      // shortcut: the chained tree leaves the fragment unfolded; folding never conflicts, so the next checks hold.
+      chain[s.chainKey] = git(s.top, "-c", "user.name=selo", "-c", "user.email=selo@localhost", "commit-tree", tree, "-p", base, "-p", `refs/heads/${s.entry.branch}`, "-m", `dry run: ${name}`);
+    }
     return { ...plan, action: "would land", checks: "ok" };
   }
   await setLanding(name, top);
-  const candidates = cl.mode === "fragments" ? [...entry.files, cl.file] : entry.files;
-  const stagedOfEntry = () => {
-    const staged = new Set(tryGit(top, "diff", "--cached", "--name-only", "--no-renames").stdout.split(/\r?\n/).filter(Boolean));
-    return [...new Set(candidates)].filter((f) => staged.has(f));
-  };
-  // The checks, the squash and the commit in one lock, so no other landing moves the base between them. Only the
-  // entry's files the squash staged are committed: a file deleted on both sides is not, and `--only` would refuse it.
-  // On a failure, only those files go back to HEAD: other sessions' staged and unstaged changes in this shared
-  // checkout stay as they were.
+  // The checks, the squash and the commit in one lock, so no other landing moves the base between them.
   // shortcut: a holder past the lock's stale time (a pre-commit hook over 10 min) can be stolen from; lengthen it if one bites.
+  // A companion commit failing after the project's leaves the project's landed: the entry fails with both named and
+  // keeps that commit (`landedCode`), so a second run lands the companion alone, its `Code:` that commit.
+  let code = projectLanded ? (entry.landedCode ?? null) : null;
   const squash = () => {
     try {
-      checkLanding(entry, top, cl);
+      for (const s of sides) check(s);
     } catch (e) {
       return e;
     }
-    const before = dirtyIn(top, hooks);
-    const printed = [];
-    try {
-      git(top, "merge", "--squash", `refs/heads/${entry.branch}`);
-      foldFragment(entry, top, cl);
-      runLand(entry, top, hooks, printed);
-      candidates.push(...printed);
-      const clash = printed.filter((f) => before.has(f));
-      if (clash.length) throw new LandError("dirty", `dirty files in the base checkout that a land command wrote: ${clash.join(", ")}`);
-      const files = stagedOfEntry();
-      if (!files.length) throw new Error("the squash staged none of the entry's files");
-      git(top, "commit", "--only", "-m", entry.subject, ...(entry.body ? ["-m", entry.body] : []), "--", ...files);
-      return null;
-    } catch (e) {
-      candidates.push(...printed);
-      const files = stagedOfEntry();
-      if (files.length) tryGit(top, "restore", "--source=HEAD", "--staged", "--worktree", "--", ...files);
-      // The fold may have failed between writing changelog.md and staging it: both files back to HEAD, staged or not
-      // (the dirty check proved them clean before, so nothing of another session's is lost).
-      if (cl.mode === "fragments")
-        for (const f of [cl.file, cl.fragment(name)]) {
-          if (tryGit(top, "cat-file", "-e", `HEAD:${f}`).status === 0) tryGit(top, "restore", "--source=HEAD", "--staged", "--worktree", "--", f);
-          else tryGit(top, "rm", "-q", "-f", "--cached", "--ignore-unmatch", "--", f), rmSync(join(top, f), { force: true });
-        }
-      // Another session's edit a land command wrote over: their content back (unstaged).
-      // shortcut: a land command that fails after writing leaves its writes; its contract is to write nothing on failure.
-      for (const f of printed.filter((p) => before.has(p))) {
-        const content = before.get(f);
-        if (content === null) rmSync(join(top, f), { force: true });
-        else writeFileSync(join(top, f), content);
-      }
-      return e instanceof LandError ? e : new Error(e.stderr?.toString().trim() || e.message);
+    if (sides.includes(project)) {
+      // A detached project's commit carries nothing of selo: a body in selo's format stays in the companion's.
+      const error = squashSide(project, { subject: entry.subject, body: cl.companion ? teamBody(entry.body) : entry.body });
+      if (error) return error;
+      code = git(top, "rev-parse", "--short", "HEAD");
     }
+    if (!companion) return null;
+    const c = entry.companion;
+    const error = squashSide(companion, { subject: c.subject, body: [c.body, code && `Code: ${code}`].filter(Boolean).join("\n\n") });
+    if (error && code) error.message = `${error.message} (the project's commit ${code} landed, the companion's did not)`;
+    return error;
   };
   const error = await lock(landingsDir(top), squash);
   if (error) {
-    await fail(name, error.message, top);
+    await update(name, { status: "failed", reason: error.message, ...(code && !projectLanded && { landedCode: code }) }, top);
     throw error;
   }
   const commit = git(top, "rev-parse", "--short", "HEAD");
+  const companionCommit = companion ? git(companion.top, "rev-parse", "--short", "HEAD") : null;
   await remove(name, top).catch(() => {}); // already pruned by another session: landed all the same
-  return { ...plan, action: "landed", checks: "ok", commit, worktreeRemoval: removeWorktree(entry, top, home) };
+  return { ...plan, action: "landed", checks: "ok", commit, ...(companion && { companionCommit }), worktreeRemoval: removeWorktree(entry, top, home, cl.companion?.top ?? null) };
 };
 
 // Several names land in order, after `prune`; the first failure stops the rest. A name prune removed (a dry run: would
@@ -472,7 +614,7 @@ export const land = async (names, options = {}) => {
 };
 
 const usage = () => {
-  process.stderr.write("usage: node landing.mjs add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}] | list | show {worktree} | landing {worktree} | remove {worktree} | fail {worktree} {reason} | prune | resync {worktree} [--note {text}] | land {worktree}… [--yes]\n");
+  process.stderr.write("usage: node landing.mjs add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}] | companion {worktree path} | list | show {worktree} | landing {worktree} | remove {worktree} | fail {worktree} {reason} | prune | resync {worktree} [--note {text}] | land {worktree}… [--yes]\n");
   process.exit(2);
 };
 
@@ -525,6 +667,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   const run = {
     add: () => arg && add(arg, options(rest)),
+    companion: () => arg && !rest.length && companion(arg),
     list: () => !arg && list(),
     prune: () => !arg && prune(),
     landing: () => arg && !rest.length && setLanding(arg),

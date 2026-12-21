@@ -21,7 +21,7 @@ import { connect } from "node:net";
 import { createInterface } from "node:readline";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MANIFEST_FILE, readManifest, SLOT_STEP, stages } from "./manifest.mjs";
+import { MANIFEST_FILE, readManifest, seloHome, SLOT_STEP, stages } from "./manifest.mjs";
 import { bootTime, chooseSlot, isAlive, isLive, normRoot, readServices, readSlots, seloDir, withLock, writeService, writeSlot } from "./slots.mjs";
 
 export { MAX_SLOTS } from "./slots.mjs";
@@ -201,7 +201,7 @@ const findService = (dir, name) => readServices(dir).find((r) => r.name === name
 const serviceCwd = (svc, root, dir) => {
   const prefix = execFileSync("git", ["rev-parse", "--show-prefix"], { cwd: root, encoding: "utf8" }).trim();
   const main = join(dir, "..", "..", prefix);
-  const cwd = join(existsSync(join(main, MANIFEST_FILE)) && existsSync(join(main, svc.path)) ? main : root, svc.path);
+  const cwd = join(seloHome(main) !== null && existsSync(join(main, svc.path)) ? main : root, svc.path);
   if (!existsSync(cwd)) throw new Error(`Service "${svc.name}": no folder ${cwd} (its path in ${MANIFEST_FILE})`);
   return cwd;
 };

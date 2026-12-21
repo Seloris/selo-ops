@@ -4,14 +4,17 @@
 //   node selo-run.mjs --status                         what runs in the repository, as JSON
 // Written by the selo plugin's setup (rewritten by setup update): it finds the plugin installed for this
 // project and runs its scripts/run.mjs. SELO_PLUGIN_ROOT, when set, names the plugin's folder instead.
+// A detached project keeps it in its selo home: `node .selo/selo-run.mjs`, which runs the checkout around it.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const here = dirname(fileURLToPath(import.meta.url));
+const file = dirname(fileURLToPath(import.meta.url));
+// The checkout this launcher runs: its folder, or the one around a detached project's `.selo/`.
+const here = basename(file) === ".selo" && !existsSync(join(file, "..", "selo.yaml")) ? dirname(file) : file;
 const same = (a, b) => resolve(a).replace(/\\/g, "/").toLowerCase() === resolve(b).replace(/\\/g, "/").toLowerCase();
 
 const pluginRoot = () => {

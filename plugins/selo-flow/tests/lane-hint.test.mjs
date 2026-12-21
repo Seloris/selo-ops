@@ -85,6 +85,19 @@ test("hookOutput: nothing outside a selo project", () => {
   }
 });
 
+test("hookOutput: a detached project (its manifest in .selo/) is a selo project", () => {
+  const dir = mkdtempSync(join(tmpdir(), "selo-lane-hint-"));
+  mkdirSync(join(dir, ".git"));
+  mkdirSync(join(dir, ".selo", ".git"), { recursive: true });
+  mkdirSync(join(dir, "api"));
+  writeFileSync(join(dir, ".selo", "selo.yaml"), "name: demo\ncomponents:\n  - name: api\n    path: api\n");
+  try {
+    assert.equal(hookOutput(event(join(dir, "api"), "Change le libellé du bouton"), ON).hookSpecificOutput.additionalContext, HINT);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("CLI: prints the note as JSON with SELO_ROUTING=on, nothing on bad input or off, always exit 0", () => {
   const dir = project();
   const run = (input, env) => spawnSync(process.execPath, [script], { input, env: { ...process.env, SELO_ROUTING: "", ...env }, encoding: "utf8" });

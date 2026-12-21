@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { HOME_DIR, seloPath } from "../projects/projects.home.js";
 import { baseBranchOf, MANIFEST_FILE } from "../projects/projects.manifest.js";
 import { z } from "zod";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
@@ -72,7 +73,7 @@ const mainRootOf = (repo: string) => repo.replace(/\/\.git\/?$/i, "");
 // `project` BR-15: the base branch the base checkout's manifest names; null when it cannot be read.
 const manifestBranchOf = (root: string) => {
   try {
-    return baseBranchOf(readFileSync(join(root, MANIFEST_FILE), "utf8"));
+    return baseBranchOf(readFileSync(seloPath(root, MANIFEST_FILE), "utf8"));
   } catch {
     return null;
   }
@@ -155,11 +156,13 @@ function commitsPlaceOf({ root, repo }: SessionFile): CommitsPlace | null {
 }
 
 // The commits the export recorded for the session's runs, oldest run first, each sha once: only a hex sha reaches git.
+// shortcut: a detached project's companion commits (`project` BR-21) are left out, git reading the session's folder,
+// which lacks them; their selo files show from `touchedFiles`, without their diff.
 function recordedCommits(session: SessionFile): Map<string, string> {
   const commits = new Map<string, string>();
   // Filtered before the sort: every refresh asks for every session's.
   const runs = [...session.runs, ...(session.current ? [session.current] : [])].filter((r) => r.commits?.length).sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
-  for (const run of runs) for (const c of run.commits ?? []) if (SHA.test(c.sha) && !commits.has(c.sha)) commits.set(c.sha, c.subject);
+  for (const run of runs) for (const c of run.commits ?? []) if (SHA.test(c.sha) && c.companion !== true && !commits.has(c.sha)) commits.set(c.sha, c.subject);
   return commits;
 }
 
@@ -489,7 +492,8 @@ function toSession(
     request: text,
     isRequestCut: isCut,
     isRequestImage: imageRequestRunIds.has(requestRun.id),
-    blueprint: current.blueprint ? `.planning/blueprints/${current.blueprint}.md` : null,
+    // `project` BR-21: as the export names a detached checkout's files, from the checkout.
+    blueprint: current.blueprint ? `${ownProject?.detached === true ? `${HOME_DIR}/` : ""}.planning/blueprints/${current.blueprint}.md` : null,
     step: current.step ?? null,
     substep: current.substep ?? null,
     state,

@@ -3,10 +3,14 @@
 // agent's context, never a refusal. It warns on `-a`, `git add -A` / `git add .`, `--amend`, a commit that
 // touches code without a `Spec:` line, a spec of the commit whose ids do not check (spec-check), and a
 // `Spec: pending (…)` whose blueprint is missing or already merged. It runs on every shell call: manifest.mjs and
-// spec-check.mjs are loaded only once the command is a commit.
+// spec-check.mjs are loaded only once the command is a commit. In a detached project (rules.md, A detached project), a
+// commit in its selo home (`git -C .selo commit …`) is checked as above, from the home; a commit of the project's
+// own repository asks no `Spec:` line, and one that names or stages a selo path (under `.selo/`, or a root-level
+// `.planning/…`, `selo.yaml`, `VERSION`, `selo-run.mjs`) or whose message has a `Spec:` or `Code:` line is refused, the
+// one refusal; so is it in a detached project's worktree whose companion is not made yet.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // spec-check's idsIn, kept here so a non-commit call loads nothing more.
@@ -72,14 +76,29 @@ export function messageOf(command, cwd) {
   }
 }
 
-export function commitWarnings(command, files, message = command) {
+// The selo paths among a detached project's commit files, each given absolute: under its selo home `.selo/`, or a
+// selo file another rule names at a checkout's root (`.planning/…`, `selo.yaml`, `VERSION`, `selo-run.mjs`), which
+// a detached project keeps under `.selo/`: a stray copy at the root is never the team's. Returned from the checkout.
+const ROOT_SELO = /^(?:\.planning(?:\/|$)|selo\.yaml$|VERSION$|selo-run\.mjs$)/;
+export const seloPaths = (files, checkout) =>
+  (files ?? [])
+    .map((f) => relative(checkout, f).replace(/\\/g, "/"))
+    .filter((r) => r && !r.startsWith("../") && r !== ".." && !isAbsolute(r))
+    .filter((r) => /^\.selo(?:\/|$)/.test(r) || ROOT_SELO.test(r));
+
+// A selo line of a commit message (`Spec:`, `Code:`), at a line's start or a quoted message's: never in a detached
+// project's own history.
+export const seloLines = (message) => [...new Set([...(message ?? "").matchAll(/(?:^|\n|["'])[ \t]*(Spec|Code):[ \t]*\S/g)].map((m) => `${m[1]}:`))];
+
+// `askSpec: false`: a detached project's own commit, which carries no `Spec:` line.
+export function commitWarnings(command, files, message = command, { askSpec = true } = {}) {
   const b = bare(command);
   const warnings = [];
   const commitPart = b.slice(b.search(/\bcommit\b/));
   if (/\s(?:--all|-[A-Za-z]*a[A-Za-z]*)(?=\s|$)/.test(commitPart.split(/[;&|]/)[0])) warnings.push("`git commit -a` takes every tracked change, other sessions' included: name the files (`git commit --only -- {files}`).");
   if (/\bgit\s+add\s+(?:-A|--all|\.)(?=\s|$)/.test(b)) warnings.push("`git add -A` / `git add .` stages other sessions' files: add only the new files of this work.");
   if (/\s--amend\b/.test(commitPart)) warnings.push("`--amend` rewrites a commit another session may build on: make a new commit.");
-  if (files !== null && files.some(isCode) && message !== null && !/\bSpec:\s*\S/.test(message)) warnings.push("This commit touches code and has no `Spec:` line in its body: add `Spec: {slug} +FR-NN ~FR-NN · {slug} ~BR-NN`, `Spec: pending ({blueprint})` or `Spec: none ({reason})`, as a second `-m`.");
+  if (askSpec && files !== null && files.some(isCode) && message !== null && !/\bSpec:\s*\S/.test(message)) warnings.push("This commit touches code and has no `Spec:` line in its body: add `Spec: {slug} +FR-NN ~FR-NN · {slug} ~BR-NN`, `Spec: pending ({blueprint})` or `Spec: none ({reason})`, as a second `-m`.");
   return warnings;
 }
 
@@ -147,18 +166,34 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   const command = String(event.tool_input?.command ?? "");
   if (!isCommit(command)) process.exit(0);
-  const { findRoot } = await import("./manifest.mjs");
+  const { findRoot, seloHome, missingCompanion } = await import("./manifest.mjs");
   // The repository the command commits in: a commit in another repository is none of this project's.
   const cwd = event.cwd ?? process.cwd();
   const dir = resolve(cwd, commandDir(command));
-  const root = findRoot(existsSync(dir) ? dir : cwd);
-  if (root === null) process.exit(0);
+  const at = existsSync(dir) ? dir : cwd;
+  // A detached project's worktree without its companion: still the team's repository, its guard kept.
+  const lost = missingCompanion(at);
+  const checkout = lost?.worktree ?? findRoot(at);
+  if (checkout === null) process.exit(0);
+  const home = lost ? join(checkout, ".selo") : seloHome(checkout);
+  const inHome = (p) => !relative(home, p).startsWith("..") && !isAbsolute(relative(home, p));
+  // A detached project: its selo home's commits are selo's (checked from the home), the checkout's are the team's.
+  const project = home !== checkout && !inHome(resolve(at));
+  const root = project ? checkout : home;
   const cached = namedFiles(command) === null ? staged(root) : null;
   const files = namedFiles(command) ?? (cached === null ? null : [...new Set([...cached, ...addedFiles(command)])]);
   const message = messageOf(command, cwd);
-  const warnings = [...commitWarnings(command, files, message), ...(await specWarnings(root, message ?? command, files))];
+  const output = (o) => (process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", ...o } }) + "\n"), process.exit(0));
+  if (project) {
+    // Named and added paths are from the commit's folder, staged ones from the repository's top.
+    const absolute = [...(namedFiles(command) ?? addedFiles(command)).map((f) => resolve(at, f)), ...(cached ?? []).map((f) => resolve(root, f))];
+    const paths = seloPaths(absolute, checkout);
+    const lines = seloLines(message ?? command);
+    const why = [paths.length && `names or stages ${paths.join(", ")}`, lines.length && `has a ${lines.join(" / ")} line`].filter(Boolean);
+    if (why.length)
+      output({ permissionDecision: "deny", permissionDecisionReason: `selo: this detached project's history holds nothing of selo, and this commit ${why.join(" and ")}. Selo's files and lines go to the companion: unstage them (\`git restore --staged -- {paths}\`), give the project's commit a message in the team's convention, and commit the selo files under \`.selo/\` with \`git -C .selo add {files}\`, \`git -C .selo commit …\`${lost ? ` (this worktree has no companion yet: \`node \${CLAUDE_PLUGIN_ROOT}/scripts/landing.mjs companion ${checkout.replace(/\\/g, "/")}\`)` : ""}.` });
+  }
+  const warnings = [...commitWarnings(command, files, message, { askSpec: !project }), ...(project ? [] : await specWarnings(root, message ?? command, files))];
   if (warnings.length === 0) process.exit(0);
-  const context = `selo commit check (a warning, the commit is not blocked):\n- ${warnings.join("\n- ")}`;
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: context } }) + "\n");
-  process.exit(0);
+  output({ additionalContext: `selo commit check (a warning, the commit is not blocked):\n- ${warnings.join("\n- ")}` });
 }

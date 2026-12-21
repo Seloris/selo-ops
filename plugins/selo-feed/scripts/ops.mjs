@@ -5,16 +5,18 @@
 // the tree is a plain root (its git top level, else the cwd), exported without the workflow (docs/revamp-2.0.0/ops-plugin.md §3).
 // manifest.mjs, spec-check.mjs, commit-hook.mjs and slots.mjs are byte-identical copies of the selo plugin's (tests/shared.test.mjs).
 // usage.mjs reads what each run consumed from the transcript (since 2.2.0: docs/revamp-2.2.0/proposal.md §3 to §5).
+// A detached root (selo's rules.md, A detached project) keeps its selo files in `.selo/`, a repository of its own: they
+// are read there and git about them runs there, every path still given from the checkout (`.selo/.planning/…`).
 // Usage: node ops.mjs hook                       a hook: its input on stdin; prints nothing, always exits 0
 //        node ops.mjs mark {substep} [sheet …]   a skill's mark: does nothing, the PostToolUse hook reads the command
 //        node ops.mjs step {plan|file|change|done} {plan file}   a step-by-step mark: the same; the hook copies the plan file into the run
 //        node ops.mjs scan {root}                rescans a project with no session
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, openSync, readSync, closeSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isCommit, parseSpecLine, specSlug } from "./commit-hook.mjs";
-import { findRoot, readManifest } from "./manifest.mjs";
+import { findRoot, readManifest, seloHome } from "./manifest.mjs";
 import { idsIn, checkSpec, parseBlueprint } from "./spec-check.mjs";
 import { normRoot, withLock } from "./slots.mjs";
 import { shapes } from "./footer.mjs";
@@ -83,15 +85,37 @@ export function rootOf(cwd) {
   return { root: git(cwd, ["rev-parse", "--show-toplevel"])?.trim() || resolve(cwd), selo: false };
 }
 
-const lines = (out) => (out ?? "").split(/\r?\n/).filter(Boolean);
-// The same set, or null when a git command failed or ran out of budget.
-const changedPathsOrNull = (root) => {
-  const a = git(root, ["ls-files", "--modified", "--others", "--exclude-standard"]);
-  const b = a === null ? null : git(root, ["diff", "--cached", "--name-only", "--relative"]);
-  return b === null ? null : new Set([...lines(a), ...lines(b)]);
+// A detached root's selo home (`{root}/.selo`), else null: an attached or a plain root has none apart from itself.
+const detachedHome = (root) => {
+  const home = seloHome(root);
+  return home && home !== root ? home : null;
 };
-const changedPaths = (root) =>
-  new Set([...lines(git(root, ["ls-files", "--modified", "--others", "--exclude-standard"])), ...lines(git(root, ["diff", "--cached", "--name-only", "--relative"]))]);
+const within = (dir, p) => {
+  const r = relative(dir, p);
+  return !r.startsWith("..") && !isAbsolute(r);
+};
+// A path git gives from the home, from the checkout instead: `.planning/x.md` → `.selo/.planning/x.md`.
+const fromHome = (root, home) => (p) => (home ? slash(relative(root, join(home, p))) : p);
+
+const lines = (out) => (out ?? "").split(/\r?\n/).filter(Boolean);
+// `strict`: null when a git command failed or ran out of budget; else what could be read.
+const changedIn = (dir, strict) => {
+  const a = git(dir, ["ls-files", "--modified", "--others", "--exclude-standard"]);
+  if (strict && a === null) return null;
+  const b = git(dir, ["diff", "--cached", "--name-only", "--relative"]);
+  return strict && b === null ? null : [...lines(a), ...lines(b)];
+};
+// A detached root's: the project's and its companion's (which the project's git leaves out), from the checkout.
+const changedOf = (root, strict) => {
+  const own = changedIn(root, strict);
+  const home = detachedHome(root);
+  if (own === null || !home) return own && new Set(own);
+  const selo = changedIn(home, strict);
+  return selo === null ? null : new Set([...own, ...selo.map(fromHome(root, home))]);
+};
+// The same set, or null when a git command failed or ran out of budget.
+const changedPathsOrNull = (root) => changedOf(root, true);
+const changedPaths = (root) => changedOf(root, false);
 
 
 const readJson = (file) => {
@@ -113,8 +137,9 @@ const mtime = (file) => statSync(file).mtime.toISOString();
 const walk = (dir) =>
   existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".md") ? [join(dir, e.name)] : [])) : [];
 
+// `file` from the checkout: a detached root's under `.selo/`.
 export function sheetOf(file, text) {
-  const page = /^\.planning\/pages\/(?:([^/]+)\/)?([^/]+)\.md$/.exec(file);
+  const page = /^(?:\.selo\/)?\.planning\/pages\/(?:([^/]+)\/)?([^/]+)\.md$/.exec(file);
   const slug = page ? page[2] : basename(file, ".md");
   const defined = (k) => new Set([...text.matchAll(new RegExp(`^\\s*-\\s+\\*\\*(${k}-\\d+)\\*\\*`, "gm"))].map((m) => m[1])).size;
   const next = checkSpec(text).next;
@@ -211,7 +236,9 @@ export function mockupOf(file, head, changed = new Set()) {
 // A plain root (`selo` false): git counts only, no manifest, no `.planning`, no error.
 export function scanProject(rootIn, { dir = opsDir(), selo = true, changed: known = null } = {}) {
   const root = normRoot(rootIn);
-  const out = { schemaVersion: SCHEMA, writtenAt: now(), selo: VERSION, root, repo: null, branch: null, baseBranch: "main", aheadCount: null, unpushedCount: null, changedCount: 0, manifest: null, sheets: [], blueprints: [], mockups: [], error: null };
+  // `detached`: the selo files are the companion's, under `.selo/` (branch, counts: the project's repository; changedCount: both).
+  const home = selo ? detachedHome(root) : null;
+  const out = { schemaVersion: SCHEMA, writtenAt: now(), selo: VERSION, root, repo: null, branch: null, baseBranch: "main", aheadCount: null, unpushedCount: null, changedCount: 0, detached: home !== null, manifest: null, sheets: [], blueprints: [], mockups: [], error: null };
   if (selo) try {
     const m = readManifest(root);
     const { preset, ...models } = m.models;
@@ -236,7 +263,10 @@ export function scanProject(rootIn, { dir = opsDir(), selo = true, changed: know
     out.changedCount = changed.size;
   }
   if (!selo) return out;
-  const planning = join(root, ".planning");
+  // Where selo's files and their history are: the root, or the companion.
+  const seloDir = home ?? root;
+  const toRoot = fromHome(root, home);
+  const planning = join(seloDir, ".planning");
   if (!existsSync(planning)) {
     out.error ??= "no .planning";
     return out;
@@ -246,14 +276,14 @@ export function scanProject(rootIn, { dir = opsDir(), selo = true, changed: know
     const lastCommit = new Map();
     const subjects = new Map();
     let at = null;
-    for (const line of (git(root, ["log", "-2000", "--format=%x01%h%x09%cI%x09%s", "--name-only", "--relative"]) ?? "").split(/\r?\n/)) {
+    for (const line of (git(seloDir, ["log", "-2000", "--format=%x01%h%x09%cI%x09%s", "--name-only", "--relative"]) ?? "").split(/\r?\n/)) {
       if (line.startsWith("\x01")) {
         const [sha, date, ...rest] = line.slice(1).split("\t");
         at = { sha, subject: rest.join("\t"), at: date };
         if (!subjects.has(at.subject)) subjects.set(at.subject, sha);
-      } else if (line && at && !lastCommit.has(line)) lastCommit.set(line, at);
+      } else if (line && at && !lastCommit.has(toRoot(line))) lastCommit.set(toRoot(line), at);
     }
-    const untracked = new Set((git(root, ["ls-files", "--others", "--exclude-standard", "--", ".planning/blueprints"]) ?? "").split(/\r?\n/).filter(Boolean));
+    const untracked = new Set(lines(git(seloDir, ["ls-files", "--others", "--exclude-standard", "--", ".planning/blueprints"])).map(toRoot));
     const rel = (f) => slash(relative(root, f));
     out.blueprints = walk(join(planning, "blueprints"))
       .filter((f) => dirname(f) === join(planning, "blueprints"))
@@ -267,7 +297,7 @@ export function scanProject(rootIn, { dir = opsDir(), selo = true, changed: know
     });
     const mockups = join(planning, "mockups");
     out.mockups = existsSync(mockups)
-      ? readdirSync(mockups).filter((n) => n.endsWith(".html")).sort().map((n) => mockupOf(`.planning/mockups/${n}`, headOf(join(mockups, n)), changed))
+      ? readdirSync(mockups).filter((n) => n.endsWith(".html")).sort().map((n) => mockupOf(toRoot(`.planning/mockups/${n}`), headOf(join(mockups, n)), changed))
       : [];
     const sessions = liveSessions(dir, root);
     for (const b of out.blueprints) b.sessions = sessions.filter((s) => s.current?.blueprint === b.name).map((s) => s.sessionId);
@@ -307,7 +337,9 @@ export function parsePrompt(prompt, root, selo = true, env = process.env) {
   const lane = skill && skill !== "run" ? skill : "free";
   const rest = (skill ? m[2] : clean).trim();
   const file = /(\S*\.planning\/blueprints\/[^\s/]+\.md)/.exec(slash(rest))?.[1] ?? null;
-  const text = file && root && existsSync(resolve(root, file)) ? readFileSync(resolve(root, file), "utf8") : null;
+  // From the root, else from a detached root's home (a skill names selo's files as at the root).
+  const at = file && root ? [resolve(root, file), ...(skill && detachedHome(root) ? [resolve(detachedHome(root), file)] : [])].find(existsSync) : null;
+  const text = at ? readFileSync(at, "utf8") : null;
   const stage = /(?:—|--)\s*stage\s+(\d+)/.exec(rest)?.[1];
   // `mode`: read from the whole text, before `request` is cut at 200 characters; the prompt's suffix, as it says it: `--{name}`, or the old ` — {name}`.
   // The questions: `--questions {v}`, else `--autonomous` (none); a `pilot` with neither takes the person's SELO_QUESTIONS, else SELO_PILOT=auto
@@ -737,15 +769,20 @@ const masked = (command) => command.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, (q) =>
 
 // Each `git commit` of a shell command: `from`, where its arguments start; `part`, its masked arguments up to the end
 // of its command (`;`, a pipe, `&&`, a new line; never the `&` of `2>&1`); `cut` when its output goes to a pipe or a
-// file, which may drop git's `[branch sha]` line.
+// file, which may drop git's `[branch sha]` line; `dir`, the folder it commits in, from the working folder: its
+// `git -C {dir}`, else the last `cd {dir}` before it, else ".".
 const commitParts = (command) => {
   const mask = masked(command);
+  const raw = (at, len) => command.substr(at, len).replace(/^(["'])(.*)\1$/s, "$2");
   return [...mask.matchAll(/\bgit(?:\s+-[Cc]\s+\S+|\s+--?[\w-]+(?:=\S*)?)*\s+commit\b/g)].map((m) => {
     const from = m.index + m[0].length;
     const end = mask.slice(from).search(/[;\n|]|&&|(?<!>)&(?![>&])/);
     const part = mask.slice(from, end < 0 ? undefined : from + end);
     const cut = (end >= 0 && mask[from + end] === "|" && mask[from + end + 1] !== "|") || /(?:^|\s)[1&]?>>?(?!&)/.test(part);
-    return { from, part, cut };
+    const c = /\s-C\s+(\S+)/.exec(m[0]);
+    const cd = [...mask.slice(0, m.index).matchAll(/\bcd\s+([^\s;&|]+)/g)].at(-1);
+    const dir = c ? raw(m.index + c.index + c[0].length - c[1].length, c[1].length) : cd ? raw(cd.index + cd[0].length - cd[1].length, cd[1].length) : ".";
+    return { from, part, cut, dir };
   });
 };
 
@@ -758,10 +795,10 @@ const heredocOf = (text) => /<<-?\s*(['"]?)(\w+)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2[ 
 // The subject of each `git commit` of a shell command: from its first `-m` (or `--message`), a heredoc inside it
 // (`-m "$(cat <<'EOF' …)"`) read; else from `-F -` fed by a heredoc, or from the file of `-F` (`--file`) that `read`
 // returns, a literal path only (`$T/msg.txt` gives none).
-export const commitSubjects = (command, read = () => null) => {
+export const commitSubjects = (command, read = () => null, parts = commitParts(command)) => {
   const mask = masked(command);
   const subjects = [];
-  for (const { from, part } of commitParts(command)) {
+  for (const { from, part } of parts) {
     let text = null;
     const flag = /(?:^|\s)(?:-[A-Za-z]*m|--message)(?:=|\s*)(?=["'])/.exec(part);
     if (flag) {
@@ -791,7 +828,25 @@ const RECENT_MS = 10 * 60 * 1000;
 // commit whose subject is one of the command's subjects (`-m`, a heredoc, a readable `-F` file) is then this
 // command's. An output where git says it committed nothing takes none. A command whose subjects cannot be read
 // falls back to a recent HEAD when its output may be cut; a loud, uncut one with no `[branch sha]` made none.
-export const commitsOf = (root, command, response) => {
+// A detached root commits in two repositories: each `git commit` is read in the one its folder (`cwd`, then its `-C`
+// or `cd`) lies in, the companion's commits marked `companion: true`; elsewhere, every commit is read at the root.
+export const commitsOf = (root, command, response, cwd = root) => {
+  const parts = commitParts(command);
+  const home = detachedHome(root);
+  if (!home) return commitsIn(root, command, response, parts);
+  const repoOf = (p) => (within(home, resolve(cwd, p.dir)) ? home : root);
+  const repos = parts.length ? [...new Set(parts.map(repoOf))] : [root];
+  const all = [];
+  for (const repo of repos) {
+    const found = commitsIn(repo, command, response, parts.filter((p) => repoOf(p) === repo));
+    if (found === null) return null;
+    all.push(...(repo === home ? found.map((c) => ({ ...c, companion: true })) : found));
+  }
+  return all;
+};
+
+// The commits the `parts` of a command made in the repository at `root`.
+const commitsIn = (root, command, response, parts) => {
   const out = response == null ? "" : JSON.stringify(response);
   const printed = [...out.matchAll(/\[[^\]\s]+(?: \(root-commit\))? ([0-9a-f]{7,40})\]/g)].map((m) => m[1]);
   const read = (file) => {
@@ -802,9 +857,9 @@ export const commitsOf = (root, command, response) => {
       return null;
     }
   };
-  const subjects = commitSubjects(command, read);
+  const subjects = commitSubjects(command, read, parts);
   const isQuiet = /\s(?:-[A-Za-z]*q|--quiet)\b/.test(masked(command));
-  const mayBeCut = response == null || isQuiet || commitParts(command).some((p) => p.cut);
+  const mayBeCut = response == null || isQuiet || parts.some((p) => p.cut);
   const failed = /nothing (?:added )?to commit|no changes added to commit|(?:"|\\n)(?:error|fatal):/.test(out);
   if (printed.length === 0 && subjects.length === 0 && (failed || !mayBeCut)) return [];
   const log = git(root, ["log", "-30", "--format=%h%x09%cI%x09%s%x00%B%x1e", "HEAD"]);
@@ -838,7 +893,7 @@ const stepAfter = (run, subject, project) => {
 
 const resumeOf = (run, root) => {
   if (!run?.blueprint) return null;
-  const file = `.planning/blueprints/${run.blueprint}.md`;
+  const file = fromHome(root, detachedHome(root))(`.planning/blueprints/${run.blueprint}.md`);
   return existsSync(join(root, file)) ? blueprintOf(file, readFileSync(join(root, file), "utf8")).next?.prompt ?? null : null;
 };
 
@@ -936,11 +991,13 @@ function applyEvent(s, e, root, ctx) {
       s.touchedFiles = [...new Set([...s.touchedFiles, rel])];
       const run = runOf(s, agentId);
       if (!run) return false;
-      // A plain root has no blueprints nor sheets.
-      const bp = s.selo && /^\.planning\/blueprints\/([^/]+)\.md$/.exec(rel)?.[1];
+      // A plain root has no blueprints nor sheets; a detached root's are under its home, read from there.
+      const home = s.selo ? detachedHome(root) : null;
+      const sel = home ? (within(home, resolve(root, path)) ? slash(relative(home, resolve(root, path))) : null) : rel;
+      const bp = s.selo && sel && /^\.planning\/blueprints\/([^/]+)\.md$/.exec(sel)?.[1];
       if (bp) run.blueprint = bp;
-      const sheet = s.selo && specSlug(rel);
-      if (sheet && !rel.startsWith(".planning/features/")) addSheets(run, [sheet]);
+      const sheet = s.selo && sel && specSlug(sel);
+      if (sheet && !sel.startsWith(".planning/features/")) addSheets(run, [sheet]);
       touch(run);
       return false;
     }
@@ -962,7 +1019,7 @@ function applyEvent(s, e, root, ctx) {
     if (!isCommit(command)) return false;
     derivedMark(s, agentId, "commit");
     const run = runOf(s, agentId);
-    const found = commitsOf(root, command, e.tool_response);
+    const found = commitsOf(root, command, e.tool_response, e.cwd ?? root);
     if (!found || !run) return true;
     // The command may have failed: a commit found is then one this session already has.
     const fresh = found.filter(({ sha }) => !s.runs.some((r) => r.commits.some((c) => c.sha === sha)));

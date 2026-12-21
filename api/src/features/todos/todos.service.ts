@@ -1,13 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
 import { ideaLinesOf, withIdea } from "../projects/projects.landings.js";
 import type { Idea } from "../projects/projects.schema.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { IDEAS_FILE } from "../projects/projects.service.js";
+import { seloPath } from "../projects/projects.home.js";
 import type { QuestionRunner } from "../questions/questions.runner.js";
 import type { DevAgentWork } from "../sessions/sessions.schema.js";
 import { appended, itemsOf, readTodos, withItem, withoutItem, writeAtomically, writeTodos, type TodoDoc, type TodoItem } from "./todos.file.js";
@@ -166,7 +166,7 @@ export function createTodoService({
     // BR-05: the item written first, then the idea's line removed, so that a failure duplicates the idea, never loses it.
     convertIdea: (projectId: string, idea: IdeaToConvert): TodoItemView => {
       const root = projects.rootOf(projectId);
-      const file = join(root, IDEAS_FILE);
+      const file = seloPath(root, IDEAS_FILE);
       const text = ideasText(file);
       const line = ideaLinesOf(text).find(({ idea: i }) => i.scope === idea.scope && i.date === idea.date && i.title === idea.title && i.text === idea.text);
       if (line === undefined) throw new NotFoundError("Idea", `${idea.date} ${idea.title ?? idea.text}`);
@@ -180,7 +180,7 @@ export function createTodoService({
     // `project` BR-08: a research's idea accepted (`researcher` BR-04), one line under `## app`, read and written in one
     // synchronous step; given back as a read gives it.
     appendIdea: (projectId: string, input: { text: string }): Idea => {
-      const file = join(projects.rootOf(projectId), IDEAS_FILE);
+      const file = seloPath(projects.rootOf(projectId), IDEAS_FILE);
       const text = input.text.replace(/\s*[\r\n]+\s*/g, " ");
       const date = clock.now().toISOString().slice(0, 10);
       const line = text.length <= TITLE_CUT ? `- ${date} — ${text}` : `- ${date} — **${cutTitle(text)}:** ${text}`;

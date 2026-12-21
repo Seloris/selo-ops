@@ -1,7 +1,7 @@
 ---
 name: setup
-description: "Set up the current repository as a selo project (interview, selo.yaml, CLAUDE.md files, .planning/, settings, launcher), add a component, switch a skin, re-apply a stack pack, write page stubs' specs from the code, or bring a project up to date with the installed plugin. Use on /setup or when a repository has no selo.yaml."
-argument-hint: "[component {c} | skin {c} {skin} | stack {c} {stack} | specs [page …] | update]"
+description: "Set up the current repository as a selo project (interview, selo.yaml, CLAUDE.md files, .planning/, settings, launcher), or as a detached one whose selo files live in a private companion repository (.selo/), add a component, switch a skin, re-apply a stack pack, write page stubs' specs from the code, or bring a project up to date with the installed plugin. Use on /setup or when a repository has no selo.yaml."
+argument-hint: "[detached | component {c} | skin {c} {skin} | stack {c} {stack} | specs [page …] | update]"
 ---
 
 # Set up a project
@@ -12,8 +12,11 @@ Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` first, and `rules-ops.md` before
 
 ## Modes
 
+First, in a worktree (`git rev-parse --git-dir` differs from `--git-common-dir`) whose base checkout (the folder holding `--git-common-dir`) is a detached project (it holds `.selo/selo.yaml`) while this worktree has no `.selo/`: refuse every mode, the full setup above all (it would write selo's files into the team's repository); the worktree lacks its companion: `node ${CLAUDE_PLUGIN_ROOT}/scripts/landing.mjs companion {worktree path}` (`node ${CLAUDE_PLUGIN_ROOT}/scripts/manifest.mjs` says it too).
+
 - `/selo-flow:setup` with no `selo.yaml` at the root: full setup (below). An empty folder is fine: `git init` with the base branch when there is no repository yet; the person brings the code, or the stack pack's skeleton does.
-- `/selo-flow:setup` with a manifest: say what exists and offer the partial modes, `update` first when the manifest's `selo` version is older than the plugin's (or absent), or when the project is still 1.0 (a `selo-flow.yaml` or a `factory.yaml` instead of `selo.yaml`, or a `.planning/features/*/00_spec.md`).
+- `/selo-flow:setup detached`, on a repository with no selo file yet: a **detached project** (`rules.md`, **A detached project**), every selo file in `.selo/`, a private companion repository, nothing in the project's history: `${CLAUDE_PLUGIN_ROOT}/skills/setup/detached.md`, read only then, says how.
+- `/selo-flow:setup` with a manifest (`selo.yaml`, or a detached project's `.selo/selo.yaml`; in a detached project every path below is under `.selo/`, as `rules.md` **A detached project** says): say what exists and offer the partial modes, `update` first when the manifest's `selo` version is older than the plugin's (or absent), or when the project is still 1.0 (a `selo-flow.yaml` or a `factory.yaml` instead of `selo.yaml`, or a `.planning/features/*/00_spec.md`).
 - `/selo-flow:setup component {component}`: interview for one component, write its `CLAUDE.md`, add it to the manifest's `components`.
 - `/selo-flow:setup skin {component} {skin}`: give a front component a skin, or switch it (one of `${CLAUDE_PLUGIN_ROOT}/skins/`; list them from the table of `skins/README.md` when the skin is not given). Sets `skin: {skin}` in the component's `component` block, copies `${CLAUDE_PLUGIN_ROOT}/skins/{skin}/tokens.css` over the tokens file its stack pack names under `## Skin` (else the one its `## Design` section names, else ask), creates the pack's `overrides.css` beside it only when absent (never overwrite it: it is the application's), and adds the pack template's `## Design` section to the component's `CLAUDE.md` when it has none. The fonts follow when the pack has a font table under `## Skin` and the component holds the fonts file it names: the previous skin's row packages removed, the new row's installed, the fonts file rewritten (see Fonts below). Beyond these files (the tokens, the fonts file, the package manifest and its lock file) it never edits application code: wiring the theme files into an existing front that lacks them (imports, fonts file, shared components) is a blueprint's work, and the next prompt says so (`/selo-flow:blueprint apply the {skin} skin to {component}`). Runs the manifest check and the component's `build`, then proposes one commit (`tools(tooling): {component} skin {skin}`, body `Spec: none (tooling)`).
 - `/selo-flow:setup update`: bring the project up to date with the installed plugin, as **Update** below says.

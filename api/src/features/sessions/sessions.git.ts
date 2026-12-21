@@ -69,6 +69,16 @@ export interface GitDiffReader {
   branchFiles(root: string, base: string, branch: string): Promise<PatchedFile[] | null>;
   // `workbench` FR-58: the repository's local branches, shared by its worktrees, by name.
   localBranches(root: string): Promise<string[]>;
+  // `project` BR-22: each hex sha's commit (any abbreviation), keyed on the sha asked; one git lacks is left out.
+  commitsOf(root: string, shas: readonly string[]): Promise<Map<string, CommitHead>>;
+}
+
+export interface CommitHead {
+  sha: string;
+  // ISO 8601, the committer's date.
+  date: string;
+  subject: string;
+  body: string;
 }
 
 export interface FileCommit {
@@ -361,6 +371,21 @@ export function createGitDiffReader(): GitDiffReader {
       const patch = await git(root, ["show", ...PATCH_FLAGS, ...range]);
       if (patch.code !== 0) throw new GitFailedError();
       return patchedFiles(parseStats(wholeLines(stats)), patch);
+    },
+
+    async commitsOf(root, shas) {
+      const found = new Map<string, CommitHead>();
+      const asked = [...new Set(shas.filter((sha) => SHA.test(sha)))];
+      if (asked.length === 0) return found;
+      const res = await git(root, ["log", "--no-walk=unsorted", "--ignore-missing", "--no-show-signature", "--format=%x1e%H%x1f%cI%x1f%s%x1f%b", ...asked, "--"]);
+      if (res.code !== 0 || res.isCut) throw new GitFailedError();
+      for (const record of res.stdout.split("\x1e")) {
+        const [full = "", date = "", subject = "", body = ""] = record.split("\x1f");
+        const head = { sha: full.trim(), date, subject, body: body.trim() };
+        if (head.sha === "") continue;
+        for (const sha of asked) if (head.sha.startsWith(sha.toLowerCase())) found.set(sha, head);
+      }
+      return found;
     },
 
     async localBranches(root) {

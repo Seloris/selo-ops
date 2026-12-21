@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "landing.mjs");
@@ -830,3 +830,245 @@ test("land --yes: plugin-version.mjs as the land command folds the entry's fragm
     assert.equal(readFileSync(join(main, "plg", "changelog.d", "theirs.md"), "utf8"), "minor: theirs\n");
     assert.equal(git(main, "status", "--porcelain", "-uall").stdout, "?? plg/changelog.d/theirs.md\n");
   }));
+
+// A detached project (rules.md, A detached project): a worktree `wt` whose project branch changes api/index.js in the
+// team's convention, and whose companion branch adds the fragment and a blueprint with selo's.
+// `project: false`: only the companion's branch adds something; `companion: false`: only the project's.
+const withDetached = async (fn, { project = true, companion = true } = {}) => {
+  const { detachedProject, detachedWorktree, git: g } = await import("./fixtures/detached.mjs");
+  const { dir, home: selo } = detachedProject();
+  try {
+    const wt = detachedWorktree(dir, "wt");
+    if (project) {
+      writeFileSync(join(wt, "api", "index.js"), "export default 2;\n");
+      g(wt, "commit", "-q", "-am", "Add the second value");
+    }
+    if (companion) {
+      mkdirSync(join(wt, ".selo", ".planning", "changelog.d"), { recursive: true });
+      writeFileSync(join(wt, ".selo", ".planning", "changelog.d", "wt.md"), "- Ajouté — X.\n");
+      writeFileSync(join(wt, ".selo", ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — New.\n");
+      g(join(wt, ".selo"), "add", ".");
+      g(join(wt, ".selo"), "commit", "-q", "-m", "feat(x): two", "-m", "Spec: todo +BR-02");
+    }
+    const home = join(dir, "..", `${basename(dir)}-claude-home`);
+    mkdirSync(join(home, "sessions"), { recursive: true });
+    try {
+      await fn({ dir, selo, wt, g, land: (...args) => landRun(dir, home, ...args) });
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+test("detached: add records the companion's squashed commit and reads the fragment from it", () =>
+  withDetached(({ dir, wt, g }) => {
+    const e = json(run(dir, "add", wt, "--base", "main"));
+    assert.deepEqual([e.subject, e.body, e.files], ["Add the second value", "", ["api/index.js"]]);
+    assert.deepEqual(e.companion, { branch: "wt", sha: g(join(wt, ".selo"), "rev-parse", "--short", "HEAD"), subject: "feat(x): two", body: "Spec: todo +BR-02", files: [".planning/changelog.d/wt.md", ".planning/domain/todo.md"] });
+    assert.equal(e.changelog, "Ajouté — X.");
+    g(join(wt, ".selo"), "checkout", "-q", "-b", "other");
+    assert.notEqual(run(dir, "add", wt, "--base", "main").status, 0, "a companion on another branch is refused");
+  }));
+
+test("detached: land checks both sides, commits the project's squash, then the companion's with Code:, removes both worktrees", () =>
+  withDetached(({ dir, selo, wt, g, land }) => {
+    json(run(dir, "add", wt, "--base", "main"));
+    const before = [g(dir, "rev-parse", "HEAD"), g(selo, "rev-parse", "HEAD")];
+    const [dry] = json(land("wt"));
+    assert.equal(dry.action, "would land");
+    assert.equal(dry.companion.subject, "feat(x): two");
+    assert.deepEqual([g(dir, "rev-parse", "HEAD"), g(selo, "rev-parse", "HEAD")], before, "a dry run writes nothing");
+    const [r] = json(land("wt", "--yes"));
+    assert.equal(r.action, "landed");
+    const code = g(dir, "rev-parse", "--short", "HEAD");
+    assert.equal(r.commit, code);
+    assert.equal(g(dir, "log", "-1", "--format=%s%n%b"), "Add the second value", "the team's commit: nothing of selo");
+    assert.deepEqual(g(dir, "show", "--name-only", "--format=", "HEAD").split(/\r?\n/), ["api/index.js"]);
+    assert.equal(r.companionCommit, g(selo, "rev-parse", "--short", "HEAD"));
+    assert.equal(g(selo, "log", "-1", "--format=%s%n%b"), `feat(x): two\nSpec: todo +BR-02\n\nCode: ${code}`);
+    assert.match(readFileSync(join(selo, ".planning", "changelog.md"), "utf8"), /- Ajouté — X\./, "the fragment folded in the companion");
+    assert.ok(!existsSync(join(selo, ".planning", "changelog.d", "wt.md")));
+    assert.equal(r.worktreeRemoval, "removed: worktree and branch");
+    assert.ok(!existsSync(wt));
+    assert.equal(g(dir, "branch", "--list", "wt"), "");
+    assert.equal(g(selo, "branch", "--list", "wt"), "");
+    assert.equal(g(selo, "worktree", "list", "--porcelain").match(/^worktree /gm).length, 1);
+    assert.deepEqual([g(dir, "status", "--porcelain"), g(selo, "status", "--porcelain")], ["", ""]);
+  }));
+
+test("detached: a companion conflict stops the landing before the project's commit, the entry failed", () =>
+  withDetached(({ dir, selo, wt, g, land }) => {
+    json(run(dir, "add", wt, "--base", "main"));
+    writeFileSync(join(selo, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Other.\n");
+    g(selo, "commit", "-q", "-am", "docs(y): spec merged", "-m", "Spec: todo +BR-02");
+    const before = g(dir, "rev-parse", "HEAD");
+    const out = land("wt", "--yes");
+    assert.equal(out.status, 3, out.stderr);
+    assert.match(JSON.parse(out.stdout)[0].reason, /conflicts: \.planning\/domain\/todo\.md/);
+    assert.equal(g(dir, "rev-parse", "HEAD"), before, "the project's squash not committed");
+    assert.equal(json(run(dir, "list"))[0].status, "failed");
+    assert.ok(existsSync(wt));
+  }));
+
+test("detached: resync merges both branches, a companion conflict first stops it before any squash", () =>
+  withDetached(({ dir, selo, wt, g }) => {
+    json(run(dir, "add", wt, "--base", "main"));
+    writeFileSync(join(dir, "api", "other.js"), "1\n");
+    g(dir, "add", "api/other.js");
+    g(dir, "commit", "-q", "-m", "Another change");
+    writeFileSync(join(selo, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Other.\n");
+    g(selo, "commit", "-q", "-am", "docs(y): spec merged");
+    const sha = g(wt, "rev-parse", "HEAD");
+    const out = run(dir, "resync", "wt");
+    assert.equal(out.status, 3, out.stderr);
+    assert.equal(g(wt, "rev-parse", "HEAD^1"), sha, "the project merged, not squashed");
+    writeFileSync(join(wt, ".selo", ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Other.\n- **BR-03** — New.\n");
+    g(join(wt, ".selo"), "add", ".planning/domain/todo.md");
+    const e = json(run(dir, "resync", "wt", "--note", "Renumbered BR-02 to BR-03."));
+    assert.equal(g(wt, "rev-parse", "HEAD^"), g(dir, "rev-parse", "HEAD"), "the project squashed onto its base");
+    assert.equal(g(wt, "log", "-1", "--format=%B"), "Add the second value", "no selo note in the team's commit");
+    assert.equal(g(join(wt, ".selo"), "rev-parse", "HEAD^"), g(selo, "rev-parse", "HEAD"));
+    assert.match(g(join(wt, ".selo"), "log", "-1", "--format=%B"), /Renumbered BR-02 to BR-03\./);
+    assert.equal(e.companion.sha, g(join(wt, ".selo"), "rev-parse", "--short", "HEAD"));
+  }));
+
+test("detached: companion adds the companion's worktree on the worktree's branch, from the worktree itself; said when there", async () => {
+  const { detachedProject, git: g } = await import("./fixtures/detached.mjs");
+  const { dir, home: selo } = detachedProject();
+  try {
+    const wt = join(dir, ".claude", "worktrees", "feat");
+    g(dir, "worktree", "add", "-q", wt, "-b", "feat", "refs/heads/main");
+    const added = json(run(wt, "companion", "."));
+    assert.equal(added.action, "added");
+    assert.equal(g(join(wt, ".selo"), "branch", "--show-current"), "feat");
+    assert.equal(g(join(wt, ".selo"), "rev-parse", "HEAD"), g(selo, "rev-parse", "refs/heads/main"));
+    assert.equal(json(run(dir, "companion", wt)).action, "exists");
+    assert.notEqual(run(dir, "companion", dir).status, 0, "the base checkout has no companion worktree");
+    const plain = mkdtempSync(join(tmpdir(), "selo-plain-"));
+    try {
+      g(plain, "init", "-q", "-b", "main");
+      g(plain, "commit", "-q", "--allow-empty", "-m", "init");
+      assert.match(run(plain, "companion", ".").stderr, /no detached project/);
+    } finally {
+      rmSync(plain, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("detached: a companion-only work lands the companion alone, no Code: line, the project side skipped", () =>
+  withDetached(
+    ({ dir, selo, wt, g, land }) => {
+      const e = json(run(dir, "add", wt, "--base", "main"));
+      assert.deepEqual(e.files, []);
+      const before = g(dir, "rev-parse", "HEAD");
+      const [r] = json(land("wt", "--yes"));
+      assert.equal(r.action, "landed");
+      assert.equal(g(dir, "rev-parse", "HEAD"), before, "nothing committed in the project");
+      assert.equal(g(selo, "log", "-1", "--format=%B"), "feat(x): two\n\nSpec: todo +BR-02");
+      assert.equal(g(selo, "branch", "--list", "wt"), "");
+    },
+    { project: false },
+  ));
+
+test("detached: a companion commit failing after the project's keeps that commit; the next land lands the companion alone with its Code:", () =>
+  withDetached(({ dir, selo, wt, g, land }) => {
+    json(run(dir, "add", wt, "--base", "main"));
+    const hook = join(selo, ".git", "hooks", "pre-commit");
+    writeFileSync(hook, "#!/bin/sh\nexit 1\n");
+    const out = land("wt", "--yes");
+    assert.equal(out.status, 1, out.stderr);
+    const code = g(dir, "rev-parse", "--short", "HEAD");
+    assert.equal(g(dir, "log", "-1", "--format=%s"), "Add the second value", "the project's commit landed");
+    assert.match(JSON.parse(out.stdout)[0].reason, new RegExp(`the project's commit ${code} landed`));
+    const [entry] = json(run(dir, "list"));
+    assert.deepEqual([entry.status, entry.landedCode], ["failed", code]);
+    assert.deepEqual(json(run(dir, "prune")), [], "prune keeps an entry whose companion has not landed");
+    rmSync(hook);
+    const [r] = json(land("wt", "--yes"));
+    assert.equal(r.action, "landed");
+    assert.equal(g(dir, "rev-parse", "--short", "HEAD"), code, "the project's side skipped");
+    assert.equal(g(selo, "log", "-1", "--format=%B"), `feat(x): two\n\nSpec: todo +BR-02\n\nCode: ${code}`);
+    assert.deepEqual(json(run(dir, "list")), []);
+  }));
+
+test("detached: the project's commit carries no body in selo's format", () =>
+  withDetached(({ dir, wt, g, land }) => {
+    writeFileSync(join(wt, "api", "index.js"), "export default 3;\n");
+    g(wt, "commit", "-q", "-am", "Add the third value", "-m", "Business decisions: x.\n\nSpec: todo +BR-02");
+    json(run(dir, "add", wt, "--base", "main"));
+    assert.equal(json(land("wt", "--yes"))[0].action, "landed");
+    assert.equal(g(dir, "log", "-1", "--format=%B"), "Add the third value");
+  }));
+
+test("detached: a dirty companion worktree is kept after the landing", () =>
+  withDetached(({ dir, wt, land }) => {
+    json(run(dir, "add", wt, "--base", "main"));
+    writeFileSync(join(wt, ".selo", "notes.md"), "uncommitted\n");
+    const [r] = json(land("wt", "--yes"));
+    assert.equal(r.action, "landed");
+    assert.match(r.worktreeRemoval, /^kept: companion worktree/);
+    assert.ok(existsSync(join(wt, ".selo", "notes.md")));
+  }));
+
+test("detached: a worktree folder already gone, both branches deleted (-D: the companion's work landed)", () =>
+  withDetached(({ dir, selo, wt, g, land }) => {
+    json(run(dir, "add", wt, "--base", "main"));
+    rmSync(wt, { recursive: true, force: true });
+    const [r] = json(land("wt", "--yes"));
+    assert.equal(r.worktreeRemoval, "removed: branch (worktree folder already gone)");
+    assert.deepEqual([g(dir, "branch", "--list", "wt"), g(selo, "branch", "--list", "wt")], ["", ""]);
+    assert.equal(g(selo, "worktree", "list", "--porcelain").match(/^worktree /gm).length, 1, "the stale companion record pruned");
+  }));
+
+test("detached: a companion branch that adds nothing goes with -d once the work landed", () =>
+  withDetached(
+    ({ dir, selo, wt, g, land }) => {
+      const e = json(run(dir, "add", wt, "--base", "main"));
+      assert.equal(e.companion, null);
+      assert.equal(json(land("wt", "--yes"))[0].worktreeRemoval, "removed: worktree and branch");
+      assert.equal(g(selo, "branch", "--list", "wt"), "", "-d: merged, nothing more");
+    },
+    { companion: false },
+  ));
+
+test("detached: resync with the companion worktree gone says so; land refuses a companion's entry in a checkout no longer detached", () =>
+  withDetached(async ({ dir, selo, wt, g, land }) => {
+    json(run(dir, "add", wt, "--base", "main"));
+    g(selo, "worktree", "remove", "--force", join(wt, ".selo"));
+    const out = run(dir, "resync", "wt");
+    assert.equal(out.status, 1);
+    assert.match(out.stderr, /companion worktree .* is gone: `landing\.mjs companion/);
+    const { renameSync } = await import("node:fs");
+    renameSync(join(selo, "selo.yaml"), join(selo, "selo.yaml.off"));
+    const off = land("wt", "--yes");
+    assert.equal(off.status, 1);
+    assert.match(JSON.parse(off.stdout)[0].reason, /no detached project/);
+  }));
+
+test("detached: companion refuses to reuse an old companion branch holding work when the project's branch is new", async () => {
+  const { detachedProject, git: g } = await import("./fixtures/detached.mjs");
+  const { dir, home: selo } = detachedProject();
+  try {
+    g(selo, "branch", "old", "refs/heads/main");
+    g(selo, "worktree", "add", "-q", join(dir, "..", `${basename(dir)}-tmp`), "old");
+    const tmp = join(dir, "..", `${basename(dir)}-tmp`);
+    writeFileSync(join(tmp, "stale.md"), "x\n");
+    g(tmp, "add", ".");
+    g(tmp, "commit", "-q", "-m", "stale");
+    g(selo, "worktree", "remove", tmp);
+    const wt = join(dir, ".claude", "worktrees", "old");
+    g(dir, "worktree", "add", "-q", wt, "-b", "old", "refs/heads/main");
+    const out = run(wt, "companion", ".");
+    assert.equal(out.status, 1);
+    assert.match(out.stderr, /branch old already holds 1 commit/);
+    writeFileSync(join(wt, "api", "index.js"), "export default 9;\n");
+    g(wt, "commit", "-q", "-am", "Resumed work");
+    assert.equal(json(run(wt, "companion", ".")).action, "added on its branch", "the same work resumed");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

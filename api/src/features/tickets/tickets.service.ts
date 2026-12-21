@@ -7,6 +7,7 @@ import type { Clock } from "../../shared/clock.js";
 import type { AttachmentService } from "../attachments/attachments.service.js";
 import type { BugsResponse } from "../bugs/bugs.schema.js";
 import { WORK_COMMAND, type LaunchSession } from "../launches/launches.schema.js";
+import { seloPath } from "../projects/projects.home.js";
 import { isEntryHeld, pathKey, type LandingEntryFile } from "../projects/projects.landings.js";
 import type { Idea } from "../projects/projects.schema.js";
 import type { QuestionRunner } from "../questions/questions.runner.js";
@@ -36,7 +37,7 @@ const ticketsOf = (doc: TicketDoc): StoredTicket[] => doc.entries.flatMap((e) =>
 function readDoc(root: string): TicketDoc {
   let text: string;
   try {
-    text = readFileSync(join(root, TICKETS_FILE), "utf8");
+    text = readFileSync(seloPath(root, TICKETS_FILE), "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return { next: 1, entries: [], removed: [] };
     throw new AppError(503, "tickets_unreadable", `${TICKETS_FILE} cannot be read: ${error instanceof Error ? error.message : String(error)}`);
@@ -52,7 +53,7 @@ function readDoc(root: string): TicketDoc {
     throw new AppError(503, "tickets_unreadable", `${TICKETS_FILE} is not a tickets file: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
-const writeDoc = (root: string, doc: TicketDoc) => writeAtomically(join(root, TICKETS_FILE), `${JSON.stringify({ next: doc.next, tickets: doc.entries, ...(doc.removed.length === 0 ? {} : { removed: doc.removed }) }, null, 2)}\n`, "tickets_write_failed");
+const writeDoc = (root: string, doc: TicketDoc) => writeAtomically(seloPath(root, TICKETS_FILE), `${JSON.stringify({ next: doc.next, tickets: doc.entries, ...(doc.removed.length === 0 ? {} : { removed: doc.removed }) }, null, 2)}\n`, "tickets_write_failed");
 
 const TITLE_CUT = 80;
 // Also a research's session name (`researcher` BR-10).
@@ -205,7 +206,7 @@ export function createTicketLinkReader() {
   const ticketsAt = (root: string): StoredTicket[] => {
     let stamp: string;
     try {
-      const stat = statSync(join(root, TICKETS_FILE));
+      const stat = statSync(seloPath(root, TICKETS_FILE));
       stamp = `${String(stat.mtimeMs)}:${String(stat.size)}`;
     } catch {
       cache.delete(root);

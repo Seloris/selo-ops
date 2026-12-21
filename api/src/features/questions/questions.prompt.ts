@@ -1,3 +1,4 @@
+import { HOME_NOTE } from "../projects/projects.home.js";
 import { cut } from "../sessions/sessions.orchestrators.js";
 
 // A question's prompt to the project's researcher (`question` BR-01, BR-03, `researcher` BR-03): written in English, the
@@ -16,7 +17,7 @@ const PRESET_INSTRUCTIONS: Record<Preset, string> = {
 const TARGETS: Record<TargetKind, string> = {
   blueprint: "the selo blueprint",
   sheet: "the selo spec (a page spec or a domain sheet)",
-  specs: "all the selo specs of the project: every page spec under `.planning/pages/` and every domain sheet under `.planning/domain/`; read them all and answer from them",
+  specs: "all the selo specs of the project: every page spec under `.planning/pages/` and every domain sheet under `.planning/domain/` (" + HOME_NOTE + "); read them all and answer from them",
   project: "the whole project",
   session: "a session of the project",
 };

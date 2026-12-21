@@ -3,6 +3,8 @@ import { dirname, join } from "node:path";
 import { ConflictError, NotFoundError, type ProblemDetails } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
 import type { RunEntry, RunRecord, ServiceRecord, SlotReader } from "../projects/projects.slots.js";
+import { seloPath } from "../projects/projects.home.js";
+import { MANIFEST_FILE } from "../projects/projects.manifest.js";
 import type { Project } from "../projects/projects.schema.js";
 import { logUnder, tailLog, type ChangedFiles } from "./servers.files.js";
 import { SLOT_STEP, type ManifestComponent, type RunManifest, type ServerRunner } from "./servers.runner.js";
@@ -197,7 +199,8 @@ export function createServerService({
     const projectSettings = stored.projects[p.id] ?? {};
     const isFixedPortsForced = projectSettings.isFixedPortsForced === true;
     const base: ServersProject = { id: p.id, name: p.name, root: p.root, manifest: "ok", error: null, fixedPorts: isFixedPortsForced, isFixedPortsForced, checkouts: [], services: [], seenServices: [] };
-    if (!existsSync(join(p.root, "selo.yaml"))) return { project: { ...base, manifest: "missing" }, rows: [], manifest: null, runs: [], serviceRecords: [] };
+    // `project` BR-21: a detached project's manifest is its `.selo/selo.yaml`.
+    if (!existsSync(seloPath(p.root, MANIFEST_FILE))) return { project: { ...base, manifest: "missing" }, rows: [], manifest: null, runs: [], serviceRecords: [] };
     const { manifest, error } = await manifestOf(p.root);
     if (manifest === null) return { project: { ...base, manifest: "error", error }, rows: [], manifest: null, runs: [], serviceRecords: [] };
     const gitDir = join(p.root, ".git");
