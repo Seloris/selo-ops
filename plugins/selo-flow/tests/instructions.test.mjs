@@ -107,3 +107,22 @@ test("hookOutput: a worktree of a detached project without its companion is told
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("hookOutput: a shared companion's project names its folder: CLAUDE.md and rules under .selo/{folder}/", async () => {
+  const { sharedProject } = await import("./fixtures/detached.mjs");
+  const { dir, home } = sharedProject({ folder: "cookies" });
+  try {
+    mkdirSync(join(home, "rules"));
+    writeFileSync(join(home, "CLAUDE.md"), "# cookies\n\nTalk in French.\n");
+    writeFileSync(join(home, "rules", "memory.md"), "# Team memory\n");
+    for (const cwd of [join(dir, "api"), join(dir, ".selo"), home]) {
+      const text = hookOutput({ hook_event_name: "SessionStart", cwd }).hookSpecificOutput.additionalContext;
+      assert.match(text, /selo home `\.selo\/cookies\/`, this project's folder of the shared companion `\.selo\/`/, cwd);
+      assert.match(text, /are under `\.selo\/cookies\/`\./);
+      assert.match(text, /## \.selo\/cookies\/CLAUDE\.md\n\n# cookies/);
+      assert.match(text, /- `\.selo\/cookies\/rules\/memory\.md`: read it before the first change\./);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

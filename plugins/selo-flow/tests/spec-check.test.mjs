@@ -378,3 +378,75 @@ test("commit hook on a detached project: root-level selo paths, Spec:/Code: line
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("spec-check CLI on a shared companion: the project's folder, its worktrees, --merge paths from the checkout", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { sharedProject, sharedWorktree } = await import("./fixtures/detached.mjs");
+  const cli = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "spec-check.mjs");
+  const { dir, home } = sharedProject();
+  try {
+    const cli$ = (cwd, ...args) => JSON.parse(spawnSync(process.execPath, [cli, ...args], { cwd, encoding: "utf8" }).stdout);
+    assert.equal(specPath("todo", join(dir, "api")), join(home, ".planning", "domain", "todo.md"));
+    assert.equal(cli$(dir, "todo").next.BR, "BR-02");
+    const wt = sharedWorktree(dir, "feature");
+    writeFileSync(join(wt, ".selo", "d", ".planning", "domain", "todo.md"), "- **BR-01** — A todo has a title.\n- **BR-05** — C.\n");
+    assert.equal(cli$(join(dir, "api"), "todo").next.BR, "BR-06", "the companion worktree's copy of the folder counts");
+    mkdirSync(join(home, ".planning", "blueprints"), { recursive: true });
+    const bp = join(home, ".planning", "blueprints", "x.md");
+    writeFileSync(bp, "# X\n\nPages: none · Domain: `todo`\n\n## Spec delta\n- todo + BR-02 — New.\n\n## Progress\n- [ ] Spec merged\n");
+    const merge = cli$(wt, "--merge", bp);
+    assert.deepEqual(merge.files, { todo: ".selo/d/.planning/domain/todo.md" });
+    assert.equal(merge.specLine, "Spec: todo +BR-06");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("spec-check --renumber in a shared companion's worktree: against the project's branch {folder}/main", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { sharedProject, sharedWorktree, git } = await import("./fixtures/detached.mjs");
+  const cli = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "spec-check.mjs");
+  const { dir, home, companion } = sharedProject();
+  try {
+    const wt = sharedWorktree(dir, "feature");
+    const sheet = join(wt, ".selo", "d", ".planning", "domain", "todo.md");
+    writeFileSync(sheet, "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Mine.\n");
+    git(join(wt, ".selo"), "commit", "-q", "-am", "mine");
+    writeFileSync(join(home, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Theirs.\n");
+    git(companion, "commit", "-q", "-am", "theirs");
+    git(join(wt, ".selo"), "merge", "-q", "-X", "ours", "d/main");
+    writeFileSync(sheet, "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Theirs.\n- **BR-02** — Mine.\n");
+    const out = spawnSync(process.execPath, [cli, "--renumber", sheet], { cwd: wt, encoding: "utf8" });
+    const r = JSON.parse(out.stdout);
+    assert.deepEqual([r.base, r.file, r.renumbered], ["d/main", "d/.planning/domain/todo.md", [{ from: "BR-02", to: "BR-03" }]]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("commit hook on a shared companion: a companion commit stays in the project's folder (BR-29), checked from it", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { sharedProject, git } = await import("./fixtures/detached.mjs");
+  const hook = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "commit-hook.mjs");
+  const { dir, home, companion } = sharedProject();
+  try {
+    const run = (command, cwd = dir) => spawnSync(process.execPath, [hook], { input: JSON.stringify({ cwd, tool_input: { command } }), encoding: "utf8" }).stdout;
+    const decision = (command, cwd) => JSON.parse(run(command, cwd) || "{}").hookSpecificOutput;
+    assert.equal(run('git -C .selo commit -m "docs(x): y" -m "Spec: todo +BR-01" -- d/.planning/domain/todo.md'), "", "its folder: passes");
+    const out = decision('git -C .selo commit -m "docs(x): y" -m "Spec: none (x)" -- d/.planning/ideas.md other/selo.yaml');
+    assert.equal(out.permissionDecision, "deny");
+    assert.match(out.permissionDecisionReason, /folder `d\/` only .*other\/selo\.yaml/);
+    assert.equal(decision('git add README.md && git commit -m "x" -m "Spec: none (x)"', companion).permissionDecision, "deny", "a git add outside it, from .selo/");
+    assert.equal(decision('git commit -m "x" -m "Spec: none (x)" -- ../other/a.md', home).permissionDecision, "deny", "from the folder, ../other");
+    writeFileSync(join(companion, "top.md"), "x\n");
+    git(companion, "add", "top.md");
+    assert.match(decision('git -C .selo commit -m "x" -m "Spec: none (x)"').permissionDecisionReason, /top\.md/, "a staged path outside it");
+    git(companion, "rm", "-q", "--cached", "top.md");
+    assert.match(run('git -C .selo commit -m "docs(x): y" -m "Spec: todo +BR-09" -- d/.planning/domain/todo.md'), /ids of the Spec: line missing from the spec BR-09/, "spec checks read the folder");
+    assert.match(run('git -C .selo commit -m "feat(x): y" -- d/tools/a.mjs'), /no `Spec:` line/);
+    assert.equal(decision('git commit -m "x" -- api/index.js .selo/d/selo.yaml').permissionDecision, "deny", "the project's own commit still refuses .selo/");
+    assert.equal(run('git commit -m "feat: add x" -- api/index.js'), "");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

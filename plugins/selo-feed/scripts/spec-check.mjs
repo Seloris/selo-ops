@@ -11,7 +11,8 @@
 //            references included (renumber below); a sheet path may name another worktree's copy.
 // `next` also counts the ids of the same sheet in every other worktree of the repository (its working copy) and the
 // `+` ids the open blueprints of every worktree propose for it, so two parallel works never pick the same id.
-// A detached project's sheets and blueprints are read under its selo home (`.selo/`), and git runs in that repository
+// A detached project's sheets and blueprints are read under its selo home (`.selo/`, or its folder `.selo/{folder}/` of a
+// shared companion), and git runs in that repository
 // (its worktrees, its base branch, its git dir); `--merge`'s `files` are from the checkout (`.selo/.planning/…`), as
 // the export gives them, `--renumber`'s from the companion.
 // Prints JSON; exits 1 when a check fails, 2 on a usage error.
@@ -334,7 +335,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const file = specPath(sheet);
     if (!existsSync(file)) fail(`No spec at ${file}`);
     const root = findRoot(dirname(file));
-    console.log(JSON.stringify(renumber(file, root ? readManifest(root).baseBranch : "main"), null, 2));
+    // A detached project's sheets are renumbered in its companion, against the companion's base branch.
+    const m = root ? readManifest(root) : null;
+    console.log(JSON.stringify(renumber(file, m?.companionBranch ?? m?.baseBranch ?? "main"), null, 2));
     process.exit(0);
   }
   const target = argv[0];

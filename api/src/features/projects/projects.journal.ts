@@ -4,7 +4,7 @@ import type { BlameLine, CommitHead, FileCommit, GitDiffReader } from "../sessio
 import type { OpsExportReader, SessionFile } from "../sessions/sessions.export.js";
 import type { SessionLandingRepository } from "../sessions/sessions.repository.js";
 import type { SessionLanding } from "../sessions/sessions.table.js";
-import { codeOf, seloHome, seloPath } from "./projects.home.js";
+import { codeOf, companionOf, seloHome, seloPath } from "./projects.home.js";
 import { committingSessionOf, developingSessionOf, pathKey, sameCommit } from "./projects.landings.js";
 import type { ChangelogLink, DeliveriesResponse, LandedPrDetail, LandedPrsResponse, PrFilesResponse } from "./projects.schema.js";
 import { CHANGELOG_FILE, type ProjectService } from "./projects.service.js";
@@ -191,7 +191,7 @@ export function createJournalService({
     }
     let file: string | null;
     try {
-      file = await git.fileAt(root, c.sha, CHANGELOG_FILE);
+      file = await git.fileAt(root, c.sha, `./${CHANGELOG_FILE}`);
     } catch {
       // A changelog git cannot show (too long, a timeout) costs this PR its version, never the list.
       return null;
@@ -231,7 +231,7 @@ export function createJournalService({
       let after: string | null;
       let before: JournalLine[];
       try {
-        after = await git.fileAt(root, c.sha, CHANGELOG_FILE);
+        after = await git.fileAt(root, c.sha, `./${CHANGELOG_FILE}`);
         before = await follow(await git.blame(root, CHANGELOG_FILE, `${c.sha}^`));
       } catch {
         return new Map();
@@ -274,7 +274,11 @@ export function createJournalService({
     return { lines, links: changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions) };
   };
   const linksOf = async (root: string) => (await linkedLinesOf(root)).links;
-  const refOf = (baseBranch: string | null) => (baseBranch !== null && BRANCH.test(baseBranch) ? `refs/heads/${baseBranch}` : "HEAD");
+  // `project` BR-28: a detached project's base branch in its companion, `{folder}/{baseBranch}` in a shared one.
+  const refOf = (root: string, baseBranch: string | null) => {
+    const branch = baseBranch === null ? null : (companionOf(root, baseBranch)?.branch ?? baseBranch);
+    return branch !== null && BRANCH.test(branch) ? `refs/heads/${branch}` : "HEAD";
+  };
 
   // `project` BR-21, BR-22: a detached project's changelog is read in its companion repository (`home`), and each of its
   // commits stands for the project's commit its `Code:` line names; a companion commit without one (a work that changed
@@ -346,7 +350,7 @@ export function createJournalService({
     async landedPrs(id: string, skip: number): Promise<LandedPrsResponse> {
       const { root, baseBranch } = projects.baseOf(id);
       const home = seloHome(root);
-      const ref = refOf(baseBranch);
+      const ref = refOf(root, baseBranch);
       const { folded } = await releases(home, ref);
       const prs: LandedPrsResponse["prs"] = [];
       // `nextSkip` counts the git commits read before the 31st PR, so that a changelog commit adding no entry never shortens a page.
@@ -378,7 +382,7 @@ export function createJournalService({
     async landedPr(id: string, sha: string): Promise<LandedPrDetail> {
       const { root, baseBranch } = projects.baseOf(id);
       const home = seloHome(root);
-      const ref = refOf(baseBranch);
+      const ref = refOf(root, baseBranch);
       // `project` BR-14: a release train's landing commit changes its fragment alone. `project` BR-22: a detached
       // project's PR is the project's commit, the companion's commit naming it holding its entries.
       const c = (await git.fileCommit(home, sha, CHANGELOG_FILE)) ?? (await git.fileCommit(home, sha, FRAGMENTS)) ?? (home === root ? null : await namingCommitOf(home, ref, sha));

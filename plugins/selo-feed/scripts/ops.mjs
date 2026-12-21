@@ -5,8 +5,9 @@
 // the tree is a plain root (its git top level, else the cwd), exported without the workflow (docs/revamp-2.0.0/ops-plugin.md §3).
 // manifest.mjs, spec-check.mjs, commit-hook.mjs and slots.mjs are byte-identical copies of the selo plugin's (tests/shared.test.mjs).
 // usage.mjs reads what each run consumed from the transcript (since 2.2.0: docs/revamp-2.2.0/proposal.md §3 to §5).
-// A detached root (selo's rules.md, A detached project) keeps its selo files in `.selo/`, a repository of its own: they
-// are read there and git about them runs there, every path still given from the checkout (`.selo/.planning/…`).
+// A detached root (selo's rules.md, A detached project) keeps its selo files in its home, `.selo/` (a companion of its
+// own) or its folder `.selo/{folder}/` of a shared companion: they are read there and git about them runs in the
+// companion, every path still given from the checkout (`.selo/{folder}/.planning/…`).
 // Usage: node ops.mjs hook                       a hook: its input on stdin; prints nothing, always exits 0
 //        node ops.mjs mark {substep} [sheet …]   a skill's mark: does nothing, the PostToolUse hook reads the command
 //        node ops.mjs step {plan|file|change|done} {plan file}   a step-by-step mark: the same; the hook copies the plan file into the run
@@ -16,7 +17,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync, openSync, read
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isCommit, parseSpecLine, specSlug } from "./commit-hook.mjs";
-import { findRoot, readManifest, seloHome } from "./manifest.mjs";
+import { findRoot, readManifest, SELO_HOME, seloHome } from "./manifest.mjs";
 import { idsIn, checkSpec, parseBlueprint } from "./spec-check.mjs";
 import { normRoot, withLock } from "./slots.mjs";
 import { shapes } from "./footer.mjs";
@@ -85,16 +86,23 @@ export function rootOf(cwd) {
   return { root: git(cwd, ["rev-parse", "--show-toplevel"])?.trim() || resolve(cwd), selo: false };
 }
 
-// A detached root's selo home (`{root}/.selo`), else null: an attached or a plain root has none apart from itself.
+// A detached root's selo home (`{root}/.selo`, or its project's folder `{root}/.selo/{folder}`), else null: an
+// attached or a plain root has none apart from itself; nor has a clone with two projects' folders checked out (the
+// manifest's error, read by scanProject).
 const detachedHome = (root) => {
-  const home = seloHome(root);
+  let home = null;
+  try {
+    home = seloHome(root);
+  } catch {
+    return null;
+  }
   return home && home !== root ? home : null;
 };
 const within = (dir, p) => {
   const r = relative(dir, p);
   return !r.startsWith("..") && !isAbsolute(r);
 };
-// A path git gives from the home, from the checkout instead: `.planning/x.md` → `.selo/.planning/x.md`.
+// A path git gives from the home, from the checkout instead: `.planning/x.md` → `.selo/{folder}/.planning/x.md`.
 const fromHome = (root, home) => (p) => (home ? slash(relative(root, join(home, p))) : p);
 
 const lines = (out) => (out ?? "").split(/\r?\n/).filter(Boolean);
@@ -137,9 +145,9 @@ const mtime = (file) => statSync(file).mtime.toISOString();
 const walk = (dir) =>
   existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".md") ? [join(dir, e.name)] : [])) : [];
 
-// `file` from the checkout: a detached root's under `.selo/`.
+// `file` from the checkout: a detached root's under `.selo/`, or `.selo/{folder}/`.
 export function sheetOf(file, text) {
-  const page = /^(?:\.selo\/)?\.planning\/pages\/(?:([^/]+)\/)?([^/]+)\.md$/.exec(file);
+  const page = /^(?:\.selo\/(?:[^/.][^/]*\/)?)?\.planning\/pages\/(?:([^/]+)\/)?([^/]+)\.md$/.exec(file);
   const slug = page ? page[2] : basename(file, ".md");
   const defined = (k) => new Set([...text.matchAll(new RegExp(`^\\s*-\\s+\\*\\*(${k}-\\d+)\\*\\*`, "gm"))].map((m) => m[1])).size;
   const next = checkSpec(text).next;
@@ -829,10 +837,11 @@ const RECENT_MS = 10 * 60 * 1000;
 // command's. An output where git says it committed nothing takes none. A command whose subjects cannot be read
 // falls back to a recent HEAD when its output may be cut; a loud, uncut one with no `[branch sha]` made none.
 // A detached root commits in two repositories: each `git commit` is read in the one its folder (`cwd`, then its `-C`
-// or `cd`) lies in, the companion's commits marked `companion: true`; elsewhere, every commit is read at the root.
+// or `cd`) lies in, the companion's (the clone `.selo/`, around a shared companion's project folder) marked
+// `companion: true`; elsewhere, every commit is read at the root.
 export const commitsOf = (root, command, response, cwd = root) => {
   const parts = commitParts(command);
-  const home = detachedHome(root);
+  const home = detachedHome(root) && join(root, SELO_HOME);
   if (!home) return commitsIn(root, command, response, parts);
   const repoOf = (p) => (within(home, resolve(cwd, p.dir)) ? home : root);
   const repos = parts.length ? [...new Set(parts.map(repoOf))] : [root];

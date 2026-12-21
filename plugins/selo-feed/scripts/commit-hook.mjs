@@ -8,7 +8,8 @@
 // own repository asks no `Spec:` line, and one that names or stages a selo path (under `.selo/`, or a root-level
 // `.planning/…`, `selo.yaml`, `VERSION`, `selo-run.mjs`) or whose message has a `Spec:` or `Code:` line is refused, the
 // one refusal (a selo path it deletes aside: a converted project's removal commit); so is it in a detached project's
-// worktree whose companion is not made yet.
+// worktree whose companion is not made yet. In a project's folder of a shared companion (`project` BR-28, BR-29), a
+// companion commit that names or stages a path outside that folder is refused too; its spec checks read the folder.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -179,13 +180,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const lost = missingCompanion(at);
   const checkout = lost?.worktree ?? findRoot(at);
   if (checkout === null) process.exit(0);
-  const home = lost ? join(checkout, ".selo") : seloHome(checkout);
-  const inHome = (p) => !relative(home, p).startsWith("..") && !isAbsolute(relative(home, p));
-  // A detached project: its selo home's commits are selo's (checked from the home), the checkout's are the team's.
-  const project = home !== checkout && !inHome(resolve(at));
+  let home;
+  try {
+    home = lost ? join(checkout, ".selo") : seloHome(checkout);
+  } catch {
+    home = join(checkout, ".selo"); // two projects' folders checked out: the project's guard kept, no folder's
+  }
+  // The companion's clone: the home, or the `.selo/` around a project's folder of a shared companion.
+  const companion = home === checkout ? checkout : join(checkout, ".selo");
+  const inside = (dir, p) => !relative(dir, p).startsWith("..") && !isAbsolute(relative(dir, p));
+  // A detached project: its companion's commits are selo's (checked from the home), the checkout's are the team's.
+  const project = home !== checkout && !inside(companion, resolve(at));
   const root = project ? checkout : home;
-  const cached = namedFiles(command) === null ? staged(root) : null;
-  const files = namedFiles(command) ?? (cached === null ? null : [...new Set([...cached, ...addedFiles(command)])]);
+  const cached = namedFiles(command) === null ? staged(project ? checkout : companion) : null;
+  let files = namedFiles(command) ?? (cached === null ? null : [...new Set([...cached, ...addedFiles(command)])]);
   const message = messageOf(command, cwd);
   const output = (o) => (process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", ...o } }) + "\n"), process.exit(0));
   if (project) {
@@ -198,6 +206,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const why = [paths.length && `names or stages ${paths.join(", ")}`, lines.length && `has a ${lines.join(" / ")} line`].filter(Boolean);
     if (why.length)
       output({ permissionDecision: "deny", permissionDecisionReason: `selo: this detached project's history holds nothing of selo, and this commit ${why.join(" and ")}. Selo's files and lines go to the companion: unstage them (\`git restore --staged -- {paths}\`), give the project's commit a message in the team's convention, and commit the selo files under \`.selo/\` with \`git -C .selo add {files}\`, \`git -C .selo commit …\`${lost ? ` (this worktree has no companion yet: \`node \${CLAUDE_PLUGIN_ROOT}/scripts/landing.mjs companion ${checkout.replace(/\\/g, "/")}\`)` : ""}.` });
+  }
+  if (!project && home !== companion) {
+    // A project's folder of a shared companion: its commits stay in it (BR-29); its files checked from the folder.
+    const absolute = [...(namedFiles(command) ?? addedFiles(command)).map((f) => resolve(at, f)), ...(cached ?? []).map((f) => resolve(companion, f))];
+    const outside = [...new Set(absolute.filter((p) => !inside(home, p)).map((p) => relative(companion, p).replace(/\\/g, "/") || "."))];
+    const folder = relative(companion, home).replace(/\\/g, "/");
+    if (outside.length)
+      output({ permissionDecision: "deny", permissionDecisionReason: `selo: this project's companion commits touch its folder \`${folder}/\` only (\`project\` BR-29), and this commit names or stages ${outside.join(", ")}, outside it: unstage it (\`git -C .selo restore --staged -- {paths}\`) and commit the folder's files only, \`git -C .selo commit --only -m "{subject}" -m "{body}" -- ${folder}/{paths}\`.` });
+    if (files !== null) files = absolute.map((p) => relative(home, p).replace(/\\/g, "/"));
   }
   const warnings = [...commitWarnings(command, files, message, { askSpec: !project }), ...(project ? [] : await specWarnings(root, message ?? command, files))];
   if (warnings.length === 0) process.exit(0);

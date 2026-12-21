@@ -1072,3 +1072,80 @@ test("detached: companion refuses to reuse an old companion branch holding work 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// A shared companion (`project` BR-28): the project's folder `d/` of the clone `.selo/`, on its branch `d/main`; a
+// worktree `wt` whose companion branch, made from `d/main`, adds the fragment and a spec under `d/`.
+const withShared = async (fn) => {
+  const { sharedProject, sharedWorktree, git: g } = await import("./fixtures/detached.mjs");
+  const { dir, companion: selo, remote } = sharedProject();
+  const home = join(dir, "..", `${basename(dir)}-claude-home`);
+  try {
+    const wt = sharedWorktree(dir, "wt");
+    writeFileSync(join(wt, "api", "index.js"), "export default 2;\n");
+    g(wt, "commit", "-q", "-am", "Add the second value");
+    mkdirSync(join(wt, ".selo", "d", ".planning", "changelog.d"), { recursive: true });
+    writeFileSync(join(wt, ".selo", "d", ".planning", "changelog.d", "wt.md"), "- Ajouté — X.\n");
+    writeFileSync(join(wt, ".selo", "d", ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — New.\n");
+    g(join(wt, ".selo"), "add", ".");
+    g(join(wt, ".selo"), "commit", "-q", "-m", "feat(x): two", "-m", "Spec: todo +BR-02");
+    mkdirSync(join(home, "sessions"), { recursive: true });
+    await fn({ dir, selo, remote, wt, g, land: (...args) => landRun(dir, home, ...args) });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+test("shared companion: companion branches from {folder}/main, add reads the folder's fragment, land commits both with Code:", () =>
+  withShared(({ dir, selo, wt, g, land }) => {
+    assert.equal(g(join(wt, ".selo"), "rev-parse", "HEAD^"), g(selo, "rev-parse", "refs/heads/d/main"));
+    const e = json(run(dir, "add", wt, "--base", "main"));
+    assert.deepEqual(e.companion.files, ["d/.planning/changelog.d/wt.md", "d/.planning/domain/todo.md"], "diffed against d/main");
+    assert.equal(e.changelog, "Ajouté — X.");
+    const [dry] = json(land("wt"));
+    assert.equal(dry.action, "would land", dry.reason);
+    const [r] = json(land("wt", "--yes"));
+    assert.equal(r.action, "landed");
+    const code = g(dir, "rev-parse", "--short", "HEAD");
+    assert.equal(g(selo, "branch", "--show-current"), "d/main");
+    assert.equal(g(selo, "log", "-1", "--format=%s%n%b"), `feat(x): two\nSpec: todo +BR-02\n\nCode: ${code}`);
+    assert.match(readFileSync(join(selo, "d", ".planning", "changelog.md"), "utf8"), /- Ajouté — X\./, "folded in the folder's changelog");
+    assert.ok(!existsSync(join(selo, "d", ".planning", "changelog.d", "wt.md")));
+    assert.deepEqual(g(selo, "ls-tree", "-r", "--name-only", "HEAD").split(/\r?\n/).filter((f) => !f.startsWith("d/")), [], "the branch holds its folder only");
+    assert.equal(g(selo, "branch", "--list", "wt"), "");
+    assert.ok(g(selo, "branch", "-a").includes("remotes/origin/other/main"), "another project's branch untouched");
+  }));
+
+test("shared companion: resync merges {folder}/main into the companion's branch; prune keeps the entry until the companion landed", () =>
+  withShared(({ dir, selo, wt, g }) => {
+    json(run(dir, "add", wt, "--base", "main"));
+    writeFileSync(join(selo, "d", ".planning", "ideas.md"), "# Ideas\n");
+    g(selo, "add", "d/.planning/ideas.md");
+    g(selo, "commit", "-q", "-m", "docs(y): idea");
+    assert.deepEqual(json(run(dir, "prune")), []);
+    const e = json(run(dir, "resync", "wt"));
+    assert.equal(g(join(wt, ".selo"), "rev-parse", "HEAD^"), g(selo, "rev-parse", "HEAD"), "squashed onto d/main");
+    assert.equal(e.companion.sha, g(join(wt, ".selo"), "rev-parse", "--short", "HEAD"));
+  }));
+
+test("folder: a free name passes; taken by a branch of its name or under it, or by its folder on a branch, the refusal names where", async () => {
+  const { sharedProject, git: g } = await import("./fixtures/detached.mjs");
+  const { dir, remote } = sharedProject();
+  const clone = join(dir, ".fresh");
+  try {
+    g(dir, "clone", "-q", remote, clone);
+    assert.deepEqual(json(run(dir, "folder", clone, "cookies")), { folder: "cookies", action: "free" });
+    const branch = run(dir, "folder", clone, "other");
+    assert.equal(branch.status, 1);
+    assert.match(branch.stderr, /the folder other is taken in .*: branch origin\/other\/main; name another/);
+    assert.match(run(dir, "folder", clone, "old").stderr, /old\/ on branch main;/);
+    assert.match(run(dir, "folder", join(dir, ".selo"), "d").stderr, /branch d\/main/, "the clone's own branch");
+    assert.match(run(dir, "folder", clone, "main").stderr, /the folder main is taken in .*: branch main; name another/, "a branch of that very name");
+    for (const bad of ["a/b", ".hidden", "a b"]) assert.match(run(dir, "folder", clone, bad).stderr, /is no folder name/, bad);
+    const empty = join(dir, ".empty");
+    g(dir, "init", "-q", "-b", "main", empty);
+    assert.equal(json(run(dir, "folder", empty, "cookies")).action, "free", "no branch: nothing to compare");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

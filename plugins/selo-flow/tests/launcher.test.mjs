@@ -58,3 +58,25 @@ test("selo-run.mjs in a detached project's .selo/: runs the checkout around it, 
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 });
+
+test("selo-run.mjs in a shared companion's project folder .selo/{folder}/: runs the checkout around it", { timeout: 60000 }, async () => {
+  const { dir, base } = await project();
+  const pids = [];
+  try {
+    const home = join(dir, ".selo", "cookies");
+    mkdirSync(join(home, "components"), { recursive: true });
+    renameSync(join(dir, "selo.yaml"), join(home, "selo.yaml"));
+    renameSync(join(dir, "srv", "CLAUDE.md"), join(home, "components", "srv.md"));
+    writeFileSync(join(home, "selo-run.mjs"), readFileSync(launcher, "utf8"));
+    const env = { ...process.env, SELO_PLUGIN_ROOT: join(here, "..") };
+    const { child, run } = await start(dir, join(home, "selo-run.mjs"), env);
+    pids.push(child.pid);
+    assert.equal(run.components[0].url, `http://localhost:${base}`);
+    assert.equal(slotFile(dir, run.slot).root.toLowerCase(), dir.replace(/\\/g, "/").toLowerCase(), "the slot is the checkout's");
+    stopRun(dir);
+    assert.ok(await waitFree(base));
+  } finally {
+    for (const pid of pids) killTree(pid);
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});

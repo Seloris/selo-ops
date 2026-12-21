@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writ
 import { dirname, join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { codeOf, seloHome, seloPath } from "../../src/features/projects/projects.home.js";
+import { codeOf, companionOf, homePrefix, seloHome, seloPath } from "../../src/features/projects/projects.home.js";
 import {
   baseBranchResponseSchema,
   changelogLinksResponseSchema,
@@ -285,6 +285,177 @@ describe("a detached project", () => {
       expect(repo.project.git("branch", "--list", "landed")).toBe("");
       expect(repo.companion.git("branch", "--list", "landed")).toBe("");
       expect(repo.companion.git("worktree", "list", "--porcelain")).not.toContain("landed");
+    });
+  });
+  // `project` BR-28: the project's selo files in its folder of a shared companion, `.selo/{folder}/`, on the companion's
+  // branch `{folder}/{baseBranch}`; another project's branch beside it in the clone.
+  describe("in its folder of a shared companion", () => {
+    const newShared = (name: string, files: Record<string, string> = {}) => {
+      const root = slash(realpathSync.native(ctx.code.folder(name)));
+      const project = init(root);
+      project.commit("Initial commit", { "src/app.ts": "export {};\n" });
+      appendFileSync(join(root, ".git", "info", "exclude"), "\n.selo/\n.claude/worktrees/\n");
+      mkdirSync(join(root, ".selo"), { recursive: true });
+      const companion = init(join(root, ".selo"));
+      companion.git("checkout", "-q", "--orphan", "other/main");
+      companion.commit("chore(tooling): other", { "other/selo.yaml": "name: other\n" });
+      companion.git("checkout", "-q", "--orphan", "ledger/main");
+      companion.git("rm", "-rqf", "--cached", ".");
+      companion.git("clean", "-fdq");
+      const prefixed = Object.fromEntries(Object.entries({ "selo.yaml": MANIFEST, ...files }).map(([f, c]) => [`ledger/${f}`, c]));
+      companion.commit("chore(tooling): start", prefixed);
+      return { root, id: rootKeyOf(root), project, companion };
+    };
+    const seedShared = (root: string, overrides: Parameters<typeof buildProjectFile>[0] = {}) =>
+      ctx.seed.project(buildProjectFile({ root, baseBranch: "main", detached: true, sheets: [buildExportSheet({ file: ".selo/ledger/.planning/pages/home.md" })], ...overrides }));
+
+    it("finds its home in its folder, the companion's top and its branch {folder}/{baseBranch}; two folders read as none", () => {
+      // Arrange
+      const { root } = newShared("ledger");
+      const own = newDetached("own");
+      const broken = slash(ctx.code.folder("broken"));
+      for (const f of ["a", "b"]) {
+        mkdirSync(join(broken, ".selo", f), { recursive: true });
+        writeFileSync(join(broken, ".selo", f, "selo.yaml"), MANIFEST);
+      }
+
+      // Act
+      const shared = companionOf(root, "main");
+
+      // Assert
+      expect(slash(seloHome(root))).toBe(`${root}/.selo/ledger`);
+      expect(homePrefix(root)).toBe(".selo/ledger/");
+      expect(shared && { ...shared, top: slash(shared.top) }).toEqual({ top: `${root}/.selo`, folder: "ledger", branch: "ledger/main" });
+      expect(companionOf(own.root, "main")).toMatchObject({ folder: null, branch: "main" });
+      expect(companionOf(slash(ctx.code.folder("plain")), "main")).toBeNull();
+      expect(slash(seloPath(root, ".planning/ideas.md"))).toBe(`${root}/.selo/ledger/.planning/ideas.md`);
+      expect(slash(seloPath(root, ".selo/ledger/.planning/ideas.md"))).toBe(`${root}/.selo/ledger/.planning/ideas.md`);
+      expect(slash(seloHome(broken))).toBe(broken);
+    });
+
+    it("lists the project with its specs, ideas, debt, blueprint and base branch read in its folder", async () => {
+      // Arrange
+      const { root, id } = newShared("ledger", {
+        "selo.yaml": "name: ledger\nbase_branch: develop\n",
+        ".planning/pages/home.md": "# Home\n\nRoute: /\nStatus: to bootstrap\n",
+        ".planning/ideas.md": "# Ideas\n\n## app\n\n- 2026-01-02 — **Dark mode:** A dark theme.\n",
+        ".planning/technical-debt.md": "# Technical debt\n\n- **Slow list (api):** One query per row.\n",
+        ".planning/blueprints/2026-01-02-tags.md": "# Tags\n",
+      });
+      seedShared(root, { blueprints: [buildExportBlueprint({ name: "2026-01-02-tags", file: ".selo/ledger/.planning/blueprints/2026-01-02-tags.md" })] });
+
+      // Act
+      const res = await request(ctx.app).get("/v1/projects");
+      const blueprint = await request(ctx.app).get(`/v1/projects/${id}/file`).query({ path: ".selo/ledger/.planning/blueprints/2026-01-02-tags.md" });
+      const debt = await request(ctx.app).get(`/v1/projects/${id}/file`).query({ path: ".planning/technical-debt.md" });
+
+      // Assert
+      const [project] = projectsResponseSchema.parse(res.body).projects;
+      expect(project).toMatchObject({ id, baseBranch: "develop", ideaCount: 1, debtCount: 1 });
+      expect(projectFileResponseSchema.parse(blueprint.body).text).toBe("# Tags\n");
+      expect(projectFileResponseSchema.parse(debt.body).text).toContain("Slow list");
+    });
+
+    it("writes its base branch in its folder, the committed one read in the companion", async () => {
+      // Arrange
+      const { root, id, project, companion } = newShared("ledger");
+      project.git("branch", "develop");
+      seedShared(root);
+
+      // Act
+      const shown = await request(ctx.app).get(`/v1/projects/${id}/base-branch`);
+      const saved = await request(ctx.app).put(`/v1/projects/${id}/base-branch`).send({ branch: "develop" });
+
+      // Assert
+      expect(baseBranchResponseSchema.parse(shown.body)).toMatchObject({ branch: "main", isUncommitted: false });
+      expect(baseBranchResponseSchema.parse(saved.body)).toMatchObject({ branch: "develop", isUncommitted: true });
+      expect(readFileSync(join(root, ".selo", "ledger", "selo.yaml"), "utf8")).toBe("name: ledger\nbase_branch: develop\n");
+      expect(existsSync(join(root, "selo.yaml"))).toBe(false);
+      expect(companion.git("status", "--porcelain")).toBe("M ledger/selo.yaml");
+    });
+
+    it("gives each changelog entry of its folder the project's commit its companion commit names", async () => {
+      // Arrange
+      const { root, id, project, companion } = newShared("ledger");
+      const code = project.commit("Add tags to todos", { "src/tags.ts": "export const tags = [];\n" });
+      const short = project.git("rev-parse", "--short", "HEAD");
+      companion.commit("feat(tags): tags on a todo", { "ledger/.planning/changelog.md": `${HEAD}- Ajouté — Des étiquettes sur une tâche.\n` }, `Spec: todo +FR-04\n\nCode: ${short}`);
+      const own = companion.commit("docs(app): a new idea", { "ledger/.planning/changelog.md": `${HEAD}- Modifié — Une idée notée.\n- Ajouté — Des étiquettes sur une tâche.\n` }, "Spec: none (docs)");
+      seedShared(root);
+
+      // Act
+      const links = changelogLinksResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/changelog/links`)).body).links;
+      const prs = landedPrsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/landed`)).body).prs;
+      const detail = landedPrDetailSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/landed/${short}`)).body);
+
+      // Assert
+      expect(links.map((l) => ({ sha: l.sha, subject: l.subject }))).toEqual([
+        { sha: own, subject: "docs(app): a new idea" },
+        { sha: code, subject: "Add tags to todos" },
+      ]);
+      expect(prs.map((p) => p.sha)).toEqual([own, code]);
+      expect(detail.pr).toMatchObject({ sha: code, subject: "Add tags to todos", version: "0.2", entries: ["Ajouté — Des étiquettes sur une tâche."] });
+      expect(detail.files?.map((f) => f.file)).toEqual(["src/tags.ts"]);
+    });
+
+    it("names a session's blueprint from the checkout, under its folder", async () => {
+      // Arrange
+      const { root } = newShared("ledger");
+      seedShared(root);
+      const session = buildSessionFile({ root, current: buildRun({ blueprint: "2026-01-02-tags" }) });
+      ctx.seed.session(session);
+
+      // Act
+      const res = await request(ctx.app).get(`/v1/sessions/${session.sessionId}`);
+
+      // Assert
+      expect((res.body as { blueprint: string | null }).blueprint).toBe(".selo/ledger/.planning/blueprints/2026-01-02-tags.md");
+    });
+
+    it("reads a landing entry's changelog line from the worktree's fragment in its folder", async () => {
+      // Arrange
+      const { root, id } = newShared("ledger");
+      const path = `${root}/.claude/worktrees/tags`;
+      mkdirSync(join(path, ".selo", "ledger", ".planning", "changelog.d"), { recursive: true });
+      writeFileSync(join(path, ".selo", "ledger", "selo.yaml"), MANIFEST);
+      writeFileSync(join(path, ".selo", "ledger", ".planning", "changelog.d", "tags.md"), "- Ajouté — Des étiquettes.\n");
+      const landings = join(root, ".git", "selo", "landings");
+      mkdirSync(landings, { recursive: true });
+      writeFileSync(join(landings, "tags.json"), JSON.stringify({ worktree: "tags", path, branch: "tags", baseBranch: "main", sha: "abcdef1", subject: "Add tags", readyAt: "2026-01-02T10:00:00Z", status: "ready", companion: { branch: "tags", sha: "1234567", subject: "feat(tags): tags", body: "", files: [] } }));
+      seedShared(root);
+
+      // Act
+      const res = await request(ctx.app).get(`/v1/projects/${id}/landings`);
+
+      // Assert
+      expect(landingsResponseSchema.parse(res.body).entries.map((e) => e.changelog)).toEqual(["- Ajouté — Des étiquettes."]);
+    });
+
+    it("cleans a worktree once its companion work is on {folder}/{baseBranch}, its fragment folded, and keeps an unlanded one", async () => {
+      // Arrange
+      const repo = newShared("ledger");
+      const worktree = (name: string) => {
+        const path = `${repo.root}/.claude/worktrees/${name}`;
+        repo.project.git("worktree", "add", "-q", "-b", name, path, "main");
+        repo.companion.git("worktree", "add", "-q", "-b", name, `${path}/.selo`, "ledger/main");
+        return { path, companion: gitIn(`${path}/.selo`) };
+      };
+      const landed = worktree("landed");
+      landed.companion.commit("feat(tags): tags", { "ledger/.planning/changelog.d/landed.md": "- Ajouté — Des étiquettes.\n" });
+      repo.companion.commit("feat(tags): tags", { "ledger/.planning/changelog.md": `${HEAD}- Ajouté — Des étiquettes.\n` });
+      const unlanded = worktree("unlanded");
+      unlanded.companion.commit("docs(x): a blueprint", { "ledger/.planning/blueprints/x.md": "# X\n" });
+      seedShared(repo.root);
+
+      // Act
+      const previewed = cleanupPreviewSchema.parse((await request(ctx.app).get(`/v1/projects/${repo.id}/worktrees/cleanup`)).body).worktrees;
+      const res = await request(ctx.app).post(`/v1/projects/${repo.id}/worktrees/cleanup`).send({ worktrees: ["landed"] });
+
+      // Assert
+      expect(previewed.map(({ worktree, skip }) => ({ worktree, skip }))).toEqual([{ worktree: "landed", skip: null }]);
+      expect(cleanupResultSchema.parse(res.body)).toMatchObject({ removed: [{ worktree: "landed" }], failed: [] });
+      expect(repo.companion.git("branch", "--list", "landed")).toBe("");
+      expect(repo.companion.git("branch", "--list", "other/main")).toContain("other/main");
     });
   });
 });

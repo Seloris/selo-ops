@@ -1,7 +1,7 @@
 // A throwaway detached project (rules.md, A detached project): the project's repository, with the team's own
 // CLAUDE.md and no selo file, and its selo home `.selo/`, a repository of its own left out by `.git/info/exclude`.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -43,5 +43,53 @@ export const detachedWorktree = (dir, name) => {
   const wt = join(dir, ".claude", "worktrees", name);
   git(dir, "worktree", "add", "-q", wt, "-b", name, "refs/heads/main");
   git(join(dir, ".selo"), "worktree", "add", "-q", join(wt, ".selo"), "-b", name, "refs/heads/main");
+  return wt;
+};
+
+// A detached project whose companion is a project's folder of a shared one (`project` BR-28): a bare `remote` holding
+// another project's branch (`other/main`, its folder `other/`) and a default `main` holding `old/`; `.selo/` its clone,
+// on the orphan branch `{folder}/main` holding `{folder}/` only, the project's selo files there. `home` the folder,
+// `companion` the clone's top.
+export const sharedProject = ({ folder = "d", manifest = "name: d\nchangelog: fragments\ncomponents:\n  - {name: api, path: api}\n" } = {}) => {
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "selo-shared-")));
+  const remote = join(dir, ".remote.git");
+  git(dir, "init", "-q", "-b", "main");
+  write(join(dir, ".git", "info", "exclude"), ".selo/\n.remote.git/\n.claude/worktrees/\n.claude/local/\n");
+  write(join(dir, "api", "index.js"), "export default 1;\n");
+  git(dir, "add", ".");
+  git(dir, "commit", "-q", "-m", "init");
+  git(dir, "init", "-q", "--bare", "-b", "main", remote);
+  const seed = join(dir, ".seed");
+  git(dir, "clone", "-q", remote, seed);
+  write(join(seed, "old", "selo.yaml"), "name: old\ncomponents:\n  - {name: a, path: a}\n");
+  git(seed, "add", ".");
+  git(seed, "commit", "-q", "-m", "old");
+  git(seed, "push", "-q", "origin", "HEAD:refs/heads/main");
+  git(seed, "checkout", "-q", "--orphan", "other/main");
+  git(seed, "rm", "-rqf", ".");
+  write(join(seed, "other", "selo.yaml"), "name: other\ncomponents:\n  - {name: b, path: b}\n");
+  git(seed, "add", ".");
+  git(seed, "commit", "-q", "-m", "other");
+  git(seed, "push", "-q", "origin", "other/main");
+  rmSync(seed, { recursive: true, force: true });
+  const companion = join(dir, ".selo");
+  git(dir, "clone", "-q", remote, companion);
+  git(companion, "checkout", "-q", "--orphan", `${folder}/main`);
+  git(companion, "rm", "-rqf", "--ignore-unmatch", ".");
+  const home = join(companion, folder);
+  write(join(home, "selo.yaml"), manifest);
+  write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: b\n  test: t\n```\n");
+  write(join(home, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n");
+  write(join(home, ".planning", "changelog.md"), "# Changelog\n");
+  git(companion, "add", ".");
+  git(companion, "commit", "-q", "-m", "init");
+  return { dir, home, companion, remote };
+};
+
+// A selo worktree of a shared-companion project: as detachedWorktree, the companion's branch made from `{folder}/main`.
+export const sharedWorktree = (dir, name, folder = "d") => {
+  const wt = join(dir, ".claude", "worktrees", name);
+  git(dir, "worktree", "add", "-q", wt, "-b", name, "refs/heads/main");
+  git(join(dir, ".selo"), "worktree", "add", "-q", join(wt, ".selo"), "-b", name, `refs/heads/${folder}/main`);
   return wt;
 };

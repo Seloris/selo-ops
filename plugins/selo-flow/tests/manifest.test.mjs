@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fencedBlock, findHome, findRoot, missingCompanion, parseYaml, readManifest, resolveModels, seloHome, stages } from "../scripts/manifest.mjs";
-import { detachedProject, detachedWorktree, git } from "./fixtures/detached.mjs";
+import { detachedProject, detachedWorktree, git, sharedProject, sharedWorktree } from "./fixtures/detached.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const example = join(here, "..", "examples", "two-components");
@@ -202,6 +202,7 @@ test("a detached project: root and home from the root, a sub-folder, the home it
     assert.equal(m.root, dir);
     assert.equal(m.home, home);
     assert.equal(m.detached, true);
+    assert.deepEqual([m.companion, m.folder, m.companionBranch], [home, null, "main"], "a companion of its own: folder-less");
     assert.equal(m.changelog, "fragments");
     const [api] = m.components;
     assert.equal(api.file, join(".selo", "components", "api.md"), "the team's api/CLAUDE.md is never read");
@@ -212,6 +213,45 @@ test("a detached project: root and home from the root, a sub-folder, the home it
     assert.equal(findRoot(join(wt, "api")), wt);
     const w = readManifest(join(wt, "api"), { env: {} });
     assert.deepEqual([w.root, w.home, w.detached], [wt, join(wt, ".selo"), true]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a shared companion: the home is the project's folder, from the root, a sub-folder, .selo/, the folder and a worktree", () => {
+  const { dir, home, companion } = sharedProject();
+  try {
+    for (const from of [dir, join(dir, "api"), companion, home, join(home, ".planning", "domain")]) assert.equal(findRoot(from), dir, from);
+    assert.equal(seloHome(dir), home);
+    assert.equal(findHome(join(dir, "api")), home);
+    const m = readManifest(join(dir, "api"), { env: {} });
+    assert.deepEqual([m.root, m.home, m.detached, m.companion, m.folder, m.companionBranch], [dir, home, true, companion, "d", "d/main"]);
+    assert.equal(m.components[0].file, join(".selo", "d", "components", "api.md"));
+    assert.equal(m.components[0].kind, "api");
+    assert.ok(!m.warnings.some((w) => /no branch/.test(w)), "the project's branch d/main exists");
+    git(companion, "branch", "-m", "d/main", "d/x");
+    assert.ok(readManifest(dir, { env: {} }).warnings.some((w) => /no branch d\/main .*folder d\//.test(w)));
+    git(companion, "branch", "-m", "d/x", "d/main");
+    const wt = sharedWorktree(dir, "feature");
+    assert.equal(findRoot(join(wt, "api")), wt);
+    const w = readManifest(join(wt, "api"), { env: {} });
+    assert.deepEqual([w.root, w.home, w.companion, w.folder, w.companionBranch], [wt, join(wt, ".selo", "d"), join(wt, ".selo"), "d", "d/main"]);
+    const bare = join(dir, ".claude", "worktrees", "bare");
+    git(dir, "worktree", "add", "-q", bare, "-b", "bare", "refs/heads/main");
+    assert.deepEqual(missingCompanion(join(bare, "api")), { worktree: bare, base: dir }, "a worktree without its companion");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a shared companion with two projects' folders checked out is an error naming them", () => {
+  const { dir, companion } = sharedProject();
+  try {
+    mkdirSync(join(companion, "other"));
+    writeFileSync(join(companion, "other", "selo.yaml"), "name: other\ncomponents:\n  - {name: b, path: b}\n");
+    assert.throws(() => seloHome(dir), /2 projects' folders \(d, other\)/);
+    assert.throws(() => readManifest(dir, { env: {} }), /d, other/);
+    assert.equal(findRoot(join(dir, "api")), dir, "the root is still found");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

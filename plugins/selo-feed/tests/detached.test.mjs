@@ -2,7 +2,7 @@
 // repository of its own nested in the checkout and left out by `.git/info/exclude`. Paths stay relative to the checkout
 // (`.selo/.planning/…`), git about selo's files runs in the companion.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -185,4 +185,93 @@ test("a build's stage committed in the companion moves its step", () => {
   assert.equal(session().current.step, "stage:2");
   hook(ops, { ...base, hook_event_name: "Stop", last_assistant_message: "Stage 1 done." });
   assert.equal(session().current.resumePrompt, `/selo-flow:build ${BP}`);
+});
+
+// A project's folder of a shared companion (`project` BR-28): the clone `.selo/` checks out the project's branch
+// `{folder}/main`, which holds its folder only; paths from the checkout are `.selo/{folder}/…`, git runs in the clone.
+const FOLDER = "cookies";
+const SBP = `.selo/${FOLDER}/.planning/blueprints/${NAME}.md`;
+const shared = () => {
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "selo-feed-shared-")));
+  const top = join(dir, ".selo");
+  const home = join(top, FOLDER);
+  const g = gitIn(dir);
+  g("init", "-q", "-b", "main");
+  write(join(dir, ".git", "info", "exclude"), ".selo/\n.claude/worktrees/\n.claude/local/\n");
+  write(join(dir, "api", "index.js"), "export default 1;\n");
+  g("add", ".");
+  g("commit", "-q", "-m", "init");
+  mkdirSync(top);
+  const h = gitIn(top);
+  h("init", "-q", "-b", "main");
+  write(join(top, "README.md"), "# Companions\n");
+  h("add", ".");
+  h("commit", "-q", "-m", "init");
+  h("checkout", "-q", "--orphan", `${FOLDER}/main`);
+  h("rm", "-rq", "--cached", ".");
+  rmSync(join(top, "README.md"));
+  write(join(home, "selo.yaml"), "name: c\ncomponents:\n  - {name: api, path: api}\n");
+  write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: b\n```\n");
+  write(join(home, ".planning", "pages", "home.md"), "# Home\n\nRoute: `/`\n\n## List\n\n- **FR-01** — Lists todos.\n");
+  write(join(home, ".planning", "blueprints", `${NAME}.md`), blueprint());
+  h("add", ".");
+  h("commit", "-q", "-m", "docs(due-date): blueprint");
+  return { dir, top, home, g, h };
+};
+
+test("sheetOf reads a page under a shared companion's folder as a page", () => {
+  const s = sheetOf(`.selo/${FOLDER}/.planning/pages/home.md`, "# Home\n\nRoute: `/`\n");
+  assert.equal(s.kind, "page");
+  assert.equal(s.slug, "home");
+  assert.equal(s.component, null);
+});
+
+test("scanProject exports a project's folder of a shared companion: paths under .selo/{folder}/, git in the clone", () => {
+  const { dir, home, h } = shared();
+  assert.deepEqual(rootOf(home), { root: dir, selo: true });
+  write(join(home, ".planning", "blueprints", "2026-10-22-draft.md"), blueprint().replace("# Due dates", "# Draft"));
+  const p = scanProject(dir);
+  assert.equal(p.error, null);
+  assert.equal(p.detached, true);
+  assert.equal(p.manifest.name, "c");
+  const bp = p.blueprints.find((b) => b.name === NAME);
+  assert.equal(bp.file, SBP);
+  assert.equal(bp.state, "ready");
+  assert.equal(p.blueprints.find((b) => b.name === "2026-10-22-draft").state, "draft");
+  const page = p.sheets.find((s) => s.slug === "home");
+  assert.equal(page.file, `.selo/${FOLDER}/.planning/pages/home.md`);
+  assert.equal(page.kind, "page");
+  assert.equal(page.lastCommit.subject, "docs(due-date): blueprint");
+  assert.equal(p.changedCount, 1);
+  h("add", ".");
+  h("commit", "-q", "-m", "feat(due-date): api — optional due date", "-m", `Spec: pending (.planning/blueprints/${NAME}.md)`);
+  const after = scanProject(dir);
+  assert.equal(after.blueprints.find((b) => b.name === NAME).stages[0].sha, h("log", "-1", "--format=%h").trim());
+  assert.equal(after.changedCount, 0);
+});
+
+test("a clone with two projects' folders checked out exports the manifest's error", () => {
+  const { dir, top } = shared();
+  write(join(top, "other", "selo.yaml"), "name: o\ncomponents:\n  - {name: api, path: api}\n");
+  const p = scanProject(dir);
+  assert.match(p.error, /cookies, other/);
+});
+
+test("hooks in a shared companion: edits under its folder name the run's sheets, a `git -C .selo` commit counts as the companion's", () => {
+  const { dir, home, h } = shared();
+  const ops = mkdtempSync(join(tmpdir(), "selo-feed-ops-"));
+  const base = { session_id: "s1", cwd: dir };
+  const session = () => JSON.parse(readFileSync(join(ops, "sessions", "s1.json"), "utf8"));
+  hook(ops, { ...base, hook_event_name: "UserPromptSubmit", prompt: `/selo-flow:build ${SBP}` });
+  assert.equal(session().current.blueprint, NAME);
+  write(join(home, ".planning", "pages", "home.md"), "# Home\n\nRoute: `/`\n\n## List\n\n- **FR-01** — Lists todos.\n- **FR-02** — Shows dates.\n");
+  hook(ops, { ...base, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: join(home, ".planning", "pages", "home.md") } });
+  assert.deepEqual(session().current.sheets, ["home"]);
+  assert.deepEqual(session().touchedFiles, [`.selo/${FOLDER}/.planning/pages/home.md`]);
+  const out = h("commit", "-am", "fix(home): due dates", "-m", "Spec: home +FR-02");
+  hook(ops, { ...base, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: `git -C .selo commit -am "fix(home): due dates" -m "Spec: home +FR-02" -- ${FOLDER}/.planning/pages/home.md` }, tool_response: { stdout: out } });
+  const c = session().current.commits.at(-1);
+  assert.equal(c.subject, "fix(home): due dates");
+  assert.equal(c.companion, true);
+  assert.equal(c.sha, h("log", "-1", "--format=%h").trim());
 });

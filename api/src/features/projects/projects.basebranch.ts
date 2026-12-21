@@ -10,7 +10,7 @@ import type { ProjectService } from "./projects.service.js";
 
 // `workbench` FR-58, `project` BR-15: the project's base branch, the `base_branch` key of its base checkout's manifest,
 // chosen among the repository's local branches; written there, never committed; a detached project's under its selo home,
-// its committed copy read in the companion repository (`project` BR-21).
+// its committed copy read in the companion repository (`project` BR-21), from its folder there (BR-28): `./` from git's cwd.
 export function createBaseBranchService({
   projects,
   git,
@@ -30,7 +30,7 @@ export function createBaseBranchService({
   };
   const answer = async (root: string, text: string): Promise<BaseBranchResponse> => {
     const branch = baseBranchOf(text);
-    const committed = baseBranchOf(await git.fileAt(seloHome(root), "HEAD", MANIFEST_FILE));
+    const committed = baseBranchOf(await git.fileAt(seloHome(root), "HEAD", `./${MANIFEST_FILE}`));
     return { branch, branches: await git.localBranches(root), isUncommitted: committed !== branch };
   };
   return {

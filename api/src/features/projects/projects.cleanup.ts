@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import { folderSize } from "../../shared/files.js";
 import { isPidAlive } from "../sessions/sessions.outside.js";
-import { HOME_DIR, seloHome } from "./projects.home.js";
+import { companionOf, HOME_DIR } from "./projects.home.js";
 import { pathKey } from "./projects.landings.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AutoCleanup, CleanupResult, CleanupWorktree } from "./projects.schema.js";
@@ -66,7 +66,8 @@ const inside = (folder: string, root: string) => {
 
 // `project` BR-16, BR-17, on the commit read (a later commit keeps its branch): merged, or its subject on a commit the base
 // branch received since their common ancestor whose files the work changed hold the same content as the commit's.
-export async function isLanded(root: string, base: string, head: string): Promise<boolean> {
+// `folder`: a project's folder of a shared companion (`project` BR-28), where its changelog and fragments sit.
+export async function isLanded(root: string, base: string, head: string, folder: string | null = null): Promise<boolean> {
   const ahead = await git(root, ["rev-list", "--count", `refs/heads/${base}..${head}`]);
   if (!ahead.isOk) return false;
   if (ahead.out.trim() === "0") return true;
@@ -83,16 +84,17 @@ export async function isLanded(root: string, base: string, head: string): Promis
     const landing = line.slice(0, tab);
     const differing = await git(root, ["diff", "--name-only", "--no-renames", "-z", landing, head, "--", ...files]);
     if (!differing.isOk) continue;
-    const folded = await Promise.all(differing.out.split("\0").filter((f) => f !== "").map((f) => isFolded(root, landing, head, f)));
+    const folded = await Promise.all(differing.out.split("\0").filter((f) => f !== "").map((f) => isFolded(root, landing, head, f, folder)));
     if (folded.every(Boolean)) return true;
   }
   return false;
 }
 
 // A changelog fragment a landing folds: gone from its commit, each of its lines in that commit's changelog.
-async function isFolded(root: string, landing: string, head: string, file: string): Promise<boolean> {
-  if (!file.startsWith(".planning/changelog.d/")) return false;
-  const [kept, fragment, changelog] = await Promise.all([git(root, ["cat-file", "-e", `${landing}:${file}`]), git(root, ["show", `${head}:${file}`]), git(root, ["show", `${landing}:.planning/changelog.md`])]);
+async function isFolded(root: string, landing: string, head: string, file: string, folder: string | null): Promise<boolean> {
+  const prefix = folder === null ? "" : `${folder}/`;
+  if (!file.startsWith(`${prefix}.planning/changelog.d/`)) return false;
+  const [kept, fragment, changelog] = await Promise.all([git(root, ["cat-file", "-e", `${landing}:${file}`]), git(root, ["show", `${head}:${file}`]), git(root, ["show", `${landing}:${prefix}.planning/changelog.md`])]);
   if (kept.isOk || !fragment.isOk || !changelog.isOk) return false;
   const lines = new Set(changelog.out.split(/\r?\n/).map((l) => l.trim()));
   return fragment.out.split(/\r?\n/).every((l) => l.trim() === "" || lines.has(l.trim()));
@@ -100,16 +102,16 @@ async function isFolded(root: string, landing: string, head: string, file: strin
 
 // `project` BR-16, BR-21: a worktree's companion side: its worktree at `{worktree}/.selo` (null when it has none) and its
 // branch's commit (null when the companion has no branch of that name), or "unlanded" when that commit is not on the
-// companion's base branch, so that no selo commit is ever lost.
+// companion's base branch (`{folder}/{baseBranch}` in a shared one, BR-28), so that no selo commit is ever lost.
 type CompanionSide = { path: string | null; head: string | null; lock: string | null };
-async function companionSide(home: string, worktree: string, branch: string, base: string): Promise<CompanionSide | "unlanded"> {
+async function companionSide(home: string, worktree: string, branch: string, base: string, folder: string | null): Promise<CompanionSide | "unlanded"> {
   const listed = await git(home, ["worktree", "list", "--porcelain"]);
   if (!listed.isOk) return "unlanded";
   const wanted = pathKey(join(worktree, HOME_DIR));
   const own = parseWorktrees(listed.out).find((w) => pathKey(w.path) === wanted);
   const ref = await git(home, ["rev-parse", "-q", "--verify", `refs/heads/${branch}^{commit}`]);
   const head = ref.isOk ? ref.out.trim() : null;
-  if (head !== null && !(await isLanded(home, base, head))) return "unlanded";
+  if (head !== null && !(await isLanded(home, base, head, folder))) return "unlanded";
   // Checked out on another branch, or detached: a commit there no branch holds is not checked; its uncommitted files are.
   return { path: own === undefined ? null : own.path, head, lock: own?.lock ?? null };
 }
@@ -138,9 +140,10 @@ export function createCleanupService({
     const listed = await git(root, ["worktree", "list", "--porcelain"]);
     if (!listed.isOk) throw new AppError(502, "git_failed", listed.err);
     // `project` BR-21: a detached project's companion, whose worktree `{worktree}/.selo` holds the worktree's selo work on
-    // the branch of the same name; that work must be on the companion's base branch too before either goes.
-    const home = seloHome(root);
-    const companion = home === root ? null : home;
+    // the branch of the same name; that work must be on the companion's base branch too before either goes. Its git runs
+    // in the clone's top (`project` BR-28: a project's folder of a shared companion, its base branch `{folder}/{base}`).
+    const companionRepo = companionOf(root, base);
+    const companion = companionRepo?.top ?? null;
     // Only selo's worktrees: one made by hand elsewhere is the person's.
     const worktreesKey = pathKey(join(root, ".claude", "worktrees"));
     const entries = new Set(projects.landings(projectId).entries.map((e) => pathKey(e.path)));
@@ -155,7 +158,7 @@ export function createCleanupService({
     const found = await Promise.all(
       candidates.map(async (w) => {
         if (!(await isLanded(root, base, w.head))) return null;
-        const side = companion === null ? null : await companionSide(companion, w.path, w.branch, base);
+        const side = companion === null ? null : await companionSide(companion, w.path, w.branch, companionRepo?.branch ?? base, companionRepo?.folder ?? null);
         if (side === "unlanded") return null;
         const key = pathKey(w.path);
         const skipOf = async (): Promise<Skip | null> => {
