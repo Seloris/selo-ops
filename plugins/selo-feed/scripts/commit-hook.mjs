@@ -7,7 +7,8 @@
 // commit in its selo home (`git -C .selo commit …`) is checked as above, from the home; a commit of the project's
 // own repository asks no `Spec:` line, and one that names or stages a selo path (under `.selo/`, or a root-level
 // `.planning/…`, `selo.yaml`, `VERSION`, `selo-run.mjs`) or whose message has a `Spec:` or `Code:` line is refused, the
-// one refusal; so is it in a detached project's worktree whose companion is not made yet.
+// one refusal (a selo path it deletes aside: a converted project's removal commit); so is it in a detached project's
+// worktree whose companion is not made yet.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -147,13 +148,16 @@ export async function specWarnings(root, command, files) {
   return warnings;
 }
 
-const staged = (root) => {
+const gitFiles = (root, ...args) => {
   try {
-    return execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
+    return execFileSync("git", ["diff", "--name-only", ...args], { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
   } catch {
     return null;
   }
 };
+const staged = (root) => gitFiles(root, "--cached");
+// The tracked files a commit deletes: a named path commits the disk (gone from it), a staged one the index (`git rm`).
+const deleted = (root, named) => gitFiles(root, "--no-renames", "--diff-filter=D", ...(named ? ["HEAD"] : ["--cached"])) ?? [];
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let data = "";
@@ -187,7 +191,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (project) {
     // Named and added paths are from the commit's folder, staged ones from the repository's top.
     const absolute = [...(namedFiles(command) ?? addedFiles(command)).map((f) => resolve(at, f)), ...(cached ?? []).map((f) => resolve(root, f))];
-    const paths = seloPaths(absolute, checkout);
+    // A selo path the commit deletes takes selo out of the history: a converted project's removal commit (setup detached).
+    const gone = new Set(seloPaths(deleted(root, namedFiles(command) !== null).map((f) => resolve(root, f)), checkout));
+    const paths = seloPaths(absolute, checkout).filter((p) => !gone.has(p));
     const lines = seloLines(message ?? command);
     const why = [paths.length && `names or stages ${paths.join(", ")}`, lines.length && `has a ${lines.join(" / ")} line`].filter(Boolean);
     if (why.length)

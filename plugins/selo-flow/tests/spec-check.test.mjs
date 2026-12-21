@@ -348,6 +348,26 @@ test("commit hook on a detached project: root-level selo paths, Spec:/Code: line
     assert.ok(denied(`git commit -m "x" -- ${join(dir, ".selo", "selo.yaml").replace(/\\/g, "/")}`), "an absolute path");
     assert.deepEqual(seloPaths([join(dir, ".selo", "a"), join(dir, "api", "x"), join(dir, "..", "other")], dir), [".selo/a"]);
     assert.deepEqual(seloLines('-m "x" -m "Spec: none (y)\nCode: 1a2b"'), ["Spec:", "Code:"]);
+    // A converted project (setup detached, Converting a selo project): the commit that removes its root selo files passes.
+    writeFileSync(join(dir, "selo.yaml"), "name: d\n");
+    writeFileSync(join(dir, "VERSION"), "1.0\n");
+    mkdirSync(join(dir, ".planning", "pages"), { recursive: true });
+    writeFileSync(join(dir, ".planning", "pages", "home.md"), "# Home\n");
+    git(dir, "add", "selo.yaml", "VERSION", ".planning");
+    git(dir, "commit", "-q", "-m", "attached");
+    git(dir, "rm", "-q", "selo.yaml");
+    rmSync(join(dir, ".planning"), { recursive: true });
+    assert.ok(!denied('git commit -m "chore: drop selo" -- selo.yaml .planning/pages/home.md api/index.js'), "removed before: staged or gone from disk");
+    assert.ok(!denied('git commit -m "chore: drop selo"'), "the staged removal alone");
+    assert.ok(denied('git commit -m "chore: drop selo" -- selo.yaml VERSION'), "VERSION, still there, is refused");
+    writeFileSync(join(dir, "VERSION"), "2.0\n");
+    git(dir, "add", "VERSION");
+    rmSync(join(dir, "VERSION"));
+    assert.ok(denied('git commit -m "chore: drop selo"'), "staged modified, gone from disk: the index commits it");
+    assert.ok(!denied('git commit -m "chore: drop selo" -- VERSION'), "named, gone from disk: its removal");
+    git(dir, "checkout", "HEAD", "--", "VERSION");
+    assert.ok(denied('git commit -m "chore: drop selo" -m "Spec: none (x)" -- selo.yaml'), "a Spec: line still refused");
+    git(dir, "commit", "-q", "-m", "chore: drop selo", "--", "selo.yaml", ".planning/pages/home.md");
     // A worktree of the project whose companion was never made: still guarded.
     const wt = join(dir, ".claude", "worktrees", "bare");
     git(dir, "worktree", "add", "-q", wt, "-b", "bare", "refs/heads/main");
