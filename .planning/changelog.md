@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.167 — 2026-12-21
+
+- Corrigé — Une session enfant qui travaille directement sur la branche de base reste listée en « Job done » jusqu'à « Archiver », et son ticket passe en « Mergé » dès que son travail est sur la branche de base, même commité dans un tour précédent.
+
 ## 0.166 — 2026-12-21
 
 - Corrigé — Une recherche de bug complète désormais, à la demande, le ticket qu'elle a créé (ou un ticket nommé « #N ») : titre et fiche remplacés, une entrée « édité » dans son historique, au lieu de refuser.
