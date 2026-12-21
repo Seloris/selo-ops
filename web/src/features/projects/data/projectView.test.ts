@@ -44,6 +44,7 @@ const project = (name: string, blueprints: Blueprint[] = []): ProjectOverview =>
   branch: "main",
   baseBranch: "main",
   seloVersion: "2.4.0",
+  feedVersion: "2.4.0",
   changedCount: 0,
   unpushedCount: 0,
   error: null,

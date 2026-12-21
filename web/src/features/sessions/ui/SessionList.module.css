@@ -163,11 +163,18 @@
 .request {
   grid-area: request;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-size: 1.04em;
+  font-weight: 600;
+}
+
+.requestText {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 1.04em;
-  font-weight: 600;
 }
 
 /* A parent's request bolder while its children show. */
@@ -562,6 +569,17 @@ button:focus-visible .tree > .treeTip,
   width: calc(var(--guide-step) - 6px);
   border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 50%, transparent);
   border-bottom-left-radius: calc(var(--radius-control) - 3px);
+}
+
+/* Under 480 px: the age's line held to 40 % of the list, so that the title keeps room for its plugin badge (FR-39). */
+@container (max-width: 479.98px) {
+  .age {
+    min-width: 0;
+    max-width: 40cqw;
+    overflow: hidden;
+    /* Cut on its start: the age itself stays. */
+    justify-content: flex-end;
+  }
 }
 
 /* From 480 px: the title and the age; the state's badge and the context; the type of work, the tags and the tree, then

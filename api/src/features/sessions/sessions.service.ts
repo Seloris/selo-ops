@@ -542,6 +542,7 @@ function toSession(
     replyBlock,
     isOutsideSelo: false,
     writtenBy: file.writtenBy ?? null,
+    plugins: file.plugins ?? null,
     createdAt: new Date(createdAt).toISOString(),
     updatedAt: new Date(file.writtenAt).toISOString(),
   };
@@ -624,6 +625,7 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     replyBlock,
     isOutsideSelo: true,
     writtenBy: null,
+    plugins: null,
     createdAt: new Date(transcript?.startedAt ?? status.startedAt).toISOString(),
     updatedAt: new Date(updatedAt).toISOString(),
   };
@@ -693,6 +695,7 @@ function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], n
     replyBlock: "working",
     isOutsideSelo: false,
     writtenBy: null,
+    plugins: null,
     createdAt: launchedAt,
     updatedAt: launchedAt,
   };

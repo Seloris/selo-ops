@@ -100,3 +100,19 @@ button.card:focus-visible {
   align-items: center;
   gap: 6px;
 }
+
+/* projects FR-40: the « selo » line, closing the card. */
+.selo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 0.87em;
+  border-top: var(--border-width) solid var(--border);
+}
+
+.seloKey {
+  color: var(--text-muted);
+}

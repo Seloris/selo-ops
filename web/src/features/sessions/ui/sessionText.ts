@@ -2,6 +2,7 @@ import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
+import { versionStateOf, type VersionState } from "../../../shared/lib/versions.ts";
 import { ageMs, bucketOf, isAttentionRead, isFinished, isLaunch, isOpen, isTodo, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
@@ -397,25 +398,55 @@ export function actionErrorText(code: string | null, detail: string): string {
 // sessions-live FR-64, FR-65: why an action failed, from any error.
 export const archiveErrorText = (error: Error) => (error instanceof ActionFailure ? actionErrorText(error.code, error.message) : error.message || t("sessions.toast.failedUnknown"));
 
-// sessions-live FR-19: the version of the plugin that wrote the session's export file.
-export const writtenByText = (s: Session) =>
-  s.writtenBy ? t("sessions.detail.writtenByValue", { version: s.writtenBy }) : t("sessions.facts.unknown");
-
 // sessions-live FR-02: the selo plugins Claude Code lists as installed, every version of one installed at several.
 export function pluginsText(plugins: InstalledPlugin[]): string | null {
   if (!plugins.length) return null;
   return plugins.map((p) => `${p.name} ${p.versions.join(" / ")}`).join(" · ");
 }
 
-// sessions-live FR-39: the session was written by a selo-feed version other than the installed ones (the header's).
-// Nothing to compare when the export gives no version or Claude Code lists no selo-feed.
-export function isPluginOutdated(s: Session, plugins: InstalledPlugin[]): boolean {
-  const installed = plugins.find((p) => p.name === "selo-feed");
-  return Boolean(s.writtenBy && installed && !installed.versions.includes(s.writtenBy));
+// A plugin of the « selo » marketplace, in its order, with its developed version (`project` BR-38), null when unknown.
+export type DevelopedPlugin = { name: string; developed: string | null };
+export type PluginLine = { name: string; version: string | null; developed: string | null; state: VersionState };
+export type PluginMark = { kind: "behind"; plugins: [PluginLine, ...PluginLine[]] } | { kind: "unknown" };
+
+// sessions-live FR-233: one line per plugin of the marketplace, the version the session uses (`session` BR-101) against
+// the developed one (`project` BR-39).
+export const pluginLinesOf = (s: Pick<Session, "plugins">, plugins: DevelopedPlugin[]): PluginLine[] =>
+  plugins.map((p) => {
+    const version = s.plugins?.[p.name] ?? null;
+    return { name: p.name, version, developed: p.developed, state: versionStateOf(version, p.developed) };
+  });
+
+// sessions-live FR-39: a session not archived using a plugin « En retard » is marked with them; an open selo session whose
+// versions are all « Inconnue » is marked unknown (a closed one too would fill « Fermées » with the sessions opened before
+// selo-feed recorded them); nothing while no developed version is known.
+export function pluginMarkOf(s: Session, plugins: DevelopedPlugin[]): PluginMark | null {
+  if (s.isArchived || s.isOutsideSelo || isLaunch(s)) return null;
+  const lines = pluginLinesOf(s, plugins.filter((p) => p.developed !== null));
+  if (lines.length === 0) return null;
+  const [first, ...more] = lines.filter((l) => l.state === "behind");
+  if (first !== undefined) return { kind: "behind", plugins: [first, ...more] };
+  return isOpen(s) && lines.every((l) => l.state === "unknown") ? { kind: "unknown" } : null;
 }
 
-export const outdatedIdsOf = (sessions: Session[], plugins: InstalledPlugin[]): Set<string> =>
-  new Set(sessions.filter((s) => isPluginOutdated(s, plugins)).map((s) => s.id));
+export function pluginMarksOf(sessions: Session[], plugins: DevelopedPlugin[]): Map<string, PluginMark> {
+  const marks = new Map<string, PluginMark>();
+  for (const s of sessions) {
+    const mark = pluginMarkOf(s, plugins);
+    if (mark !== null) marks.set(s.id, mark);
+  }
+  return marks;
+}
+
+// sessions-live FR-39: the badge names the first plugin behind; its hover each one with its developed version.
+export function pluginMarkText(mark: PluginMark): { label: string; hint: string } {
+  if (mark.kind === "unknown") return { label: t("sessions.plugins.unknown"), hint: t("sessions.plugins.unknownHint") };
+  const [first] = mark.plugins;
+  return {
+    label: t("sessions.plugins.badge", { name: first.name, version: first.version ?? "" }),
+    hint: `${mark.plugins.map((p) => `${t("sessions.plugins.behindHint", { name: p.name, version: p.version ?? "" })}\n${t("sessions.plugins.developedHint", { developed: p.developed ?? "" })}`).join("\n")} ${t("sessions.plugins.restart")}`,
+  };
+}
 
 // sessions-live FR-13: the model with the session's total tokens (`session` BR-18, « — » with no usage), then the effort.
 export function modelText(s: Session): string {

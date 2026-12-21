@@ -29,7 +29,7 @@ export function SessionMenu({
   agent: Agent | undefined;
   isAgentBusy: boolean;
   agentSessionId: string | null;
-  // FR-39: written by another selo-feed than the one installed.
+  // FR-39: using a selo plugin « En retard ».
   isOutdated: boolean;
   actions: SessionActions;
   onClose: () => void;

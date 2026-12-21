@@ -12,6 +12,7 @@ import "../src/features/question-sheets/question-sheets.discussions.schema.js";
 import "../src/features/question-sheets/question-sheets.schema.js";
 import "../src/features/questions/questions.schema.js";
 import "../src/features/remote/remote.schema.js";
+import "../src/features/plugin-versions/plugin-versions.schema.js";
 import "../src/features/servers/servers.schema.js";
 import "../src/features/sessions/sessions.schema.js";
 import "../src/features/settings/settings.schema.js";

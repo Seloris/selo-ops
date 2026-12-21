@@ -95,7 +95,10 @@ export const projectSchema = z
     root: z.string(),
     branch: z.string().nullable(),
     baseBranch: z.string().nullable(),
+    // `project` BR-40: the `selo:` version of its base checkout's manifest, null when absent.
     seloVersion: z.string().nullable(),
+    // projects FR-05: the selo-feed version that wrote its base checkout's export.
+    feedVersion: z.string().nullable(),
     changedCount: z.number().int().nullable(),
     unpushedCount: z.number().int().nullable(),
     error: z.string().nullable(),

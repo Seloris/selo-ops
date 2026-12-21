@@ -44,6 +44,7 @@ describe("projects", () => {
       buildProjectFile({
         root,
         selo: "2.4.0",
+        manifest: { name: "ledger-api", selo: "3.10.0" },
         baseBranch: "main",
         unpushedCount: 3,
         changedCount: 2,
@@ -56,6 +57,7 @@ describe("projects", () => {
         root: worktree,
         repo: `${root}/.git`,
         branch: "claude/tags",
+        manifest: { name: "ledger-api", selo: "3.23.0" },
         aheadCount: 4,
         changedCount: 1,
         sheets: [buildExportSheet({ title: "Worktree copy" })],
@@ -69,7 +71,7 @@ describe("projects", () => {
   };
 
   describe("GET /v1/projects", () => {
-    it("returns a project with its sheets, blueprints and git counts", async () => {
+    it("returns a project with its sheets, blueprints, git counts and the selo version of its base checkout's manifest", async () => {
       // Arrange
       const { root } = seedRepoWithWorktree();
 
@@ -83,7 +85,8 @@ describe("projects", () => {
         root,
         branch: "main",
         baseBranch: "main",
-        seloVersion: "2.4.0",
+        seloVersion: "3.10.0",
+        feedVersion: "2.4.0",
         changedCount: 2,
         unpushedCount: 3,
         error: null,
@@ -285,6 +288,7 @@ describe("projects", () => {
           blueprints: [buildExportBlueprint(), buildExportBlueprint({ name: "x", state: "unknown" as never })],
           mockups: [buildExportMockup(), { file: ".planning/mockups/x.html" }] as never,
           selo: 42 as never,
+          manifest: { name: "ledger-api", selo: 3 as never },
         }),
       );
       ctx.seed.session(buildSessionFile());
@@ -298,6 +302,7 @@ describe("projects", () => {
       expect(project?.blueprints.map((b) => b.name)).toEqual(["2026-01-01-due-date"]);
       expect(project?.mockups.map((m) => m.title)).toEqual(["Due date"]);
       expect(project?.seloVersion).toBeNull();
+      expect(project?.feedVersion).toBeNull();
       expect(sessions.projects[0]?.name).toBe("ledger-api");
     });
 

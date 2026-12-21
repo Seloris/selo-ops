@@ -717,6 +717,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   mkdirSync(`${ROOT}/atelier-web/.git/info`, { recursive: true });
   appendFileSync(`${ROOT}/atelier-web/.git/info/exclude`, "\n.claude/settings.local.json\n");
   const realShas = writeDiffRepository(`${ROOT}/selo-ops`, PROJECTS["selo-ops"]?.branch ?? "main");
+  seedMarketplace(`${ROOT}/selo-ops`);
 
   // `project` BR-01: each project's planning, its worktrees' own blueprints in their folder.
   const worktreeRootOf = (project: string, name: string) => `${ROOT}/${project}/.claude/worktrees/${name}`;
@@ -737,20 +738,21 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       // Without git the Journal shows no link, as for the other projects.
     }
   }
+  // projects FR-05: the selo-feed that wrote each export, the developed one but for one project behind.
   const projectFiles: ProjectFileInput[] = [
     ...Object.entries(PROJECTS).map(([name, p], i) => ({
-      schemaVersion: 1 as const, root: `${ROOT}/${name}`, repo: repoOf(name), branch: p.branch, changedCount: p.changed, manifest: { name },
-      selo: i === 1 ? "2.3.0" : "2.4.0", baseBranch: p.branch, aheadCount: null, unpushedCount: i, error: null,
+      schemaVersion: 1 as const, root: `${ROOT}/${name}`, repo: repoOf(name), branch: p.branch, changedCount: p.changed, manifest: { name, selo: DEMO_SELO_OF[name] ?? null },
+      selo: i === 1 ? "3.12.0" : DEMO_SELO_FEED_VERSION, baseBranch: p.branch, aheadCount: null, unpushedCount: i, error: null,
       sheets: planning.get(name)?.sheets ?? [], blueprints: planning.get(name)?.blueprints ?? [], mockups: planning.get(name)?.mockups ?? [],
     })),
     ...SESSIONS.filter((s) => s.worktree && !s.isWorktreeGone).map((s) => ({
-      schemaVersion: 1 as const, root: rootOf(s), repo: repoOf(s.project), branch: `claude/${s.worktree}`, changedCount: 2, manifest: { name: s.project },
-      selo: "2.4.0", baseBranch: PROJECTS[s.project]?.branch ?? "main", aheadCount: 3, unpushedCount: null, error: null,
+      schemaVersion: 1 as const, root: rootOf(s), repo: repoOf(s.project), branch: `claude/${s.worktree}`, changedCount: 2, manifest: { name: s.project, selo: DEMO_SELO_FLOW_VERSION },
+      selo: DEMO_SELO_FEED_VERSION, baseBranch: PROJECTS[s.project]?.branch ?? "main", aheadCount: 3, unpushedCount: null, error: null,
       blueprints: planning.get(s.project)?.worktrees.get(s.worktree ?? "") ?? [], mockups: planning.get(s.project)?.worktreeMockups(s.worktree ?? "") ?? [],
     })),
     // `project` BR-04: a repository with no selo planning: no project, its session shows on Sessions live alone.
     { schemaVersion: 1 as const, root: `${ROOT}/weather-cli`, repo: repoOf("weather-cli"), branch: "main", changedCount: 1, manifest: null,
-      selo: "2.4.0", baseBranch: "main", aheadCount: null, unpushedCount: 2, error: null, sheets: [], blueprints: [] },
+      selo: DEMO_SELO_FEED_VERSION, baseBranch: "main", aheadCount: null, unpushedCount: 2, error: null, sheets: [], blueprints: [] },
   ];
   // `project` BR-10: each file's folder exists, or the reader skips it as gone.
   for (const p of projectFiles) {
@@ -885,7 +887,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     sessionId: "3c9e1f7a-5b2d-4e80-9f16-a7d4c2b8e053", jobId: DEMO_STUCK_JOB_ID, folder: `${ROOT}/selo-ops`,
     request: "Mode sélection pour archiver plusieurs sessions d'un coup", launchedAt: new Date(now - 200 * 1000),
   });
-  for (const s of SESSIONS) {
+  for (const [index, s] of SESSIONS.entries()) {
     const since = at(s.age + 600);
     const commits = (s.commits ?? []).map(({ ago, ...c }) => ({ ...c, sha: realShas.get(c.sha) ?? c.sha, ...(ago === undefined ? {} : { at: at(ago) }) }));
     const current: ExportRun = {
@@ -925,6 +927,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       runs: [...subagents, current, ...[...earlier].reverse()], current,
     };
     file.writtenBy = DEMO_SELO_FEED_VERSION;
+    const plugins = demoPluginsOf(index);
+    if (plugins !== undefined) file.plugins = plugins;
     // `session` BR-45: the context size reads the transcript the export names.
     if (s.id === CONVERSATION_SESSION) file.transcriptPath = join(folders.claudeProjectsDir, file.rootKey, `${s.id}.jsonl`);
     if (QA_SESSIONS.has(s.id) || s.id === HARBOR_BUG_RESEARCH) file.transcriptPath = join(folders.claudeProjectsDir, file.rootKey, `${s.id}.jsonl`);
@@ -1001,7 +1005,30 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   });
 }
 
-const DEMO_SELO_FEED_VERSION = "2.8.0";
+const DEMO_SELO_FEED_VERSION = "3.13.0";
+// `project` BR-38: the versions developed in the demo's selo-ops, which holds the « selo » marketplace.
+const DEMO_SELO_FLOW_VERSION = "3.23.0";
+// `project` BR-40: each state of a project's selo version (`project` BR-39); atelier-web's manifest gives none.
+export const DEMO_SELO_OF: Record<string, string | null> = { "selo-ops": DEMO_SELO_FLOW_VERSION, "ledger-api": "3.10.0", "harbor-mobile": "3.24.0", "atelier-web": null };
+// `session` BR-101: one open session in five behind on selo-flow, one on selo-feed, one with no versions recorded.
+const demoPluginsOf = (i: number): Record<string, string> | undefined =>
+  i % 5 === 1 ? { "selo-flow": "3.21.1", "selo-feed": DEMO_SELO_FEED_VERSION }
+    : i % 5 === 2 ? { "selo-flow": DEMO_SELO_FLOW_VERSION, "selo-feed": "3.11.1" }
+      : i % 5 === 3 ? undefined
+        : { "selo-flow": DEMO_SELO_FLOW_VERSION, "selo-feed": DEMO_SELO_FEED_VERSION };
+
+// `project` BR-38: the marketplace and the plugins' plugin.json in the base checkout of selo-ops.
+function seedMarketplace(root: string) {
+  writeJson(join(root, ".claude-plugin"), "marketplace.json", {
+    name: "selo",
+    plugins: [
+      { name: "selo-flow", source: "./plugins/selo-flow" },
+      { name: "selo-feed", source: "./plugins/selo-feed" },
+    ],
+  });
+  writeJson(join(root, "plugins", "selo-flow", ".claude-plugin"), "plugin.json", { name: "selo-flow", version: DEMO_SELO_FLOW_VERSION });
+  writeJson(join(root, "plugins", "selo-feed", ".claude-plugin"), "plugin.json", { name: "selo-feed", version: DEMO_SELO_FEED_VERSION });
+}
 const QA_SESSIONS = new Set([QA_RUNNING, QA_REPORTED, QA_MALFORMED, QA_NO_REPORT]);
 // The session whose « Conversation » holds over 200 messages (sessions-live FR-68).
 const CONVERSATION_SESSION = "3f9c2a71-5b0e-4d8a-9c1f-a2e7b6d40c13";
@@ -1019,7 +1046,7 @@ function seedInstalledPlugins(file: string, root: string) {
   writeJson(dirname(file), basename(file), {
     version: 2,
     plugins: {
-      "selo-flow@selo": [entry("2.6.0", `${root}/${first}`), entry("2.5.0", `${root}/${second}`)],
+      "selo-flow@selo": [entry(DEMO_SELO_FLOW_VERSION, `${root}/${first}`), entry("3.21.1", `${root}/${second}`)],
       "selo-feed@selo": [entry(DEMO_SELO_FEED_VERSION)],
     },
   });

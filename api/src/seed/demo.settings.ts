@@ -1,12 +1,14 @@
 import type { SettingsManifest, SettingsOverview } from "../features/projects/projects.schema.js";
 import { localSettingsOf, type SettingsOverviewService } from "../features/projects/projects.settings.js";
 import { normRoot } from "../features/sessions/sessions.outside.js";
+import { DEMO_SELO_OF } from "./demo.js";
 
 // `projects` FR-31 to FR-34: the demo's plugins are no install, so its settings are fixed: harbor-mobile detached in a
-// shared companion, every other project attached.
+// shared companion, every other project attached; each manifest's selo version the one its project exports
+// (`project` BR-40), so that its settings, its card and its view agree.
 const manifestOf = (baseBranch: string, overrides: Partial<SettingsManifest> = {}): SettingsManifest => ({
   baseBranch,
-  selo: "3.10.0",
+  selo: null,
   language: { chat: "fr", repo: "en" },
   changelog: "fragments-keep",
   fixedPorts: false,
@@ -19,8 +21,9 @@ const manifestOf = (baseBranch: string, overrides: Partial<SettingsManifest> = {
   ...overrides,
 });
 
-const DETACHED: Omit<SettingsOverview, "localSettings"> = {
+const detached = (selo: string | null): Omit<SettingsOverview, "localSettings"> => ({
   manifest: manifestOf("develop", {
+    selo,
     changelog: "file",
     fixedPorts: true,
     components: [
@@ -44,7 +47,7 @@ const DETACHED: Omit<SettingsOverview, "localSettings"> = {
   },
   // `projects` FR-38's place E: harbor-mobile's « Ports fixes » forced by Selo Ops too.
   isFixedPortsForced: true,
-};
+});
 
 // `projects` FR-38's place B read from the demo's real folders (`seedDemo` sets atelier-web's), so that a flow setting saved
 // in the window shows there at its next opening.
@@ -54,7 +57,8 @@ export function createDemoSettingsOverview(codeDir: string): SettingsOverviewSer
   return {
     overview: async (projectId) => {
       const localSettings = await localSettingsOf(`${root}/${projectId.slice(rootKey.length + 1)}`);
-      return projectId.endsWith("harbor-mobile") ? { ...DETACHED, localSettings } : { manifest: manifestOf("main"), manifestError: null, companion: null, isFixedPortsForced: false, localSettings };
+      const selo = Object.entries(DEMO_SELO_OF).find(([name]) => projectId.endsWith(name))?.[1] ?? null;
+      return projectId.endsWith("harbor-mobile") ? { ...detached(selo), localSettings } : { manifest: manifestOf("main", { selo }), manifestError: null, companion: null, isFixedPortsForced: false, localSettings };
     },
   };
 }

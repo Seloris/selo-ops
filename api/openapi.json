@@ -1535,6 +1535,15 @@
               "null"
             ]
           },
+          "plugins": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1618,6 +1627,7 @@
           "replyBlock",
           "isOutsideSelo",
           "writtenBy",
+          "plugins",
           "createdAt",
           "updatedAt"
         ]
@@ -3091,6 +3101,15 @@
               "null"
             ]
           },
+          "plugins": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -3180,6 +3199,7 @@
           "replyBlock",
           "isOutsideSelo",
           "writtenBy",
+          "plugins",
           "createdAt",
           "updatedAt"
         ]
@@ -4815,6 +4835,12 @@
               "null"
             ]
           },
+          "feedVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "changedCount": {
             "type": [
               "integer",
@@ -4921,6 +4947,7 @@
           "branch",
           "baseBranch",
           "seloVersion",
+          "feedVersion",
           "changedCount",
           "unpushedCount",
           "error",
@@ -7344,6 +7371,197 @@
         "required": [
           "phone",
           "at"
+        ]
+      },
+      "PluginVersions": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "$ref": "#/components/schemas/PluginReference"
+          },
+          "plugins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginVersion"
+            }
+          }
+        },
+        "required": [
+          "reference",
+          "plugins"
+        ]
+      },
+      "PluginReference": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "projectId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "projectId",
+          "name",
+          "root",
+          "branch"
+        ]
+      },
+      "PluginVersion": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "developed": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/VersionState"
+                }
+              },
+              "required": [
+                "version",
+                "state"
+              ]
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginSession"
+            }
+          },
+          "projects": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "behind": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PluginProject"
+                }
+              }
+            },
+            "required": [
+              "count",
+              "behind"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "developed",
+          "installed",
+          "sessions",
+          "projects"
+        ]
+      },
+      "VersionState": {
+        "type": "string",
+        "enum": [
+          "upToDate",
+          "behind",
+          "newer",
+          "unknown"
+        ]
+      },
+      "PluginSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sessionState": {
+            "$ref": "#/components/schemas/SessionState"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "behind",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "sessionState",
+          "projectId",
+          "projectName",
+          "branch",
+          "version",
+          "state"
+        ]
+      },
+      "PluginProject": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version"
         ]
       },
       "ServersResponse": {
@@ -18279,6 +18497,23 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Remote"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plugin-versions": {
+      "get": {
+        "summary": "The selo plugins' versions (app FR-44): the developed one of each plugin of the « selo » marketplace, read in the base checkout of the project that holds it (`project` BR-38), the installed ones with their state (`project` BR-39), the open sessions not archived using it « En retard » or « Inconnue » (`session` BR-101), and for selo-flow the projects « En retard » (`project` BR-40); with no such project, the installed selo plugins with no developed version and no session nor project listed",
+        "responses": {
+          "200": {
+            "description": "The plugins' versions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginVersions"
                 }
               }
             }

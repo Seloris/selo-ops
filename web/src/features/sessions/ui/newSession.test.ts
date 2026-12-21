@@ -67,6 +67,7 @@ const project = (id: string, root: string, worktrees: string[] = [], blueprints:
   branch: "main",
   baseBranch: "main",
   seloVersion: "2.4.0",
+  feedVersion: "2.4.0",
   changedCount: 0,
   unpushedCount: 0,
   error: null,

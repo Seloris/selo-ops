@@ -1,10 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Toast } from "../../../shared/ui/Toast.tsx";
 import { useProjectLogosQuery } from "../../sessions/data/useProjectLogosQuery.ts";
 import { LogoTile } from "../../sessions/ui/ProjectLogo.tsx";
 import { logoOf } from "../../sessions/ui/projectLogo.ts";
+import { developedOf, usePluginVersionsQuery } from "../../settings/data/usePluginVersionsQuery.ts";
 import { useProjectSettingsQuery } from "../../settings/data/useProjectSettingsQuery.ts";
 import { useSaveProjectSettingsMutation, type ProjectSettingChanges } from "../../settings/data/useSaveProjectSettingsMutation.ts";
 import { useBaseBranchQuery, useSaveBaseBranchMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
@@ -25,6 +27,8 @@ export function ProjectSettingsWindow({ project, onClose }: { project: { id: str
   const baseBranch = useBaseBranchQuery(project.id, true);
   const saveBaseBranch = useSaveBaseBranchMutation(project.id);
   const logos = useProjectLogosQuery();
+  // projects FR-32: the developed selo-flow (`project` BR-38), the same cache as « Réglages ».
+  const pluginVersions = usePluginVersionsQuery();
   const [toast, setToast] = useState<{ id: number; title: string } | null>(null);
   const toastId = useRef(0);
   const showToast = (title: string) => {
@@ -64,6 +68,8 @@ export function ProjectSettingsWindow({ project, onClose }: { project: { id: str
         saveError: saveBaseBranch.isError ? baseBranchErrorText(codeOf(saveBaseBranch.error)) : null,
         onSave: (branch) => saveBaseBranch.mutate(branch, { onSuccess: () => showToast(t("projects.repo.saved", { branch })) }),
       }}
+      developedFlow={developedOf(pluginVersions.data, "selo-flow")}
+      onCopy={(text) => void copyText(text).then((isCopied) => showToast(t(isCopied ? "projects.toast.copied" : "projects.toast.copyBlocked")))}
       onClose={onClose}
     >
       {/* Over the window: the page under it is out of reach while it is open. */}

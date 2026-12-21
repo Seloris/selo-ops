@@ -12,9 +12,9 @@ import { isDevCommand, launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
-import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginWarning, StateLabel, StepChip } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginBadge, StateLabel, StepChip } from "./SessionBits.tsx";
 import { WorktreeMark, type SessionActions } from "./SessionList.tsx";
-import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, fullTitleOf, requestLineOf, workLabel } from "./sessionText.ts";
+import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, fullTitleOf, requestLineOf, workLabel, type PluginMark } from "./sessionText.ts";
 import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
 import { childReviewCount } from "./reviewView.ts";
 import { FoldButton, SubSessionList } from "./SubSessions.tsx";
@@ -29,7 +29,7 @@ export function SessionCards({
   now,
   selectedId,
   nextShown,
-  outdatedIds,
+  pluginMarks,
   actions,
   pickedIds,
   nodes,
@@ -45,7 +45,8 @@ export function SessionCards({
   now: number;
   selectedId: string | null;
   nextShown: Set<string>;
-  outdatedIds: ReadonlySet<string>;
+  // sessions-live FR-39: the sessions marked by their selo plugins' versions.
+  pluginMarks: ReadonlyMap<string, PluginMark>;
   actions: SessionActions;
   // sessions-live FR-78: in selection mode, the picked sessions; a card that can be archived then toggles on a click.
   pickedIds: ReadonlySet<string> | null;
@@ -102,12 +103,12 @@ export function SessionCards({
                   {actions.sheetChips(s)}
                   <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
                   <AgeLabel session={s} now={now} />
-                  {outdatedIds.has(s.id) && <PluginWarning session={s} />}
                 </span>
               </span>
               <span className={styles.request} title={fullTitleOf(s) ?? undefined}>
                 <AgentMark session={s} />
                 {s.title}
+                <PluginBadge mark={pluginMarks.get(s.id)} />
                 <StepChip session={s} />
               </span>
               {requestLine !== null && <span className={styles.calm}>{t("sessions.rename.request", { request: requestLine })}</span>}

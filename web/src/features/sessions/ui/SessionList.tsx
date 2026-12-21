@@ -9,12 +9,12 @@ import { AGENT_ORDER, agentKeyOf, agentOf, agentRankOf, isAlwaysPinned, isLaunch
 import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
 import { agentClassOf, agentHint, canOpenAgent, agentKindClass, agentName, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel, StepChip } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginBadge, StateLabel, StepChip } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
 import type { mergeHintOf, WorkView } from "./landingWorks.ts";
-import { endingText, fullTitleOf, laneColor, requestText, rowContext, stateLabel, toneOf, workLabel } from "./sessionText.ts";
+import { endingText, fullTitleOf, laneColor, requestText, rowContext, stateLabel, toneOf, workLabel, type PluginMark } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
 import { FoldButton } from "./SubSessions.tsx";
 import { NextButton } from "./NextAction.tsx";
@@ -117,7 +117,7 @@ export function SessionList({
   projectName,
   now,
   selectedId,
-  outdatedIds,
+  pluginMarks,
   actions,
   showProject,
   pickedIds,
@@ -131,7 +131,8 @@ export function SessionList({
   projectLogo?: (projectId: string) => ReactNode;
   now: number;
   selectedId: string | null;
-  outdatedIds: ReadonlySet<string>;
+  // sessions-live FR-39: the sessions marked by their selo plugins' versions.
+  pluginMarks: ReadonlyMap<string, PluginMark>;
   actions: SessionActions;
   showProject: boolean;
   // sessions-live FR-78: in selection mode, the picked sessions; a row that can be archived then toggles on a click.
@@ -175,9 +176,13 @@ export function SessionList({
               <StateLabel session={s} />
             </span>
             <span className={styles.request} title={[...new Set([fullTitleOf(s) ?? "", requestText(s)])].filter(Boolean).join("\n")}>
-              <AgentMark session={s} />
-              {s.title}
-              <StepChip session={s} />
+              {/* sessions-live FR-39: the title cut, never its plugin badge. */}
+              <span className={styles.requestText}>
+                <AgentMark session={s} />
+                {s.title}
+                <StepChip session={s} />
+              </span>
+              <PluginBadge mark={pluginMarks.get(s.id)} />
             </span>
             <RowContext session={s} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} />
             <span className={styles.meta}>
@@ -223,7 +228,6 @@ export function SessionList({
               )}
               {works.length > 0 && <LandingProgress works={works} />}
               <AgeLabel session={s} now={now} />
-              {outdatedIds.has(s.id) && <PluginWarning session={s} />}
             </span>
           </button>
           {/* sessions-live FR-77: a launch the export has not seen yet is only stopped and watched, from its card or detail. */}
@@ -289,10 +293,12 @@ function AgentRow({ entry, name, now, actions }: { entry: AgentEntry; name: stri
             <AgentStateLabel label={label} tone={tone} />
           </span>
           <span className={styles.request}>
-            <span className={styles.agentIcon}>
-              <AgentIcon kind={agent.kind} />
+            <span className={styles.requestText}>
+              <span className={styles.agentIcon}>
+                <AgentIcon kind={agent.kind} />
+              </span>
+              {name}
             </span>
-            {name}
           </span>
           <span className={`${styles.context} ${entry.isTodo ? styles.warnText : styles.calm}`}>
             <span className={styles.text}>{agentHint(entry)}</span>

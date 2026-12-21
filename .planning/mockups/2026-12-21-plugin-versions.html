@@ -1,0 +1,1076 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Versions des plugins selo</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count (sessions-live FR-100): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status colours, reused by the landing entries, the ticket types and the recette's verdicts (workbench FR-31, FR-42, FR-43): coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --qa-agent   a researcher's and a qa-tester's stripe, icon and category line (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
+   --effort, --effort-text   a ticket's size and quota shares (workbench FR-60): olive, its fill the stronger the bigger the effort, and the text on a full fill; no state, ticket type, lane nor agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --life, --life-soft   the LifeOS space (app FR-38): « LIFEOS » of the wordmark, a note's [[lien]] (life-note FR-01): fuchsia, pink in dark; no state colour
+   --id-1 … --id-4       an Area's identity colour (life BR-01): blue, teal, violet, cyan; identity colours, never a state colour
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   --qs-treated, --qs-discuss, --qs-changed   a question sheet's treated points, points in discussion and changed points (sessions-live FR-167, FR-170): emerald, fuchsia, yellow, from the bugs', the mockup lane's and the delta's tokens
+   --qs-decision, --qs-question, --qs-on-kind   a question sheet's point kind (sessions-live FR-170), its chip, icon and the open card's edge and tint: indigo for a decision, deep cyan for a question, and the text on a filled chip; no state colour
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --life: #c026d3;
+  --life-soft: rgba(192,38,211,.12);
+  --id-1: #2563eb;
+  --id-2: #0d9488;
+  --id-3: #7c3aed;
+  --id-4: #0891b2;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --qa-agent: #0e6e80;
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
+    --effort: #5f6b12;
+    --effort-text: #ffffff;
+    --qs-decision: #4f46e5;
+    --qs-question: #0e7490;
+    --qs-on-kind: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --life: #f0abfc;
+    --life-soft: rgba(240,171,252,.14);
+    --id-1: #93c5fd;
+    --id-2: #5eead4;
+    --id-3: #c4b5fd;
+    --id-4: #67e8f9;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --qa-agent: #3fb3c4;
+    --base-checkout: #d6a46c;
+    --base-checkout-soft: rgba(214,164,108,.16);
+    --effort: #c3cf6a;
+    --effort-text: #1b1f04;
+    --qs-decision: #a5b4fc;
+    --qs-question: #67e8f9;
+    --qs-on-kind: #0b1020;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --life: #c026d3;
+  --life-soft: rgba(192,38,211,.12);
+  --id-1: #2563eb;
+  --id-2: #0d9488;
+  --id-3: #7c3aed;
+  --id-4: #0891b2;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --qa-agent: #0e6e80;
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
+  --effort: #5f6b12;
+  --effort-text: #ffffff;
+  --qs-decision: #4f46e5;
+  --qs-question: #0e7490;
+  --qs-on-kind: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --life: #f0abfc;
+  --life-soft: rgba(240,171,252,.14);
+  --id-1: #93c5fd;
+  --id-2: #5eead4;
+  --id-3: #c4b5fd;
+  --id-4: #67e8f9;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --qa-agent: #3fb3c4;
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  --effort: #c3cf6a;
+  --effort-text: #1b1f04;
+  --qs-decision: #a5b4fc;
+  --qs-question: #67e8f9;
+  --qs-on-kind: #0b1020;
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » and « Merge interrompu » coral, « Orphelin » and « Déjà mergé » slate; no state
+   colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+  --land-interrupted: var(--land-failed);
+  --land-on-base: var(--land-orphan);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-167, FR-170: a question sheet's treated points (emerald), its points in discussion (fuchsia, the mockup
+   lane's) and a point the session changed (yellow, a delta's change), in their chips and its bar, both themes following them;
+   no state colour. */
+:root {
+  --qs-treated: var(--bug-fixed);
+  --qs-discuss: var(--lane-mockup);
+  --qs-changed: var(--delta-change);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+/* ---------- this mockup's layout: skin tokens only ---------- */
+body{padding:32px 16px 64px}
+.page{max-width:1280px;margin:0 auto;display:grid;gap:56px}
+.page>*{min-width:0}
+h1,h2,h3,h4,p,ul,ol,dl,dd{margin:0}
+h2{font-size:1.5em;font-weight:500;letter-spacing:-.01em;text-wrap:balance}
+h3{font-size:1.05em;font-weight:600}
+section{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+section>*{min-width:0}
+.lead{max-width:76ch;color:var(--text-muted)}
+.box{display:grid;gap:14px;align-content:start;padding:18px;background:var(--surface);border:var(--panel-border);border-radius:var(--radius)}
+.pop{background:var(--pop-bg);box-shadow:var(--shadow-pop)}
+.mut{color:var(--text-muted)} .sm{font-size:.87em}
+.mono{font-family:var(--font-mono);font-size:.9em;overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.sp{flex:1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.two>*{min-width:0}
+.note{font-size:.85em;color:var(--text-muted);padding-left:12px;border-left:2px solid var(--border)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.85em;color:var(--text-muted)}
+/* the version's state: a pill, coloured by state; « à jour » quiet */
+.v{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:var(--radius-pill);font-size:.8em;font-weight:500;white-space:nowrap;background:var(--surface-2);color:var(--text-muted)}
+.v::before{content:"";width:7px;height:7px;border-radius:var(--radius-pill);background:currentColor;flex:none}
+.v.ok{color:var(--done)}
+.v.late{color:var(--warn);background:var(--warn-soft)}
+.v.unk{color:var(--text-muted)} .v.unk::before{background:transparent;border:var(--border-width) solid currentColor;width:5px;height:5px}
+.v.new{color:var(--working)}
+.ver{font-family:var(--font-mono);font-size:.88em;white-space:nowrap}
+.arrow{color:var(--text-muted)}
+/* the summary table in Réglages */
+.win{display:grid;gap:16px;padding:22px;background:var(--pop-bg);border:var(--border-width) solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-pop);max-width:860px}
+.win h3.t{font-size:1.25em;font-weight:500}
+.sec{display:grid;gap:10px;padding-top:14px;border-top:var(--border-width) solid var(--border)}
+.sec h4{font-size:1em;font-weight:600}
+.tbl{width:100%;border-collapse:collapse;font-size:.92em}
+.tbl th{text-align:left;font-weight:500;color:var(--text-muted);font-size:.85em;padding:6px 10px;border-bottom:var(--border-width) solid var(--border)}
+.tbl td{padding:10px;border-bottom:var(--border-width) solid var(--border);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .num{font-variant-numeric:tabular-nums}
+.lnk{color:var(--accent);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.folded{display:grid;gap:6px;padding:10px 12px;border-radius:var(--radius-control);background:var(--surface-2)}
+.folded li{list-style:none;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.9em}
+.folded ul{padding:0;display:grid;gap:6px}
+/* project cards, as ProjectCards.module.css draws them */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;list-style:none;margin:0;padding:0}
+.pcard{position:relative;display:flex;flex-direction:column;gap:10px;padding:16px 18px;background:var(--item-bg);border:var(--item-border);border-radius:var(--radius);box-shadow:var(--item-shadow)}
+.pcard .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding-right:28px}
+.pcard .name{font-size:1.12em;font-weight:500}
+.pcard .gear{position:absolute;top:12px;right:14px;color:var(--text-muted)}
+.pcard .git,.pcard .counts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.85em;color:var(--text-muted)}
+.pcard .bar{display:flex;height:6px;border-radius:var(--radius-pill);overflow:hidden;background:var(--surface-2)}
+.pcard .bar i{display:block;height:100%}
+.pcard .selo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding-top:10px;border-top:var(--border-width) solid var(--border);font-size:.87em}
+.pcard .selo .k{color:var(--text-muted)}
+.is-new{box-shadow:0 0 0 2px var(--accent-soft);border-radius:var(--radius-control);padding:4px 6px;margin:-4px -6px}
+/* project view facts */
+.facts{display:flex;flex-wrap:wrap;gap:10px 28px;font-size:.92em}
+.facts>div{display:grid;gap:2px}
+.facts dt{font-size:.82em;color:var(--text-muted)}
+.cfg{display:grid;grid-template-columns:200px 1fr;gap:10px 18px;align-items:center;font-size:.92em}
+.cfg dt{color:var(--text-muted)}
+/* session rows, as the list's lines look */
+.srow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:11px 14px;background:var(--surface-2);border-radius:var(--radius-control);box-shadow:var(--shadow-raised);border-left:3px solid var(--working)}
+.srow.idle{border-left-color:var(--border)}
+.srow.wait{border-left-color:var(--warn)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:.82em;font-weight:500;white-space:nowrap}
+.st i{width:8px;height:8px;border-radius:var(--radius-pill);background:currentColor}
+.st.run{color:var(--working)} .st.wait{color:var(--warn)} .st.idle{color:var(--text-muted)}
+.lane{font-size:.78em;padding:1px 8px;border-radius:var(--radius-pill);border:var(--border-width) solid currentColor;color:var(--lane-fastlane)}
+.lane.bp{color:var(--lane-blueprint)}
+.proj{font-size:.85em;color:var(--text-muted)}
+.tip{display:inline-grid;gap:4px;padding:8px 12px;font-size:.85em;background:var(--pop-bg);border:var(--border-width) solid var(--border);border-radius:var(--radius-control);box-shadow:var(--shadow-pop)}
+.phones{display:flex;flex-wrap:wrap;gap:24px}
+.phone{width:360px;max-width:100%;display:grid;gap:14px;align-content:start;padding:16px;background:var(--pop-bg);border:var(--panel-border);border-radius:var(--radius)}
+.phone .grid{grid-template-columns:1fr}
+.qs{display:grid;gap:8px;padding-left:20px;max-width:90ch}
+.qs li{color:var(--text)}
+.qs li span{color:var(--text-muted)}
+@media(max-width:900px){.two{grid-template-columns:1fr}.cfg{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main class="page">
+
+<header style="display:grid;gap:14px"><h1 class="title">Versions des plugins selo</h1>
+<p class="lead">Voir d’un coup d’œil quelles sessions et quels projets sont en retard sur la version des plugins en cours de développement. La référence : les plugins de la marketplace « selo », lus dans <span class="mono">plugins/*/.claude-plugin/plugin.json</span> du checkout principal de selo-ops (branche <span class="mono">main</span>) : aujourd’hui <span class="ver">selo-flow 3.23.0</span> et <span class="ver">selo-feed 3.13.0</span>.</p>
+<div class="legend"><span class="v ok">À jour</span><span class="v late">En retard</span><span class="v unk">Inconnue</span><span class="v new">Plus récente</span><span>· « À jour » reste discret ; seul « En retard » attire l’œil.</span></div>
+<p class="note">Recommandation : 1. un résumé « Plugins selo » dans Réglages, 2. une ligne « selo » sur chaque carte de projet, 3. une pastille sur une session seulement quand elle est en retard. Le reste de chaque page est inchangé.</p>
+</header>
+
+<!-- 1. Réglages -->
+<section id="reglages"><h2>1. Réglages · le résumé « Plugins selo »</h2>
+<p class="lead">Une section en lecture seule, après « Liste des sessions » : une ligne par plugin de la marketplace, sa version développée, celle que Claude Code a installée, puis combien de sessions ouvertes et de projets sont en retard. Un compte ouvre la liste de ceux qui le sont.</p>
+<div class="win">
+<div class="row"><h3 class="t">Réglages</h3><span class="sp"></span><span class="mono sm mut">C:\Users\selodesktop\.claude\settings.json</span></div>
+<div class="sec mut sm">… Réponses · Lancement · Dictée · Coffre · Raccourcis · Sons · Liste des sessions …</div>
+<div class="sec">
+<h4>Plugins selo</h4>
+<p class="sm mut">La version développée vient de <span class="mono">C:\WS\ia-projects\selo-ops\plugins</span> (branche main), l’installée de Claude Code. Une session garde la version chargée à son ouverture.</p>
+<table class="tbl">
+<thead><tr><th>Plugin</th><th>Développée</th><th>Installée</th><th>Sessions ouvertes</th><th>Projets</th></tr></thead>
+<tbody>
+<tr><td><b>selo-flow</b></td><td class="ver">3.23.0</td><td><span class="row"><span class="ver">3.23.0</span><span class="v ok">À jour</span></span></td><td><span class="row"><span class="v unk">7 inconnues</span></span></td><td><span class="row"><span class="lnk">2 en retard</span><span class="mut sm">sur 4</span></span></td></tr>
+<tr><td><b>selo-feed</b></td><td class="ver">3.13.0</td><td><span class="row"><span class="ver">3.13.0</span><span class="v ok">À jour</span></span></td><td><span class="row"><span class="lnk">2 en retard</span><span class="mut sm">sur 9</span></span></td><td class="mut sm">—</td></tr>
+</tbody></table>
+<div class="folded">
+<p class="sm"><b>selo-flow · 2 projets en retard</b></p>
+<ul>
+<li><b>selo-ops</b><span class="ver">3.10.0</span><span class="arrow">→</span><span class="ver">3.23.0</span><span class="v late">En retard</span><span class="sp"></span><span class="mono sm mut">/selo-flow:setup update</span></li>
+<li><b>kookiz</b><span class="ver">3.21.1</span><span class="arrow">→</span><span class="ver">3.23.0</span><span class="v late">En retard</span><span class="sp"></span><span class="mono sm mut">/selo-flow:setup update</span></li>
+</ul>
+</div>
+<div class="folded">
+<p class="sm"><b>selo-feed · 2 sessions ouvertes en retard</b></p>
+<ul>
+<li><span class="st run"><i></i>En cours</span><b>Projet détaché : fichiers selo dans un compagnon</b><span class="proj">selo-ops · detached-project</span><span class="ver">3.11.1</span><span class="v late">En retard</span></li>
+<li><span class="st idle"><i></i>Au repos</span><b>Notes et coffre LifeOS</b><span class="proj">selo-ops · main</span><span class="ver">3.11.1</span><span class="v late">En retard</span></li>
+</ul>
+</div>
+</div>
+<div class="sec mut sm">… Tout de suite · Pendant le travail · Modèles des agents …</div>
+</div>
+<p class="note">Les sessions closes ne comptent pas : seules les ouvertes peuvent encore être relancées. Aucune marketplace « selo » trouvée (selo-ops absent des projets) : la section dit « Version développée inconnue : selo-ops n’est pas dans tes projets », les installées restent.</p>
+</section>
+
+<!-- 2. project cards -->
+<section id="cartes"><h2>2. Projets · une ligne « selo » sur chaque carte</h2>
+<p class="lead">Sous les comptes, la version de selo-flow qui a fait le dernier setup du projet (le champ <span class="mono">selo:</span> de son <span class="mono">selo.yaml</span>), comparée à la développée. En retard : la version cible et l’état en ambre ; à jour : la version seule, sa pastille verte.</p>
+<ul class="grid">
+<li class="pcard"><span class="gear">⚙</span>
+<span class="head"><span class="name">selo-ops</span><span class="st run"><i></i>4 sessions</span></span>
+<span class="git"><span class="mono">main</span><span>3 fichiers modifiés</span><span>12 commits non poussés</span></span>
+<span class="counts"><span>15 pages</span><span>15 fiches</span><span>142 blueprints</span></span>
+<span class="bar"><i style="width:88%;background:var(--done)"></i><i style="width:8%;background:var(--working)"></i><i style="width:4%;background:var(--warn)"></i></span>
+<span class="selo is-new"><span class="k">selo</span><span class="ver">3.10.0</span><span class="arrow">→</span><span class="ver">3.23.0</span><span class="v late">En retard</span></span>
+</li>
+<li class="pcard"><span class="gear">⚙</span>
+<span class="head"><span class="name">kookiz</span><span class="st run"><i></i>1 session</span></span>
+<span class="git"><span class="mono">main</span><span>0 fichier modifié</span><span>2 commits non poussés</span></span>
+<span class="counts"><span>9 pages</span><span>6 fiches</span><span>37 blueprints</span></span>
+<span class="bar"><i style="width:80%;background:var(--done)"></i><i style="width:20%;background:var(--working)"></i></span>
+<span class="selo is-new"><span class="k">selo</span><span class="ver">3.21.1</span><span class="arrow">→</span><span class="ver">3.23.0</span><span class="v late">En retard</span><span class="mut sm">détaché</span></span>
+</li>
+<li class="pcard"><span class="gear">⚙</span>
+<span class="head"><span class="name">web-factory</span><span class="st idle"><i></i>aucune session</span></span>
+<span class="git"><span class="mono">main</span><span>0 fichier modifié</span><span>0 commit non poussé</span></span>
+<span class="counts"><span>4 pages</span><span>3 fiches</span><span>6 blueprints</span></span>
+<span class="bar"><i style="width:100%;background:var(--done)"></i></span>
+<span class="selo is-new"><span class="k">selo</span><span class="ver">3.23.0</span><span class="v ok">À jour</span></span>
+</li>
+<li class="pcard"><span class="gear">⚙</span>
+<span class="head"><span class="name">tools-factory</span><span class="st idle"><i></i>aucune session</span></span>
+<span class="git"><span class="mono">main</span><span>1 fichier modifié</span><span>0 commit non poussé</span></span>
+<span class="counts"><span>2 pages</span><span>1 fiche</span><span>3 blueprints</span></span>
+<span class="bar"><i style="width:100%;background:var(--done)"></i></span>
+<span class="selo is-new"><span class="k">selo</span><span class="v unk">Inconnue</span><span class="mut sm">pas de version dans selo.yaml</span></span>
+</li>
+</ul>
+<p class="note">Encadré clair : ce qui est nouveau. Un worktree garde le <span class="mono">selo.yaml</span> de sa branche : la carte lit celui du checkout principal.</p>
+</section>
+
+<!-- 3. project view + settings dialog -->
+<section id="projet"><h2>3. Vue du projet et « Réglages du projet »</h2>
+<p class="lead">Le fait « Selo » de la vue disait jusqu’ici la version de selo-feed qui a écrit l’export : il devient deux faits nommés. Dans « Configuration », la ligne de la version du setup dit son état et la commande qui le met à jour.</p>
+<div class="two">
+<div class="box">
+<h3>selo-ops</h3>
+<dl class="facts">
+<div><dt>Dossier</dt><dd class="mono">C:\WS\ia-projects\selo-ops</dd></div>
+<div><dt>Branche</dt><dd class="mono">main</dd></div>
+<div><dt>Branche de base</dt><dd class="mono">main</dd></div>
+<div class="is-new"><dt>selo-flow (setup)</dt><dd class="row"><span class="ver">3.10.0</span><span class="arrow">→</span><span class="ver">3.23.0</span><span class="v late">En retard</span></dd></div>
+<div class="is-new"><dt>selo-feed (export)</dt><dd class="row"><span class="ver">3.13.0</span><span class="v ok">À jour</span></dd></div>
+<div><dt>Git</dt><dd>3 fichiers modifiés · 12 commits non poussés</dd></div>
+</dl>
+</div>
+<div class="win" style="max-width:none">
+<h3 class="t">Réglages du projet · selo-ops</h3>
+<div class="sec">
+<h4>Configuration</h4>
+<dl class="cfg">
+<dt>Branche de base</dt><dd class="mono">main</dd>
+<dt>Version selo du setup</dt><dd class="row is-new"><span class="ver">3.10.0</span><span class="v late">En retard</span><span class="mut sm">développée : 3.23.0</span></dd>
+<dt></dt><dd class="row is-new"><span class="mono sm">/selo-flow:setup update</span><button type="button" class="btn btn-quiet" style="min-height:30px;padding:2px 10px">Copier</button></dd>
+<dt>Langues</dt><dd>Conversation fr · Dépôt en</dd>
+<dt>Journal</dt><dd>Fragments conservés</dd>
+</dl>
+</div>
+<div class="sec mut sm">… Mode · Réglages selo …</div>
+</div>
+</div>
+</section>
+
+<!-- 4. sessions live -->
+<section id="sessions"><h2>4. Sessions live · une pastille seulement en retard</h2>
+<p class="lead">Une session à jour ne montre rien de plus. En retard : une pastille ambre après son titre, le plugin et sa version (« selo-feed 3.11.1 »), la version développée au survol avec « Relance la session pour charger la nouvelle version ». Le détail de la session donne toujours ses deux versions.</p>
+<div class="two" style="grid-template-columns:1.3fr 1fr">
+<div style="display:grid;gap:10px">
+<div class="srow"><span class="st run"><i></i>En cours</span><b>#284 Versions des plugins selo</b><span class="lane bp">pilot</span><span class="sp"></span><span class="proj">selo-ops · plugin-versions</span></div>
+<div class="srow"><span class="st run"><i></i>En cours</span><b>Projet détaché : fichiers selo dans un compagnon</b><span class="v late is-new">selo-feed 3.11.1</span><span class="sp"></span><span class="proj">selo-ops · detached-project</span></div>
+<div class="srow wait"><span class="st wait"><i></i>À traiter</span><b>Badge source CPU sur la fiche site</b><span class="lane">fastlane</span><span class="sp"></span><span class="proj">kookiz · main</span></div>
+<div class="srow idle"><span class="st idle"><i></i>Au repos</span><b>Notes et coffre LifeOS</b><span class="v late is-new">selo-feed 3.11.1</span><span class="sp"></span><span class="proj">selo-ops · main</span></div>
+<div class="srow idle"><span class="st idle"><i></i>Au repos</span><b>Question rapide sur l’export</b><span class="v unk is-new">version inconnue</span><span class="sp"></span><span class="proj">selo-ops · main</span></div>
+<div class="tip" style="justify-self:start;margin-left:40%"><b>selo-feed 3.11.1 · en retard</b><span class="mut">Développée : 3.13.0. Relance la session pour charger la nouvelle version.</span></div>
+</div>
+<div class="box">
+<h3>Détail · Projet détaché : fichiers selo dans un compagnon</h3>
+<dl class="cfg" style="grid-template-columns:140px 1fr">
+<dt>Branche</dt><dd class="mono">worktree-detached-project</dd>
+<dt>Ouverte</dt><dd>il y a 2 h 14</dd>
+<dt class="is-new">selo-flow</dt><dd class="row is-new"><span class="ver">3.21.1</span><span class="arrow">→</span><span class="ver">3.23.0</span><span class="v late">En retard</span></dd>
+<dt class="is-new">selo-feed</dt><dd class="row is-new"><span class="ver">3.11.1</span><span class="arrow">→</span><span class="ver">3.13.0</span><span class="v late">En retard</span></dd>
+</dl>
+<p class="note">« version inconnue » : une session ouverte avant que selo-feed n’enregistre ses versions, ou dont l’export ne les donne pas.</p>
+</div>
+</div>
+</section>
+
+<!-- 5. phone -->
+<section id="telephone"><h2>5. Au téléphone (360 px)</h2>
+<div class="phones">
+<div class="phone">
+<p class="sm mut">Projets</p>
+<ul class="grid">
+<li class="pcard"><span class="gear">⚙</span>
+<span class="head"><span class="name">selo-ops</span><span class="st run"><i></i>4 sessions</span></span>
+<span class="git"><span class="mono">main</span><span>3 modifiés</span><span>12 non poussés</span></span>
+<span class="selo is-new"><span class="k">selo</span><span class="ver">3.10.0</span><span class="arrow">→</span><span class="ver">3.23.0</span><span class="v late">En retard</span></span>
+</li>
+<li class="pcard"><span class="gear">⚙</span>
+<span class="head"><span class="name">web-factory</span><span class="st idle"><i></i>aucune session</span></span>
+<span class="selo is-new"><span class="k">selo</span><span class="ver">3.23.0</span><span class="v ok">À jour</span></span>
+</li>
+</ul>
+</div>
+<div class="phone">
+<p class="sm mut">Sessions live</p>
+<div class="srow"><span class="st run"><i></i>En cours</span><b>Projet détaché : fichiers selo dans un compagnon</b><span class="v late is-new">selo-feed 3.11.1</span><span class="proj">selo-ops · detached-project</span></div>
+<div class="srow idle"><span class="st idle"><i></i>Au repos</span><b>Notes et coffre LifeOS</b><span class="v late is-new">selo-feed 3.11.1</span><span class="proj">selo-ops · main</span></div>
+<p class="sm mut">Réglages › Plugins selo : le tableau devient une carte par plugin (développée, installée, puis les comptes en retard).</p>
+</div>
+</div>
+</section>
+
+<!-- 6. alternative -->
+<section id="variante"><h2>6. Variante écartée : une pastille dans l’en-tête</h2>
+<p class="lead">Au lieu du résumé dans Réglages, une pastille ambre dans l’en-tête de Sessions live, à côté de « Mis à jour » (dont l’info-bulle donne déjà les versions installées), qui ouvre le même résumé. Plus visible, mais une alerte de plus dans un en-tête déjà chargé ; écartée.</p>
+<div class="row box" style="max-width:860px"><b>Sessions live</b><span class="mut sm">9 ouvertes · 3 projets · 1 à traiter</span><span class="mut sm">Mis à jour il y a 3 s</span><span class="v late">selo : 2 sessions, 2 projets en retard</span><span class="sp"></span><button type="button" class="btn btn-primary">Nouvelle session</button></div>
+</section>
+
+<!-- questions -->
+<section id="questions"><h2>Questions de comportement</h2>
+<ol class="qs">
+<li>Version d’une session : selo-feed n’enregistre aujourd’hui que la sienne (<span class="mono">writtenBy</span>), jamais celle de selo-flow. Il l’ajoute à l’ouverture (lue dans <span class="mono">installed_plugins.json</span>, ou dans le chemin du skill chargé) ? <span>Recommandé : un champ <span class="mono">plugins</span> écrit au SessionStart ; les anciennes sessions restent « inconnue ».</span></li>
+<li>« En retard » : toute version plus basse, ou seulement un écart de mineure ? <span>Recommandé : toute version plus basse, correctifs compris.</span></li>
+<li>Version d’un projet : seul selo-flow a un sens (le champ <span class="mono">selo:</span> du <span class="mono">selo.yaml</span>, à exporter dans <span class="mono">manifest</span>) ; un plugin installé au niveau du projet (scope project) compte aussi ? <span>Recommandé : le champ seul, une installation projet affichée si elle existe.</span></li>
+<li>Référence : le checkout principal de selo-ops ou la version installée ? Une version installée ou un setup plus récent que la développée (un worktree qui publie) : « Plus récente » en bleu ? <span>Recommandé : le checkout principal ; « Plus récente » oui.</span></li>
+<li>Les sessions closes comptent-elles dans le résumé ? <span>Recommandé : non, les ouvertes seulement.</span></li>
+<li>Un projet en retard propose-t-il de lancer <span class="mono">/selo-flow:setup update</span> en un clic (une session) ou seulement de copier la commande ? <span>Recommandé : copier, pour ce travail.</span></li>
+</ol>
+</section>
+
+</main></body>
+</html>

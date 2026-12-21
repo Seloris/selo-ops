@@ -114,6 +114,7 @@ import { useDevAgentMutation } from "../data/useDevAgentMutation.ts";
 import { useAgentMutation } from "../data/useAgentMutation.ts";
 import { isSameAgent, type AgentActions } from "../ui/AgentControls.tsx";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
+import { usePluginVersionsQuery } from "../../settings/data/usePluginVersionsQuery.ts";
 import { launchModelsOf, modelLabel, modelOptions, optionOf, type LaunchModel } from "../../settings/ui/launchModels.ts";
 import { AskError, SettleError, useDevelopResearchMutation, useQuestions } from "../../projects/data/useQuestions.ts";
 import { AskForm } from "../../projects/ui/AskForm.tsx";
@@ -152,7 +153,7 @@ import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
 import { SESSIONS_SETTINGS_KEY, hiddenProjectsOf, movedTo, orderedBy, projectOrderOf } from "../ui/projectOrder.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
-import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stateLabel, stepText, stopConfirmOf, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
+import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, pluginLinesOf, pluginMarksOf, pluginsText, requestText, resumeCommand, stateLabel, stepText, stopConfirmOf, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { DetailSwitch } from "../ui/DetailSwitch.tsx";
 import { frontOf, type Front } from "../ui/detailSwitch.ts";
 import { comboOf, shortcutOf, shortcutParts } from "../../settings/ui/shortcut.ts";
@@ -251,6 +252,8 @@ function openLink(link: string) {
 
 export function SessionsLivePage() {
   const query = useSessionsQuery();
+  // sessions-live FR-39, FR-233: the developed selo plugins (`project` BR-38), the same cache as « Réglages ».
+  const pluginVersions = usePluginVersionsQuery();
   const flags = useSessionFlags();
   const archive = useArchiveSessionMutation();
   const archiveMany = useArchiveSessionsMutation();
@@ -1364,7 +1367,8 @@ export function SessionsLivePage() {
   const filters: Filters = { projectIds, search };
   const counts = query.data ? countsOf(sessions) : null;
   const openByProject = openCountByProject(sessions);
-  const outdatedIds = outdatedIdsOf(sessions, query.data?.plugins ?? []);
+  const developedPlugins = pluginVersions.data?.plugins ?? [];
+  const pluginMarks = pluginMarksOf(sessions, developedPlugins);
   // sessions-live FR-09: the pinned sessions come first.
   const pinnedIds = new Set(sessions.filter((s) => flags.isFlagged(s.id)).map((s) => s.id));
   const isList = settings.view === "list";
@@ -1507,12 +1511,12 @@ export function SessionsLivePage() {
         projectLogo={withLogo ? projectLogo : undefined}
         now={now}
         selectedId={selectedId}
-        outdatedIds={outdatedIds}
+        pluginMarks={pluginMarks}
         actions={actions}
         pickedIds={picked}
       />
     ) : (
-      <SessionCards sessions={withoutArchivedChildren(nested).sessions} nodes={nested.nodes} foldedIds={foldedIds} onFold={onFold} showProject={showProject} projectName={projectName} projectLogo={withLogo ? projectLogo : undefined} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
+      <SessionCards sessions={withoutArchivedChildren(nested).sessions} nodes={nested.nodes} foldedIds={foldedIds} onFold={onFold} showProject={showProject} projectName={projectName} projectLogo={withLogo ? projectLogo : undefined} now={now} selectedId={selectedId} nextShown={nextShown} pluginMarks={pluginMarks} actions={actions} pickedIds={picked} />
     );
   // sessions-live FR-103, FR-128: a project block's « Agents » line, then its agents' rows (list rows in Cards too), then
   // its other sessions.
@@ -1542,7 +1546,7 @@ export function SessionsLivePage() {
                 projectName={projectName}
                 now={now}
                 selectedId={selectedId}
-                outdatedIds={outdatedIds}
+                pluginMarks={pluginMarks}
                 actions={actions}
                 pickedIds={picked}
                 agentRows={strip.rows}
@@ -1996,7 +2000,7 @@ export function SessionsLivePage() {
             projectName={projectName(selected.projectId)}
             newSessionModel={newSessionModel}
             now={now}
-            isPluginOutdated={outdatedIds.has(selected.id)}
+            pluginLines={pluginLinesOf(selected, developedPlugins)}
             foldedSections={folded}
             actions={actions}
             isFullscreen={isFullscreen}
@@ -2161,7 +2165,7 @@ export function SessionsLivePage() {
         />
       )}
       {sheetEntry.dialog}
-      {rowMenu && menuTarget && <SessionMenu key={`${rowMenu.x} ${rowMenu.y} ${rowMenu.row.dataset.menu}`} menu={rowMenu} {...menuTarget} isOutdated={menuTarget.session !== undefined && outdatedIds.has(menuTarget.session.id)} actions={actions} onClose={() => setRowMenu(null)} />}
+      {rowMenu && menuTarget && <SessionMenu key={`${rowMenu.x} ${rowMenu.y} ${rowMenu.row.dataset.menu}`} menu={rowMenu} {...menuTarget} isOutdated={menuTarget.session !== undefined && pluginMarks.get(menuTarget.session.id)?.kind === "behind"} actions={actions} onClose={() => setRowMenu(null)} />}
       {renameFor && (
         <RenameDialog
           key={renameFor.id}

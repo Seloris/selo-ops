@@ -16,6 +16,7 @@
 //        node ops.mjs scan {root}                rescans a project with no session
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, openSync, readSync, closeSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isCommit, parseSpecLine, specSlug } from "./commit-hook.mjs";
@@ -141,6 +142,28 @@ const readJson = (file) => {
   }
 };
 
+// `session` BR-101: the selo plugins' versions a session loaded, recorded at its start or resume and kept until then. Each `{name}@selo` of
+// Claude Code's installed_plugins.json: the install of the session's checkout (or of its main checkout) before the
+// user's, another project's never; this plugin's own version as loaded. No file: its own only.
+const pluginsFile = (env = process.env) => join(env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "plugins", "installed_plugins.json");
+const pathKey = (p) => normRoot(p).replace(/\/+$/, "").toLowerCase();
+export function pluginsOf(root, { file = pluginsFile(), own = VERSION } = {}) {
+  const here = pathKey(root);
+  const main = here.replace(/\/\.claude\/worktrees\/[^/]+$/, "");
+  const ofHere = (i) => typeof i.projectPath === "string" && [here, main].includes(pathKey(i.projectPath));
+  const plugins = {};
+  const installed = readJson(file)?.plugins;
+  for (const [key, list] of Object.entries(installed && typeof installed === "object" ? installed : {})) {
+    const [name, market] = key.split("@");
+    if (market !== "selo" || !Array.isArray(list)) continue;
+    const valid = list.filter((i) => i && typeof i.version === "string");
+    const found = valid.find(ofHere) ?? valid.find((i) => i.scope === "user");
+    if (found) plugins[name] = found.version;
+  }
+  if (own) plugins["selo-feed"] = own;
+  return plugins;
+}
+
 // ---------- the project file (§4) ----------
 
 const titleOf = (text) => /^#\s+(.+)$/m.exec(text)?.[1].trim() ?? "";
@@ -260,7 +283,7 @@ export function scanProject(rootIn, { dir = opsDir(), selo = true, changed: know
     const m = readManifest(root);
     const { preset, ...models } = m.models;
     out.baseBranch = m.baseBranch;
-    out.manifest = { name: m.name, preset, models, components: m.components.map((c) => ({ name: c.name, path: c.path, kind: c.kind })) };
+    out.manifest = { name: m.name, selo: m.selo, preset, models, components: m.components.map((c) => ({ name: c.name, path: c.path, kind: c.kind })) };
   } catch (e) {
     out.error = e.message;
   }
@@ -947,6 +970,8 @@ function applyEvent(s, e, root, ctx) {
     if (e.model) s.model = typeof e.model === "string" ? e.model : e.model.id ?? s.model;
     const common = git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"])?.trim();
     s.repo = common ? normRoot(common) : null;
+    // A start or a resume (`claude --resume`) loads the plugins installed now; a compaction or a clear keeps what the session loaded.
+    if (!s.plugins || e.source === "startup" || e.source === "resume") s.plugins = pluginsOf(root);
     return true;
   }
   if (event === "UserPromptSubmit") {

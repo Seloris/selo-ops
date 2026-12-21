@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { applyHook, blueprintOf, classifyEnd, closeOf, handBackFrom, mockupOf, newSession, parsePrompt, promptAction, rootKey, scanProject, wrapActions } from "../scripts/ops.mjs";
+import { applyHook, blueprintOf, classifyEnd, closeOf, handBackFrom, mockupOf, newSession, parsePrompt, pluginsOf, promptAction, rootKey, scanProject, wrapActions } from "../scripts/ops.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "ops.mjs");
 const BP = ".planning/blueprints/2026-10-21-due-date.md";
@@ -1115,4 +1115,62 @@ test("the session's recap: each main run's last word, oldest first, its commits,
   assert.deepEqual(s.recap.runs.map((r) => r.text), ["A filter on the list", "The slow step is the lint"]);
   assert.deepEqual(s.recap.commits, [{ sha: "abc1234", subject: "feat(home): a filter" }]);
   assert.deepEqual(s.recap.changelogEntries, ["Added — The list filters open todos."]);
+});
+
+// `session` BR-101: the selo plugins' versions a session loaded, recorded at its start.
+const installed = (dir, plugins) => {
+  mkdirSync(join(dir, "plugins"), { recursive: true });
+  writeFileSync(join(dir, "plugins", "installed_plugins.json"), JSON.stringify({ version: 2, plugins }));
+  return join(dir, "plugins", "installed_plugins.json");
+};
+const OWN = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url), "utf8")).version;
+
+test("pluginsOf reads the selo plugins installed for the session's checkout, its own version as loaded", () => {
+  const config = mkdtempSync(join(tmpdir(), "selo-config-"));
+  const file = installed(config, {
+    "selo-flow@selo": [
+      { scope: "user", version: "3.20.0", installPath: "x" },
+      { scope: "project", projectPath: "C:\\WS\\app", version: "3.22.0", installPath: "y" },
+    ],
+    "selo-feed@selo": [{ scope: "user", version: "3.1.0", installPath: "z" }],
+    "other@elsewhere": [{ scope: "user", version: "9.9.9", installPath: "w" }],
+    "lone@selo": [{ scope: "project", projectPath: "C:/WS/another", version: "1.0.0", installPath: "v" }],
+    "broken@selo": "nope",
+  });
+  assert.deepEqual(pluginsOf("C:/WS/app", { file, own: "3.13.0" }), { "selo-flow": "3.22.0", "selo-feed": "3.13.0" }, "the project's install before the user's; another marketplace, another project's install out");
+  assert.deepEqual(pluginsOf("c:/ws/app/.claude/worktrees/due-date", { file, own: "3.13.0" })["selo-flow"], "3.22.0", "a worktree takes its main checkout's install");
+  assert.deepEqual(pluginsOf("C:/WS/other", { file, own: "3.13.0" }), { "selo-flow": "3.20.0", "selo-feed": "3.13.0" }, "elsewhere, the user's");
+  assert.deepEqual(pluginsOf("C:/WS/app", { file: join(config, "none.json"), own: "3.13.0" }), { "selo-feed": "3.13.0" }, "no installed file: its own only");
+  assert.deepEqual(pluginsOf("C:/WS/app", { file: join(config, "none.json"), own: null }), {});
+});
+
+test("SessionStart records the plugins; later events, a compaction and a clear keep them, a resume records them again", () => {
+  const { dir } = project();
+  const ops = mkdtempSync(join(tmpdir(), "selo-ops-dir-"));
+  const config = mkdtempSync(join(tmpdir(), "selo-config-"));
+  installed(config, { "selo-flow@selo": [{ scope: "user", version: "3.21.1", installPath: "x" }] });
+  const run = (input) => execFileSync(process.execPath, [script, "hook"], { input: JSON.stringify(input), env: { ...process.env, SELO_OPS_DIR: ops, CLAUDE_CONFIG_DIR: config }, encoding: "utf8" });
+  const session = () => JSON.parse(readFileSync(join(ops, "sessions", "s20.json"), "utf8"));
+  const base = { session_id: "s20", cwd: dir };
+
+  run({ ...base, hook_event_name: "SessionStart", source: "startup" });
+  assert.deepEqual(session().plugins, { "selo-flow": "3.21.1", "selo-feed": OWN });
+
+  installed(config, { "selo-flow@selo": [{ scope: "user", version: "3.23.0", installPath: "x" }] });
+  run({ ...base, hook_event_name: "UserPromptSubmit", prompt: "hello there" });
+  run({ ...base, hook_event_name: "SessionStart", source: "compact" });
+  run({ ...base, hook_event_name: "SessionStart", source: "clear" });
+  assert.deepEqual(session().plugins, { "selo-flow": "3.21.1", "selo-feed": OWN }, "a compaction or a clear keeps what the session loaded");
+
+  run({ ...base, hook_event_name: "SessionStart", source: "resume" });
+  assert.deepEqual(session().plugins, { "selo-flow": "3.23.0", "selo-feed": OWN }, "a resume loads the plugins installed now");
+});
+
+test("the project file exports the manifest's selo version, null when absent", () => {
+  const { dir, g } = project();
+  const out = mkdtempSync(join(tmpdir(), "selo-ops-dir-"));
+  assert.equal(scanProject(dir, { dir: out }).manifest.selo, null);
+  writeFileSync(join(dir, "selo.yaml"), `selo: 3.10.0\n${readFileSync(join(dir, "selo.yaml"), "utf8")}`);
+  g("commit", "-q", "-am", "chore: selo version");
+  assert.equal(scanProject(dir, { dir: out }).manifest.selo, "3.10.0");
 });

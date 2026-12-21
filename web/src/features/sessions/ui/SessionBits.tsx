@@ -5,7 +5,7 @@ import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { baseCheckoutBranchOf, landedVersionOf, worktreeOf, type Session } from "../data/sessionView.ts";
-import { ageDisplay, originLabel, stateLabel, stepChipOf, toneOf, type AwaitedKind } from "./sessionText.ts";
+import { ageDisplay, originLabel, pluginMarkText, stateLabel, stepChipOf, toneOf, type AwaitedKind, type PluginMark } from "./sessionText.ts";
 import { modelFamilyOf } from "../../settings/ui/launchModels.ts";
 import { contextGauge, exactTokens } from "./usage.ts";
 import styles from "./SessionBits.module.css";
@@ -99,13 +99,16 @@ export function StepChip({ session }: { session: Session }) {
   );
 }
 
-// sessions-live FR-39: a small warning on a session written by another selo-feed version than the installed one.
-export function PluginWarning({ session }: { session: Session }) {
-  if (!session.writtenBy) return null;
-  const text = t("sessions.pluginOutdated", { version: session.writtenBy });
+// sessions-live FR-39: after the title, an amber badge naming the first selo plugin « En retard », each one on hover; a grey
+// « version inconnue » on a session whose versions are unknown.
+export function PluginBadge({ mark }: { mark: PluginMark | undefined }) {
+  if (mark === undefined) return null;
+  const { label, hint } = pluginMarkText(mark);
   return (
-    <span className={styles.versionWarning} title={text} role="img" aria-label={text}>
-      <WarningIcon />
+    <span className={styles.pluginBadge} title={hint}>
+      <Tag size="sm" color={mark.kind === "behind" ? "var(--warn)" : undefined}>
+        {label}
+      </Tag>
     </span>
   );
 }

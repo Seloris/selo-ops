@@ -7,6 +7,7 @@ import { createApp } from "../../src/app.js";
 import { migrateDatabase, openDatabase } from "../../src/db/client.js";
 import { bugsResponseSchema } from "../../src/features/bugs/bugs.schema.js";
 import { landedPrDetailSchema, landedPrsResponseSchema, prFilesResponseSchema, projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
+import { pluginVersionsSchema } from "../../src/features/plugin-versions/plugin-versions.schema.js";
 import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/qa.schema.js";
 import { sheetThreadSchema } from "../../src/features/question-sheets/question-sheets.discussions.schema.js";
 import { questionSheetSchema } from "../../src/features/question-sheets/question-sheets.schema.js";
@@ -342,6 +343,30 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(sessions.find((s) => s.id === "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58")?.model).toBe("claude-sonnet-5-5");
   });
 
+  it("gives the selo plugins' versions against selo-ops' marketplace, sessions and projects behind (app FR-44)", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const res = await request(app).get("/v1/plugin-versions");
+    const { projects } = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body);
+
+    // Assert
+    const versions = pluginVersionsSchema.parse(res.body);
+    expect(versions.reference?.name).toBe("selo-ops");
+    const [flow, feed] = versions.plugins;
+    expect([flow?.name, flow?.developed, feed?.name, feed?.developed]).toEqual(["selo-flow", "3.23.0", "selo-feed", "3.13.0"]);
+    expect(flow?.sessions.some((s) => s.state === "behind")).toBe(true);
+    expect(flow?.sessions.some((s) => s.state === "unknown")).toBe(true);
+    expect(feed?.sessions.some((s) => s.state === "behind" && s.version === "3.11.1")).toBe(true);
+    expect(flow?.projects?.behind.map((p) => p.name)).toEqual(["ledger-api"]);
+    expect(new Map(projects.map((p) => [p.name, p.seloVersion]))).toEqual(new Map([["atelier-web", null], ["harbor-mobile", "3.24.0"], ["ledger-api", "3.10.0"], ["selo-ops", "3.23.0"]]));
+    // projects FR-05: the exports written by the developed selo-feed, but harbor-mobile's.
+    expect(new Map(projects.map((p) => [p.name, p.feedVersion]))).toEqual(new Map([["atelier-web", "3.13.0"], ["harbor-mobile", "3.12.0"], ["ledger-api", "3.13.0"], ["selo-ops", "3.13.0"]]));
+    // projects FR-32: each project's settings give the selo version its card and its view show.
+    for (const p of projects) expect((await request(app).get(`/v1/projects/${p.id}/settings-overview`).expect(200)).body.manifest.selo).toBe(p.seloVersion);
+  });
+
   it("lists every exported session with its writer version, and selo installed at two versions", async () => {
     // Arrange
     const app = await demoApp();
@@ -353,10 +378,10 @@ describe("demo", { timeout: 30_000 }, () => {
     const { sessions, plugins } = sessionsListSchema.parse(res.body);
     // A launch not yet seen by the export has no writer (`session` BR-36).
     const exported = sessions.filter((s) => !s.isOutsideSelo && s.flow !== "launch");
-    expect(exported.every((s) => s.writtenBy === "2.8.0")).toBe(true);
+    expect(exported.every((s) => s.writtenBy === "3.13.0")).toBe(true);
     expect(plugins).toEqual([
-      { name: "selo-flow", versions: ["2.6.0", "2.5.0"] },
-      { name: "selo-feed", versions: ["2.8.0"] },
+      { name: "selo-flow", versions: ["3.23.0", "3.21.1"] },
+      { name: "selo-feed", versions: ["3.13.0"] },
     ]);
   });
 

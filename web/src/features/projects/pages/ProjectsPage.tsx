@@ -32,6 +32,7 @@ import type { QuestionsState } from "../ui/QuestionsTab.tsx";
 import { DEBT_FILE, ProjectView } from "../ui/ProjectView.tsx";
 import { useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
+import { developedOf, usePluginVersionsQuery } from "../../settings/data/usePluginVersionsQuery.ts";
 import { devLaunchDefaultsOf } from "../../workbench/ui/devLaunch.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { parsePrefs, PREFS_KEY } from "../../sessions/ui/newSession.ts";
@@ -66,6 +67,9 @@ function subjectOf(project: ProjectOverview, path: string): PanelSubject | null 
 // projects FR-01 to FR-18: the cards of the projects, or one project's view; its files in the side panel.
 export function ProjectsPage() {
   const query = useProjectsQuery();
+  // projects FR-05, FR-32, FR-40: the developed selo plugins (`project` BR-38), the same cache as « Réglages ».
+  const pluginVersions = usePluginVersionsQuery();
+  const developed = { flow: developedOf(pluginVersions.data, "selo-flow"), feed: developedOf(pluginVersions.data, "selo-feed") };
   const sessionsQuery = useSessionsQuery();
   const now = useNow(1000);
   const [params, setParams] = useSearchParams();
@@ -344,6 +348,7 @@ export function ProjectsPage() {
                 project ? (
                   <ProjectView
                     project={project}
+                    developed={developed}
                     openPath={isPanelOpen ? path : null}
                     changelog={{ isPending: changelog.isPending, error: changelog.isError ? changelog.error.message : null, text: changelog.data ?? null, links: changelogLinks.data ?? [] }}
                     today={localDay(now)}
@@ -375,6 +380,7 @@ export function ProjectsPage() {
               ) : (
                 <ProjectCards
                   projects={projects}
+                  developedFlow={developed.flow}
                   liveOf={(p) => liveOf(p.sessionIds)}
                   onOpen={(id) => setAddress({ project: id, file: null, ask: null, q: null, sheets: null, section: null })}
                   onOpenSettings={(id) => setAddress({ settings: id })}

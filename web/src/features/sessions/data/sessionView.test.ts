@@ -116,6 +116,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     replyBlock: "working",
     isOutsideSelo: false,
     writtenBy: null,
+    plugins: null,
     createdAt: ago(60),
     updatedAt: ago(1),
     ...overrides,

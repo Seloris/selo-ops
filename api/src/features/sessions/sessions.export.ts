@@ -134,6 +134,9 @@ export const sessionFileSchema = z.object({
   writtenAt: z.iso.datetime(),
   // The version of the selo-feed plugin that wrote the file; absent from older exports.
   writtenBy: z.string().nullish().catch(null),
+  // `session` BR-101: the selo plugins' versions the session loaded, `{ "{name}": "{version}" }`, recorded at its start;
+  // absent from a session started before selo-feed recorded them.
+  plugins: z.record(z.string(), z.string()).nullish().catch(null),
   sessionId: z.string(),
   root: z.string(),
   rootKey: z.string(),
@@ -225,7 +228,9 @@ export const projectFileSchema = z.object({
   repo: z.string().nullish(),
   branch: z.string().nullish(),
   changedCount: z.number().nullish(),
-  manifest: z.object({ name: z.string() }).nullish(),
+  // `project` BR-40: the manifest's `selo:` version, absent from an older export.
+  manifest: z.object({ name: z.string(), selo: z.string().nullish().catch(null) }).nullish(),
+  // The selo-feed version that wrote the file.
   selo: z.string().nullish().catch(null),
   // `project` BR-21: its selo files under `.selo/`, the export's paths from the checkout (`.selo/.planning/…`); absent
   // from an older export.

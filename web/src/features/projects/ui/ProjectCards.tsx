@@ -2,18 +2,23 @@ import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { BranchIcon, GearIcon } from "../../../shared/ui/icons.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SpecChip } from "../../../shared/ui/SpecKind.tsx";
+import { VersionCompare } from "../../../shared/ui/VersionCompare.tsx";
+import { versionCompareOf } from "../../../shared/lib/versions.ts";
 import type { ProjectOverview } from "../data/projectView.ts";
 import { LiveDots, StateBar, type LiveItem } from "./ProjectParts.tsx";
 import styles from "./ProjectCards.module.css";
 
-// projects FR-02: one card per project; FR-30: its gear, beside the card's button, opens its « Réglages du projet » (FR-31).
+// projects FR-02: one card per project; FR-30: its gear, beside the card's button, opens its « Réglages du projet » (FR-31); FR-40:
+// its « selo » line, its selo version against the developed selo-flow (`developedFlow`, null when unknown).
 export function ProjectCards({
   projects,
+  developedFlow,
   liveOf,
   onOpen,
   onOpenSettings,
 }: {
   projects: ProjectOverview[];
+  developedFlow: string | null;
   liveOf: (p: ProjectOverview) => LiveItem[];
   onOpen: (id: string) => void;
   onOpenSettings: (id: string) => void;
@@ -60,6 +65,10 @@ export function ProjectCards({
                 </span>
               </span>
               <StateBar blueprints={p.blueprints} />
+              <span className={styles.selo}>
+                <span className={styles.seloKey}>{t("projects.card.selo")}</span>
+                <VersionCompare {...versionCompareOf(p.seloVersion, developedFlow)} note={p.seloVersion === null ? t("projects.card.seloMissing") : undefined} />
+              </span>
             </button>
             <span className={styles.gear}>
               <IconButton label={t("projects.settings.open")} onClick={() => onOpenSettings(p.id)}>

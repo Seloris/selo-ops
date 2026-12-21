@@ -39,6 +39,8 @@ import { KeyCombo } from "../../../shared/ui/KeyCombo.tsx";
 import { playSound, SOUND_IDS, type SoundSettings } from "../../../shared/lib/sounds.ts";
 import { EDITOR_THEMES, FONT_SIZES, NAMED_LANGUAGES, OTHER_LANGUAGES, type EditorSettings } from "../../../shared/lib/codeEditor.ts";
 import { CodeEditor } from "../../../shared/ui/CodeEditor.tsx";
+import { PluginVersionsSection } from "./PluginVersionsSection.tsx";
+import type { PluginVersions } from "../data/usePluginVersionsQuery.ts";
 import styles from "./SettingsDialog.module.css";
 
 // The agent each role runs, as selo names it.
@@ -61,12 +63,12 @@ const presetText = (preset: string, catalog: Catalog) =>
   });
 
 // app FR-08: a section's title, then when its settings apply.
-function SectionHead({ label, when, sub }: { label: string; when: "now" | "next"; sub?: string }) {
+function SectionHead({ label, when, sub }: { label: string; when?: "now" | "next"; sub?: string }) {
   return (
     <legend className={styles.sectionHead}>
       <span className={styles.label}>{label}</span>
       {sub !== undefined && <span className={styles.sub}>{sub}</span>}
-      <span className={styles.when}>{t(`settings.when.${when}`)}</span>
+      {when !== undefined && <span className={styles.when}>{t(`settings.when.${when}`)}</span>}
     </legend>
   );
 }
@@ -83,7 +85,7 @@ function withCode(text: string, name: string, code: string): ReactNode {
   );
 }
 
-// app FR-08 to FR-13, FR-18, FR-21, FR-43: the person's selo settings, read from the file when the window opens, and Selo Ops' own.
+// app FR-08 to FR-13, FR-18, FR-21, FR-43, FR-44: the person's selo settings, read from the file when the window opens, and Selo Ops' own.
 export function SettingsDialog({
   settings,
   loadError,
@@ -92,8 +94,10 @@ export function SettingsDialog({
   refused,
   vaultRefused,
   desktopMode,
+  plugins,
   onSave,
   onDesktopMode,
+  onCopy,
   onClose,
 }: {
   // null while the file is read.
@@ -107,8 +111,11 @@ export function SettingsDialog({
   vaultRefused: { path: string; code: VaultRefusal } | null;
   // `desktop` FR-11: the desktop app's mode, null outside its window; switched at once, never by « Enregistrer ».
   desktopMode: "build" | "dev" | null;
+  // app FR-44: the selo plugins' versions, read apart from the file; undefined while read.
+  plugins: { data: PluginVersions | undefined; error: string | null };
   onSave(changes: SettingChanges): void;
   onDesktopMode(mode: "build" | "dev"): void;
+  onCopy(text: string): Promise<boolean>;
   onClose(): void;
 }) {
   // The choices start from the file once it is read; the same window shows the reading, then the settings.
@@ -310,6 +317,11 @@ export function SettingsDialog({
             </Field>
             <span className={styles.desc}>{t("settings.archivedDays.desc")}</span>
           </div>
+        </fieldset>
+        {/* app FR-44, FR-45: read-only, nothing to save, so no « when » line (FR-08). */}
+        <fieldset className={styles.section}>
+          <SectionHead label={t("settings.plugins.label")} />
+          <PluginVersionsSection data={plugins.data} error={plugins.error} onCopy={onCopy} />
         </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
           <SectionHead label={t("settings.work.label")} when="next" />

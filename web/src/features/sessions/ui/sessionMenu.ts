@@ -7,7 +7,7 @@ export const isDevelopable = (s: Pick<Session, "researchQuestion">) => s.researc
 // sessions-live FR-165: what the context menu of a session's row or card holds, in groups a separator splits. Pure: no React.
 export type SessionMenuAction = "next" | "develop" | "reply" | "pin" | "rename" | "open" | "copyId" | "copyResume" | "recreate" | "recreateContinue" | "archive" | "unarchive";
 
-// `isOutdated`: written by another selo-feed than the one installed (FR-39), recreated on it (FR-182, FR-184).
+// `isOutdated`: using a selo plugin « En retard » (FR-39), recreated on the plugins installed now (FR-182, FR-184).
 export function sessionMenuOf(s: Pick<Session, "flow" | "isArchived" | "canArchive" | "nextAction" | "nextSteps" | "isBugMonitor" | "isDevAgent" | "isOrchestrator" | "isLanding" | "isResearch" | "isRecette" | "researchQuestion">, isOutdated = false): SessionMenuAction[][] {
   // FR-80: a launch the export has not seen yet has none of them.
   if (isLaunch(s)) return [];

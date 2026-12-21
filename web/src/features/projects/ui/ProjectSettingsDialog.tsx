@@ -2,7 +2,10 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import type { components } from "../../../api/schema.d.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
-import { BookIcon, BranchIcon, EyeIcon, FileIcon, FolderIcon, LockIcon, MapIcon, SlidersIcon } from "../../../shared/ui/icons.tsx";
+import { Button } from "../../../shared/ui/Button.tsx";
+import { VersionCompare } from "../../../shared/ui/VersionCompare.tsx";
+import { SETUP_UPDATE, versionCompareOf } from "../../../shared/lib/versions.ts";
+import { BookIcon, BranchIcon, CopyIcon, EyeIcon, FileIcon, FolderIcon, LockIcon, MapIcon, SlidersIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
@@ -54,6 +57,8 @@ export function ProjectSettingsDialog({
   state,
   selo,
   baseBranch,
+  developedFlow,
+  onCopy,
   onClose,
   children,
 }: {
@@ -64,6 +69,9 @@ export function ProjectSettingsDialog({
   state: SettingsOverviewState;
   selo: SeloSettingsState;
   baseBranch: BaseBranchState;
+  // projects FR-32: the developed selo-flow (`project` BR-38), null when unknown.
+  developedFlow: string | null;
+  onCopy: (text: string) => void;
   onClose: () => void;
   children?: ReactNode;
 }) {
@@ -198,7 +206,7 @@ export function ProjectSettingsDialog({
             {loading}
             {overview &&
               (overview.manifest ? (
-                <Configuration manifest={overview.manifest} isForced={overview.isFixedPortsForced} />
+                <Configuration manifest={overview.manifest} isForced={overview.isFixedPortsForced} developedFlow={developedFlow} onCopy={onCopy} />
               ) : (
                 <PartError error={overview.manifestError} missing={t("projects.config.seloFeedMissing")} unreadable={(message) => t("projects.config.unreadable", { message })} />
               ))}
@@ -344,14 +352,31 @@ function Mode({ companion: c }: { companion: Overview["companion"] }) {
 }
 
 // projects FR-32: the manifest's facts, its fixed ports (and Selo Ops' forced ones, `server` BR-08), its components in
-// stage order, its services, its warnings, each with what it says.
-function Configuration({ manifest: m, isForced }: { manifest: Manifest; isForced: boolean }) {
+// stage order, its services, its warnings, each with what it says; its selo version's state, and when « En retard » the
+// command that brings it up to date (`project` BR-40), copied, never launched.
+function Configuration({ manifest: m, isForced, developedFlow, onCopy }: { manifest: Manifest; isForced: boolean; developedFlow: string | null; onCopy: (text: string) => void }) {
   const none = <span className={styles.none}>—</span>;
+  const selo = versionCompareOf(m.selo, developedFlow);
   return (
     <>
       <dl className={styles.facts}>
-        <Fact label={t("projects.config.selo")} help={t("projects.config.seloHelp")} isMono>
-          {m.selo ?? t("projects.config.seloUnknown")}
+        <Fact label={t("projects.config.selo")} help={t("projects.config.seloHelp")}>
+          <span className={styles.selo}>
+            <VersionCompare
+              {...selo}
+              developed={null}
+              note={m.selo === null ? t("projects.config.seloUnknown") : developedFlow !== null && selo.state !== "upToDate" ? t("projects.config.seloDeveloped", { version: developedFlow }) : undefined}
+            />
+            {selo.state === "behind" && (
+              <span className={styles.command}>
+                <code className={styles.mono}>{SETUP_UPDATE}</code>
+                <Button size="sm" variant="quiet" onClick={() => onCopy(SETUP_UPDATE)}>
+                  <CopyIcon />
+                  {t("projects.config.copy")}
+                </Button>
+              </span>
+            )}
+          </span>
         </Fact>
         <Fact label={t("projects.config.chat")} help={t("projects.config.chatHelp")}>
           {m.language.chat}

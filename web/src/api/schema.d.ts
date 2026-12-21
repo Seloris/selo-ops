@@ -7176,6 +7176,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plugin-versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The selo plugins' versions (app FR-44): the developed one of each plugin of the « selo » marketplace, read in the base checkout of the project that holds it (`project` BR-38), the installed ones with their state (`project` BR-39), the open sessions not archived using it « En retard » or « Inconnue » (`session` BR-101), and for selo-flow the projects « En retard » (`project` BR-40); with no such project, the installed selo plugins with no developed version and no session nor project listed */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The plugins' versions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PluginVersions"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/servers": {
         parameters: {
             query?: never;
@@ -11793,6 +11829,9 @@ export interface components {
             replyBlock: components["schemas"]["ReplyBlock"];
             isOutsideSelo: boolean;
             writtenBy: string | null;
+            plugins: {
+                [key: string]: string;
+            } | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -12112,6 +12151,9 @@ export interface components {
             replyBlock: components["schemas"]["ReplyBlock"];
             isOutsideSelo: boolean;
             writtenBy: string | null;
+            plugins: {
+                [key: string]: string;
+            } | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -12479,6 +12521,7 @@ export interface components {
             branch: string | null;
             baseBranch: string | null;
             seloVersion: string | null;
+            feedVersion: string | null;
             changedCount: number | null;
             unpushedCount: number | null;
             error: string | null;
@@ -12990,6 +13033,47 @@ export interface components {
             phone: boolean;
             /** Format: date-time */
             at: string | null;
+        };
+        PluginVersions: {
+            reference: components["schemas"]["PluginReference"];
+            plugins: components["schemas"]["PluginVersion"][];
+        };
+        PluginReference: {
+            projectId: string;
+            name: string;
+            root: string;
+            branch: string | null;
+        } | null;
+        PluginVersion: {
+            name: string;
+            developed: string | null;
+            installed: {
+                version: string;
+                state: components["schemas"]["VersionState"];
+            }[];
+            sessions: components["schemas"]["PluginSession"][];
+            projects: {
+                count: number;
+                behind: components["schemas"]["PluginProject"][];
+            } | null;
+        };
+        /** @enum {string} */
+        VersionState: "upToDate" | "behind" | "newer" | "unknown";
+        PluginSession: {
+            id: string;
+            title: string;
+            sessionState: components["schemas"]["SessionState"];
+            projectId: string;
+            projectName: string;
+            branch: string | null;
+            version: string | null;
+            /** @enum {string} */
+            state: "behind" | "unknown";
+        };
+        PluginProject: {
+            id: string;
+            name: string;
+            version: string;
         };
         ServersResponse: {
             projects: components["schemas"]["ServersProject"][];

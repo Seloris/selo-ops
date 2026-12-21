@@ -10,6 +10,8 @@ import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { SpecChip, SpecIcon, specColor } from "../../../shared/ui/SpecKind.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
+import { VersionCompare } from "../../../shared/ui/VersionCompare.tsx";
+import { versionCompareOf } from "../../../shared/lib/versions.ts";
 import {
   blueprintLists,
   dateOf,
@@ -39,6 +41,7 @@ function periodLabel(p: Period): string {
 // projects FR-05 to FR-09, FR-18 and FR-24: one project's view, in place of the cards.
 export function ProjectView({
   project: p,
+  developed,
   openPath,
   changelog,
   today,
@@ -55,6 +58,8 @@ export function ProjectView({
   onOpenSettings,
 }: {
   project: ProjectOverview;
+  // projects FR-05: the developed selo-flow and selo-feed (`project` BR-38), null when unknown.
+  developed: { flow: string | null; feed: string | null };
   // The file open in the panel, marked in the lists.
   openPath: string | null;
   changelog: ChangelogState;
@@ -217,8 +222,16 @@ export function ProjectView({
             <dd className={styles.mono}>{p.baseBranch ?? unknown}</dd>
           </div>
           <div>
-            <dt>{t("projects.view.selo")}</dt>
-            <dd className={styles.mono}>{p.seloVersion ?? unknown}</dd>
+            <dt>{t("projects.view.seloFlow")}</dt>
+            <dd>
+              <VersionCompare {...versionCompareOf(p.seloVersion, developed.flow)} />
+            </dd>
+          </div>
+          <div>
+            <dt>{t("projects.view.seloFeed")}</dt>
+            <dd>
+              <VersionCompare {...versionCompareOf(p.feedVersion, developed.feed)} />
+            </dd>
           </div>
           <div>
             <dt>{t("projects.view.git")}</dt>

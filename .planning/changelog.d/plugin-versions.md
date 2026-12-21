@@ -1,0 +1,1 @@
+- Ajouté — Selo Ops compare les versions des plugins selo de chaque session et de chaque projet avec celles développées dans selo-ops : un badge « En retard » sur les sessions à relancer, l'état de la version selo de chaque projet avec `/selo-flow:setup update` à copier, et une section « Plugins selo » dans Réglages. ([blueprint](blueprints/2026-12-21-plugin-versions.md))

@@ -37,6 +37,29 @@ describe("sessions writer and plugin versions", () => {
       expect(sessions[0]!.writtenBy).toBe("2.2.1");
     });
 
+    it("returns the selo plugins' versions the session recorded at its start", async () => {
+      // Arrange
+      ctx.seed.session({ ...buildSessionFile(), plugins: { "selo-flow": "3.23.0", "selo-feed": "3.13.0" } });
+
+      // Act
+      const { sessions } = await list();
+
+      // Assert
+      expect(sessions[0]!.plugins).toEqual({ "selo-flow": "3.23.0", "selo-feed": "3.13.0" });
+    });
+
+    it("returns no plugin versions for a session whose export recorded none, or a malformed record", async () => {
+      // Arrange
+      ctx.seed.session(buildSessionFile());
+      ctx.seed.session({ ...buildSessionFile(), plugins: { "selo-flow": 3 } as never });
+
+      // Act
+      const { sessions } = await list();
+
+      // Assert
+      expect(sessions.map((s) => s.plugins)).toEqual([null, null]);
+    });
+
     it("returns no writer version for a file written before the field existed", async () => {
       // Arrange
       ctx.seed.session(buildSessionFile());
@@ -61,6 +84,7 @@ describe("sessions writer and plugin versions", () => {
       // Assert
       expect(sessions).toHaveLength(1);
       expect(sessions[0]!.writtenBy).toBeNull();
+      expect(sessions[0]!.plugins).toBeNull();
     });
 
     it("returns the installed versions of selo-flow and selo-feed only, highest first", async () => {

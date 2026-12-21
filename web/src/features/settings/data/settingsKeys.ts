@@ -11,4 +11,6 @@ export const settingsKeys = {
   project: (projectId: string) => [...settingsKeys.projects, projectId] as const,
   // app FR-16: the VAPID public key a device subscribes with.
   pushKey: ["push-key"] as const,
+  // app FR-44: the selo plugins' versions, shared by « Réglages », the projects and Sessions live.
+  pluginVersions: ["plugin-versions"] as const,
 };

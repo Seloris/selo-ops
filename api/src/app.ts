@@ -87,6 +87,9 @@ import { createSessionService, worktreeKeyOf } from "./features/sessions/session
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
 import { remoteRoutes } from "./features/remote/remote.routes.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
+import { createReferenceReader } from "./features/plugin-versions/plugin-versions.reference.js";
+import { pluginVersionsRoutes } from "./features/plugin-versions/plugin-versions.routes.js";
+import { createPluginVersionService } from "./features/plugin-versions/plugin-versions.service.js";
 import type { SessionScreenReader } from "./features/sessions/sessions.screen.js";
 import type { SessionStopper } from "./features/sessions/sessions.stopper.js";
 import { createSettingsFile, isIgnoredByGit } from "./features/settings/settings.file.js";
@@ -215,6 +218,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const claudeSettings = createSettingsFile(claudeSettingsFile);
   // `session` BR-93, BR-94, `project` BR-20: the reviews validated, their passes and line comments.
   const reviewStore = createReviewStore({ appSettings, clock });
+  const installedPlugins = createInstalledPluginReader(claudePluginsFile);
   const sessions = createSessionService({
     opsExport,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
@@ -231,7 +235,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     nextLaunches: sessionNextLaunches,
     parents: sessionParents,
     orchestrators: sessionOrchestrators,
-    installedPlugins: createInstalledPluginReader(claudePluginsFile),
+    installedPlugins,
     claudeSettings,
     git: createGitDiffReader(),
     conversations: createConversationReader(attachmentsDir),
@@ -259,6 +263,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const autoCleanups = new Map<string, AutoCleanup>();
   const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots, landings: landingReader, folderOpener, lastAutoCleanup: (id) => autoCleanups.get(id) ?? null });
   const journal = createJournalService({ projects, opsExport, git: createGitDiffReader(), landings: sessionLandings });
+  // app FR-44: the selo plugins' versions against the developed ones (`project` BR-38).
+  app.use(pluginVersionsRoutes({ pluginVersions: createPluginVersionService({ projects, sessions, installed: installedPlugins, reference: createReferenceReader() }) }));
   const serverSettings = createServerSettingsStore(appSettings);
   const isFixedPortsForced = async (projectId: string) => (await serverSettings.read()).projects[projectId]?.isFixedPortsForced === true;
   app.use(projectsRoutes({ projects, journal, settingsOverview: settingsOverview ?? createSettingsOverviewService({ projects, git: createGitDiffReader(), manifests: createSeloFeedManifestReader({ pluginsFile: claudePluginsFile }), isFixedPortsForced }) }));

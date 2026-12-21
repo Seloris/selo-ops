@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPinned, type InstalledPlugin, type Session } from "../data/sessionView.ts";
+import { isPinned, type Session } from "../data/sessionView.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import {
   actionErrorText,
@@ -17,8 +17,11 @@ import {
   createdText,
   endingText,
   desktopLinkOf,
-  isPluginOutdated,
   modelText,
+  pluginLinesOf,
+  pluginMarkOf,
+  pluginMarksOf,
+  pluginMarkText,
   pluginsText,
   requestLineOf,
   fullTitleOf,
@@ -34,7 +37,6 @@ import {
   workLabel,
   shownBlockers,
   toneOf,
-  writtenByText,
 } from "./sessionText.ts";
 
 const NOW = Date.parse("2026-10-22T12:00:00.000Z");
@@ -115,6 +117,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     replyBlock: "working",
     isOutsideSelo: false,
     writtenBy: null,
+    plugins: null,
     createdAt: ago(60),
     updatedAt: ago(1),
     ...overrides,
@@ -693,16 +696,6 @@ describe("changedText", () => {
   });
 });
 
-describe("writtenByText", () => {
-  it("names the plugin version that wrote the session", () => {
-    expect(writtenByText(buildSession({ writtenBy: "2.2.1" }))).toBe("selo-feed 2.2.1");
-  });
-
-  it("reads « — » when the export gives no version", () => {
-    expect(writtenByText(buildSession())).toBe("—");
-  });
-});
-
 describe("pluginsText", () => {
   it("names each installed plugin with its version", () => {
     expect(
@@ -722,21 +715,87 @@ describe("pluginsText", () => {
   });
 });
 
-describe("isPluginOutdated", () => {
-  const installed: InstalledPlugin[] = [{ name: "selo-feed", versions: ["2.2.1"] }];
+describe("pluginMarkOf", () => {
+  const developed = [
+    { name: "selo-flow", developed: "3.23.0" },
+    { name: "selo-feed", developed: "3.13.0" },
+  ];
 
-  it("warns when the session was written by another version than the installed one", () => {
-    expect(isPluginOutdated(buildSession({ writtenBy: "2.1.0" }), installed)).toBe(true);
+  it("marks a session using a plugin behind, every such plugin in the marketplace's order", () => {
+    const mark = pluginMarkOf(buildSession({ plugins: { "selo-feed": "3.11.1", "selo-flow": "3.21.1" } }), developed);
+    expect(mark).toEqual({
+      kind: "behind",
+      plugins: [
+        { name: "selo-flow", version: "3.21.1", developed: "3.23.0", state: "behind" },
+        { name: "selo-feed", version: "3.11.1", developed: "3.13.0", state: "behind" },
+      ],
+    });
   });
 
-  it("stays quiet on an installed version, whichever of several", () => {
-    expect(isPluginOutdated(buildSession({ writtenBy: "2.2.1" }), installed)).toBe(false);
-    expect(isPluginOutdated(buildSession({ writtenBy: "2.1.0" }), [{ name: "selo-feed", versions: ["2.2.1", "2.1.0"] }] satisfies InstalledPlugin[])).toBe(false);
+  it("marks a lower patch as behind", () => {
+    expect(pluginMarkOf(buildSession({ plugins: { "selo-flow": "3.23.0", "selo-feed": "3.12.9" } }), developed)?.kind).toBe("behind");
   });
 
-  it("stays quiet with no version in the export or no selo-feed installed", () => {
-    expect(isPluginOutdated(buildSession(), installed)).toBe(false);
-    expect(isPluginOutdated(buildSession({ writtenBy: "2.1.0" }), [{ name: "selo-flow", versions: ["2.2.0"] }] satisfies InstalledPlugin[])).toBe(false);
+  it("leaves a session up to date or newer unmarked", () => {
+    expect(pluginMarkOf(buildSession({ plugins: { "selo-flow": "3.23.0", "selo-feed": "3.13.0" } }), developed)).toBeNull();
+    expect(pluginMarkOf(buildSession({ plugins: { "selo-flow": "3.24.0", "selo-feed": "3.13.0" } }), developed)).toBeNull();
+  });
+
+  it("marks an open selo session that recorded no version as unknown", () => {
+    expect(pluginMarkOf(buildSession({ plugins: null }), developed)).toEqual({ kind: "unknown" });
+    expect(pluginMarkOf(buildSession({ plugins: { "selo-flow": "dev", "selo-feed": "x" } }), developed)).toEqual({ kind: "unknown" });
+  });
+
+  it("leaves a session with one known plugin up to date and another unknown unmarked", () => {
+    expect(pluginMarkOf(buildSession({ plugins: { "selo-feed": "3.13.0" } }), developed)).toBeNull();
+  });
+
+  it("marks a closed session behind, never a closed one unknown", () => {
+    expect(pluginMarkOf(buildSession({ isClosed: true, plugins: { "selo-feed": "3.11.1" } }), developed)?.kind).toBe("behind");
+    expect(pluginMarkOf(buildSession({ isClosed: true, plugins: null }), developed)).toBeNull();
+  });
+
+  it("never marks an archived session, one outside selo or a launch", () => {
+    expect(pluginMarkOf(buildSession({ isArchived: true, plugins: { "selo-feed": "3.11.1" } }), developed)).toBeNull();
+    expect(pluginMarkOf(buildSession({ isOutsideSelo: true }), developed)).toBeNull();
+    expect(pluginMarkOf(buildSession({ flow: "launch" }), developed)).toBeNull();
+  });
+
+  it("marks nothing while no developed version is known", () => {
+    expect(pluginMarkOf(buildSession({ plugins: { "selo-feed": "1.0.0" } }), [{ name: "selo-feed", developed: null }])).toBeNull();
+    expect(pluginMarkOf(buildSession({ plugins: null }), [])).toBeNull();
+  });
+
+  it("keys the marks by session", () => {
+    const marks = pluginMarksOf([buildSession({ id: "a", plugins: { "selo-feed": "3.11.1" } }), buildSession({ id: "b", plugins: { "selo-flow": "3.23.0", "selo-feed": "3.13.0" } })], developed);
+    expect([...marks.keys()]).toEqual(["a"]);
+  });
+});
+
+describe("pluginMarkText", () => {
+  it("names the first plugin behind, each one with its developed version on hover", () => {
+    const text = pluginMarkText({
+      kind: "behind",
+      plugins: [
+        { name: "selo-flow", version: "3.21.1", developed: "3.23.0", state: "behind" },
+        { name: "selo-feed", version: "3.11.1", developed: "3.13.0", state: "behind" },
+      ],
+    });
+    expect(text.label).toBe("selo-flow 3.21.1");
+    expect(text.hint).toBe("selo-flow 3.21.1 · en retard\nDéveloppée : 3.23.0.\nselo-feed 3.11.1 · en retard\nDéveloppée : 3.13.0. Relance la session pour charger la nouvelle version.");
+  });
+
+  it("says « version inconnue »", () => {
+    expect(pluginMarkText({ kind: "unknown" }).label).toBe("version inconnue");
+  });
+});
+
+describe("pluginLinesOf", () => {
+  it("gives each plugin's version and state, unknown when the session recorded none", () => {
+    expect(pluginLinesOf(buildSession({ plugins: { "selo-feed": "3.13.0" } }), [{ name: "selo-flow", developed: "3.23.0" }, { name: "selo-feed", developed: "3.13.0" }])).toEqual([
+      { name: "selo-flow", version: null, developed: "3.23.0", state: "unknown" },
+      { name: "selo-feed", version: "3.13.0", developed: "3.13.0", state: "upToDate" },
+    ]);
   });
 });
 

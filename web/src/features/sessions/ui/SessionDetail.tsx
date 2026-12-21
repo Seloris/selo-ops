@@ -22,7 +22,9 @@ import { FileTree, LineCounts } from "./FileTree.tsx";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
 import { formatTokens, runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
-import { AwaitedIcon, BaseCheckoutTag, BugCountChip, ContextGauge, NoteText, OriginTag, PluginWarning, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
+import { VersionCompare } from "../../../shared/ui/VersionCompare.tsx";
+import { versionCompareOf } from "../../../shared/lib/versions.ts";
+import { AwaitedIcon, BaseCheckoutTag, BugCountChip, ContextGauge, NoteText, OriginTag, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { PinButton, NotifySwitch } from "./PinControls.tsx";
 import { DevNextButton, LaunchButton, LaunchedMark } from "./NextAction.tsx";
@@ -39,7 +41,7 @@ import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { answerSetOf, answersByWaitOf, composerAnswersOf, isAnswerComplete, type AnswerDraft } from "./waits.ts";
 import { noReviewReasonOf } from "./reviewView.ts";
 import { phaseText } from "./stepView.ts";
-import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, fullTitleOf, laneColor, nextCommands, requestLineOf, resumeCommand, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
+import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, fullTitleOf, laneColor, nextCommands, requestLineOf, resumeCommand, stageText, toneOf, workLabel, shownBlockers, stateLabel, type PluginLine } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
 
@@ -82,7 +84,7 @@ export function SessionDetail({
   projectName,
   newSessionModel,
   now,
-  isPluginOutdated,
+  pluginLines,
   foldedSections,
   actions,
   isFullscreen,
@@ -145,7 +147,8 @@ export function SessionDetail({
   // FR-66: the model a new session takes, « Modèle des sessions » (`settings` BR-11), worded.
   newSessionModel: string;
   now: number;
-  isPluginOutdated: boolean;
+  // sessions-live FR-233: one line per selo plugin, the version the session uses against the developed one.
+  pluginLines: PluginLine[];
   foldedSections: readonly DetailSection[];
   actions: SessionActions;
   isFullscreen: boolean;
@@ -663,11 +666,14 @@ export function SessionDetail({
         <span className={styles.mono}>{s.folder}</span>
         <span className={styles.key}>{t("sessions.detail.session")}</span>
         <span className={styles.mono}>{s.id}</span>
-        <span className={styles.key}>{t("sessions.detail.writtenBy")}</span>
-        <span className={styles.mono}>
-          {writtenByText(s)}
-          {isPluginOutdated && <PluginWarning session={s} />}
-        </span>
+        {pluginLines.map((p) => (
+          <Fragment key={p.name}>
+            <span className={styles.key}>{p.name}</span>
+            <span>
+              <VersionCompare {...versionCompareOf(p.version, p.developed)} />
+            </span>
+          </Fragment>
+        ))}
       </div>
     </Section>
   );

@@ -10,6 +10,8 @@ import { useNotifyChoice } from "../../settings/data/useNotifyChoice.ts";
 import { useSaveSettingsMutation } from "../../settings/data/useSaveSettingsMutation.ts";
 import { useSaveSoundsMutation } from "../../settings/data/useSaveSoundsMutation.ts";
 import { useSettingsQuery } from "../../settings/data/useSettingsQuery.ts";
+import { usePluginVersionsQuery } from "../../settings/data/usePluginVersionsQuery.ts";
+import { copyText } from "../../../shared/lib/clipboard.ts";
 import { SettingsDialog } from "../../settings/ui/SettingsDialog.tsx";
 import { refusedPaths, refusedVault } from "../../settings/ui/settingsForm.ts";
 import { shownVersions } from "../data/appVersion.ts";
@@ -192,6 +194,8 @@ export function AppLayout() {
   // app FR-08: the settings window, read from the file at each opening (its time as the query's key), null while closed.
   const [settingsOpening, setSettingsOpening] = useState<number | null>(null);
   const settingsQuery = useSettingsQuery(settingsOpening);
+  // app FR-44: the same cache as the projects' and Sessions live's.
+  const pluginVersions = usePluginVersionsQuery();
   const saveSettings = useSaveSettingsMutation();
   // app FR-11: the toast's id, and whether a setting of `env` changed, which only the next sessions read.
   const [savedToast, setSavedToast] = useState<{ id: number; isEnv: boolean } | null>(null);
@@ -308,7 +312,9 @@ export function AppLayout() {
             refused={saveSettings.isError ? refusedPaths(saveSettings.error.cause, saveSettings.variables) : {}}
             vaultRefused={saveSettings.isError ? refusedVault(saveSettings.error.cause, saveSettings.variables) : null}
             desktopMode={desktopMode()}
+            plugins={{ data: pluginVersions.data, error: pluginVersions.isError ? pluginVersions.error.message || t("settings.dialog.errorUnknown") : null }}
             onDesktopMode={switchDesktopMode}
+            onCopy={copyText}
             onSave={(changes) =>
               saveSettings.mutate(changes, {
                 // app FR-11: the window closes, a toast says so.

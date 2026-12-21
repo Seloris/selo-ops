@@ -378,6 +378,9 @@ export const sessionSchema = z
     isOutsideSelo: z.boolean(),
     // The version of the selo-feed plugin that wrote the session's export file; null outside selo or in an older export.
     writtenBy: z.string().nullable(),
+    // `session` BR-101: the selo plugins' versions the session loaded, by name; null outside selo, for a launch the export
+    // has not seen yet, or in an export that recorded none.
+    plugins: z.record(z.string(), z.string()).nullable(),
     // `session` BR-15: the first dated line of its transcript, else its oldest run kept, else its process's start.
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
