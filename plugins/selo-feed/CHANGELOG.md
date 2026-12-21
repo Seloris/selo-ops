@@ -2,12 +2,24 @@
 
 Why each change to the ops export exists. Newest first. The export's history before this plugin is in `plugins/selo-flow/CHANGELOG.md` (2.0.0 to 2.0.3).
 
-## 2026-12-19 — selo-feed: step marks and the dev plan in the export (Selo Ops #273)
+## 2026-12-21 — selo-feed 3.12.0: the export reads a detached project's selo home
+
+A detached project keeps selo's files in `.selo/`, a repository of its own nested in the checkout and left out by `.git/info/exclude` (selo-flow's `rules.md` « A detached project », blueprint `2026-12-19-detached-project.md`). The export saw no `selo.yaml` at its root and wrote it as a plain root. Plain and attached roots are unchanged.
+
+- **The project file**: a detached root is a selo root (from its checkout, a sub-folder or inside `.selo/`), with a new `detached` field (`false` elsewhere). Its blueprints, sheets and mockups are read under `.selo/.planning/` and given from the checkout (`.selo/.planning/…`, so a next prompt opens from the root); a blueprint's draft state, a sheet's last commit, a stage's sha and a mockup's committed state come from the companion's git; `changedCount` counts both repositories' uncommitted files. A selo worktree reads its own `.selo/` worktree.
+- **The session file**: an edit under `.selo/.planning/` names the run's blueprint and sheets; the dirty files include the companion's; a commit in the companion (`git -C .selo commit`, or from inside `.selo/`) is found in the companion's log, marked `companion: true`, its `Spec:` line read, a stage commit moving its build's step; a command committing in both repositories gives both commits, the project's first. A prompt naming `.planning/blueprints/…` finds the blueprint in the home.
+- `scripts/manifest.mjs`, `spec-check.mjs` and `commit-hook.mjs`, byte-identical copies of selo-flow's, follow its selo home (`seloHome`, `findHome`, the manifest's `home` and `detached`, the commit hook's refusal of a selo path or a `Spec:`/`Code:` line in a project commit, `missingCompanion`, the warning on a companion without the base branch). Tests: `tests/detached.test.mjs`.
+
+Version 3.12.0.
+
+## 2026-12-21 — selo-feed 3.12.0: step marks and the dev plan in the export (Selo Ops #273)
 
 selo-flow's ` --step-by-step` (`reference/rules-step-by-step.md`) ends each step turn on `ops.mjs step {plan|file|change|done} {plan file}`, the plan written as JSON outside the repository. Selo Ops needs the plan and the step to show the plan, the file waiting and its state.
 
 - **`run.stepByStep`**, `{ step, file, plan, at }`: set on the run of the command at each step mark, `plan` the plan file's JSON as written. A missing file, one past 256 KB, one that is no JSON object with a `files` array, or a mark with no path keeps the last; a run that never marked a step has no such field. A plain root ignores the mark, as it ignores `mark`.
 - **The hook** no longer leaves early on a Bash call that is a step mark; `ops.mjs step …` itself does nothing.
+
+Version 3.12.0.
 
 ## 2026-12-16 — selo-feed 3.11.1: the manifest copy no longer refuses a skinned project
 
