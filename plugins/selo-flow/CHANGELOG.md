@@ -2,6 +2,30 @@
 
 Why each rule of the process exists. A rule changes with the case that motivated it; the entry says which. Newest first.
 
+## 2026-12-21 — selo-flow 3.24.0: a detached project's selo home in the vault; planning: project keeps its .planning in its repository
+
+Two changes to a detached project, released together. Its selo home needed a private companion repository, when the person already has one, versioned and synced: Selo Ops' vault (`project` BR-37, blueprint `2026-12-21-companion-vault.md`). And detaching took everything out, when a team (Kookiz, Selo Ops #289) versions its own specs, blueprints, mockups and changelog in `.planning/`, with `Spec:` lines: only selo's manifest and instructions had to leave its repository (`project` BR-41, blueprint `2026-12-21-partial-detach.md`). A project already detached in `.selo/` is read and landed as before, no migration; an attached project is unchanged.
+
+The home in the vault:
+
+- **The selo home** (`manifest.mjs`): `{vault}/Artefacts/{folder}`, on the vault's current branch, recorded in the project's git folder (`{git-common-dir}/selo/home.json`), never in its checkout; the resolved manifest adds `vault`. A worktree holds the vault's own worktree at `{worktree}/.selo`, on `{folder}/{branch}`. `spec-check`, `instructions.mjs` and the launcher follow; the launcher runs only the base checkout that records its home.
+- **`landing.mjs`**: `home {vault} {folder} [--existing]` makes and records the home (`--existing`: the same project on a second machine), a taken folder or branch name refused; `land` lands nothing (exit 3) while the vault is on no branch or mid-merge, -rebase or -cherry-pick.
+- **The commit hook** keeps a commit made in the vault to the project's folder, never the person's notes.
+- **`/selo-flow:setup detached`** takes the vault when Selo Ops has one, else the shared companion in `.selo/`; a conversion too.
+
+`planning: project`:
+
+- **The manifest**: a detached project's `planning: project` (`home` by default) keeps `.planning/` at the checkout's root, tracked in the project's repository; the home holds only `selo.yaml`, the instructions, the rules, `VERSION` and the launcher. The resolved `planning` is the folder holding `.planning/`, given to scripts by `findPlanning(dir)`. Another value, or `project` on an attached project: a warning, ignored.
+- **`spec-check`** reads the sheets and blueprints at the root; `--merge` and `--renumber` work in the project's repository.
+- **The commit hook**: a project commit may hold `.planning/…` and a `Spec:` line, checked as attached; another selo path or a `Code:` line is still refused, and so is a companion commit taking a file of the home's `.planning/`, by its folder too (its removal passes). The mode is read from the home: from a session opened in the vault, and in a worktree whose companion is not made yet. In every detached mode, a `git -C {dir} add` before the commit now counts as a `git add` does.
+- **Landing**: the fragment is read from the project's branch, and the project's squash keeps its `Spec:` line, and `resync`'s `--note`.
+- **`/selo-flow:setup detached --planning project`**: writes the key and no `/.planning/` exclude line. Converting moves only `selo.yaml`, the tracked `VERSION` and launcher, and the `component` block of each component's `CLAUDE.md`; `.planning/`, the root `CLAUDE.md`, `.claude/rules/` and `.claude/settings.json` stay as they are.
+- **Putting a setup back** (`setup/detached.md`), whatever the mode: untracked files copied back from the home, tracked ones restored, the home removed last, once both are checked; a `git restore` naming an untracked `selo.yaml` restored nothing, and the home then went with the only copy.
+- **`/selo-flow:setup update`** writes a missing `.planning/` file at the root, in a project commit, and rewrites only the `detached` block of a converted home's `CLAUDE.md`.
+- **Rules**: `rules.md` « A detached project », `rules-worktree.md`, `rules-landing.md`, `docs/manifest.md`, `templates/detached.md`. Tests: `manifest`, `spec-check` (commit hook included), `landing`, `launcher`, `instructions`. selo-feed's copies follow.
+
+Version 3.24.0.
+
 ## 2026-12-21 — selo-flow 3.23.0: one shared companion, one folder per detached project; setup detached converts an attached project
 
 A person with several detached projects needed one private repository per project, and a project already set up with selo had no way to become detached but by hand. The companion is now shared: each detached project holds one folder of it on its own branch (`project` BR-28, BR-29, blueprint `shared-companion`), and `/selo-flow:setup detached` converts an attached project (`project` BR-23). A companion of its own, made before, is read and landed as before: no migration.

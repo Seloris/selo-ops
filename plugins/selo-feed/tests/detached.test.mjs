@@ -390,3 +390,60 @@ test("hooks in a vault-home project: an edit in the home names the run's sheet, 
     rmSync(ops, { recursive: true, force: true });
   }
 });
+
+// A partially detached project (`planning: project`, `project` BR-41): `.planning/` at the root, tracked in the
+// project's repository; the companion `.selo/` holds the manifest and the components' instructions only.
+const partial = () => {
+  const { dir, home, g, h } = detached();
+  write(join(home, "selo.yaml"), "name: d\nplanning: project\ncomponents:\n  - {name: api, path: api}\n");
+  h("rm", "-rq", ".planning");
+  h("add", ".");
+  h("commit", "-q", "-m", "planning: project");
+  write(join(dir, ".planning", "pages", "home.md"), "# Home\n\nRoute: `/`\n\n## List\n\n- **FR-01** — Lists todos.\n");
+  write(join(dir, ".planning", "domain", "todo.md"), "# Todo\n\n- **BR-01** — a todo has a title\n");
+  write(join(dir, ".planning", "blueprints", `${NAME}.md`), blueprint());
+  write(join(dir, ".planning", "mockups", "2026-10-20-list.html"), '<html><head><title>List</title><meta name="selo:mockup" content="validated"></head></html>');
+  g("add", ".planning");
+  g("commit", "-q", "-m", "docs(due-date): blueprint");
+  return { dir, home, g, h };
+};
+const ROOT_BP = `.planning/blueprints/${NAME}.md`;
+
+test("scanProject exports a partially detached root: its sheets, blueprints and mockups read at the root (BR-41)", () => {
+  const { dir, g } = partial();
+  write(join(dir, ".planning", "blueprints", "2026-10-22-draft.md"), blueprint().replace("# Due dates", "# Draft"));
+  write(join(dir, ".planning", "mockups", "2026-10-23-new.html"), "<html><head><title>New</title></head></html>");
+  const p = scanProject(dir);
+  assert.equal(p.error, null);
+  assert.equal(p.detached, true);
+  assert.equal(p.manifest.name, "d");
+  const bp = p.blueprints.find((b) => b.name === NAME);
+  assert.equal(bp.file, ROOT_BP);
+  assert.equal(bp.next.prompt, `/selo-flow:build ${ROOT_BP}`);
+  assert.equal(p.blueprints.find((b) => b.name === "2026-10-22-draft").state, "draft");
+  const home_ = p.sheets.find((s) => s.slug === "home");
+  assert.equal(home_.file, ".planning/pages/home.md");
+  assert.equal(home_.lastCommit.subject, "docs(due-date): blueprint");
+  assert.deepEqual(p.mockups.map((m) => [m.file, m.committed]), [[".planning/mockups/2026-10-20-list.html", true], [".planning/mockups/2026-10-23-new.html", false]]);
+  // A stage committed in the project's repository gives the stage its sha.
+  g("add", ".planning");
+  g("commit", "-q", "-m", "feat(due-date): api — optional due date", "-m", `Spec: pending (${ROOT_BP})`);
+  const sha = g("log", "-1", "--format=%h").trim();
+  assert.equal(scanProject(dir).blueprints.find((b) => b.name === NAME).stages[0].sha, sha);
+});
+
+test("a partially detached root: parsePrompt reads the root's blueprint, an edit of a root sheet names the run's sheets", () => {
+  const { dir } = partial();
+  write(join(dir, ".planning", "blueprints", `${NAME}.md`), blueprint("- [x] Stage 1 — api\n- [ ] Review\n- [ ] Spec merged"));
+  assert.equal(parsePrompt(`/selo-flow:build ${ROOT_BP}`, dir).step, "review");
+  const ops = mkdtempSync(join(tmpdir(), "selo-feed-ops-"));
+  const base = { session_id: "p1", cwd: dir };
+  const session = () => JSON.parse(readFileSync(join(ops, "sessions", "p1.json"), "utf8"));
+  hook(ops, { ...base, hook_event_name: "SessionStart" });
+  hook(ops, { ...base, hook_event_name: "UserPromptSubmit", prompt: "/selo-flow:fastlane due dates" });
+  hook(ops, { ...base, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: join(dir, ".planning", "pages", "home.md") } });
+  hook(ops, { ...base, hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: join(dir, ".planning", "blueprints", `${NAME}.md`) } });
+  assert.deepEqual(session().current.sheets, ["home"]);
+  assert.equal(session().current.blueprint, NAME);
+  assert.deepEqual(session().touchedFiles, [".planning/pages/home.md", ROOT_BP]);
+});

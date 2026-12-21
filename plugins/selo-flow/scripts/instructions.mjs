@@ -10,7 +10,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findRoot, missingCompanion, seloHome, vaultOf } from "./manifest.mjs";
+import { findPlanning, findRoot, missingCompanion, seloHome, vaultOf } from "./manifest.mjs";
 
 // A rule file's front matter: its `description` and `paths` (block list or inline), or null without one.
 const frontMatter = (text) => {
@@ -55,7 +55,11 @@ export function instructions(cwd) {
   const claude = join(home, "CLAUDE.md");
   if (!existsSync(claude) && !pointers.length) return null;
   const where = vault && home === vault.home ? `\`${at}/\`, this project's folder of the person's vault \`${vault.companion.replace(/\\/g, "/")}\` (a repository of its own, never in the project's history; its commits touch this folder only)` : at === ".selo" ? "\`.selo/\` (a repository of its own, never in the project's history)" : `\`${at}/\`, this project's folder of the shared companion \`.selo/\` (a repository of its own, never in the project's history; its commits touch this folder only)`;
-  const head = `selo, a detached project: its instructions live in its selo home ${where} and hold as if they sat at the root. Paths they give from the root (\`.planning/…\`, \`selo.yaml\`, \`VERSION\`) are under \`${at}/\`.`;
+  // `planning: project` (`project` BR-41): `.planning/` is the project's own, at its root.
+  const planning = findPlanning(root) === root;
+  const head = planning
+    ? `selo, a detached project: its instructions live in its selo home ${where} and hold as if they sat at the root. Paths they give from the root (\`selo.yaml\`, \`VERSION\`) are under \`${at}/\`; its \`.planning/…\` (specs, blueprints, mockups, changelog) is the project's own, at the root, committed with its code and its \`Spec:\` line (\`planning: project\`).`
+    : `selo, a detached project: its instructions live in its selo home ${where} and hold as if they sat at the root. Paths they give from the root (\`.planning/…\`, \`selo.yaml\`, \`VERSION\`) are under \`${at}/\`.`;
   const tail = pointers.length ? `\n\n## Rules\n\n${pointers.join("\n")}` : "";
   if (!existsSync(claude)) return `${head}${tail}`;
   const text = readFileSync(claude, "utf8").trim();

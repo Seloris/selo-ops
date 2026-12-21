@@ -2,6 +2,25 @@
 
 Why each change to the ops export exists. Newest first. The export's history before this plugin is in `plugins/selo-flow/CHANGELOG.md` (2.0.0 to 2.0.3).
 
+## 2026-12-21 — selo-feed 3.14.0: the export reads a selo home in the vault, and a detached project's own .planning
+
+selo-flow 3.24.0 puts a detached project's selo home in the person's vault (`project` BR-37) and, under `planning: project`, leaves its `.planning/` in its own repository (`project` BR-41). The export read the home under `.selo/` only, and `.planning/` always in the home. Plain and attached roots, and a home in `.selo/`, are unchanged.
+
+- **A home in the vault** (`ops.mjs`): from the base checkout, its files' paths are absolute (`{vault}/Artefacts/{folder}/.planning/…`), since they lie outside it, and git about them runs in the vault; a next prompt still names `.planning/blueprints/…`. A commit in the vault is marked `companion: true`. A worktree's home, `.selo/Artefacts/{folder}/`, is given from the checkout.
+- **`planning: project`** (`ops.mjs`): the blueprints, sheets and mockups, and their git state, are read at the root, as an attached project's; an edit there names the run's blueprint and sheets.
+- `scripts/manifest.mjs`, `spec-check.mjs` and `commit-hook.mjs`, byte-identical copies of selo-flow's, follow both. Tests: `tests/detached.test.mjs`.
+
+Version 3.14.0.
+
+## 2026-12-21 — selo-feed 3.14.0: a session's selo plugin versions and a project's selo version in the export
+
+Selo Ops compares the selo plugins' versions of each session and each project with the version being developed in selo-ops (blueprint `2026-12-21-plugin-versions.md`, `project` BR-38 to BR-40, `session` BR-101). The session file only gave `writtenBy`, the selo-feed that last wrote it, never the versions the session loaded; the project file never gave the manifest's `selo` field.
+
+- **The session file**: `plugins`, `{ "{name}": "{version}" }`, written at a `SessionStart` of source `startup` or `resume` (a resumed session loads the plugins installed now), kept by a compaction or a clear: each `{name}@selo` of Claude Code's `installed_plugins.json`, the install of the session's checkout (or of its main checkout) before the user's, another project's never; selo-feed's own version as loaded. A session started before 3.14.0 has none. `pluginsOf(root)` in `ops.mjs`.
+- **The project file**: `manifest.selo`, the manifest's `selo:` version, `null` when absent. Additive, no schema bump.
+
+Version 3.14.0.
+
 ## 2026-12-21 — selo-feed 3.13.0: the export reads a detached project's folder of a shared companion
 
 selo-flow 3.23.0 shares one companion between a person's detached projects, each in its folder `.selo/{folder}/` on its own branch (`project` BR-28, BR-29), and converts an attached project into a detached one (BR-23). The export read the home at `.selo/` only. A companion of its own, made before, reads as before.

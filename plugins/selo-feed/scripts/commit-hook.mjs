@@ -12,6 +12,9 @@
 // companion commit that names or stages a path outside that folder is refused too; its spec checks read the folder.
 // A home in the vault (`project` BR-37): a commit in the vault (`git -C {vault} commit …`, from the project's session)
 // is its companion's, refused when it names or stages a path outside `Artefacts/{folder}/` (LifeOS's notes included).
+// Under `planning: project` (`project` BR-41), a project commit may name the root's `.planning/…` and carry a `Spec:`
+// line (its spec ids checked as attached; a `Code:` line and the other selo paths still refused), and a companion
+// commit naming or staging a file of the home's `.planning/` (by its folder too; a removal aside) is refused.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -42,10 +45,12 @@ export const namedFiles = (command) => {
 };
 
 // The paths a `git add` before the commit stages in the same command: the hook runs before it, so they are not staged yet.
+// A `git -C {dir} add` counts when the commit names the same `-C` (else it stages in another repository).
 export const addedFiles = (command) => {
   const b = bare(command);
   const before = b.slice(0, Math.max(0, b.search(/\bcommit\b/)));
-  return [...before.matchAll(/\bgit\s+add\s+([^;&|]*)/g)].flatMap((m) => m[1].split(/\s+/).filter((f) => f && f !== '""' && !f.startsWith("-")));
+  const dir = /\bgit\s+-C\s+(\S+)[^;&|]*\scommit\b/.exec(b)?.[1];
+  return [...before.matchAll(/\bgit(?:\s+-C\s+(\S+))?\s+add\s+([^;&|]*)/g)].filter((m) => !m[1] || m[1] === dir).flatMap((m) => m[2].split(/\s+/).filter((f) => f && f !== '""' && !f.startsWith("-")));
 };
 
 // The commit message as the hook reads it: the command, plus the message file of `-F` / `--file`, resolved from
@@ -83,16 +88,17 @@ export function messageOf(command, cwd) {
 // The selo paths among a detached project's commit files, each given absolute: under its selo home `.selo/`, or a
 // selo file another rule names at a checkout's root (`.planning/…`, `selo.yaml`, `VERSION`, `selo-run.mjs`), which
 // a detached project keeps under `.selo/`: a stray copy at the root is never the team's. Returned from the checkout.
+// `planning: true` (`planning: project`, `project` BR-41): the root's `.planning/` is the project's, never refused.
 const ROOT_SELO = /^(?:\.planning(?:\/|$)|selo\.yaml$|VERSION$|selo-run\.mjs$)/;
-export const seloPaths = (files, checkout) =>
+export const seloPaths = (files, checkout, { planning = false } = {}) =>
   (files ?? [])
     .map((f) => relative(checkout, f).replace(/\\/g, "/"))
     .filter((r) => r && !r.startsWith("../") && r !== ".." && !isAbsolute(r))
-    .filter((r) => /^\.selo(?:\/|$)/.test(r) || ROOT_SELO.test(r));
+    .filter((r) => /^\.selo(?:\/|$)/.test(r) || (ROOT_SELO.test(r) && !(planning && /^\.planning(?:\/|$)/.test(r))));
 
 // A selo line of a commit message (`Spec:`, `Code:`), at a line's start or a quoted message's: never in a detached
-// project's own history.
-export const seloLines = (message) => [...new Set([...(message ?? "").matchAll(/(?:^|\n|["'])[ \t]*(Spec|Code):[ \t]*\S/g)].map((m) => `${m[1]}:`))];
+// project's own history; under `planning: project` (BR-41) its `Spec:` line is the team's, only `Code:` refused.
+export const seloLines = (message, { planning = false } = {}) => [...new Set([...(message ?? "").matchAll(/(?:^|\n|["'])[ \t]*(Spec|Code):[ \t]*\S/g)].map((m) => `${m[1]}:`))].filter((l) => !(planning && l === "Spec:"));
 
 // `askSpec: false`: a detached project's own commit, which carries no `Spec:` line.
 export function commitWarnings(command, files, message = command, { askSpec = true } = {}) {
@@ -151,13 +157,14 @@ export async function specWarnings(root, command, files) {
   return warnings;
 }
 
-const gitFiles = (root, ...args) => {
+const gitLines = (root, ...args) => {
   try {
-    return execFileSync("git", ["diff", "--name-only", ...args], { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
+    return execFileSync("git", args, { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
   } catch {
     return null;
   }
 };
+const gitFiles = (root, ...args) => gitLines(root, "diff", "--name-only", ...args);
 const staged = (root) => gitFiles(root, "--cached");
 // The tracked files a commit deletes: a named path commits the disk (gone from it), a staged one the index (`git rm`).
 const deleted = (root, named) => gitFiles(root, "--no-renames", "--diff-filter=D", ...(named ? ["HEAD"] : ["--cached"])) ?? [];
@@ -173,7 +180,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   const command = String(event.tool_input?.command ?? "");
   if (!isCommit(command)) process.exit(0);
-  const { findRoot, seloHome, missingCompanion, vaultOf, vaultHomeAt } = await import("./manifest.mjs");
+  const { findRoot, planningValue, seloHome, missingCompanion, vaultOf, vaultHomeAt } = await import("./manifest.mjs");
   // The repository the command commits in: a commit in another repository is none of this project's.
   const cwd = event.cwd ?? process.cwd();
   const dir = resolve(cwd, commandDir(command));
@@ -207,6 +214,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const cdir = !loose && inside(checkout, companion) ? relative(checkout, companion).replace(/\\/g, "/") : companion.replace(/\\/g, "/");
   // A detached project: its companion's commits are selo's (checked from the home), the checkout's are the team's.
   const project = !loose && home !== checkout && !inside(companion, resolve(at));
+  // `planning: project` (BR-41): the `.planning/` of a detached project is its checkout's, checked as attached.
+  // Read from the home: a worktree without its companion has none, its base checkout's says it.
+  let modeHome = home;
+  if (lost) {
+    try {
+      modeHome = seloHome(lost.base);
+    } catch {
+      // two projects' folders checked out: the full guard kept
+    }
+  }
+  const planning = home !== checkout && planningValue(modeHome) === "project";
   const root = project ? checkout : home;
   const cached = namedFiles(command) === null ? staged(project ? checkout : companion) : null;
   let files = namedFiles(command) ?? (cached === null ? null : [...new Set([...cached, ...addedFiles(command)])]);
@@ -217,8 +235,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const absolute = [...(namedFiles(command) ?? addedFiles(command)).map((f) => resolve(at, f)), ...(cached ?? []).map((f) => resolve(root, f))];
     // A selo path the commit deletes takes selo out of the history: a converted project's removal commit (setup detached).
     const gone = new Set(seloPaths(deleted(root, namedFiles(command) !== null).map((f) => resolve(root, f)), checkout));
-    const paths = seloPaths(absolute, checkout).filter((p) => !gone.has(p));
-    const lines = seloLines(message ?? command);
+    const paths = seloPaths(absolute, checkout, { planning }).filter((p) => !gone.has(p));
+    const lines = seloLines(message ?? command, { planning });
     const why = [paths.length && `names or stages ${paths.join(", ")}`, lines.length && `has a ${lines.join(" / ")} line`].filter(Boolean);
     if (why.length)
       output({ permissionDecision: "deny", permissionDecisionReason: `selo: this detached project's history holds nothing of selo, and this commit ${why.join(" and ")}. Selo's files and lines go to the companion: unstage them (\`git restore --staged -- {paths}\`), give the project's commit a message in the team's convention, and commit the selo files in the companion with \`git -C ${cdir} add {files}\`, \`git -C ${cdir} commit …\`${lost ? ` (this worktree has no companion yet: \`node \${CLAUDE_PLUGIN_ROOT}/scripts/landing.mjs companion ${checkout.replace(/\\/g, "/")}\`)` : ""}.` });
@@ -232,7 +250,23 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       output({ permissionDecision: "deny", permissionDecisionReason: `selo: this project's companion commits touch its folder \`${folder}/\` only (\`project\` BR-29), and this commit names or stages ${outside.join(", ")}, outside it: unstage it (\`git -C ${cdir} restore --staged -- {paths}\`) and commit the folder's files only, \`git -C ${cdir} commit --only -m "{subject}" -m "{body}" -- ${folder}/{paths}\`.` });
     if (files !== null) files = absolute.map((p) => relative(home, p).replace(/\\/g, "/"));
   }
-  const warnings = [...commitWarnings(command, files, message, { askSpec: !project }), ...(project ? [] : await specWarnings(root, message ?? command, files))];
+  if (!project && planning) {
+    // Under `planning: project`, the home holds no `.planning/`: a companion commit staging one is refused.
+    // A folder holding it (the home, `.planning/` itself) stands for the files the commit takes there: the tracked ones
+    // changed, and, named on a `git add`, the untracked ones. A removal passes.
+    const area = join(home, ".planning");
+    const added = addedFiles(command).map((f) => resolve(at, f));
+    const absolute = [...(namedFiles(command)?.map((f) => resolve(at, f)) ?? added), ...(cached ?? []).map((f) => resolve(companion, f))];
+    const holds = (p) => inside(p, area);
+    const gone = new Set(deleted(companion, namedFiles(command) !== null).map((f) => resolve(companion, f)));
+    const changed = absolute.some(holds) ? (gitFiles(companion, "--no-renames", "--diff-filter=d", "HEAD", "--", area) ?? gitFiles(companion, "--cached", "--", area) ?? []) : [];
+    const untracked = added.some(holds) ? (gitLines(companion, "ls-files", "--others", "--exclude-standard", "--", area) ?? []) : [];
+    const files = [...absolute.filter((p) => inside(area, p) && !holds(p) && !gone.has(p)), ...[...changed, ...untracked].map((f) => resolve(companion, f))];
+    const stray = [...new Set(files.map((p) => relative(companion, p).replace(/\\/g, "/")))];
+    if (stray.length)
+      output({ permissionDecision: "deny", permissionDecisionReason: `selo: this project keeps its .planning/ in its own repository (\`planning: project\`, \`project\` BR-41), and this companion commit names or stages ${stray.join(", ")}: unstage it (\`git -C ${cdir} restore --staged -- {paths}\`) and write the file at the checkout's root, \`.planning/…\`, committed with the project's code.` });
+  }
+  const warnings = [...commitWarnings(command, files, message, { askSpec: !project || planning }), ...(project && !planning ? [] : await specWarnings(root, message ?? command, files))];
   if (warnings.length === 0) process.exit(0);
   output({ additionalContext: `selo commit check (a warning, the commit is not blocked):\n- ${warnings.join("\n- ")}` });
 }

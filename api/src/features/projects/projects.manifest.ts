@@ -19,6 +19,14 @@ export function baseBranchOf(text: string | null): string | null {
   return unquoted === "" ? DEFAULT_BASE_BRANCH : unquoted;
 }
 
+// `project` BR-41: where a detached project's `.planning/` lies, the `planning` key read as the base branch is: `project`
+// keeps it at the checkout's root, any other value or none in the selo home.
+const PLANNING_LINE = /^planning:[ \t]*("[^"\r\n]*"|'[^'\r\n]*'|(?:[^\s#][^\r\n]*?)?)(?:[ \t]+#[^\r\n]*)?[ \t]*(?=\r?$)/gm;
+export function isProjectPlanning(text: string): boolean {
+  const value = [...text.matchAll(PLANNING_LINE)].pop()?.[1]?.trim() ?? "";
+  return (/^(["']).*\1$/.test(value) ? value.slice(1, -1) : value) === "project";
+}
+
 // The manifest with only the key's value replaced, every other byte kept (one space after the key when it had none); a
 // manifest without the key gets it after its `name:` line (first otherwise), in the file's line ending.
 export function withBaseBranch(text: string, branch: string): string {

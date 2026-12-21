@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
-import { MANIFEST_FILE } from "./projects.manifest.js";
+import { isProjectPlanning, MANIFEST_FILE } from "./projects.manifest.js";
 
 // `project` BR-21: a detached project's companion, a clone nested in each of its checkouts.
 export const HOME_DIR = ".selo";
+const PLANNING_DIR = ".planning";
 // `project` BR-37: a detached project's home in the person's vault, `{vault}/Artefacts/{folder}`, which the project's git
 // common dir records (`selo/home.json`, `{vault, folder}`), never a file of its checkout.
 export const VAULT_HOME_DIR = "Artefacts";
@@ -94,6 +95,24 @@ export function seloHome(root: string): string {
 
 export const isDetached = (root: string): boolean => seloHome(root) !== root;
 
+// `project` BR-41: the folder holding a checkout's `.planning/`: the checkout itself when attached, or when its home's
+// `selo.yaml` says `planning: project`; else its selo home. Read on each call, as the manifest is.
+export function planningHome(root: string): string {
+  const home = seloHome(root);
+  if (home === root) return root;
+  try {
+    return isProjectPlanning(readFileSync(join(home, MANIFEST_FILE), "utf8")) ? root : home;
+  } catch {
+    return home;
+  }
+}
+
+// A detached checkout holding its own `.planning/` (BR-41): the export gives its `.planning/…` paths from the root.
+export const isPlanningInProject = (root: string): boolean => {
+  const home = seloHome(root);
+  return home !== root && planningHome(root) === root;
+};
+
 // A detached checkout's companion: the clone's top (`.selo/`, where its git runs), its project's folder (null for a
 // companion of its own) and the companion's base branch, `{folder}/{baseBranch}` (else `{baseBranch}`). Null attached.
 // A home in the vault (`project` BR-37): the vault (a worktree's `.selo/`), `Artefacts/{folder}`, the vault's checked-out
@@ -128,12 +147,13 @@ export function homePrefix(root: string): string {
 }
 
 // A selo file of the checkout as another rule names it at the root (`.planning/…`, `selo.yaml`, `VERSION`), at the same
-// path under its home; a path the export already gives from the checkout (`.selo/{folder}/.planning/…`) is kept as it is,
-// and so is an absolute one (a vault home's file, `project` BR-37).
+// path under its home (`.planning/…` under planningHome, `project` BR-41); a path the export already gives from the
+// checkout (`.selo/{folder}/.planning/…`) is kept as it is, and so is an absolute one (a vault home's file, BR-37).
 export function seloPath(root: string, file: string): string {
   if (isAbsolute(file)) return resolve(file);
   const rel = file.replace(/\\/g, "/");
   if (rel === HOME_DIR || rel.startsWith(`${HOME_DIR}/`)) return join(root, file);
+  if (rel === PLANNING_DIR || rel.startsWith(`${PLANNING_DIR}/`)) return join(planningHome(root), file);
   return join(seloHome(root), file);
 }
 
@@ -143,4 +163,4 @@ export const codeOf = (body: string): string | null => [...body.matchAll(CODE_LI
 
 // What an agent's prompt adds to a `.planning/…` path it names, so that a detached project's files are found.
 export const HOME_NOTE =
-  "in a detached project under its selo home: the folder {vault}/Artefacts/{folder} its git common dir's selo/home.json names ({worktree}/.selo/Artefacts/{folder} in a worktree), else .selo/{folder}/ when its checkout holds .selo/{folder}/selo.yaml (its folder of a shared companion), else .selo/ when it holds .selo/selo.yaml";
+  "in a detached project under its selo home: the folder {vault}/Artefacts/{folder} its git common dir's selo/home.json names ({worktree}/.selo/Artefacts/{folder} in a worktree), else .selo/{folder}/ when its checkout holds .selo/{folder}/selo.yaml (its folder of a shared companion), else .selo/ when it holds .selo/selo.yaml; but when that selo.yaml says planning: project, .planning/ stays at the checkout's root, tracked in the project's repository";

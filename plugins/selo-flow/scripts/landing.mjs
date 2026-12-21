@@ -58,7 +58,9 @@
 // commit on the entry (`landedCode`), and the next `land` lands the companion alone; `prune` keeps an entry whose
 // companion's work is not landed yet. A home in the vault (`project` BR-37): the vault is the companion, its worktrees'
 // branches `{folder}/{branch}` (companionBranchOf), and `land` refuses (exit 3, nothing landed) a vault on no branch or
-// mid-merge, mid-rebase or mid-cherry-pick. `companion` reuses an existing companion branch only when it adds nothing (or
+// mid-merge, mid-rebase or mid-cherry-pick. Under `planning: project` (`project` BR-41), the changelog and its fragments
+// are the project's: `add` reads the fragment from the project's branch, `land` folds it and keeps the project's body
+// (its `Spec:` line) as written. `companion` reuses an existing companion branch only when it adds nothing (or
 // the project's branch adds something too), and forgets stale companion worktree records first.
 // Prints the entry (list: the array) as JSON; exit 1 on an unknown worktree or a git error, 2 on bad arguments.
 import { execFileSync, execSync, spawnSync } from "node:child_process";
@@ -119,6 +121,8 @@ const changelogOf = (top, cwd) => {
   if (manifest?.detached) {
     const pre = manifest.folder ? `${manifest.folder}/` : "";
     const companion = { top: manifest.companion, base: manifest.companionBranch, vault: manifest.vault, branch: (b) => companionBranchOf(manifest, b), mode, file: `${pre}.planning/changelog.md`, fragment: (worktree) => `${pre}.planning/changelog.d/${worktree}.md`, land: [] };
+    // `planning: project` (`project` BR-41): the changelog and its fragments are the project's, the companion holds none.
+    if (manifest.planning === manifest.root) return { mode, file: at(".planning/changelog.md"), fragment: (worktree) => at(`.planning/changelog.d/${worktree}.md`), land, planning: true, companion: { ...companion, mode: "file", file: null, fragment: () => null } };
     return { mode: "file", file: null, fragment: () => null, land, companion };
   }
   return { mode, file: at(".planning/changelog.md"), fragment: (worktree) => at(`.planning/changelog.d/${worktree}.md`), land, companion: null };
@@ -194,7 +198,7 @@ export const add = (path, { base, blueprint, changelog }) => {
     const files = git(ctop, "diff", "--name-only", "--no-renames", `refs/heads/${cl.companion.base}...HEAD`).split(/\r?\n/).filter(Boolean);
     if (files.length) companion = { branch: cbranch, sha: git(ctop, "rev-parse", "--short", "HEAD"), subject: git(ctop, "log", "-1", "--format=%s"), body: git(ctop, "log", "-1", "--format=%b"), files };
   }
-  const side = cl.companion ? { top: cl.companion.top, cl: cl.companion } : { top, cl };
+  const side = cl.companion && !cl.planning ? { top: cl.companion.top, cl: cl.companion } : { top, cl };
   const fragment = side.cl.mode === "file" ? null : tryGit(side.top, "show", `HEAD:${side.cl.fragment(entry.worktree)}`);
   const fromFragment = fragment?.status === 0 ? fragmentEntries(fragment.stdout, side.cl.fragment(entry.worktree)).join("\n") : null;
   return lock(dir, () => {
@@ -433,12 +437,12 @@ export const resync = async (name, { note, cwd = process.cwd() } = {}) => {
   if (!existsSync(wt)) throw new Error(`the worktree ${wt} is gone`);
   // A detached project: the companion's worktree too, every merge before any squash, so a conflict on either side
   // leaves both branches where a second run finds them (the entry's sha, or a merge concluded on it).
-  // The note is selo's: never in a detached project's own commit.
+  // The note is selo's: never in a detached project's own commit, but under `planning: project` (BR-41), whose specs
+  // and `Spec:` line are that commit's.
   const cl = changelogOf(top, cwd);
-  const detached = Boolean(cl.companion);
   if (entry.companion && !existsSync(join(wt, ".selo"))) throw new Error(`the companion worktree ${normRoot(join(wt, ".selo"))} is gone: \`landing.mjs companion ${normRoot(wt)}\` adds it again on its branch`);
   const sides = [];
-  if (!entry.companion || entry.files.length) sides.push({ wt, entry, note: detached ? null : note });
+  if (!entry.companion || entry.files.length) sides.push({ wt, entry, note: cl.companion && !cl.planning ? null : note });
   if (entry.companion) sides.push({ wt: join(wt, ".selo"), entry: companionEntry(entry, cl), note });
   const squashes = sides.map((s) => prepareResync(s.wt, s.entry, s.note));
   for (const squash of squashes) squash();
@@ -653,7 +657,8 @@ export const landOne = async (name, { yes = false, cwd = process.cwd(), home = p
     }
     if (sides.includes(project)) {
       // A detached project's commit carries nothing of selo: a body in selo's format stays in the companion's.
-      const error = squashSide(project, { subject: entry.subject, body: cl.companion ? teamBody(entry.body) : entry.body });
+      // Under `planning: project` (BR-41) its `Spec:` line is the team's: the body kept as written.
+      const error = squashSide(project, { subject: entry.subject, body: cl.companion && !cl.planning ? teamBody(entry.body) : entry.body });
       if (error) return error;
       code = git(top, "rev-parse", "--short", "HEAD");
     }

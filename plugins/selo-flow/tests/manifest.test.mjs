@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { companionBranchOf, fencedBlock, findHome, findRoot, headBranch, homeRecord, missingCompanion, parseYaml, readManifest, resolveModels, seloHome, stages, vaultHomeAt } from "../scripts/manifest.mjs";
-import { detachedProject, detachedWorktree, git, sharedProject, sharedWorktree, vaultProject, vaultWorktree } from "./fixtures/detached.mjs";
+import { companionBranchOf, fencedBlock, findHome, findPlanning, findRoot, headBranch, homeRecord, missingCompanion, parseYaml, readManifest, resolveModels, seloHome, stages, vaultHomeAt } from "../scripts/manifest.mjs";
+import { detachedProject, detachedWorktree, git, partialProject, sharedProject, sharedWorktree, vaultProject, vaultWorktree } from "./fixtures/detached.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const example = join(here, "..", "examples", "two-components");
@@ -254,6 +254,37 @@ test("a shared companion with two projects' folders checked out is an error nami
     assert.equal(findRoot(join(dir, "api")), dir, "the root is still found");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("planning (BR-41): the home by default, the root under planning: project, a bad value or an attached project warned and ignored", () => {
+  const full = detachedProject();
+  const partial = partialProject();
+  const attached = mkdtempSync(join(tmpdir(), "selo-attached-"));
+  try {
+    const m = readManifest(full.dir, { env: {} });
+    assert.equal(m.planning, full.home, "absent: the home");
+    assert.equal(findPlanning(join(full.dir, "api")), full.home);
+    const p = readManifest(join(partial.dir, "api"), { env: {} });
+    assert.deepEqual([p.planning, p.home, p.detached], [partial.dir, partial.home, true]);
+    assert.deepEqual(p.warnings, []);
+    assert.equal(findPlanning(join(partial.dir, ".planning", "domain")), partial.dir);
+    assert.equal(findPlanning(partial.home), partial.dir, "from the home: the checkout's root");
+    const wt = detachedWorktree(partial.dir, "feature");
+    assert.equal(readManifest(wt, { env: {} }).planning, wt, "a worktree: its own root");
+    writeFileSync(join(full.home, "selo.yaml"), "name: d\nplanning: home\ncomponents:\n  - {name: api, path: api}\n");
+    assert.deepEqual([readManifest(full.dir, { env: {} }).planning, readManifest(full.dir, { env: {} }).warnings], [full.home, []], "home: as absent");
+    writeFileSync(join(full.home, "selo.yaml"), "name: d\nplanning: projet\ncomponents:\n  - {name: api, path: api}\n");
+    const bad = readManifest(full.dir, { env: {} });
+    assert.equal(bad.planning, full.home);
+    assert.ok(bad.warnings.some((w) => /planning is home or project \("projet" ignored/.test(w)), bad.warnings.join());
+    assert.equal(findPlanning(full.dir), full.home);
+    writeFileSync(join(attached, "selo.yaml"), "name: a\nplanning: project\ncomponents:\n  - {name: a, path: a}\n");
+    const a = readManifest(attached, { env: {} });
+    assert.equal(a.planning, attached);
+    assert.ok(a.warnings.some((w) => /planning: project is for a detached project/.test(w)), a.warnings.join());
+  } finally {
+    for (const d of [full.dir, partial.dir, attached]) rmSync(d, { recursive: true, force: true });
   }
 });
 

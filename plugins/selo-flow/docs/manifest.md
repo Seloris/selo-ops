@@ -22,6 +22,7 @@ language:
   repo: en                     # everything written to the repository
 fixed_ports: true              # the commands ignore PORT: always slot 0, one checkout at a time (optional)
 changelog: fragments           # file (default) | fragments | fragments-keep: where a worktree writes its changelog entry (optional)
+planning: project              # home (default) | project: a detached project's .planning/ in its selo home or at its root (optional)
 services:                      # processes the project needs that are not components (optional)
   - name: store
     port: 10000                # fixed, never shifted by the slot
@@ -57,6 +58,10 @@ A run starts the services its components need, dev or demo, before them; `run.mj
 - `file`: the work's last commit writes `.planning/changelog.md`; two worktrees that land the same day may conflict on it at their sync.
 - `fragments`: in a worktree, the work writes its entry to `.planning/changelog.d/{worktree}.md`, committed on its branch (entry lines only, `- {kind} — {text}`, blank lines allowed); `landing.mjs land --yes` folds it into `changelog.md` under today's heading, inside that worktree's own squash commit, and deletes it. On the base branch, the entry goes to `changelog.md` as with `file`.
 - `fragments-keep`: the same fragments, never folded by the landing: they stay on the base branch for the project's own release script (one that folds them under a version heading).
+
+### Planning
+
+`planning:` says where a detached project's `.planning/` lies (`project` BR-41; `reference/rules.md`, **A detached project**): `home`, the default, under its selo home with selo's other files; `project`, at the checkout's root, tracked in the project's repository and carried by its branches, its commits holding the specs, blueprints and changelog entry with their `Spec:` line. The resolved manifest has `planning`, the folder holding `.planning/` (the home, or the root); `findPlanning(dir)` gives it to a script. Another value, or `project` on an attached project, is a warning, ignored. `/selo-flow:setup detached --planning project` writes it.
 
 ### Models
 

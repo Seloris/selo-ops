@@ -1,0 +1,1 @@
+- Ajouté — Un projet détaché peut garder ses specs, blueprints, mockups et changelog dans son propre dépôt, pour une équipe qui les versionne elle-même : `/selo-flow:setup detached --planning project` n'en sort que les fichiers de selo, et Selo Ops lit ce dossier dans le projet. ([blueprint](blueprints/2026-12-21-partial-detach.md))

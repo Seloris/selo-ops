@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { HOME_DIR, homePrefix, seloPath } from "../projects/projects.home.js";
+import { HOME_DIR, homePrefix, isPlanningInProject, seloPath } from "../projects/projects.home.js";
 import { baseBranchOf, MANIFEST_FILE } from "../projects/projects.manifest.js";
 import { z } from "zod";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
@@ -492,8 +492,9 @@ function toSession(
     request: text,
     isRequestCut: isCut,
     isRequestImage: imageRequestRunIds.has(requestRun.id),
-    // `project` BR-21, BR-28: as the export names a detached checkout's files, from the checkout (`.selo/{folder}/…`).
-    blueprint: current.blueprint ? `${ownProject?.detached === true ? homePrefix(file.root) || `${HOME_DIR}/` : ""}.planning/blueprints/${current.blueprint}.md` : null,
+    // `project` BR-21, BR-28: as the export names a detached checkout's files, from the checkout (`.selo/{folder}/…`); at
+    // the root under `planning: project` (BR-41).
+    blueprint: current.blueprint ? `${ownProject?.detached === true && !isPlanningInProject(file.root) ? homePrefix(file.root) || `${HOME_DIR}/` : ""}.planning/blueprints/${current.blueprint}.md` : null,
     step: current.step ?? null,
     substep: current.substep ?? null,
     state,

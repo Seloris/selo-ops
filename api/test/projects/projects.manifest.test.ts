@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseBranchOf, withBaseBranch } from "../../src/features/projects/projects.manifest.js";
+import { baseBranchOf, isProjectPlanning, withBaseBranch } from "../../src/features/projects/projects.manifest.js";
 
 // `project` BR-15: the base branch read from and written to the manifest's `base_branch` key alone.
 
@@ -17,6 +17,32 @@ describe("baseBranchOf", () => {
 
     // Act
     const read = cases.map(([text]) => baseBranchOf(text));
+
+    // Assert
+    expect(read).toEqual(cases.map(([, expected]) => expected));
+  });
+});
+
+// `project` BR-41: `planning: project` keeps a detached project's `.planning/` at its checkout's root.
+describe("isProjectPlanning", () => {
+  it("is true for the key's plain, quoted or commented `project` alone, CRLF included", () => {
+    // Arrange
+    const cases: [string, boolean][] = [
+      ["name: d\nplanning: project\n", true],
+      ["name: d\nplanning: \"project\"\ncomponents:\n", true],
+      ["planning: 'project'   # the team's specs", true],
+      ["name: d\r\nplanning: project\r\ncomponents:\r\n", true],
+      ["name: d\r\nplanning: \"project\" # specs\r\n", true],
+      ["name: d\nplanning: home\n", false],
+      ["name: d\nplanning: projet\n", false],
+      ["name: d\nplanning:\n", false],
+      ["name: d\n# planning: project\n", false],
+      ["name: d\n  planning: project\n", false],
+      ["name: d\n", false],
+    ];
+
+    // Act
+    const read = cases.map(([text]) => isProjectPlanning(text));
 
     // Assert
     expect(read).toEqual(cases.map(([, expected]) => expected));

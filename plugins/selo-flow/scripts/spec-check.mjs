@@ -15,13 +15,14 @@
 // shared companion), and git runs in that repository
 // (its worktrees, its base branch, its git dir); a home in the vault (`project` BR-37) is found from the project's
 // checkout (the working folder), the vault's own folders naming no project; `--merge`'s `files` are from the checkout (`.selo/.planning/…`), as
-// the export gives them, `--renumber`'s from the companion.
+// the export gives them, `--renumber`'s from the companion. Under `planning: project` (`project` BR-41), the sheets and
+// blueprints are the checkout's own (`.planning/…` at its root), git runs in the project's repository, as attached.
 // Prints JSON; exits 1 when a check fails, 2 on a usage error.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findHome, findRoot, readManifest } from "./manifest.mjs";
+import { findPlanning, findRoot, readManifest } from "./manifest.mjs";
 
 const KINDS = ["FR", "BR", "US", "Q"];
 const ID = /\b(?:FR|BR|US|Q)-\d+\b/g;
@@ -75,7 +76,7 @@ export function checkCitations(text, load) {
 // The spec file of a slug, from the project's root: a page, else a domain sheet, else a 1.0 area; a path ending in .md as it is.
 export const specPath = (arg, cwd = process.cwd()) => {
   if (arg.endsWith(".md")) return resolve(cwd, arg);
-  const root = findHome(cwd) ?? cwd;
+  const root = findPlanning(cwd) ?? cwd;
   const candidates = [join(root, ".planning", "pages", `${arg}.md`), join(root, ".planning", "domain", `${arg}.md`), join(root, ".planning", "features", arg, "00_spec.md")];
   return candidates.find((p) => existsSync(p)) ?? candidates[0];
 };
@@ -151,9 +152,9 @@ const slugOf = (projectRoot, file) => {
 // The selo home holding `file`: the one around it, else the working folder's project's when `file` is under it (a
 // home in the vault, outside the checkout), else the file's folder.
 const homeFor = (file) => {
-  const around = findHome(dirname(file));
+  const around = findPlanning(dirname(file));
   if (around) return around;
-  const here = findHome(process.cwd());
+  const here = findPlanning(process.cwd());
   const rel = here ? relative(here, file) : "..";
   return here && !rel.startsWith("..") && !isAbsolute(rel) ? here : dirname(file);
 };
@@ -318,7 +319,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (blueprint !== null) {
     const file = resolve(blueprint);
     if (!existsSync(file)) fail(`No blueprint at ${file}`);
-    const root = findHome(process.cwd()) ?? process.cwd();
+    const root = findPlanning(process.cwd()) ?? process.cwd();
     // `files` from the checkout, as the export gives them (`.selo/.planning/…` in a detached project): written from
     // the root, a sheet never lands at a root-level `.planning/`.
     const checkout = findRoot(process.cwd()) ?? root;
@@ -348,9 +349,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const file = specPath(sheet);
     if (!existsSync(file)) fail(`No spec at ${file}`);
     const root = findRoot(dirname(file)) ?? findRoot(process.cwd());
-    // A detached project's sheets are renumbered in its companion, against the companion's base branch.
+    // A detached project's sheets are renumbered in its companion, against the companion's base branch; under
+    // `planning: project` (`project` BR-41), in the project's repository, against its base branch.
     const m = root ? readManifest(root) : null;
-    console.log(JSON.stringify(renumber(file, m?.companionBranch ?? m?.baseBranch ?? "main"), null, 2));
+    const inProject = m && m.planning === m.root;
+    console.log(JSON.stringify(renumber(file, (inProject ? null : m?.companionBranch) ?? m?.baseBranch ?? "main"), null, 2));
     process.exit(0);
   }
   const target = argv[0];

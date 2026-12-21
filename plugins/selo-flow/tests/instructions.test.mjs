@@ -94,6 +94,20 @@ test("hookOutput: under Claude Code's cap on a hook's context; a long CLAUDE.md 
   }
 });
 
+test("hookOutput under planning: project (BR-41): .planning/ named at the root, the project's own", async () => {
+  const { partialProject, detachedProject } = await import("./fixtures/detached.mjs");
+  const { dir, home } = partialProject();
+  const full = detachedProject();
+  try {
+    for (const h of [home, full.home]) writeFileSync(join(h, "CLAUDE.md"), "# Home\n");
+    const text = (cwd) => hookOutput({ hook_event_name: "SessionStart", cwd }).hookSpecificOutput.additionalContext;
+    assert.match(text(dir), /its `\.planning\/…` \(specs, blueprints, mockups, changelog\) is the project's own, at the root/);
+    assert.match(text(full.dir), /\(`\.planning\/…`, `selo\.yaml`, `VERSION`\) are under `\.selo\/`/, "a full detach unchanged");
+  } finally {
+    for (const d of [dir, full.dir]) rmSync(d, { recursive: true, force: true });
+  }
+});
+
 test("hookOutput: a worktree of a detached project without its companion is told to make it", async () => {
   const { detachedProject, git } = await import("./fixtures/detached.mjs");
   const { dir } = detachedProject();

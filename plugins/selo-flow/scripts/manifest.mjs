@@ -27,7 +27,10 @@ export const PRESETS = {
 export const ROLES = Object.keys(PRESETS.standard);
 export const COMMAND_KEYS = ["build", "test", "lint", "handoff", "prepare", "integration_tests", "serve", "demo", "land"];
 // The keys the parser reads; any other is reported in `warnings`, never an error.
-export const MANIFEST_KEYS = ["selo", "name", "base_branch", "language", "fixed_ports", "changelog", "services", "components"];
+export const MANIFEST_KEYS = ["selo", "name", "base_branch", "language", "fixed_ports", "changelog", "planning", "services", "components"];
+// Where a detached project's `.planning/` lies (`project` BR-41): `home`, the default, in its selo home; `project`, at
+// its checkout's root, tracked in the project's repository.
+export const PLANNING_MODES = ["home", "project"];
 // Where a worktree's work writes its changelog entry (rules.md, The changelog): `file`, changelog.md by its last
 // commit; `fragments`, its own .planning/changelog.d/{worktree}.md, folded by the landing; `fragments-keep`, the same,
 // left for the project's release script.
@@ -367,6 +370,33 @@ export const findHome = (dir) => {
   return root === null ? null : seloHome(root);
 };
 
+// The folder holding a project's `.planning/` (`project` BR-41): the root when a detached project's manifest says
+// `planning: project`, else its home. Another value, or `planning: project` on an attached project: a warning, ignored.
+export const planningOf = (root, home, value, warnings = []) => {
+  if (value == null || value === "home") return home;
+  if (!PLANNING_MODES.includes(value)) warnings.push(`selo.yaml: planning is ${PLANNING_MODES.join(" or ")} ("${value}" ignored: .planning/ stays in the selo home)`);
+  else if (home === root) warnings.push("selo.yaml: planning: project is for a detached project (ignored: an attached project's .planning/ is already at its root)");
+  else return root;
+  return home;
+};
+
+// The `planning` value of a selo home's manifest; null when absent or unreadable.
+export const planningValue = (home) => {
+  try {
+    return parseYaml(readFileSync(join(home, MANIFEST_FILE), "utf8"))?.planning ?? null;
+  } catch {
+    return null;
+  }
+};
+
+// The folder holding the `.planning/` of the project holding `dir` (planningOf), or null outside one.
+export const findPlanning = (dir) => {
+  const root = findRoot(dir);
+  if (root === null) return null;
+  const home = seloHome(root);
+  return planningOf(root, home, planningValue(home));
+};
+
 // A git folder's common dir, read from the files (no git process): `.git` a folder is its own; a worktree's `.git`
 // file names its gitdir, whose `commondir` leads to the base checkout's. Null when unreadable.
 export const gitCommonDir = (top) => {
@@ -495,6 +525,7 @@ export const readManifest = (dir = process.cwd(), { slot = 0, env = process.env 
   const fixedPorts = spec.fixed_ports === true;
   if (spec.changelog != null && !CHANGELOG_MODES.includes(spec.changelog)) throw new Error(`Manifest: \`changelog\` is ${CHANGELOG_MODES.join(", ")}`);
   if (fixedPorts) slot = 0;
+  const planning = planningOf(root, home, spec.planning ?? null, warnings);
   const components = spec.components.map((c, i) => {
     if (!c || !c.name || !c.path) throw new Error(`Manifest: component #${i + 1} needs \`name\` and \`path\``);
     return readComponent(root, home, c, warnings, slot);
@@ -521,6 +552,8 @@ export const readManifest = (dir = process.cwd(), { slot = 0, env = process.env 
     // base branch, `vault` the vault's path (null outside one). All four null attached.
     home,
     detached: home !== root,
+    // The folder holding `.planning/`: the home, or a detached project's root under `planning: project` (BR-41).
+    planning,
     companion: companion?.top ?? null,
     folder: companion?.folder ?? null,
     companionBranch: companion?.branch ?? null,

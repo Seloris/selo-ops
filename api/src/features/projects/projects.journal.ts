@@ -4,7 +4,7 @@ import type { BlameLine, CommitHead, FileCommit, GitDiffReader } from "../sessio
 import type { OpsExportReader, SessionFile } from "../sessions/sessions.export.js";
 import type { SessionLandingRepository } from "../sessions/sessions.repository.js";
 import type { SessionLanding } from "../sessions/sessions.table.js";
-import { codeOf, companionOf, seloHome, seloPath } from "./projects.home.js";
+import { codeOf, companionOf, planningHome, seloPath } from "./projects.home.js";
 import { committingSessionOf, developingSessionOf, pathKey, sameCommit } from "./projects.landings.js";
 import type { ChangelogLink, DeliveriesResponse, LandedPrDetail, LandedPrsResponse, PrFilesResponse } from "./projects.schema.js";
 import { CHANGELOG_FILE, type ProjectService } from "./projects.service.js";
@@ -264,7 +264,7 @@ export function createJournalService({
 
   // `project` BR-14: each line a release commit wrote takes the commit that added its entry's fragment.
   const linkedLinesOf = async (root: string) => {
-    const home = seloHome(root);
+    const home = planningHome(root);
     const { folded } = await releases(home, "HEAD");
     const companionLines = (await linesOf(home)).map((l) => {
       const adder = l.sha === null || !BULLET.test(l.text) ? undefined : folded.get(l.sha)?.get(entryKeyOf(l.text));
@@ -277,13 +277,14 @@ export function createJournalService({
   // `project` BR-28: a detached project's base branch in its companion, `{folder}/{baseBranch}` in a shared one; in the
   // vault (BR-37) the branch it has checked out, its HEAD when on none.
   const refOf = (root: string, baseBranch: string | null) => {
-    const companion = baseBranch === null ? null : companionOf(root, baseBranch);
+    // `project` BR-41: a changelog kept in the project's repository is read on the project's base branch.
+    const companion = baseBranch === null || planningHome(root) === root ? null : companionOf(root, baseBranch);
     const branch = companion === null ? baseBranch : companion.branch;
     return branch !== null && BRANCH.test(branch) ? `refs/heads/${branch}` : "HEAD";
   };
 
-  // `project` BR-21, BR-22: a detached project's changelog is read in its companion repository (`home`), and each of its
-  // commits stands for the project's commit its `Code:` line names; a companion commit without one (a work that changed
+  // `project` BR-21, BR-22: a detached project's changelog is read in its companion repository (`home`; the project's own
+  // under BR-41, its commits then standing for themselves), and each of its commits stands for the project's commit its `Code:` line names; a companion commit without one (a work that changed
   // no project file) stands for itself. A commit never changes: each is kept once resolved, by repository.
   const resolved = new Map<string, CommitHead | null>();
   const projectCommitsOf = async (root: string, home: string, shas: string[]): Promise<Map<string, CommitHead | null>> => {
@@ -351,7 +352,7 @@ export function createJournalService({
     // `workbench` FR-26: git failing (no repository, no base branch, a timeout) is a 502, the page then saying so.
     async landedPrs(id: string, skip: number): Promise<LandedPrsResponse> {
       const { root, baseBranch } = projects.baseOf(id);
-      const home = seloHome(root);
+      const home = planningHome(root);
       const ref = refOf(root, baseBranch);
       const { folded } = await releases(home, ref);
       const prs: LandedPrsResponse["prs"] = [];
@@ -383,7 +384,7 @@ export function createJournalService({
     // added lines, their session found the same way.
     async landedPr(id: string, sha: string): Promise<LandedPrDetail> {
       const { root, baseBranch } = projects.baseOf(id);
-      const home = seloHome(root);
+      const home = planningHome(root);
       const ref = refOf(root, baseBranch);
       // `project` BR-14: a release train's landing commit changes its fragment alone. `project` BR-22: a detached
       // project's PR is the project's commit, the companion's commit naming it holding its entries.

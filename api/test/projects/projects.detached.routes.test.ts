@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writ
 import { dirname, join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { codeOf, companionOf, homePrefix, seloHome, seloPath } from "../../src/features/projects/projects.home.js";
+import { codeOf, companionOf, homePrefix, isPlanningInProject, planningHome, seloHome, seloPath } from "../../src/features/projects/projects.home.js";
 import {
   baseBranchResponseSchema,
   changelogLinksResponseSchema,
@@ -285,6 +285,103 @@ describe("a detached project", () => {
       expect(repo.project.git("branch", "--list", "landed")).toBe("");
       expect(repo.companion.git("branch", "--list", "landed")).toBe("");
       expect(repo.companion.git("worktree", "list", "--porcelain")).not.toContain("landed");
+    });
+  });
+
+  // `project` BR-41: under `planning: project`, the checkout keeps its `.planning/`, tracked in the project's repository;
+  // only selo's own files (`selo.yaml`) stay in `.selo/`.
+  describe("whose manifest says planning: project", () => {
+    const PARTIAL = "name: ledger\nbase_branch: main\nplanning: project # the team's specs\n";
+    const newPartial = (name: string, planning: Record<string, string> = {}) => {
+      const repo = newDetached(name, { "selo.yaml": PARTIAL });
+      if (Object.keys(planning).length > 0) repo.project.commit("docs: specs", planning);
+      return repo;
+    };
+
+    it("reads and writes its .planning/ at the checkout's root, its manifest under .selo/", () => {
+      // Arrange
+      const { root } = newPartial("ledger");
+
+      // Act
+      const paths = [".planning/ideas.md", ".planning", "selo.yaml", ".selo/.planning/ideas.md"].map((f) => slash(seloPath(root, f)));
+
+      // Assert
+      expect(paths).toEqual([`${root}/.planning/ideas.md`, `${root}/.planning`, `${root}/.selo/selo.yaml`, `${root}/.selo/.planning/ideas.md`]);
+    });
+
+    it("keeps the home for another value, and an attached checkout's root whatever the key", () => {
+      // Arrange
+      const home = newDetached("home-mode", { "selo.yaml": "name: ledger\nplanning: home\n" }).root;
+      const bad = newDetached("bad-mode", { "selo.yaml": "name: ledger\nplanning: projet\n" }).root;
+      const attached = slash(ctx.code.folder("attached-mode"));
+      writeFileSync(join(attached, "selo.yaml"), PARTIAL);
+
+      // Act
+      const read = [home, bad, attached].map((root) => [slash(planningHome(root)), isPlanningInProject(root)]);
+
+      // Assert
+      expect(read).toEqual([[`${home}/.selo`, false], [`${bad}/.selo`, false], [attached, false]]);
+    });
+
+    it("lists the project with its specs, ideas, debt and blueprint read at the root", async () => {
+      // Arrange
+      const { root, id } = newPartial("ledger", {
+        ".planning/pages/home.md": "# Home\n\nRoute: /\nStatus: to bootstrap\n",
+        ".planning/ideas.md": "# Ideas\n\n## app\n\n- 2026-01-02 — **Dark mode:** A dark theme.\n",
+        ".planning/technical-debt.md": "# Technical debt\n\n- **Slow list (api):** One query per row.\n",
+        ".planning/blueprints/2026-01-02-tags.md": "# Tags\n",
+      });
+      seed(root, { sheets: [buildExportSheet({ file: ".planning/pages/home.md" })], blueprints: [buildExportBlueprint({ name: "2026-01-02-tags", file: ".planning/blueprints/2026-01-02-tags.md" })] });
+
+      // Act
+      const res = await request(ctx.app).get("/v1/projects");
+      const ideas = await request(ctx.app).get(`/v1/projects/${id}/ideas`);
+      const blueprint = await request(ctx.app).get(`/v1/projects/${id}/file`).query({ path: ".planning/blueprints/2026-01-02-tags.md" });
+      const debt = await request(ctx.app).get(`/v1/projects/${id}/file`).query({ path: ".planning/technical-debt.md" });
+
+      // Assert
+      const [project] = projectsResponseSchema.parse(res.body).projects;
+      expect(project).toMatchObject({ id, baseBranch: "main", ideaCount: 1, debtCount: 1 });
+      expect(project?.sheets.map((s) => ({ file: s.file, isStub: s.isStub }))).toEqual([{ file: ".planning/pages/home.md", isStub: true }]);
+      expect(ideasResponseSchema.parse(ideas.body).ideas.map((i) => i.title)).toEqual(["Dark mode"]);
+      expect(projectFileResponseSchema.parse(blueprint.body).text).toBe("# Tags\n");
+      expect(projectFileResponseSchema.parse(debt.body).text).toContain("Slow list");
+    });
+
+    it("reads its changelog in the project's repository, each entry the project's own commit", async () => {
+      // Arrange
+      const { root, id, project, companion } = newPartial("ledger");
+      const code = project.commit("feat(tags): tags on a todo", { "src/tags.ts": "export const tags = [];\n", ".planning/changelog.md": `${HEAD}- Ajouté — Des étiquettes sur une tâche.\n` }, "Spec: todo +FR-04");
+      const short = project.git("rev-parse", "--short", "HEAD");
+      // A companion commit naming it changes nothing: its changelog is not the one read.
+      companion.commit("chore(selo): rules", { ".planning/changelog.md": `${HEAD}- Modifié — Dans le compagnon.\n` }, `Code: ${short}`);
+      seed(root);
+
+      // Act
+      const links = changelogLinksResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/changelog/links`)).body).links;
+      const prs = landedPrsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/landed`)).body).prs;
+      const detail = landedPrDetailSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/landed/${short}`)).body);
+
+      // Assert
+      expect(links.map((l) => ({ sha: l.sha, subject: l.subject }))).toEqual([{ sha: code, subject: "feat(tags): tags on a todo" }]);
+      expect(prs.map((p) => p.sha)).toEqual([code]);
+      expect(detail.pr).toMatchObject({ sha: code, version: "0.2", entries: ["Ajouté — Des étiquettes sur une tâche."] });
+      expect(detail.files?.map((f) => f.file)).toEqual([".planning/changelog.md", "src/tags.ts"]);
+    });
+
+    it("names a session's blueprint from the checkout's root", async () => {
+      // Arrange
+      const { root } = newPartial("ledger");
+      seed(root, { sheets: [buildExportSheet({ file: ".planning/pages/home.md" })] });
+      const session = buildSessionFile({ root, current: buildRun({ blueprint: "2026-01-02-tags" }) });
+      ctx.seed.session(session);
+
+      // Act
+      const res = await request(ctx.app).get(`/v1/sessions/${session.sessionId}`);
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect((res.body as { blueprint: string | null }).blueprint).toBe(".planning/blueprints/2026-01-02-tags.md");
     });
   });
   // `project` BR-28: the project's selo files in its folder of a shared companion, `.selo/{folder}/`, on the companion's

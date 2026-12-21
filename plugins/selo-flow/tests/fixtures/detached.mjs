@@ -37,6 +37,19 @@ export const detachedProject = ({ manifest = "name: d\nchangelog: fragments\ncom
   return { dir, home };
 };
 
+// A partially detached project (`planning: project`, `project` BR-41): as detachedProject, its `.planning/` (a domain
+// sheet, the changelog) at the root, tracked in the project's repository; the home holds selo's own files only.
+export const partialProject = ({ manifest = "name: d\nplanning: project\nchangelog: fragments\ncomponents:\n  - {name: api, path: api}\n" } = {}) => {
+  const { dir, home } = detachedProject({ manifest });
+  git(home, "rm", "-rq", ".planning");
+  git(home, "commit", "-q", "-m", "planning: project");
+  write(join(dir, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n");
+  write(join(dir, ".planning", "changelog.md"), "# Changelog\n");
+  git(dir, "add", ".planning");
+  git(dir, "commit", "-q", "-m", "planning");
+  return { dir, home };
+};
+
 // A selo worktree of a detached project: the project's worktree and, at `{worktree}/.selo`, the companion's, both on
 // the branch `name`.
 export const detachedWorktree = (dir, name) => {
@@ -49,8 +62,8 @@ export const detachedWorktree = (dir, name) => {
 // A detached project whose companion is a project's folder of a shared one (`project` BR-28): a bare `remote` holding
 // another project's branch (`other/main`, its folder `other/`) and a default `main` holding `old/`; `.selo/` its clone,
 // on the orphan branch `{folder}/main` holding `{folder}/` only, the project's selo files there. `home` the folder,
-// `companion` the clone's top.
-export const sharedProject = ({ folder = "d", manifest = "name: d\nchangelog: fragments\ncomponents:\n  - {name: api, path: api}\n" } = {}) => {
+// `companion` the clone's top. `planning: "project"` (BR-41): its `.planning/` at the project's root, tracked there.
+export const sharedProject = ({ folder = "d", planning = null, manifest = `name: d\n${planning ? `planning: ${planning}\n` : ""}changelog: fragments\ncomponents:\n  - {name: api, path: api}\n` } = {}) => {
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "selo-shared-")));
   const remote = join(dir, ".remote.git");
   git(dir, "init", "-q", "-b", "main");
@@ -79,10 +92,12 @@ export const sharedProject = ({ folder = "d", manifest = "name: d\nchangelog: fr
   const home = join(companion, folder);
   write(join(home, "selo.yaml"), manifest);
   write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: b\n  test: t\n```\n");
-  write(join(home, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n");
-  write(join(home, ".planning", "changelog.md"), "# Changelog\n");
+  const specs = planning === "project" ? dir : home;
+  write(join(specs, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n");
+  write(join(specs, ".planning", "changelog.md"), "# Changelog\n");
   git(companion, "add", ".");
   git(companion, "commit", "-q", "-m", "init");
+  if (specs === dir) git(dir, "add", ".planning"), git(dir, "commit", "-q", "-m", "planning");
   return { dir, home, companion, remote };
 };
 
@@ -97,7 +112,8 @@ export const sharedWorktree = (dir, name, folder = "d") => {
 // A detached project whose selo home is its folder of the person's vault (`project` BR-37): the project's repository
 // and, beside it, `vault`, a repository holding a LifeOS note and another project's folder `Artefacts/other/`; the home
 // `{vault}/Artefacts/{folder}`, recorded in the project's git folder (`selo/home.json`). `parent` holds both: remove it.
-export const vaultProject = ({ folder = "d", manifest = "name: d\nchangelog: fragments\ncomponents:\n  - {name: api, path: api}\n" } = {}) => {
+// `planning` as sharedProject's.
+export const vaultProject = ({ folder = "d", planning = null, manifest = `name: d\n${planning ? `planning: ${planning}\n` : ""}changelog: fragments\ncomponents:\n  - {name: api, path: api}\n` } = {}) => {
   const parent = realpathSync.native(mkdtempSync(join(tmpdir(), "selo-vault-")));
   const dir = join(parent, "project");
   const vault = join(parent, "vault");
@@ -114,10 +130,12 @@ export const vaultProject = ({ folder = "d", manifest = "name: d\nchangelog: fra
   const home = join(vault, "Artefacts", folder);
   write(join(home, "selo.yaml"), manifest);
   write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: b\n  test: t\n```\n");
-  write(join(home, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n");
-  write(join(home, ".planning", "changelog.md"), "# Changelog\n");
+  const specs = planning === "project" ? dir : home;
+  write(join(specs, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n");
+  write(join(specs, ".planning", "changelog.md"), "# Changelog\n");
   git(vault, "add", ".");
   git(vault, "commit", "-q", "-m", "init");
+  if (specs === dir) git(dir, "add", ".planning"), git(dir, "commit", "-q", "-m", "planning");
   write(join(dir, ".git", "selo", "home.json"), JSON.stringify({ vault: vault.replace(/\\/g, "/"), folder }) + "\n");
   return { parent, dir, vault, home };
 };

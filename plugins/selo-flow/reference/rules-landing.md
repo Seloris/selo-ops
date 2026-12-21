@@ -2,7 +2,7 @@
 
 Read with `rules.md` when a worktree's work reaches its landing (sync, squash and register), or when a session lands a worktree. The worktree variant and the choice of the checkout are `rules-worktree.md`.
 
-A detached project lands two branches, the project's and its companion's: `rules.md`, **A detached project**, **Landing**, read with every step below (the sync, the delta merged and the squash run in both repositories, the companion's commit carrying the `Spec:` line and, once landed, `Code: {hash}`).
+A detached project lands two branches, the project's and its companion's: `rules.md`, **A detached project**, **Landing**, read with every step below (the sync, the delta merged and the squash run in both repositories, the companion's commit carrying the `Spec:` line and, once landed, `Code: {hash}`). Under `planning: project` (`rules.md`, **A detached project**), the delta merged, the `Spec:` line and the changelog fragment are the project's squash's, as attached; the companion's branch carries only selo's own files, often nothing.
 
 In every git command of the landing (the sync, the conflicts, the squash), name the base branch `refs/heads/{baseBranch}`: a remote or a tag of the same name (a remote called `main`) makes the bare name ambiguous: git warns and may pick the wrong ref, and some commands refuse it (`git worktree add … {baseBranch}`).
 

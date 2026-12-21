@@ -10,6 +10,8 @@
 // companion, every path still given from the checkout (`.selo/{folder}/.planning/…`). A home in the person's vault
 // (`project` BR-37), `{vault}/Artefacts/{folder}` from the base checkout, lies outside it: its paths are absolute
 // (forward slashes), git about them runs in the vault; a worktree's is `.selo/Artefacts/{folder}/…` as above.
+// A detached root whose manifest says `planning: project` (`project` BR-41) keeps its `.planning/` at the root,
+// read and logged there as an attached root's; only its manifest stays in the home.
 // Usage: node ops.mjs hook                       a hook: its input on stdin; prints nothing, always exits 0
 //        node ops.mjs mark {substep} [sheet …]   a skill's mark: does nothing, the PostToolUse hook reads the command
 //        node ops.mjs step {plan|file|change|done} {plan file}   a step-by-step mark: the same; the hook copies the plan file into the run
@@ -20,7 +22,7 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isCommit, parseSpecLine, specSlug } from "./commit-hook.mjs";
-import { companionOf, findRoot, readManifest, seloHome } from "./manifest.mjs";
+import { companionOf, findPlanning, findRoot, readManifest, seloHome } from "./manifest.mjs";
 import { idsIn, checkSpec, parseBlueprint } from "./spec-check.mjs";
 import { normRoot, withLock } from "./slots.mjs";
 import { shapes } from "./footer.mjs";
@@ -100,6 +102,18 @@ const detachedHome = (root) => {
     return null;
   }
   return home && home !== root ? home : null;
+};
+// The home holding a detached root's `.planning/`, else null: an attached root's, or a detached one's under
+// `planning: project` (`project` BR-41), is at the root.
+const planningHome = (root) => {
+  const home = detachedHome(root);
+  if (!home) return null;
+  try {
+    const at = findPlanning(root);
+    return at && normRoot(at) === normRoot(root) ? null : home;
+  } catch {
+    return home;
+  }
 };
 const within = (dir, p) => {
   const r = relative(dir, p);
@@ -303,9 +317,10 @@ export function scanProject(rootIn, { dir = opsDir(), selo = true, changed: know
     out.changedCount = changed.size;
   }
   if (!selo) return out;
-  // Where selo's files and their history are: the root, or the companion.
-  const seloDir = home ?? root;
-  const toRoot = fromHome(root, home);
+  // Where `.planning/` and its history are: the root, or the companion (BR-41: the root under `planning: project`).
+  const planningIn = home && planningHome(root);
+  const seloDir = planningIn || root;
+  const toRoot = fromHome(root, planningIn || null);
   const planning = join(seloDir, ".planning");
   if (!existsSync(planning)) {
     out.error ??= "no .planning";
@@ -378,7 +393,7 @@ export function parsePrompt(prompt, root, selo = true, env = process.env) {
   const rest = (skill ? m[2] : clean).trim();
   const file = /(\S*\.planning\/blueprints\/[^\s/]+\.md)/.exec(slash(rest))?.[1] ?? null;
   // From the root, else from a detached root's home (a skill names selo's files as at the root).
-  const at = file && root ? [resolve(root, file), ...(skill && detachedHome(root) ? [resolve(detachedHome(root), file)] : [])].find(existsSync) : null;
+  const at = file && root ? [resolve(root, file), ...(skill && planningHome(root) ? [resolve(planningHome(root), file)] : [])].find(existsSync) : null;
   const text = at ? readFileSync(at, "utf8") : null;
   const stage = /(?:—|--)\s*stage\s+(\d+)/.exec(rest)?.[1];
   // `mode`: read from the whole text, before `request` is cut at 200 characters; the prompt's suffix, as it says it: `--{name}`, or the old ` — {name}`.
@@ -934,7 +949,7 @@ const stepAfter = (run, subject, project) => {
 
 const resumeOf = (run, root) => {
   if (!run?.blueprint) return null;
-  const file = fromHome(root, detachedHome(root))(`.planning/blueprints/${run.blueprint}.md`);
+  const file = fromHome(root, planningHome(root))(`.planning/blueprints/${run.blueprint}.md`);
   return existsSync(resolve(root, file)) ? blueprintOf(file, readFileSync(resolve(root, file), "utf8")).next?.prompt ?? null : null;
 };
 
@@ -1037,7 +1052,9 @@ function applyEvent(s, e, root, ctx) {
       s.touchedFiles = [...new Set([...s.touchedFiles, rel])];
       const run = runOf(s, agentId);
       if (!run) return false;
-      const sel = home ? (within(home, resolve(root, path)) ? slash(relative(home, resolve(root, path))) : null) : rel;
+      // Under `planning: project` (BR-41), the root's `.planning/`, as attached.
+      const ph = home && planningHome(root);
+      const sel = ph ? (within(ph, resolve(root, path)) ? slash(relative(ph, resolve(root, path))) : null) : rel;
       const bp = s.selo && sel && /^\.planning\/blueprints\/([^/]+)\.md$/.exec(sel)?.[1];
       if (bp) run.blueprint = bp;
       const sheet = s.selo && sel && specSlug(sel);

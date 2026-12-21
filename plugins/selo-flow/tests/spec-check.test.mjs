@@ -151,6 +151,11 @@ test("commit hook: the files a git add before the commit stages", () => {
   assert.deepEqual(addedFiles('git commit -m "x"'), []);
 });
 
+test("commit hook: a git -C add counts when the commit runs in the same folder", () => {
+  assert.deepEqual(addedFiles('git -C .selo add a.md && git -C .selo commit -m "x"'), ["a.md"]);
+  assert.deepEqual(addedFiles('git -C .selo add a.md && git commit -m "x" -- b.js'), [], "another repository's");
+});
+
 test("commit hook: a spec of the commit with a duplicate id and a Spec: line citing an unknown id", async () => {
   const root = mkdtempSync(join(tmpdir(), "selo-hook-"));
   try {
@@ -376,6 +381,150 @@ test("commit hook on a detached project: root-level selo paths, Spec:/Code: line
     assert.match(reason, /landing\.mjs companion/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("spec-check CLI under planning: project (BR-41): the root's sheets, blueprints and worktrees, --merge and --renumber from the project", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { partialProject, detachedWorktree, git } = await import("./fixtures/detached.mjs");
+  const cli = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "spec-check.mjs");
+  const { dir } = partialProject();
+  try {
+    const cli$ = (cwd, ...args) => JSON.parse(spawnSync(process.execPath, [cli, ...args], { cwd, encoding: "utf8" }).stdout);
+    assert.equal(specPath("todo", join(dir, "api")), join(dir, ".planning", "domain", "todo.md"));
+    assert.equal(cli$(dir, "todo").next.BR, "BR-02");
+    const wt = detachedWorktree(dir, "feature");
+    const sheet = join(wt, ".planning", "domain", "todo.md");
+    writeFileSync(sheet, "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-04** — Mine.\n");
+    assert.equal(cli$(join(dir, "api"), "todo").next.BR, "BR-05", "the project worktree's copy counts");
+    mkdirSync(join(wt, ".planning", "blueprints"), { recursive: true });
+    writeFileSync(join(wt, ".planning", "blueprints", "y.md"), "# Y\n\nPages: none · Domain: `todo`\n\n## Spec delta\n- todo + BR-07 — Other.\n\n## Progress\n- [ ] Spec merged\n");
+    assert.equal(cli$(dir, "todo").next.BR, "BR-08", "an open blueprint of the project's worktree counts");
+    mkdirSync(join(dir, ".planning", "blueprints"), { recursive: true });
+    const bp = join(dir, ".planning", "blueprints", "x.md");
+    writeFileSync(bp, "# X\n\nPages: none · Domain: `todo`\n\n## Spec delta\n- todo + BR-02 — New.\n- todo ~ BR-01 — « A todo has a title » → « A todo has a name »\n\n## Progress\n- [ ] Spec merged\n");
+    const merge = cli$(dir, "--merge", bp);
+    assert.equal(merge.ok, true);
+    assert.deepEqual(merge.files, { todo: ".planning/domain/todo.md" }, "the root's sheet");
+    assert.equal(merge.specLine, "Spec: todo +BR-08 ~BR-01");
+    // --renumber: in the project's repository, against its base branch main.
+    rmSync(join(wt, ".planning", "blueprints"), { recursive: true });
+    writeFileSync(sheet, "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Mine.\n");
+    git(wt, "commit", "-q", "-am", "mine");
+    writeFileSync(join(dir, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Theirs.\n");
+    git(dir, "commit", "-q", "-m", "theirs", "--", ".planning/domain/todo.md");
+    git(wt, "merge", "-q", "-X", "ours", "main");
+    writeFileSync(sheet, "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n- **BR-02** — Theirs.\n- **BR-02** — Mine.\n");
+    const r = JSON.parse(spawnSync(process.execPath, [cli, "--renumber", sheet], { cwd: wt, encoding: "utf8" }).stdout);
+    assert.deepEqual([r.base, r.file, r.renumbered], ["main", ".planning/domain/todo.md", [{ from: "BR-02", to: "BR-03" }]]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("commit hook under planning: project (BR-41): a project commit with the root's .planning and its Spec: line checked, selo.yaml and Code: refused, a companion .planning refused", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { partialProject, detachedProject, git } = await import("./fixtures/detached.mjs");
+  const hook = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "commit-hook.mjs");
+  const { dir, home } = partialProject();
+  const full = detachedProject();
+  try {
+    const run = (command, cwd = dir) => spawnSync(process.execPath, [hook], { input: JSON.stringify({ cwd, tool_input: { command } }), encoding: "utf8" }).stdout;
+    const out = (command, cwd) => JSON.parse(run(command, cwd) || "{}").hookSpecificOutput ?? {};
+    assert.equal(run('git commit -m "feat: x" -m "Spec: todo +BR-01" -- api/index.js .planning/domain/todo.md'), "", "the root's .planning and a Spec: line pass");
+    assert.equal(run('git commit -m "feat: x" -m "Spec: pending (.planning/blueprints/none.md)" -- api/index.js').includes("does not exist"), true, "a pending blueprint checked at the root");
+    assert.match(out('git commit -m "feat: x" -m "Spec: todo +BR-09" -- .planning/domain/todo.md api/index.js').additionalContext, /ids of the Spec: line missing from the spec BR-09/, "its ids checked as attached");
+    assert.match(out('git commit -m "feat: x" -- api/index.js').additionalContext, /no `Spec:` line/, "the team's Spec: line asked");
+    for (const f of ["selo.yaml", "VERSION", "selo-run.mjs", ".selo/selo.yaml"]) assert.equal(out(`git commit -m "x" -m "Spec: none (x)" -- api/index.js ${f}`).permissionDecision, "deny", f);
+    const code = out('git commit -m "feat: x" -m "Spec: none (x)" -m "Code: abc123" -- api/index.js');
+    assert.equal(code.permissionDecision, "deny");
+    assert.match(code.permissionDecisionReason, /Code:/);
+    assert.doesNotMatch(code.permissionDecisionReason, /Spec:/, "only the Code: line named");
+    const stray = out('git -C .selo commit -m "docs(x): y" -m "Spec: none (x)" -- .planning/domain/todo.md');
+    assert.equal(stray.permissionDecision, "deny", "a companion commit naming .planning/");
+    assert.match(stray.permissionDecisionReason, /BR-41/);
+    mkdirSync(join(home, ".planning"), { recursive: true });
+    writeFileSync(join(home, ".planning", "ideas.md"), "# Ideas\n");
+    git(home, "add", ".planning/ideas.md");
+    assert.equal(out('git -C .selo commit -m "docs(x): y" -m "Spec: none (x)"').permissionDecision, "deny", "staged in the companion");
+    git(home, "rm", "-q", "--cached", ".planning/ideas.md");
+    assert.equal(out('git -C .selo commit -m "tools(x): y" -m "Spec: none (x)" -- selo.yaml').permissionDecision, undefined, "selo's own files pass");
+    // A full detach is unchanged.
+    assert.equal(JSON.parse(spawnSync(process.execPath, [hook], { input: JSON.stringify({ cwd: full.dir, tool_input: { command: 'git commit -m "x" -- .planning/domain/todo.md' } }), encoding: "utf8" }).stdout).hookSpecificOutput.permissionDecision, "deny");
+  } finally {
+    for (const d of [dir, full.dir]) rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test("commit hook under planning: project (BR-41): a companion commit naming a folder, in a shared companion and the vault, from the project or the home", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { sharedProject, vaultProject, vaultWorktree, git } = await import("./fixtures/detached.mjs");
+  const hook = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "commit-hook.mjs");
+  for (const kind of ["shared", "vault"]) {
+    const made = kind === "shared" ? sharedProject({ planning: "project" }) : vaultProject({ planning: "project" });
+    const { dir, home } = made;
+    const top = made.vault ?? made.companion;
+    const folder = kind === "shared" ? "d" : "Artefacts/d";
+    const c = top.replace(/\\/g, "/");
+    try {
+      const decision = (command, cwd = dir) => JSON.parse(spawnSync(process.execPath, [hook], { input: JSON.stringify({ cwd, tool_input: { command } }), encoding: "utf8" }).stdout || "{}").hookSpecificOutput ?? {};
+      const refused = (command, cwd) => {
+        const d = decision(command, cwd);
+        return d.permissionDecision === "deny" && /BR-41/.test(d.permissionDecisionReason);
+      };
+      const tail = 'commit -m "tools(x): y" -m "Spec: none (x)"';
+      assert.equal(decision('git commit -m "feat: x" -m "Spec: todo +BR-01" -- api/index.js .planning/domain/todo.md').permissionDecision, undefined, `${kind}: the project's own commit`);
+      assert.ok(refused(`git -C ${c} ${tail} -- ${folder}/.planning/ideas.md`), `${kind}: a named file`);
+      writeFileSync(join(home, "selo.yaml"), readFileSync(join(home, "selo.yaml"), "utf8") + "# edited\n");
+      assert.ok(!refused(`git -C ${c} ${tail} -- ${folder}`), `${kind}: its folder, no .planning/ under it`);
+      mkdirSync(join(home, ".planning"), { recursive: true });
+      writeFileSync(join(home, ".planning", "ideas.md"), "# Ideas\n");
+      assert.ok(!refused(`git -C ${c} ${tail} -- ${folder}`), `${kind}: an untracked file, not committed by a named folder`);
+      assert.ok(refused(`git -C ${c} add ${folder} && git -C ${c} ${tail}`), `${kind}: added with its folder`);
+      assert.ok(refused(`git -C ${c} add ${folder}/.planning && git -C ${c} ${tail} -- ${folder}`), `${kind}: .planning added, the folder named`);
+      git(top, "add", `${folder}/.planning/ideas.md`);
+      assert.ok(refused(`git -C ${c} ${tail} -- ${folder}`), `${kind}: staged, its folder named`);
+      assert.ok(refused(`git ${tail} -- .`, home), `${kind}: from the home, "."`);
+      if (kind === "vault") {
+        // The session opened in the vault: no project around, the mode read from the home.
+        assert.ok(refused(`git ${tail}`, home), "staged, from the home");
+        assert.ok(refused(`git ${tail} -- .planning/ideas.md`, home), "named, from the home");
+      }
+      // Its removal passes: the home ends without it.
+      git(top, "commit", "-q", "-m", "stray");
+      git(top, "rm", "-q", `${folder}/.planning/ideas.md`);
+      assert.ok(!refused(`git -C ${c} ${tail}`), `${kind}: a staged removal`);
+      assert.ok(!refused(`git -C ${c} ${tail} -- ${folder}/.planning/ideas.md`), `${kind}: a named removal`);
+      if (kind === "vault") {
+        const wt = vaultWorktree(dir, top, "feature");
+        mkdirSync(join(wt, ".selo", folder, ".planning"), { recursive: true });
+        writeFileSync(join(wt, ".selo", folder, ".planning", "x.md"), "x\n");
+        git(join(wt, ".selo"), "add", `${folder}/.planning/x.md`);
+        assert.ok(refused(`git -C .selo ${tail} -- ${folder}`, wt), "from a worktree, its vault worktree");
+      }
+    } finally {
+      rmSync(made.parent ?? dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("commit hook under planning: project (BR-41): a worktree without its companion keeps the mode of the base checkout", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { partialProject, sharedProject, vaultProject, git } = await import("./fixtures/detached.mjs");
+  const hook = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "commit-hook.mjs");
+  for (const made of [partialProject(), sharedProject({ planning: "project" }), vaultProject({ planning: "project" })]) {
+    try {
+      const wt = join(made.dir, ".claude", "worktrees", "bare");
+      git(made.dir, "worktree", "add", "-q", wt, "-b", "bare", "refs/heads/main");
+      const decision = (command) => JSON.parse(spawnSync(process.execPath, [hook], { input: JSON.stringify({ cwd: wt, tool_input: { command } }), encoding: "utf8" }).stdout || "{}").hookSpecificOutput ?? {};
+      assert.deepEqual(decision('git commit -m "feat: x" -m "Spec: todo +BR-01" -- api/index.js .planning/domain/todo.md'), {}, "the team's .planning and its Spec: line pass");
+      assert.match(decision('git commit -m "feat: x" -m "Spec: todo +BR-09" -- .planning/domain/todo.md').additionalContext, /missing from the spec BR-09/);
+      const d = decision('git commit -m "x" -m "Spec: none (x)" -- selo.yaml');
+      assert.equal(d.permissionDecision, "deny");
+      assert.match(d.permissionDecisionReason, /landing\.mjs companion/);
+    } finally {
+      rmSync(made.parent ?? made.dir, { recursive: true, force: true });
+    }
   }
 });
 
