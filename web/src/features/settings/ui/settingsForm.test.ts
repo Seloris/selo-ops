@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EDITOR } from "../../../shared/lib/codeEditor.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { FLOW, INHERIT, isBranchName, QUESTIONS, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, worktreeDefaultOf, type ProjectChoice, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { FLOW, INHERIT, isBranchName, QUESTIONS, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, worktreeDefaultOf, type ProjectChoice, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, refusedVault, roleModel, vaultFoldersOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -32,7 +32,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, autoCleanup: true, sounds: { waiting: { on: true, sound: "alert" as const }, review: { on: true, sound: "alert" as const }, failed: { on: true, sound: "low" as const }, volume: 60, quiet: false }, editor: DEFAULT_EDITOR, archivedDays: 3, quotaThreshold: 90 };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, autoCleanup: true, sounds: { waiting: { on: true, sound: "alert" as const }, review: { on: true, sound: "alert" as const }, failed: { on: true, sound: "low" as const }, volume: 60, quiet: false }, editor: DEFAULT_EDITOR, archivedDays: 3, quotaThreshold: 90, vault: null as string | null };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -244,6 +244,39 @@ describe("changesOf", () => {
     expect(refusedPaths({ errors: { "body.seloOps.whisperProgram": ["File not found"], "body.SELO_COMMITS": ["bad"] } }, sent)).toEqual({ whisperProgram: "whisper-cli.exe" });
     expect(refusedPaths({ detail: "The settings file could not be written" }, sent)).toEqual({});
     expect(refusedPaths(undefined, undefined)).toEqual({});
+  });
+
+  it("sends « Dossier du coffre » only when changed, trimmed, and null once emptied (app FR-43, `settings` BR-37)", () => {
+    const none = choicesOf(empty, catalog, off);
+    expect(none.vault).toBe("");
+    expect(changesOf(none, { ...none, vault: "  C:\\vault  " }, catalog)).toEqual({ seloOps: { vault: "C:\\vault" } });
+    expect(changesOf(none, { ...none, vault: "   " }, catalog)).toEqual({});
+    const set = choicesOf(empty, catalog, { ...off, vault: "C:\\vault" });
+    expect(set.vault).toBe("C:\\vault");
+    expect(changesOf(set, { ...set, vault: " C:\\vault " }, catalog)).toEqual({});
+    expect(changesOf(set, { ...set, vault: "" }, catalog)).toEqual({ seloOps: { vault: null } });
+    expect(changesOf(set, { ...set, vault: "D:\\other" }, catalog)).toEqual({ seloOps: { vault: "D:\\other" } });
+  });
+
+  it("names why the API refused the vault's folder, with the path sent (app FR-43)", () => {
+    const sent = { seloOps: { vault: "C:\\absent" } };
+    expect(refusedVault({ errors: { "body.seloOps.vault": ["vault_missing"] } }, sent)).toEqual({ path: "C:\\absent", code: "vault_missing" });
+    expect(refusedVault({ errors: { "body.seloOps.vault": ["vault_not_git"], "body.seloOps.whisperModel": ["File not found"] } }, sent)).toEqual({ path: "C:\\absent", code: "vault_not_git" });
+    expect(refusedVault({ errors: { "body.seloOps.vault": ["vault_no_origin"] } }, sent)).toEqual({ path: "C:\\absent", code: "vault_no_origin" });
+    expect(refusedVault({ code: "settings_write_failed", detail: "disk full" }, sent)).toBeNull();
+    expect(refusedVault({ errors: { "body.seloOps.vault": ["Too big"] } }, sent)).toBeNull();
+    expect(refusedVault({ errors: { "body.seloOps.whisperModel": ["File not found"] } }, sent)).toBeNull();
+    expect(refusedVault({ errors: { "body.seloOps.vault": ["vault_missing"] } }, { seloOps: { phone: false } })).toBeNull();
+    expect(refusedVault({ errors: { "body.seloOps.vault": ["vault_missing"] } }, { seloOps: { vault: null } })).toBeNull();
+    expect(refusedVault(undefined, undefined)).toBeNull();
+  });
+
+  it("gives the vault's LifeOS and Artefacts folders under its path's separator (app FR-43)", () => {
+    expect(vaultFoldersOf("C:\\Users\\me\\vault")).toEqual({ lifeOS: "C:\\Users\\me\\vault\\LifeOS", artefacts: "C:\\Users\\me\\vault\\Artefacts" });
+    expect(vaultFoldersOf("  C:\\vault\\\\ ")).toEqual({ lifeOS: "C:\\vault\\LifeOS", artefacts: "C:\\vault\\Artefacts" });
+    expect(vaultFoldersOf("/home/me/vault/")).toEqual({ lifeOS: "/home/me/vault/LifeOS", artefacts: "/home/me/vault/Artefacts" });
+    expect(vaultFoldersOf("C:/vault")).toEqual({ lifeOS: "C:/vault/LifeOS", artefacts: "C:/vault/Artefacts" });
+    expect(vaultFoldersOf("  ")).toBeNull();
   });
 
   it("counts a setting moved and moved back as no change", () => {

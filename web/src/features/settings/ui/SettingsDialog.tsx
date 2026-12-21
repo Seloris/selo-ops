@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
@@ -28,6 +28,8 @@ import {
   type SettingsChoices,
   USER_FLOW,
   type Questions,
+  vaultFoldersOf,
+  type VaultRefusal,
   WHISPER_PATHS,
   type WhisperPath,
 } from "./settingsForm.ts";
@@ -81,13 +83,14 @@ function withCode(text: string, name: string, code: string): ReactNode {
   );
 }
 
-// app FR-08 to FR-13, FR-18, FR-21: the person's selo settings, read from the file when the window opens, and Selo Ops' own.
+// app FR-08 to FR-13, FR-18, FR-21, FR-43: the person's selo settings, read from the file when the window opens, and Selo Ops' own.
 export function SettingsDialog({
   settings,
   loadError,
   isSaving,
   saveError,
   refused,
+  vaultRefused,
   desktopMode,
   onSave,
   onDesktopMode,
@@ -100,6 +103,8 @@ export function SettingsDialog({
   saveError: string | null;
   // app FR-21: the Whisper paths the last save refused, as sent, each said under its field instead of saveError.
   refused: Partial<Record<WhisperPath, string>>;
+  // app FR-43: why the last save refused the vault's folder, with the path sent; said under its field instead of saveError.
+  vaultRefused: { path: string; code: VaultRefusal } | null;
   // `desktop` FR-11: the desktop app's mode, null outside its window; switched at once, never by « Enregistrer ».
   desktopMode: "build" | "dev" | null;
   onSave(changes: SettingChanges): void;
@@ -138,7 +143,7 @@ export function SettingsDialog({
           <Preview settings={settings} changes={changes} />
         </div>
       )}
-      {saveError !== null && Object.keys(refused).length === 0 && <ErrorMessage>{t("settings.saveError", { message: saveError })}</ErrorMessage>}
+      {saveError !== null && Object.keys(refused).length === 0 && vaultRefused === null && <ErrorMessage>{t("settings.saveError", { message: saveError })}</ErrorMessage>}
       <div className={styles.actions}>
         <span className={styles.hint}>{pending > 0 ? tn("settings.foot.pending", pending) : null}</span>
         <Button variant="quiet" disabled={isSaving} onClick={onClose}>
@@ -277,6 +282,10 @@ export function SettingsDialog({
           </div>
         </fieldset>
         <fieldset className={styles.section}>
+          <SectionHead label={t("settings.vault.label")} when="now" />
+          <VaultSection path={choices.vault} refused={vaultRefused} onChange={(vault) => setChoices((c) => ({ ...c, vault }))} />
+        </fieldset>
+        <fieldset className={styles.section}>
           <SectionHead label={t("settings.shortcuts.label")} when="now" />
           <ShortcutField kind="switch" combo={choices.switchShortcut} other={choices.dashboardShortcut} onChange={(switchShortcut) => setChoices((c) => ({ ...c, switchShortcut }))} />
           <ShortcutField kind="dashboard" combo={choices.dashboardShortcut} other={choices.switchShortcut} onChange={(dashboardShortcut) => setChoices((c) => ({ ...c, dashboardShortcut }))} />
@@ -396,6 +405,37 @@ export function SettingsDialog({
         </fieldset>
       </div>
     </Modal>
+  );
+}
+
+// app FR-43: « Dossier du coffre », the two folders it gives, then what Selo does there; a refusal said under the field
+// while it still holds the path that save sent.
+function VaultSection({ path, refused, onChange }: { path: string; refused: { path: string; code: VaultRefusal } | null; onChange(path: string): void }) {
+  const folders = vaultFoldersOf(path);
+  const error = refused !== null && refused.path === path.trim() ? t(`life.refusal.${refused.code}`) : null;
+  // The section sits far down the window's scroll: a refusal brings its field into sight, focused (app FR-43).
+  // Keyed on its text, never the object, rebuilt on every render: typing in the field never takes the focus back.
+  const section = useRef<HTMLDivElement>(null);
+  const refusal = refused === null ? null : `${refused.code}:${refused.path}`;
+  useEffect(() => {
+    if (refusal === null) return;
+    section.current?.scrollIntoView({ block: "center" });
+    section.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [refusal]);
+  return (
+    <div className={styles.dictation} ref={section}>
+      <Field label={t("settings.vault.folder")} error={error}>
+        {(control) => <TextInput {...control} spellCheck={false} maxLength={1000} placeholder={"C:\\Users\\…\\coffre"} value={path} onChange={(event) => onChange(event.target.value)} />}
+      </Field>
+      {folders !== null && (
+        <span className={styles.dictationDesc}>
+          {withCode(t("settings.vault.lifeOS"), "path", folders.lifeOS)}
+          <br />
+          {withCode(t("settings.vault.artefacts"), "path", folders.artefacts)}
+        </span>
+      )}
+      <span className={styles.dictationDesc}>{t("settings.vault.desc")}</span>
+    </div>
   );
 }
 

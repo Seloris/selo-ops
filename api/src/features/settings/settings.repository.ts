@@ -45,6 +45,7 @@ export interface AppSettingsRepository {
   // Another value of Selo Ops' own (web push's keys and notify choice), undefined while never set.
   read(key: string): Promise<unknown>;
   write(key: string, value: unknown): Promise<void>;
+  remove(key: string): Promise<void>;
   // Written only while never set: two first uses at once keep the same value.
   writeOnce(key: string, value: unknown): Promise<void>;
 }
@@ -90,6 +91,9 @@ export function createAppSettingsRepository(db: Database): AppSettingsRepository
     },
     read,
     write,
+    remove: async (key) => {
+      await db.delete(appSettings).where(eq(appSettings.key, key));
+    },
     writeOnce: async (key, value) => {
       await db.insert(appSettings).values({ key, value }).onConflictDoNothing({ target: appSettings.key });
     },

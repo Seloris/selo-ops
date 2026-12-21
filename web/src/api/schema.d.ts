@@ -3962,7 +3962,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Delete an Area holding no project, its to-dos and favourites; its notes go to the vault's root */
+        /** Delete an Area holding no project, its to-dos and favourites; its notes go to the vault's LifeOS folder */
         delete: {
             parameters: {
                 query?: never;
@@ -4146,7 +4146,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Delete a project, its to-dos and favourites; its notes go to the vault's root */
+        /** Delete a project, its to-dos and favourites; its notes go to the vault's LifeOS folder */
         delete: {
             parameters: {
                 query?: never;
@@ -4644,77 +4644,6 @@ export interface paths {
                 };
             };
         };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/life/vault": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The vault's folder and its sync's state */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The vault */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Vault"];
-                    };
-                };
-            };
-        };
-        /** Set the vault's folder: a git checkout with an origin remote */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        path: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description The vault */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Vault"];
-                    };
-                };
-                /** @description vault_missing, vault_not_git or vault_no_origin */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7904,7 +7833,7 @@ export interface paths {
                         "application/json": components["schemas"]["SeloSettings"];
                     };
                 };
-                /** @description An unknown key, or a value not allowed (a delay outside 30 to 570 seconds, a Whisper path that is not the full path of an existing file) */
+                /** @description An unknown key, or a value not allowed (a delay outside 30 to 570 seconds, a Whisper path that is not the full path of an existing file, a vault folder refused: vault_missing, vault_not_git or vault_no_origin) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -13189,6 +13118,7 @@ export interface components {
             editor: components["schemas"]["EditorSettings"];
             archivedDays: number;
             quotaThreshold: number;
+            vault: string | null;
         };
         /** @enum {string} */
         TicketModel: "haiku" | "sonnet";
@@ -13339,6 +13269,7 @@ export interface components {
                 editor?: components["schemas"]["EditorSettings"];
                 archivedDays?: number;
                 quotaThreshold?: number;
+                vault?: string | null;
             };
         };
         DiskUsage: {

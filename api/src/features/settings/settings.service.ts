@@ -1,6 +1,7 @@
 import { AppError, ConflictError, ValidationError } from "../../shared/errors.js";
 import { isFile } from "../../shared/files.js";
 import { automergeProjectsOf, clearAutomerge } from "../projects/projects.automerge.js";
+import type { VaultService } from "../life/life.vault.js";
 import type { RemoteService } from "../remote/remote.service.js";
 import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
@@ -132,6 +133,7 @@ export function createSettingsService({
   isProjectFileIgnored,
   appSettings,
   remote,
+  vault,
 }: {
   file: SettingsFile;
   projectFile: (projectId: string) => SettingsFile;
@@ -139,6 +141,8 @@ export function createSettingsService({
   isProjectFileIgnored: (projectId: string) => Promise<boolean | null>;
   appSettings: AppSettingsRepository;
   remote: RemoteService;
+  // `settings` BR-37: « Coffre », checked and laid out by LifeOS's vault.
+  vault: Pick<VaultService, "folder" | "isFolder" | "refusalOf" | "setFolder">;
 }): SettingsService {
   // A file that cannot be read at all (rights, a folder): its OS error, not a bare 500; a refusal keeps its own code.
   const readOf = (target: SettingsFile) => {
@@ -168,6 +172,7 @@ export function createSettingsService({
       editor: editorOf(await appSettings.read(EDITOR_KEY)),
       archivedDays: archivedDaysOf(await appSettings.read(ARCHIVED_DAYS_KEY)),
       quotaThreshold: quotaThresholdOf(await appSettings.read(QUOTA_THRESHOLD_KEY)),
+      vault: await vault.folder(),
     };
     // `settings` BR-11: read only, never written.
     const model = read.state === "ok" ? read.root.model : undefined;
@@ -263,7 +268,17 @@ export function createSettingsService({
         return path === undefined ? [] : [{ which, path }];
       });
       const missing = paths.filter(({ path }) => path !== null && !isFile(path));
-      if (missing.length > 0) throw new ValidationError(Object.fromEntries(missing.map(({ which, path }) => [`body.seloOps.${which}`, [`File not found: ${String(path)}`]])));
+      // `settings` BR-37: a folder refused with its reason, nothing written; the folder already set, however written, is no
+      // change (the demo's has no `origin`).
+      const vaultPath = seloOps?.vault;
+      const isVaultChange = vaultPath !== undefined && !(await vault.isFolder(vaultPath));
+      const vaultRefusal = isVaultChange && vaultPath !== null ? await vault.refusalOf(vaultPath) : null;
+      if (missing.length > 0 || vaultRefusal !== null) {
+        throw new ValidationError({
+          ...Object.fromEntries(missing.map(({ which, path }) => [`body.seloOps.${which}`, [`File not found: ${String(path)}`]])),
+          ...(vaultRefusal === null ? {} : { "body.seloOps.vault": [vaultRefusal] }),
+        });
+      }
       const read = writeEnv(file, changes, withDerived);
       if (seloOps?.phone !== undefined) remote.save({ phone: seloOps.phone });
       if (seloOps?.cliLaunch !== undefined) await appSettings.setCliLaunch(seloOps.cliLaunch);
@@ -279,6 +294,7 @@ export function createSettingsService({
       if (seloOps?.editor !== undefined) await appSettings.write(EDITOR_KEY, seloOps.editor);
       if (seloOps?.archivedDays !== undefined) await appSettings.write(ARCHIVED_DAYS_KEY, seloOps.archivedDays);
       if (seloOps?.quotaThreshold !== undefined) await appSettings.write(QUOTA_THRESHOLD_KEY, seloOps.quotaThreshold);
+      if (isVaultChange) await vault.setFolder(vaultPath);
       return toSettings(read);
     },
   };

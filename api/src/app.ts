@@ -293,6 +293,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
       disk: createDiskUsageService({ folders: () => ({ ...diskFolders, attachments: [attachmentsDir], worktrees: projects.worktreeRoots() }) }),
     }),
   );
+  // `life` BR-01 to BR-08: LifeOS; its notes in the vault folder of « Coffre » (`settings` BR-37), its reminders through the push service.
+  const lifeRepository = createLifeRepository(db);
+  const vault = createVault({ appSettings, catalog: async () => ({ areas: await lifeRepository.areas(), projects: await lifeRepository.projects() }), clock });
   const settings = createSettingsService({
     file: claudeSettings,
     // `settings` BR-08: the project's own file, personal and never versioned, in its base checkout.
@@ -300,6 +303,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     isProjectFileIgnored: (id) => isIgnoredByGit(projects.rootOf(id), ".claude/settings.local.json"),
     appSettings,
     remote,
+    vault,
   });
   app.use(settingsRoutes({ settings }));
   app.use(dictationRoutes({ dictation: createDictationService({ appSettings, transcriber }) }));
@@ -311,9 +315,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
 
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), notifications: createNotificationRepository(db), pusher, reminders: reviewStore, clock });
   app.use(pushRoutes({ push }));
-  // `life` BR-01 to BR-08: LifeOS; its notes in the vault folder of `app_settings`, its reminders through the push service.
-  const lifeRepository = createLifeRepository(db);
-  const vault = createVault({ appSettings, catalog: async () => ({ areas: await lifeRepository.areas(), projects: await lifeRepository.projects() }), clock });
   const life = createLifeService({ life: lifeRepository, vault, remind: (r) => push.remind(r), clock });
   app.use(lifeRoutes({ life, vault }));
   app.use(usageRoutes({ usage }));

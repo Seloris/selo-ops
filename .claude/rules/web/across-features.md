@@ -69,7 +69,7 @@ The only imports from another feature, by the page or feature that reads, then b
   - `QuotaConfirmProvider`, provided to every page: the question of a hand launch the quota holds (`session` BR-68). `useUsageQuotasQuery`, and `quotaHoldText` and `quotaHoldName` of `usageQuotas.ts`: the quota's hold in the header (app FR-37).
 - **settings:**
   - `useNotifyChoice` for the bell, `settingsKeys` for its device's `usePushDevice`, `useSaveSoundsMutation` for the bell's « Ne pas déranger » and « Volume » (app FR-05).
-  - The settings window: `SettingsDialog`, the `settings` data hooks and `refusedPaths` of `settingsForm.ts` (app FR-08, FR-21).
+  - The settings window: `SettingsDialog`, the `settings` data hooks, `refusedPaths` and `refusedVault` of `settingsForm.ts` (app FR-08, FR-21, FR-43).
   - `useCliLaunchQuery`: the dictation of every text field (whether the program and the model of « Dictée » are both set, app FR-19); through `shortcut.ts`, the Dashboard Projet's combination (app FR-31).
 - **workbench:** `WorkbenchModal` (lazy), a `Modal` opened over any page but Sessions live while the address holds `?atelier={project id}`, closed with `useCloseWorkbench`, the last one opened on its shortcut with `useOpenWorkbench`, same file (app FR-31).
 - **projects:** `parseChangelog` and `ChangeEntry` of `changelog.ts`, for the update badge on the app's own changelog (app FR-28).
@@ -85,6 +85,11 @@ The only imports from another feature, by the page or feature that reads, then b
 ## Settings
 
 - **sessions:** `sessionsKeys`: the save reads the sessions' list again (« Archivées récentes », `settings` BR-18).
+- **life:** `lifeKeys`: a save that moved « Coffre » reads LifeOS and its notes again; the words `life.refusal.vault_missing`, `vault_not_git` and `vault_no_origin`, for a refused folder (app FR-43, `settings` BR-37).
+
+## LifeOS
+
+- **settings:** `vaultFoldersOf` of `settingsForm.ts`, the vault's `LifeOS` folder under « Notes » (`life-notes` FR-01).
 
 ## Deliveries page
 

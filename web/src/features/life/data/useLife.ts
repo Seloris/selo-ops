@@ -98,8 +98,6 @@ export const useSaveFavouriteMutation = () =>
   useWrite(({ id, body }: { id: number | null; body: FavouriteBody }) => (id === null ? run(api.POST("/v1/life/favourites", { body })) : run(api.PUT("/v1/life/favourites/{id}", { params: { path: { id } }, body }))));
 export const useDeleteFavouriteMutation = () => useWrite((id: number) => run(api.DELETE("/v1/life/favourites/{id}", { params: { path: { id } } })));
 
-export const useSetVaultMutation = () => useWrite((path: string) => run(api.PUT("/v1/life/vault", { body: { path } })), true);
-
 // `life-notes` FR-01: the vault's notes, read only once a vault is set.
 export function useNotesQuery(q: string, isEnabled: boolean) {
   return useQuery({

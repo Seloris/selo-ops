@@ -46,6 +46,7 @@ export const favouriteSchema = z.object({ id: z.number().int(), label: z.string(
 // `life` BR-06, `app` FR-39: the vault's folder and its sync's state.
 export const vaultSchema = z
   .object({
+    // The folder of « Coffre » (`settings` BR-37), its notes in its `LifeOS` folder.
     path: z.string().nullable(),
     // `none`: no folder set; `demo`: the demo's, never pushed; `saved`: the last sync went (`syncedAt`, null before the first);
     // `failed`: the last sync failed (`error`); `conflict`: GitHub's changes conflict, to resolve in the folder.
@@ -88,11 +89,10 @@ export const favouriteBodySchema = z.object({
   url: z.url({ protocol: /^https?$/ }).max(2_000),
   filing: filingSchema,
 });
-export const vaultBodySchema = z.object({ path: z.string().trim().min(1).max(1_000) });
 
 export const noteSummarySchema = z
   .object({
-    // Relative to the vault, with forward slashes: the note's id.
+    // Relative to the vault's `LifeOS` folder (`life` BR-04), with forward slashes: the note's id.
     path: z.string(),
     title: z.string(),
     filing: filingSchema,
@@ -156,7 +156,7 @@ registry.registerPath({
 registry.registerPath({
   method: "delete",
   path: "/v1/life/areas/{id}",
-  summary: "Delete an Area holding no project, its to-dos and favourites; its notes go to the vault's root",
+  summary: "Delete an Area holding no project, its to-dos and favourites; its notes go to the vault's LifeOS folder",
   request: { params: lifeIdParamsSchema },
   responses: { 204: { description: "Deleted" }, 404: notFound, 409: problem("area_has_projects or folder_busy") },
 });
@@ -172,7 +172,7 @@ registry.registerPath({
 registry.registerPath({
   method: "delete",
   path: "/v1/life/projects/{id}",
-  summary: "Delete a project, its to-dos and favourites; its notes go to the vault's root",
+  summary: "Delete a project, its to-dos and favourites; its notes go to the vault's LifeOS folder",
   request: { params: lifeIdParamsSchema },
   responses: { 204: { description: "Deleted" }, 404: notFound, 409: problem("folder_busy") },
 });
@@ -199,15 +199,6 @@ registry.registerPath({ method: "post", path: "/v1/life/todos/clear-done", summa
 registry.registerPath({ method: "post", path: "/v1/life/favourites", summary: "Add a favourite", request: body(favouriteBodySchema), responses: { 201: json("The favourite", favouriteSchema), 400: problem("An address that is not http or https"), 404: notFound } });
 registry.registerPath({ method: "put", path: "/v1/life/favourites/{id}", summary: "Change a favourite", request: { params: lifeIdParamsSchema, ...body(favouriteBodySchema) }, responses: { 200: json("The favourite", favouriteSchema), 400: problem("An address that is not http or https"), 404: notFound } });
 registry.registerPath({ method: "delete", path: "/v1/life/favourites/{id}", summary: "Remove a favourite", request: { params: lifeIdParamsSchema }, responses: { 204: { description: "Removed" }, 404: notFound } });
-
-registry.registerPath({ method: "get", path: "/v1/life/vault", summary: "The vault's folder and its sync's state", responses: { 200: json("The vault", vaultSchema) } });
-registry.registerPath({
-  method: "put",
-  path: "/v1/life/vault",
-  summary: "Set the vault's folder: a git checkout with an origin remote",
-  request: body(vaultBodySchema),
-  responses: { 200: json("The vault", vaultSchema), 422: problem("vault_missing, vault_not_git or vault_no_origin") },
-});
 
 registry.registerPath({ method: "get", path: "/v1/life/notes", summary: "The vault's notes, the latest first, filtered on title and text", request: { query: notesQuerySchema }, responses: { 200: json("The notes", notesResponseSchema), 409: problem("vault_not_set") } });
 registry.registerPath({ method: "get", path: "/v1/life/notes/one", summary: "One note, its text and the notes citing it", request: { query: notePathQuerySchema }, responses: { 200: json("The note", noteSchema), 404: notFound, 409: problem("vault_not_set") } });

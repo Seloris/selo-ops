@@ -113,6 +113,8 @@ export const seloOpsSettingsSchema = z
     archivedDays: archivedDaysSchema,
     // `settings` BR-19: « Seuil de quota », 90 while never set.
     quotaThreshold: quotaThresholdSchema,
+    // `settings` BR-37: « Coffre », the full path of the vault's folder, null while never set.
+    vault: z.string().nullable(),
   })
   .meta({ id: "SeloOpsSettings" });
 
@@ -150,6 +152,8 @@ const isFreeShortcut = (combo: string) => {
   const match = SHORTCUT.exec(combo);
   return match !== null && (match[1] ?? match[2] ?? match[4]) !== undefined && !TAKEN_KEYS.includes(match[5] ?? "");
 };
+// `settings` BR-37: a folder checked when saved (`vault_missing`, `vault_not_git`, `vault_no_origin`); null removes it.
+const vaultChange = change(z.string().trim().min(1, "vault_missing").max(1_000));
 const shortcutChange = (byDefault: string) => change(z.string().max(40).refine((combo) => isFreeShortcut(combo) && combo !== byDefault, "Not a free combination with Ctrl, Alt or Meta"));
 export const settingChangesSchema = z
   .strictObject({
@@ -168,7 +172,7 @@ export const settingChangesSchema = z
     SELO_CODE_REVIEW: change(z.enum(["no", "open", "always"])),
     SELO_MERGE: change(z.literal("auto")),
     SELO_REFLECTION: change(z.enum(["propose", "off"])),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange("Ctrl+Tab"), dashboardShortcut: shortcutChange("Ctrl+D"), ticketModel: ticketModelSchema.optional(), autoCleanup: z.boolean().optional(), sounds: soundsSchema.optional(), editor: editorSchema.optional(), archivedDays: archivedDaysSchema.optional(), quotaThreshold: quotaThresholdSchema.optional() }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange("Ctrl+Tab"), dashboardShortcut: shortcutChange("Ctrl+D"), ticketModel: ticketModelSchema.optional(), autoCleanup: z.boolean().optional(), sounds: soundsSchema.optional(), editor: editorSchema.optional(), archivedDays: archivedDaysSchema.optional(), quotaThreshold: quotaThresholdSchema.optional(), vault: vaultChange }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 
@@ -276,7 +280,7 @@ registry.registerPath({
   request: { body: { content: { "application/json": { schema: settingChangesSchema } } } },
   responses: {
     200: settingsResponse,
-    400: problem("An unknown key, or a value not allowed (a delay outside 30 to 570 seconds, a Whisper path that is not the full path of an existing file)"),
+    400: problem("An unknown key, or a value not allowed (a delay outside 30 to 570 seconds, a Whisper path that is not the full path of an existing file, a vault folder refused: vault_missing, vault_not_git or vault_no_origin)"),
     409: problem("The file is unreadable and a SELO_ key changed: nothing written"),
     500: problem("The file could not be written"),
   },

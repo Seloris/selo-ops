@@ -4,12 +4,12 @@ import { join } from "node:path";
 import type { Database } from "../db/client.js";
 import { localDayOf } from "../features/life/life.dates.js";
 import { createLifeRepository } from "../features/life/life.repository.js";
-import { VAULT_KEY } from "../features/life/life.vault.js";
+import { ARTEFACTS_DIR, LIFEOS_DIR, VAULT_KEY } from "../features/life/life.vault.js";
 import { createNotificationRepository } from "../features/push/push.repository.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
 import type { Clock } from "../shared/clock.js";
 
-// The LifeOS mockup's notes, by folder of the vault ("" for its root); `[[Retours bêta]]` cites a note the vault lacks.
+// The LifeOS mockup's notes, by folder of the vault's `LifeOS` folder ("" for itself); `[[Retours bêta]]` cites a note the vault lacks.
 const NOTES: [string, string, string][] = [
   ["Areas/Aria/Aria Cuisine", "Plan de lancement", "## Objectif\nLancer la bêta avec 20 recettes et 5 testeurs. Voir [[Vision Aria]] pour le cap, et [[Retours bêta]] pour ce qu'on apprend.\n\n## Étapes\n- Choisir les recettes, à partir de [[Idées de fonctionnalités]]\n- Page d'accueil : reprendre la [[Charte graphique commune]]\n- Prix : comparer avec [[Concurrents]]\n\n## Avant le lancement\n- [ ] Tester l'import sur 10 recettes\n- [x] Réserver le nom de domaine\n"],
   ["Areas/Aria/Aria Cuisine", "Idées de fonctionnalités", "- Scanner le frigo et proposer 3 plats\n- Minuteur par étape\n- Portions ajustables\n"],
@@ -68,10 +68,12 @@ export async function seedDemoLife(db: Database, clock: Clock, vaultDir: string)
   await favourite("🎨 Figma Aria", "https://www.figma.com", { areaId: aria });
   await favourite("🌐 Prod", "https://example.com/aria-cuisine", { projectId: cuisine });
 
+  // `settings` BR-37: the notes under the vault's `LifeOS` folder, beside its `Artefacts` one.
   for (const [folder, title, text] of NOTES) {
-    mkdirSync(join(vaultDir, folder), { recursive: true });
-    writeFileSync(join(vaultDir, folder, `${title}.md`), text);
+    mkdirSync(join(vaultDir, LIFEOS_DIR, folder), { recursive: true });
+    writeFileSync(join(vaultDir, LIFEOS_DIR, folder, `${title}.md`), text);
   }
+  mkdirSync(join(vaultDir, ARTEFACTS_DIR), { recursive: true });
   // Without git, a plain folder: its notes still read.
   try {
     const git = (...args: string[]) => execFileSync("git", args, { cwd: vaultDir, stdio: "ignore" });

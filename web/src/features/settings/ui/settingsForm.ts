@@ -67,6 +67,8 @@ export interface SettingsChoices {
   sounds: SeloOpsSettings["sounds"];
   // app FR-42: « Éditeur de code » (`settings` BR-36), saved whole.
   editor: SeloOpsSettings["editor"];
+  // app FR-43: « Dossier du coffre » as typed, "" while not set (`settings` BR-37).
+  vault: string;
   // app FR-34: « Archivées récentes » as typed (`settings` BR-18).
   archivedDays: string;
   // `settings` BR-19: « Seuil de quota » as typed.
@@ -81,6 +83,28 @@ export type WhisperPath = (typeof WHISPER_PATHS)[number];
 export function refusedPaths(problem: unknown, sent: SettingChanges | undefined): Partial<Record<WhisperPath, string>> {
   const errors = typeof problem === "object" && problem !== null ? (problem as { errors?: Record<string, unknown> }).errors : undefined;
   return Object.fromEntries(WHISPER_PATHS.filter((which) => errors?.[`body.seloOps.${which}`] !== undefined).map((which) => [which, sent?.seloOps?.[which] ?? ""]));
+}
+
+// app FR-43: why a save refused « Dossier du coffre » (`settings` BR-37), with the path it sent; null when the save did
+// not refuse the folder.
+export const VAULT_REFUSALS = ["vault_missing", "vault_not_git", "vault_no_origin"] as const;
+export type VaultRefusal = (typeof VAULT_REFUSALS)[number];
+export function refusedVault(problem: unknown, sent: SettingChanges | undefined): { path: string; code: VaultRefusal } | null {
+  const path = sent?.seloOps?.vault;
+  if (typeof path !== "string" || typeof problem !== "object" || problem === null) return null;
+  const reasons = (problem as { errors?: Record<string, unknown> }).errors?.["body.seloOps.vault"];
+  const reason = Array.isArray(reasons) ? reasons[0] : undefined;
+  const known = VAULT_REFUSALS.find((r) => r === reason);
+  return known === undefined ? null : { path, code: known };
+}
+
+// app FR-43: the two folders a vault's path gives, LifeOS's and the artefacts' (`settings` BR-37), under the path's
+// own separator; null while the field is empty.
+export function vaultFoldersOf(path: string): { lifeOS: string; artefacts: string } | null {
+  const root = path.trim().replace(/[\\/]+$/u, "");
+  if (root === "") return null;
+  const sep = root.includes("/") && !root.includes("\\") ? "/" : "\\";
+  return { lifeOS: `${root}${sep}LifeOS`, artefacts: `${root}${sep}Artefacts` };
 }
 
 export const roleKey = (role: Role) => `SELO_MODEL_${role.toUpperCase()}` as SettingKey;
@@ -118,6 +142,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     dashboardShortcut: shortcutOf(seloOps.dashboardShortcut, DEFAULT_DASHBOARD_SHORTCUT),
     sounds: seloOps.sounds,
     editor: seloOps.editor,
+    vault: seloOps.vault ?? "",
     archivedDays: String(seloOps.archivedDays),
     quotaThreshold: String(seloOps.quotaThreshold),
   };
@@ -225,6 +250,9 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   if (JSON.stringify(current.sounds) !== JSON.stringify(initial.sounds)) seloOps.sounds = current.sounds;
   // `settings` BR-36: as « Sons ».
   if (JSON.stringify(current.editor) !== JSON.stringify(initial.editor)) seloOps.editor = current.editor;
+  // `settings` BR-37: sent only when changed, trimmed; an emptied field removes it.
+  const vault = current.vault.trim();
+  if (vault !== initial.vault.trim()) seloOps.vault = vault === "" ? null : vault;
   // `settings` BR-18: saved once it reads as whole days from 0 to 365, else left as it was.
   const days = archivedDaysOf(current.archivedDays);
   if (days !== null && days !== archivedDaysOf(initial.archivedDays)) seloOps.archivedDays = days;

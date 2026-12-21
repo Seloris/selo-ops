@@ -426,7 +426,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", autoCleanup: true, sounds: DEFAULT_SOUNDS, editor: DEFAULT_EDITOR, archivedDays: 3, quotaThreshold: 90 });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", autoCleanup: true, sounds: DEFAULT_SOUNDS, editor: DEFAULT_EDITOR, archivedDays: 3, quotaThreshold: 90, vault: null });
     });
 
     // `settings` BR-36: « Éditeur de code ».

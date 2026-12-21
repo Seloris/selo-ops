@@ -186,8 +186,11 @@
 }
 
 .mono {
+  min-width: 0;
   font-family: var(--font-mono);
   font-size: 0.85em;
+  /* A long path breaks anywhere on a phone rather than widen the page. */
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 1099px) {

@@ -8319,6 +8319,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "vault": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -8336,7 +8342,8 @@
           "sounds",
           "editor",
           "archivedDays",
-          "quotaThreshold"
+          "quotaThreshold",
+          "vault"
         ]
       },
       "TicketModel": {
@@ -9101,6 +9108,14 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 100
+              },
+              "vault": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 1000
               }
             },
             "additionalProperties": false
@@ -14976,7 +14991,7 @@
         }
       },
       "delete": {
-        "summary": "Delete an Area holding no project, its to-dos and favourites; its notes go to the vault's root",
+        "summary": "Delete an Area holding no project, its to-dos and favourites; its notes go to the vault's LifeOS folder",
         "parameters": [
           {
             "schema": {
@@ -15198,7 +15213,7 @@
         }
       },
       "delete": {
-        "summary": "Delete a project, its to-dos and favourites; its notes go to the vault's root",
+        "summary": "Delete a project, its to-dos and favourites; its notes go to the vault's LifeOS folder",
         "parameters": [
           {
             "schema": {
@@ -15745,67 +15760,6 @@
           },
           "404": {
             "description": "No such item",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/life/vault": {
-      "get": {
-        "summary": "The vault's folder and its sync's state",
-        "responses": {
-          "200": {
-            "description": "The vault",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Vault"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "summary": "Set the vault's folder: a git checkout with an origin remote",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "path": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 1000
-                  }
-                },
-                "required": [
-                  "path"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The vault",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Vault"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "vault_missing, vault_not_git or vault_no_origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19013,7 +18967,7 @@
             }
           },
           "400": {
-            "description": "An unknown key, or a value not allowed (a delay outside 30 to 570 seconds, a Whisper path that is not the full path of an existing file)",
+            "description": "An unknown key, or a value not allowed (a delay outside 30 to 570 seconds, a Whisper path that is not the full path of an existing file, a vault folder refused: vault_missing, vault_not_git or vault_no_origin)",
             "content": {
               "application/problem+json": {
                 "schema": {

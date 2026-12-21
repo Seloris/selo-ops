@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Outlet, ScrollRestoration, useLocation, useNavigate, useSearchParams } from "react-router";
 import { AppHeaderContext } from "../../../shared/lib/appHeader.ts";
 import { DictationContext } from "../../../shared/lib/dictation.ts";
@@ -11,7 +11,7 @@ import { useSaveSettingsMutation } from "../../settings/data/useSaveSettingsMuta
 import { useSaveSoundsMutation } from "../../settings/data/useSaveSoundsMutation.ts";
 import { useSettingsQuery } from "../../settings/data/useSettingsQuery.ts";
 import { SettingsDialog } from "../../settings/ui/SettingsDialog.tsx";
-import { refusedPaths } from "../../settings/ui/settingsForm.ts";
+import { refusedPaths, refusedVault } from "../../settings/ui/settingsForm.ts";
 import { shownVersions } from "../data/appVersion.ts";
 import { desktopMode, switchDesktopMode } from "../data/desktop.ts";
 import { useDesktopBridge } from "../data/useDesktopBridge.ts";
@@ -196,10 +196,11 @@ export function AppLayout() {
   // app FR-11: the toast's id, and whether a setting of `env` changed, which only the next sessions read.
   const [savedToast, setSavedToast] = useState<{ id: number; isEnv: boolean } | null>(null);
   // Closed while a save runs, the save still ends with its toast: its state is cleared at the next opening only.
-  const openSettings = () => {
-    if (!saveSettings.isPending) saveSettings.reset();
+  const { isPending: isSavingSettings, reset: resetSaveSettings } = saveSettings;
+  const openSettings = useCallback(() => {
+    if (!isSavingSettings) resetSaveSettings();
     setSettingsOpening(Date.now());
-  };
+  }, [isSavingSettings, resetSaveSettings]);
   const closeSettings = () => setSettingsOpening(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
@@ -207,7 +208,7 @@ export function AppLayout() {
   // app FR-03: the two places of the header's line a page fills (sessions-live FR-01), gone while the header is hidden.
   const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
   const [endSlot, setEndSlot] = useState<HTMLElement | null>(null);
-  const headerContext = useMemo(() => ({ setHidden: setHeaderHidden, slots: { start: startSlot, end: endSlot } }), [startSlot, endSlot]);
+  const headerContext = useMemo(() => ({ setHidden: setHeaderHidden, slots: { start: startSlot, end: endSlot }, openSettings }), [startSlot, endSlot, openSettings]);
 
   // `session` BR-55: a file dropped outside a drop target would make the browser (WebView2 in the desktop app) open it
   // in place of the page, losing what was typed; the drop targets handle theirs first.
@@ -305,6 +306,7 @@ export function AppLayout() {
             isSaving={saveSettings.isPending}
             saveError={saveSettings.isError ? saveSettings.error.message || t("settings.dialog.errorUnknown") : null}
             refused={saveSettings.isError ? refusedPaths(saveSettings.error.cause, saveSettings.variables) : {}}
+            vaultRefused={saveSettings.isError ? refusedVault(saveSettings.error.cause, saveSettings.variables) : null}
             desktopMode={desktopMode()}
             onDesktopMode={switchDesktopMode}
             onSave={(changes) =>

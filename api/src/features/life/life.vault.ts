@@ -9,13 +9,20 @@ import type { Filing, Note, NoteSave, NoteSummary, Vault } from "./life.schema.j
 
 export const VAULT_KEY = "lifeVault";
 const SYNC_KEY = "lifeVaultSync";
+// `settings` BR-37: LifeOS's folder and the projects' artefacts' folder, at the vault's top.
+export const LIFEOS_DIR = "LifeOS";
+export const ARTEFACTS_DIR = "Artefacts";
 // `life` BR-04: the Areas' folders, Obsidian's PARA layout.
 const AREAS_DIR = "Areas";
+// `life` BR-10: the notes gathered in a dot folder (never walked nor staged), then renamed `LifeOS` at once.
+const MOVING_DIR = ".lifeos-move";
 
 interface VaultSetting {
   path: string;
   // The demo's vault: no remote, never synced.
   isDemo?: boolean;
+  // `life` BR-10: a folder saved in « Coffre », or a vault of before once moved: its markdown never moved again.
+  isLaidOut?: boolean;
 }
 interface SyncState {
   state: "saved" | "failed" | "conflict";
@@ -65,24 +72,35 @@ const git = (cwd: string, args: string[]): Promise<GitResult> =>
 
 const lastLineOf = (text: string) => (text.trim().split(/\r?\n/).at(-1) ?? "").slice(0, 300);
 
-// A rename Windows refuses while a program (Obsidian) holds the folder: refused, the database left as it was.
-function moveOrRefuse(from: string, to: string) {
-  try {
-    renameSync(from, to);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === "EPERM" || code === "EBUSY" || code === "EACCES") throw new ConflictError("folder_busy", `${from} is in use: close the program holding it, then try again`);
-    throw error;
-  }
-}
-
 // Empty folders under `dir`, then `dir` itself if empty; a folder still holding a file stays.
 function removeEmpty(dir: string) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) if (entry.isDirectory()) removeEmpty(join(dir, entry.name));
   if (readdirSync(dir).length === 0) rmdirSync(dir);
 }
 
-export function createVault({ appSettings, catalog, clock }: { appSettings: Pick<AppSettingsRepository, "read" | "write">; catalog: () => Promise<Catalog>; clock: Clock }) {
+// `rename`: the file system's, a test's fake refusing one part-way.
+export function createVault({
+  appSettings,
+  catalog,
+  clock,
+  rename = renameSync,
+}: {
+  appSettings: Pick<AppSettingsRepository, "read" | "write" | "remove">;
+  catalog: () => Promise<Catalog>;
+  clock: Clock;
+  rename?: (from: string, to: string) => void;
+}) {
+  // A rename Windows refuses while a program (Obsidian) holds the folder: refused, the database left as it was.
+  const moveOrRefuse = (from: string, to: string) => {
+    try {
+      rename(from, to);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "EPERM" || code === "EBUSY" || code === "EACCES") throw new ConflictError("folder_busy", `${from} is in use: close the program holding it, then try again`);
+      throw error;
+    }
+  };
+
   // Every write of the vault, the sync's rebase included, one at a time.
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
@@ -94,11 +112,6 @@ export function createVault({ appSettings, catalog, clock }: { appSettings: Pick
   const setting = async (): Promise<VaultSetting | null> => {
     const value = await appSettings.read(VAULT_KEY);
     return typeof value === "object" && value !== null && typeof (value as VaultSetting).path === "string" ? (value as VaultSetting) : null;
-  };
-  const root = async (): Promise<string> => {
-    const vault = await setting();
-    if (vault === null) throw new ConflictError("vault_not_set", "No vault folder is set");
-    return vault.path;
   };
   const setSync = (state: SyncState) => appSettings.write(SYNC_KEY, state);
 
@@ -134,7 +147,7 @@ export function createVault({ appSettings, catalog, clock }: { appSettings: Pick
     return project === undefined ? `${AREAS_DIR}/${area.name}` : `${AREAS_DIR}/${area.name}/${project.name}`;
   };
 
-  // A note's path from a request: inside the vault, a markdown file outside dot folders, a regular file.
+  // A note's path from a request: inside the `LifeOS` folder, a markdown file outside dot folders, a regular file.
   const resolveNote = (dir: string, path: string): string => {
     const rel = relative(dir, resolve(dir, path));
     const posix = toPosix(rel);
@@ -165,7 +178,7 @@ export function createVault({ appSettings, catalog, clock }: { appSettings: Pick
     return { ...summaryOf(dir, rel, names), text: content.toString("utf8"), version: versionOf(content), absolutePath: join(dir, rel), backlinks };
   };
 
-  // `life` BR-04: a title Windows can hold, unique in the vault, case ignored (but the note's own).
+  // `life` BR-04: a title Windows can hold, unique among LifeOS's notes, case ignored (but the note's own).
   const assertTitle = (dir: string, title: string, ownRel: string | null) => {
     if (!isValidName(title)) throw new BusinessRuleError("invalid_title", `${title} cannot be a file name`);
     if (walk(dir).some((rel) => rel !== ownRel && key(titleOf(rel)) === key(title))) throw new ConflictError("title_taken", `A note is already titled ${title}`);
@@ -189,6 +202,70 @@ export function createVault({ appSettings, catalog, clock }: { appSettings: Pick
     return done.isOk;
   };
 
+  // `life` BR-10: the markdown a move takes, outside `Artefacts` (and dot folders, never walked).
+  const movableNotes = (vault: string) => walk(vault).filter((rel) => key(rel.split("/")[0] ?? "") !== key(ARTEFACTS_DIR));
+
+  // `life` BR-10: every movable note into `LifeOS`, its path below it unchanged, in one commit. Gathered in a dot folder
+  // renamed `LifeOS` at the end, so that `LifeOS` never holds part of the notes (the move would never run again).
+  const moveNotes = async (vault: string) => {
+    const moving = join(vault, MOVING_DIR);
+    const moved: string[] = [];
+    try {
+      for (const rel of movableNotes(vault)) {
+        // Left there by a refused move whose put-back failed: the root's copy, written since, stays where it is.
+        if (existsSync(join(moving, rel))) continue;
+        mkdirSync(dirname(join(moving, rel)), { recursive: true });
+        moveOrRefuse(join(vault, rel), join(moving, rel));
+        moved.push(rel);
+      }
+      mkdirSync(moving, { recursive: true });
+      moveOrRefuse(moving, join(vault, LIFEOS_DIR));
+    } catch (error) {
+      // A file held by another program: every note put back, each on its own; one refused again stays in the dot folder,
+      // which the next read moves with the others. The first refusal is the one said.
+      for (const rel of moved) {
+        try {
+          rename(join(moving, rel), join(vault, rel));
+        } catch {
+          // Kept in the dot folder for the next read.
+        }
+      }
+      if (existsSync(moving)) removeEmpty(moving);
+      throw error;
+    }
+    for (const top of new Set(moved.filter((rel) => rel.includes("/")).map((rel) => rel.split("/")[0] ?? ""))) {
+      if (existsSync(join(vault, top))) removeEmpty(join(vault, top));
+    }
+    await commit(vault, `lifeos: move the notes into ${LIFEOS_DIR}`);
+  };
+
+  // `settings` BR-37: both folders made when missing; `life` BR-10: only a vault set before « Coffre » has its notes moved
+  // into a new `LifeOS`, a folder saved there never rearranged. Run inside `serial`.
+  const layOut = async (vault: VaultSetting): Promise<void> => {
+    // A folder gone since it was set is never made again here.
+    if (!existsSync(vault.path)) return;
+    mkdirSync(join(vault.path, ARTEFACTS_DIR), { recursive: true });
+    if (existsSync(join(vault.path, LIFEOS_DIR))) return;
+    if (vault.isLaidOut === true) {
+      mkdirSync(join(vault.path, LIFEOS_DIR));
+      return;
+    }
+    await moveNotes(vault.path);
+    // Moved once: a `LifeOS` deleted by hand later is made again empty.
+    if ((await setting())?.path === vault.path) await appSettings.write(VAULT_KEY, { ...vault, isLaidOut: true });
+  };
+  const ready = async (vault: VaultSetting) => {
+    if (!existsSync(join(vault.path, LIFEOS_DIR)) || !existsSync(join(vault.path, ARTEFACTS_DIR))) await serial(() => layOut(vault));
+  };
+  // The vault's folder, and its `LifeOS` folder that holds the notes, laid out first.
+  const root = async (): Promise<{ vault: string; dir: string }> => {
+    const vault = await setting();
+    if (vault === null) throw new ConflictError("vault_not_set", "No vault folder is set");
+    await ready(vault);
+    return { vault: vault.path, dir: join(vault.path, LIFEOS_DIR) };
+  };
+  const comparable = (path: string) => (process.platform === "win32" ? resolve(path).toLowerCase() : resolve(path));
+
   const rewriteLinks = (dir: string, from: string, to: string) => {
     for (const rel of walk(dir)) {
       const text = readFileSync(join(dir, rel), "utf8");
@@ -207,24 +284,54 @@ export function createVault({ appSettings, catalog, clock }: { appSettings: Pick
       return { path: vault.path, state: sync?.state ?? "saved", syncedAt: sync?.at ?? null, error: sync?.error ?? null };
     },
 
-    // `life` BR-04: an existing folder holding a git checkout with an `origin` remote.
-    async setFolder(path: string): Promise<Vault> {
-      const dir = resolve(path);
-      if (!isAbsolute(path) || statSync(dir, { throwIfNoEntry: false })?.isDirectory() !== true) throw new BusinessRuleError("vault_missing", `${path} is not an existing folder`);
-      if (!existsSync(join(dir, ".git"))) throw new BusinessRuleError("vault_not_git", `${path} is not a git checkout`);
-      if (!(await git(dir, ["remote", "get-url", "origin"])).isOk) throw new BusinessRuleError("vault_no_origin", `${path} has no origin remote`);
-      await appSettings.write(VAULT_KEY, { path: dir });
-      await setSync({ state: "saved", at: null, error: null });
-      return this.state();
+    // « Coffre » (`settings` BR-37), as « Réglages » shows it: the folder set, the demo's included.
+    async folder(): Promise<string | null> {
+      return (await setting())?.path ?? null;
     },
 
+    // `settings` BR-37: why a folder cannot be the vault (missing, not a git checkout, no `origin` remote), else null.
+    async refusalOf(path: string): Promise<"vault_missing" | "vault_not_git" | "vault_no_origin" | null> {
+      const dir = resolve(path);
+      if (!isAbsolute(path) || statSync(dir, { throwIfNoEntry: false })?.isDirectory() !== true) return "vault_missing";
+      if (!existsSync(join(dir, ".git"))) return "vault_not_git";
+      if (!(await git(dir, ["remote", "get-url", "origin"])).isOk) return "vault_no_origin";
+      return null;
+    },
+
+    // Whether `path` is the folder set (null: none set), as the file system names it: `C:\vault\` is `C:\vault`, case
+    // ignored on Windows.
+    async isFolder(path: string | null): Promise<boolean> {
+      const current = (await setting())?.path ?? null;
+      return path === null || current === null ? path === current : comparable(path) === comparable(current);
+    },
+
+    // A folder `refusalOf` let through, its two folders made, its markdown left where it is (`life` BR-10); null removes
+    // the setting.
+    async setFolder(path: string | null): Promise<void> {
+      if (path === null) {
+        await appSettings.remove(VAULT_KEY);
+        await appSettings.remove(SYNC_KEY);
+        return;
+      }
+      const vault = { path: resolve(path), isLaidOut: true };
+      await appSettings.write(VAULT_KEY, vault);
+      await setSync({ state: "saved", at: null, error: null });
+      // Saved whatever happens: a folder that cannot be made now is made again at the next read, which says why.
+      await ready(vault).catch(() => undefined);
+    },
+
+    // A read of the summary: never moves nor commits (`life` BR-10); a vault of before still unmoved counts its notes where
+    // they are.
     async count(): Promise<number | null> {
       const vault = await setting();
-      return vault === null || !existsSync(vault.path) ? null : walk(vault.path).length;
+      if (vault === null || !existsSync(vault.path)) return null;
+      const life = join(vault.path, LIFEOS_DIR);
+      if (existsSync(life)) return walk(life).length;
+      return vault.isLaidOut === true ? 0 : movableNotes(vault.path).length;
     },
 
     async list(q?: string): Promise<{ notes: NoteSummary[] }> {
-      const dir = await root();
+      const { dir } = await root();
       const names = await catalog();
       const needle = q?.toLowerCase() ?? "";
       const notes = walk(dir)
@@ -235,27 +342,27 @@ export function createVault({ appSettings, catalog, clock }: { appSettings: Pick
     },
 
     async read(path: string): Promise<Note> {
-      const dir = await root();
+      const { dir } = await root();
       return readNote(dir, resolveNote(dir, path));
     },
 
     // `besidePath`: in that note's folder (`life-note` FR-01), whatever the filing says.
     async create(title: string, filing: Filing, besidePath?: string): Promise<Note> {
-      const dir = await root();
+      const { vault, dir } = await root();
       return serial(async () => {
         assertTitle(dir, title, null);
         const folder = besidePath === undefined ? folderOfFiling(filing, await catalog()) : dirname(resolveNote(dir, besidePath)).replace(/^\.$/, "");
         const rel = folder === "" ? `${title}.md` : `${folder}/${title}.md`;
         mkdirSync(join(dir, folder), { recursive: true });
         writeFileSync(join(dir, rel), "", { flag: "wx" });
-        await commit(dir, `lifeos: add ${title}`);
+        await commit(vault, `lifeos: add ${title}`);
         return readNote(dir, rel);
       });
     },
 
     // `life` BR-05, BR-07: refused when the file changed since it was read; a new title rewrites every link citing it.
     async save(path: string, input: NoteSave): Promise<Note> {
-      const dir = await root();
+      const { vault, dir } = await root();
       return serial(async () => {
         const rel = resolveNote(dir, path);
         if (versionOf(readFileSync(join(dir, rel))) !== input.version) throw new ConflictError("note_changed", "The note changed since it was read: reload it");
@@ -272,44 +379,48 @@ export function createVault({ appSettings, catalog, clock }: { appSettings: Pick
         }
         if (input.text !== undefined) writeFileSync(join(dir, target), input.text);
         if (key(title) !== key(titleOf(rel))) rewriteLinks(dir, titleOf(rel), title);
-        await commit(dir, `lifeos: save ${title}`);
+        await commit(vault, `lifeos: save ${title}`);
         return readNote(dir, target);
       });
     },
 
     async remove(path: string): Promise<void> {
-      const dir = await root();
+      const { vault, dir } = await root();
       await serial(async () => {
         const rel = resolveNote(dir, path);
         unlinkSync(join(dir, rel));
-        await commit(dir, `lifeos: delete ${titleOf(rel)}`);
+        await commit(vault, `lifeos: delete ${titleOf(rel)}`);
       });
     },
 
     // `life` BR-04: an Area or a project renamed (or a project moved to another Area) moves its folder, before the
     // database changes, so that a refused move leaves both as they were.
     async moveFolder(from: string[], to: string[]): Promise<void> {
-      const vault = await setting();
-      if (vault === null) return;
-      const dir = vault.path;
+      const set = await setting();
+      if (set === null) return;
+      const vault = set.path;
+      const dir = join(vault, LIFEOS_DIR);
       await serial(async () => {
+        await layOut(set);
         const source = join(dir, AREAS_DIR, ...from);
         const target = join(dir, AREAS_DIR, ...to);
         if (!existsSync(source) || source === target) return;
         if (key(source) !== key(target) && existsSync(target)) throw new ConflictError("folder_exists", `${target} already exists`);
         mkdirSync(dirname(target), { recursive: true });
         moveOrRefuse(source, target);
-        await commit(dir, `lifeos: move ${to.join("/")}`);
+        await commit(vault, `lifeos: move ${to.join("/")}`);
       });
     },
 
-    // `life` BR-01: a deleted Area's or project's notes go to the vault's root, never deleted; a note whose title the
-    // root already holds (one written by hand) stays where it is, so that nothing is overwritten.
+    // `life` BR-01: a deleted Area's or project's notes go to the vault's `LifeOS` folder, never deleted; a note whose title
+    // that folder already holds (one written by hand) stays where it is, so that nothing is overwritten.
     async releaseFolder(folder: string[]): Promise<void> {
-      const vault = await setting();
-      if (vault === null) return;
-      const dir = vault.path;
+      const set = await setting();
+      if (set === null) return;
+      const vault = set.path;
+      const dir = join(vault, LIFEOS_DIR);
       await serial(async () => {
+        await layOut(set);
         const source = join(dir, AREAS_DIR, ...folder);
         if (!existsSync(source)) return;
         const prefix = `${toPosix(join(AREAS_DIR, ...folder))}/`;
@@ -318,7 +429,7 @@ export function createVault({ appSettings, catalog, clock }: { appSettings: Pick
           if (!existsSync(target)) moveOrRefuse(join(dir, rel), target);
         }
         removeEmpty(source);
-        await commit(dir, `lifeos: release ${folder.join("/")}`);
+        await commit(vault, `lifeos: release ${folder.join("/")}`);
       });
     },
 
@@ -329,6 +440,7 @@ export function createVault({ appSettings, catalog, clock }: { appSettings: Pick
       if (vault === null || vault.isDemo === true || !existsSync(vault.path)) return;
       const dir = vault.path;
       await serial(async () => {
+        await layOut(vault);
         if (!(await commit(dir, "lifeos: notes changed outside Selo Ops"))) return;
         const fetched = await git(dir, ["fetch", "-q", "origin"]);
         if (!fetched.isOk) return failed(fetched);

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { areaBodySchema, favouriteBodySchema, lifeIdParamsSchema, noteCreateSchema, notePathQuerySchema, noteSaveSchema, notesQuerySchema, projectBodySchema, scratchpadBodySchema, todoBodySchema, todoCheckSchema, vaultBodySchema } from "./life.schema.js";
+import { areaBodySchema, favouriteBodySchema, lifeIdParamsSchema, noteCreateSchema, notePathQuerySchema, noteSaveSchema, notesQuerySchema, projectBodySchema, scratchpadBodySchema, todoBodySchema, todoCheckSchema } from "./life.schema.js";
 import type { LifeService } from "./life.service.js";
 import type { VaultService } from "./life.vault.js";
 
@@ -15,7 +15,6 @@ const todoEdit = { params: lifeIdParamsSchema, body: todoBodySchema };
 const check = { params: lifeIdParamsSchema, body: todoCheckSchema };
 const favourite = { body: favouriteBodySchema };
 const favouriteEdit = { params: lifeIdParamsSchema, body: favouriteBodySchema };
-const folder = { body: vaultBodySchema };
 const notes = { query: notesQuerySchema };
 const note = { query: notePathQuerySchema };
 const noteCreate = { body: noteCreateSchema };
@@ -86,13 +85,6 @@ export function lifeRoutes({ life, vault }: { life: LifeService; vault: VaultSer
   router.delete("/v1/life/favourites/:id", validate(byId), async (_req, res) => {
     await life.removeFavourite(inputOf<typeof byId>(res).params.id);
     res.status(204).end();
-  });
-
-  router.get("/v1/life/vault", async (_req, res) => {
-    res.json(await vault.state());
-  });
-  router.put("/v1/life/vault", validate(folder), async (_req, res) => {
-    res.json(await vault.setFolder(inputOf<typeof folder>(res).body.path));
   });
 
   router.get("/v1/life/notes", validate(notes), async (_req, res) => {

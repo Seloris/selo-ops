@@ -7,9 +7,11 @@ export interface AppHeaderSlots {
   end: HTMLElement | null;
 }
 
-export const AppHeaderContext = createContext<{ setHidden: (isHidden: boolean) => void; slots: AppHeaderSlots }>({
+// app FR-08: a page may also open « Réglages », the header's window (`life-notes` FR-01).
+export const AppHeaderContext = createContext<{ setHidden: (isHidden: boolean) => void; slots: AppHeaderSlots; openSettings: () => void }>({
   setHidden: () => undefined,
   slots: { start: null, end: null },
+  openSettings: () => undefined,
 });
 
 export function useHiddenAppHeader(isHidden: boolean) {
@@ -22,3 +24,5 @@ export function useHiddenAppHeader(isHidden: boolean) {
 }
 
 export const useAppHeaderSlots = () => useContext(AppHeaderContext).slots;
+
+export const useOpenSettings = () => useContext(AppHeaderContext).openSettings;
