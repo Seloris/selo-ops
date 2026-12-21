@@ -1,1 +1,0 @@
-- Ajouté — `/selo-flow:setup detached` convertit un projet selo existant en projet détaché : ses fichiers selo passent dans le dépôt compagnon privé et un seul commit les retire du projet, refusé tant qu'un worktree est ouvert ou qu'une entrée attend dans « File de merge ».

@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.158 — 2026-12-21
+
+- Ajouté — `/selo-flow:setup detached` convertit un projet selo existant en projet détaché : ses fichiers selo passent dans le dépôt compagnon privé et un seul commit les retire du projet, refusé tant qu'un worktree est ouvert ou qu'une entrée attend dans « File de merge ».
+
 ## 0.157 — 2026-12-21
 
 - Ajouté — Un projet d'équipe peut désormais être « détaché » : les fichiers de selo (specs, blueprints, changelog, instructions) vivent dans un dépôt privé `.selo/` à part, l'équipe ne voit rien de selo dans son historique, et Selo Ops lit ses specs, son Journal et ses merges comme pour un autre projet. ([blueprint](blueprints/2026-12-19-detached-project.md))
