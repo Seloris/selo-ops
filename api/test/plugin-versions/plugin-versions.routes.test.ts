@@ -185,7 +185,7 @@ describe("plugin versions", () => {
       const versions = await read();
 
       // Assert
-      expect(pluginOf(versions, "selo-flow").projects).toEqual({ count: 4, behind: [{ id: rootKeyOf(late), name: "ledger-api", version: "3.10.0" }] });
+      expect(pluginOf(versions, "selo-flow").projects).toEqual({ count: 4, behind: [{ id: rootKeyOf(late), name: "ledger-api", version: "3.10.0", updateSessionId: null }] });
       expect(pluginOf(versions, "selo-feed").projects).toBeNull();
     });
 

@@ -1010,8 +1010,9 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
 const DEMO_SELO_FEED_VERSION = "3.13.0";
 // `project` BR-38: the versions developed in the demo's selo-ops, which holds the « selo » marketplace.
 const DEMO_SELO_FLOW_VERSION = "3.23.0";
-// `project` BR-40: each state of a project's selo version (`project` BR-39); atelier-web's manifest gives none.
-export const DEMO_SELO_OF: Record<string, string | null> = { "selo-ops": DEMO_SELO_FLOW_VERSION, "ledger-api": "3.10.0", "harbor-mobile": "3.24.0", "atelier-web": null };
+// `project` BR-40: each project's selo version; atelier-web's manifest gives none. Two are behind (`project` BR-44): ledger-api's
+// update starts, harbor-mobile's is refused while its release train runs.
+export const DEMO_SELO_OF: Record<string, string | null> = { "selo-ops": DEMO_SELO_FLOW_VERSION, "ledger-api": "3.10.0", "harbor-mobile": "3.12.0", "atelier-web": null };
 // `session` BR-101: one open session in five behind on selo-flow, one on selo-feed, one with no versions recorded.
 const demoPluginsOf = (i: number): Record<string, string> | undefined =>
   i % 5 === 1 ? { "selo-flow": "3.21.1", "selo-feed": DEMO_SELO_FEED_VERSION }

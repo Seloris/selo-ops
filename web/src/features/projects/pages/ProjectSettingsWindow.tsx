@@ -1,19 +1,24 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { Toast } from "../../../shared/ui/Toast.tsx";
 import { useProjectLogosQuery } from "../../sessions/data/useProjectLogosQuery.ts";
 import { LogoTile } from "../../sessions/ui/ProjectLogo.tsx";
 import { logoOf } from "../../sessions/ui/projectLogo.ts";
-import { developedOf, usePluginVersionsQuery } from "../../settings/data/usePluginVersionsQuery.ts";
+import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
+import { developedOf, updateSessionOf, usePluginVersionsQuery } from "../../settings/data/usePluginVersionsQuery.ts";
 import { useProjectSettingsQuery } from "../../settings/data/useProjectSettingsQuery.ts";
 import { useSaveProjectSettingsMutation, type ProjectSettingChanges } from "../../settings/data/useSaveProjectSettingsMutation.ts";
+import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { useBaseBranchQuery, useSaveBaseBranchMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
 import { projectsKeys } from "../data/projectsKeys.ts";
+import { useSeloUpdate } from "../data/useSeloUpdate.ts";
 import { useSettingsOverviewQuery } from "../data/useSettingsOverviewQuery.ts";
 import { ProjectSettingsDialog } from "../ui/ProjectSettingsDialog.tsx";
 import { baseBranchErrorText } from "../ui/projectSettings.ts";
+import { ProjectToast, type ToastState } from "../ui/ProjectToast.tsx";
+import { seloUpdateView, updateToastOf } from "../ui/seloUpdate.ts";
 
 const codeOf = (error: Error) => (error instanceof WorkbenchFailure ? error.code : null);
 
@@ -29,11 +34,15 @@ export function ProjectSettingsWindow({ project, onClose }: { project: { id: str
   const logos = useProjectLogosQuery();
   // projects FR-32: the developed selo-flow (`project` BR-38), the same cache as « Réglages ».
   const pluginVersions = usePluginVersionsQuery();
-  const [toast, setToast] = useState<{ id: number; title: string } | null>(null);
+  // projects FR-41: the project's update (`project` BR-44).
+  const cliLaunch = useCliLaunchQuery();
+  const updates = useSeloUpdate();
+  const navigate = useNavigate();
+  const [toast, setToast] = useState<ToastState | null>(null);
   const toastId = useRef(0);
-  const showToast = (title: string) => {
+  const showToast = (title: string, more: Pick<ToastState, "tone" | "sessionId"> = {}) => {
     toastId.current += 1;
-    setToast({ id: toastId.current, title });
+    setToast({ id: toastId.current, title, ...more });
   };
 
   const onSaveSettings = (changes: ProjectSettingChanges) =>
@@ -69,11 +78,33 @@ export function ProjectSettingsWindow({ project, onClose }: { project: { id: str
         onSave: (branch) => saveBaseBranch.mutate(branch, { onSuccess: () => showToast(t("projects.repo.saved", { branch })) }),
       }}
       developedFlow={developedOf(pluginVersions.data, "selo-flow")}
+      update={{
+        view: seloUpdateView({
+          sessionId: updateSessionOf(pluginVersions.data, project.id),
+          isStarting: updates.starting.has(project.id),
+          block: newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0),
+        }),
+        onStart: () =>
+          void updates.start(project.id).then((outcome) => {
+            const { title, ...more } = updateToastOf(project.name, outcome);
+            showToast(title, more);
+          }),
+      }}
       onCopy={(text) => void copyText(text).then((isCopied) => showToast(t(isCopied ? "projects.toast.copied" : "projects.toast.copyBlocked")))}
       onClose={onClose}
     >
       {/* Over the window: the page under it is out of reach while it is open. */}
-      {toast && <Toast key={toast.id} title={toast.title} duration={3_500} closeLabel={t("projects.toast.close")} onClose={() => setToast(null)} />}
+      {toast && (
+        <ProjectToast
+          key={toast.id}
+          toast={toast}
+          onOpenSession={(id) => {
+            onClose();
+            void navigate(`/?session=${encodeURIComponent(id)}`);
+          }}
+          onClose={() => setToast(null)}
+        />
+      )}
     </ProjectSettingsDialog>
   );
 }

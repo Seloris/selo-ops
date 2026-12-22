@@ -25,7 +25,7 @@ export const VERSION_COLORS: Record<VersionState, string | undefined> = {
   unknown: undefined,
 };
 
-// `project` BR-40: the command that brings a project « En retard » up to date, copied, never launched.
+// `project` BR-40: the command that brings a project « En retard » up to date, copied, or launched by « Mettre à jour » (BR-44).
 export const SETUP_UPDATE = "/selo-flow:setup update";
 
 export const versionStateText = (state: VersionState) => t(`versions.state.${state}`);

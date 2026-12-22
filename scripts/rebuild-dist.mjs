@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Rebuilds what the desktop app runs once commits land on main (the `.githooks` call it): `api/dist`, `web/dist`,
 // and the MSI (copied to `dist/`) when `desktop/` changed. Runs detached; one build at a time, a commit arriving
-// during a build queues one more. Log: `.claude/local/rebuild.log`.
+// during a build queues one more. First, the selo plugins installed for the person in a version lower than this
+// checkout's are updated by Claude Code (`project` BR-43). Log: `.claude/local/rebuild.log`.
 // `node scripts/rebuild-dist.mjs --force` rebuilds all three, whatever changed.
 // While `.claude/local/rebuild.hold` exists (a landing, `session` BR-56), a call only records `rebuild.pending`;
 // the landing removes the hold and runs this script once at its end.
 // shortcut: builds the main checkout's working tree, other sessions' uncommitted edits included; a clean worktree of main once that bites.
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, closeSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, closeSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -71,14 +73,19 @@ function rebuild() {
     state.pending[name] = { reason, since: was?.reason === reason ? was.since : now, commit: head, ...(failure && { failure: { at: now, ...failure } }) };
     save(state);
   };
+  const unblock = (name) => {
+    if (!state.pending[name]) return;
+    delete state.pending[name];
+    save(state);
+  };
+  const failure = updatePlugins();
+  if (failure) block("plugins", "failed", failure);
+  else unblock("plugins");
   for (const target of targets) {
     const built = state[target.name];
     const dir = join(root, target.name);
     if (built && !changed(built, head, target.name, ...(target.also ?? []))) {
-      if (state.pending[target.name]) {
-        delete state.pending[target.name];
-        save(state);
-      }
+      unblock(target.name);
       continue;
     }
     if (!existsSync(join(dir, "node_modules")) || (built && changed(built, head, `${target.name}/package-lock.json`) && !installed(dir))) {
@@ -119,6 +126,65 @@ function rebuild() {
     save(state);
     log(`${target.name}: done`);
   }
+}
+
+// `project` BR-43: every plugin behind updated from the « selo » marketplace; returns the failure, if any. Compared on each
+// run, whatever the commit changed, so that a failed update is tried again after the next one.
+// shortcut: Claude Code copies the checkout's working tree, other sessions' uncommitted edits included, as the builds do.
+function updatePlugins() {
+  try {
+    const behind = pluginsBehind();
+    if (!behind.length) return null;
+    log(`plugins: updating ${behind.map((p) => `${p.name} ${p.installed} -> ${p.developed}`).join(", ")}`);
+    const start = statSync(logFile).size;
+    let exitCode = 0;
+    for (const args of [["marketplace", "update", "selo"], ...behind.map((p) => ["update", `${p.name}@selo`, "--scope", "user"])]) {
+      const fd = openSync(logFile, "a");
+      // No shell, so that the timeout ends `claude` itself.
+      const run = spawnSync(process.env.CLAUDE_BIN || "claude", ["plugin", ...args], { cwd: root, stdio: ["ignore", fd, fd], windowsHide: true, timeout: 120_000 });
+      closeSync(fd);
+      if (run.error) log(`claude plugin ${args.join(" ")}: ${run.error.message}`);
+      if (run.status !== 0) exitCode = run.status;
+    }
+    // The versions installed now decide, not the exit codes.
+    const lines = lastLines(start);
+    const still = pluginsBehind().map((p) => `${p.name}: ${p.installed} still installed, ${p.developed} developed`);
+    if (!still.length) {
+      log("plugins: done");
+      return null;
+    }
+    log(`plugins: FAILED, ${still.join(", ")}`);
+    return { exitCode, lines: [...lines, ...still] };
+  } catch (e) {
+    log(`plugins: FAILED, ${e.message}`);
+    return { exitCode: null, lines: [e.message] };
+  }
+}
+
+// The marketplace's plugins installed for the person in a lower version than developed here; none, said in the log, when
+// Claude Code's « selo » marketplace is not this checkout.
+function pluginsBehind() {
+  const config = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "plugins");
+  const readJson = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null);
+  const source = readJson(join(config, "known_marketplaces.json"))?.selo?.source;
+  if (source?.source !== "directory" || !existsSync(source.path) || realpathSync.native(source.path) !== realpathSync.native(resolve(root))) {
+    log("plugins: skipped, the « selo » marketplace is not this checkout");
+    return [];
+  }
+  const installed = readJson(join(config, "installed_plugins.json"))?.plugins ?? {};
+  return readJson(join(root, ".claude-plugin", "marketplace.json")).plugins.flatMap(({ name, source: folder }) => {
+    const version = installed[`${name}@selo`]?.find((i) => i.scope === "user")?.version;
+    const developed = readJson(join(root, folder, ".claude-plugin", "plugin.json"))?.version;
+    return isLower(version, developed) ? [{ name, installed: version, developed }] : [];
+  });
+}
+
+// `project` BR-39: three numbers compared in turn; a version missing or of another form is never behind.
+function isLower(a, b) {
+  const [x, y] = [a, b].map((v) => /^(\d+)\.(\d+)\.(\d+)$/.exec(v ?? "")?.slice(1).map(Number));
+  if (!x || !y) return false;
+  const i = x.findIndex((n, at) => n !== y[at]);
+  return i >= 0 && x[i] < y[i];
 }
 
 // The build's own output, from its log offset: the last 20 non-blank lines, colour codes stripped.

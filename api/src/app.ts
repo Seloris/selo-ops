@@ -38,6 +38,7 @@ import { pushRoutes } from "./features/push/push.routes.js";
 import { createPushService } from "./features/push/push.service.js";
 import { addProjectRoutes, landRoutes, projectsRoutes } from "./features/projects/projects.routes.js";
 import { createProjectAddService } from "./features/projects/projects.add.js";
+import { createSeloUpdateService, createSeloUpdateStore } from "./features/projects/projects.update.js";
 import { createProjectScanner, type ProjectScanner } from "./features/projects/projects.scanner.js";
 import { createSeloFeedManifestReader, createSettingsOverviewService, type SettingsOverviewService } from "./features/projects/projects.settings.js";
 import { createProjectScratchpadRepository } from "./features/projects/projects.repository.js";
@@ -63,7 +64,7 @@ import { createAppService } from "./features/apps/apps.service.js";
 import { createAppSettingsStore } from "./features/apps/apps.settings.js";
 import { createChangedFiles } from "./features/servers/servers.files.js";
 import { serversRoutes } from "./features/servers/servers.routes.js";
-import type { ServerRunner } from "./features/servers/servers.runner.js";
+import { pluginOf, type ServerRunner } from "./features/servers/servers.runner.js";
 import { createServerService } from "./features/servers/servers.service.js";
 import { createServerSettingsStore } from "./features/servers/servers.settings.js";
 import type { ServerSystem } from "./features/servers/servers.system.js";
@@ -269,7 +270,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots, landings: landingReader, folderOpener, lastAutoCleanup: (id) => autoCleanups.get(id) ?? null });
   const journal = createJournalService({ projects, opsExport, git: createGitDiffReader(), landings: sessionLandings });
   // app FR-44: the selo plugins' versions against the developed ones (`project` BR-38).
-  app.use(pluginVersionsRoutes({ pluginVersions: createPluginVersionService({ projects, sessions, installed: installedPlugins, reference: createReferenceReader() }) }));
+  const seloUpdates = createSeloUpdateStore(appSettings);
+  const pluginVersions = createPluginVersionService({ projects, sessions, installed: installedPlugins, reference: createReferenceReader(), openUpdates: (list) => seloUpdates.open(list) });
+  app.use(pluginVersionsRoutes({ pluginVersions }));
   const serverSettings = createServerSettingsStore(appSettings);
   const isFixedPortsForced = async (projectId: string) => (await serverSettings.read()).projects[projectId]?.isFixedPortsForced === true;
   app.use(projectsRoutes({ projects, journal, scratchpads: createProjectScratchpadService({ projects, scratchpads: createProjectScratchpadRepository(db) }), settingsOverview: settingsOverview ?? createSettingsOverviewService({ projects, git: createGitDiffReader(), manifests: createSeloFeedManifestReader({ pluginsFile: claudePluginsFile }), isFixedPortsForced }) }));
@@ -370,7 +373,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     });
   app.use(landRoutes({ land, baseBranch, cleanup }));
   app.use(launchesRoutes({ launches }));
-  app.use(addProjectRoutes({ adds: createProjectAddService({ projects, launches, git: createGitDiffReader(), scanner: projectScanner }) }));
+  app.use(addProjectRoutes({ adds: createProjectAddService({ projects, launches, git: createGitDiffReader(), scanner: projectScanner }), updates: createSeloUpdateService({ projects, sessions, launches, pluginVersions, installedFor: (root) => pluginOf(claudePluginsFile, root)?.version ?? null, isLandingRunning, updates: seloUpdates }) }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_EVENTS_REMINDER }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, nextLaunches: sessionNextLaunches, orchestratorEvents, bugs, notify: push, sessions, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });

@@ -43,8 +43,6 @@ import { KeyCombo } from "../../../shared/ui/KeyCombo.tsx";
 import { playSound, SOUND_IDS, type SoundSettings } from "../../../shared/lib/sounds.ts";
 import { EDITOR_THEMES, FONT_SIZES, NAMED_LANGUAGES, OTHER_LANGUAGES, type EditorSettings } from "../../../shared/lib/codeEditor.ts";
 import { CodeEditor } from "../../../shared/ui/CodeEditor.tsx";
-import { PluginVersionsSection } from "./PluginVersionsSection.tsx";
-import type { PluginVersions } from "../data/usePluginVersionsQuery.ts";
 import styles from "./SettingsDialog.module.css";
 
 // The agent each role runs, as selo names it.
@@ -101,7 +99,6 @@ export function SettingsDialog({
   plugins,
   onSave,
   onDesktopMode,
-  onCopy,
   onClose,
 }: {
   // null while the file is read.
@@ -115,11 +112,10 @@ export function SettingsDialog({
   vaultRefused: { path: string; code: VaultRefusal } | null;
   // `desktop` FR-11: the desktop app's mode, null outside its window; switched at once, never by « Enregistrer ».
   desktopMode: "build" | "dev" | null;
-  // app FR-44: the selo plugins' versions, read apart from the file; undefined while read.
-  plugins: { data: PluginVersions | undefined; error: string | null };
+  // app FR-44: « Plugins selo », read apart from the file.
+  plugins: ReactNode;
   onSave(changes: SettingChanges): void;
   onDesktopMode(mode: "build" | "dev"): void;
-  onCopy(text: string): Promise<boolean>;
   onClose(): void;
 }) {
   // The choices start from the file once it is read; the same window shows the reading, then the settings.
@@ -323,10 +319,10 @@ export function SettingsDialog({
             <span className={styles.desc}>{t("settings.archivedDays.desc")}</span>
           </div>
         </fieldset>
-        {/* app FR-44, FR-45: read-only, nothing to save, so no « when » line (FR-08). */}
+        {/* app FR-44, FR-45: it sets nothing, nothing to save, so no « when » line (FR-08). */}
         <fieldset className={styles.section}>
           <SectionHead label={t("settings.plugins.label")} />
-          <PluginVersionsSection data={plugins.data} error={plugins.error} onCopy={onCopy} />
+          {plugins}
         </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
           <SectionHead label={t("settings.work.label")} when="next" />

@@ -3,6 +3,8 @@ export const projectsKeys = {
   list: () => [...projectsKeys.all, "list"] as const,
   // projects FR-28: what a folder of this machine is, outside the list's key.
   folder: (path: string) => [...projectsKeys.all, "folder", path] as const,
+  // projects FR-41: the starts of the projects' update sessions, a mutation's key.
+  seloUpdate: ["projects", "seloUpdate"] as const,
   // projects FR-31: the « Réglages du projet » window's manifest, mode and companion files.
   settingsOverview: (projectId: string) => [...projectsKeys.all, "settingsOverview", projectId] as const,
   // sessions-live FR-234: the « Bloc-notes » window's text.

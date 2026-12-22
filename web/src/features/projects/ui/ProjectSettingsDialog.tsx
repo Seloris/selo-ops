@@ -11,6 +11,8 @@ import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
 import { FlowSettings, ReviewChoices, type SeloSettingsState } from "./ProjectSeloSettings.tsx";
 import { changelogModeKey, filesByFolder, sectionInView, sectionsOf, uncommittedText, type SectionId } from "./projectSettings.ts";
+import type { SeloUpdateView } from "./seloUpdate.ts";
+import { SeloUpdateAction } from "./SeloUpdateAction.tsx";
 import { Mono, SettingsPlaces, type PlaceId } from "./SettingsPlaces.tsx";
 import styles from "./ProjectSettingsDialog.module.css";
 
@@ -58,6 +60,7 @@ export function ProjectSettingsDialog({
   selo,
   baseBranch,
   developedFlow,
+  update,
   onCopy,
   onClose,
   children,
@@ -71,6 +74,8 @@ export function ProjectSettingsDialog({
   baseBranch: BaseBranchState;
   // projects FR-32: the developed selo-flow (`project` BR-38), null when unknown.
   developedFlow: string | null;
+  // projects FR-41: its update, shown while it is behind.
+  update: { view: SeloUpdateView; onStart: () => void };
   onCopy: (text: string) => void;
   onClose: () => void;
   children?: ReactNode;
@@ -206,7 +211,9 @@ export function ProjectSettingsDialog({
             {loading}
             {overview &&
               (overview.manifest ? (
-                <Configuration manifest={overview.manifest} isForced={overview.isFixedPortsForced} developedFlow={developedFlow} onCopy={onCopy} />
+                <Configuration manifest={overview.manifest} isForced={overview.isFixedPortsForced} developedFlow={developedFlow} onCopy={onCopy}>
+                  <SeloUpdateAction view={update.view} projectName={projectName} onStart={update.onStart} onOpenSession={onClose} />
+                </Configuration>
               ) : (
                 <PartError error={overview.manifestError} missing={t("projects.config.seloFeedMissing")} unreadable={(message) => t("projects.config.unreadable", { message })} />
               ))}
@@ -353,8 +360,8 @@ function Mode({ companion: c }: { companion: Overview["companion"] }) {
 
 // projects FR-32: the manifest's facts, its fixed ports (and Selo Ops' forced ones, `server` BR-08), its components in
 // stage order, its services, its warnings, each with what it says; its selo version's state, and when « En retard » the
-// command that brings it up to date (`project` BR-40), copied, never launched.
-function Configuration({ manifest: m, isForced, developedFlow, onCopy }: { manifest: Manifest; isForced: boolean; developedFlow: string | null; onCopy: (text: string) => void }) {
+// command that brings it up to date (`project` BR-40) with « Copier » and `children`, its « Mettre à jour » (FR-41).
+function Configuration({ manifest: m, isForced, developedFlow, onCopy, children }: { manifest: Manifest; isForced: boolean; developedFlow: string | null; onCopy: (text: string) => void; children: ReactNode }) {
   const none = <span className={styles.none}>—</span>;
   const selo = versionCompareOf(m.selo, developedFlow);
   return (
@@ -374,6 +381,7 @@ function Configuration({ manifest: m, isForced, developedFlow, onCopy }: { manif
                   <CopyIcon />
                   {t("projects.config.copy")}
                 </Button>
+                {children}
               </span>
             )}
           </span>

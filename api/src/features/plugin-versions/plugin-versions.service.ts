@@ -1,10 +1,10 @@
 import type { ProjectsResponse } from "../projects/projects.schema.js";
 import type { InstalledPluginReader } from "../sessions/sessions.plugins.js";
-import type { SessionsResponse } from "../sessions/sessions.schema.js";
+import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { PluginReference, PluginSession, PluginVersion, PluginVersions, VersionState } from "./plugin-versions.schema.js";
 import type { DevelopedPlugin, ReferenceReader } from "./plugin-versions.reference.js";
 
-const SELO_FLOW = "selo-flow";
+export const SELO_FLOW = "selo-flow";
 // A launch the export has not seen yet loaded nothing it recorded (`session` BR-35).
 const LAUNCH_STATES = new Set(["starting", "start-blocked"]);
 
@@ -30,11 +30,14 @@ export function createPluginVersionService({
   sessions,
   installed,
   reference,
+  openUpdates,
 }: {
   projects: { list(): ProjectsResponse };
   sessions: { list(): Promise<SessionsResponse> };
   installed: InstalledPluginReader;
   reference: ReferenceReader;
+  // `project` BR-44: each project's update session still open, by project id.
+  openUpdates: (sessions: Session[]) => Promise<Map<string, string>>;
 }) {
   return {
     async read(): Promise<PluginVersions> {
@@ -52,6 +55,7 @@ export function createPluginVersionService({
       // With no reference, the selo plugins Claude Code lists stand for the marketplace's.
       const rows = ref === null ? [...installedOf.keys()].map((name) => ({ name, version: null })) : developed;
       const list = ref === null || rows.every((r) => r.version === null) ? null : await sessions.list();
+      const updates = await openUpdates(list?.sessions ?? []);
       const projectName = new Map((list?.projects ?? []).map((p) => [p.id, p.name]));
       const open = (list?.sessions ?? []).filter((s) => !s.isClosed && !s.isArchived && !s.isOutsideSelo && !LAUNCH_STATES.has(s.state));
       const plugins = rows.map(({ name, version }): PluginVersion => {
@@ -74,7 +78,7 @@ export function createPluginVersionService({
             name === SELO_FLOW
               ? {
                   count: all.length,
-                  behind: all.flatMap((p) => (p.seloVersion !== null && compareVersion(p.seloVersion, version) === "behind" ? [{ id: p.id, name: p.name, version: p.seloVersion }] : [])),
+                  behind: all.flatMap((p) => (p.seloVersion !== null && compareVersion(p.seloVersion, version) === "behind" ? [{ id: p.id, name: p.name, version: p.seloVersion, updateSessionId: updates.get(p.id) ?? null }] : [])),
                 }
               : null,
         };

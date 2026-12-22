@@ -60,3 +60,16 @@ test("release: a fragment not named (another session's, uncommitted) stays where
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("release: no fragment but commit subjects: one patch, an entry each; ignored beside a fragment", () => {
+  const dir = plugin({ "a.md": "minor: a feature\n" });
+  try {
+    assert.deepEqual(release(dir, [], "2026-12-10", ["fix(x): b", "fix(x): a"]), ["CHANGELOG.md", ".claude-plugin/plugin.json"]);
+    assert.match(readFileSync(join(dir, "CHANGELOG.md"), "utf8"), /## 2026-12-10 — p 3\.20\.2: fix\(x\): b\n\n## 2026-12-10 — p 3\.20\.2: fix\(x\): a\n\n## 2026-12-01/);
+    release(dir, [join(dir, "changelog.d", "a.md")], "2026-12-10", ["fix(x): c"]);
+    assert.equal(JSON.parse(readFileSync(join(dir, ".claude-plugin", "plugin.json"), "utf8")).version, "3.21.0");
+    assert.doesNotMatch(readFileSync(join(dir, "CHANGELOG.md"), "utf8"), /fix\(x\): c/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

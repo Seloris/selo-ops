@@ -56,7 +56,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The rebuilds on landing skipped for an install or failed, read from the rebuild script's state file: none when it is absent or unreadable */
+        /** The rebuilds on landing skipped for an install or failed, and the selo plugins' failed update, read from the rebuild script's state file: none when it is absent or unreadable */
         get: {
             parameters: {
                 query?: never;
@@ -6323,6 +6323,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/selo-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring a project behind up to date: one session in its main checkout running /selo-flow:setup update, whose questions and commit wait for the person */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SeloUpdate"];
+                };
+            };
+            responses: {
+                /** @description The update session started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LaunchedSession"];
+                    };
+                };
+                /** @description An invalid body */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description An update session of the project starting or still open (update_running), a landing session of the project running or starting (landing_running), a project not behind the developed selo-flow or of unknown version (not_behind), an installed selo-flow not newer than the project's version (plugin_not_newer), « Lancer les sessions en CLI » off (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing started */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found), or failed to start the session (launch_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not return within 30 s (launch_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/push/key": {
         parameters: {
             query?: never;
@@ -7375,7 +7462,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The selo plugins' versions (app FR-44): the developed one of each plugin of the « selo » marketplace, read in the base checkout of the project that holds it (`project` BR-38), the installed ones with their state (`project` BR-39), the open sessions not archived using it « En retard » or « Inconnue » (`session` BR-101), and for selo-flow the projects « En retard » (`project` BR-40); with no such project, the installed selo plugins with no developed version and no session nor project listed */
+        /** The selo plugins' versions (app FR-44): the developed one of each plugin of the « selo » marketplace, read in the base checkout of the project that holds it (`project` BR-38), the installed ones with their state (`project` BR-39), the open sessions not archived using it « En retard » or « Inconnue » (`session` BR-101), and for selo-flow the projects « En retard » (`project` BR-40), each with its update session still open (`project` BR-44); with no such project, the installed selo plugins with no developed version and no session nor project listed */
         get: {
             parameters: {
                 query?: never;
@@ -11738,7 +11825,7 @@ export interface components {
         };
         PendingBuild: {
             /** @enum {string} */
-            target: "api" | "web" | "desktop";
+            target: "api" | "web" | "desktop" | "plugins";
             /** @enum {string} */
             reason: "install" | "failed";
             /** Format: date-time */
@@ -13010,6 +13097,10 @@ export interface components {
             isAutoMode: boolean;
             isQuotaOverride?: boolean;
         };
+        SeloUpdate: {
+            isAutoMode: boolean;
+            isQuotaOverride?: boolean;
+        };
         PushKey: {
             publicKey: string;
         };
@@ -13250,6 +13341,7 @@ export interface components {
             id: string;
             name: string;
             version: string;
+            updateSessionId: string | null;
         };
         ServersResponse: {
             projects: components["schemas"]["ServersProject"][];

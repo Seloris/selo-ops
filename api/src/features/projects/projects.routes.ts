@@ -5,9 +5,10 @@ import type { LandService } from "./projects.land.js";
 import type { BaseBranchService } from "./projects.basebranch.js";
 import type { CleanupService } from "./projects.cleanup.js";
 import type { ProjectAddService } from "./projects.add.js";
-import { addProjectSchema, cleanupRequestSchema, folderCheckQuerySchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, projectScratchpadSchema, saveBaseBranchSchema } from "./projects.schema.js";
+import { addProjectSchema, cleanupRequestSchema, folderCheckQuerySchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, projectScratchpadSchema, saveBaseBranchSchema, seloUpdateSchema } from "./projects.schema.js";
 import type { ProjectScratchpadService } from "./projects.scratchpad.js";
 import type { ProjectService } from "./projects.service.js";
+import type { SeloUpdateService } from "./projects.update.js";
 import type { SettingsOverviewService } from "./projects.settings.js";
 
 const file = { params: projectParamsSchema, query: projectFileQuerySchema };
@@ -22,6 +23,7 @@ const saveBase = { params: projectParamsSchema, body: saveBaseBranchSchema };
 const clean = { params: projectParamsSchema, body: cleanupRequestSchema };
 const folderCheck = { query: folderCheckQuerySchema };
 const addProject = { body: addProjectSchema };
+const seloUpdate = { params: projectParamsSchema, body: seloUpdateSchema };
 
 // Public, like the whole application (see app.ts).
 export function projectsRoutes({ projects, journal, settingsOverview, scratchpads }: { projects: ProjectService; journal: JournalService; settingsOverview: SettingsOverviewService; scratchpads: ProjectScratchpadService }): Router {
@@ -109,13 +111,17 @@ export function landRoutes({ land, baseBranch, cleanup }: { land: LandService; b
 }
 
 // Public, like the whole application (see app.ts). Apart: it reaches the launches, built after the projects.
-export function addProjectRoutes({ adds }: { adds: ProjectAddService }): Router {
+export function addProjectRoutes({ adds, updates }: { adds: ProjectAddService; updates: SeloUpdateService }): Router {
   const router = Router();
   router.get("/v1/projects/folder", validate(folderCheck), async (_req, res) => {
     res.json(await adds.check(inputOf<typeof folderCheck>(res).query.path));
   });
   router.post("/v1/projects", validate(addProject), async (_req, res) => {
     res.status(201).json(await adds.add(inputOf<typeof addProject>(res).body));
+  });
+  router.post("/v1/projects/:id/selo-update", validate(seloUpdate), async (_req, res) => {
+    const { params, body } = inputOf<typeof seloUpdate>(res);
+    res.status(201).json(await updates.update(params.id, body));
   });
   return router;
 }

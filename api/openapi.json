@@ -284,7 +284,8 @@
             "enum": [
               "api",
               "web",
-              "desktop"
+              "desktop",
+              "plugins"
             ]
           },
           "reason": {
@@ -6338,6 +6339,21 @@
         ],
         "additionalProperties": false
       },
+      "SeloUpdate": {
+        "type": "object",
+        "properties": {
+          "isAutoMode": {
+            "type": "boolean"
+          },
+          "isQuotaOverride": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isAutoMode"
+        ],
+        "additionalProperties": false
+      },
       "PushKey": {
         "type": "object",
         "properties": {
@@ -7480,12 +7496,19 @@
           },
           "version": {
             "type": "string"
+          },
+          "updateSessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "id",
           "name",
-          "version"
+          "version",
+          "updateSessionId"
         ]
       },
       "ServersResponse": {
@@ -11423,7 +11446,7 @@
     },
     "/v1/builds/pending": {
       "get": {
-        "summary": "The rebuilds on landing skipped for an install or failed, read from the rebuild script's state file: none when it is absent or unreadable",
+        "summary": "The rebuilds on landing skipped for an install or failed, and the selo plugins' failed update, read from the rebuild script's state file: none when it is absent or unreadable",
         "responses": {
           "200": {
             "description": "The pending builds",
@@ -17869,6 +17892,93 @@
         }
       }
     },
+    "/v1/projects/{id}/selo-update": {
+      "post": {
+        "summary": "Bring a project behind up to date: one session in its main checkout running /selo-flow:setup update, whose questions and commit wait for the person",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeloUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The update session started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchedSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An invalid body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An update session of the project starting or still open (update_running), a landing session of the project running or starting (landing_running), a project not behind the developed selo-flow or of unknown version (not_behind), an installed selo-flow not newer than the project's version (plugin_not_newer), « Lancer les sessions en CLI » off (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing started",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return within 30 s (launch_timeout)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/push/key": {
       "get": {
         "summary": "The VAPID public key a device subscribes with, generated on first need",
@@ -18842,7 +18952,7 @@
     },
     "/v1/plugin-versions": {
       "get": {
-        "summary": "The selo plugins' versions (app FR-44): the developed one of each plugin of the « selo » marketplace, read in the base checkout of the project that holds it (`project` BR-38), the installed ones with their state (`project` BR-39), the open sessions not archived using it « En retard » or « Inconnue » (`session` BR-101), and for selo-flow the projects « En retard » (`project` BR-40); with no such project, the installed selo plugins with no developed version and no session nor project listed",
+        "summary": "The selo plugins' versions (app FR-44): the developed one of each plugin of the « selo » marketplace, read in the base checkout of the project that holds it (`project` BR-38), the installed ones with their state (`project` BR-39), the open sessions not archived using it « En retard » or « Inconnue » (`session` BR-101), and for selo-flow the projects « En retard » (`project` BR-40), each with its update session still open (`project` BR-44); with no such project, the installed selo plugins with no developed version and no session nor project listed",
         "responses": {
           "200": {
             "description": "The plugins' versions",

@@ -341,6 +341,22 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(sessions.find((s) => s.id === "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58")?.model).toBe("claude-sonnet-5-5");
   });
 
+  it("updates ledger-api and refuses harbor-mobile, whose release train runs (`project` BR-44)", async () => {
+    // Arrange
+    const app = await demoApp();
+    await request(app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+    const { projects } = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body);
+    const update = (name: string) => request(app).post(`/v1/projects/${projects.find((p) => p.name === name)?.id ?? ""}/selo-update`).send({ isAutoMode: false });
+
+    // Act
+    const ledger = await update("ledger-api");
+    const harbor = await update("harbor-mobile");
+
+    // Assert
+    expect(ledger.status).toBe(201);
+    expect([harbor.status, harbor.body.code]).toEqual([409, "landing_running"]);
+  });
+
   it("gives the selo plugins' versions against selo-ops' marketplace, sessions and projects behind (app FR-44)", async () => {
     // Arrange
     const app = await demoApp();
@@ -357,8 +373,8 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(flow?.sessions.some((s) => s.state === "behind")).toBe(true);
     expect(flow?.sessions.some((s) => s.state === "unknown")).toBe(true);
     expect(feed?.sessions.some((s) => s.state === "behind" && s.version === "3.11.1")).toBe(true);
-    expect(flow?.projects?.behind.map((p) => p.name)).toEqual(["ledger-api"]);
-    expect(new Map(projects.map((p) => [p.name, p.seloVersion]))).toEqual(new Map([["atelier-web", null], ["harbor-mobile", "3.24.0"], ["ledger-api", "3.10.0"], ["selo-ops", "3.23.0"]]));
+    expect(flow?.projects?.behind.map((p) => p.name)).toEqual(["harbor-mobile", "ledger-api"]);
+    expect(new Map(projects.map((p) => [p.name, p.seloVersion]))).toEqual(new Map([["atelier-web", null], ["harbor-mobile", "3.12.0"], ["ledger-api", "3.10.0"], ["selo-ops", "3.23.0"]]));
     // projects FR-05: the exports written by the developed selo-feed, but harbor-mobile's.
     expect(new Map(projects.map((p) => [p.name, p.feedVersion]))).toEqual(new Map([["atelier-web", "3.13.0"], ["harbor-mobile", "3.12.0"], ["ledger-api", "3.13.0"], ["selo-ops", "3.13.0"]]));
     // projects FR-32: each project's settings give the selo version its card and its view show.

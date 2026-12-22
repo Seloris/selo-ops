@@ -21,5 +21,9 @@ export function usePluginVersionsQuery() {
   });
 }
 
+// projects FR-41: a project's update session while it is open (`project` BR-44).
+export const updateSessionOf = (data: PluginVersions | undefined, projectId: string): string | null =>
+  data?.plugins.flatMap((p) => p.projects?.behind ?? []).find((p) => p.id === projectId)?.updateSessionId ?? null;
+
 // The developed version of a plugin, by name; null when unknown or not read yet.
 export const developedOf = (data: PluginVersions | undefined, name: string): string | null => data?.plugins.find((p) => p.name === name)?.developed ?? null;

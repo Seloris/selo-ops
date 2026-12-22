@@ -52,6 +52,10 @@ function launchFailureOf(error: unknown): AppError {
 export const SETUP_TITLE = "setup selo";
 const lastSegment = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() ?? path;
 
+// `session` BR-49, `project` BR-44: a session open, not archived, neither « Job done » nor « Arrêtée »; one launched and not
+// yet seen by the export counts (BR-35), one at « Tour terminé » only while a live process runs it (`hasScreen`; BR-23's crash).
+export const isRunningSession = (s: Session) => !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped" && (s.state !== "turn-ended" || s.hasScreen);
+
 interface LaunchFlags {
   isDevAgent?: boolean;
   isBugMonitor?: boolean;
@@ -62,6 +66,14 @@ interface LaunchFlags {
   // agent's of `dev-agent` BR-08).
   isRecreate?: boolean;
   parentHow?: SessionParent["how"];
+}
+
+interface SetupLaunch {
+  command: string;
+  // The request its name carries, « setup selo » by default.
+  title?: string;
+  isAutoMode: boolean;
+  isQuotaOverride: boolean;
 }
 
 export function createLaunchService({
@@ -120,9 +132,7 @@ export function createLaunchService({
   const devAgentOf = async (projectId: string): Promise<string | null> =>
     (await isAgentDisabled(appSettings, projectId, "devAgent")) ? null : ((await devAgentsByProjectOf(appSettings))[projectId] ?? null);
 
-  // `session` BR-49: a landing session open, not archived, neither « Job done » nor « Arrêtée »; one launched and not yet
-  // seen by the export counts (BR-35), one at « Tour terminé » only while a live process runs it (`hasScreen`; BR-23's crash).
-  const isRunningLanding = (s: Session) => s.isLanding && !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped" && (s.state !== "turn-ended" || s.hasScreen);
+  const isRunningLanding = (s: Session) => s.isLanding && isRunningSession(s);
   const runningLandingSession = async (projectId: string, list?: SessionsResponse): Promise<string | null> =>
     (list ?? (await sessions.list())).sessions.find((s) => isRunningLanding(s) && projects.projectIdsHolding([s.folder]).includes(projectId))?.id ?? null;
 
@@ -422,9 +432,9 @@ export function createLaunchService({
 
   // `session` BR-76: the launches under way, so that a session asking for its tools as it starts waits for its record.
   const inFlight = new Set<Promise<unknown>>();
-  async function launchSetupSession(folder: string, command: string, isAutoMode: boolean, isQuotaOverride: boolean): Promise<LaunchedSession> {
+  async function launchSetupSession(folder: string, { command, title = SETUP_TITLE, isAutoMode, isQuotaOverride }: SetupLaunch): Promise<LaunchedSession> {
     await assertSetupLaunchable(isQuotaOverride);
-    const name = remoteControlNameOf(lastSegment(folder), SETUP_TITLE);
+    const name = remoteControlNameOf(lastSegment(folder), title);
     let id: string | null;
     let sessionId: string | null;
     try {
@@ -435,7 +445,7 @@ export function createLaunchService({
     // `session` BR-25, BR-35: as any launch, a CLI session listed from now until the export sees it.
     const jobId = jobIdOf(id);
     if (sessionId !== null) await links.saveMany([{ sessionId, origin: "cli", jobId, bridgeSessionId: null, desktopSessionId: null }]);
-    if (sessionId !== null && jobId !== null) await launches.save({ sessionId, jobId, folder, request: SETUP_TITLE, launchedAt: clock.now() });
+    if (sessionId !== null && jobId !== null) await launches.save({ sessionId, jobId, folder, request: title, launchedAt: clock.now() });
     return { id, sessionId, name, folder };
   }
 
@@ -482,10 +492,10 @@ export function createLaunchService({
     assertSetupLaunchable,
 
     // `session` BR-24, `project` BR-31: a project's setup, in the folder its add checked, the one folder outside the
-    // projects' checkouts a session starts in; on « Modèle des sessions », named « {dossier} · setup selo ».
+    // projects' checkouts a session starts in, or its update in its main checkout (`project` BR-44); on « Modèle des
+    // sessions », named « {dossier} · {title} ».
     // `session` BR-76: tracked as any launch, so that `settled` waits for it.
-    launchSetup: (folder: string, { command, isAutoMode, isQuotaOverride }: { command: string; isAutoMode: boolean; isQuotaOverride: boolean }): Promise<LaunchedSession> =>
-      tracked(launchSetupSession(folder, command, isAutoMode, isQuotaOverride)),
+    launchSetup: (folder: string, launch: SetupLaunch): Promise<LaunchedSession> => tracked(launchSetupSession(folder, launch)),
 
     async launch(projectId: string, input: LaunchSession, flags: LaunchFlags = {}): Promise<LaunchedSession> {
       // `session` BR-78: a project's launches declaring sheets run one at a time, check to record, so that two at once never both pass.

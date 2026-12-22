@@ -6,27 +6,35 @@ import { VersionCompare } from "../../../shared/ui/VersionCompare.tsx";
 import { versionCompareOf } from "../../../shared/lib/versions.ts";
 import type { ProjectOverview } from "../data/projectView.ts";
 import { LiveDots, StateBar, type LiveItem } from "./ProjectParts.tsx";
+import type { SeloUpdateView } from "./seloUpdate.ts";
+import { SeloUpdateAction } from "./SeloUpdateAction.tsx";
 import styles from "./ProjectCards.module.css";
 
 // projects FR-02: one card per project; FR-30: its gear, beside the card's button, opens its « Réglages du projet » (FR-31); FR-40:
-// its « selo » line, its selo version against the developed selo-flow (`developedFlow`, null when unknown).
+// its « selo » line, its selo version against the developed selo-flow (`developedFlow`, null when unknown); FR-41: its
+// update when « En retard ».
 export function ProjectCards({
   projects,
   developedFlow,
   liveOf,
+  updateOf,
   onOpen,
   onOpenSettings,
+  onUpdate,
 }: {
   projects: ProjectOverview[];
   developedFlow: string | null;
   liveOf: (p: ProjectOverview) => LiveItem[];
+  updateOf: (p: ProjectOverview) => SeloUpdateView;
   onOpen: (id: string) => void;
   onOpenSettings: (id: string) => void;
+  onUpdate: (p: ProjectOverview) => void;
 }) {
   return (
     <ul className={styles.grid}>
       {projects.map((p) => {
         const live = liveOf(p);
+        const selo = versionCompareOf(p.seloVersion, developedFlow);
         const pages = p.sheets.filter((s) => s.kind === "page").length;
         return (
           <li key={p.id} className={styles.item}>
@@ -64,12 +72,21 @@ export function ProjectCards({
                   {tn("projects.card.blueprints", p.blueprints.length)}
                 </span>
               </span>
-              <StateBar blueprints={p.blueprints} />
-              <span className={styles.selo}>
-                <span className={styles.seloKey}>{t("projects.card.selo")}</span>
-                <VersionCompare {...versionCompareOf(p.seloVersion, developedFlow)} note={p.seloVersion === null ? t("projects.card.seloMissing") : undefined} />
-              </span>
+              {p.blueprints.length > 0 && (
+                <span className={styles.states}>
+                  <StateBar blueprints={p.blueprints} />
+                </span>
+              )}
             </button>
+            <div className={styles.selo}>
+              <span className={styles.seloKey}>{t("projects.card.selo")}</span>
+              <VersionCompare {...selo} note={p.seloVersion === null ? t("projects.card.seloMissing") : undefined} />
+              {selo.state === "behind" && (
+                <span className={styles.update}>
+                  <SeloUpdateAction view={updateOf(p)} projectName={p.name} onStart={() => onUpdate(p)} />
+                </span>
+              )}
+            </div>
             <span className={styles.gear}>
               <IconButton label={t("projects.settings.open")} onClick={() => onOpenSettings(p.id)}>
                 <GearIcon />

@@ -131,6 +131,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Under its project's line. */
+.refusal {
+  flex-basis: 100%;
+  color: var(--text-muted);
+}
+
 .push {
   flex: 1 1 auto;
 }

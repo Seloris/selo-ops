@@ -11,7 +11,6 @@ import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { PlusIcon, RefreshIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { PageTitle } from "../../../shared/ui/PageTitle.tsx";
-import { Toast } from "../../../shared/ui/Toast.tsx";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { isOpen } from "../../sessions/data/sessionView.ts";
 import { age, toneOf } from "../../sessions/ui/sessionText.ts";
@@ -32,26 +31,20 @@ import type { QuestionsState } from "../ui/QuestionsTab.tsx";
 import { DEBT_FILE, ProjectView } from "../ui/ProjectView.tsx";
 import { useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
-import { developedOf, usePluginVersionsQuery } from "../../settings/data/usePluginVersionsQuery.ts";
+import { developedOf, updateSessionOf, usePluginVersionsQuery } from "../../settings/data/usePluginVersionsQuery.ts";
 import { devLaunchDefaultsOf } from "../../workbench/ui/devLaunch.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { parsePrefs, PREFS_KEY } from "../../sessions/ui/newSession.ts";
 import { AddProjectFailure, useAddProjectMutation, useFolderCheckQuery } from "../data/useAddProject.ts";
 import { addErrorText, folderNameOf } from "../ui/addProject.ts";
 import { AddProjectDialog } from "../ui/AddProjectDialog.tsx";
+import { useSeloUpdate } from "../data/useSeloUpdate.ts";
+import { ProjectToast, type ToastState } from "../ui/ProjectToast.tsx";
+import { seloUpdateView, updateToastOf } from "../ui/seloUpdate.ts";
 import { ProjectSettingsWindow } from "./ProjectSettingsWindow.tsx";
 import styles from "./ProjectsPage.module.css";
 
 const PANEL_WIDTH_KEY = "selo-ops/projects/panel-width";
-
-interface ToastState {
-  id: number;
-  title: string;
-  hint?: string;
-  tone?: "done" | "warn";
-  // projects FR-29: « Voir la session » of a setup launched.
-  sessionId?: string;
-}
 
 // What the panel shows for a path of the project: one of its blueprints or sheets, or its debt; the ideas open the
 // Dashboard Projet (projects FR-10).
@@ -253,7 +246,7 @@ export function ProjectsPage() {
   const [checkPath, setCheckPath] = useState<string | null>(null);
   const folderCheck = useFolderCheckQuery(isAdding ? checkPath : null);
   const addProject = useAddProjectMutation();
-  const addBlock = newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
+  const cliBlock = newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
   const failureText = (error: Error) => addErrorText(error instanceof AddProjectFailure ? error.code : null, error.message);
   const openAdd = () => {
     addProject.reset();
@@ -279,6 +272,13 @@ export function ProjectsPage() {
         },
       },
     );
+  // projects FR-41: a card's « Mettre à jour ».
+  const updates = useSeloUpdate();
+  const update = (p: ProjectOverview) =>
+    void updates.start(p.id).then((outcome) => {
+      toastId.current += 1;
+      setToast({ id: toastId.current, ...updateToastOf(p.name, outcome) });
+    });
   const addButton = (
     <Button size="sm" onClick={openAdd}>
       <PlusIcon />
@@ -291,14 +291,7 @@ export function ProjectsPage() {
   const isOnlyPanel = isPanelOpen && isFullscreen;
   const errorText = query.error?.message || t("projects.page.errorUnknown");
   const toastNode = toast && (
-    <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={toast.tone === "warn" || toast.sessionId !== undefined ? 14_000 : 3_500} closeLabel={t("projects.toast.close")} onClose={() => setToast(null)}>
-      {toast.hint && <span className={styles.hint}>{toast.hint}</span>}
-      {toast.sessionId !== undefined && (
-        <Button size="sm" variant="ghost" onClick={() => navigate(`/?session=${encodeURIComponent(toast.sessionId ?? "")}`)}>
-          {t("projects.add.viewSession")}
-        </Button>
-      )}
-    </Toast>
+    <ProjectToast key={toast.id} toast={toast} onOpenSession={(id) => void navigate(`/?session=${encodeURIComponent(id)}`)} onClose={() => setToast(null)} />
   );
 
   return (
@@ -382,8 +375,10 @@ export function ProjectsPage() {
                   projects={projects}
                   developedFlow={developed.flow}
                   liveOf={(p) => liveOf(p.sessionIds)}
+                  updateOf={(p) => seloUpdateView({ sessionId: updateSessionOf(pluginVersions.data, p.id), isStarting: updates.starting.has(p.id), block: cliBlock })}
                   onOpen={(id) => setAddress({ project: id, file: null, ask: null, q: null, sheets: null, section: null })}
                   onOpenSettings={(id) => setAddress({ settings: id })}
+                  onUpdate={update}
                 />
               )}
             </>
@@ -418,7 +413,7 @@ export function ProjectsPage() {
             isChecking: folderCheck.isFetching,
             error: folderCheck.isError ? failureText(folderCheck.error) : null,
           }}
-          cliBlock={addBlock}
+          cliBlock={cliBlock}
           isPending={addProject.isPending}
           error={addProject.isError ? failureText(addProject.error) : null}
           onCheck={setCheckPath}

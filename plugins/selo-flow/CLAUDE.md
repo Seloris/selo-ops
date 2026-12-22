@@ -8,5 +8,4 @@ stack: claude-plugin
 commands:
   build: claude plugin validate plugins/selo-flow
   test: node --test "plugins/selo-flow/tests/*.test.mjs" "scripts/*.test.mjs"
-  land: node ../../scripts/plugin-version.mjs
 ```

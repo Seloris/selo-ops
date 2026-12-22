@@ -79,6 +79,28 @@ describe("GET /v1/builds/pending", () => {
     expect(await read()).toEqual({ pending: [{ target: "web", reason: "failed", since: "2026-11-21T12:11:06.790Z" }] });
   });
 
+  // `project` BR-43: the plugins' versions decide, so a failure may come with an exit code 0, or none.
+  it.each([0, 1, null])("gives the selo plugins' failed update after the builds, exit code %s", async (exitCode) => {
+    // Arrange
+    const failure = { at: "2026-12-22T09:00:00.000Z", exitCode, lines: ["selo-flow: 3.23.0 still installed, 3.24.0 developed"] };
+    ctx.seed.buildState(
+      JSON.stringify({
+        pending: {
+          plugins: { reason: "failed", since: "2026-12-22T09:00:00.000Z", commit: "aaa", failure },
+          desktop: { reason: "install", since: "2026-12-22T08:00:00.000Z", commit: "aaa" },
+        },
+      }),
+    );
+
+    // Act, Assert
+    expect(await read()).toEqual({
+      pending: [
+        { target: "desktop", reason: "install", since: "2026-12-22T08:00:00.000Z" },
+        { target: "plugins", reason: "failed", since: "2026-12-22T09:00:00.000Z", failure },
+      ],
+    });
+  });
+
   it("skips an entry it cannot read and keeps the others", async () => {
     // Arrange
     ctx.seed.buildState(JSON.stringify({ pending: { api: { reason: "broken" }, web: { reason: "failed", since: "2026-11-17T11:00:00.000Z" }, other: { reason: "failed", since: "2026-11-17T11:00:00.000Z" } } }));

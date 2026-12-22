@@ -378,6 +378,16 @@ export const addedProjectSchema = z
     projectId: z.string().nullable(),
   })
   .meta({ id: "AddedProject" });
+// `project` BR-44: the update of a project « En retard ».
+export const seloUpdateSchema = z
+  .strictObject({
+    // sessions-live FR-61's « Mode auto », as the browser last remembered it.
+    isAutoMode: z.boolean(),
+    // `session` BR-68: the person's « lancer quand même ».
+    isQuotaOverride: z.boolean().optional(),
+  })
+  .meta({ id: "SeloUpdate" });
+export type SeloUpdate = z.infer<typeof seloUpdateSchema>;
 export type FolderKind = z.infer<typeof folderKindSchema>;
 export type FolderCheck = z.infer<typeof folderCheckSchema>;
 export type AddProject = z.infer<typeof addProjectSchema>;
@@ -654,5 +664,20 @@ registry.registerPath({
     422: problem("A path not absolute (path_not_absolute), a file (not_a_folder), an existing folder absent (folder_missing), a new project's folder not empty or in a repository (folder_not_new), a detached project asked attached (detached_to_attached), or selo-feed not installed for a rescan (selo_feed_missing): nothing written"),
     502: problem("git could not read or initialise the folder (git_failed, git_init_failed), the folder could not be created (folder_create_failed), selo-feed's scan failed (rescan_failed), or Claude Code failed to start the session (claude_not_found, launch_failed)"),
     504: problem("Claude Code did not return within 30 s"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/selo-update",
+  summary: "Bring a project behind up to date: one session in its main checkout running /selo-flow:setup update, whose questions and commit wait for the person",
+  request: { params: projectParamsSchema, body: { content: { "application/json": { schema: seloUpdateSchema } } } },
+  responses: {
+    201: { description: "The update session started", content: { "application/json": { schema: launchedSessionSchema } } },
+    400: problem("An invalid body"),
+    404: problem("No such project"),
+    409: problem("An update session of the project starting or still open (update_running), a landing session of the project running or starting (landing_running), a project not behind the developed selo-flow or of unknown version (not_behind), an installed selo-flow not newer than the project's version (plugin_not_newer), « Lancer les sessions en CLI » off (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing started"),
+    502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
+    504: problem("Claude Code did not return within 30 s (launch_timeout)"),
   },
 });

@@ -7,41 +7,60 @@
   list-style: none;
 }
 
-/* The gear sits over the card's corner, a sibling of its button: never a button inside a button (projects FR-30). */
+/* The card's button covers it whole (its ::after); the gear and the update sit over it, its siblings: never a button
+   inside a button (projects FR-30, FR-41). */
 .item {
   position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--radius);
+  box-shadow: var(--item-shadow);
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .gear {
   position: absolute;
+  z-index: 1;
   top: 10px;
   right: 10px;
 }
 
 .card {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 10px;
-  width: 100%;
-  height: 100%;
-  padding: 16px 18px;
+  padding: 0;
   color: var(--text);
   font: inherit;
   text-align: left;
-  background: var(--item-bg);
-  border: var(--item-border);
-  border-radius: var(--radius);
-  box-shadow: var(--item-shadow);
+  background: none;
+  border: 0;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-button.card:hover {
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+.item:has(.card:hover) {
   border-color: color-mix(in srgb, var(--text) 25%, transparent);
   background: var(--surface-2);
 }
 
-button.card:focus-visible {
+.card:focus-visible {
+  outline: none;
+}
+
+.card:focus-visible::after {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -61,7 +80,10 @@ button.card:focus-visible {
   font-weight: 500;
 }
 
+/* Over the card's cover, for its title on hover; still inside the button. */
 .live {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -101,16 +123,28 @@ button.card:focus-visible {
   gap: 6px;
 }
 
+/* Over the card's cover, as .live: the bar's counts on hover. */
+.states {
+  position: relative;
+  z-index: 1;
+}
+
 /* projects FR-40: the « selo » line, closing the card. */
 .selo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
-  margin-top: auto;
   padding-top: 10px;
   font-size: 0.87em;
   border-top: var(--border-width) solid var(--border);
+}
+
+/* projects FR-41: without the card's own click. */
+.update {
+  position: relative;
+  z-index: 1;
+  margin-left: auto;
 }
 
 .seloKey {

@@ -130,13 +130,6 @@
   padding: 28px 16px;
 }
 
-.hint {
-  font-family: var(--font-mono);
-  font-size: 0.85em;
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-
 @media (max-width: 900px) {
   .app {
     --drawer-w: 100%;

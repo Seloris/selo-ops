@@ -2,10 +2,11 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 
-// `app` FR-22: what the rebuild on landing builds, in this order.
-export const BUILD_TARGETS = ["api", "web", "desktop"] as const;
+// `app` FR-22: what the rebuild on landing builds, in this order, then the selo plugins it updates (`project` BR-43).
+export const BUILD_TARGETS = ["api", "web", "desktop", "plugins"] as const;
 
-// `app` FR-22: a target's last failed rebuild: when, its exit code (null when no command ran), its output's last lines.
+// `app` FR-22: a target's last failed rebuild: when, its exit code (null when no command ran, 0 for a
+// plugin update whose version did not move), its output's last lines.
 export const buildFailureSchema = z
   .object({ at: z.iso.datetime(), exitCode: z.number().int().nullable(), lines: z.array(z.string()) })
   .meta({ id: "BuildFailure" });
@@ -37,7 +38,7 @@ const problem = (description: string) => ({ description, content: { "application
 registry.registerPath({
   method: "get",
   path: "/v1/builds/pending",
-  summary: "The rebuilds on landing skipped for an install or failed, read from the rebuild script's state file: none when it is absent or unreadable",
+  summary: "The rebuilds on landing skipped for an install or failed, and the selo plugins' failed update, read from the rebuild script's state file: none when it is absent or unreadable",
   responses: { 200: { description: "The pending builds", content: { "application/json": { schema: pendingBuildsSchema } } } },
 });
 

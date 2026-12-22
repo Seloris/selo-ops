@@ -2,19 +2,39 @@ import { useState } from "react";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { SETUP_UPDATE, VERSION_COLORS, versionCompareOf, versionStateText } from "../../../shared/lib/versions.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { ChevronDownIcon, ChevronRightIcon, CopyIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { VersionCompare } from "../../../shared/ui/VersionCompare.tsx";
+import { updatableOf, type SeloUpdateView } from "../../projects/ui/seloUpdate.ts";
+import { SeloUpdateAction } from "../../projects/ui/SeloUpdateAction.tsx";
 import type { PluginVersion, PluginVersions } from "../data/usePluginVersionsQuery.ts";
 import styles from "./PluginVersionsSection.module.css";
 
 type ListKind = "behind" | "unknown" | "projects";
+type ProjectBehind = NonNullable<PluginVersion["projects"]>["behind"][number];
 
-// app FR-44, FR-45: « Plugins selo », read-only: where the developed versions come from, then one row per plugin of the
+// app FR-45: the updates of the projects behind (`project` BR-44).
+export interface ProjectUpdates {
+  // The projects whose start is under way.
+  starting: ReadonlySet<string>;
+  // Why « Tout mettre à jour » left a project out, by project id.
+  refusals: Record<string, string>;
+  // Why « Tout mettre à jour » is disabled, null when it is not (sessions-live FR-60).
+  off: string | null;
+  isUpdatingAll: boolean;
+  viewOf(project: ProjectBehind): SeloUpdateView;
+  onStart(project: ProjectBehind): void;
+  onStartAll(projects: ProjectBehind[]): void;
+  // The window closes over the session opened.
+  onOpenSession(): void;
+}
+
+// app FR-44, FR-45: « Plugins selo »: where the developed versions come from, then one row per plugin of the
 // marketplace (one card below 640 px), each count opening its list, folded by default.
-export function PluginVersionsSection({ data, error, onCopy }: { data: PluginVersions | undefined; error: string | null; onCopy(text: string): Promise<boolean> }) {
+export function PluginVersionsSection({ data, error, updates, onCopy }: { data: PluginVersions | undefined; error: string | null; updates: ProjectUpdates; onCopy(text: string): Promise<boolean> }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   // A failed read again keeps the last versions read.
   if (data === undefined) return error !== null ? <ErrorMessage>{t("settings.plugins.readError", { message: error })}</ErrorMessage> : <LoadingState>{t("settings.plugins.loading")}</LoadingState>;
@@ -79,7 +99,7 @@ export function PluginVersionsSection({ data, error, onCopy }: { data: PluginVer
         </tbody>
       </table>
       {lists.map(({ plugin, kind }) => (
-        <FoldedList key={`${plugin.name}:${kind}`} plugin={plugin} kind={kind} onCopy={onCopy} />
+        <FoldedList key={`${plugin.name}:${kind}`} plugin={plugin} kind={kind} updates={updates} onCopy={onCopy} />
       ))}
     </div>
   );
@@ -141,7 +161,7 @@ function ProjectCounts({ plugin: p, open, onToggle }: { plugin: PluginVersion; o
 }
 
 // app FR-45: a count's list, under the table.
-function FoldedList({ plugin: p, kind, onCopy }: { plugin: PluginVersion; kind: ListKind; onCopy(text: string): Promise<boolean> }) {
+function FoldedList({ plugin: p, kind, updates, onCopy }: { plugin: PluginVersion; kind: ListKind; updates: ProjectUpdates; onCopy(text: string): Promise<boolean> }) {
   const sessions = p.sessions.filter((s) => s.state === kind);
   const title =
     kind === "projects"
@@ -154,17 +174,28 @@ function FoldedList({ plugin: p, kind, onCopy }: { plugin: PluginVersion; kind: 
           {p.name} · {title}
         </b>
       </p>
+      {kind === "projects" && <UpdateAll behind={p.projects?.behind ?? []} updates={updates} />}
       <ul className={styles.list}>
         {kind === "projects"
-          ? (p.projects?.behind ?? []).map((project) => (
-              <li key={project.id}>
-                <b>{project.name}</b>
-                <VersionCompare {...versionCompareOf(project.version, p.developed)} />
-                <span className={styles.push} />
-                <code className={styles.code}>{SETUP_UPDATE}</code>
-                <CopyButton text={SETUP_UPDATE} onCopy={onCopy} />
-              </li>
-            ))
+          ? (p.projects?.behind ?? []).map((project) => {
+              const view = updates.viewOf(project);
+              const refusal = view.kind === "start" && !view.isStarting ? updates.refusals[project.id] : undefined;
+              return (
+                <li key={project.id}>
+                  <b>{project.name}</b>
+                  <VersionCompare {...versionCompareOf(project.version, p.developed)} />
+                  <span className={styles.push} />
+                  <code className={styles.code}>{SETUP_UPDATE}</code>
+                  <CopyButton text={SETUP_UPDATE} onCopy={onCopy} />
+                  <SeloUpdateAction view={view} projectName={project.name} onStart={() => updates.onStart(project)} onOpenSession={updates.onOpenSession} />
+                  {refusal !== undefined && (
+                    <span className={styles.refusal} role="status">
+                      {refusal}
+                    </span>
+                  )}
+                </li>
+              );
+            })
           : sessions.map((s) => (
               <li key={s.id}>
                 <Tag size="sm">{t(`sessions.state.${s.sessionState}` as MessageKey)}</Tag>
@@ -178,6 +209,34 @@ function FoldedList({ plugin: p, kind, onCopy }: { plugin: PluginVersion; kind: 
             ))}
       </ul>
     </section>
+  );
+}
+
+// app FR-45: « Tout mettre à jour », asked once, then one session per project that has none open.
+function UpdateAll({ behind, updates }: { behind: ProjectBehind[]; updates: ProjectUpdates }) {
+  const [isAsking, setAsking] = useState(false);
+  const projects = updatableOf(behind, updates.starting);
+  return (
+    <div>
+      <Button size="sm" title={updates.off ?? undefined} disabled={updates.off !== null || updates.isUpdatingAll || projects.length === 0} onClick={() => setAsking(true)}>
+        {t(updates.isUpdatingAll ? "settings.plugins.updatingAll" : "settings.plugins.updateAll")}
+      </Button>
+      <ConfirmDialog
+        isOpen={isAsking}
+        title={tn("settings.plugins.updateAllTitle", projects.length)}
+        message={t("settings.plugins.updateAllMessage")}
+        confirmLabel={t("settings.plugins.updateAllConfirm")}
+        confirmVariant="primary"
+        cancelLabel={t("settings.plugins.updateAllCancel")}
+        isPending={false}
+        error={null}
+        onConfirm={() => {
+          setAsking(false);
+          updates.onStartAll(projects);
+        }}
+        onCancel={() => setAsking(false)}
+      />
+    </div>
   );
 }
 

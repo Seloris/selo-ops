@@ -26,9 +26,9 @@ export const pluginSessionSchema = z
   })
   .meta({ id: "PluginSession" });
 
-// app FR-45: a project whose selo version (`project` BR-40) is « En retard ».
+// app FR-45: a project whose selo version (`project` BR-40) is « En retard », with its update session while it is open (BR-44).
 export const pluginProjectSchema = z
-  .object({ id: z.string(), name: z.string(), version: z.string() })
+  .object({ id: z.string(), name: z.string(), version: z.string(), updateSessionId: z.string().nullable() })
   .meta({ id: "PluginProject" });
 
 export const pluginVersionSchema = z
@@ -62,6 +62,6 @@ registry.registerPath({
   method: "get",
   path: "/v1/plugin-versions",
   summary:
-    "The selo plugins' versions (app FR-44): the developed one of each plugin of the « selo » marketplace, read in the base checkout of the project that holds it (`project` BR-38), the installed ones with their state (`project` BR-39), the open sessions not archived using it « En retard » or « Inconnue » (`session` BR-101), and for selo-flow the projects « En retard » (`project` BR-40); with no such project, the installed selo plugins with no developed version and no session nor project listed",
+    "The selo plugins' versions (app FR-44): the developed one of each plugin of the « selo » marketplace, read in the base checkout of the project that holds it (`project` BR-38), the installed ones with their state (`project` BR-39), the open sessions not archived using it « En retard » or « Inconnue » (`session` BR-101), and for selo-flow the projects « En retard » (`project` BR-40), each with its update session still open (`project` BR-44); with no such project, the installed selo plugins with no developed version and no session nor project listed",
   responses: { 200: { description: "The plugins' versions", content: { "application/json": { schema: pluginVersionsSchema } } } },
 });

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// A plugin's version, owned by its landing (CLAUDE.md): the `land` command of selo-flow and selo-feed, run by
-// selo's landing.mjs in the plugin's folder after a work's squash, or by hand before a commit on main.
+// A plugin's version, owned by its landing (`project` BR-43): scripts/land.mjs calls `release` for selo-flow and
+// selo-feed; run by hand before a commit on main, or as a component's `land` command by selo's landing.mjs.
 // Folds the changelog.d/*.md fragments named (never another session's: on main, parallel sessions keep theirs
 // uncommitted there) into CHANGELOG.md under one new version and bumps .claude-plugin/plugin.json to it. A fragment: its first line `{major|minor|patch}: {title}`, then its body;
 // `{version}` in the body becomes the new version. Prints the files it wrote, one per line, from the plugin's
-// folder; no fragment named: prints nothing. A malformed fragment: exit 1, nothing written.
+// folder; no fragment named: prints nothing (`release` given `subjects`, commit subjects: a patch, an entry each). A malformed fragment: exit 1, nothing written.
 //   node plugin-version.mjs [plugin folder] [file…]   (default: the current folder)
 // The files are paths from the current folder; only those in the plugin's changelog.d/ ending in .md and present are
 // fragments, the others are ignored (the landing passes every file of the work under the plugin's folder).
@@ -32,11 +32,11 @@ const today = () => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 
-export const release = (dir, files = [], day = today()) => {
+export const release = (dir, files = [], day = today(), subjects = []) => {
   const fragDir = join(dir, "changelog.d");
   const names = [...new Set(files.map((f) => resolve(f)).filter((f) => dirname(f) === fragDir && f.endsWith(".md") && existsSync(f)).map((f) => basename(f)))].sort();
-  if (!names.length) return [];
-  const fragments = names.map((n) => parseFragment(readFileSync(join(fragDir, n), "utf8"), `changelog.d/${n}`));
+  const fragments = names.length ? names.map((n) => parseFragment(readFileSync(join(fragDir, n), "utf8"), `changelog.d/${n}`)) : subjects.map((title) => ({ level: "patch", title, body: "" }));
+  if (!fragments.length) return [];
   const pluginFile = join(dir, ".claude-plugin", "plugin.json");
   const plugin = readFileSync(pluginFile, "utf8");
   const { name, version } = JSON.parse(plugin);
