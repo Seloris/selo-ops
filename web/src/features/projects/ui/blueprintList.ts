@@ -1,4 +1,5 @@
 // projects FR-08 and FR-24: the list of blueprints grouped by the period of their date, and its filters.
+import { foldText } from "../../../shared/lib/foldText.ts";
 import { dateOf, sheetKey, sheetLists, type Blueprint, type SpecSheet } from "../data/projectView.ts";
 
 export type Period =
@@ -76,7 +77,7 @@ export interface BlueprintFilter {
   sheets: string[];
 }
 
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+const fold = (text: string) => foldText(text).trim();
 
 export const hasFilter = (f: BlueprintFilter) => fold(f.text) !== "" || f.sheets.length > 0;
 

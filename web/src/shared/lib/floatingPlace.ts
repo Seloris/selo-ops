@@ -18,3 +18,13 @@ export function floatingPlace(anchor: Box, panel: Size, view: Size, align: "star
   const left = Math.max(margin, Math.min(align === "end" ? anchor.right - width : anchor.left, view.width - width - margin));
   return { ...(isBelow ? { top: anchor.bottom + gap } : { bottom: view.height - anchor.top + gap }), left, maxHeight, maxWidth };
 }
+
+// Where a list goes over the field it completes, as wide as it: above it (`bottom`, growing upwards) whatever its height,
+// so that it never changes side as it narrows; under it only when the room above is short and there is more below. `view`:
+// what shows of the window, less under an on-screen keyboard, and the window's height.
+export function placeOver(anchor: Box, view: { top: number; bottom: number; height: number }, gap = 6, margin = 16) {
+  const above = anchor.top - view.top - gap - margin;
+  const below = view.bottom - anchor.bottom - gap - margin;
+  const isAbove = above >= MIN_HEIGHT || above >= below;
+  return { ...(isAbove ? { bottom: view.height - anchor.top + gap } : { top: anchor.bottom + gap }), left: anchor.left, width: anchor.right - anchor.left, maxHeight: Math.max(MIN_HEIGHT, isAbove ? above : below) };
+}

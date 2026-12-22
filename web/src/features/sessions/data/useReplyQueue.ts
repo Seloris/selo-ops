@@ -4,6 +4,9 @@ import { actionFailureOf } from "./actionFailure.ts";
 import { sessionsKeys } from "./sessionsKeys.ts";
 import { REFRESH_MS } from "./useSessionsQuery.ts";
 
+// Module-level: a queue not read yet keeps its identity from one render to the next.
+const NONE: never[] = [];
+
 // sessions-live FR-151, `session` BR-59: the messages queued for the open session, read again every 5 s so that one sent
 // at its turn's end leaves; queued and cancelled through the API, which keeps them.
 export function useReplyQueue(id: string) {
@@ -45,5 +48,5 @@ export function useReplyQueue(id: string) {
     },
     onSettled: (_data, _error, typed) => Promise.all([client.invalidateQueries({ queryKey: sessionsKeys.queue(typed?.sessionId ?? id) }), client.invalidateQueries({ queryKey: sessionsKeys.list() })]),
   });
-  return { items: query.data ?? [], isError: query.isError, queue, cancel, sendNow };
+  return { items: query.data ?? NONE, isError: query.isError, queue, cancel, sendNow };
 }

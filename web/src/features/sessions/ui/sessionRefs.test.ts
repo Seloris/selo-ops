@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fullIdsIn, isRefText, markRefs, refTitleText, resolveRef, splitRefs, type MdNode } from "./sessionRefs.ts";
+import { atRef, fullIdsIn, isRefText, markRefs, refRanges, refTitleText, resolveRef, splitRefs, type MdNode } from "./sessionRefs.ts";
 
 const FULL = "c6d37c64-1a2b-4c3d-8e9f-0123456789ab";
 const OTHER = "c6d37c64-ffff-4c3d-8e9f-0123456789ab";
@@ -29,9 +29,68 @@ describe("splitRefs", () => {
   });
 });
 
+describe("a session's « @ » (`session` BR-114)", () => {
+  const refsIn = (text: string) => splitRefs(text).flatMap((p) => (p.isRef ? [p.text] : []));
+
+  it("is part of the reference, full or short, at the start, after a space or a bracket", () => {
+    expect(refsIn(`@${FULL} then (@c6d37c64), "@${OTHER}".`)).toEqual([`@${FULL}`, "@c6d37c64", `@${OTHER}`]);
+    expect(splitRefs(`see @${FULL}`)).toEqual([
+      { text: "see ", isRef: false },
+      { text: `@${FULL}`, isRef: true },
+    ]);
+  });
+
+  it("leaves an e-mail address, a doubled « @ » and an « @ » before anything else", () => {
+    expect(refsIn("lea@c6d37c64 lea@c6d37c64.com c6d37c64@example.com é@c6d37c64 a+@c6d37c64")).toEqual([]);
+    expect(refsIn(`@@${FULL} @c6d37c64x @src/app.ts @`)).toEqual([]);
+  });
+
+  it("is what copying a session gives", () => expect(atRef(FULL)).toBe(`@${FULL}`));
+});
+
+describe("what stays as written", () => {
+  const textOf = (text: string) => splitRefs(text).map((p) => (p.isRef || p.ticket !== undefined ? `[${p.text}]` : p.text)).join("");
+
+  it("leaves a web address, the text around it still read", () => {
+    expect(textOf(`#1 https://example.com/s/${FULL}#8 #2`)).toBe(`[#1] https://example.com/s/${FULL}#8 [#2]`);
+    expect(textOf("(http://localhost:5173/?session=c6d37c64) www.example.com/@c6d37c64 c6d37c64")).toBe("(http://localhost:5173/?session=c6d37c64) www.example.com/@c6d37c64 [c6d37c64]");
+  });
+
+  it("leaves a fenced block, closed or not, the text around it still read", () => {
+    expect(textOf("#1\n```\n#2 c6d37c64\n```\n#3")).toBe("[#1]\n```\n#2 c6d37c64\n```\n[#3]");
+    expect(textOf("#1\r\n~~~sh\r\n#2\r\n~~~\r\n#3")).toBe("[#1]\r\n~~~sh\r\n#2\r\n~~~\r\n[#3]");
+    expect(textOf("```\n#1\n\n@c6d37c64")).toBe("```\n#1\n\n@c6d37c64");
+    expect(textOf("````\n```\n#1\n````\n#2")).toBe("````\n```\n#1\n````\n[#2]");
+  });
+
+  it("leaves a fenced block in a list or a quote, the text after it still read", () => {
+    expect(textOf(`- \`\`\`sh\n  npm test #1\n  \`\`\`\nPuis traite #304 et @${FULL}`)).toBe(`- \`\`\`sh\n  npm test #1\n  \`\`\`\nPuis traite [#304] et [@${FULL}]`);
+    expect(textOf("2. ~~~\n   #1\n   ~~~\n#2")).toBe("2. ~~~\n   #1\n   ~~~\n[#2]");
+    expect(textOf("> ```\n> #304\n> ```\n#2")).toBe("> ```\n> #304\n> ```\n[#2]");
+    expect(textOf("> - ```\n>   #1\n>   ```\n> #2")).toBe("> - ```\n>   #1\n>   ```\n> [#2]");
+    expect(textOf("- #1\n> #2")).toBe("- [#1]\n> [#2]");
+  });
+
+  it("reads each number whole, #304 never as #30", () => {
+    expect(textOf("#30")).toBe("[#30]");
+    expect(textOf("#304")).toBe("[#304]");
+  });
+});
+
+describe("refRanges (sessions-live FR-250)", () => {
+  it("gives where each known reference stands, the « @ » and the « # » within", () => {
+    const text = `see @${FULL}\n#304, #9 and c6d37c64`;
+    const isKnown = (piece: { ticket?: number }) => piece.ticket !== 9;
+    expect(refRanges(text, isKnown).map((r) => text.slice(r.from, r.to))).toEqual([`@${FULL}`, "#304", "c6d37c64"]);
+    expect(refRanges("`#304` https://example.com/#304", isKnown)).toEqual([]);
+    expect(refRanges("", isKnown)).toEqual([]);
+  });
+});
+
 describe("isRefText", () => {
   it("is true for a reference alone", () => {
     expect(isRefText("c6d37c64")).toBe(true);
+    expect(isRefText("@c6d37c64")).toBe(true);
     expect(isRefText("c6d37c64 x")).toBe(false);
     expect(isRefText("")).toBe(false);
   });
@@ -39,16 +98,23 @@ describe("isRefText", () => {
 
 describe("fullIdsIn", () => {
   it("keeps the full ids only", () => expect(fullIdsIn(`c6d37c64 and ${FULL}`)).toEqual([FULL]));
+
+  it("drops the « @ », and leaves the ids that never become pills", () => {
+    expect(fullIdsIn(`@${FULL} https://example.com/${OTHER} lea@${OTHER}\n\`\`\`\n${OTHER}\n\`\`\``)).toEqual([FULL]);
+  });
 });
 
 describe("resolveRef", () => {
   it("names a session by its full id or its unique short form", () => {
     expect(resolveRef(FULL, sessions)?.title).toBe("Seed and V1 import");
     expect(resolveRef("c6d37c64", sessions)?.id).toBe(FULL);
+    expect(resolveRef(`@${FULL}`, sessions)?.id).toBe(FULL);
+    expect(resolveRef("@c6d37c64", sessions)?.id).toBe(FULL);
   });
 
   it("names none for an unknown id or a short id shared by several", () => {
     expect(resolveRef("deadbeef", sessions)).toBeNull();
+    expect(resolveRef("@deadbeef", sessions)).toBeNull();
     expect(resolveRef("c6d37c64-0000-4c3d-8e9f-0123456789ab", sessions)).toBeNull();
     expect(resolveRef("c6d37c64", [...sessions, { id: OTHER, title: "Twin" }])).toBeNull();
   });
@@ -73,6 +139,12 @@ describe("markRefs", () => {
     };
     markRefs(tree);
     expect(refsOf(tree)).toEqual(["c6d37c64", FULL, "aaaa1111:code"]);
+  });
+
+  it("marks an id with its « @ », in text and as inline code alone", () => {
+    const tree: MdNode = { type: "root", children: [{ type: "text", value: `ask @${FULL}` }, { type: "inlineCode", value: "@aaaa1111" }] };
+    markRefs(tree);
+    expect(refsOf(tree)).toEqual([`@${FULL}`, "@aaaa1111:code"]);
   });
 
   it("leaves a code block, a link and inline code with more than an id", () => {

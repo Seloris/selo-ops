@@ -212,6 +212,33 @@ export function seedDevAgentExchange(projectsDir: string, file: SessionFile, now
   utimesSync(path, modifiedAt, modifiedAt);
 }
 
+// sessions-live FR-161, FR-181: messages of the person and of Claude citing tickets (open, merged, archived, unknown) and
+// sessions (open, archived, unknown; « @{id} », its bare id, its first 8 characters), then the texts that stay as written: a
+// code block, an e-mail and a web address.
+export function seedReferencesExchange(projectsDir: string, file: SessionFile, now: number, newestAge: number, ids: { open: string; twin: string; archived: string }): void {
+  const unknown = "00000000-1111-4222-8333-444444444444";
+  const texts = [
+    file.current?.request ?? "",
+    `Je pars des tickets #8 et #12, et de la session \`${ids.open.slice(0, 8)}\` qui touche au même écran.`,
+    `@${ids.twin} a déjà relu la liste (voir #13). Compare avec @${ids.archived} et #7, sans toucher à #404 ni à @${unknown}.`,
+    `Comparé : ${ids.twin} raccourcit trois libellés, \`@${ids.archived}\` n'en change aucun.\n\n\`\`\`\ngit log --grep "#8" # @${ids.open}\n\`\`\`\n\nLe détail est sur https://example.com/tournee/${ids.open}#8, à demander à lea@example.com.`,
+    `Très bien, garde le ton de #11.\n\n\`\`\`\n#8 @${ids.open}\n\`\`\``,
+    "Je reprends les libellés un par un.",
+  ];
+  const lines = texts.map((text, i) => {
+    const timestamp = new Date(now - (newestAge + (texts.length - 1 - i) * 60) * 1000).toISOString();
+    return i % 2 === 0
+      ? { type: "user", timestamp, sessionId: file.sessionId, message: { role: "user", content: text } }
+      : { type: "assistant", timestamp, sessionId: file.sessionId, message: { id: `msg_references_${String(i)}`, model: file.model, role: "assistant", stop_reason: "end_turn", content: [{ type: "text", text }] } };
+  });
+  const dir = join(projectsDir, file.rootKey);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${file.sessionId}.jsonl`);
+  writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  const modifiedAt = new Date(now - newestAge * 1000);
+  utimesSync(path, modifiedAt, modifiedAt);
+}
+
 // sessions-live FR-239: an orchestrator's launch, the person's request before Selo Ops' instructions.
 export function seedOrchestratorExchange(projectsDir: string, file: SessionFile, now: number, newestAge: number, request: string): void {
   const at = (ago: number) => new Date(now - (newestAge + ago) * 1000).toISOString();

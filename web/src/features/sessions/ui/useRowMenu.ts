@@ -14,7 +14,7 @@ const HOLD_SLOP = 10;
 
 // Where the browser's own menu stays: a link, a text field, a panel over the row, the text selected.
 function isNative(target: Element, x: number, y: number): boolean {
-  if (target.closest("a[href], [role=link], textarea, input:not([type=checkbox]), [data-floating], [popover], dialog")) return true;
+  if (target.closest("a[href], [role=link], textarea, [contenteditable=true], input:not([type=checkbox]), [data-floating], [popover], dialog")) return true;
   const selection = window.getSelection();
   if (selection === null || selection.isCollapsed || selection.rangeCount === 0) return false;
   return [...selection.getRangeAt(0).getClientRects()].some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);

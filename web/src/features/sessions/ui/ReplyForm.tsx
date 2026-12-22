@@ -1,11 +1,13 @@
-import { useId, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { StopIcon } from "../../../shared/ui/icons.tsx";
-import { TextArea } from "../../../shared/ui/TextArea.tsx";
+import { PillField, type PillFieldHandle, type PillLists } from "../../../shared/ui/PillField.tsx";
 import { AttachButton, AttachmentDrop } from "./Attachments.tsx";
 import { canSendReply, isNearLimit, REPLY_MAX } from "./reply.ts";
+import { fullIdsIn, refRanges } from "./sessionRefs.ts";
+import { FieldRef, isKnownRef, SessionRefsContext } from "./SessionRefText.tsx";
 import { useAttachments, type UploadAttachment } from "./useAttachments.ts";
 import styles from "./ReplyForm.module.css";
 
@@ -26,6 +28,8 @@ export function ReplyForm({
   onUse,
   onIdle,
   onUpload,
+  onDraftIds,
+  refLists,
 }: {
   options: readonly string[];
   isPending: boolean;
@@ -49,8 +53,18 @@ export function ReplyForm({
   onUse: () => void;
   onIdle: (isSent: boolean) => void;
   onUpload: UploadAttachment;
+  // sessions-live FR-250: the sessions' full ids the text holds, so that the page looks up those its list does not hold.
+  onDraftIds: (ids: string[]) => void;
+  // sessions-live FR-251, FR-252: the lists « @ » and « # » open.
+  refLists: PillLists;
 }) {
   const [text, setText] = useState("");
+  const field = useRef<PillFieldHandle>(null);
+  const refs = useContext(SessionRefsContext);
+  const recognise = useMemo(() => (value: string) => (refs === null ? [] : refRanges(value, (piece) => isKnownRef(refs, piece))), [refs]);
+  const draftIds = fullIdsIn(text).join(" ");
+  const tellDraftIds = useEffectEvent(onDraftIds);
+  useEffect(() => tellDraftIds(draftIds === "" ? [] : draftIds.split(" ")), [draftIds]);
   const errorId = useId();
   const attachments = useAttachments(onUpload);
   const isAttachRefused = isAnswer && attachments.files.length > 0;
@@ -59,7 +73,7 @@ export function ReplyForm({
   const send = (onSendText = onSend) => {
     if (isSendable)
       onSendText(text.trim(), attachments.ids, () => {
-        setText("");
+        field.current?.clear();
         attachments.clear();
         onIdle(true);
       });
@@ -103,25 +117,24 @@ export function ReplyForm({
             ))}
           </div>
           <div className={styles.field}>
-            <TextArea
-              isGrowing
-              rows={1}
+            <PillField
+              ref={field}
               // FR-19: what the dock's height never takes, one line.
               data-give={40}
-              aria-label={t("sessions.reply.label")}
-              aria-invalid={error !== null}
-              aria-describedby={error ? errorId : undefined}
-              placeholder={t("sessions.reply.label")}
-              value={text}
+              label={t("sessions.reply.label")}
+              isInvalid={error !== null}
+              describedBy={error ? errorId : undefined}
               maxLength={REPLY_MAX}
               disabled={isPending}
-              onChange={(event) => setText(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                  event.preventDefault();
-                  send();
-                }
+              recognise={recognise}
+              drawPill={(value) => <FieldRef text={value} />}
+              lists={refLists}
+              listHint={t("sessions.reply.pick.hint")}
+              onChange={(value) => {
+                setText(value);
+                onUse();
               }}
+              onSubmit={() => send()}
             />
           </div>
           {isNearLimit(text) && <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max: REPLY_MAX })}</span>}

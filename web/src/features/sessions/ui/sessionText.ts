@@ -5,6 +5,7 @@ import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { versionStateOf, type VersionState } from "../../../shared/lib/versions.ts";
 import { ageMs, bucketOf, isAttentionRead, isFinished, isLaunch, isOpen, isTodo, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { progressOf } from "./guidedView.ts";
+import type { SessionRef } from "./sessionRefs.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import type { BulkArchiveResult } from "../data/useArchiveSessionsMutation.ts";
@@ -149,6 +150,9 @@ export function toneOf(s: Session): DotTone {
   if (state === "turn-ended") return "turn";
   return state === "job-done" ? "done" : "idle";
 }
+
+// sessions-live FR-161: a session as a reference's pill shows it.
+export const sessionPillOf = (s: Session): SessionRef => ({ id: s.id, title: s.title, state: { text: stateLabel(s), tone: toneOf(s) } });
 
 export type AwaitedKind = "question" | "permission" | "commit" | "start" | "error" | "review";
 

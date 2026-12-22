@@ -9,7 +9,7 @@ import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.
 import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
 import { titleOf } from "../features/sessions/sessions.title.js";
 import { seedBugs } from "./demo.bugs.js";
-import { seedConversation, seedDevAgentExchange, seedFreeExchange, seedMonitorExchange, seedOrchestratorExchange, seedTurns } from "./demo.conversation.js";
+import { seedConversation, seedDevAgentExchange, seedFreeExchange, seedMonitorExchange, seedOrchestratorExchange, seedReferencesExchange, seedTurns } from "./demo.conversation.js";
 import { seedDemoLife } from "./demo.life.js";
 import { seedPlanning } from "./demo.planning.js";
 import { QA_MALFORMED, QA_NO_REPORT, QA_REPORTED, QA_RUNNING, seedQaRuns, seedQaTranscript } from "./demo.qa.js";
@@ -137,6 +137,12 @@ const SYNC_DONE = "b4e1a8d6-9f0c-4372-a5b8-3d6e2c9f1a70";
 const STEP_FRAMING = "0c6e8a2b-4d1f-4b39-8e57-a2c4e6f8b013";
 const STEP_REVIEW = "4e8a0c2d-6f1b-4d5a-9c73-b4d6f8a0c235";
 const STEP_SECOND = "8a2c4e6f-0b3d-4f7c-a195-c6e8a0b2d457";
+
+// sessions-live FR-161, FR-181, FR-250 to FR-252: a harbor-mobile session at work whose thread and queued message cite
+// tickets and sessions, and a second open session of the same title.
+const REFERENCES = "3b6d9f12-5a8c-4e07-b1d4-7c0e2a5f8b69";
+const REFERENCES_TWIN = "7e1c4a80-9d2f-4b53-86a7-f5b8d0c3e214";
+const REFERENCES_REQUEST = "Relire les textes de l'écran Tournée";
 
 // Three sessions of the « Vérificateur » worker of before, ordinary sessions now: the newest at work, the two before it archived.
 const PAST_WORKER_SESSIONS = ["5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "9e3f7b21-4a6c-4d08-b5e2-8c1a0f7d3b64", "d2a6c9e8-7b1f-4e53-9a04-6f2e8b5c1d97"];
@@ -430,6 +436,10 @@ const SESSIONS: DemoSession[] = [
     id: s.id, project: "atelier-web", worktree: s.worktree, flow: "fastlane", skill: "fastlane", phase: s.phase, age: s.age, origin: "cli",
     request: `/selo-flow:fastlane ${s.request} --guided-review --worktree ${s.worktree}`, model: OPUS, effort: "high", perms: "auto", blockers: s.phase === "working" ? ["not-done"] : ["not-done", "dirty-files"], guided: s,
   })),
+  { id: REFERENCES, project: "harbor-mobile", flow: "free", phase: "working", age: 45, origin: "cli", isInBackground: true,
+    request: REFERENCES_REQUEST, model: SONNET, effort: "medium", perms: "auto", blockers: ["not-done"] },
+  { id: REFERENCES_TWIN, project: "harbor-mobile", flow: "free", phase: "turn-ended", age: 5000, origin: "cli",
+    request: REFERENCES_REQUEST, recap: "Première relecture faite, trois libellés à raccourcir.", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
 ];
 
 // What some sessions consumed (`session` BR-18 to BR-20); the others' files have no `usage` key, as a run before its
@@ -953,6 +963,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (s.id === BUG_MONITOR) seedMonitorExchange(folders.claudeProjectsDir, file, now, s.age, bugIds);
     if (s.id === ORCHESTRATOR) seedDevAgentExchange(folders.claudeProjectsDir, file, now, s.age, ORCHESTRATOR_CHILDREN, keyOf(`${ROOT}/ledger-api`));
     if (s.id === LEDGER_ORCHESTRATOR) seedOrchestratorExchange(folders.claudeProjectsDir, file, now, s.age, "Export CSV des factures, un fichier par mois.");
+    if (s.id === REFERENCES) seedReferencesExchange(folders.claudeProjectsDir, file, now, s.age, { open: SYNC_RUNNING, twin: REFERENCES_TWIN, archived: SYNC_DONE });
     if (QA_SESSIONS.has(s.id)) seedQaTranscript(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === HARBOR_BUG_RESEARCH) seedBugResearchTranscript(folders.claudeProjectsDir, file, now, s.age);
     if (s.archivedAge !== undefined) await archives.save({ sessionId: s.id, runId: current.id, archivedAt: new Date(now - s.archivedAge * 1000) });
@@ -960,6 +971,10 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (s.note !== undefined) await notes.save({ sessionId: s.id, text: s.note, updatedAt: new Date(now - s.age * 1000) });
     if (s.name !== undefined) await names.save({ sessionId: s.id, name: s.name, updatedAt: new Date(now - s.age * 1000) });
   }
+  // `session` BR-59, BR-114: a message queued for it, its references as the plain text the agent receives.
+  await appSettings.write("queuedReplies", {
+    [REFERENCES]: [{ id: "c4f7a1d8-2e5b-4936-8d0a-6b9e3c1f7a52", prompt: `Reprends aussi #11 et #7, puis ce que @${REFERENCES_TWIN} et @${SYNC_DONE} ont déjà corrigé ; laisse #404 de côté.`, attachments: [], queuedAt: at(20) }],
+  });
   // `session` BR-47: the statistics PR's landing, recorded at its launch with the session that developed it.
   await createSessionLandingRepository(db).save({
     sessionId: STATS_LANDING, worktree: "stats", worktreePath: worktreeRootOf("selo-ops", "stats"), sha: realShas.get(STATS_PR_SHA) ?? STATS_PR_SHA,

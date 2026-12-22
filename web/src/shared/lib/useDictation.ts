@@ -1,6 +1,6 @@
-import { useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { desktopInvoke } from "./desktopInvoke.ts";
-import { DictationContext, dictationBlock, insertDictation, micFailure, type DictationBlock } from "./dictation.ts";
+import { DictationContext, dictationBlock, micFailure, type DictationBlock } from "./dictation.ts";
 
 // app FR-19: a recording stops on its own after 10 minutes.
 const MAX_RECORDING_MS = 10 * 60 * 1000;
@@ -13,9 +13,8 @@ const noteOf = (error: unknown): DictationNote => {
   return code === "dictation_whisper_missing" ? "whisperMissing" : code === "dictation_not_configured" ? "noWhisper" : "failed";
 };
 
-// app FR-19, FR-20: records from the microphone, then puts the text heard into the field as if typed, so that the
-// caller's onChange runs (setting `.value` alone does not). null outside the app shell.
-export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
+// app FR-19, FR-20: records from the microphone, then gives the text heard to the field's own `insert`. null outside the app shell.
+export function useDictation(insert: (heard: string) => void) {
   const dictation = useContext(DictationContext);
   const [phase, setPhase] = useState<DictationPhase>("idle");
   const [startedAt, setStartedAt] = useState(0);
@@ -40,18 +39,6 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
     canRecord: typeof MediaRecorder !== "undefined" && navigator.mediaDevices !== undefined,
     hasWhisper: dictation.hasWhisper,
   });
-
-  const insert = (text: string) => {
-    const el = field.current;
-    if (el === null) return;
-    const next = insertDictation(el.value, el.selectionStart, el.selectionEnd, text, el.maxLength >= 0 ? el.maxLength : null);
-    if (next.value !== el.value) {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(el, next.value);
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-    el.focus();
-    el.setSelectionRange(next.cursor, next.cursor);
-  };
 
   const start = async () => {
     setNote(null);

@@ -15,7 +15,10 @@ import { RETIRED_TICKET_STATUSES, TICKET_STATUSES, ticketEstimateSchema, ticketI
 export const CALLER_HEADER = "x-selo-session-id";
 
 const projectId = z.string().min(1).max(200);
-const childId = z.string().min(1).max(200);
+// `session` BR-114: a session's id also taken as a reference writes it, « @{id} », its « @ » dropped once parsed, so that the
+// published input schema stays the string's.
+const sessionRef = z.string().min(1).max(200).transform((id) => id.replace(/^@/, ""));
+const childId = sessionRef;
 
 // `ticket` BR-31: nor the test choice, the person's alone.
 // BR-38, BR-76: no parent, no orchestrator child (the catalogue stays an orchestrator's), no « Action suivante » nor free session.
@@ -36,9 +39,9 @@ export const answerWaitSchema = z
   .refine((a) => a.message === undefined || a.behavior !== undefined, "message only with behavior");
 // The child named by childId (its id, as list_children gives it) or afterSessionId (the earlier name), exactly one.
 export const chainAfterSchema = z
-  .strictObject({ childId: childId.optional(), afterSessionId: chainedWorkBodySchema.shape.afterSessionId.optional(), work: chainedWorkBodySchema.shape.work })
+  .strictObject({ childId: childId.optional(), afterSessionId: sessionRef.optional(), work: chainedWorkBodySchema.shape.work })
   .refine((c) => (c.childId === undefined) !== (c.afterSessionId === undefined), "childId, or afterSessionId, not both");
-export const handOffSchema = devAgentWorkBodySchema.extend({ projectId });
+export const handOffSchema = devAgentWorkBodySchema.extend({ projectId, source: devAgentWorkBodySchema.shape.source.unwrap().extend({ sessionId: sessionRef }).optional() });
 export const askResearchSchema = researchSchema.extend({ projectId });
 // `session` BR-81: a held work, by the id list_children gave.
 export const dropHeldSchema = z.strictObject({ heldId: z.string().min(1).max(100) });

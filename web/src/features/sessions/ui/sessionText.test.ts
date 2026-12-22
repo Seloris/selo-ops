@@ -35,6 +35,7 @@ import {
   guidedChipOf,
   stopConfirmOf,
   workLabel,
+  sessionPillOf,
   shownBlockers,
   toneOf,
 } from "./sessionText.ts";
@@ -319,6 +320,15 @@ describe("toneOf", () => {
   ] as const)("colours %o as %s", (overrides, tone) => {
     // Act, Assert
     expect(toneOf(buildSession(overrides))).toBe(tone);
+  });
+});
+
+describe("sessionPillOf (sessions-live FR-161)", () => {
+  it("gives the title, and the state's word and tone as the list reads them", () => {
+    expect(sessionPillOf(buildSession({ title: "Fix", state: "working" }))).toEqual({ id: "s1", title: "Fix", state: { text: "En cours", tone: "pulse" } });
+    expect(sessionPillOf(buildSession({ state: "awaiting-answer" })).state).toEqual({ text: "Attend ta réponse", tone: "warn" });
+    expect(sessionPillOf(buildSession({ state: "stopped" })).state).toEqual({ text: "Arrêtée", tone: "danger" });
+    expect(sessionPillOf(buildSession({ state: "job-done", isArchived: true })).state).toEqual({ text: "Terminé", tone: "off" });
   });
 });
 

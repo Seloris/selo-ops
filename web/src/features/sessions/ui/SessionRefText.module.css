@@ -1,57 +1,107 @@
-/* sessions-live FR-161: a session's chip, set inside a line of text. */
-.chip {
+/* sessions-live FR-161, FR-181: a reference's pill, set inside a line of text, never wider than it. */
+.pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  min-width: 0;
   max-width: 100%;
-  padding: 0 7px;
+  padding: 0 8px 0 6px;
   font: inherit;
   font-size: 0.9em;
-  line-height: 1.5;
-  vertical-align: baseline;
+  line-height: 1.35;
+  vertical-align: middle;
   white-space: nowrap;
-  color: var(--hue-conversation);
-  background: color-mix(in srgb, var(--hue-conversation) 10%, transparent);
-  border: var(--border-width) solid color-mix(in srgb, var(--hue-conversation) 40%, transparent);
+  border: var(--border-width) solid;
   border-radius: var(--radius-pill);
+}
+
+button.pill {
   cursor: pointer;
 }
 
-.chip:hover {
-  background: color-mix(in srgb, var(--hue-conversation) 18%, transparent);
+/* FR-250: in the reply field, a click opens nothing. */
+span.pill {
+  font-size: 0.86em;
+  cursor: default;
 }
 
-.chip:focus-visible {
+.pill:focus-visible {
   box-shadow: none;
   outline: 2px solid var(--hue-conversation);
   outline-offset: 1px;
 }
 
-.chip svg {
+.pill svg {
   flex: none;
   width: 12px;
   height: 12px;
 }
 
-/* sessions-live FR-181: a ticket's « #n », a link inside the line of text. */
-.ticket {
-  padding: 0;
-  font: inherit;
+.session {
   color: var(--hue-conversation);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  background: none;
-  border: 0;
-  cursor: pointer;
+  background: color-mix(in srgb, var(--hue-conversation) 10%, transparent);
+  border-color: color-mix(in srgb, var(--hue-conversation) 40%, transparent);
 }
 
-.ticket:focus-visible {
-  box-shadow: none;
-  outline: 2px solid var(--hue-conversation);
-  outline-offset: 1px;
+button.session:hover {
+  background: color-mix(in srgb, var(--hue-conversation) 18%, transparent);
 }
 
+/* The title gives way, the state stays whole. */
 .title {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.92em;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.pill > .state {
+  padding-left: 6px;
+  border-left: var(--border-width) solid color-mix(in srgb, var(--hue-conversation) 40%, transparent);
+}
+
+.state[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.state[data-tone="danger"] {
+  color: var(--danger);
+}
+
+.state[data-tone="pulse"] {
+  color: var(--working);
+}
+
+.state[data-tone="done"],
+.state[data-tone="turn"] {
+  color: var(--done);
+}
+
+/* `--c`: the ticket's status, neutral without it; `--t`: its type. */
+.ticket {
+  color: var(--c, var(--text));
+  background: color-mix(in srgb, var(--c, var(--text-muted)) 10%, transparent);
+  border-color: color-mix(in srgb, var(--c, var(--text-muted)) 45%, transparent);
+}
+
+button.ticket:hover {
+  background: color-mix(in srgb, var(--c, var(--text-muted)) 20%, transparent);
+}
+
+.ticket svg {
+  color: var(--t);
+}
+
+.number {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }

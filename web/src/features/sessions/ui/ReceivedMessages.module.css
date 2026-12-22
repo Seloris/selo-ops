@@ -218,7 +218,7 @@ and the preview under it. */
 
   .chip {
     flex: 0 1 auto;
-    max-width: 150px;
+    max-width: min(240px, 100% - 44px);
   }
 
   .isOpen > .line .chip {

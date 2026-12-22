@@ -13,7 +13,7 @@ import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/q
 import { sheetThreadSchema } from "../../src/features/question-sheets/question-sheets.discussions.schema.js";
 import { questionSheetSchema } from "../../src/features/question-sheets/question-sheets.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
-import { conversationSchema, fileDiffSchema, olderArchivedSchema, sessionSchema, sessionsListSchema, guidedReviewFileSchema } from "../../src/features/sessions/sessions.schema.js";
+import { conversationSchema, fileDiffSchema, olderArchivedSchema, queuedRepliesResponseSchema, sessionSchema, sessionsListSchema, guidedReviewFileSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
@@ -797,13 +797,42 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(cut).toMatchObject({ state: "turn-ended", isStopped: false, isClosed: false, canReply: true });
     expect(sent.status).toBe(204);
   });
+  // `session` BR-114: what the browser test reads of the references shown as pills.
+  it("seeds a thread and a queued message citing known, archived and unknown tickets and sessions, and two open sessions of the same title", async () => {
+    // Arrange
+    const app = await demoApp();
+    const id = "3b6d9f12-5a8c-4e07-b1d4-7c0e2a5f8b69";
+
+    // Act
+    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
+    const { messages } = conversationSchema.parse((await request(app).get(`/v1/sessions/${id}/conversation`).expect(200)).body);
+    const { items } = queuedRepliesResponseSchema.parse((await request(app).get(`/v1/sessions/${id}/queue`).expect(200)).body);
+    const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "harbor-mobile");
+    const ticketsPath = `/v1/projects/${harbor?.id ?? ""}/tickets`;
+    // `ticket` BR-26: the archived ones come from a read of their own.
+    const tickets = [ticketsPath, `${ticketsPath}?status=archived`].map((path) => request(app).get(path).expect(200));
+    const known = (await Promise.all(tickets)).flatMap((res) => ticketsResponseSchema.parse(res.body).tickets);
+
+    // Assert
+    const title = sessions.find((s) => s.id === id)?.title;
+    expect(sessions.filter((s) => s.title === title && !s.isArchived)).toHaveLength(2);
+    const thread = messages.flatMap((m) => m.parts).map((p) => (p.kind === "text" ? p.text : "")).join("\n");
+    for (const text of [thread, items.map((i) => i.prompt).join("\n")]) {
+      const cited = [...text.matchAll(/@([0-9a-f-]{36})/g)].map((m) => sessions.find((s) => s.id === m[1])?.isArchived);
+      expect(cited).toEqual(expect.arrayContaining([false, true]));
+      const statuses = [...text.matchAll(/#(\d+)/g)].map((m) => known.find((t) => t.id === Number(m[1]))?.status);
+      expect(statuses).toEqual(expect.arrayContaining(["review", "archived", undefined]));
+    }
+    expect(thread).toContain("@00000000-1111-4222-8333-444444444444");
+  });
+
   it("gives the CLI sessions b81e0c44 and 5c8a2e47 and the stuck launch a background process, and an App session none", async () => {
     // Arrange
     const app = await demoApp();
     const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
 
     // Assert
-    expect(sessions.filter((s) => s.isInBackground).map((s) => s.id).sort()).toEqual(["3c9e1f7a-5b2d-4e80-9f16-a7d4c2b8e053", "5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611"]);
+    expect(sessions.filter((s) => s.isInBackground).map((s) => s.id).sort()).toEqual(["3b6d9f12-5a8c-4e07-b1d4-7c0e2a5f8b69", "3c9e1f7a-5b2d-4e80-9f16-a7d4c2b8e053", "5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611"]);
     expect(sessions.some((s) => s.origin === "app" && !s.isInBackground)).toBe(true);
   });
 

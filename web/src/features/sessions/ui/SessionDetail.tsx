@@ -44,6 +44,7 @@ import { answerSetOf, answersByWaitOf, composerAnswersOf, isAnswerComplete, type
 import { noReviewReasonOf } from "./reviewView.ts";
 import { GuidedFinishDialog, GuidedLaunchButton } from "./GuidedReviewPanel.tsx";
 import { guidedBlockText, isLaunchOffered } from "./guidedView.ts";
+import { atRef } from "./sessionRefs.ts";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, fullTitleOf, laneColor, nextCommands, requestLineOf, resumeCommand, stageText, toneOf, workLabel, shownBlockers, stateLabel, type PluginLine } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -791,7 +792,7 @@ export function SessionDetail({
       case "addSubSession":
         return <DropdownItem key={action} icon={<PlusIcon />} label={t("sessions.actions.addSubSession")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onAddSubSession?.(s))} />;
       case "copyId":
-        return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.actions.copyId")} onSelect={more(() => actions.onCopyId(s))} />;
+        return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.actions.copyId")} hint={atRef(s.id)} onSelect={more(() => actions.onCopyId(s))} />;
       case "copyResume":
         return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={more(() => actions.onCopyResume(s))} />;
       case "stop":

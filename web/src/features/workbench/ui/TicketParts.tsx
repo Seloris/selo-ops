@@ -9,9 +9,9 @@ import { laneColor, workLabel } from "../../sessions/ui/sessionText.ts";
 import type { Due, Ticket, TicketType } from "./board.ts";
 import { childLane, type TicketSessionLink } from "./ticketSessions.ts";
 import { sizeParts, type EffortTint } from "./todoView.ts";
-import { sessionStepOf, ticketChipOf, type TicketChip } from "./ticketMove.ts";
+import { sessionStepOf, ticketChipOf } from "./ticketMove.ts";
+import { CHIP_COLOR, chipText, STEP_COLOR, stepText } from "./ticketPill.ts";
 import { reviewWaitOf, stepsOf } from "./ticketSteps.ts";
-import { statusColor } from "./workbenchView.ts";
 import styles from "./Tickets.module.css";
 
 type Session = components["schemas"]["SessionRow"];
@@ -83,12 +83,8 @@ export function SessionTicket({ ticket, onOpen }: { ticket: Pick<Ticket, "id" | 
   );
 }
 
-const chipText = (label: TicketChip["label"]) =>
-  label === "stalled" ? t("workbench.ticket.stalled") : label === "queued" ? t("workbench.ticket.held.queued") : label === "deliveredWithoutMerge" ? t("workbench.ticket.deliveredWithoutMerge") : t(`workbench.ticket.status.${label}` as MessageKey);
-
 // `sessions-live` FR-214: « #{n} · {statut} » among a session's infos, its ticket's status as the board computes it,
 // « Bloqué » while it stalls, « En attente » while its launch is held, in the board's colours; a click opens the ticket as FR-145's « Ticket #{n} » does.
-const CHIP_COLOR = { neutral: undefined, failed: statusColor("failed"), warn: "var(--warn)" } as const;
 export function TicketStatusChip({ ticket, onOpen }: { ticket: Ticket; onOpen(): void }) {
   const chip = ticketChipOf(ticket);
   return (
@@ -100,12 +96,10 @@ export function TicketStatusChip({ ticket, onOpen }: { ticket: Ticket; onOpen():
 
 // `sessions-live` FR-215: the current step of a session's own ticket in its header, a click opening the ticket;
 // `buildingLabel` as TicketSteps'.
-const STEP_COLOR = { working: "var(--working)", warn: "var(--warn)", failed: statusColor("failed"), done: "var(--done)" } as const;
 export function TicketStep({ ticket, buildingLabel, onOpen }: { ticket: Ticket; buildingLabel?: string; onOpen(): void }) {
   const step = sessionStepOf(ticket);
   if (step === null) return null;
-  const label = step.label === "building" && buildingLabel !== undefined ? buildingLabel : chipText(step.label);
-  const text = step.passage === null ? label : t("workbench.ticket.stepPassage", { step: label, n: step.passage });
+  const text = stepText(step, buildingLabel);
   return (
     <button type="button" className={styles.sessionStep} style={{ "--c": STEP_COLOR[step.tone] } as CSSProperties} title={`${text} · ${t("workbench.ticket.sessionChipHint", { id: ticket.id, title: ticket.title })}`} onClick={onOpen}>
       <span>{text}</span>

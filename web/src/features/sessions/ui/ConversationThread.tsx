@@ -72,7 +72,9 @@ export function QueuedList({ queued }: { queued: QueuedReplies }) {
                 <b>{t("sessions.conversation.person")}</b>
                 <span className={styles.muted}>{t("sessions.queue.pending")}</span>
               </div>
-              <p className={styles.text}>{item.prompt}</p>
+              <p className={styles.text}>
+                <SessionRefText text={item.prompt} />
+              </p>
               {item.attachments.length > 0 && <span className={styles.muted}>{tn("sessions.queue.files", item.attachments.length)}</span>}
               <div className={styles.queuedFoot}>
                 <Button size="sm" variant="quiet" disabled={queued.isSending || queued.cancellingId === item.id} onClick={() => queued.onCancel(item.id)}>
@@ -378,7 +380,7 @@ function Part({ part, count = 1 }: { part: ConversationPart; count?: number }) {
       {count > 1 && <span className={styles.repeat}>{t("sessions.conversation.repeat", { count })}</span>}
     </>
   );
-  // FR-161: the target's session chips are buttons of their own, so the tool's name is the toggle and the target sits beside it.
+  // FR-161: the target's pills are buttons of their own, so the tool's name is the toggle and the target sits beside it.
   return target ? (
     <div className={styles.tool} title={target}>
       <button type="button" className={styles.toolToggle} aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>

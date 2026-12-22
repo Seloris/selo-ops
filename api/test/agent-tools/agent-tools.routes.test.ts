@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { agentToolsSchema, childrenSchema, toolLandingsSchema, toolProjectsSchema, toolSessionsSchema, toolTicketsSchema } from "../../src/features/agent-tools/agent-tools.schema.js";
+import { agentToolsSchema, childrenSchema, handOffSchema, toolLandingsSchema, toolProjectsSchema, toolSessionsSchema, toolTicketsSchema } from "../../src/features/agent-tools/agent-tools.schema.js";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { landingCommandOf, RESEARCH_ANSWER_FENCE } from "../../src/features/launches/launches.prompt.js";
 import { sheetDiscussions } from "../../src/features/question-sheets/question-sheets.discussions.table.js";
@@ -821,6 +821,84 @@ describe("agent tools", () => {
       expect(ctx.launches).toHaveLength(1);
       expect(ctx.launches[0]?.command).toContain("Où est calculé le total ?");
       expect((res.body as { agentSessionId: string | null }).agentSessionId).toBe(LAUNCHED_SESSION_ID);
+    });
+  });
+
+  // `session` BR-114: a reference as it is copied, « @{id} ».
+  describe("a session's id written with its « @ »", () => {
+    const at = (id: string) => `@${id}`;
+
+    it("replies to, answers and chains after the caller's child as with its bare id", async () => {
+      // Arrange
+      const wait = buildPendingFile();
+      const waiting = await session(CHILD_ID, "working", ORCHESTRATOR_ID, [wait]);
+      const idle = await session(OTHER_CHILD_ID, "turn-ended", ORCHESTRATOR_ID);
+
+      // Act
+      const replied = await tool("reply_child", { childId: at(OTHER_CHILD_ID), runId: runOf(idle), prompt: `Reprends ${at(CHILD_ID)}` });
+      const answered = await tool("answer_wait", { childId: at(CHILD_ID), stamp: wait.stamp, answers: { "Which colour?": "Blue" } });
+      const chained = await tool("chain_after", { childId: at(waiting.sessionId), work: "Ajoute le filtre" });
+      const legacy = await tool("chain_after", { afterSessionId: at(waiting.sessionId), work: "Trie les tags" });
+
+      // Assert
+      expect([replied.status, answered.status, chained.status, legacy.status]).toEqual([200, 200, 200, 200]);
+      // The prompt keeps its references as written.
+      expect(ctx.resumes).toEqual([expect.objectContaining({ sessionId: OTHER_CHILD_ID, prompt: `Reprends ${at(CHILD_ID)}` })]);
+      expect(ctx.written.answer(wait.stamp)).toEqual({ stamp: wait.stamp, answers: { "Which colour?": "Blue" } });
+      const held = childrenSchema.parse((await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_children").expect(200)).body).held;
+      expect(held.map((h) => (h.kind === "chained" ? [h.childId, h.work] : null))).toEqual([[CHILD_ID, "Ajoute le filtre"], [CHILD_ID, "Trie les tags"]]);
+    });
+
+    it("reads the attached free session's conversation as with its bare id", async () => {
+      // Arrange
+      await session(FREE_ID, "turn-ended");
+      await createSessionParentRepository(ctx.db).save({ sessionId: FREE_ID, parentId: ORCHESTRATOR_ID, how: "embedded", linkedAt: ctx.clock.now() });
+      const bare = await tool("read_conversation", { childId: FREE_ID }).expect(200);
+
+      // Act
+      const res = await tool("read_conversation", { childId: at(FREE_ID) });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual(bare.body);
+    });
+
+    it("records a handed work's source session under its bare id", async () => {
+      // Act
+      const parsed = handOffSchema.parse({ projectId, request: "Ajoute un export CSV", source: { sessionId: at(CHILD_ID), runId: "run-1" } });
+
+      // Assert
+      expect(parsed.source).toEqual({ sessionId: CHILD_ID, runId: "run-1" });
+    });
+
+    it("drops one « @ » alone, and refuses an unknown session as before", async () => {
+      // Arrange
+      await session(CHILD_ID, "working", ORCHESTRATOR_ID);
+
+      // Act
+      const responses = [
+        await tool("reply_child", { childId: at(FREE_ID), runId: "run-1", prompt: "Oui" }),
+        await tool("answer_wait", { childId: at(FREE_ID), stamp: STAMP, answers: { "Which colour?": "Blue" } }),
+        await tool("chain_after", { childId: at(FREE_ID), work: "Ajoute le filtre" }),
+        await tool("chain_after", { afterSessionId: at(FREE_ID), work: "Ajoute le filtre" }),
+        await tool("chain_after", { childId: at(at(CHILD_ID)), work: "Ajoute le filtre" }),
+        await tool("read_conversation", { childId: at(FREE_ID) }),
+      ];
+
+      // Assert
+      for (const res of responses) expect([res.status, codeOf(res)]).toEqual([403, "not_your_child"]);
+    });
+
+    it("leaves the published input schemas as they were", async () => {
+      // Act
+      const tools = await catalogue(ORCHESTRATOR_ID);
+
+      // Assert
+      const id = { type: "string", minLength: 1, maxLength: 200 };
+      const propertiesOf = (name: string) => tools.find((t) => t.name === name)?.inputSchema.properties as Record<string, unknown>;
+      for (const name of ["reply_child", "answer_wait", "chain_after", "read_conversation"]) expect(propertiesOf(name).childId).toEqual(id);
+      expect(propertiesOf("chain_after").afterSessionId).toEqual(id);
+      expect(propertiesOf("hand_off").source).toMatchObject({ type: "object", properties: { sessionId: id, runId: id }, required: ["sessionId", "runId"], additionalProperties: false });
     });
   });
 

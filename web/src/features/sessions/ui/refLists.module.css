@@ -1,0 +1,61 @@
+/* sessions-live FR-251, FR-252: a row of the lists « @ » and « # » open: the title gives way, the state stays whole. */
+.row {
+  display: grid;
+  align-items: center;
+  column-gap: 10px;
+}
+
+.session {
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+}
+
+.ticket {
+  grid-template-columns: 16px auto minmax(0, 1fr) auto;
+}
+
+.row > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--hue-conversation);
+}
+
+/* `--c`: the ticket's status, neutral without it; `--t`: its type. */
+.ticket > svg {
+  color: var(--t);
+}
+
+.title,
+.meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title > b {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.meta {
+  grid-column: 2 / -1;
+  font-size: 0.88em;
+  color: var(--text-muted);
+}
+
+.branch {
+  font-family: var(--font-mono);
+}
+
+.number {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--c, var(--text));
+}
+
+.status {
+  font-size: 0.92em;
+  font-weight: 500;
+  color: var(--c, var(--text-muted));
+}

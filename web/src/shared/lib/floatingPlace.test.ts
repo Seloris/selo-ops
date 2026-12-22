@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { floatingPlace } from "./floatingPlace.ts";
+import { floatingPlace, placeOver } from "./floatingPlace.ts";
 
 const view = { width: 1200, height: 800 };
 const anchorAt = (top: number, left: number, size = 30) => ({ top, bottom: top + size, left, right: left + size });
@@ -41,5 +41,21 @@ describe("floatingPlace", () => {
 
   it("never goes taller than the view, whatever the least height", () => {
     expect(floatingPlace(anchorAt(10, 10, 20), { width: 100, height: 200 }, { width: 400, height: 100 }, "start").maxHeight).toBe(68);
+  });
+});
+
+describe("placeOver", () => {
+  const anchor = { top: 700, bottom: 740, left: 100, right: 500 };
+
+  it("opens over the anchor, as wide as it, though there is room below", () => {
+    expect(placeOver({ ...anchor, top: 300, bottom: 340 }, { top: 0, bottom: 800, height: 800 })).toEqual({ bottom: 506, left: 100, width: 400, maxHeight: 278 });
+  });
+
+  it("keeps under the top of what an on-screen keyboard leaves visible", () => {
+    expect(placeOver(anchor, { top: 400, bottom: 750, height: 800 })).toEqual({ bottom: 106, left: 100, width: 400, maxHeight: 278 });
+  });
+
+  it("opens under it when the room above is short and there is more below", () => {
+    expect(placeOver({ ...anchor, top: 60, bottom: 100 }, { top: 0, bottom: 800, height: 800 })).toEqual({ top: 106, left: 100, width: 400, maxHeight: 678 });
   });
 });

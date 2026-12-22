@@ -32,7 +32,8 @@
 }
 
 /* A container that sets --field-fill to 100% has its growing field take the height it gives (sessions-live FR-19). */
-.dictated:has(.growing) {
+.dictated:has(.growing),
+.dictated:has(.pills) {
   grid-template-rows: minmax(0, 1fr);
   height: var(--field-fill, auto);
 }
@@ -74,7 +75,8 @@
 }
 
 /* Grown, the « Dicter » button stays at its bottom right; recording, it widens over a line of its own. */
-.growing[rows="1"] + .mic {
+.growing[rows="1"] + .mic,
+.pills + .mic {
   top: auto;
   right: 14px;
   bottom: 4px;
@@ -84,6 +86,73 @@
 .area.growing[rows="1"]:has(+ .recording),
 .area.growing[rows="1"]:has(+ .transcribing) {
   padding-bottom: var(--control-h);
+}
+
+/* sessions-live FR-250: the field whose references show as pills (PillField), the growing one's look over CodeMirror's: this
+box holds the border and the height, the scroller inside it scrolls. */
+.pills {
+  display: flex;
+  flex-direction: column;
+  height: var(--field-fill, auto);
+  min-height: var(--control-h);
+  max-height: var(--field-max, calc(1.45em * 6 + 16px));
+  padding: 0;
+  contain: inline-size;
+  overflow: hidden;
+  cursor: text;
+}
+
+.pills:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.pills:has([aria-invalid="true"]) {
+  border-color: var(--danger);
+}
+
+.pills > :global(.cm-editor) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* This box shows the focus. */
+.pills > :global(.cm-editor.cm-focused) {
+  outline: none;
+}
+
+.pills > :global(.cm-editor > .cm-scroller) {
+  min-height: 0;
+  font: inherit;
+  line-height: 1.45;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.pills > :global(.cm-editor > .cm-scroller > .cm-content) {
+  min-width: 0;
+  padding: 8px 12px;
+  /* A space at a line's end hangs there, as in a text area, never at the start of the next line. */
+  white-space: pre-wrap;
+  caret-color: var(--text);
+}
+
+.pills.withMic > :global(.cm-editor > .cm-scroller > .cm-content) {
+  padding-right: calc(var(--control-h) + 8px);
+}
+
+.pills:has(+ .recording) > :global(.cm-editor > .cm-scroller > .cm-content),
+.pills:has(+ .transcribing) > :global(.cm-editor > .cm-scroller > .cm-content) {
+  padding-bottom: var(--control-h);
+}
+
+.pills > :global(.cm-editor > .cm-scroller > .cm-content > .cm-line) {
+  padding: 0;
+}
+
+.pills > :global(.cm-editor > .cm-scroller > .cm-content > .cm-line > .cm-placeholder) {
+  color: var(--text-muted);
+  opacity: 0.75;
 }
 
 .mic {

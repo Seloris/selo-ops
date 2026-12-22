@@ -10,6 +10,7 @@ import { launchedNextOf } from "./nextLaunched.ts";
 import { replyBlockText } from "./reply.ts";
 import { sessionMenuOf, type SessionMenuAction } from "./sessionMenu.ts";
 import type { SessionActions } from "./SessionList.tsx";
+import { atRef } from "./sessionRefs.ts";
 import { nextCommand, resumeCommand } from "./sessionText.ts";
 import type { RowMenu } from "./useRowMenu.ts";
 
@@ -81,7 +82,7 @@ export function SessionMenu({
       case "open":
         return <DropdownItem key={action} icon={<OpenIcon />} label={t("sessions.actions.open")} onSelect={pick(() => actions.onResume(s))} />;
       case "copyId":
-        return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.actions.copyId")} onSelect={pick(() => actions.onCopyId(s))} />;
+        return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.actions.copyId")} hint={atRef(s.id)} onSelect={pick(() => actions.onCopyId(s))} />;
       case "copyResume":
         return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={pick(() => actions.onCopyResume(s))} />;
       case "recreate":
@@ -114,7 +115,7 @@ export function SessionMenu({
           )}
           {!isAgentBusy && <AgentMenuItems agent={agent} actions={actions.agents} onDone={close} onAskReset={() => setAskingReset(true)} />}
           {!isAgentBusy && agentSessionId !== null && <DropdownSeparator />}
-          {agentSessionId !== null && <DropdownItem icon={<CopyIcon />} label={t("sessions.actions.copyId")} onSelect={pick(() => actions.onCopyId({ id: agentSessionId }))} />}
+          {agentSessionId !== null && <DropdownItem icon={<CopyIcon />} label={t("sessions.actions.copyId")} hint={atRef(agentSessionId)} onSelect={pick(() => actions.onCopyId({ id: agentSessionId }))} />}
         </>
       ) : (
         session &&

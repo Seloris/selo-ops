@@ -17,6 +17,7 @@ import { useArchivedTicketsQueries, useTicketsQueries, useTicketsQuery } from ".
 import { hiddenWorksOf, mergeHintOf, withoutHidden, workViewsOf } from "../ui/landingWorks.ts";
 import { SessionBug, SessionTicket, TicketStatusChip, TicketStep, TicketSteps } from "../../workbench/ui/TicketParts.tsx";
 import { sessionStepOf } from "../../workbench/ui/ticketMove.ts";
+import { ticketPillOf } from "../../workbench/ui/ticketPill.ts";
 import { ticketOfSession } from "../../workbench/ui/ticketSessions.ts";
 import { freePresetOf } from "../../workbench/ui/launcher.ts";
 import { ProjectTicketDialog } from "../../workbench/pages/ProjectTicketDialog.tsx";
@@ -88,7 +89,8 @@ import { useOlderArchivedQuery } from "../data/useOlderArchivedQuery.ts";
 import { useSessionQuery } from "../data/useSessionQuery.ts";
 import { useSessionLookupsQuery } from "../data/useSessionLookupsQuery.ts";
 import { SessionRefsContext, type SessionRefs } from "../ui/SessionRefText.tsx";
-import { fullIdsIn, resolveRef } from "../ui/sessionRefs.ts";
+import { atRef, fullIdsIn, resolveRef } from "../ui/sessionRefs.ts";
+import { refListsOf } from "../ui/refLists.tsx";
 import { useSessionsQuery } from "../data/useSessionsQuery.ts";
 import { useTestChoiceMutation } from "../data/useTestChoiceMutation.ts";
 import { useFileDiffQuery } from "../data/useFileDiffQuery.ts";
@@ -161,7 +163,7 @@ import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
 import { SESSIONS_SETTINGS_KEY, hiddenProjectsOf, hidingOf, movedTo, orderedBy, projectOrderOf, projectTabOf, shownTabOf } from "../ui/projectOrder.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
-import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, pluginLinesOf, pluginMarksOf, pluginsText, requestText, resumeCommand, stopConfirmOf, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
+import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, pluginLinesOf, pluginMarksOf, pluginsText, requestText, resumeCommand, sessionPillOf, stopConfirmOf, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { DetailSwitch } from "../ui/DetailSwitch.tsx";
 import { frontOf, type Front } from "../ui/detailSwitch.ts";
 import { comboOf, shortcutOf, shortcutParts } from "../../settings/ui/shortcut.ts";
@@ -498,8 +500,8 @@ export function SessionsLivePage() {
   // Projet's cache; none while they cannot be read.
   const projectTickets = useTicketsQuery(recapProjectId);
   // `ticket` BR-26: its archived ones too.
-  const [archivedTickets] = useArchivedTicketsQueries(recapProjectId === null ? [] : [recapProjectId]);
-  const sessionTickets = [...(projectTickets.data?.tickets ?? []), ...(archivedTickets?.data?.tickets ?? [])];
+  const archivedTickets = useArchivedTicketsQueries(recapProjectId === null ? [] : [recapProjectId])[0]?.data;
+  const sessionTickets = [...(projectTickets.data?.tickets ?? []), ...(archivedTickets?.tickets ?? [])];
   const selectedTicket = selected === null ? null : ticketOfSession(sessionTickets, selected.id);
   // sessions-live FR-152: the bug tickets a research's reports created (`ticket` BR-12), opened as its ticket is.
   const researchBugs = selected?.isResearch ? sessionTickets.filter((t) => t.type === "bug" && t.researchSessionId === selected.id) : [];
@@ -543,15 +545,17 @@ export function SessionsLivePage() {
   // sessions-live FR-68: the transcript is read while the centre shows it, « Fil » on a phone (a launch not yet seen by the
   // export has none, FR-80).
   const conversation = useConversationQuery(selected?.id ?? "", selected !== null && !isLaunch(selected) && (!isNarrow || narrowTab === "thread"));
-  // sessions-live FR-161: the sessions the conversation names, from the list (with « Archivées » once unfolded), the open
-  // one, and those its full ids name, each read once.
+  // sessions-live FR-151: the messages queued for the open session.
+  const replyQueue = useReplyQueue(selected?.id ?? "");
+  // sessions-live FR-250: the sessions' full ids of the reply being written, joined.
+  const [draftIds, setDraftIds] = useState("");
+  // sessions-live FR-161: the sessions the conversation, the queued messages and the reply being written name, from the list (with « Archivées »
+  // once unfolded), the open one, and those their full ids name, each read once.
   const lookupIds = useMemo(() => {
     const known = new Set([...sessions.map((s) => s.id), ...(wholeSelected.data ? [wholeSelected.data.id] : [])]);
-    // A fenced block's ids never become chips: not looked up.
-    const textIds = (text: string) => fullIdsIn(text.replace(/```[\s\S]*?```/g, ""));
-    const ids = conversation.messages.flatMap((m) => [...m.parts, ...(m.received?.typed ?? [])].flatMap((p) => (p.kind === "text" ? textIds(p.text) : p.kind === "tool" && p.target ? fullIdsIn(p.target) : [])));
-    return [...new Set(ids)].filter((id) => !known.has(id));
-  }, [conversation.messages, sessions, wholeSelected.data]);
+    const ids = conversation.messages.flatMap((m) => [...m.parts, ...(m.received?.typed ?? [])].flatMap((p) => (p.kind === "text" ? fullIdsIn(p.text) : p.kind === "tool" && p.target ? fullIdsIn(p.target) : [])));
+    return [...new Set([...ids, ...replyQueue.items.flatMap((item) => fullIdsIn(item.prompt)), ...fullIdsIn(draftIds)])].filter((id) => !known.has(id));
+  }, [conversation.messages, replyQueue.items, draftIds, sessions, wholeSelected.data]);
   const lookedUp = useSessionLookupsQuery(lookupIds);
   const openRef = useRef<(id: string) => void>(() => {});
   // `openWorkbench` is a new function each render: read through a ref, so that the memo below holds.
@@ -562,10 +566,13 @@ export function SessionsLivePage() {
     };
   });
   const sessionRefs = useMemo<SessionRefs>(() => {
-    const byId = new Map([...sessions, ...(wholeSelected.data ? [wholeSelected.data] : []), ...lookedUp].map((s) => [s.id, { id: s.id, title: s.title }]));
+    // The list last: its state is the one just read.
+    const byId = new Map([...lookedUp, ...(wholeSelected.data ? [wholeSelected.data] : []), ...sessions].map((s) => [s.id, sessionPillOf(s)]));
     const refs = [...byId.values()];
     // sessions-live FR-181: a « #n » names a ticket of the open session's project, opened as its ticket at the top is (FR-145).
-    const tickets = new Map((projectTickets.data?.tickets ?? []).map((t) => [t.id, { id: t.id, title: t.title }]));
+    // None while they cannot be read; `ticket` BR-26: its archived ones too.
+    const readTickets = projectTickets.data === undefined ? [] : [...projectTickets.data.tickets, ...(archivedTickets?.tickets ?? [])];
+    const tickets = new Map(readTickets.map((t) => [t.id, ticketPillOf(t)]));
     return {
       resolve: (ref) => resolveRef(ref, refs),
       onOpen: (id) => openRef.current(id),
@@ -573,9 +580,7 @@ export function SessionsLivePage() {
       onOpenTicket: (id) => openTicketRef.current(id),
       resolveProject: (id) => projectsQuery.data?.projects.find((p) => p.id === id)?.name ?? null,
     };
-  }, [sessions, wholeSelected.data, lookedUp, projectTickets.data, projectsQuery.data]);
-  // sessions-live FR-151: the messages queued for the open session.
-  const replyQueue = useReplyQueue(selected?.id ?? "");
+  }, [sessions, wholeSelected.data, lookedUp, projectTickets.data, archivedTickets, projectsQuery.data]);
   const openFiles = (file: string | null) => {
     if (!selected) return;
     setFilesOpen({ sessionId: selected.id, file: file ?? orderedFiles(buildFileTree(selected.touchedFiles))[0] ?? null, isFromExplorer: file === null });
@@ -765,6 +770,7 @@ export function SessionsLivePage() {
     });
   const replyOf = (s: Session) => {
     if (s.isArchived) return null;
+    const refLists = refListsOf({ self: s, sessions, tickets: projectTickets.data?.tickets, projectName, now });
     // sessions-live FR-71, `dev-agent` BR-06: a dev agent switched off takes no reply, so that a reply never resumes it.
     const agentOff = s.isDevAgent && selectedDevAgent?.isEnabled === false ? t("sessions.reply.agentOff", { project: projectName(s.projectId) }) : null;
     // sessions-live FR-151: a session at work in the background queues the text until its turn ends.
@@ -808,6 +814,8 @@ export function SessionsLivePage() {
           );
         },
         onUpload: uploadAttachment,
+        onDraftIds: (ids: string[]) => setDraftIds(ids.join(" ")),
+        refLists,
       };
     }
     return {
@@ -823,6 +831,8 @@ export function SessionsLivePage() {
         sendReply(s, prompt, attachments, onSent);
       },
       onUpload: uploadAttachment,
+      onDraftIds: (ids: string[]) => setDraftIds(ids.join(" ")),
+      refLists,
     };
   };
   const queuedOf = {
@@ -1290,7 +1300,7 @@ export function SessionsLivePage() {
       setRenameFor(s);
     },
     onCopyResume: (s) => void copy(resumeCommand(s), t("sessions.toast.resumeCopied"), t("sessions.toast.resumeHint", { folder: s.folder })),
-    onCopyId: (s) => void copy(s.id, t("sessions.toast.idCopied"), ""),
+    onCopyId: (s) => void copy(atRef(s.id), t("sessions.toast.idCopied"), ""),
     flags,
     isBusy,
     monitorBugs: monitorCount(bugs.data),
@@ -1466,7 +1476,7 @@ export function SessionsLivePage() {
     setRowMenu(menu);
     return true;
   });
-  // sessions-live FR-161: a session's chip opens it as its row does.
+  // sessions-live FR-161: a session's pill opens it as its row does.
   useEffect(() => {
     openRef.current = actions.onOpen;
   });
