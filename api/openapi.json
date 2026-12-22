@@ -1366,8 +1366,8 @@
           "review": {
             "$ref": "#/components/schemas/SessionReview"
           },
-          "stepByStep": {
-            "$ref": "#/components/schemas/SessionStepByStep"
+          "guidedReview": {
+            "$ref": "#/components/schemas/SessionGuidedReview"
           },
           "commits": {
             "type": "array",
@@ -1603,7 +1603,7 @@
           "error",
           "recap",
           "review",
-          "stepByStep",
+          "guidedReview",
           "commits",
           "nextAction",
           "nextSteps",
@@ -1659,7 +1659,7 @@
               "permission",
               "commit",
               "proposals",
-              "step"
+              "guided-review"
             ]
           },
           "isRead": {
@@ -1926,32 +1926,17 @@
           "reviewedSha"
         ]
       },
-      "SessionStepByStep": {
+      "SessionGuidedReview": {
         "type": [
           "object",
           "null"
         ],
         "properties": {
-          "wait": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "plan",
-              "file",
-              "change",
-              null
-            ]
+          "isWaiting": {
+            "type": "boolean"
           },
-          "step": {
-            "type": "string",
-            "enum": [
-              "plan",
-              "file",
-              "change",
-              "done"
-            ]
+          "isResuming": {
+            "type": "boolean"
           },
           "lane": {
             "type": [
@@ -1959,10 +1944,55 @@
               "null"
             ]
           },
-          "stage": {
+          "base": {
             "type": [
               "string",
               "null"
+            ]
+          },
+          "checks": {
+            "type": "object",
+            "properties": {
+              "tests": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "isOk": {
+                    "type": "boolean"
+                  },
+                  "line": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "isOk",
+                  "line"
+                ]
+              },
+              "browser": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "isOk": {
+                    "type": "boolean"
+                  },
+                  "line": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "isOk",
+                  "line"
+                ]
+              }
+            },
+            "required": [
+              "tests",
+              "browser"
             ]
           },
           "files": {
@@ -1970,11 +2000,14 @@
             "items": {
               "type": "object",
               "properties": {
-                "n": {
-                  "type": "integer"
-                },
                 "path": {
                   "type": "string"
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "component": {
                   "type": [
@@ -1989,187 +2022,72 @@
                   "type": "string",
                   "enum": [
                     "new",
-                    "changed"
+                    "changed",
+                    "deleted"
                   ]
                 },
                 "line": {
                   "type": "string"
+                },
+                "answer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "state": {
                   "type": "string",
                   "enum": [
                     "validated",
-                    "current",
-                    "upcoming"
+                    "commented",
+                    "to-read",
+                    "changed"
                   ]
-                },
-                "feedbacks": {
-                  "type": "integer"
                 },
                 "isEdited": {
                   "type": "boolean"
                 },
-                "isAdded": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "n",
-                "path",
-                "component",
-                "isTest",
-                "kind",
-                "line",
-                "state",
-                "feedbacks",
-                "isEdited",
-                "isAdded"
-              ]
-            }
-          },
-          "reused": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "path": {
-                  "type": "string"
-                },
-                "line": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "path",
-                "line"
-              ]
-            }
-          },
-          "current": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "version": {
-            "type": "integer"
-          },
-          "change": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "before": {
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
-              "reason": {
-                "type": "string"
-              },
-              "added": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "removed": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "renamed": {
-                "type": "array",
-                "items": {
-                  "type": "object",
+                "comment": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
                   "properties": {
-                    "from": {
-                      "type": "string"
-                    },
-                    "to": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "from",
-                    "to"
-                  ]
-                }
-              },
-              "files": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "n": {
-                      "type": "integer"
-                    },
-                    "path": {
-                      "type": "string"
-                    },
-                    "component": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "isTest": {
-                      "type": "boolean"
-                    },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "new",
-                        "changed"
-                      ]
-                    },
-                    "line": {
+                    "text": {
                       "type": "string"
                     },
                     "state": {
                       "type": "string",
                       "enum": [
-                        "validated",
-                        "current",
-                        "upcoming"
+                        "kept",
+                        "sent",
+                        "answered"
                       ]
                     },
-                    "feedbacks": {
-                      "type": "integer"
-                    },
-                    "isEdited": {
-                      "type": "boolean"
-                    },
-                    "isAdded": {
+                    "hasEdits": {
                       "type": "boolean"
                     }
                   },
                   "required": [
-                    "n",
-                    "path",
-                    "component",
-                    "isTest",
-                    "kind",
-                    "line",
+                    "text",
                     "state",
-                    "feedbacks",
-                    "isEdited",
-                    "isAdded"
+                    "hasEdits"
                   ]
                 }
-              }
-            },
-            "required": [
-              "before",
-              "reason",
-              "added",
-              "removed",
-              "renamed",
-              "files"
-            ]
+              },
+              "required": [
+                "path",
+                "from",
+                "component",
+                "isTest",
+                "kind",
+                "line",
+                "answer",
+                "state",
+                "isEdited",
+                "comment"
+              ]
+            }
           },
           "at": {
             "type": "string",
@@ -2177,15 +2095,12 @@
           }
         },
         "required": [
-          "wait",
-          "step",
+          "isWaiting",
+          "isResuming",
           "lane",
-          "stage",
+          "base",
+          "checks",
           "files",
-          "reused",
-          "current",
-          "version",
-          "change",
           "at"
         ]
       },
@@ -2849,8 +2764,8 @@
           "review": {
             "$ref": "#/components/schemas/SessionReview"
           },
-          "stepByStep": {
-            "$ref": "#/components/schemas/SessionStepByStep"
+          "guidedReview": {
+            "$ref": "#/components/schemas/SessionGuidedReview"
           },
           "commits": {
             "type": "array",
@@ -3171,7 +3086,7 @@
           "error",
           "recap",
           "review",
-          "stepByStep",
+          "guidedReview",
           "commits",
           "nextAction",
           "nextSteps",
@@ -4217,12 +4132,9 @@
           "createdAt"
         ]
       },
-      "StepFile": {
+      "GuidedReviewFile": {
         "type": "object",
         "properties": {
-          "n": {
-            "type": "integer"
-          },
           "path": {
             "type": "string"
           },
@@ -4230,14 +4142,27 @@
             "type": "string",
             "enum": [
               "new",
-              "changed"
+              "changed",
+              "deleted"
             ]
           },
-          "version": {
-            "type": "integer"
-          },
           "content": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unreadable": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "deleted",
+              "binary",
+              "too-large",
+              null
+            ]
           },
           "hash": {
             "type": "string"
@@ -4250,29 +4175,16 @@
           },
           "seen": {
             "type": [
-              "object",
+              "string",
               "null"
-            ],
-            "properties": {
-              "version": {
-                "type": "integer"
-              },
-              "content": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "version",
-              "content"
             ]
           }
         },
         "required": [
-          "n",
           "path",
           "kind",
-          "version",
           "content",
+          "unreadable",
           "hash",
           "base",
           "seen"
@@ -14617,9 +14529,9 @@
         }
       }
     },
-    "/v1/sessions/{id}/step/file": {
+    "/v1/sessions/{id}/guided-review/file": {
       "get": {
-        "summary": "The file a step-by-step session waits on, its committed version and the version shown before, recorded as shown (`session` BR-98)",
+        "summary": "A file of the session's guided review, as before the work and as the person last read it (sessions-live FR-225, FR-226)",
         "parameters": [
           {
             "schema": {
@@ -14629,6 +14541,16 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "required": true,
+            "name": "path",
+            "in": "query"
           }
         ],
         "responses": {
@@ -14637,7 +14559,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StepFile"
+                  "$ref": "#/components/schemas/GuidedReviewFile"
                 }
               }
             }
@@ -14653,17 +14575,7 @@
             }
           },
           "409": {
-            "description": "The session waits on no file (step_not_waiting), or the file is not the one the session waits on (step_file_not_current), changed on disk since it was shown (step_file_changed), missing (step_file_missing) or outside the session's folder (step_file_outside)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The file is over 512 KB (step_file_too_large)",
+            "description": "The session has no guided review under way (guided_not_open), or the file is not one of the review (guided_file_unknown), changed on disk since it was shown (guided_file_changed), missing (guided_file_missing) or outside the session's folder (guided_file_outside)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14673,7 +14585,7 @@
             }
           },
           "502": {
-            "description": "git could not read the committed version",
+            "description": "git could not read the file as before the work",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14685,9 +14597,9 @@
         }
       }
     },
-    "/v1/sessions/{id}/step/validate": {
+    "/v1/sessions/{id}/guided-review/validate": {
       "post": {
-        "summary": "« Valider le plan et commencer » or « Valider et passer au fichier suivant »: the person's edits written to the file, then the reply (`session` BR-97, BR-98)",
+        "summary": "« Valider et passer au suivant »: the person's edits written to the file, the validation kept, nothing sent (`session` BR-97, BR-98)",
         "parameters": [
           {
             "schema": {
@@ -14734,7 +14646,8 @@
                   }
                 },
                 "required": [
-                  "runId"
+                  "runId",
+                  "file"
                 ]
               }
             }
@@ -14742,17 +14655,7 @@
         },
         "responses": {
           "204": {
-            "description": "Sent"
-          },
-          "400": {
-            "description": "A file's validation without its file",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
+            "description": "Validated"
           },
           "404": {
             "description": "No such session",
@@ -14765,7 +14668,17 @@
             }
           },
           "409": {
-            "description": "The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting), or the file is not the one the session waits on (step_file_not_current), changed on disk since it was shown (step_file_changed), missing (step_file_missing) or outside the session's folder (step_file_outside); the reply's own refusals (session BR-28)",
+            "description": "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), or the file is not one of the review (guided_file_unknown), changed on disk since it was shown (guided_file_changed), missing (guided_file_missing) or outside the session's folder (guided_file_outside), or it takes no edit (guided_file_read_only)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The content is over 512 KB (guided_file_too_large)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14777,9 +14690,9 @@
         }
       }
     },
-    "/v1/sessions/{id}/step/feedback": {
-      "post": {
-        "summary": "« Envoyer le retour » on the plan or the file, pending edits sent as a diff, the file left unwritten (`session` BR-98, BR-99)",
+    "/v1/sessions/{id}/guided-review/comment": {
+      "put": {
+        "summary": "« Garder le retour »: the file's comment kept, replacing the one there, pending edits kept with it as a diff, nothing written nor sent (`session` BR-97, BR-98)",
         "parameters": [
           {
             "schema": {
@@ -14832,7 +14745,8 @@
                 },
                 "required": [
                   "runId",
-                  "text"
+                  "text",
+                  "file"
                 ]
               }
             }
@@ -14840,7 +14754,7 @@
         },
         "responses": {
           "204": {
-            "description": "Sent"
+            "description": "Kept"
           },
           "404": {
             "description": "No such session",
@@ -14853,7 +14767,7 @@
             }
           },
           "409": {
-            "description": "The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting), or the file is not the one the session waits on (step_file_not_current), changed on disk since it was shown (step_file_changed), missing (step_file_missing) or outside the session's folder (step_file_outside); the reply's own refusals (session BR-28)",
+            "description": "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), or the file is not one of the review (guided_file_unknown), changed on disk since it was shown (guided_file_changed), missing (guided_file_missing) or outside the session's folder (guided_file_outside), or it takes no edit (guided_file_read_only)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14863,7 +14777,7 @@
             }
           },
           "422": {
-            "description": "The edits' diff is too long for a reply (step_edits_too_large)",
+            "description": "The content is over 512 KB (guided_file_too_large), or the comment with its edits too long for a reply (guided_comments_too_large)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14873,11 +14787,9 @@
             }
           }
         }
-      }
-    },
-    "/v1/sessions/{id}/step/change": {
-      "post": {
-        "summary": "« Accepter le changement » or « Refuser, garder le plan » on a plan change the session asks (sessions-live FR-227)",
+      },
+      "delete": {
+        "summary": "The file's comment dropped before it is sent",
         "parameters": [
           {
             "schema": {
@@ -14887,37 +14799,24 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "required": true,
+            "name": "path",
+            "in": "query"
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "runId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  },
-                  "isAccepted": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "runId",
-                  "isAccepted"
-                ]
-              }
-            }
-          }
-        },
         "responses": {
           "204": {
-            "description": "Sent"
+            "description": "Dropped"
           },
           "404": {
-            "description": "No such session",
+            "description": "No such session, or no comment waits on that file",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14927,7 +14826,7 @@
             }
           },
           "409": {
-            "description": "The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting)",
+            "description": "The session waits on no guided review (guided_not_waiting)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14939,9 +14838,9 @@
         }
       }
     },
-    "/v1/sessions/{id}/step/finish": {
+    "/v1/sessions/{id}/guided-review/comments/send": {
       "post": {
-        "summary": "« Finir sans moi »: the session writes the files left without stopping, the mode off (`session` BR-100)",
+        "summary": "« Envoyer {n} retours »: every comment kept, sent as one reply (`session` BR-99)",
         "parameters": [
           {
             "schema": {
@@ -14987,7 +14886,137 @@
             }
           },
           "409": {
-            "description": "The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting)",
+            "description": "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), no comment waits (guided_no_comment), or a file commented with edits changed on disk since (guided_file_changed); the reply's own refusals (session BR-28)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The comments are too long for a reply (guided_comments_too_large)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/guided-review/finish": {
+      "post": {
+        "summary": "« Terminer la relecture »: the session goes on to its commit, the edited files named (`session` BR-98, BR-100)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "runId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sent"
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), or files are left to read or comments to send (guided_unfinished); the reply's own refusals (session BR-28)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/guided-review/finish-alone": {
+      "post": {
+        "summary": "« Finir sans moi »: the files left are not read, the comments not sent dropped (`session` BR-100)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "runId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sent"
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting); the reply's own refusals (session BR-28)",
             "content": {
               "application/problem+json": {
                 "schema": {

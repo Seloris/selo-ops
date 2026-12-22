@@ -37,12 +37,12 @@ import {
   isPilotCard,
   isRawForm,
   isRequestOptional,
-  isStepByStep,
+  isGuidedReview,
   launchNameOf,
   launchTitleOf,
   NAME_MAX,
   offersNewWorktree,
-  offersStepByStep,
+  offersGuidedReview,
   mockupChoiceOf,
   isOwnRefusal,
   launchErrorKey,
@@ -347,18 +347,18 @@ export function NewSessionDialog({
   const worktreeOption = () =>
     offersNewWorktree(form) && option(t("sessions.new.worktree"), "--worktree", t("sessions.new.worktreeHint"), form.newWorktree, (on) => update({ newWorktree: on }));
 
-  // FR-223: « Dev pas à pas », under « Nouveau worktree », for this session only (never remembered, FR-49).
-  const stepByStepOption = () =>
-    offersStepByStep(form) && (
-      <div key="--step-by-step" className={styles.option}>
-        <Switch label={t("sessions.new.stepByStep")} checked={form.stepByStep} onChange={(on) => update({ stepByStep: on })} />
-        <span className={styles.stepFlags}>
-          <code className={styles.flag}>--step-by-step</code>
+  // FR-223: « Relecture guidée », under « Nouveau worktree », for this session only (never remembered, FR-49).
+  const guidedReviewOption = () =>
+    offersGuidedReview(form) && (
+      <div key="--guided-review" className={styles.option}>
+        <Switch label={t("sessions.new.guidedReview")} checked={form.guidedReview} onChange={(on) => update({ guidedReview: on })} />
+        <span className={styles.guidedFlags}>
+          <code className={styles.flag}>--guided-review</code>
           <Tag size="sm" color="var(--lane-iterate)">
-            {t("sessions.new.stepByStepOnce")}
+            {t("sessions.new.guidedReviewOnce")}
           </Tag>
         </span>
-        <span className={styles.hint}>{t("sessions.new.stepByStepHint")}</span>
+        <span className={styles.hint}>{t("sessions.new.guidedReviewHint")}</span>
       </div>
     );
 
@@ -526,7 +526,7 @@ export function NewSessionDialog({
       {/* FR-134: a blueprint resumed has no request to grill. */}
       {isPilot && form.resume?.kind !== "blueprint" && option(t("sessions.new.grill"), "grill › pilot", t("sessions.new.grillHint"), form.grill, (on) => update({ grill: on }))}
       {worktreeOption()}
-      {stepByStepOption()}
+      {guidedReviewOption()}
       {isPilot && form.resume === null && resumables.length > 0 && (
         <>
           <div className={styles.divider}>{t("sessions.new.or")}</div>
@@ -699,7 +699,7 @@ export function NewSessionDialog({
     ),
     hasNoBrowser(form.skill) && option(t("sessions.new.noBrowser"), "--no-browser", t("sessions.new.noBrowserHint"), form.noBrowser, (on) => update({ noBrowser: on })),
     worktreeOption(),
-    stepByStepOption(),
+    guidedReviewOption(),
   ].filter(Boolean);
 
   const advanced = (
@@ -968,7 +968,7 @@ export function NewSessionDialog({
               <Recap
                 models={models && presetModel !== undefined && model !== undefined ? { options: presetModelOptions(models.claudeCodeModel, presetModel), value: optionOf(model) } : null}
                 onModel={(value) => setPickedModel(launchModelOf(value))}
-                projectName={project.name} parentLabel={parent?.label ?? null} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} isStepByStep={isStepByStep(form)} command={shownCommand} isAutoMode={isAutoMode} isRaw={isRaw} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
+                projectName={project.name} parentLabel={parent?.label ?? null} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} isGuidedReview={isGuidedReview(form)} command={shownCommand} isAutoMode={isAutoMode} isRaw={isRaw} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
             ) : (
               <div className={styles.body}>
                 {agentField}
@@ -1029,7 +1029,7 @@ function Recap({
   parentLabel,
   folder,
   isNewWorktree,
-  isStepByStep,
+  isGuidedReview,
   command,
   isAutoMode,
   isRaw,
@@ -1048,8 +1048,8 @@ function Recap({
   folder: string;
   // FR-95: selo moves the session to a new worktree of its own.
   isNewWorktree: boolean;
-  // FR-223: « Dev pas à pas » on.
-  isStepByStep: boolean;
+  // FR-223: « Relecture guidée » on.
+  isGuidedReview: boolean;
   command: string;
   isAutoMode: boolean;
   // FR-143: bypass mode shown in the place of « Mode auto ».
@@ -1087,12 +1087,12 @@ function Recap({
         <RobotIcon />
         {t("sessions.recap.how")}
       </p>
-      {isStepByStep && (
-        <p className={styles.stepRecap}>
+      {isGuidedReview && (
+        <p className={styles.guidedRecap}>
           <Tag size="sm" color="var(--lane-iterate)">
-            {t("sessions.recap.stepByStep")}
+            {t("sessions.recap.guidedReview")}
           </Tag>
-          <span>{t("sessions.recap.stepByStepHint")}</span>
+          <span>{t("sessions.recap.guidedReviewHint")}</span>
         </p>
       )}
       {isRaw ? (

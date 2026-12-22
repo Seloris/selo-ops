@@ -5,7 +5,7 @@ import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { baseCheckoutBranchOf, landedVersionOf, worktreeOf, type Session } from "../data/sessionView.ts";
-import { ageDisplay, originLabel, pluginMarkText, stateLabel, stepChipOf, toneOf, type AwaitedKind, type PluginMark } from "./sessionText.ts";
+import { ageDisplay, originLabel, pluginMarkText, stateLabel, guidedChipOf, toneOf, type AwaitedKind, type PluginMark } from "./sessionText.ts";
 import { modelFamilyOf } from "../../settings/ui/launchModels.ts";
 import { contextGauge, exactTokens } from "./usage.ts";
 import styles from "./SessionBits.module.css";
@@ -85,16 +85,16 @@ export function ModelTag({ session }: { session: Session }) {
   );
 }
 
-// sessions-live FR-228: « Pas à pas · {n}/{N} », then the current file's name while it waits, or « reprend après ton retour ».
-export function StepChip({ session }: { session: Session }) {
-  const chip = stepChipOf(session);
+// sessions-live FR-228: « Relecture · {v}/{N} », then « reprend tes retours » while the session works on them.
+export function GuidedChip({ session }: { session: Session }) {
+  const chip = guidedChipOf(session);
   if (chip === null) return null;
   return (
-    <span className={styles.step}>
+    <span className={styles.guided}>
       <Tag size="sm" color="var(--lane-iterate)">
         {chip.label}
       </Tag>
-      {chip.detail !== null && <span className={chip.isCode ? styles.stepFile : styles.stepNote}>{chip.detail}</span>}
+      {chip.detail !== null && <span className={styles.guidedNote}>{chip.detail}</span>}
     </span>
   );
 }

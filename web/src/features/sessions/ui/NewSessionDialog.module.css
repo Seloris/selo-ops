@@ -573,8 +573,8 @@
   white-space: nowrap;
 }
 
-/* FR-223: « Dev pas à pas »'s flag, then « pour cette session ». */
-.stepFlags {
+/* FR-223: « Relecture guidée »'s flag, then « pour cette session ». */
+.guidedFlags {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -707,8 +707,8 @@
   color: var(--text-muted);
 }
 
-/* FR-223: the recap's « Dev pas à pas » and what it means. */
-.stepRecap {
+/* FR-223: the recap's « Relecture guidée » and what it means. */
+.guidedRecap {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

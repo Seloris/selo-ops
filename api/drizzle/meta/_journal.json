@@ -344,6 +344,13 @@
       "when": 1797888658113,
       "tag": "0048_project_scratchpads",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797895260456,
+      "tag": "0049_guided_review_readings",
+      "breakpoints": true
     }
   ]
 }

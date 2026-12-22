@@ -28,7 +28,7 @@ import { landedCommitsOf, landingWorksOf } from "./sessions.landings.js";
 import { BRANCH } from "../projects/projects.journal.js";
 import { entryKeyOf, isEntryHeld, landedSessionOf, landingVersionOf, pathKey, readLandingBase, sameCommit, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
 import { runKeyOf, type ReviewStore } from "./sessions.review.js";
-import type { SessionArchiveRepository, SessionConsultationRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
+import type { SessionArchiveRepository, SessionConsultationRepository, SessionFileReadingRepository, FileReadingState, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { landingTitleOf, titleOf } from "./sessions.title.js";
 import type { TicketLinkReader } from "../tickets/tickets.service.js";
@@ -36,7 +36,7 @@ import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLanding, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
 import { attentionKeysOf, attentionOf, type AttentionReads, type AttentionStore } from "./sessions.attention.js";
-import { STEP_REPLY_TITLE, stepViewOf } from "./sessions.steps.js";
+import { createGuidedReviewReader, GUIDED_REPLY_TITLE } from "./sessions.guided.js";
 import { ANSWER_MAX, closeBlockerSchema, isReviewPending, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
@@ -204,13 +204,19 @@ export function modelOf(file: SessionFile): string | null {
 const mainRunsOf = (file: SessionFile, current: ExportRun) =>
   [...file.runs.filter((r) => !r.agentId && r.id !== current.id), ...(current.agentId ? [] : [current])].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
 
+// The replies of « Dev pas à pas », gone, which the export of its sessions still holds.
+const OLD_STEP_REPLY_TITLE = "Step-by-step:";
+
 // `session` BR-10: Selo Ops' events prompt, an orchestrator's (BR-42) or the bug monitor's (`bug-monitor` BR-04), or a
 // question sheet's request or answers (`question-sheet` BR-02, BR-08), or a handover's request (BR-80), is never the
 // session's request: the latest main run whose request is not one gives it, the current run when every run the export keeps is one.
 const isEventsRun = (r: ExportRun) => {
   const text = cleanRequest(r.request ?? "").text;
-  return isSeloOpsPrompt(text) || isSheetPrompt(text) || isHandoverPrompt(text) || text.startsWith(STEP_REPLY_TITLE);
+  return isSeloOpsPrompt(text) || isSheetPrompt(text) || isHandoverPrompt(text) || text.startsWith(GUIDED_REPLY_TITLE) || text.startsWith(OLD_STEP_REPLY_TITLE);
 };
+
+// `session` BR-96, BR-97: the newest main run's guided review (a reply's run carries none until the session marks again).
+const guidedMarkOf = (file: SessionFile, current: ExportRun) => mainRunsOf(file, current).filter((r) => r.guidedReview != null).at(-1)?.guidedReview ?? null;
 
 // `session` BR-75: the first main run the export keeps whose request is not one of Selo Ops' own prompts, else its first.
 const firstRequestRunOf = (file: SessionFile, current: ExportRun) => {
@@ -378,7 +384,7 @@ export const DEAD_RUN_MS = 10 * 60_000;
 const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 
 // What the export, a status file or a launch gives of a session; the list adds the rest.
-type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "researchQuestion" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "stepByStep" | LandingFields | FollowFields>;
+type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "researchQuestion" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "guidedReview" | LandingFields | FollowFields>;
 
 function toSession(
   file: SessionFile,
@@ -768,6 +774,7 @@ export function createSessionService({
   landingLinks,
   ticketLinks,
   reviews,
+  fileReadings,
   tasks = () => Promise.resolve({ research: new Set<string>(), recette: new Set<string>(), proposals: new Map<string, string[]>() }),
   discussionFilter = () => Promise.resolve(() => false),
   replyStopPoll = REPLY_STOP_POLL,
@@ -818,6 +825,8 @@ export function createSessionService({
   ticketLinks: TicketLinkReader;
   // `session` BR-93, `project` BR-20: the reviews validated and their passes.
   reviews: Pick<ReviewStore, "read" | "carry">;
+  // `session` BR-97 to BR-99: what the person read of the guided reviews' files.
+  fileReadings: Pick<SessionFileReadingRepository, "states" | "removeMany">;
   // `session` BR-22: the research and recette sessions, and each research's proposals waiting (`researcher` BR-05), keyed
   // `{question id}:{index}`.
   // `ticket` BR-10: each research started as a gone one's successor, mapped to it.
@@ -829,6 +838,7 @@ export function createSessionService({
   isProcessAlive?: (pid: number) => boolean;
   clock: Clock;
 }) {
+  const guidedReviews = createGuidedReviewReader();
   // `session` BR-11, BR-25: what a status file names is kept, the file goes when the process ends; a field it lacks
   // keeps what was stored (a launch's origin). Only the export's sessions are kept: one outside selo never reaches the table.
   const linksOf = async (exported: Set<string>): Promise<Map<string, SessionLink>> => {
@@ -1096,6 +1106,11 @@ export function createSessionService({
       const outside = [...running, ...outsideSeen.filter((o) => isResumingOutside(o, runIdOf(o)))];
       outsideSeen = outside;
       const byId = new Map((await archives.list()).map((a) => [a.sessionId, a]));
+      // `session` BR-97: what the person read goes with the review, over or its session archived.
+      const readingsOf = new Map<string, FileReadingState[]>();
+      for (const r of await fileReadings.states()) readingsOf.set(r.sessionId, [...(readingsOf.get(r.sessionId) ?? []), r]);
+      const readOver = withRun.filter(({ file, current }) => readingsOf.has(file.sessionId) && (guidedMarkOf(file, current)?.step === "done" || byId.get(file.sessionId)?.runId === current.id)).map(({ file }) => file.sessionId);
+      await fileReadings.removeMany(readOver).catch((error: unknown) => console.error("guided review not cleared:", error instanceof Error ? error.message : error));
       const stopOf = new Map((await stops.list()).map((s) => [s.sessionId, s]));
       const noteOf = new Map((await notes.list()).map((n) => [n.sessionId, n.text]));
       const nameOf = new Map((await names.list()).map((n) => [n.sessionId, n.name]));
@@ -1184,13 +1199,12 @@ export function createSessionService({
           reviewedSha: pass?.reviewedSha ?? null,
         };
       };
-      // `session` BR-96, BR-97: the newest main run's step mark (a reply's run carries none until the session marks again).
-      const stepByStepOf = (session: Pick<Session, "id" | "state" | "isArchived">): Session["stepByStep"] => {
+      const guidedReviewOf = (session: Pick<Session, "id" | "state" | "isArchived" | "folder">): Session["guidedReview"] => {
         const file = fileOf.get(session.id);
         const current = file === undefined ? null : currentOf(file);
-        if (file === undefined || current === null) return null;
-        const marked = mainRunsOf(file, current).filter((r) => r.stepByStep != null).at(-1)?.stepByStep;
-        return marked == null ? null : stepViewOf(marked, session.state === "turn-ended" && !session.isArchived);
+        if (file === undefined || current === null || session.isArchived) return null;
+        const mark = guidedMarkOf(file, current);
+        return mark?.step !== "open" ? null : guidedReviews.viewOf(mark, session.folder, session.state === "turn-ended", readingsOf.get(session.id) ?? []);
       };
       const baseByRoot = new Map<string, LandingBase>();
       const linkOfLanding = new Map(landingLinksNow.map((l) => [l.sessionId, l]));
@@ -1295,10 +1309,10 @@ export function createSessionService({
         return { ...session, state: "working", isClosed: false, isStopped: false, question: null, pendingCommit: null, blockers: session.blockers.filter((b) => b !== "question" && b !== "pending-commit") };
       };
       const withNote = (session: ListedSession): Session => {
-        const stepByStep = stepByStepOf(session);
+        const guidedReview = guidedReviewOf(session);
         return {
           ...session,
-          stepByStep,
+          guidedReview,
           isClosed: isClosedOf(session),
           // `session` BR-54: the CLI mode comes right after the archive; a reply under way keeps its own reason (BR-70).
           replyBlock: isCliOn || session.replyBlock === "archived" || resumingStates.has(session.id) ? session.replyBlock : "cli_off",
@@ -1324,7 +1338,7 @@ export function createSessionService({
           pendingProposals: taskIds.proposals.get(session.id)?.length ?? 0,
           researchQuestion: researchQuestionOf(taskIds.answered?.get(session.id)),
           // `session` BR-61: read while every key it holds is marked read, so that a later wait, run or proposal is unread.
-          attention: attentionOf(attentionKeysOf({ ...session, stepByStep, isClosed: isClosedOf(session), isResearch: taskIds.research.has(session.id) }, taskIds.proposals.get(session.id) ?? []), reads),
+          attention: attentionOf(attentionKeysOf({ ...session, guidedReview, isClosed: isClosedOf(session), isResearch: taskIds.research.has(session.id) }, taskIds.proposals.get(session.id) ?? []), reads),
           autoCompactWindow: autoCompactWindows.get(session.model ?? "") ?? null,
           isLanding: landingOfId.has(session.id),
           landingOf: landingOfId.get(session.id) ?? null,

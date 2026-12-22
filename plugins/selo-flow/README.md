@@ -37,7 +37,7 @@ scripts/                manifest.mjs (the manifest parser, the selo home), spec-
                         selo-ops-mcp.mjs (the selo-ops MCP server of .mcp.json: Selo Ops' agent tools relayed to the sessions it starts)
 hooks/hooks.json        the commit hook (warns, never blocks), the model hook (selo's subagents on their role's model), the lane hook (a free request routed to `pilot`, `SELO_ROUTING`; the person's other settings, `SELO_MODE` (the approvals), `SELO_QUESTIONS` (the questions) and `SELO_SINGLE_COMMIT` (one commit at the end), are read by the skills through `settings.mjs`); the ops export is the selo-feed plugin's
 .mcp.json               the selo-ops MCP server (scripts/selo-ops-mcp.mjs): Selo Ops' agent tools, mcp__plugin_selo-flow_selo-ops__{tool}
-reference/              rules.md (the core, read first by every skill), rules-{blueprint,worktree,landing,single-commit,run,autonomous,orchestrator,ops}.md (read when needed), reviewer-modes.md (the reviewer's other modes), caveman.md (agent-to-agent voice), ui-design.md
+reference/              rules.md (the core, read first by every skill), rules-{blueprint,worktree,landing,single-commit,run,guided-review,autonomous,orchestrator,ops}.md (read when needed), reviewer-modes.md (the reviewer's other modes), caveman.md (agent-to-agent voice), ui-design.md
 skins/                  the looks of a front: the token contract, recipes.css, one folder per skin
 templates/              what setup writes into a project; planning/ holds the page, domain and blueprint templates
 stacks/                 stack packs (component templates, skeleton, skills), read in place

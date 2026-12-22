@@ -14,7 +14,7 @@
 // read and logged there as an attached root's; only its manifest stays in the home.
 // Usage: node ops.mjs hook                       a hook: its input on stdin; prints nothing, always exits 0
 //        node ops.mjs mark {substep} [sheet …]   a skill's mark: does nothing, the PostToolUse hook reads the command
-//        node ops.mjs step {plan|file|change|done} {plan file}   a step-by-step mark: the same; the hook copies the plan file into the run
+//        node ops.mjs guided-review {open|done} {list file}   a guided review's mark: the same; the hook copies the list file into the run
 //        node ops.mjs scan {root}                rescans a project with no session
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, openSync, readSync, closeSync } from "node:fs";
@@ -535,27 +535,26 @@ const derivedMark = (s, agentId, substep) => {
   if (run && ["fastlane", "build"].includes(laneOf(run))) markRun(s, agentId, substep, [], run);
 };
 const MERGE = /\bspec-check\.mjs\b[^;&|\n]*\s--merge\b/;
-// A step mark (selo-flow's rules-step-by-step.md): `ops.mjs step {plan|file|change|done} {plan file}`, the path its last argument.
-const STEP = /ops\.mjs["']?\s+step\s+(plan|file|change|done)\b([^;&|\n]*)/;
-// shortcut: a plan file past this size is read as malformed; a plan is a few KB.
-const PLAN_MAX = 256 * 1024;
-// The run's dev plan, copied from the plan file at each step mark; a missing, oversized or malformed file keeps the last.
-const stepRun = (run, step, args, root) => {
+// A guided review's mark (selo-flow's rules-guided-review.md): `ops.mjs guided-review {open|done} "{list file}"`, the path its last argument.
+const GUIDED = /ops\.mjs["']?\s+guided-review\s+(open|done)\b([^;&|\n]*)/;
+const LIST_MAX = 256 * 1024;
+// The run's guided review, its list copied from the list file at each mark; a missing, oversized or malformed file keeps the last.
+const guidedRun = (run, step, args, root) => {
   const arg = /(?:"([^"]+)"|'([^']+)'|(\S+))\s*$/.exec(args.trim());
   const path = arg && (arg[1] ?? arg[2] ?? arg[3]);
   if (!run || !path) return;
   // Git Bash writes `/c/…` for `C:/…`.
   const file = resolve(root, process.platform === "win32" ? path.replace(/^\/([a-z])\//i, "$1:/") : path);
   try {
-    if (statSync(file).size > PLAN_MAX) return;
+    if (statSync(file).size > LIST_MAX) return;
   } catch {
     return;
   }
-  const plan = readJson(file);
-  if (!plan || typeof plan !== "object" || Array.isArray(plan) || !Array.isArray(plan.files)) return;
+  const list = readJson(file);
+  if (!list || typeof list !== "object" || Array.isArray(list) || !Array.isArray(list.files)) return;
   laneBack(run);
-  run.stepByStep = { step, file: slash(path), plan, at: now() };
-  run.updatedAt = run.stepByStep.at;
+  run.guidedReview = { step, file: slash(path), list, at: now() };
+  run.updatedAt = run.guidedReview.at;
 };
 const isReviewer = (i) => String(i.subagent_type ?? "").replace(SELO_PREFIX, "") === "reviewer" || /^reviewer\b/i.test(String(i.description ?? ""));
 const isTry = (i, cmd) => /\btry$/i.test(String(i.description ?? "").trim()) || /^\/selo(?:-flow)?:try\b/.test(cmd ?? "");
@@ -1073,8 +1072,8 @@ function applyEvent(s, e, root, ctx) {
     const command = String(e.tool_input?.command ?? "");
     const mark = /ops\.mjs["']?\s+mark\s+([\w-]+)([^;&|\n]*)/.exec(command);
     if (mark && s.selo) markRun(s, agentId, mark[1], mark[2].trim().split(/\s+/).filter((w) => /^[\w/-]+$/.test(w)));
-    const step = STEP.exec(command);
-    if (step && s.selo) stepRun(runOf(s, agentId), step[1], step[2], root);
+    const guided = GUIDED.exec(command);
+    if (guided && s.selo) guidedRun(runOf(s, agentId), guided[1], guided[2], root);
     if (MERGE.test(command)) derivedMark(s, agentId, "merge");
     // A mark and its commit may share one command (`… mark commit; git commit …`): the commit still counts.
     if (!isCommit(command)) return false;
@@ -1278,7 +1277,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // Most Bash calls are neither a commit, a merge nor a mark, and any PreToolUse but Skill|Agent|Task (hooks.json
       // registers only those; an older install, any tool): they only read a short command, once per run, checked on the
       // file read without the lock; else they leave before any git or file work.
-      const plainBash = e.hook_event_name === "PostToolUse" && /^(Bash|PowerShell)$/.test(e.tool_name) && !isCommit(cmd) && !MERGE.test(cmd) && !/ops\.mjs["']?\s+mark\b/.test(cmd) && !STEP.test(cmd);
+      const plainBash = e.hook_event_name === "PostToolUse" && /^(Bash|PowerShell)$/.test(e.tool_name) && !isCommit(cmd) && !MERGE.test(cmd) && !/ops\.mjs["']?\s+mark\b/.test(cmd) && !GUIDED.test(cmd);
       if (plainBash || (e.hook_event_name === "PreToolUse" && !/^(Skill|Agent|Task)$/.test(e.tool_name))) {
         const s = readJson(join(opsDir(), "sessions", `${e.session_id}.json`));
         if (e.agent_id || !s?.runs || !commandPending(s, mainRun(s))) process.exit(0);
@@ -1288,6 +1287,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // fail silent
     }
   }
-  // `mark` and `step` do nothing: the PostToolUse hook reads their command.
+  // `mark` and `guided-review` do nothing: the PostToolUse hook reads their command.
   process.exit(0);
 }

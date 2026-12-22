@@ -1,6 +1,7 @@
 /* The code editor (`settings` BR-36): the editor's surface, then its status bar; it takes the height its parent gives. */
 .editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
   min-width: 0;
@@ -17,6 +18,7 @@
 /* A diff's tab bar: its tab, then « Côte à côte » / « En ligne ». */
 .bar {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 8px;
   padding: 2px 6px 2px 10px;

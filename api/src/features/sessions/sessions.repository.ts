@@ -1,6 +1,6 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import { sessionArchives, sessionConsultations, sessionLandings, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionConsultation, type SessionLanding, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
+import { sessionArchives, sessionConsultations, sessionFileReadings, sessionLandings, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionConsultation, type SessionFileReading, type SessionLanding, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
@@ -226,6 +226,79 @@ export function createSessionLandingRepository(db: Database): SessionLandingRepo
     },
     setLanded: async (sessionId, worktreePath, landedSessionId) => {
       await db.update(sessionLandings).set({ landedSessionId }).where(and(eq(sessionLandings.sessionId, sessionId), eq(sessionLandings.worktreePath, worktreePath)));
+    },
+  };
+}
+
+// `session` BR-97 to BR-99: what the person read of a guided review's files.
+export type FileReadingState = Pick<SessionFileReading, "sessionId" | "path" | "hash" | "isValidated" | "isEdited" | "comment" | "commentSentAt"> & { hasEdits: boolean };
+type ReadFile = Pick<SessionFileReading, "sessionId" | "path" | "hash" | "content">;
+export interface SessionFileReadingRepository {
+  // Every row without its contents: the sessions list reads them on each poll.
+  states(): Promise<FileReadingState[]>;
+  find(sessionId: string, path: string): Promise<SessionFileReading | undefined>;
+  // The comments not sent yet.
+  keptComments(sessionId: string): Promise<SessionFileReading[]>;
+  // A comment waiting stays, without its pending edits: written or cancelled by then; one already sent goes.
+  validate(file: ReadFile & { isEdited: boolean }): Promise<void>;
+  // The file stays validated when it is still the content validated.
+  keepComment(file: ReadFile & { comment: string; commentEdits: string | null }): Promise<void>;
+  // The comments not sent yet, of one file or of all; false when there was none.
+  dropComments(sessionId: string, path?: string): Promise<boolean>;
+  markSent(sessionId: string, paths: string[], sentAt: Date): Promise<void>;
+  removeMany(sessionIds: string[]): Promise<void>;
+}
+
+export function createSessionFileReadingRepository(db: Database): SessionFileReadingRepository {
+  const t = sessionFileReadings;
+  const keptOf = (sessionId: string) => and(eq(t.sessionId, sessionId), isNotNull(t.comment), isNull(t.commentSentAt));
+  return {
+    states: () =>
+      db
+        .select({ sessionId: t.sessionId, path: t.path, hash: t.hash, isValidated: t.isValidated, isEdited: t.isEdited, comment: t.comment, commentSentAt: t.commentSentAt, hasEdits: sql<boolean>`${t.commentEdits} is not null` })
+        .from(t),
+    find: async (sessionId, path) => (await db.select().from(t).where(and(eq(t.sessionId, sessionId), eq(t.path, path))))[0],
+    keptComments: (sessionId) => db.select().from(t).where(keptOf(sessionId)),
+    validate: async (file) => {
+      await db
+        .insert(t)
+        .values({ ...file, isValidated: true })
+        .onConflictDoUpdate({
+          target: [t.sessionId, t.path],
+          set: {
+            hash: file.hash,
+            content: file.content,
+            isValidated: true,
+            isEdited: sql`${t.isEdited} or excluded.is_edited`,
+            comment: sql`case when ${t.commentSentAt} is null then ${t.comment} end`,
+            commentEdits: null,
+            commentSentAt: null,
+          },
+        });
+    },
+    keepComment: async (file) => {
+      await db
+        .insert(t)
+        .values(file)
+        .onConflictDoUpdate({
+          target: [t.sessionId, t.path],
+          set: { hash: file.hash, content: file.content, isValidated: sql`${t.isValidated} and ${t.hash} = excluded.hash`, comment: file.comment, commentEdits: file.commentEdits, commentSentAt: null },
+        });
+    },
+    dropComments: async (sessionId, path) => {
+      const dropped = await db
+        .update(t)
+        .set({ comment: null, commentEdits: null })
+        .where(path === undefined ? keptOf(sessionId) : and(keptOf(sessionId), eq(t.path, path)))
+        .returning({ path: t.path });
+      return dropped.length > 0;
+    },
+    markSent: async (sessionId, paths, sentAt) => {
+      await db.update(t).set({ commentSentAt: sentAt }).where(and(keptOf(sessionId), inArray(t.path, paths)));
+    },
+    removeMany: async (sessionIds) => {
+      if (sessionIds.length === 0) return;
+      await db.delete(t).where(inArray(t.sessionId, sessionIds));
     },
   };
 }

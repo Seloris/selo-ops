@@ -157,8 +157,8 @@ export function TicketSessions({ links, sessions, linkOf }: { links: readonly (T
 
 // `workbench` FR-48, `sessions-live` FR-215, `session` BR-91, BR-92: a work's four steps, those done checked, its current
 // one marked, « Construction · {n}e passage » once back from « Review », on one line that wraps; none for an idea or a
-// ticket not launched. `buildingLabel` (sessions-live FR-224): a step-by-step session's « Construction · plan », « · fichier
-// {n} sur {N} » or « · vérification », in the place of « Construction » while it is the current step.
+// ticket not launched. `buildingLabel` (sessions-live FR-224): « Construction · relecture » during a guided review, in
+// the place of « Construction » while it is the current step.
 export function TicketSteps({ ticket, buildingLabel }: { ticket: Pick<Ticket, "type" | "status" | "passage" | "handedAt" | "sessionId" | "review" | "isHeld">; buildingLabel?: string }) {
   const steps = stepsOf(ticket);
   if (steps === null) return null;

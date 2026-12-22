@@ -7,10 +7,10 @@ Every skill reads this file first, then only the topic files its branch or its o
 | `rules-blueprint.md` | a blueprint is written, built, reviewed or merged |
 | `rules-worktree.md` | the branch is not `baseBranch`, or the prompt has ` --worktree` |
 | `rules-landing.md` | a worktree's work reaches its landing (sync, squash, register), or a session lands a worktree (`pilot land`) |
-| `rules-single-commit.md` | ` --single-commit`, or the person's `SELO_SINGLE_COMMIT=on` |
+| `rules-single-commit.md` | ` --single-commit` or ` --guided-review`, or the person's `SELO_SINGLE_COMMIT=on` |
 | `rules-run.md` | the app is started, or a browser test runs |
 | `rules-autonomous.md` | the prompt has ` --questions`, or a pilot reads `SELO_QUESTIONS` |
-| `rules-step-by-step.md` | the prompt has ` --step-by-step`: the plan, then one file per turn, each validated by the person |
+| `rules-guided-review.md` | the prompt has ` --guided-review`: the person reads the code file by file before the commit |
 | `rules-orchestrator.md` | `pilot` runs in autonomous mode: the session is the orchestrator |
 | `rules-ops.md` | a turn that talks to the person ends (the footer, `Status:`), a mark is written, a mockup is validated |
 
@@ -38,7 +38,7 @@ Run `node ${CLAUDE_PLUGIN_ROOT}/scripts/manifest.mjs` from the root and read the
 | **Blueprint** | A new page, a new entity, a change across several pages, or a change estimated beyond about 300 lines of code | `/selo-flow:blueprint {request}`, then `/selo-flow:build {blueprint}` |
 | **Pilot** | selo picks the lane; ` --questions none`: the person leaves | `/selo-flow:pilot {request \| blueprint}`, `/selo-flow:pilot {request} --mockup [{file}]` |
 
-**Arguments.** A word that changes what a command does is a plain word right after it, a subcommand (`/selo-flow:setup update`, `/selo-flow:review blueprint {file}`, `/selo-flow:run web demo`). An option that changes how it does it is `--{name}` at the end of the prompt, after the request (`--questions none`, `--no-browser`, `--mockup {file}`, `--stage 2`, `--step-by-step`, `--worktree [{name}]`); a two-word name takes a hyphen. Each skill's `argument-hint` shows its arguments after its name; a new subcommand or option updates it in the same change.
+**Arguments.** A word that changes what a command does is a plain word right after it, a subcommand (`/selo-flow:setup update`, `/selo-flow:review blueprint {file}`, `/selo-flow:run web demo`). An option that changes how it does it is `--{name}` at the end of the prompt, after the request (`--questions none`, `--no-browser`, `--mockup {file}`, `--stage 2`, `--guided-review`, `--worktree [{name}]`); a two-word name takes a hyphen. Each skill's `argument-hint` shows its arguments after its name; a new subcommand or option updates it in the same change. ` --step-by-step` is gone, with no alias: a prompt that still carries it stops before any code, says so in one line and gives the same prompt with ` --guided-review` in its place (ignored, it would commit code the person meant to read).
 
 **The size** is an estimate made when the lane is picked: the lines of application code the change writes, its tests, specs and generated files left out. A fastlane never stops on it, except an autonomous one, forced included: its exploration estimating more than about 300 lines or several pages, it stops before any code and `pilot` takes the blueprint lane (`rules-orchestrator.md`, **Fastlane**). A fastlane that meets a new page or entity, or a second page (a fix may span several), stops before its commit and proposes `/selo-flow:blueprint {same request}`; a new business rule of its own page does not stop it: it goes in its spec delta. A free sentence asking to change something is a fastlane.
 
@@ -51,7 +51,7 @@ Two ways for the person to see a change before it is final; both need the person
 - **Mockup first:** `/selo-flow:mockup {request}` draws it as a static HTML file on the front's skin (`.planning/mockups/`), iterated until the person validates it (its validated mark: `rules-ops.md`), uncommitted on `baseBranch` (in a worktree, committed on its branch at once, so the lane finds it there); then either lane, or `pilot`, takes ` --mockup .planning/mockups/{file}`, commits the file with its work when it is not yet, and compares the page with it in its browser test.
 - **Iterate:** `/selo-flow:fastlane {request} --iterate` runs the app and applies one change per turn, with no test, review or commit, until the person validates; then the fastlane's end runs once on the final state (the spec delta, the tests, the review, the suites, the browser test, the commits on one yes).
 
-Every lane ends the same way: one review of the whole work, the full suites of the touched components (through `runner`), the browser test of a touched front (`rules-run.md`; only the person skips it: ` --no-browser`), the commit(s). After the review's fixes, the full suites run again only for the components the fixes changed.
+Every lane ends the same way: one review of the whole work, the full suites of the touched components (through `runner`), the browser test of a touched front (`rules-run.md`; only the person skips it: ` --no-browser`), the person's reading of the code with ` --guided-review` (`rules-guided-review.md`), the commit(s). After the review's fixes, the full suites run again only for the components the fixes changed.
 
 ## Specs: pages and domains
 

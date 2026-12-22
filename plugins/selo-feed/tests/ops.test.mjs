@@ -1011,63 +1011,71 @@ test("the trail: one entry per change, phase changes included, deduplicated, cap
   assert.equal(old.runs.find((r) => !r.agentId).step, "stage:2");
 });
 
-// ---------- step by step (selo-flow's rules-step-by-step.md) ----------
+// ---------- the guided review (selo-flow's rules-guided-review.md) ----------
 
-const devPlan = (fields = {}) => ({
-  lane: "fastlane", stage: null,
-  files: [{ n: 1, path: "api/test/todo.test.ts", component: "api", test: true, kind: "new", line: "the due date", state: "current", feedbacks: 0, edited: false, added: false }],
-  reused: [], current: null, version: 1, change: null, ...fields,
+const reviewList = (fields = {}) => ({
+  lane: "fastlane", base: "a".repeat(40),
+  checks: { tests: { ok: true, line: "api 412 tests" }, browser: null },
+  files: [{ path: "api/src/todo.service.ts", from: null, component: "api", test: false, kind: "new", line: "the due date", answer: null }],
+  ...fields,
 });
 
-test("a step mark sets the run's plan and step; a missing or malformed plan keeps the last; a run without the mode unchanged", () => {
-  const dir = mkdtempSync(join(tmpdir(), "selo-steps-"));
-  const file = join(dir, "2026-12-19-due-date.json").replace(/\\/g, "/");
-  const s = stub("st1", parsePrompt("/selo-flow:fastlane due dates --step-by-step"));
+test("a guided-review mark sets the run's review; a missing, malformed or oversized list keeps the last; an old step mark sets nothing", () => {
+  // A folder with a space: the path is quoted.
+  const dir = mkdtempSync(join(tmpdir(), "selo guided-"));
+  const file = join(dir, "2026-12-22-due-date.json").replace(/\\/g, "/");
+  const s = stub("gr1", parsePrompt("/selo-flow:fastlane due dates --guided-review"));
   const run = s.runs[0];
   const bash = (command) => applyHook(s, { hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command } }, dir);
+  const write = (list) => writeFileSync(file, typeof list === "string" ? list : JSON.stringify(list));
+  write(reviewList());
   bash("node ops.mjs mark tests");
-  assert.equal("stepByStep" in run, false, "a run without a step mark gets no field");
+  bash(`node ops.mjs step plan "${file}"`);
+  assert.deepEqual(["guidedReview" in run, "stepByStep" in run], [false, false], "no guided-review mark, no field");
 
-  writeFileSync(file, JSON.stringify(devPlan()));
-  bash(`node "C:/x/scripts/ops.mjs" step plan "${file}"`);
-  assert.deepEqual([run.stepByStep.step, run.stepByStep.plan.files[0].path, run.stepByStep.file], ["plan", "api/test/todo.test.ts", file]);
-  assert.ok(run.stepByStep.at);
+  bash(`node "C:/x/scripts/ops.mjs" guided-review open "${file}"`);
+  const { at, ...review } = run.guidedReview;
+  assert.deepEqual(review, { step: "open", file, list: reviewList() });
+  assert.ok(at);
 
-  writeFileSync(file, JSON.stringify(devPlan({ current: 1 })));
-  bash(`node ops.mjs step file ${file}`);
-  assert.deepEqual([run.stepByStep.step, run.stepByStep.plan.current], ["file", 1]);
+  // Marked again after the comments: the list as rewritten.
+  const answered = reviewList({ files: [{ ...reviewList().files[0], answer: "renamed" }] });
+  write(answered);
+  bash(`node ops.mjs guided-review open '${file}'`);
+  assert.deepEqual(run.guidedReview.list, answered);
 
-  // Malformed, not a plan, or missing: the last plan and step stay.
-  writeFileSync(file, "{ not json");
-  bash(`node ops.mjs step change ${file}`);
-  writeFileSync(file, JSON.stringify({ files: "x" }));
-  bash(`node ops.mjs step change ${file}`);
-  bash(`node ops.mjs step change ${join(dir, "missing.json").replace(/\\/g, "/")}`);
-  bash("node ops.mjs step change");
-  bash(`node ops.mjs step nope ${file}`);
-  assert.deepEqual([run.stepByStep.step, run.stepByStep.plan.current], ["file", 1]);
+  const last = structuredClone(run.guidedReview);
+  for (const bad of ["{ not json", "null", [], { files: "x" }, reviewList({ pad: "x".repeat(256 * 1024) })]) {
+    write(bad);
+    bash(`node ops.mjs guided-review done "${file}"`);
+  }
+  write(reviewList());
+  bash(`node ops.mjs guided-review done "${dir.replace(/\\/g, "/")}/missing.json"`);
+  bash("node ops.mjs guided-review done");
+  bash(`node ops.mjs guided-review done ${file}`);
+  bash(`node ops.mjs guided-review nope "${file}"`);
+  assert.deepEqual(run.guidedReview, last);
 
-  writeFileSync(file, JSON.stringify(devPlan({ current: null })));
-  bash(`node ops.mjs step done '${file}'`);
-  assert.deepEqual([run.stepByStep.step, run.stepByStep.plan.current], ["done", null]);
+  bash(`node ops.mjs guided-review done "${file}"`);
+  assert.deepEqual([run.guidedReview.step, run.guidedReview.list], ["done", reviewList()]);
 
   // A plain root ignores it, as it ignores marks.
-  const plain = { ...stub("st2", parsePrompt("/selo-flow:fastlane x")), selo: false };
-  applyHook(plain, { hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: `node ops.mjs step plan ${file}` } }, dir);
-  assert.equal("stepByStep" in plain.runs[0], false);
+  const plain = { ...stub("gr2", parsePrompt("/selo-flow:fastlane x")), selo: false };
+  applyHook(plain, { hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: `node ops.mjs guided-review open "${file}"` } }, dir);
+  assert.equal("guidedReview" in plain.runs[0], false);
 });
 
-test("a step mark reaches the hook: it is not one of the Bash calls that leave early", () => {
+test("a guided-review mark reaches the hook: it is not one of the Bash calls that leave early", () => {
   const { dir } = project();
   const ops = mkdtempSync(join(tmpdir(), "selo-ops-dir-"));
-  const base = { session_id: "st3", cwd: dir };
-  const file = join(ops, "plan.json");
-  writeFileSync(file, JSON.stringify(devPlan()));
-  hook(ops, { ...base, hook_event_name: "UserPromptSubmit", prompt: "/selo-flow:fastlane due dates --step-by-step" });
-  hook(ops, { ...base, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: `node "${script}" step plan "${file}"` } });
-  const run = JSON.parse(readFileSync(join(ops, "sessions", "st3.json"), "utf8")).current;
-  assert.deepEqual([run.stepByStep.step, run.stepByStep.plan.lane], ["plan", "fastlane"]);
-  assert.equal(execFileSync(process.execPath, [script, "step", "plan", file], { encoding: "utf8" }), "", "the command itself does nothing");
+  const base = { session_id: "gr3", cwd: dir };
+  const file = join(ops, "list.json");
+  writeFileSync(file, JSON.stringify(reviewList()));
+  hook(ops, { ...base, hook_event_name: "UserPromptSubmit", prompt: "/selo-flow:fastlane due dates --guided-review" });
+  hook(ops, { ...base, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: `node "${script}" guided-review open "${file}"` } });
+  const run = JSON.parse(readFileSync(join(ops, "sessions", "gr3.json"), "utf8")).current;
+  assert.deepEqual([run.guidedReview.step, run.guidedReview.list.lane], ["open", "fastlane"]);
+  assert.equal(execFileSync(process.execPath, [script, "guided-review", "open", file], { encoding: "utf8" }), "", "the command itself does nothing");
 });
 
 test("mockups: each .planning/mockups/*.html, its title, the validated mark, committed as git says", () => {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,49 +30,75 @@ test("rules: the skills that pause a work point to the paused-work rule", () => 
   }
 });
 
-// Selo Ops #273: advanced dev mode, the plan then one file per turn, each validated by the person.
+// Selo Ops #298: the person reads the code file by file before the commit (it replaced the step-by-step mode, #273).
 const argumentHint = (file) => /^argument-hint: "(.*)"$/m.exec(read(file))?.[1] ?? "";
+const OPEN_MARK = 'ops.mjs guided-review {open|done} "{list file}"';
 
-test("step-by-step: pilot, fastlane and build take --step-by-step, before --worktree, and read its rules", () => {
+test("guided review: pilot, fastlane and build take --guided-review, before --worktree and --questions, and read its rules", () => {
   for (const skill of ["pilot", "fastlane", "build"]) {
     const file = `skills/${skill}/SKILL.md`;
     const hint = argumentHint(file);
-    assert.ok(hint.includes("[--step-by-step]"), `${skill} argument-hint`);
-    assert.ok(hint.indexOf("[--step-by-step]") < hint.indexOf("[--worktree"), `${skill}: --step-by-step before --worktree`);
+    assert.ok(hint.includes("[--guided-review]"), `${skill} argument-hint`);
+    for (const later of ["[--worktree", "[--questions"]) assert.ok(hint.indexOf("[--guided-review]") < hint.indexOf(later), `${skill}: --guided-review before ${later}`);
     const text = read(file);
-    assert.ok(text.includes("`rules-step-by-step.md` with ` --step-by-step`"), `${skill} reads the rules`);
-    assert.match(text, /## Step by step\n\n[^\n]*in the person's own session|## Step by step\n\n[^\n]*runs in this session, never as a subagent/, `${skill} runs in the session`);
+    assert.ok(text.includes("`rules-guided-review.md` with ` --guided-review`"), `${skill} reads the rules`);
+    assert.ok(text.includes("## Guided review\n"), `${skill} says where it sits`);
   }
   for (const skill of ["blueprint", "mockup", "review", "grill", "try"]) {
-    assert.ok(!argumentHint(`skills/${skill}/SKILL.md`).includes("--step-by-step"), `${skill} never takes it`);
+    assert.ok(!argumentHint(`skills/${skill}/SKILL.md`).includes("--guided-review"), `${skill} never takes it`);
+  }
+  assert.ok(read("reference/rules.md").includes("| `rules-guided-review.md` |"));
+});
+
+test("guided review: --step-by-step is gone, refused before any code with the same prompt under --guided-review", () => {
+  assert.ok(!existsSync(join(root, "reference/rules-step-by-step.md")));
+  assert.match(read("reference/rules.md"), /--step-by-step[^\n]*is gone[^\n]*stops before any code[^\n]*--guided-review/);
+  const files = ["reference", "skills", "docs", "scripts", "templates", "agents"].flatMap((dir) =>
+    readdirSync(join(root, dir), { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && /\.(md|mjs|json|yaml)$/.test(e.name)).map((e) => join(e.parentPath, e.name)));
+  for (const file of files) {
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      if (/step[- ]by[- ]step|ops\.mjs step\b/i.test(line)) assert.match(line, /--step-by-step[^\n]*is gone/, file);
+    }
   }
 });
 
-test("step-by-step: a build announces one plan per stage", () => {
-  const build = read("skills/build/SKILL.md");
-  const section = build.slice(build.indexOf("## Step by step"), build.indexOf("## Autonomous mode"));
-  assert.match(section, /Each stage announces its own plan/);
-  assert.match(read("reference/rules-step-by-step.md"), /a build: before each stage's code, one plan per stage/);
+test("guided review: it sits after the browser test and before the commit, and implies one commit", () => {
+  const rules = read("reference/rules-guided-review.md");
+  assert.match(rules, /last before the commit, after selo's reviewer, the full suites, the browser test and their fixes/);
+  assert.match(rules, /implies ` --single-commit`/);
+  assert.match(read("reference/rules-single-commit.md"), /--guided-review/);
+  const section = (skill, next) => {
+    const text = read(`skills/${skill}/SKILL.md`);
+    return text.slice(text.indexOf("## Guided review\n"), text.indexOf(next));
+  };
+  assert.match(section("fastlane", "## Autonomous mode"), /between steps 10 and 11/);
+  assert.match(section("build", "## Autonomous mode"), /between steps 12 and 13/);
+  assert.match(read("skills/fastlane/iterate.md"), /--guided-review/);
 });
 
-test("step-by-step: the rules name the step marks and a step turn never ends on a question nor the footer", () => {
-  const steps = read("reference/rules-step-by-step.md");
-  assert.ok(steps.includes('ops.mjs step {plan|file|change|done} "{plan file}"'));
-  assert.match(steps, /the first file not validated/);
-  assert.match(steps, /never a question nor the done footer/);
-  assert.match(steps, /test files first/);
-  assert.match(steps, /never one per file/);
-  assert.ok(read("reference/rules.md").includes("| `rules-step-by-step.md` |"));
+test("guided review: a review turn ends on its mark and its status, never on a question nor the footer", () => {
+  const rules = read("reference/rules-guided-review.md");
+  assert.ok(rules.includes(OPEN_MARK));
+  assert.match(rules, /never a question nor the done footer/);
+  assert.match(rules, /never fixed alone/);
+  assert.match(rules, /"checks"/);
   const ops = read("reference/rules-ops.md");
-  assert.ok(ops.includes('ops.mjs step {plan|file|change|done} "{plan file}"'));
-  assert.match(ops, /\*\*A step turn\*\*[^\n]*never a question nor the footer/);
+  assert.ok(ops.includes(OPEN_MARK));
+  assert.match(ops, /\*\*A guided-review turn\*\*[^\n]*never a question nor the footer/);
 });
 
-test("step-by-step: ops.mjs accepts a step mark, silently", () => {
-  for (const step of ["plan", "file", "change", "done"]) {
-    const r = spawnSync(process.execPath, [join(root, "scripts/ops.mjs"), "step", step, "C:/tmp/selo/steps/x.json"], { encoding: "utf8" });
-    assert.equal(r.status, 0, step);
-    assert.equal(r.stdout, "", step);
-    assert.equal(r.stderr, "", step);
+test("guided review: the orchestrator marks and relays the replies, its subagents never mark", () => {
+  const text = read("reference/rules-orchestrator.md");
+  const section = text.slice(text.indexOf("## Guided review\n"), text.indexOf("## Worktree landing"));
+  assert.match(section, /word for word/);
+  assert.match(section, /subagent never marks/);
+});
+
+test("guided review: ops.mjs accepts its marks, silently", () => {
+  for (const mark of ["open", "done"]) {
+    const r = spawnSync(process.execPath, [join(root, "scripts/ops.mjs"), "guided-review", mark, "C:/tmp/selo/guided-reviews/x.json"], { encoding: "utf8" });
+    assert.equal(r.status, 0, mark);
+    assert.equal(r.stdout, "", mark);
+    assert.equal(r.stderr, "", mark);
   }
 });

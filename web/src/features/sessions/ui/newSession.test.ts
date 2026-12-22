@@ -14,9 +14,9 @@ import {
   nextLaunchOf,
   isNewWorktree,
   isRawForm,
-  isStepByStep,
+  isGuidedReview,
   offersNewWorktree,
-  offersStepByStep,
+  offersGuidedReview,
   mockupChoiceOf,
   orchestratePresetOf,
   subSessionPresetOf,
@@ -433,41 +433,41 @@ describe("parsePrefs (sessions-live FR-49, FR-61, FR-95)", () => {
   });
 });
 
-describe("« Dev pas à pas » (sessions-live FR-223)", () => {
+describe("« Relecture guidée » (sessions-live FR-223)", () => {
   it("is offered for the three pilot cards of « Simple » only", () => {
-    for (const card of ["quick", "deliberate", "mockup"] as const) expect(offersStepByStep(simple({ card }))).toBe(true);
-    for (const card of ["question", "grill", "orchestrate", "raw"] as const) expect(offersStepByStep(simple({ card }))).toBe(false);
+    for (const card of ["quick", "deliberate", "mockup"] as const) expect(offersGuidedReview(simple({ card }))).toBe(true);
+    for (const card of ["question", "grill", "orchestrate", "raw"] as const) expect(offersGuidedReview(simple({ card }))).toBe(false);
   });
 
-  it("is offered in « Avancé » for the pilot, fastlane and build only, never beside « Itérer »", () => {
-    for (const skill of ["pilot", "fastlane", "build"] as const) expect(offersStepByStep(form({ skill }))).toBe(true);
-    for (const skill of ["autonomous", "orchestrate", "mockup", "blueprint", "grill", "review", "try", "free", "raw"] as const) expect(offersStepByStep(form({ skill }))).toBe(false);
-    expect(offersStepByStep(form({ skill: "fastlane", iterate: true }))).toBe(false);
+  it("is offered in « Avancé » for the pilot, fastlane and build only, « Itérer » on included", () => {
+    for (const skill of ["pilot", "fastlane", "build"] as const) expect(offersGuidedReview(form({ skill }))).toBe(true);
+    for (const skill of ["autonomous", "orchestrate", "mockup", "blueprint", "grill", "review", "try", "free", "raw"] as const) expect(offersGuidedReview(form({ skill }))).toBe(false);
+    expect(offersGuidedReview(form({ skill: "fastlane", iterate: true }))).toBe(true);
   });
 
   it("is off at each window, and never among the choices remembered", () => {
-    expect(EMPTY_FORM.stepByStep).toBe(false);
-    expect(parsePrefs({ stepByStep: true })).not.toHaveProperty("stepByStep");
+    expect(EMPTY_FORM.guidedReview).toBe(false);
+    expect(parsePrefs({ guidedReview: true })).not.toHaveProperty("guidedReview");
   });
 
-  it("puts `--step-by-step` before `--worktree` and `--questions` in « Simple »", () => {
-    expect(commandOf(simple({ request: "x", stepByStep: true, questions: "unforeseen" }))).toBe("/selo-flow:pilot x --fastlane --step-by-step --questions unforeseen");
-    expect(commandOf(simple({ request: "x", card: "mockup", stepByStep: true, newWorktree: true, questions: "none" }))).toBe("/selo-flow:pilot x --mockup --step-by-step --worktree --questions none");
-    expect(commandOf(simple({ resume: { kind: "blueprint", file: "b.md", isWorktreeOnly: false }, stepByStep: true }))).toBe("/selo-flow:pilot b.md --step-by-step --questions all");
-    expect(commandOf(simple({ request: "x", stepByStep: false }))).toBe("/selo-flow:pilot x --fastlane --questions all");
+  it("puts `--guided-review` before `--worktree` and `--questions` in « Simple »", () => {
+    expect(commandOf(simple({ request: "x", guidedReview: true, questions: "unforeseen" }))).toBe("/selo-flow:pilot x --fastlane --guided-review --questions unforeseen");
+    expect(commandOf(simple({ request: "x", card: "mockup", guidedReview: true, newWorktree: true, questions: "none" }))).toBe("/selo-flow:pilot x --mockup --guided-review --worktree --questions none");
+    expect(commandOf(simple({ resume: { kind: "blueprint", file: "b.md", isWorktreeOnly: false }, guidedReview: true }))).toBe("/selo-flow:pilot b.md --guided-review --questions all");
+    expect(commandOf(simple({ request: "x", guidedReview: false }))).toBe("/selo-flow:pilot x --fastlane --questions all");
   });
 
   it("keeps it on the pilot a grill runs once settled", () => {
-    expect(commandOf(simple({ request: "x", grill: true, stepByStep: true }))).toBe("/selo-flow:grill x — once settled, run with its answers: /selo-flow:pilot x --fastlane --step-by-step --questions all");
+    expect(commandOf(simple({ request: "x", grill: true, guidedReview: true }))).toBe("/selo-flow:grill x — once settled, run with its answers: /selo-flow:pilot x --fastlane --guided-review --questions all");
   });
 
-  it("puts `--step-by-step` before `--worktree` in « Avancé », and drops it where it is not offered", () => {
-    expect(commandOf(form({ skill: "pilot", request: "x", stepByStep: true, newWorktree: true }))).toBe("/selo-flow:pilot x --step-by-step --worktree");
-    expect(commandOf(form({ skill: "fastlane", request: "x", noBrowser: true, stepByStep: true }))).toBe("/selo-flow:fastlane x --no-browser --step-by-step");
-    expect(commandOf(form({ skill: "build", blueprintFile: "b.md", stage: 2, stepByStep: true }))).toBe("/selo-flow:build b.md --stage 2 --step-by-step");
-    expect(commandOf(form({ skill: "fastlane", request: "x", iterate: true, stepByStep: true }))).toBe("/selo-flow:fastlane x --iterate");
-    expect(commandOf(form({ request: "x", stepByStep: true }))).toBe("/selo-flow:pilot x --questions none");
-    expect(isStepByStep(simple({ card: "orchestrate", request: "x", stepByStep: true }))).toBe(false);
+  it("puts `--guided-review` before `--worktree` in « Avancé », and drops it where it is not offered", () => {
+    expect(commandOf(form({ skill: "pilot", request: "x", guidedReview: true, newWorktree: true }))).toBe("/selo-flow:pilot x --guided-review --worktree");
+    expect(commandOf(form({ skill: "fastlane", request: "x", noBrowser: true, guidedReview: true }))).toBe("/selo-flow:fastlane x --no-browser --guided-review");
+    expect(commandOf(form({ skill: "build", blueprintFile: "b.md", stage: 2, guidedReview: true }))).toBe("/selo-flow:build b.md --stage 2 --guided-review");
+    expect(commandOf(form({ skill: "fastlane", request: "x", iterate: true, guidedReview: true }))).toBe("/selo-flow:fastlane x --iterate --guided-review");
+    expect(commandOf(form({ request: "x", guidedReview: true }))).toBe("/selo-flow:pilot x --questions none");
+    expect(isGuidedReview(simple({ card: "orchestrate", request: "x", guidedReview: true }))).toBe(false);
   });
 });
 

@@ -45,7 +45,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
   return {
     id: `s${counter}`,
     review: null,
-    stepByStep: null,
+    guidedReview: null,
     projectId: "p-ledger",
     branch: "main",
     folder: "~/code/ledger-api",
@@ -628,42 +628,30 @@ describe("isFinished", () => {
   });
 });
 
-describe("a step-by-step session waiting (`session` BR-97)", () => {
-  const plan = (wait: "plan" | "file" | "change" | null): Session["stepByStep"] => ({
-    wait,
-    step: wait ?? "file",
-    lane: "fastlane",
-    stage: null,
-    files: [],
-    reused: [],
-    current: null,
-    version: 1,
-    change: null,
-    at: ago(1),
+describe("a guided review waiting (`session` BR-97)", () => {
+  const review = (isWaiting: boolean): Session["guidedReview"] => ({ isWaiting, isResuming: false, lane: "fastlane", base: null, checks: { tests: null, browser: null }, files: [], at: ago(1) });
+
+  it("asks the person once the turn ended on it", () => {
+    const s = buildSession({ state: "turn-ended", guidedReview: review(true), attention: { kind: "guided-review", isRead: false } });
+    expect([stateOf(s), isTodo(s), isFinished(s)]).toEqual(["awaiting-guided-review", true, false]);
   });
 
-  it("asks the person once its turn ended on its plan, a file or a plan change", () => {
-    for (const wait of ["plan", "file", "change"] as const) {
-      const s = buildSession({ state: "turn-ended", stepByStep: plan(wait), attention: { kind: "step", isRead: false } });
-      expect([stateOf(s), isTodo(s), isFinished(s)]).toEqual(["awaiting-step", true, false]);
-    }
-  });
-
-  it("is no step waiting while it works, once done, or with no wait", () => {
-    expect(stateOf(buildSession({ state: "working", stepByStep: plan("file") }))).toBe("working");
-    expect(stateOf(buildSession({ state: "job-done", stepByStep: plan("file") }))).toBe("job-done");
-    expect(stateOf(buildSession({ state: "turn-ended", stepByStep: plan(null) }))).toBe("turn-ended");
+  it("asks nothing while the session works, nor without a review waiting", () => {
+    expect(stateOf(buildSession({ state: "working", guidedReview: review(false) }))).toBe("working");
+    expect(stateOf(buildSession({ state: "awaiting-answer", guidedReview: review(true) }))).toBe("awaiting-answer");
+    expect(stateOf(buildSession({ state: "turn-ended", guidedReview: review(false) }))).toBe("turn-ended");
+    expect(stateOf(buildSession({ state: "turn-ended", guidedReview: null }))).toBe("turn-ended");
   });
 
   it("leaves « à traiter » once marked read, ranked right after a question", () => {
-    const read = buildSession({ state: "turn-ended", stepByStep: plan("file"), attention: { kind: "step", isRead: true } });
+    const read = buildSession({ state: "turn-ended", guidedReview: review(true), attention: { kind: "guided-review", isRead: true } });
     expect(isTodo(read)).toBe(false);
     const sorted = sortSessions([
       buildSession({ id: "perm", state: "awaiting-permission" }),
-      buildSession({ id: "step", state: "turn-ended", stepByStep: plan("plan") }),
+      buildSession({ id: "guided", state: "turn-ended", guidedReview: review(true) }),
       buildSession({ id: "ask", state: "awaiting-answer" }),
     ]);
-    expect(ids(sorted)).toEqual(["ask", "step", "perm"]);
+    expect(ids(sorted)).toEqual(["ask", "guided", "perm"]);
   });
 });
 

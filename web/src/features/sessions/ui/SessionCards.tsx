@@ -12,7 +12,7 @@ import { isDevCommand, launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
-import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginBadge, StateLabel, StepChip } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginBadge, StateLabel, GuidedChip } from "./SessionBits.tsx";
 import { WorktreeMark, type SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, fullTitleOf, requestLineOf, workLabel, type PluginMark } from "./sessionText.ts";
 import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
@@ -109,7 +109,7 @@ export function SessionCards({
                 <AgentMark session={s} />
                 {s.title}
                 <PluginBadge mark={pluginMarks.get(s.id)} />
-                <StepChip session={s} />
+                <GuidedChip session={s} />
               </span>
               {requestLine !== null && <span className={styles.calm}>{t("sessions.rename.request", { request: requestLine })}</span>}
               {s.note && <NoteText note={s.note} onClear={() => actions.onClearNote(s)} />}

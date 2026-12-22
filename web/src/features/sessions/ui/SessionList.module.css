@@ -177,6 +177,15 @@
   white-space: nowrap;
 }
 
+/* sessions-live FR-228: « Relecture · v/N » under the row's other lines, from the title's left edge. */
+.guided {
+  grid-column: 2 / -1;
+  grid-row: 4;
+  min-width: 0;
+  display: flex;
+  margin-left: -4px;
+}
+
 /* A parent's request bolder while its children show. */
 .parentOpen .request {
   font-weight: 650;
@@ -592,6 +601,10 @@ button:focus-visible .tree > .treeTip,
 
   .dot {
     display: none;
+  }
+
+  .guided {
+    grid-column: 1 / -1;
   }
 
   .badge,

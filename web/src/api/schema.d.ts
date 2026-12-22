@@ -3248,17 +3248,19 @@ export interface paths {
         };
         trace?: never;
     };
-    "/v1/sessions/{id}/step/file": {
+    "/v1/sessions/{id}/guided-review/file": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The file a step-by-step session waits on, its committed version and the version shown before, recorded as shown (`session` BR-98) */
+        /** A file of the session's guided review, as before the work and as the person last read it (sessions-live FR-225, FR-226) */
         get: {
             parameters: {
-                query?: never;
+                query: {
+                    path: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -3273,7 +3275,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["StepFile"];
+                        "application/json": components["schemas"]["GuidedReviewFile"];
                     };
                 };
                 /** @description No such session */
@@ -3285,7 +3287,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The session waits on no file (step_not_waiting), or the file is not the one the session waits on (step_file_not_current), changed on disk since it was shown (step_file_changed), missing (step_file_missing) or outside the session's folder (step_file_outside) */
+                /** @description The session has no guided review under way (guided_not_open), or the file is not one of the review (guided_file_unknown), changed on disk since it was shown (guided_file_changed), missing (guided_file_missing) or outside the session's folder (guided_file_outside) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3294,16 +3296,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The file is over 512 KB (step_file_too_large) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description git could not read the committed version */
+                /** @description git could not read the file as before the work */
                 502: {
                     headers: {
                         [name: string]: unknown;
@@ -3322,7 +3315,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sessions/{id}/step/validate": {
+    "/v1/sessions/{id}/guided-review/validate": {
         parameters: {
             query?: never;
             header?: never;
@@ -3331,7 +3324,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** « Valider le plan et commencer » or « Valider et passer au fichier suivant »: the person's edits written to the file, then the reply (`session` BR-97, BR-98) */
+        /** « Valider et passer au suivant »: the person's edits written to the file, the validation kept, nothing sent (`session` BR-97, BR-98) */
         post: {
             parameters: {
                 query?: never;
@@ -3345,7 +3338,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         runId: string;
-                        file?: {
+                        file: {
                             path: string;
                             hash: string;
                             content?: string;
@@ -3354,82 +3347,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Sent */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description A file's validation without its file */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such session */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting), or the file is not the one the session waits on (step_file_not_current), changed on disk since it was shown (step_file_changed), missing (step_file_missing) or outside the session's folder (step_file_outside); the reply's own refusals (session BR-28) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/sessions/{id}/step/feedback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** « Envoyer le retour » on the plan or the file, pending edits sent as a diff, the file left unwritten (`session` BR-98, BR-99) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        runId: string;
-                        text: string;
-                        file?: {
-                            path: string;
-                            hash: string;
-                            content?: string;
-                        };
-                    };
-                };
-            };
-            responses: {
-                /** @description Sent */
+                /** @description Validated */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -3445,7 +3363,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting), or the file is not the one the session waits on (step_file_not_current), changed on disk since it was shown (step_file_changed), missing (step_file_missing) or outside the session's folder (step_file_outside); the reply's own refusals (session BR-28) */
+                /** @description The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), or the file is not one of the review (guided_file_unknown), changed on disk since it was shown (guided_file_changed), missing (guided_file_missing) or outside the session's folder (guided_file_outside), or it takes no edit (guided_file_read_only) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3454,7 +3372,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The edits' diff is too long for a reply (step_edits_too_large) */
+                /** @description The content is over 512 KB (guided_file_too_large) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -3471,7 +3389,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sessions/{id}/step/change": {
+    "/v1/sessions/{id}/guided-review/comment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** « Garder le retour »: the file's comment kept, replacing the one there, pending edits kept with it as a diff, nothing written nor sent (`session` BR-97, BR-98) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        runId: string;
+                        text: string;
+                        file: {
+                            path: string;
+                            hash: string;
+                            content?: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Kept */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), or the file is not one of the review (guided_file_unknown), changed on disk since it was shown (guided_file_changed), missing (guided_file_missing) or outside the session's folder (guided_file_outside), or it takes no edit (guided_file_read_only) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The content is over 512 KB (guided_file_too_large), or the comment with its edits too long for a reply (guided_comments_too_large) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** The file's comment dropped before it is sent */
+        delete: {
+            parameters: {
+                query: {
+                    path: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dropped */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such session, or no comment waits on that file */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session waits on no guided review (guided_not_waiting) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/guided-review/comments/send": {
         parameters: {
             query?: never;
             header?: never;
@@ -3480,7 +3513,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** « Accepter le changement » or « Refuser, garder le plan » on a plan change the session asks (sessions-live FR-227) */
+        /** « Envoyer {n} retours »: every comment kept, sent as one reply (`session` BR-99) */
         post: {
             parameters: {
                 query?: never;
@@ -3494,7 +3527,6 @@ export interface paths {
                 content: {
                     "application/json": {
                         runId: string;
-                        isAccepted: boolean;
                     };
                 };
             };
@@ -3515,7 +3547,76 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting) */
+                /** @description The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), no comment waits (guided_no_comment), or a file commented with edits changed on disk since (guided_file_changed); the reply's own refusals (session BR-28) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The comments are too long for a reply (guided_comments_too_large) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/guided-review/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Terminer la relecture »: the session goes on to its commit, the edited files named (`session` BR-98, BR-100) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        runId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Sent */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), or files are left to read or comments to send (guided_unfinished); the reply's own refusals (session BR-28) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3532,7 +3633,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sessions/{id}/step/finish": {
+    "/v1/sessions/{id}/guided-review/finish-alone": {
         parameters: {
             query?: never;
             header?: never;
@@ -3541,7 +3642,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** « Finir sans moi »: the session writes the files left without stopping, the mode off (`session` BR-100) */
+        /** « Finir sans moi »: the files left are not read, the comments not sent dropped (`session` BR-100) */
         post: {
             parameters: {
                 query?: never;
@@ -3575,7 +3676,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The session's current run is not that run (run_changed), or it waits on no such step (step_not_waiting) */
+                /** @description The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting); the reply's own refusals (session BR-28) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -11884,7 +11985,7 @@ export interface components {
             error: string | null;
             recap: string | null;
             review: components["schemas"]["SessionReview"];
-            stepByStep: components["schemas"]["SessionStepByStep"];
+            guidedReview: components["schemas"]["SessionGuidedReview"];
             commits: {
                 sha: string;
                 subject: string;
@@ -11933,7 +12034,7 @@ export interface components {
         SessionState: "awaiting-answer" | "awaiting-permission" | "awaiting-commit" | "start-blocked" | "stopped" | "working" | "starting" | "turn-ended" | "job-done";
         SessionAttention: {
             /** @enum {string} */
-            kind: "question" | "permission" | "commit" | "proposals" | "step";
+            kind: "question" | "permission" | "commit" | "proposals" | "guided-review";
             isRead: boolean;
         } | null;
         LandingWork: {
@@ -11987,57 +12088,40 @@ export interface components {
             pass: number;
             reviewedSha: string | null;
         } | null;
-        SessionStepByStep: {
-            /** @enum {string|null} */
-            wait: "plan" | "file" | "change" | null;
-            /** @enum {string} */
-            step: "plan" | "file" | "change" | "done";
+        SessionGuidedReview: {
+            isWaiting: boolean;
+            isResuming: boolean;
             lane: string | null;
-            stage: string | null;
+            base: string | null;
+            checks: {
+                tests: {
+                    isOk: boolean;
+                    line: string;
+                } | null;
+                browser: {
+                    isOk: boolean;
+                    line: string;
+                } | null;
+            };
             files: {
-                n: number;
                 path: string;
+                from: string | null;
                 component: string | null;
                 isTest: boolean;
                 /** @enum {string} */
-                kind: "new" | "changed";
+                kind: "new" | "changed" | "deleted";
                 line: string;
+                answer: string | null;
                 /** @enum {string} */
-                state: "validated" | "current" | "upcoming";
-                feedbacks: number;
+                state: "validated" | "commented" | "to-read" | "changed";
                 isEdited: boolean;
-                isAdded: boolean;
-            }[];
-            reused: {
-                path: string;
-                line: string;
-            }[];
-            current: number | null;
-            version: number;
-            change: {
-                before: number | null;
-                reason: string;
-                added: string[];
-                removed: string[];
-                renamed: {
-                    from: string;
-                    to: string;
-                }[];
-                files: {
-                    n: number;
-                    path: string;
-                    component: string | null;
-                    isTest: boolean;
+                comment: {
+                    text: string;
                     /** @enum {string} */
-                    kind: "new" | "changed";
-                    line: string;
-                    /** @enum {string} */
-                    state: "validated" | "current" | "upcoming";
-                    feedbacks: number;
-                    isEdited: boolean;
-                    isAdded: boolean;
-                }[];
-            } | null;
+                    state: "kept" | "sent" | "answered";
+                    hasEdits: boolean;
+                } | null;
+            }[];
             /** Format: date-time */
             at: string;
         } | null;
@@ -12185,7 +12269,7 @@ export interface components {
             error: string | null;
             recap: string | null;
             review: components["schemas"]["SessionReview"];
-            stepByStep: components["schemas"]["SessionStepByStep"];
+            guidedReview: components["schemas"]["SessionGuidedReview"];
             commits: {
                 sha: string;
                 subject: string;
@@ -12478,19 +12562,16 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        StepFile: {
-            n: number;
+        GuidedReviewFile: {
             path: string;
             /** @enum {string} */
-            kind: "new" | "changed";
-            version: number;
-            content: string;
+            kind: "new" | "changed" | "deleted";
+            content: string | null;
+            /** @enum {string|null} */
+            unreadable: "deleted" | "binary" | "too-large" | null;
             hash: string;
             base: string | null;
-            seen: {
-                version: number;
-                content: string;
-            } | null;
+            seen: string | null;
         };
         LaunchedSession: {
             id: string | null;

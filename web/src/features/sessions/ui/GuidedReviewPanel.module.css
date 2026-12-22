@@ -1,0 +1,284 @@
+/* sessions-live FR-224 to FR-229: a session's guided review, in the centre's place of the thread. */
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.panel p {
+  margin: 0;
+}
+
+.part {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.group {
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* FR-224: what the session tested. */
+.checks {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 0.9em;
+}
+
+.checks dt {
+  color: var(--text-muted);
+}
+
+.checks dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* FR-225: one segment per file: validated in green, commented in the conversation's hue, changed since in amber. */
+.progress {
+  display: grid;
+  gap: 4px;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: min(3px, calc(40% / var(--n)));
+}
+
+.bar i {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+}
+
+.bar i[data-state="validated"] {
+  background: var(--done);
+}
+
+.bar i[data-state="commented"] {
+  background: var(--hue-conversation);
+}
+
+.bar i[data-state="changed"] {
+  background: var(--warn);
+}
+
+/* FR-225: the rail beside the file. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(160px, 230px) minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+
+.rail {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.railItem {
+  display: grid;
+  width: 100%;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 0.85em;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.railItem:hover {
+  background: var(--control-bg);
+}
+
+.railItem[aria-current] {
+  font-weight: 600;
+  background: var(--control-bg);
+  border-color: var(--border);
+}
+
+.railName {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.railState {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.railItem[data-state="validated"] .railState {
+  color: var(--done);
+}
+
+.railItem[data-state="commented"] .railState {
+  color: var(--hue-conversation);
+}
+
+.railItem[data-state="changed"] .railState {
+  color: var(--warn);
+}
+
+.main {
+  min-width: 0;
+}
+
+/* FR-225, FR-226: the file, its editor filling the room it has. */
+.file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+
+.fileHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* FR-226: the three views wrap in a narrow column, their box growing with them. */
+.views {
+  display: flex;
+  min-width: 0;
+}
+
+.views > [role="group"] {
+  flex-wrap: wrap;
+  max-width: 100%;
+  height: auto;
+}
+
+.views > [role="group"] > button {
+  height: calc(var(--control-h) - 12px);
+}
+
+.editor {
+  height: clamp(320px, 58vh, 760px);
+  min-width: 0;
+}
+
+.quote {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--control-bg);
+  border-left: 3px solid var(--hue-conversation);
+  border-radius: var(--radius-control);
+}
+
+.answer {
+  border-left-color: var(--border);
+}
+
+/* FR-228: the comments under way, in the working blue. */
+.resumingTitle {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+  color: var(--working);
+}
+
+.stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--warn-soft);
+  border-radius: var(--radius-control);
+}
+
+.keptLine {
+  font-size: 0.9em;
+  color: var(--hue-conversation);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.foot {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: var(--border-width) solid var(--border);
+}
+
+/* FR-229: below 640 px, the buttons full width and 44 px high, stacked, « Valider » first. */
+.stack {
+  display: grid;
+  gap: 8px;
+}
+
+.railToggle {
+  display: grid;
+}
+
+.stack > *,
+.railToggle > * {
+  width: 100%;
+  min-height: 44px;
+}
+
+@media (max-width: 639px) {
+  .panel {
+    padding: 10px;
+  }
+
+  .railItem {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .editor {
+    height: clamp(280px, 55vh, 600px);
+  }
+}

@@ -66,9 +66,9 @@ import {
 } from "../data/sessionView.ts";
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
 import { useReview } from "../data/useReview.ts";
-import { useStep } from "../data/useStep.ts";
-import { StepFinishButton, StepPanel } from "../ui/StepPanel.tsx";
-import { phaseText, stepErrorText } from "../ui/stepView.ts";
+import { useGuidedReview } from "../data/useGuidedReview.ts";
+import { GuidedFinishAloneButton, GuidedReviewPanel } from "../ui/GuidedReviewPanel.tsx";
+import { guidedErrorText } from "../ui/guidedView.ts";
 import { DEFAULT_EDITOR } from "../../../shared/lib/codeEditor.ts";
 import { ReviewPanel } from "../ui/ReviewPanel.tsx";
 import { isBlueprintOf, lineTotals, reviewErrorText, reviewPositionOf } from "../ui/reviewView.ts";
@@ -133,7 +133,7 @@ import { launchedNextOf, nextWithOptions, relaunchConfirmOf, withLocalNextLaunch
 import { SessionCards } from "../ui/SessionCards.tsx";
 import { panelTabsOf, parseFoldedSections, parsePanelTab, shownPanelTab, toggleSection, type FoldedSections, type NarrowTab, type PanelTab } from "../ui/detailSections.ts";
 import type { BugFixes } from "../ui/ConversationThread.tsx";
-import { SessionDetail, type DockHeights } from "../ui/SessionDetail.tsx";
+import { SessionDetail, useIsSmall, type DockHeights } from "../ui/SessionDetail.tsx";
 import { RenameDialog } from "../ui/RenameDialog.tsx";
 import { useSaveNameMutation } from "../data/useSaveNameMutation.ts";
 import { QuestionSheetView } from "../../question-sheets/pages/QuestionSheetView.tsx";
@@ -153,7 +153,7 @@ import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
 import { SESSIONS_SETTINGS_KEY, hiddenProjectsOf, movedTo, orderedBy, projectOrderOf } from "../ui/projectOrder.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
-import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, pluginLinesOf, pluginMarksOf, pluginsText, requestText, resumeCommand, stateLabel, stepText, stopConfirmOf, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
+import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, pluginLinesOf, pluginMarksOf, pluginsText, requestText, resumeCommand, stopConfirmOf, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { DetailSwitch } from "../ui/DetailSwitch.tsx";
 import { frontOf, type Front } from "../ui/detailSwitch.ts";
 import { comboOf, shortcutOf, shortcutParts } from "../../settings/ui/shortcut.ts";
@@ -521,8 +521,9 @@ export function SessionsLivePage() {
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
   // sessions-live FR-216, FR-217: the review of the selected session, while it waits.
   const review = useReview(selected, fileSummary.data?.isAvailable ? (fileSummary.data.files[0]?.file ?? null) : null);
-  // sessions-live FR-224 to FR-228: the step-by-step session's file, pending edits and replies.
-  const stepState = useStep(selected !== null && selected.stepByStep !== null && !selected.isArchived ? selected : null);
+  // sessions-live FR-224 to FR-229: the guided review's file, pending edits, comments and replies.
+  const guided = useGuidedReview(selected !== null && selected.guidedReview !== null ? selected : null);
+  const isSmall = useIsSmall();
   // sessions-live FR-68: the transcript is read while the centre shows it, « Fil » on a phone (a launch not yet seen by the
   // export has none, FR-80).
   const conversation = useConversationQuery(selected?.id ?? "", selected !== null && !isLaunch(selected) && (!isNarrow || narrowTab === "thread"));
@@ -1240,38 +1241,40 @@ export function SessionsLivePage() {
     mergeHintOf: (s) => mergeHintOf(s, sessions),
     sheetChips: (s) => <SheetChips summary={sheetSummaries.get(s.id)} onOpen={() => showSheet(s.id)} />,
   };
-  // sessions-live FR-224 to FR-229, `session` BR-96 to BR-100: a step-by-step session's view and « Finir sans moi »; null
-  // without the mode, or archived.
-  const stepFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: stepErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" });
-  const stepOf = selected !== null && !selected.isArchived ? selected.stepByStep : null;
-  const stepPanel = selected !== null && stepOf !== null && (
-    <StepPanel
-      step={stepOf}
-      verification={stepOf.step === "done" ? [stateLabel(selected), stepText(selected)].filter(Boolean).join(" · ") : null}
-      file={{ ...stepState.file, error: stepState.file.error === null ? null : stepErrorText(stepState.file.error instanceof ActionFailure ? stepState.file.error.code : null, stepState.file.error.message) }}
-      edits={stepState.edits}
-      lastFeedback={stepState.lastFeedback}
+  // sessions-live FR-224 to FR-229, `session` BR-96 to BR-100: the session's guided review and « Finir sans moi »; null
+  // without one.
+  const guidedErrorOf = (error: Error) => guidedErrorText(error instanceof ActionFailure ? error.code : null, error.message);
+  const guidedFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: guidedErrorOf(error), tone: "danger" });
+  const guidedPanel = selected !== null && selected.guidedReview !== null && (
+    <GuidedReviewPanel
+      key={selected.id}
+      review={selected.guidedReview}
+      path={guided.path}
+      file={{ ...guided.file, error: guided.file.error && guidedErrorOf(guided.file.error) }}
+      pending={guided.pending}
+      edits={guided.edits}
+      isStale={guided.isStale}
+      comment={guided.comment}
+      isCommentUnkept={guided.isCommentUnkept}
+      unkeptPath={guided.unkeptPath}
       settings={cliLaunch.data?.seloOps.editor ?? DEFAULT_EDITOR}
-      isPhone={isNarrow}
-      isPending={stepState.isPending}
+      isPhone={isSmall}
+      isPending={guided.isPending}
       block={replyBlockText(selected.replyBlock)}
-      onEdit={stepState.onEdit}
-      onCancelEdits={stepState.onCancelEdits}
-      onValidate={() => stepState.validate.mutate(undefined, { onSuccess: () => showToast({ title: t("sessions.stepView.toast.validated"), hint: t("sessions.stepView.toast.validatedHint") }), onError: stepFailed })}
-      onFeedback={(text, onSent) =>
-        stepState.feedback.mutate(text, {
-          onSuccess: () => {
-            onSent();
-            showToast({ title: t("sessions.stepView.toast.sent"), hint: t("sessions.stepView.toast.sentHint") });
-          },
-          onError: stepFailed,
-        })
-      }
-      onChange={(isAccepted) => stepState.change.mutate(isAccepted, { onSuccess: () => showToast({ title: t(isAccepted ? "sessions.stepView.toast.changeAccepted" : "sessions.stepView.toast.changeRefused") }), onError: stepFailed })}
+      onPick={guided.onPick}
+      onEdit={guided.onEdit}
+      onCancelEdits={() => guided.onCancelEdits(guidedFailed)}
+      onTakeEdits={guided.onTakeEdits}
+      onComment={guided.onComment}
+      onKeep={() => guided.onKeep(guidedFailed)}
+      onDrop={() => guided.onDrop(guidedFailed)}
+      onValidate={() => guided.onValidate(guidedFailed)}
+      onSend={() => guided.send.mutate(undefined, { onSuccess: () => showToast({ title: t("sessions.guided.toast.sent"), hint: t("sessions.guided.toast.sentHint") }), onError: guidedFailed })}
+      onFinish={() => guided.finish.mutate(false, { onSuccess: () => showToast({ title: t("sessions.guided.toast.finished"), hint: t("sessions.guided.toast.finishedHint") }), onError: guidedFailed })}
     />
   );
-  const stepFinish = stepOf !== null && (stepOf.wait === "plan" || stepOf.wait === "file") && (
-    <StepFinishButton isPending={stepState.isPending} block={replyBlockText(selected?.replyBlock ?? null)} onFinish={() => stepState.finish.mutate(undefined, { onSuccess: () => showToast({ title: t("sessions.stepView.toast.finish") }), onError: stepFailed })} />
+  const guidedFinish = selected?.guidedReview?.isWaiting === true && (
+    <GuidedFinishAloneButton isPending={guided.isPending} block={replyBlockText(selected.replyBlock)} onFinish={() => guided.finish.mutate(true, { onSuccess: () => showToast({ title: t("sessions.guided.toast.alone") }), onError: guidedFailed })} />
   );
   // sessions-live FR-216 to FR-218, `session` BR-94: the review panel of a session « Review attendue »; null otherwise.
   const reviewFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: reviewErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" });
@@ -2043,8 +2046,8 @@ export function SessionsLivePage() {
             landingWorks={selectedWorks}
             // FR-116: a release train's progress replaces the « Récap » card.
             reviewPanel={reviewPanel}
-            stepPanel={stepPanel}
-            stepFinish={stepFinish}
+            guidedPanel={guidedPanel}
+            guidedFinish={guidedFinish}
             recapCard={
               recap !== null &&
               selectedWorks.length <= 1 &&
@@ -2058,7 +2061,7 @@ export function SessionsLivePage() {
             }
             ticketChip={selectedTicket !== null && recapProjectId !== null && <TicketStatusChip ticket={selectedTicket} onOpen={() => openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id)} />}
             // sessions-live FR-215: the ticket's own session alone reads its steps (a research's or a landing's never does).
-            ticketSteps={selectedTicket !== null && selected !== null && selectedTicket.sessionId === selected.id && <TicketSteps ticket={selectedTicket} buildingLabel={selected.stepByStep === null ? undefined : phaseText(selected.stepByStep)} />}
+            ticketSteps={selectedTicket !== null && selected !== null && selectedTicket.sessionId === selected.id && <TicketSteps ticket={selectedTicket} buildingLabel={selected.guidedReview === null ? undefined : t("sessions.guided.phase")} />}
             ticket={
               selectedTicket !== null &&
               recapProjectId !== null && <SessionTicket ticket={selectedTicket} onOpen={() => openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id)} />

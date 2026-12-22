@@ -130,6 +130,30 @@ export const sessionLandings = pgTable("session_landings", {
 
 export type SessionLanding = typeof sessionLandings.$inferSelect;
 
+// The person's reading of a guided review's file (`session` BR-97 to BR-99), last validated or commented; the rows of a session go
+// once its review is over or the session archived.
+export const sessionFileReadings = pgTable(
+  "session_file_readings",
+  {
+    sessionId: text().notNull(),
+    path: text().notNull(),
+    // The content the person read, as the page showed it or as their edits left it; null when it has none to show.
+    hash: text().notNull(),
+    content: text(),
+    isValidated: boolean().notNull().default(false),
+    // Kept through the later rounds, so that « Terminer la relecture » names every file the person edited.
+    isEdited: boolean().notNull().default(false),
+    comment: text(),
+    // The pending edits the comment carries, as a diff against `hash`.
+    commentEdits: text(),
+    // Null while the comment waits.
+    commentSentAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.sessionId, t.path] })],
+);
+
+export type SessionFileReading = typeof sessionFileReadings.$inferSelect;
+
 // The person's consultation of a child session's « Job done » (`session` BR-40), tied to the run it was made on.
 export const sessionConsultations = pgTable("session_consultations", {
   sessionId: text().primaryKey(),

@@ -15,12 +15,12 @@ import { QA_MALFORMED, QA_NO_REPORT, QA_REPORTED, QA_RUNNING, seedQaRuns, seedQa
 import { seedBugReports, seedBugResearchTranscript, seedQuestions } from "./demo.questions.js";
 import { seedQuestionSheets } from "./demo.sheets.js";
 import { seedWaits } from "./demo.waits.js";
-import { STEP_SEEN, STEP_SESSIONS, writeStepWorktrees, type DemoStepMark } from "./demo.steps.js";
+import { GUIDED_SESSIONS, guidedMarkOf, seedGuidedReadings, writeGuidedWorktrees, type DemoGuidedSession } from "./demo.guided.js";
 import { historySessions } from "./demo.stats.js";
 import { createProjectScratchpadRepository } from "../features/projects/projects.repository.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
 import { createNotificationRepository } from "../features/push/push.repository.js";
-import { createSessionArchiveRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionFileReadingRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import { createSessionStepRepository } from "../features/tickets/tickets.repository.js";
 import type { Clock } from "../shared/clock.js";
@@ -85,8 +85,8 @@ interface DemoSession {
   earlier?: (string | null)[];
   // `session` BR-93: the review its done footer asks.
   review?: ExportReview;
-  // `session` BR-96: its last step mark's plan (`demo.steps.ts`).
-  steps?: DemoStepMark;
+  // `session` BR-96: its guided review (`demo.guided.ts`).
+  guided?: DemoGuidedSession;
 }
 
 const PROJECTS: Record<string, { branch: string; changed: number }> = {
@@ -422,10 +422,10 @@ const SESSIONS: DemoSession[] = [
     request: "/selo-flow:try Recette « Ciblée »", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
   { id: QA_NO_REPORT, project: "harbor-mobile", flow: "free", skill: "try", phase: "stopped", age: 13800, origin: "cli", name: "harbor-mobile/qa",
     request: "/selo-flow:try Recette « Ciblée »", model: SONNET, effort: "medium", perms: "auto", blockers: ["not-done"] },
-  // `session` BR-96 to BR-98: atelier-web's step-by-step sessions, one per step (`demo.steps.ts`).
-  ...STEP_SESSIONS.map((s): DemoSession => ({
-    id: s.id, project: "atelier-web", ...(s.worktree === undefined ? {} : { worktree: s.worktree }), flow: "fastlane", skill: "fastlane", phase: s.phase, age: s.age, origin: "cli",
-    request: s.request, model: OPUS, effort: "high", perms: "auto", blockers: s.phase === "working" ? ["not-done"] : ["not-done", "dirty-files"], steps: s.mark,
+  // `session` BR-96 to BR-99: atelier-web's guided reviews (`demo.guided.ts`).
+  ...GUIDED_SESSIONS.map((s): DemoSession => ({
+    id: s.id, project: "atelier-web", worktree: s.worktree, flow: "fastlane", skill: "fastlane", phase: s.phase, age: s.age, origin: "cli",
+    request: `/selo-flow:fastlane ${s.request} --guided-review --worktree ${s.worktree}`, model: OPUS, effort: "high", perms: "auto", blockers: s.phase === "working" ? ["not-done"] : ["not-done", "dirty-files"], guided: s,
   })),
 ];
 
@@ -724,7 +724,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   const worktreeRootOf = (project: string, name: string) => `${ROOT}/${project}/.claude/worktrees/${name}`;
   const returnsLabelSha = writeReviewWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", "returns-label"), "returns-label");
   if (returnsLabelSha !== null) realShas.set("8c2f0a5", returnsLabelSha);
-  writeStepWorktrees(`${ROOT}/atelier-web`, (name) => worktreeRootOf("atelier-web", name));
+  const guidedBases = writeGuidedWorktrees(`${ROOT}/atelier-web`, (name) => worktreeRootOf("atelier-web", name));
   const planning = new Map(Object.keys(PROJECTS).map((name) => [name, seedPlanning(name, `${ROOT}/${name}`, (w) => worktreeRootOf(name, w), at)]));
   // projects FR-18: selo-ops' changelog committed, so that its Journal's entries show their commit and session.
   if (realShas.size > 0) {
@@ -849,8 +849,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // `bug-monitor` BR-17: « Moniteur de bugs : écoute des sessions » on, « Lancer les sessions en CLI » off, so that « Lancer la correction » shows why it
   // waits until the person turns the CLI mode on; the demo never starts a monitor, it records one of its sessions.
   await appSettings.setBugMonitor(true);
-  // sessions-live FR-226: the changed file's version the person read before their feedback, for « Depuis ta lecture ».
-  await appSettings.write("stepVersions", { [STEP_SEEN.sessionId]: { path: STEP_SEEN.path, versions: [{ version: 1, hash: "seen-before-feedback", content: STEP_SEEN.content }] } });
+  await seedGuidedReadings(createSessionFileReadingRepository(db), now);
   await appSettings.write("bugMonitorState", { sessionId: BUG_MONITOR, events: [] });
   const bugIds = seedBugs(folders.bugsDir, ROOT, at);
   // `dev-agent` BR-10: harbor-mobile's orchestrator is its dev agent, so that its Dashboard Projet's ideas offer « Confier au dev ».
@@ -902,7 +901,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       pendingCommit: s.commit ?? null, question: s.question ?? null,
       recap: s.recap ? { text: s.recap, commits } : null, commits,
       ...(s.review === undefined ? {} : { review: s.review }),
-      ...(s.steps === undefined ? {} : { stepByStep: { ...s.steps, file: `${ROOT}/${s.project}/.git/selo/steps/${s.worktree ?? s.id}.json`, at: at(s.age) } }),
+      ...(s.guided === undefined ? {} : { guidedReview: guidedMarkOf(s.guided, guidedBases.get(s.id) ?? null, `${ROOT}/${s.project}/.git/selo/guided-reviews/${s.guided.worktree}.json`, at(s.age)) }),
       resumePrompt: s.next ?? null, since, updatedAt: at(s.age),
     };
     const usage = USAGE[s.id];

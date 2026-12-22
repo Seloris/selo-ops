@@ -63,8 +63,8 @@
   vertical-align: middle;
 }
 
-/* sessions-live FR-228: « Pas à pas · n/N », then the current file or « reprend après ton retour », cut before the counts. */
-.step {
+/* sessions-live FR-228: « Relecture · v/N », then « reprend tes retours », cut before the counts. */
+.guided {
   flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
@@ -74,22 +74,17 @@
   vertical-align: middle;
 }
 
-.step > :first-child {
+.guided > :first-child {
   flex: none;
 }
 
-.stepFile,
-.stepNote {
+.guidedNote {
   min-width: 0;
   overflow: hidden;
   font-size: 0.8em;
   color: var(--text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.stepFile {
-  font-family: var(--font-mono);
 }
 
 /* sessions-live FR-155: the branch badge narrows before it runs over the counts of a narrow row; its icon stays. */

@@ -6,7 +6,7 @@ import "monaco-editor/languages/features/json/register";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import JsonWorker from "monaco-editor/languages/features/json/json.worker?worker";
 import { initVimMode } from "monaco-vim";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { languageNameOf, monacoOptionsOf, monacoThemeOf } from "../lib/codeEditor.ts";
 import { t } from "../lib/i18n/index.ts";
 import { useRootTheme } from "../lib/theme.ts";
@@ -62,6 +62,10 @@ function defineThemes(m: Monaco) {
   });
 }
 
+// A diff's two columns hold down to this width; Monaco's own 900 px would put them in one whatever « Côte à côte » says. At
+// or under it (a phone), one column.
+const SIDE_BY_SIDE_MIN = 400;
+
 type CodeEditor = monaco.editor.IStandaloneCodeEditor;
 
 export function MonacoEditor({ path, value, original, settings, isReadOnly = false, marked, label, onChange, diffBar }: CodeEditorProps) {
@@ -73,19 +77,11 @@ export function MonacoEditor({ path, value, original, settings, isReadOnly = fal
   // A diff's models, its own (the path holds this editor's id) and disposed only once the diff editor is: disposed first,
   // as @monaco-editor/react does, the widget warns « TextModel got disposed before DiffEditorWidget model got reset ».
   const diffId = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const diffModels = useRef<monaco.editor.IDiffEditorModel | null>(null);
-  useEffect(
-    () => () => {
-      const models = diffModels.current;
-      queueMicrotask(() => {
-        models?.original.dispose();
-        models?.modified.dispose();
-      });
-    },
-    [],
-  );
+  const diffRef = useRef<monaco.editor.IStandaloneDiffEditor | null>(null);
   const onChangeRef = useRef(onChange);
-  useEffect(() => {
+  // Before the diff's own effects put a new `value` in the editor: that change must reach the caller's latest callback, which
+  // knows the value as its own, never the one before, which would take it for the person's.
+  useLayoutEffect(() => {
     onChangeRef.current = onChange;
   });
 
@@ -122,6 +118,20 @@ export function MonacoEditor({ path, value, original, settings, isReadOnly = fal
     const vim = initVimMode(editor, vimRef.current);
     return () => vim.dispose();
   }, [editor, settings.keys]);
+
+  // The last effect, so that its cleanup follows the others' and comes before the diff editor's own disposal (a child's): the
+  // models leave the widget while its services still live, so that nothing of it reads them once disposed.
+  useEffect(
+    () => () => {
+      const models = diffRef.current?.getModel();
+      diffRef.current?.setModel(null);
+      queueMicrotask(() => {
+        models?.original.dispose();
+        models?.modified.dispose();
+      });
+    },
+    [],
+  );
 
   const theme = monacoThemeOf(settings.theme, appTheme);
   const options = { ...monacoOptionsOf(settings), readOnly: isReadOnly, automaticLayout: true, scrollBeyondLastLine: false, ariaLabel: label };
@@ -166,11 +176,11 @@ export function MonacoEditor({ path, value, original, settings, isReadOnly = fal
             keepCurrentOriginalModel
             keepCurrentModifiedModel
             theme={theme}
-            options={{ ...options, originalEditable: false, renderSideBySide: settings.diff === "side-by-side" }}
+            options={{ ...options, originalEditable: false, renderSideBySide: settings.diff === "side-by-side", renderSideBySideInlineBreakpoint: SIDE_BY_SIDE_MIN }}
             loading={loading}
             beforeMount={defineThemes}
             onMount={(diff) => {
-              diffModels.current = diff.getModel();
+              diffRef.current = diff;
               const modified = diff.getModifiedEditor();
               modified.onDidChangeModelContent(() => onChangeRef.current?.(modified.getValue()));
               setEditor(modified);

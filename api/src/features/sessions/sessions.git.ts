@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { AppError } from "../../shared/errors.js";
@@ -63,6 +64,9 @@ export interface GitDiffReader {
   fileCommit(root: string, sha: string, file: string): Promise<FileCommit | null>;
   // The file as the commit left it; null when the commit or the file is not there.
   fileAt(root: string, sha: string, file: string): Promise<string | null>;
+  // `session` BR-96: the file as a guided review shows it before the work; null when the commit or the file is not there, or
+  // when it is no text or over `max` bytes.
+  textAt(root: string, sha: string, file: string, max: number): Promise<string | null>;
   // `workbench` FR-28: the files a commit changes against its first parent, each with its patch; null when git does not have it.
   commitFiles(root: string, sha: string): Promise<PatchedFile[] | null>;
   // `workbench` FR-03: the files `branch` changes against its merge base with `base` (both full refs); null when git lacks one.
@@ -115,20 +119,23 @@ export interface BlameLine {
   line: number;
 }
 
-interface GitResult {
+interface GitResult<T = string> {
   code: number | null;
-  stdout: string;
+  stdout: T;
   isCut: boolean;
 }
 
 // No shell: arguments go to git as they are. Paths are literal (a `[slug]` folder is no glob). No pager, colour,
 // external diff, textconv driver nor fsmonitor hook; no optional lock, so a read never writes the shared checkout's index.
-function git(cwd: string, args: string[]): Promise<GitResult> {
+// Text by default; `buffer` for a file whose encoding is to be checked.
+function git(cwd: string, args: string[]): Promise<GitResult>;
+function git(cwd: string, args: string[], encoding: "buffer"): Promise<GitResult<Buffer>>;
+function git(cwd: string, args: string[], encoding: "utf8" | "buffer" = "utf8"): Promise<GitResult<string | Buffer>> {
   return new Promise((resolve) => {
     execFile(
       "git",
       ["-c", "core.quotepath=off", "-c", "core.fsmonitor=false", "--no-pager", "--literal-pathspecs", ...args],
-      { cwd, timeout: TIMEOUT_MS, maxBuffer: MAX_BUFFER, windowsHide: true, encoding: "utf8", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } },
+      { cwd, timeout: TIMEOUT_MS, maxBuffer: MAX_BUFFER, windowsHide: true, encoding, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } },
       (error, stdout) => {
         if (!error) return resolve({ code: 0, stdout, isCut: false });
         const code = (error as { code?: unknown }).code;
@@ -370,6 +377,13 @@ export function createGitDiffReader(): GitDiffReader {
       if (res.code === UNKNOWN_REVISION) return null;
       if (res.code !== 0 || res.isCut) throw new GitFailedError();
       return res.stdout;
+    },
+
+    async textAt(root, sha, file, max) {
+      const res = await git(root, ["show", `${sha}:${file}`], "buffer");
+      if (res.code === UNKNOWN_REVISION || res.isCut) return null;
+      if (res.code !== 0) throw new GitFailedError();
+      return res.stdout.length > max || res.stdout.includes(0) || !isUtf8(res.stdout) ? null : res.stdout.toString("utf8");
     },
 
     async commitFiles(root, sha) {

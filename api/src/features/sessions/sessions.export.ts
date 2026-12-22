@@ -57,41 +57,27 @@ const nextStepSchema = z.object({ text: z.string(), prompt: z.string() });
 export const REVIEW_KINDS = ["none", "functional", "code", "functional+code", "plan"] as const;
 export const exportReviewSchema = z.object({ kind: z.enum(REVIEW_KINDS), reason: z.string().nullable() });
 
-// `session` BR-96: the dev plan a step-by-step session writes (selo-flow's rules-step-by-step.md), each field read leniently
-// so that a later plugin's additions never cost the plan.
-const stepFileSchema = z.object({
-  n: z.number().int().positive(),
+// `session` BR-96: the list a guided review's session writes (selo-flow's rules-guided-review.md), each field read leniently so
+// that a later plugin's additions never cost the review.
+const guidedFileSchema = z.object({
   path: z.string().min(1),
+  from: z.string().nullish().catch(null),
   component: z.string().nullish().catch(null),
   test: z.boolean().catch(false),
-  kind: z.enum(["new", "changed"]).catch("changed"),
+  kind: z.enum(["new", "changed", "deleted"]).catch("changed"),
   line: z.string().catch(""),
-  state: z.enum(["validated", "current", "upcoming"]).catch("upcoming"),
-  feedbacks: z.number().int().nonnegative().catch(0),
-  edited: z.boolean().catch(false),
-  added: z.boolean().catch(false),
+  answer: z.string().nullish().catch(null),
 });
-const stepChangeSchema = z.object({
-  before: z.number().int().nullish().catch(null),
-  reason: z.string().catch(""),
-  added: z.array(z.string()).catch([]),
-  removed: z.array(z.string()).catch([]),
-  renamed: lenientArray(z.object({ from: z.string(), to: z.string() })),
-  files: lenientArray(stepFileSchema),
-});
-const stepPlanSchema = z.object({
+const guidedCheckSchema = z.object({ ok: z.boolean(), line: z.string().catch("") }).nullish().catch(null);
+const guidedListSchema = z.object({
   lane: z.string().nullish().catch(null),
-  stage: z.string().nullish().catch(null),
-  files: lenientArray(stepFileSchema),
-  reused: lenientArray(z.object({ path: z.string(), line: z.string().catch("") })),
-  current: z.number().int().nullish().catch(null),
-  version: z.number().int().positive().catch(1),
-  change: stepChangeSchema.nullish().catch(null),
+  // A commit's hash only, never a name git would resolve nor an option.
+  base: z.string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i).nullish().catch(null),
+  checks: z.object({ tests: guidedCheckSchema, browser: guidedCheckSchema }).nullish().catch(null),
+  files: lenientArray(guidedFileSchema),
 });
-export const STEP_KINDS = ["plan", "file", "change", "done"] as const;
-// `session` BR-96: the last step mark of the run, its plan file's path and JSON as selo-feed copied them; absent on a run
-// that never marked a step.
-const exportStepByStepSchema = z.object({ step: z.enum(STEP_KINDS), file: z.string(), plan: stepPlanSchema, at: z.iso.datetime() });
+// The run's last guided review mark, its list as selo-feed copied it; absent on a run that marked none.
+const exportGuidedReviewSchema = z.object({ step: z.enum(["open", "done"]), file: z.string(), list: guidedListSchema, at: z.iso.datetime() });
 
 const runSchema = z.object({
   id: z.string(),
@@ -119,7 +105,7 @@ const runSchema = z.object({
   recap: z.object({ text: z.string().nullish(), commits: z.array(commitSchema).nullish() }).nullish(),
   // `session` BR-93: set on a job-done run whose footer has a known `Review:` line; absent from an older export (read null).
   review: exportReviewSchema.nullish().catch(null),
-  stepByStep: exportStepByStepSchema.nullish().catch(null),
+  guidedReview: exportGuidedReviewSchema.nullish().catch(null),
   commits: z.array(commitSchema).nullish(),
   resumePrompt: z.string().nullish(),
   usage: runUsageSchema.nullish().catch(null),
@@ -246,8 +232,8 @@ export const projectFileSchema = z.object({
 
 export type ExportRun = z.infer<typeof runSchema>;
 export type ExportReview = z.infer<typeof exportReviewSchema>;
-export type ExportStepByStep = z.infer<typeof exportStepByStepSchema>;
-export type ExportStepFile = z.infer<typeof stepFileSchema>;
+export type ExportGuidedReview = z.infer<typeof exportGuidedReviewSchema>;
+export type ExportGuidedFile = z.infer<typeof guidedFileSchema>;
 export type ExportTrailEntry = z.infer<typeof trailEntrySchema>;
 export type ExportUsage = z.infer<typeof usageSchema>;
 export type ExportRunUsage = z.infer<typeof runUsageSchema>;

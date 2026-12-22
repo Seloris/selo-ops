@@ -179,8 +179,8 @@
   flex-direction: column;
 }
 
-/* FR-224: « Pas à pas » or « Fil » above a step-by-step session's centre. */
-.stepSwitch {
+/* FR-224: « Relecture » or « Fil » above the centre of a session in guided review. */
+.guidedSwitch {
   display: flex;
   padding: 8px 14px 0;
 }
@@ -631,14 +631,14 @@ and the bar saying so. */
   justify-content: center;
 }
 
-/* FR-229: below 640 px, the step view scrolls with the head, never in a small box under it: the editor gets its height. */
+/* FR-229: below 640 px, the guided review scrolls with the head, never in a small box under it: the editor gets its height. */
 @media (max-width: 639px) {
-  .single[data-step] {
+  .single[data-guided] {
     overflow: auto;
   }
 
-  .single[data-step] .tabBody,
-  .single[data-step] .thread {
+  .single[data-guided] .tabBody,
+  .single[data-guided] .thread {
     flex: none;
     min-height: auto;
     overflow: visible;

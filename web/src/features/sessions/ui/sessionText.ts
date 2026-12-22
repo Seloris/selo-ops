@@ -4,6 +4,7 @@ import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { versionStateOf, type VersionState } from "../../../shared/lib/versions.ts";
 import { ageMs, bucketOf, isAttentionRead, isFinished, isLaunch, isOpen, isTodo, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
+import { progressOf } from "./guidedView.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import type { BulkArchiveResult } from "../data/useArchiveSessionsMutation.ts";
@@ -20,24 +21,15 @@ export function createdText(iso: string, now: number): string {
   return t("sessions.detail.created", { day, time });
 }
 
-// `session` BR-97: a step waiting names what it waits on: « Plan à valider », « Fichier à valider », « Changement de plan à valider ».
-export function stateLabel(s: Session): string {
-  const shown = stateOf(s);
-  return shown === "awaiting-step" ? t(`sessions.state.step.${s.stepByStep?.wait ?? "file"}`) : t(`sessions.state.${shown}` as MessageKey);
-}
+export const stateLabel = (s: Session): string => t(`sessions.state.${stateOf(s)}` as MessageKey);
 
-// sessions-live FR-228: a step-by-step session's « Pas à pas · {n}/{N} » in the list, then, while it waits, the current
-// file's name, or « reprend après ton retour » while it rewrites a file after a feedback; null without the mode.
-export function stepChipOf(s: Session): { label: string; detail: string | null; isCode: boolean } | null {
-  const step = s.stepByStep;
-  if (step === null) return null;
-  // The file it is on: none on the plan, the last once done, else the files validated.
-  const n = step.step === "plan" ? 0 : step.step === "done" ? step.files.length : (step.current ?? step.files.filter((f) => f.state === "validated").length);
-  const label = t("sessions.step.chip", { n, total: step.files.length });
-  const file = step.files.find((f) => f.n === step.current);
-  if (step.wait === "file" && s.state === "turn-ended" && file !== undefined) return { label, detail: file.path.split("/").pop() ?? file.path, isCode: true };
-  if (s.state === "working" && step.step === "file" && file?.state === "current" && file.feedbacks > 0) return { label, detail: t("sessions.step.resuming"), isCode: false };
-  return { label, detail: null, isCode: false };
+// sessions-live FR-228: « Relecture · {v}/{N} » in the list, with « reprend tes retours » while the session works on the
+// comments; null without a guided review.
+export function guidedChipOf(s: Session): { label: string; detail: string | null } | null {
+  const review = s.guidedReview;
+  if (review === null) return null;
+  const label = t("sessions.guided.chip", { n: review.files.filter((f) => f.state === "validated").length, total: review.files.length });
+  return { label, detail: review.isResuming ? t("sessions.guided.chipResuming") : null };
 }
 
 // `session` BR-22: an autonomous pilot reads « pilot autonome », an orchestrator (BR-39) « orchestrateur » whatever its flow,
@@ -184,13 +176,11 @@ export function awaitedOf(s: Session): Awaited | null {
     const text = s.review.reason ?? t(`sessions.review.kind.${s.review.kind}` as MessageKey);
     return { kind: "review", label: t("sessions.state.awaiting-review"), text, full: text, isCode: false };
   }
-  // `session` BR-97: the plan's size, the file to validate, or why the plan changes.
-  if (shown === "awaiting-step" && s.stepByStep !== null) {
-    const step = s.stepByStep;
-    const file = step.files.find((f) => f.n === step.current);
-    if (step.wait === "file" && file !== undefined) return { kind: "question", label: stateLabel(s), text: file.path, full: file.path, isCode: true };
-    const text = step.wait === "change" && step.change !== null ? step.change.reason : tn("sessions.step.planFiles", step.files.length);
-    return { kind: "question", label: stateLabel(s), text, full: text, isCode: false };
+  // `session` BR-97: the files left to read, else the review to end.
+  if (shown === "awaiting-guided-review" && s.guidedReview !== null) {
+    const { toRead } = progressOf(s.guidedReview.files);
+    const text = toRead > 0 ? tn("sessions.guided.awaited", toRead) : t("sessions.guided.awaitedEnd");
+    return { kind: "review", label: stateLabel(s), text, full: text, isCode: false };
   }
   if (s.state === "awaiting-answer") {
     // A session outside selo, or a question the export missed, gives no text: Claude Code only says it awaits an answer.

@@ -1,3 +1,4 @@
+import { GUIDED_BACK, GUIDED_FRESH, GUIDED_RESUMING } from "../../src/seed/demo.guided.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +13,7 @@ import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/q
 import { sheetThreadSchema } from "../../src/features/question-sheets/question-sheets.discussions.schema.js";
 import { questionSheetSchema } from "../../src/features/question-sheets/question-sheets.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
-import { conversationSchema, fileDiffSchema, olderArchivedSchema, sessionSchema, sessionScreenSchema, sessionsListSchema, stepFileSchema } from "../../src/features/sessions/sessions.schema.js";
+import { conversationSchema, fileDiffSchema, olderArchivedSchema, sessionSchema, sessionScreenSchema, sessionsListSchema, guidedReviewFileSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
@@ -86,33 +87,30 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(code.landingEntry?.sha).toBe(code.commits.at(-1)?.sha);
   });
 
-  // `session` BR-96 to BR-98, sessions-live FR-224 to FR-228: the step-by-step sessions the browser test reads.
-  it("seeds a step-by-step session at each step: its plan, a new file, a changed file read before, a plan change, a rewrite and its verification", async () => {
+  // `session` BR-96 to BR-99, sessions-live FR-224 to FR-228: the guided reviews the browser test reads.
+  it("seeds a guided review not read yet, one back after a comment and one at work on two", async () => {
     // Arrange
     const app = await demoApp();
 
     // Act
     const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
-    const steps = sessions.filter((s) => s.stepByStep !== null);
-    const fileOf = async (id: string) => stepFileSchema.parse((await request(app).get(`/v1/sessions/${id}/step/file`).expect(200)).body);
+    const statesOf = (id: string) => sessions.find((s) => s.id === id)?.guidedReview?.files.map((f) => f.state);
+    const fileOf = async (id: string, path: string) => guidedReviewFileSchema.parse((await request(app).get(`/v1/sessions/${id}/guided-review/file`).query({ path }).expect(200)).body);
 
     // Assert
-    expect(steps.map((s) => s.stepByStep!.wait ?? "none").sort()).toEqual(["change", "file", "file", "none", "none", "plan"]);
-    const [newFile, changed] = steps.filter((s) => s.stepByStep!.wait === "file").map((s) => s.id);
-    const files = await Promise.all([fileOf(newFile!), fileOf(changed!)]);
-    const created = files.find((f) => f.kind === "new")!;
-    const existing = files.find((f) => f.kind === "changed")!;
-    expect(created.content).toMatch(/\S/);
-    expect(created.base).toBeNull();
-    expect(existing.base).not.toBeNull();
-    expect(existing.base).not.toBe(existing.content);
-    // FR-226: « Depuis ta lecture »: the version read before the feedback.
-    expect(existing.seen?.version).toBe(existing.version - 1);
-    const done = steps.find((s) => s.stepByStep!.step === "done")!;
-    expect(done.stepByStep!.files.every((f) => f.state === "validated")).toBe(true);
-    // FR-228: « reprend après ton retour »: at work on a file it was given a feedback on.
-    const resuming = steps.find((s) => s.state === "working" && s.stepByStep!.step === "file")!;
-    expect(resuming.stepByStep!.files.find((f) => f.n === resuming.stepByStep!.current)?.feedbacks).toBeGreaterThan(0);
+    expect(sessions.filter((s) => s.guidedReview !== null).map((s) => s.id).sort()).toEqual([GUIDED_FRESH, GUIDED_BACK, GUIDED_RESUMING].sort());
+    expect(statesOf(GUIDED_FRESH)).toEqual(["to-read", "to-read", "to-read", "to-read", "to-read"]);
+    expect(statesOf(GUIDED_BACK)).toEqual(["validated", "changed", "validated", "validated", "to-read"]);
+    expect(statesOf(GUIDED_RESUMING)).toEqual(["validated", "commented", "to-read", "commented", "to-read"]);
+    expect(sessions.find((s) => s.id === GUIDED_RESUMING)?.guidedReview).toMatchObject({ isWaiting: false, isResuming: true });
+    const back = sessions.find((s) => s.id === GUIDED_BACK)!.guidedReview!.files;
+    const changed = await fileOf(GUIDED_BACK, back[1]!.path);
+    expect(new Set([changed.base, changed.seen, changed.content]).size).toBe(3);
+    expect(changed.seen).not.toBeNull();
+    expect(changed.base).not.toBeNull();
+    const deleted = await fileOf(GUIDED_BACK, back[4]!.path);
+    expect(deleted).toMatchObject({ kind: "deleted", content: null, unreadable: "deleted" });
+    expect(deleted.base).toMatch(/\S/);
   });
 
   it("seeds an open question sheet, a closed one, an unreadable one and a dev agent's, each on a session it lists", async () => {

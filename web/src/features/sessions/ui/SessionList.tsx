@@ -9,7 +9,7 @@ import { AGENT_ORDER, agentKeyOf, agentOf, agentRankOf, isAlwaysPinned, isLaunch
 import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
 import { agentClassOf, agentHint, canOpenAgent, agentKindClass, agentName, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginBadge, StateLabel, StepChip } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginBadge, StateLabel, GuidedChip } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
@@ -180,10 +180,15 @@ export function SessionList({
               <span className={styles.requestText}>
                 <AgentMark session={s} />
                 {s.title}
-                <StepChip session={s} />
               </span>
               <PluginBadge mark={pluginMarks.get(s.id)} />
             </span>
+            {/* sessions-live FR-228: on a line of its own, never cut with the title. */}
+            {s.guidedReview !== null && (
+              <span className={styles.guided}>
+                <GuidedChip session={s} />
+              </span>
+            )}
             <RowContext session={s} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} />
             <span className={styles.meta}>
               <span className={styles.lane} style={{ color: laneColor(s) }}>

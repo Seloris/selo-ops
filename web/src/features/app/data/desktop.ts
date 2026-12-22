@@ -67,8 +67,8 @@ export function noticesOf(previous: SeenStates | null, sessions: Session[], choi
   const raised = open.filter(
     (s) => {
       const state = stateOf(s);
-      // `session` BR-97: a step waiting counts as « Attend ta réponse ».
-      const checked: ShownState = state === "awaiting-step" ? "awaiting-answer" : state;
+      // `session` BR-97: a guided review waiting counts as « Attend ta réponse ».
+      const checked: ShownState = state === "awaiting-guided-review" ? "awaiting-answer" : state;
       return previous.get(s.id) !== state && ((statesOf(choice, s.projectId) as ShownState[]).includes(checked) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(state)));
     },
   );
