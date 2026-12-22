@@ -2,6 +2,12 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.170 — 2026-12-22
+
+- Ajouté — « Verbosité des agents » dans Réglages : tu choisis des réponses concises, normales ou avec explications pour toutes tes sessions, et chaque projet peut garder ce choix (« Hérité ») ou prendre le sien.
+- Modifié — « Relecture guidée » remplace « Dev pas à pas » : la session développe et teste seule, puis s’arrête avant le commit pour que tu relises le code fichier par fichier dans Selo Ops. Tu valides, modifies ou commentes chaque fichier dans l’ordre que tu veux, tes retours partent tous ensemble et seuls les fichiers changés depuis ta lecture sont à relire. ([blueprint](blueprints/2026-12-22-guided-final-review.md))
+- Modifié — Un ticket lancé qui attend qu'une autre session libère les mêmes specs affiche « En attente », avec le ticket ou la session derrière lequel il attend, au lieu de « Bloqué » ; il n'apparaît plus dans « Écarts à régler » et sa relance n'est plus proposée. Remis en arrière, archivé ou marqué livré, il ne démarre plus ensuite tout seul.
+
 ## 0.169 — 2026-12-22
 
 - Ajouté — Dans Sessions live, l'en-tête de chaque projet a un bouton « Bloc-notes » qui ouvre, au-dessus de la page, un texte libre propre à ce projet, enregistré tout seul et retrouvé à la prochaine ouverture.
