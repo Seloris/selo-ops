@@ -158,13 +158,23 @@ const readJson = (file) => {
 
 // `session` BR-101: the selo plugins' versions a session loaded, recorded at its start or resume and kept until then. Each `{name}@selo` of
 // Claude Code's installed_plugins.json: the install of the session's checkout (or of its main checkout) before the
-// user's, another project's never; this plugin's own version as loaded. No file: its own only.
+// user's, another project's never; this plugin's own version as loaded. No file: its own only. From a marketplace that is
+// a folder of this machine, Claude Code reads the plugin in that folder, not in the installed copy (`claude plugin list
+// --json`: `readFromFolder`): the version is the folder's then.
 const pluginsFile = (env = process.env) => join(env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "plugins", "installed_plugins.json");
 const pathKey = (p) => normRoot(p).replace(/\/+$/, "").toLowerCase();
 export function pluginsOf(root, { file = pluginsFile(), own = VERSION } = {}) {
   const here = pathKey(root);
   const main = here.replace(/\/\.claude\/worktrees\/[^/]+$/, "");
   const ofHere = (i) => typeof i.projectPath === "string" && [here, main].includes(pathKey(i.projectPath));
+  const source = readJson(join(dirname(file), "known_marketplaces.json"))?.selo?.source;
+  const folder = source?.source === "directory" && typeof source.path === "string" ? source.path : null;
+  const listed = folder ? readJson(join(folder, ".claude-plugin", "marketplace.json"))?.plugins : null;
+  const inFolder = (name) => {
+    const path = Array.isArray(listed) ? listed.find((p) => p?.name === name)?.source : null;
+    const version = typeof path === "string" ? readJson(join(folder, path, ".claude-plugin", "plugin.json"))?.version : null;
+    return typeof version === "string" ? version : null;
+  };
   const plugins = {};
   const installed = readJson(file)?.plugins;
   for (const [key, list] of Object.entries(installed && typeof installed === "object" ? installed : {})) {
@@ -172,7 +182,7 @@ export function pluginsOf(root, { file = pluginsFile(), own = VERSION } = {}) {
     if (market !== "selo" || !Array.isArray(list)) continue;
     const valid = list.filter((i) => i && typeof i.version === "string");
     const found = valid.find(ofHere) ?? valid.find((i) => i.scope === "user");
-    if (found) plugins[name] = found.version;
+    if (found) plugins[name] = inFolder(name) ?? found.version;
   }
   if (own) plugins["selo-feed"] = own;
   return plugins;

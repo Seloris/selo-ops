@@ -1152,6 +1152,58 @@ test("pluginsOf reads the selo plugins installed for the session's checkout, its
   assert.deepEqual(pluginsOf("C:/WS/app", { file: join(config, "none.json"), own: null }), {});
 });
 
+// The « selo » marketplace as a folder on this machine, its selo-flow at `version`: Claude Code reads the plugin there.
+const marketplace = (config, version, source) => {
+  const folder = join(config, "selo");
+  mkdirSync(join(folder, ".claude-plugin"), { recursive: true });
+  mkdirSync(join(folder, "plugins", "selo-flow", ".claude-plugin"), { recursive: true });
+  writeFileSync(join(folder, ".claude-plugin", "marketplace.json"), JSON.stringify({ name: "selo", plugins: [{ name: "selo-flow", source: "./plugins/selo-flow" }] }));
+  writeFileSync(join(folder, "plugins", "selo-flow", ".claude-plugin", "plugin.json"), JSON.stringify({ name: "selo-flow", version }));
+  writeFileSync(join(config, "plugins", "known_marketplaces.json"), JSON.stringify({ selo: { source: source ?? { source: "directory", path: folder } } }));
+};
+
+test("pluginsOf reads the version of the marketplace's folder, what the session loads, before the installed one", () => {
+  const config = mkdtempSync(join(tmpdir(), "selo-config-"));
+  const file = installed(config, {
+    "selo-flow@selo": [
+      { scope: "user", version: "3.26.1", installPath: "x" },
+      { scope: "project", projectPath: "C:\\WS\\app", version: "3.26.0", installPath: "y" },
+    ],
+    "absent@selo": [{ scope: "user", version: "1.0.0", installPath: "z" }],
+    "lone@selo": [{ scope: "project", projectPath: "C:/WS/another", version: "1.0.0", installPath: "v" }],
+  });
+  const flow = (root = "C:/WS/app") => pluginsOf(root, { file, own: null })["selo-flow"];
+  marketplace(config, "3.26.1");
+  assert.deepEqual(pluginsOf("C:/WS/app", { file, own: null }), { "selo-flow": "3.26.1", absent: "1.0.0" }, "a plugin the folder does not hold keeps its installed version");
+  marketplace(config, "3.27.0");
+  assert.equal(flow("C:/WS/other"), "3.27.0", "the user's install not updated yet: the folder's too");
+  marketplace(config, "3.27.0", { source: "github", repo: "a/b" });
+  assert.equal(flow(), "3.26.0", "a marketplace that is no folder: the installed copy is loaded");
+  marketplace(config, "3.27.0", { source: "directory", path: join(config, "none") });
+  assert.equal(flow(), "3.26.0", "a folder gone: the installed version");
+  marketplace(config, undefined);
+  assert.equal(flow(), "3.26.0", "no version in the folder: the installed one");
+  writeFileSync(join(config, "plugins", "known_marketplaces.json"), "{");
+  assert.equal(flow(), "3.26.0", "an unreadable list of marketplaces: the installed one");
+});
+
+test("a session opened after an update records the version it loaded, its project's installation behind (ticket #312)", () => {
+  const { dir } = project();
+  const ops = mkdtempSync(join(tmpdir(), "selo-ops-dir-"));
+  const config = mkdtempSync(join(tmpdir(), "selo-config-"));
+  installed(config, { "selo-flow@selo": [{ scope: "user", version: "3.26.1" }, { scope: "project", projectPath: dir, version: "3.26.0" }] });
+  marketplace(config, "3.26.1");
+  const run = (input) => execFileSync(process.execPath, [script, "hook"], { input: JSON.stringify({ session_id: "s21", cwd: dir, ...input }), env: { ...process.env, SELO_OPS_DIR: ops, CLAUDE_CONFIG_DIR: config }, encoding: "utf8" });
+  const flow = () => JSON.parse(readFileSync(join(ops, "sessions", "s21.json"), "utf8")).plugins["selo-flow"];
+  run({ hook_event_name: "SessionStart", source: "startup" });
+  assert.equal(flow(), "3.26.1");
+  marketplace(config, "3.27.0");
+  run({ hook_event_name: "UserPromptSubmit", prompt: "hello there" });
+  assert.equal(flow(), "3.26.1", "an open session keeps the version it loaded");
+  run({ hook_event_name: "SessionStart", source: "resume" });
+  assert.equal(flow(), "3.27.0");
+});
+
 test("SessionStart records the plugins; later events, a compaction and a clear keep them, a resume records them again", () => {
   const { dir } = project();
   const ops = mkdtempSync(join(tmpdir(), "selo-ops-dir-"));

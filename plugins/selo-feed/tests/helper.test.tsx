@@ -26,13 +26,13 @@ const PROJECT = JSON.stringify({
 
 const PLUGINS = JSON.stringify({ version: 2, plugins: { 'selo-flow@selo': [{ scope: 'user', version: '2.15.0' }, { scope: 'project', projectPath: '/p', version: '2.16.0' }], 'selo-feed@selo': [{ scope: 'user', version: '2.13.0' }] } })
 
-const engine = (on: Parameters<Parameters<typeof test>[1]>[1], fills: string[]) => {
+const engine = (on: Parameters<Parameters<typeof test>[1]>[1], fills: string[], session = SESSION) => {
   on('command.register', () => ({ value: { command: 'recap' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.id', () => ({ value: 's' }))
   on('env.get', (_, e) => ({ value: e.name === 'USERPROFILE' ? '/home/me' : undefined }))
   on('fs.exists', () => ({ value: true }))
-  on('fs.read', (_, e) => ({ value: e.path.includes('installed_plugins') ? PLUGINS : e.path.includes('projects') ? PROJECT : SESSION }))
+  on('fs.read', (_, e) => ({ value: e.path.includes('installed_plugins') ? PLUGINS : e.path.includes('projects') ? PROJECT : session }))
   on('clock.now', () => ({ value: Date.parse('2026-10-27T10:10:00Z') }))
   on('clock.every', () => ({ value: { cancel: () => {} } }))
   on('clock.after', () => ({ value: { cancel: () => {} } }))
@@ -123,6 +123,16 @@ test('commands: the toggles land where the skills take them', () => {
   expect(withOptions('/selo-flow:pilot x.md --questions business', { autonomous: true, worktree: true, noBrowser: true })).toBe('/selo-flow:pilot x.md --no-browser --worktree --questions business')
   expect(withOptions('/selo-flow:build x.md', { autonomous: true, worktree: true, noBrowser: false })).toBe('/selo-flow:build x.md --worktree --questions none')
   expect(projectOf({ selo: false }).isSelo).toBe(false)
+})
+
+test('the header names the versions the session recorded before the installed ones', async ($, on) => {
+  engine(on, [], JSON.stringify({ ...JSON.parse(SESSION), plugins: { 'selo-flow': '2.17.0', 'selo-feed': '2.14.0' } }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await pane.press({ key: 'tab-session' })
+  const source = ((await pane.find({ type: 'Svg' })) as { props: { source: string } }).props.source
+  expect(source.includes('selo-flow 2.17.0 · selo-feed 2.14.0')).toBe(true)
+  await pane.unmount()
 })
 
 test('the header names the selo plugins: the project selo-flow, else the user one, and selo-feed', async ($, on) => {

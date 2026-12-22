@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Rebuilds what the desktop app runs once commits land on main (the `.githooks` call it): `api/dist`, `web/dist`,
 // and the MSI (copied to `dist/`) when `desktop/` changed. Runs detached; one build at a time, a commit arriving
-// during a build queues one more. First, the selo plugins installed for the person in a version lower than this
-// checkout's are updated by Claude Code (`project` BR-43). Log: `.claude/local/rebuild.log`.
+// during a build queues one more. First, the selo plugins installed, for the person or a project, in a version lower than
+// this checkout's are updated by Claude Code (`project` BR-43). Log: `.claude/local/rebuild.log`.
 // `node scripts/rebuild-dist.mjs --force` rebuilds all three, whatever changed.
 // While `.claude/local/rebuild.hold` exists (a landing, `session` BR-56), a call only records `rebuild.pending`;
 // the landing removes the hold and runs this script once at its end.
@@ -132,23 +132,25 @@ function rebuild() {
 // run, whatever the commit changed, so that a failed update is tried again after the next one.
 // shortcut: Claude Code copies the checkout's working tree, other sessions' uncommitted edits included, as the builds do.
 function updatePlugins() {
+  const at = (p) => (p.folder ? ` in ${p.folder}` : "");
   try {
     const behind = pluginsBehind();
     if (!behind.length) return null;
-    log(`plugins: updating ${behind.map((p) => `${p.name} ${p.installed} -> ${p.developed}`).join(", ")}`);
+    log(`plugins: updating ${behind.map((p) => `${p.name} ${p.installed} -> ${p.developed}${at(p)}`).join(", ")}`);
     const start = statSync(logFile).size;
     let exitCode = 0;
-    for (const args of [["marketplace", "update", "selo"], ...behind.map((p) => ["update", `${p.name}@selo`, "--scope", "user"])]) {
+    const commands = [{ args: ["marketplace", "update", "selo"], cwd: root }, ...behind.map((p) => ({ args: ["update", `${p.name}@selo`, "--scope", p.scope], cwd: p.folder ?? root }))];
+    for (const { args, cwd } of commands) {
       const fd = openSync(logFile, "a");
       // No shell, so that the timeout ends `claude` itself.
-      const run = spawnSync(process.env.CLAUDE_BIN || "claude", ["plugin", ...args], { cwd: root, stdio: ["ignore", fd, fd], windowsHide: true, timeout: 120_000 });
+      const run = spawnSync(process.env.CLAUDE_BIN || "claude", ["plugin", ...args], { cwd, stdio: ["ignore", fd, fd], windowsHide: true, timeout: 120_000 });
       closeSync(fd);
       if (run.error) log(`claude plugin ${args.join(" ")}: ${run.error.message}`);
       if (run.status !== 0) exitCode = run.status;
     }
     // The versions installed now decide, not the exit codes.
     const lines = lastLines(start);
-    const still = pluginsBehind().map((p) => `${p.name}: ${p.installed} still installed, ${p.developed} developed`);
+    const still = pluginsBehind().map((p) => `${p.name}: ${p.installed} still installed${at(p)}, ${p.developed} developed`);
     if (!still.length) {
       log("plugins: done");
       return null;
@@ -161,7 +163,8 @@ function updatePlugins() {
   }
 }
 
-// The marketplace's plugins installed for the person in a lower version than developed here; none, said in the log, when
+// The marketplace's plugins installed in a lower version than developed here, one entry per installation: the person's, and
+// each project's (`folder`, where Claude Code finds it), left alone once its folder is gone; none, said in the log, when
 // Claude Code's « selo » marketplace is not this checkout.
 function pluginsBehind() {
   const config = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "plugins");
@@ -173,9 +176,11 @@ function pluginsBehind() {
   }
   const installed = readJson(join(config, "installed_plugins.json"))?.plugins ?? {};
   return readJson(join(root, ".claude-plugin", "marketplace.json")).plugins.flatMap(({ name, source: folder }) => {
-    const version = installed[`${name}@selo`]?.find((i) => i.scope === "user")?.version;
     const developed = readJson(join(root, folder, ".claude-plugin", "plugin.json"))?.version;
-    return isLower(version, developed) ? [{ name, installed: version, developed }] : [];
+    return (installed[`${name}@selo`] ?? [])
+      .filter((i) => i.scope === "user" || (/^(project|local)$/.test(i.scope) && i.projectPath && existsSync(i.projectPath)))
+      .filter((i) => isLower(i.version, developed))
+      .map((i) => ({ name, scope: i.scope, folder: i.scope === "user" ? null : i.projectPath, installed: i.version, developed }));
   });
 }
 

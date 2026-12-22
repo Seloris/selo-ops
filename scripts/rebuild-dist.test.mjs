@@ -91,8 +91,9 @@ test('a failed build records its exit code and last lines, cleared by the next s
 })
 
 // `project` BR-43: a scratch checkout holding the « selo » marketplace (p developed in 1.10.0) and a config folder where p
-// is installed; its fake `claude` notes its arguments and, unless `broken` exists, installs the developed version.
-function pluginsRepo({ installed = '1.9.0', scope = 'user', source } = {}) {
+// is installed, for the person and for each of `projects` (a folder of the checkout, made unless `gone`); its fake `claude`
+// notes its arguments and folder and, unless `broken` exists there, installs the developed version at that scope and folder.
+function pluginsRepo({ installed = '1.9.0', scope = 'user', source, projects = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'rebuild-'))
   const config = join(dir, 'config')
   const write = (f, text) => {
@@ -105,20 +106,26 @@ function pluginsRepo({ installed = '1.9.0', scope = 'user', source } = {}) {
   write('.claude-plugin/marketplace.json', { name: 'selo', plugins: [{ name: 'p', source: './plugins/p' }, { name: 'q', source: './plugins/q' }] })
   write('plugins/p/.claude-plugin/plugin.json', { name: 'p', version: '1.10.0' })
   write('plugins/q/.claude-plugin/plugin.json', { name: 'q', version: '1.0.0' })
-  const install = (version) => write('config/plugins/installed_plugins.json', { version: 2, plugins: { 'p@selo': [{ scope, version }], 'other@else': [{ scope: 'user', version: '0.1.0' }] } })
+  const entries = projects.map((p) => ({ scope: p.scope ?? 'project', projectPath: join(dir, p.folder), version: p.version ?? '1.9.0' }))
+  const install = (version) => write('config/plugins/installed_plugins.json', { version: 2, plugins: { 'p@selo': [...entries, { scope, version }], 'other@else': [{ scope: 'user', version: '0.1.0' }] } })
   install(installed)
   write('config/plugins/known_marketplaces.json', { selo: { source: source ?? { source: 'directory', path: dir } } })
-  write(
-    'plugin',
-    `const fs = require('node:fs')
-fs.appendFileSync('calls', process.argv.slice(2).join(' ') + '\\n')
+  const claude = `const fs = require('node:fs')
+const path = require('node:path')
+const config = process.env.CLAUDE_CONFIG_DIR
+const folder = path.relative(path.dirname(config), process.cwd())
+fs.appendFileSync(path.join(config, '..', 'calls'), process.argv.slice(2).join(' ') + (folder && ' in ' + folder) + '\\n')
 if (fs.existsSync('broken')) { console.error('no network'); process.exit(3) }
 if (process.argv[2] === 'update') {
-  const file = process.env.CLAUDE_CONFIG_DIR + '/plugins/installed_plugins.json'
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/("scope":"user","version":")1\\.9\\.0/, '$11.10.0'))
+  const file = config + '/plugins/installed_plugins.json'
+  const list = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const scope = process.argv[5]
+  for (const i of list.plugins['p@selo']) if (i.version === '1.9.0' && i.scope === scope && (scope === 'user' || i.projectPath === process.cwd())) i.version = '1.10.0'
+  fs.writeFileSync(file, JSON.stringify(list))
 }
-`,
-  )
+`
+  write('plugin', claude)
+  for (const p of projects) if (!p.gone) write(join(p.folder, 'plugin'), claude)
   spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: dir })
   const run = () => spawnSync('node', ['scripts/rebuild-dist.mjs', '--run'], { cwd: dir, env: envWith(config), encoding: 'utf8' })
   const read = (f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '')
@@ -147,6 +154,53 @@ test('equal, newer, not installed for the person, or another marketplace source:
       if (options.source) assert.match(s.read('.claude/local/rebuild.log'), /plugins: skipped/)
     } finally { s.done() }
   }
+})
+
+// The bug of ticket #312: the person's installation updated, the project's left behind, no failure said.
+test('a project installation behind is updated from its own folder, the person up to date or not', () => {
+  for (const installed of ['1.9.0', '1.10.0']) {
+    const s = pluginsRepo({ installed, projects: [{ folder: 'app' }, { folder: 'lib', scope: 'local' }, { folder: 'new', version: '1.10.0' }] })
+    try {
+      assert.equal(s.run().status, 0)
+      const user = installed === '1.9.0' ? 'update p@selo --scope user\n' : ''
+      assert.equal(s.read('calls'), `marketplace update selo\nupdate p@selo --scope project in app\nupdate p@selo --scope local in lib\n${user}`)
+      assert.ok(!s.read('config/plugins/installed_plugins.json').includes('1.9.0'))
+      assert.equal(s.pending(), undefined)
+      s.run()
+      assert.equal(s.read('calls').match(/marketplace/g).length, 1, 'up to date: nothing run again')
+    } finally { s.done() }
+  }
+})
+
+test('an installation whose folder is gone is left alone: the others updated, no failure', () => {
+  const s = pluginsRepo({ projects: [{ folder: 'gone', gone: true }, { folder: 'app' }] })
+  try {
+    s.run()
+    assert.equal(s.read('calls'), 'marketplace update selo\nupdate p@selo --scope project in app\nupdate p@selo --scope user\n')
+    assert.equal(s.pending(), undefined)
+  } finally { s.done() }
+  const alone = pluginsRepo({ installed: '1.10.0', projects: [{ folder: 'gone', gone: true }] })
+  try {
+    alone.run()
+    assert.equal(alone.read('calls'), '')
+    assert.equal(alone.pending(), undefined)
+  } finally { alone.done() }
+})
+
+test('a project installation that cannot be updated is recorded with its folder, the others updated', () => {
+  const s = pluginsRepo({ projects: [{ folder: 'app' }, { folder: 'lib' }] })
+  try {
+    s.write('app/broken', '')
+    s.run()
+    const { failure } = s.pending()
+    assert.equal(failure.exitCode, 3)
+    const still = failure.lines.filter((l) => l.includes('still installed'))
+    assert.equal(still.length, 1, still.join('\n'))
+    assert.match(still[0], /^p: 1\.9\.0 still installed in .*app, 1\.10\.0 developed$/)
+    s.remove('app/broken')
+    s.run()
+    assert.equal(s.pending(), undefined)
+  } finally { s.done() }
 })
 
 test('a failed plugin update is recorded with its output, the builds going on, then tried again and cleared', () => {

@@ -202,7 +202,8 @@ async function sessionDiff($: EngineInterface, firstSha: string | null): Promise
   return d
 }
 
-// The versions Claude Code lists as installed: selo-flow for this session's folder (else the user's), selo-feed the user's.
+// Until the export gives the versions the session loaded (`refresh`), those Claude Code lists as
+// installed: selo-flow for this session's folder (else the user's), selo-feed the user's.
 async function readVersions($: EngineInterface): Promise<Versions | null> {
   try {
     const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
@@ -228,6 +229,7 @@ async function refresh($: EngineInterface): Promise<void> {
   if (!path || !(await $.fs.exists(path))) return
   try {
     const s = JSON.parse(await $.fs.read(path))
+    if (s.plugins) await update($, versions, () => ({ selo: s.plugins['selo-flow'] ?? null, seloFeed: s.plugins['selo-feed'] ?? null }))
     const next = recapOf(Array.isArray(s.runs) ? s.runs : [], await $.clock.now())
     await update($, recap, () => next)
     // The band's data line: git's view of the working tree, the export's commits, tokens and next step.
@@ -560,9 +562,9 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'recap', description: 'Ouvre ou ferme le récap de la session' })
     // A resumed session has its recap at once; a new one, once its SessionStart hook wrote the file.
-    await reload($)
     await update($, versions, () => null)
-    void readVersions($).then(v => update($, versions, () => v))
+    await reload($)
+    void readVersions($).then(v => update($, versions, known => known ?? v))
     startTicker($)
     reloadSoon($)
     return next(e)

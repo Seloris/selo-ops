@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
@@ -110,6 +111,30 @@ describe("sessions writer and plugin versions", () => {
         { name: "selo-flow", versions: ["2.10.0", "2.9.0"] },
         { name: "selo-feed", versions: ["2.2.1"] },
       ]);
+    });
+
+    it("keeps the version of an installation whose folder is null", async () => {
+      // Arrange
+      ctx.seed.plugins(JSON.stringify({ plugins: { "selo-flow@selo": [{ ...entry("3.27.0"), projectPath: null }] } }));
+
+      // Act
+      const { plugins } = await list();
+
+      // Assert
+      expect(plugins).toEqual([{ name: "selo-flow", versions: ["3.27.0"] }]);
+    });
+
+    it("leaves out an installation for a folder that no longer exists (`project` BR-43)", async () => {
+      // Arrange
+      const here = { ...entry("3.27.0", "project"), projectPath: ctx.code.folder("app") };
+      const gone = { ...entry("3.26.0", "project"), projectPath: join(ctx.code.folder("app"), "gone") };
+      ctx.seed.plugins(JSON.stringify({ plugins: { "selo-flow@selo": [here, gone], "selo-feed@selo": [gone] } }));
+
+      // Act
+      const { plugins } = await list();
+
+      // Assert
+      expect(plugins).toEqual([{ name: "selo-flow", versions: ["3.27.0"] }]);
     });
 
     it("returns no plugin when Claude Code's list of installed plugins is missing", async () => {
