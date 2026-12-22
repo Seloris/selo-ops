@@ -2,6 +2,15 @@
 
 Why each rule of the process exists. A rule changes with the case that motivated it; the entry says which. Newest first.
 
+## 2026-12-22 — selo-flow 3.26.1: a landing session stays in the base checkout (Selo Ops #309)
+
+A train of two worktrees landed only its first: the second had a duplicate id, renumbered and registered again as the rules say, then the session ran its suites with `cd {worktree} && …`. Claude Code keeps the folder a command ends in, so the session was moved into the worktree and told not to go back to the base checkout, the only place `land` runs from. The second work, ready, waited for another landing.
+
+- **`rules-landing.md`**, **Who lands**: the landing session never moves into a worktree; no `cd` nor `Set-Location` into one; what must run there goes through `runner`, `git -C` or a Bash subshell. One that moved anyway says which names are left and why, and gives their landing prompt. **Conflicts** and `pilot`'s **Land** point to it where they send the session to a worktree.
+- `landing.mjs` is unchanged: `land` is still refused outside the checkout of the base branch.
+
+Version 3.26.1.
+
 ## 2026-12-22 — selo-flow 3.26.0: what a commit says under its subject, the person's choice per project (Selo Ops #297)
 
 Every commit selo makes carried the stages, the decisions and the choices in its body: a good trace for some projects, noise in the history of others. The length is now a setting, for all the person's projects or for one.
