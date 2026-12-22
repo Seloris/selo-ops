@@ -2,6 +2,15 @@
 
 Why each rule of the process exists. A rule changes with the case that motivated it; the entry says which. Newest first.
 
+## 2026-12-22 — selo-flow 3.27.0: `fastlane guided`, a guided review taken up after the work (Selo Ops #307)
+
+The guided review existed only when the prompt asked for it before the work began, so a session launched without it, or already merged, could no longer be read file by file. Selo Ops now launches one on any finished work and writes its list; selo-flow takes the person's first word on it.
+
+- **`/selo-flow:fastlane guided {list file}: {message} [--worktree {name}] --questions none`** (`rules-guided-review.md`, **After the work**): the message is a reply, not a request, so no approach, no size stop and no `reviewer`; the later rounds are the usual `Guided review:` messages. A request that merely starts with the word « guided » stays a request.
+- **Three ends**: not merged, the corrections are squashed into the work's commit and its landing registered again (a work never registered stays so); merged, they are a work of their own in a new worktree, with its own landing; nothing changed, no commit.
+
+Version 3.27.0.
+
 ## 2026-12-22 — selo-flow 3.26.1: a landing session stays in the base checkout (Selo Ops #309)
 
 A train of two worktrees landed only its first: the second had a duplicate id, renumbered and registered again as the rules say, then the session ran its suites with `cd {worktree} && …`. Claude Code keeps the folder a command ends in, so the session was moved into the worktree and told not to go back to the base checkout, the only place `land` runs from. The second work, ready, waited for another landing.
