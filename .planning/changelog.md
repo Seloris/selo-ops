@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.176 — 2026-12-22
+
+- Ajouté — Dans Sessions live, chaque session montre sur sa ligne, sa carte et son détail le temps total pendant lequel Claude a travaillé, sans tes temps de réponse ni les pauses ; il avance en direct pendant un tour.
+
 ## 0.175 — 2026-12-22
 
 - Ajouté — Un clic droit sur un agent dev, dans Sessions live, propose « Ajouter une sous-session » : « Nouvelle session » s’ouvre avec le projet et l’agent déjà choisis, et l’agent suit la session comme l’une des siennes.
