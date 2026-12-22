@@ -48,7 +48,7 @@ test("hookOutput: nothing in an attached project, outside a project, on another 
   try {
     mkdirSync(join(attached, ".git"));
     writeFileSync(join(attached, "selo.yaml"), "name: a\ncomponents:\n  - {name: api, path: api}\n");
-    assert.equal(hookOutput({ hook_event_name: "SessionStart", cwd: attached }), null);
+    assert.equal(hookOutput({ hook_event_name: "SessionStart", cwd: attached }, {}), null);
     assert.equal(hookOutput({ hook_event_name: "SessionStart", cwd: tmpdir() }), null);
     assert.equal(hookOutput({ hook_event_name: "UserPromptSubmit", cwd: dir }), null);
     assert.equal(hookOutput(null), null);
@@ -105,6 +105,34 @@ test("hookOutput under planning: project (BR-41): .planning/ named at the root, 
     assert.match(text(full.dir), /\(`\.planning\/…`, `selo\.yaml`, `VERSION`\) are under `\.selo\/`/, "a full detach unchanged");
   } finally {
     for (const d of [dir, full.dir]) rmSync(d, { recursive: true, force: true });
+  }
+});
+
+// Selo Ops #297: the style reaches every agent that commits, with a skill or without.
+test("hookOutput: SELO_COMMIT_MESSAGE short or subject is told to a session and a subagent of any selo project, detailed is not", () => {
+  const dir = detached();
+  const attached = mkdtempSync(join(tmpdir(), "selo-instructions-"));
+  try {
+    mkdirSync(join(attached, ".git"));
+    writeFileSync(join(attached, "selo.yaml"), "name: a\ncomponents:\n  - {name: api, path: api}\n");
+    const text = (cwd, style, name = "SessionStart") => hookOutput({ hook_event_name: name, cwd }, { SELO_COMMIT_MESSAGE: style })?.hookSpecificOutput.additionalContext ?? null;
+    for (const name of ["SessionStart", "SubagentStart"]) {
+      assert.match(text(attached, "short", name), /^selo commit messages \(SELO_COMMIT_MESSAGE=short[^\n]*one or two lines, what changed and why[^\n]*`Spec:` line[^\n]*stays/);
+      assert.match(text(attached, "subject", name), /the subject alone/);
+    }
+    const rules = readFileSync(join(here, "..", "reference", "rules.md"), "utf8");
+    const limit = /It only shortens: [^\n]*/.exec(rules)?.[0];
+    assert.ok(limit && text(attached, "short").includes(limit), "the same limit as rules.md");
+    for (const style of ["detailed", "", "long", undefined]) assert.equal(text(attached, style), null, String(style));
+    const both = text(join(dir, "api"), "subject");
+    assert.match(both, /^selo, a detached project/, "after the detached project's instructions");
+    assert.match(both, /\n\nselo commit messages \(SELO_COMMIT_MESSAGE=subject/);
+    writeFileSync(join(dir, ".selo", "CLAUDE.md"), "A long line of instructions.\n".repeat(1000));
+    assert.ok(text(dir, "short").length < 10_000, "under Claude Code's cap");
+    assert.equal(text(tmpdir(), "short"), null, "outside a selo project");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(attached, { recursive: true, force: true });
   }
 });
 

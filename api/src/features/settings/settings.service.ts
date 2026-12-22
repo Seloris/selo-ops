@@ -93,6 +93,7 @@ export function flowLevelsOf(env: Env = {}): FlowLevels {
     SELO_COMMITS: pick("SELO_COMMITS", commitsOf(mode)),
     // The plugin reads `on`, anything else as off.
     SELO_SINGLE_COMMIT: env.SELO_SINGLE_COMMIT === "on" ? "on" : "off",
+    SELO_COMMIT_MESSAGE: pick("SELO_COMMIT_MESSAGE"),
     SELO_WORKTREE: pick("SELO_WORKTREE"),
     SELO_REVIEW: pick("SELO_REVIEW"),
     SELO_CODE_REVIEW: pick("SELO_CODE_REVIEW"),

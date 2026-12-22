@@ -13532,6 +13532,7 @@ export interface components {
             SELO_SINGLE_COMMIT: string | null;
             SELO_QUESTIONS: string | null;
             SELO_COMMITS: string | null;
+            SELO_COMMIT_MESSAGE: string | null;
             SELO_WORKTREE: string | null;
             SELO_REVIEW: string | null;
             SELO_CODE_REVIEW: string | null;
@@ -13604,6 +13605,7 @@ export interface components {
                 SELO_QUESTIONS: string | null;
                 SELO_COMMITS: string | null;
                 SELO_SINGLE_COMMIT: string | null;
+                SELO_COMMIT_MESSAGE: string | null;
                 SELO_WORKTREE: string | null;
                 SELO_REVIEW: string | null;
                 SELO_CODE_REVIEW: string | null;
@@ -13630,6 +13632,8 @@ export interface components {
             /** @enum {string} */
             SELO_SINGLE_COMMIT: "off" | "on";
             /** @enum {string} */
+            SELO_COMMIT_MESSAGE: "detailed" | "short" | "subject";
+            /** @enum {string} */
             SELO_WORKTREE: "never" | "always";
             /** @enum {string} */
             SELO_REVIEW: "useful" | "always";
@@ -13650,6 +13654,8 @@ export interface components {
             SELO_COMMITS?: "ask" | "auto" | null;
             /** @enum {string|null} */
             SELO_SINGLE_COMMIT?: "off" | "on" | null;
+            /** @enum {string|null} */
+            SELO_COMMIT_MESSAGE?: "detailed" | "short" | "subject" | null;
             /** @enum {string|null} */
             SELO_WORKTREE?: "never" | "always" | null;
             /** @enum {string|null} */
@@ -13695,6 +13701,8 @@ export interface components {
             SELO_QUESTIONS?: "business" | "unforeseen" | "none" | null;
             /** @enum {string|null} */
             SELO_COMMITS?: "auto" | null;
+            /** @enum {string|null} */
+            SELO_COMMIT_MESSAGE?: "short" | "subject" | null;
             /** @enum {string|null} */
             SELO_WORKTREE?: "always" | null;
             /** @enum {string|null} */

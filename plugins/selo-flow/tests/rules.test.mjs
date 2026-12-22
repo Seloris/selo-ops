@@ -59,6 +59,16 @@ test("effort: a rule or skill that passes a role's model passes its effort", () 
   }
 });
 
+// Selo Ops #297: what a commit says under its subject, a setting of the person's, for one project or all.
+test("commit message style: the rules say the three styles, and the files that describe a commit's body or its report point to them", () => {
+  const rules = read("reference/rules.md");
+  const commits = rules.slice(rules.indexOf("## Commits\n"), rules.indexOf("## Subagents\n"));
+  assert.match(commits, /\*\*The message style\*\*[^\n]*`SELO_COMMIT_MESSAGE`[^\n]*`commitMessage`/);
+  for (const style of ["`detailed` (default)", "`short`", "`subject`"]) assert.ok(commits.includes(`- ${style}: `), style);
+  assert.match(commits, /The `Spec:` line stays at every style/);
+  for (const file of ["reference/rules-landing.md", "reference/rules-single-commit.md", "reference/rules-orchestrator.md", "skills/pilot/SKILL.md", "skills/fastlane/SKILL.md", "skills/build/SKILL.md", "skills/blueprint/SKILL.md"]) assert.match(read(file), /message style/, file);
+});
+
 const OPEN_MARK = 'ops.mjs guided-review {open|done} "{list file}"';
 
 test("guided review: pilot, fastlane and build take --guided-review, before --worktree and --questions, and read its rules", () => {

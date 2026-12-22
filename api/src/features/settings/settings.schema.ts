@@ -31,6 +31,7 @@ export const SETTING_KEYS = [
   "SELO_SINGLE_COMMIT",
   "SELO_QUESTIONS",
   "SELO_COMMITS",
+  "SELO_COMMIT_MESSAGE",
   "SELO_WORKTREE",
   "SELO_REVIEW",
   "SELO_CODE_REVIEW",
@@ -48,6 +49,7 @@ export const FLOW_LEVELS = {
   SELO_QUESTIONS: QUESTIONS,
   SELO_COMMITS: ["ask", "auto"],
   SELO_SINGLE_COMMIT: ["off", "on"],
+  SELO_COMMIT_MESSAGE: ["detailed", "short", "subject"],
   SELO_WORKTREE: ["never", "always"],
   SELO_REVIEW: ["useful", "always"],
   SELO_CODE_REVIEW: ["useful", "no", "open", "always"],
@@ -90,6 +92,7 @@ export const settingValuesSchema = z
     // `settings` BR-09, BR-33: derived from SELO_MODE and the old keys while the file holds none.
     SELO_QUESTIONS: valueSchema,
     SELO_COMMITS: valueSchema,
+    SELO_COMMIT_MESSAGE: valueSchema,
     SELO_WORKTREE: valueSchema,
     SELO_REVIEW: valueSchema,
     SELO_CODE_REVIEW: valueSchema,
@@ -190,6 +193,7 @@ export const settingChangesSchema = z
     SELO_SINGLE_COMMIT: change(z.literal("on")),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
     SELO_COMMITS: change(z.literal("auto")),
+    SELO_COMMIT_MESSAGE: change(z.enum(["short", "subject"])),
     SELO_WORKTREE: change(z.literal("always")),
     SELO_REVIEW: change(z.literal("always")),
     SELO_CODE_REVIEW: change(z.enum(["no", "open", "always"])),
@@ -200,12 +204,13 @@ export const settingChangesSchema = z
   })
   .meta({ id: "SeloSettingChanges" });
 
-// `settings` BR-08, BR-32: a project's nine flow settings, in its `.claude/settings.local.json`.
+// `settings` BR-08, BR-32: a project's ten flow settings, in its `.claude/settings.local.json`.
 export const flowLevelsSchema = z
   .object({
     SELO_QUESTIONS: z.enum(FLOW_LEVELS.SELO_QUESTIONS),
     SELO_COMMITS: z.enum(FLOW_LEVELS.SELO_COMMITS),
     SELO_SINGLE_COMMIT: z.enum(FLOW_LEVELS.SELO_SINGLE_COMMIT),
+    SELO_COMMIT_MESSAGE: z.enum(FLOW_LEVELS.SELO_COMMIT_MESSAGE),
     SELO_WORKTREE: z.enum(FLOW_LEVELS.SELO_WORKTREE),
     SELO_REVIEW: z.enum(FLOW_LEVELS.SELO_REVIEW),
     SELO_CODE_REVIEW: z.enum(FLOW_LEVELS.SELO_CODE_REVIEW),
@@ -245,6 +250,7 @@ export const projectSettingChangesSchema = z
     SELO_QUESTIONS: flowChange(FLOW_LEVELS.SELO_QUESTIONS),
     SELO_COMMITS: flowChange(FLOW_LEVELS.SELO_COMMITS),
     SELO_SINGLE_COMMIT: flowChange(FLOW_LEVELS.SELO_SINGLE_COMMIT),
+    SELO_COMMIT_MESSAGE: flowChange(FLOW_LEVELS.SELO_COMMIT_MESSAGE),
     SELO_WORKTREE: flowChange(FLOW_LEVELS.SELO_WORKTREE),
     SELO_REVIEW: flowChange(FLOW_LEVELS.SELO_REVIEW),
     SELO_CODE_REVIEW: flowChange(FLOW_LEVELS.SELO_CODE_REVIEW),

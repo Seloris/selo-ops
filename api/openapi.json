@@ -8506,6 +8506,12 @@
               "null"
             ]
           },
+          "SELO_COMMIT_MESSAGE": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "SELO_WORKTREE": {
             "type": [
               "string",
@@ -8553,6 +8559,7 @@
           "SELO_SINGLE_COMMIT",
           "SELO_QUESTIONS",
           "SELO_COMMITS",
+          "SELO_COMMIT_MESSAGE",
           "SELO_WORKTREE",
           "SELO_REVIEW",
           "SELO_CODE_REVIEW",
@@ -8895,6 +8902,12 @@
                   "null"
                 ]
               },
+              "SELO_COMMIT_MESSAGE": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "SELO_WORKTREE": {
                 "type": [
                   "string",
@@ -8936,6 +8949,7 @@
               "SELO_QUESTIONS",
               "SELO_COMMITS",
               "SELO_SINGLE_COMMIT",
+              "SELO_COMMIT_MESSAGE",
               "SELO_WORKTREE",
               "SELO_REVIEW",
               "SELO_CODE_REVIEW",
@@ -9025,6 +9039,14 @@
               "on"
             ]
           },
+          "SELO_COMMIT_MESSAGE": {
+            "type": "string",
+            "enum": [
+              "detailed",
+              "short",
+              "subject"
+            ]
+          },
           "SELO_WORKTREE": {
             "type": "string",
             "enum": [
@@ -9074,6 +9096,7 @@
           "SELO_QUESTIONS",
           "SELO_COMMITS",
           "SELO_SINGLE_COMMIT",
+          "SELO_COMMIT_MESSAGE",
           "SELO_WORKTREE",
           "SELO_REVIEW",
           "SELO_CODE_REVIEW",
@@ -9124,6 +9147,18 @@
             "enum": [
               "off",
               "on",
+              null
+            ]
+          },
+          "SELO_COMMIT_MESSAGE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "detailed",
+              "short",
+              "subject",
               null
             ]
           },
@@ -9392,6 +9427,17 @@
             ],
             "enum": [
               "auto"
+            ]
+          },
+          "SELO_COMMIT_MESSAGE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "short",
+              "subject",
+              null
             ]
           },
           "SELO_WORKTREE": {

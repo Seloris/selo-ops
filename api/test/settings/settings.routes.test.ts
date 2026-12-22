@@ -69,7 +69,7 @@ describe("settings routes", () => {
 
     it("returns the flow settings as the file holds them, an unknown one included", async () => {
       // Arrange
-      const shown = { SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "maybe" };
+      const shown = { SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_COMMIT_MESSAGE: "long", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "maybe" };
       ctx.settings.write(JSON.stringify({ env: { ...shown, SELO_TARGET: "develop" } }));
 
       // Act
@@ -194,11 +194,11 @@ describe("settings routes", () => {
     it("removes the key of a setting brought back to its default", async () => {
       // Arrange
       ctx.settings.write(
-        JSON.stringify({ env: { SELO_MODELS: "lean", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", SELO_MODE: "auto", SELO_QUESTIONS: "none", SELO_MODEL_RUNNER: "sonnet", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_REFLECTION: "off" } }),
+        JSON.stringify({ env: { SELO_MODELS: "lean", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", SELO_MODE: "auto", SELO_QUESTIONS: "none", SELO_MODEL_RUNNER: "sonnet", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_REFLECTION: "off", SELO_COMMIT_MESSAGE: "subject" } }),
       );
 
       // Act
-      const res = await save({ SELO_MODELS: null, SELO_ROUTING: null, SELO_SINGLE_COMMIT: null, SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: null, SELO_MODEL_RUNNER: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_REFLECTION: null });
+      const res = await save({ SELO_MODELS: null, SELO_ROUTING: null, SELO_SINGLE_COMMIT: null, SELO_COMMITS: null, SELO_MERGE: null, SELO_QUESTIONS: null, SELO_MODEL_RUNNER: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_REFLECTION: null, SELO_COMMIT_MESSAGE: null });
 
       // Assert
       expect(res.status).toBe(200);
@@ -217,7 +217,7 @@ describe("settings routes", () => {
 
     it("writes the flow settings but « Branche cible »", async () => {
       // Arrange
-      const env = { SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "open", SELO_MERGE: "auto", SELO_REFLECTION: "propose" } as const;
+      const env = { SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_COMMIT_MESSAGE: "short", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "open", SELO_MERGE: "auto", SELO_REFLECTION: "propose" } as const;
 
       // Act
       const res = await save(env);
@@ -447,6 +447,8 @@ describe("settings routes", () => {
       ["review set to useful", { SELO_REVIEW: "useful" }],
       ["code review set to its default", { SELO_CODE_REVIEW: "useful" }],
       ["reflection set to notes", { SELO_REFLECTION: "notes" }],
+      ["the commit message set to detailed", { SELO_COMMIT_MESSAGE: "detailed" }],
+      ["an unknown commit message", { SELO_COMMIT_MESSAGE: "long" }],
       ["the target branch, a project's alone", { SELO_TARGET: "develop" }],
       ["an unknown merge", { SELO_MERGE: "turbo" }],
       ["the old commit key", { SELO_COMMIT: "auto" }],

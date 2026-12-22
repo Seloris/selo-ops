@@ -30,6 +30,7 @@ const empty: SettingValues = {
   SELO_SINGLE_COMMIT: null,
   SELO_QUESTIONS: null,
   SELO_COMMITS: null,
+  SELO_COMMIT_MESSAGE: null,
   SELO_WORKTREE: null,
   SELO_REVIEW: null,
   SELO_CODE_REVIEW: null,
@@ -132,11 +133,11 @@ describe("changesOf", () => {
   });
 
   it("reads each flow setting, an unknown or absent value as its default (settings BR-32)", () => {
-    const set = { ...empty, SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "off" };
-    expect(choicesOf(set, catalog, off, null).flow).toEqual({ SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "off" });
-    const defaults = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "useful", SELO_MERGE: "ask", SELO_REFLECTION: "notes" };
+    const set = { ...empty, SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_COMMIT_MESSAGE: "subject", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "off" };
+    expect(choicesOf(set, catalog, off, null).flow).toEqual({ SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_COMMIT_MESSAGE: "subject", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "off" });
+    const defaults = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_COMMIT_MESSAGE: "detailed", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "useful", SELO_MERGE: "ask", SELO_REFLECTION: "notes" };
     expect(choicesOf(empty, catalog, off, null).flow).toEqual(defaults);
-    const unknown = { ...empty, SELO_QUESTIONS: "some", SELO_COMMITS: "yes", SELO_WORKTREE: "ALWAYS", SELO_REVIEW: "", SELO_CODE_REVIEW: "maybe", SELO_MERGE: "x", SELO_REFLECTION: "y" };
+    const unknown = { ...empty, SELO_QUESTIONS: "some", SELO_COMMITS: "yes", SELO_COMMIT_MESSAGE: "Short", SELO_WORKTREE: "ALWAYS", SELO_REVIEW: "", SELO_CODE_REVIEW: "maybe", SELO_MERGE: "x", SELO_REFLECTION: "y" };
     expect(choicesOf(unknown, catalog, off, null).flow).toEqual(defaults);
   });
 
@@ -146,8 +147,8 @@ describe("changesOf", () => {
 
   it("writes a flow setting that moved, and removes it when set back to its default (settings BR-03)", () => {
     const initial = choicesOf({ ...empty, SELO_MERGE: "auto" }, catalog, off, null);
-    const moved = { ...initial.flow, SELO_QUESTIONS: "none", SELO_WORKTREE: "always", SELO_CODE_REVIEW: "always", SELO_REFLECTION: "propose" };
-    expect(changesOf(initial, { ...initial, flow: moved }, catalog)).toEqual({ SELO_QUESTIONS: "none", SELO_WORKTREE: "always", SELO_CODE_REVIEW: "always", SELO_REFLECTION: "propose" });
+    const moved = { ...initial.flow, SELO_QUESTIONS: "none", SELO_COMMIT_MESSAGE: "short", SELO_WORKTREE: "always", SELO_CODE_REVIEW: "always", SELO_REFLECTION: "propose" };
+    expect(changesOf(initial, { ...initial, flow: moved }, catalog)).toEqual({ SELO_QUESTIONS: "none", SELO_COMMIT_MESSAGE: "short", SELO_WORKTREE: "always", SELO_CODE_REVIEW: "always", SELO_REFLECTION: "propose" });
     expect(changesOf(initial, { ...initial, flow: { ...initial.flow, SELO_MERGE: "ask" } }, catalog)).toEqual({ SELO_MERGE: null });
     const business = choicesOf({ ...empty, SELO_QUESTIONS: "business" }, catalog, off, null);
     expect(changesOf(business, { ...business, flow: { ...business.flow, SELO_QUESTIONS: "all" } }, catalog)).toEqual({ SELO_QUESTIONS: null });
@@ -419,8 +420,8 @@ describe("newSessionBlock (sessions-live FR-60)", () => {
 
 describe("a project's flow settings (projects FR-26)", () => {
   const flow = (key: string) => FLOW.find((f) => f.key === key)!;
-  const levels = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_SINGLE_COMMIT: "off", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "useful", SELO_MERGE: "ask", SELO_TARGET: null, SELO_REFLECTION: "notes" } as const;
-  const none = { SELO_QUESTIONS: null, SELO_COMMITS: null, SELO_SINGLE_COMMIT: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_MERGE: null, SELO_REFLECTION: null, SELO_TARGET: null };
+  const levels = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_SINGLE_COMMIT: "off", SELO_COMMIT_MESSAGE: "detailed", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "useful", SELO_MERGE: "ask", SELO_TARGET: null, SELO_REFLECTION: "notes" } as const;
+  const none = { SELO_QUESTIONS: null, SELO_COMMITS: null, SELO_SINGLE_COMMIT: null, SELO_COMMIT_MESSAGE: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_MERGE: null, SELO_REFLECTION: null, SELO_TARGET: null };
   const project = (values: Partial<Record<keyof typeof none, string>>, choice: ProjectChoice = "custom") => ({ path: "p", state: "ok" as const, error: null, values: { ...none, ...values }, inherited: levels, effective: levels, outputStyle: { value: null as string | null, inherited: "Concise" }, choice, warning: null });
 
   it("shows « Hérité » for a key the file lacks, its value, and an unknown or empty one as the default (settings BR-08, BR-32)", () => {

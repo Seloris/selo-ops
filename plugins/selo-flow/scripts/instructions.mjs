@@ -5,12 +5,15 @@
 // context of the session and of each subagent, under Claude Code's cap on a hook's context (MAX_CONTEXT): the home's
 // CLAUDE.md whole when it fits (else its head and a line to read it whole), each rule file as one line to read (a
 // path-scoped one with its paths). A worktree whose companion is not made gets one line: how to make it. A component's instructions
-// (`.selo/components/{name}.md`) are not given: the skills read them from the manifest's `file`. Nothing in an
-// attached project (Claude Code loads its files itself), outside a selo project, or on bad input. Always exits 0.
+// (`.selo/components/{name}.md`) are not given: the skills read them from the manifest's `file`. In any selo project,
+// attached or detached, the person's SELO_COMMIT_MESSAGE `short` or `subject` (scripts/settings.mjs) is added as one
+// paragraph, so that a commit made without a skill follows it too (`settings` BR-40). Nothing else in an attached project
+// (Claude Code loads its files itself), nothing outside a selo project or on bad input. Always exits 0.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findPlanning, findRoot, missingCompanion, seloHome, vaultOf } from "./manifest.mjs";
+import { seloSettings } from "./settings.mjs";
 
 // A rule file's front matter: its `description` and `paths` (block list or inline), or null without one.
 const frontMatter = (text) => {
@@ -77,13 +80,24 @@ export function instructions(cwd) {
   return `${head}${intro}${part.trimEnd()}${cut}${tail}`;
 }
 
-// The hook's output for one event, or null. Never throws.
-export function hookOutput(event) {
+// What a commit says under its subject, for the two styles that shorten it; `detailed` is the rules' own, no note. A few
+// hundred characters, added past MAX_CONTEXT but under Claude Code's cap.
+const BODY = { subject: "nothing: the subject alone", short: "one or two lines, what changed and why" };
+const commitNote = (style) =>
+  BODY[style]
+    ? `selo commit messages (SELO_COMMIT_MESSAGE=${style}, the person's setting): in every commit you make in this project, with a selo skill or without, the body under the subject is ${BODY[style]}. The \`Spec:\` line (and a companion commit's \`Code:\` line) stays where this project's commits carry one, as do the trailers; they do not count. This wins over any selo rule, skill or CLAUDE.md that asks for stages, decisions or details in a commit's body: list them (Business decisions, Technical defaults, conflicts resolved) in your report instead. It only shortens: it never adds a body the project's commits do not use, and a body the team's own convention requires (\`docs/CONTRIBUTING.md\`, « Team commits », a commit check) stays, as short as that convention allows.`
+    : null;
+
+// The hook's output for one event, or null. `env`: the person's settings. Never throws.
+export function hookOutput(event, env = process.env) {
   try {
     const name = event?.hook_event_name;
     if (name !== "SessionStart" && name !== "SubagentStart") return null;
-    const text = instructions(event.cwd ?? process.cwd());
-    return text === null ? null : { hookSpecificOutput: { hookEventName: name, additionalContext: text } };
+    const cwd = event.cwd ?? process.cwd();
+    const given = instructions(cwd);
+    const note = given !== null || findRoot(cwd) !== null ? commitNote(seloSettings(env).commitMessage) : null;
+    const text = [given, note].filter(Boolean).join("\n\n");
+    return text === "" ? null : { hookSpecificOutput: { hookEventName: name, additionalContext: text } };
   } catch {
     return null;
   }

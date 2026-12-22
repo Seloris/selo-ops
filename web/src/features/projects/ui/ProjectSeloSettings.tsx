@@ -28,11 +28,11 @@ export interface SeloSettingsState {
 
 const flowWord = (setting: FlowSetting, value: string) => t(`settings.flow.${setting.name}.${value}` as MessageKey);
 const byName = (name: string) => FLOW.filter((f) => f.name === name);
-// projects FR-26: the nine flow settings in three themes; « Verbosité des agents » closes « Questions et réflexion »,
+// projects FR-26: the ten flow settings in three themes; « Verbosité des agents » closes « Questions et réflexion »,
 // « Branche cible » « Commits et branches ».
 const THEMES = [
   { title: "projects.flow.theme.questions", settings: [...byName("questions"), ...byName("reflection")], hasTarget: false, hasStyle: true },
-  { title: "projects.flow.theme.commits", settings: [...byName("commits"), ...byName("singleCommit"), ...byName("worktree")], hasTarget: true, hasStyle: false },
+  { title: "projects.flow.theme.commits", settings: [...byName("commits"), ...byName("singleCommit"), ...byName("commitMessage"), ...byName("worktree")], hasTarget: true, hasStyle: false },
   { title: "projects.flow.theme.reviews", settings: [...byName("review"), ...byName("codeReview"), ...byName("merge")], hasTarget: false, hasStyle: false },
 ] as const satisfies readonly { title: MessageKey; settings: FlowSetting[]; hasTarget: boolean; hasStyle: boolean }[];
 

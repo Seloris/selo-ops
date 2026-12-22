@@ -23,6 +23,7 @@ const NONE: Values = {
   SELO_QUESTIONS: null,
   SELO_COMMITS: null,
   SELO_SINGLE_COMMIT: null,
+  SELO_COMMIT_MESSAGE: null,
   SELO_WORKTREE: null,
   SELO_REVIEW: null,
   SELO_CODE_REVIEW: null,
@@ -34,6 +35,7 @@ const LEVELS: Levels = {
   SELO_QUESTIONS: "business",
   SELO_COMMITS: "auto",
   SELO_SINGLE_COMMIT: "off",
+  SELO_COMMIT_MESSAGE: "short",
   SELO_WORKTREE: "always",
   SELO_REVIEW: "useful",
   SELO_CODE_REVIEW: "useful",
@@ -111,8 +113,8 @@ describe("localSettingsLine", () => {
   });
 
   it("names the settings the file sets, and that git ignores it", () => {
-    expect(localSettingsLine({ isPresent: true, isIgnored: true }, own({ ...NONE, SELO_COMMITS: "ask", SELO_CODE_REVIEW: "useful" }), false)).toEqual({
-      text: "2 réglages posés : Commits, Relecture du code · ignoré par git",
+    expect(localSettingsLine({ isPresent: true, isIgnored: true }, own({ ...NONE, SELO_COMMITS: "ask", SELO_COMMIT_MESSAGE: "short", SELO_CODE_REVIEW: "useful" }), false)).toEqual({
+      text: "3 réglages posés : Commits, Message de commit, Relecture du code · ignoré par git",
       tone: "ok",
     });
   });
@@ -140,11 +142,11 @@ describe("localSettingsLine", () => {
 
 describe("inheritedLine", () => {
   it("counts the values « Hérité » shows and names the first three", () => {
-    expect(inheritedLine(LEVELS)).toBe("9 valeurs : Questions Métier, Commits Seuls, Un seul commit Non…");
+    expect(inheritedLine(LEVELS)).toBe("10 valeurs : Questions Métier, Commits Seuls, Un seul commit Non…");
   });
 
   it("counts « Branche cible » when it is set, by its branch", () => {
-    expect(inheritedLine({ ...LEVELS, SELO_TARGET: "develop" })).toBe("10 valeurs : Questions Métier, Commits Seuls, Un seul commit Non…");
+    expect(inheritedLine({ ...LEVELS, SELO_TARGET: "develop" })).toBe("11 valeurs : Questions Métier, Commits Seuls, Un seul commit Non…");
   });
 });
 
@@ -154,10 +156,10 @@ describe("changedCount and flowHeadText", () => {
     expect(changedCount(own({ ...NONE, SELO_COMMITS: "ask", SELO_TARGET: "develop" }))).toBe(2);
   });
 
-  it("heads « Réglages avancés » with its ten settings, and the changed ones when there are", () => {
-    expect(flowHeadText(0)).toBe("Réglages avancés · 10");
-    expect(flowHeadText(1)).toBe("Réglages avancés · 10 · 1 changé");
-    expect(flowHeadText(2)).toBe("Réglages avancés · 10 · 2 changés");
+  it("heads « Réglages avancés » with its eleven settings, and the changed ones when there are", () => {
+    expect(flowHeadText(0)).toBe("Réglages avancés · 11");
+    expect(flowHeadText(1)).toBe("Réglages avancés · 11 · 1 changé");
+    expect(flowHeadText(2)).toBe("Réglages avancés · 11 · 2 changés");
   });
 });
 

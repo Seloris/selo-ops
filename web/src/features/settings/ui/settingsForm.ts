@@ -27,6 +27,7 @@ export const FLOW: readonly FlowSetting[] = [
   { key: "SELO_QUESTIONS", name: "questions", values: ["none", "unforeseen", "business", "all"], fallback: "all" },
   { key: "SELO_COMMITS", name: "commits", values: ["auto", "ask"], fallback: "ask" },
   { key: "SELO_SINGLE_COMMIT", name: "singleCommit", values: ["on", "off"], fallback: "off" },
+  { key: "SELO_COMMIT_MESSAGE", name: "commitMessage", values: ["subject", "short", "detailed"], fallback: "detailed" },
   { key: "SELO_WORKTREE", name: "worktree", values: ["always", "never"], fallback: "never" },
   { key: "SELO_REVIEW", name: "review", values: ["useful", "always"], fallback: "useful" },
   { key: "SELO_CODE_REVIEW", name: "codeReview", values: ["no", "open", "useful", "always"], fallback: "useful" },

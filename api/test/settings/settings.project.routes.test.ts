@@ -11,7 +11,7 @@ import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, rootKeyOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
-// A project's own selo settings: the nine flow settings in its `.claude/settings.local.json` (`settings` BR-08, BR-32 to BR-34).
+// A project's own selo settings: the ten flow settings in its `.claude/settings.local.json` (`settings` BR-08, BR-32 to BR-34).
 
 const slash = (path: string) => path.replace(/\\/g, "/");
 
@@ -45,9 +45,9 @@ describe("project settings routes", () => {
     ctx.seed.project(buildProjectFile({ root, baseBranch: "main" }));
   });
 
-  const NO_VALUES = { SELO_QUESTIONS: null, SELO_COMMITS: null, SELO_SINGLE_COMMIT: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_MERGE: null, SELO_TARGET: null, SELO_REFLECTION: null };
+  const NO_VALUES = { SELO_QUESTIONS: null, SELO_COMMITS: null, SELO_SINGLE_COMMIT: null, SELO_COMMIT_MESSAGE: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_MERGE: null, SELO_TARGET: null, SELO_REFLECTION: null };
   // `settings` BR-32: each setting's default while set nowhere.
-  const DEFAULTS = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_SINGLE_COMMIT: "off", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "useful", SELO_MERGE: "ask", SELO_TARGET: null, SELO_REFLECTION: "notes" };
+  const DEFAULTS = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_SINGLE_COMMIT: "off", SELO_COMMIT_MESSAGE: "detailed", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "useful", SELO_MERGE: "ask", SELO_TARGET: null, SELO_REFLECTION: "notes" };
   // `settings` BR-33: the former « Merge automatique », as Selo Ops' data held it.
   const automerge = (ids: string[]) => ctx.db.insert(appSettings).values({ key: "automerge", value: ids });
   const automerged = async () => (await ctx.db.select().from(appSettings).where(eq(appSettings.key, "automerge")))[0]?.value;
@@ -93,6 +93,7 @@ describe("project settings routes", () => {
       ["SELO_QUESTIONS", ["none", "unforeseen", "business", "all"]],
       ["SELO_COMMITS", ["auto", "ask"]],
       ["SELO_SINGLE_COMMIT", ["on", "off"]],
+      ["SELO_COMMIT_MESSAGE", ["subject", "short", "detailed"]],
       ["SELO_WORKTREE", ["always", "never"]],
       ["SELO_REVIEW", ["useful", "always"]],
       ["SELO_CODE_REVIEW", ["no", "open", "useful", "always"]],
@@ -114,8 +115,8 @@ describe("project settings routes", () => {
     // `settings` BR-32: as the selo plugin reads the merged env, the project's file laid over the user file.
     it("reads an unknown or empty value as its default over the user file's, as the plugin does, a bad branch as the base", async () => {
       // Arrange
-      ctx.settings.write(JSON.stringify({ env: { SELO_QUESTIONS: "none", SELO_WORKTREE: "always", SELO_TARGET: "develop" } }));
-      writeLocal(JSON.stringify({ env: { SELO_QUESTIONS: "some", SELO_WORKTREE: "", SELO_TARGET: "--force", SELO_SINGLE_COMMIT: "yes" } }));
+      ctx.settings.write(JSON.stringify({ env: { SELO_QUESTIONS: "none", SELO_WORKTREE: "always", SELO_COMMIT_MESSAGE: "short", SELO_TARGET: "develop" } }));
+      writeLocal(JSON.stringify({ env: { SELO_QUESTIONS: "some", SELO_WORKTREE: "", SELO_TARGET: "--force", SELO_SINGLE_COMMIT: "yes", SELO_COMMIT_MESSAGE: "long" } }));
 
       // Act
       const settings = await read();
@@ -534,6 +535,7 @@ describe("project settings routes", () => {
       ["SELO_QUESTIONS", ["none", "unforeseen", "business", "all"]],
       ["SELO_COMMITS", ["auto", "ask"]],
       ["SELO_SINGLE_COMMIT", ["on", "off"]],
+      ["SELO_COMMIT_MESSAGE", ["subject", "short", "detailed"]],
       ["SELO_WORKTREE", ["always", "never"]],
       ["SELO_REVIEW", ["useful", "always"]],
       ["SELO_CODE_REVIEW", ["no", "open", "useful", "always"]],

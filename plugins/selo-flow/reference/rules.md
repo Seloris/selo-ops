@@ -163,6 +163,16 @@ For a team repository where the person works with selo and the team sees nothing
 
 A commit that needs the person's yes shows its exact message (subject and body) in a code block, as the last text of the turn, in the same message as the question or the call that shows it (a next-step box with a yes button is fine); never a bare "Commit?". The yes approves the commit and its message. A commit made without a question (a stage) uses the subject announced beforehand: the blueprint's Stages line, or the one stated before coding; when the work drifted, the report says the subject used and why.
 
+**The message style**, the person's `SELO_COMMIT_MESSAGE`, for all their projects or for one (`node ${CLAUDE_PLUGIN_ROOT}/scripts/settings.mjs`: `commitMessage`, read before a work's first commit, never guessed), says what comes under the subject, in every commit of every lane, whatever body a rule or a skill describes:
+
+- `detailed` (default): the body as each rule and skill describes it;
+- `short`: one or two lines, what changed and why;
+- `subject`: nothing.
+
+It only shortens: it never adds a body the project's commits do not use, and a body the team's own convention requires (`docs/CONTRIBUTING.md`, « Team commits », a commit check) stays, as short as that convention allows.
+
+The `Spec:` line stays at every style wherever this project's commits carry one (**The `Spec:` line**; a detached project's own commits have none, except under `planning: project`), as do a companion commit's `Code:` line and the trailers: each on its own line, none counted. What a shorter style leaves out is not lost: the Business decisions, a fastlane's Technical defaults (a blueprint holds its own) and the conflicts resolved, with their choices, are listed one line each in the work's report, after its counted lines, a subagent's for its orchestrator to relay; the landing shown by the worktree session gives the Business decisions, as at every style. The person's yes covers the message as shown, already in its style.
+
 ## Subagents
 
 The session leads: it plans, decides, writes. Each subagent is spawned with its role's model and effort from the resolved manifest's `models` and `efforts`, settings of the person, not of the project: `SELO_MODELS` (the preset, `standard` by default), `SELO_MODEL_{ROLE}` and `SELO_EFFORT_{ROLE}` in the `env` block of `~/.claude/settings.json` (`docs/manifest.md`, "Models"; a new session after a change):
@@ -183,7 +193,7 @@ Put the role first in the spawn's description (`runner · web tests`). A bluepri
 
 ## Decisions
 
-Recorded in two lists, in the blueprint (in the fastlane, in the commit body and the report): **Business decisions** (at most five: a rule, a label, a scope, a new page or domain sheet, what the person would want to check) and **Technical defaults** (the rest, one line each), `- {question} → {answer} ({reason})`. Those `build` takes go under `### Decided during build` (`rules-blueprint.md`). A spec holds no decisions.
+Recorded in two lists, in the blueprint (in the fastlane, in the commit body and the report; under a shorter message style, the report alone: **Commits**): **Business decisions** (at most five: a rule, a label, a scope, a new page or domain sheet, what the person would want to check) and **Technical defaults** (the rest, one line each), `- {question} → {answer} ({reason})`. Those `build` takes go under `### Decided during build` (`rules-blueprint.md`). A spec holds no decisions.
 
 ## Writing code
 

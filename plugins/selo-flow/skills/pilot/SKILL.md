@@ -49,7 +49,7 @@ Options, at the end of the prompt, in this order when combined: ` --mockup {file
 
 1. `node ${CLAUDE_PLUGIN_ROOT}/scripts/landing.mjs land {worktree…}` without `--yes`: for each `would land`, the landing shown, its commit message (subject and body) in a code block, as the last text with the question. No question with ` --yes` on the prompt (a landing request from Selo Ops) or under `SELO_MODE=auto` (`node ${CLAUDE_PLUGIN_ROOT}/scripts/settings.mjs`; autonomous mode is no yes): straight to step 2. Several names are chained: each is checked against what the ones before it would leave.
 2. On the yes: the same command with `--yes`. Each result reported; a `kept: …` worktree and a pruned entry said, not an error.
-3. A non-zero exit is handled as step 4's exit codes say (`3`: `landing.mjs resync {worktree}`, its conflicts resolved in the worktree and `git -C {worktree path} add`ed, `spec-check --renumber` on each sheet with duplicates, `resync` again with a `--note`, then `land` again, the names after it going on; `4`, `5`, `6`, `1`: stop, the reason said).
+3. A non-zero exit is handled as step 4's exit codes say (`3`: `landing.mjs resync {worktree}`, its conflicts resolved in the worktree and `git -C {worktree path} add`ed, `spec-check --renumber` on each sheet with duplicates, `resync` again, with a `--note` under the `detailed` message style only (`rules.md`, **Commits**; else the conflicts, the choices and the ids renumbered go in the report), then `land` again, the names after it going on; `4`, `5`, `6`, `1`: stop, the reason said).
 
 The done footer gives each landed commit `· merged into {baseBranch} · not pushed`.
 
