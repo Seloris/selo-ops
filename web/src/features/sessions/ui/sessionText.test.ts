@@ -47,6 +47,8 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     id: "s1",
     review: null,
     guidedReview: null,
+    guidedLaunch: null,
+    launchedReview: null,
     projectId: "p",
     branch: null,
     folder: "~/code/p",
@@ -195,6 +197,7 @@ describe("a guided review's words (`session` BR-97, sessions-live FR-228)", () =
     isResuming: false,
     lane: "fastlane",
     base: null,
+    isLaunched: false,
     checks: { tests: null, browser: null },
     files: [file("a.ts", "validated"), file("b.ts", "to-read"), file("c.ts", "changed"), file("d.ts", "commented")],
     at: ago(1),
@@ -215,6 +218,12 @@ describe("a guided review's words (`session` BR-97, sessions-live FR-228)", () =
   it("carries « Relecture · v/N », and « reprend tes retours » while the session works on them", () => {
     expect(guidedChipOf(buildSession({ state: "turn-ended", guidedReview: review() }))).toEqual({ label: "Relecture · 1/4", detail: null });
     expect(guidedChipOf(buildSession({ state: "working", guidedReview: review({ isWaiting: false, isResuming: true }) }))).toEqual({ label: "Relecture · 1/4", detail: "reprend tes retours" });
+  });
+
+  it("says « Relecture en préparation » while a launched one's list is rebuilt, nothing once it failed (FR-246)", () => {
+    const launched = (state: "preparing" | "failed") => buildSession({ state: "job-done", launchedReview: { state, failure: null, detail: null, fileCount: 3, isMerged: false, followUpId: null, at: "2026-12-22T10:00:00.000Z" } });
+    expect(guidedChipOf(launched("preparing"))).toEqual({ label: "Relecture en préparation", detail: null });
+    expect(guidedChipOf(launched("failed"))).toBeNull();
   });
 
   it("is no chip for a session without a guided review, one of the former step-by-step included", () => {
@@ -459,6 +468,11 @@ describe("actionErrorText (sessions-live FR-64, FR-65)", () => {
   it("keeps the problem's detail for any other code, and a fallback with none", () => {
     expect(actionErrorText("not_found", "Session x does not exist")).toBe("Session x does not exist");
     expect(actionErrorText(null, "")).toBe("L’API ne répond pas.");
+  });
+
+  it("says why a launched guided review refuses the archive (`project` BR-55)", () => {
+    expect(actionErrorText("guided_edited", "API detail")).toContain("« Finir sans moi »");
+    expect(actionErrorText("guided_sending", "API detail")).toContain("en cours d’envoi");
   });
 });
 
@@ -1000,7 +1014,7 @@ describe("endingText", () => {
 
   it("gives the recap's first line and the last commit, then « en file de merge » once registered", () => {
     expect(endingText(done)).toBe("a1b2c3d4 · Tag ajouté · feat(home): tag");
-    expect(endingText({ ...done, landingEntry: { worktree: "tags", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false } })).toBe("en file de merge · a1b2c3d4 · Tag ajouté · feat(home): tag");
+    expect(endingText({ ...done, landingEntry: { worktree: "tags", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } })).toBe("en file de merge · a1b2c3d4 · Tag ajouté · feat(home): tag");
   });
 
   it("gives nothing with no recap, or in another state", () => {

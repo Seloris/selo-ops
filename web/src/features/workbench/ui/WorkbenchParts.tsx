@@ -15,7 +15,7 @@ import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
 import { startsFolded, type PrFile } from "./prFiles.ts";
-import { queueCount, statusColor, statusLabel, statusOf, trainOf, type LandingEntry, type LaunchAvailability, type RunningLanding } from "./workbenchView.ts";
+import { heldTextOf, isRetained, queueCount, statusColor, statusLabel, statusOf, trainOf, type LandingEntry, type LaunchAvailability, type RunningLanding } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 
 export const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
@@ -288,7 +288,7 @@ export function LandingQueue({
   }
   const train = trainOf(waiting, checked);
   // « Merger la sélection » while two checked entries still wait, even every waiting one; a held one never counts (FR-75).
-  const isSelection = waiting.filter((e) => checked.has(e.worktree) && !e.isHeld).length >= 2;
+  const isSelection = waiting.filter((e) => checked.has(e.worktree) && !isRetained(e)).length >= 2;
   const toggle = (worktree: string, isOn: boolean) =>
     setChecked((current) => {
       const next = new Set(current);
@@ -345,12 +345,13 @@ export function LandingQueue({
               </li>
             )}
             {waiting.map((e) => {
-              const reviewer = e.isHeld ? reviewSessionOf(e) : null;
+              const isHeld = isRetained(e);
+              const reviewer = isHeld ? reviewSessionOf(e) : null;
               return (
                 <li key={e.worktree} className={styles.queueItem}>
                   <Checkbox
-                    checked={!e.isHeld && checked.has(e.worktree)}
-                    disabled={e.isHeld}
+                    checked={!isHeld && checked.has(e.worktree)}
+                    disabled={isHeld}
                     aria-label={t("workbench.train.check", { worktree: e.worktree })}
                     onChange={(event) => toggle(e.worktree, event.target.checked)}
                   />
@@ -358,15 +359,9 @@ export function LandingQueue({
                   <Tag size="sm" color={statusColor(statusOf(e))}>
                     {statusLabel(statusOf(e))}
                   </Tag>
-                  {/* FR-75: a held entry says why, and « Relire » opens its session's review (`project` BR-20). */}
-                  {e.isHeld ? (
-                    <span className={`${styles.queueSubject} ${styles.held}`}>
-                      {t("workbench.queue.held", {
-                        reason: reviewer?.isCorrecting
-                          ? t("workbench.queue.heldCorrecting")
-                          : (e.review?.reason ?? t(e.isReviewUnreadable ? "workbench.queue.heldUnreadable" : "workbench.queue.heldNoReason")),
-                      })}
-                    </span>
+                  {/* FR-75: a held entry says why, and « Relire » opens its session's review (`project` BR-20, BR-55). */}
+                  {isHeld ? (
+                    <span className={`${styles.queueSubject} ${styles.held}`}>{heldTextOf(e, reviewer?.isCorrecting === true)}</span>
                   ) : (
                     <span className={styles.queueSubject}>{e.subject}</span>
                   )}

@@ -21,7 +21,7 @@ describe("the shown state of a review (`session` BR-93)", () => {
 });
 
 describe("shownReviewOf (`session` BR-94, `project` BR-20)", () => {
-  const ENTRY = { worktree: "w", status: "ready" as const, isHeld: true, sha: "a1b2c3d", review: { kind: "code" as const, reason: "migration", points: [] }, isReviewUnreadable: false };
+  const ENTRY = { worktree: "w", status: "ready" as const, isHeld: true, sha: "a1b2c3d", review: { kind: "code" as const, reason: "migration", points: [] }, isReviewUnreadable: false, isInGuidedReview: false };
 
   it("gives the run's review while it waits, else a held entry's whatever the run, else none", () => {
     expect(shownReviewOf(session("a"))).toEqual(REVIEW);
@@ -34,7 +34,7 @@ describe("shownReviewOf (`session` BR-94, `project` BR-20)", () => {
     // A corrections pass at work: nothing to validate until its footer.
     expect(shownReviewOf(session("a", { state: "working", review: null, landingEntry: ENTRY }))).toBeNull();
     // An entry held for an unreadable review shows a review to validate, with no points.
-    expect(shownReviewOf(session("a", { state: "turn-ended", review: null, landingEntry: { ...ENTRY, review: null, isReviewUnreadable: true } }))).toEqual({ kind: "functional", reason: null, points: [], isValidated: false, pass: 1, reviewedSha: null });
+    expect(shownReviewOf(session("a", { state: "turn-ended", review: null, landingEntry: { ...ENTRY, review: null, isReviewUnreadable: true, isInGuidedReview: false } }))).toEqual({ kind: "functional", reason: null, points: [], isValidated: false, pass: 1, reviewedSha: null });
     expect(shownReviewOf(session("a", { state: "turn-ended", review: null, landingEntry: { ...ENTRY, review: null } }))).toBeNull();
   });
 });
@@ -97,7 +97,7 @@ describe("reviewPositionOf (sessions-live FR-216)", () => {
   });
 
   it("counts a held entry's session whose run shows no review waiting (`project` BR-20)", () => {
-    const held = session("held", { state: "turn-ended", review: null, landingEntry: { worktree: "w", status: "ready", isHeld: true, sha: "a1b2c3d", review: null, isReviewUnreadable: true } });
+    const held = session("held", { state: "turn-ended", review: null, landingEntry: { worktree: "w", status: "ready", isHeld: true, sha: "a1b2c3d", review: null, isReviewUnreadable: true, isInGuidedReview: false } });
     expect(reviewPositionOf([session("a"), held], "held")).toEqual({ index: 2, count: 2, nextId: "a" });
     expect(reviewPositionOf([session("a"), held], "a")).toEqual({ index: 1, count: 2, nextId: "held" });
   });
@@ -146,7 +146,7 @@ describe("lineTotals (sessions-live FR-217)", () => {
 
 describe("reviewErrorText (`session` BR-94)", () => {
   it("words a known refusal in the page's words, any other with the API's message", () => {
-    for (const code of ["run_changed", "review_not_pending", "corrections_empty"]) expect(reviewErrorText(code, "api")).not.toBe("api");
+    for (const code of ["landing_guided_review", "run_changed", "review_not_pending", "corrections_empty"]) expect(reviewErrorText(code, "api")).not.toBe("api");
     expect(reviewErrorText("other", "api")).toBe("api");
     // The corrections go as a reply: its refusals in the reply's words, the CLI mode off in French.
     expect(reviewErrorText("cli_launch_off", "« Lancer les sessions en CLI » is off")).toBe("Le mode CLI est désactivé : active « Lancer les sessions en CLI » dans Réglages pour envoyer les corrections.");

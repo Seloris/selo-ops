@@ -128,6 +128,7 @@ export function createCleanupService({
   projects,
   liveFolders,
   isLandingRunning,
+  guidedHolds,
   alive = isPidAlive,
 }: {
   projects: Pick<ProjectService, "baseOf" | "landings" | "list">;
@@ -135,6 +136,8 @@ export function createCleanupService({
   liveFolders: () => Promise<string[]>;
   // `session` BR-49: a landing session of the project running or starting writes the same repository.
   isLandingRunning: (projectId: string) => Promise<boolean>;
+  // `project` BR-55: the worktrees (`pathKey`) held by a launched guided review.
+  guidedHolds: () => Promise<ReadonlySet<string>>;
   alive?: (pid: number) => boolean;
 }) {
   const read = async (projectId: string, withSizes: boolean) => {
@@ -153,6 +156,7 @@ export function createCleanupService({
     const entries = new Set(projects.landings(projectId).entries.map((e) => pathKey(e.path)));
     const running = (projects.list().projects.find((p) => p.id === projectId)?.slots ?? []).filter((s) => s.isRunning).map((s) => pathKey(s.root));
     const live = await liveFolders();
+    const holds = await guidedHolds();
     const candidates = parseWorktrees(listed.out)
       .slice(1)
       .filter((w): w is ListedWorktree & { branch: string; head: string } => {
@@ -167,6 +171,7 @@ export function createCleanupService({
         const key = pathKey(w.path);
         const skipOf = async (): Promise<Skip | null> => {
           if (entries.has(key)) return "merge_queue";
+          if (holds.has(key)) return "guided_review";
           if (live.some((f) => inside(f, key))) return "live_session";
           if (running.includes(key)) return "running_app";
           if (w.lock !== null && !isStaleClaudeLock(w.lock, alive)) return CLAUDE_LOCK.test(w.lock) ? "live_session" : "locked";

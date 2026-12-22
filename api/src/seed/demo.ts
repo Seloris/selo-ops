@@ -16,12 +16,12 @@ import { QA_MALFORMED, QA_NO_REPORT, QA_REPORTED, QA_RUNNING, seedQaRuns, seedQa
 import { seedBugReports, seedBugResearchTranscript, seedQuestions } from "./demo.questions.js";
 import { seedQuestionSheets } from "./demo.sheets.js";
 import { seedWaits } from "./demo.waits.js";
-import { GUIDED_SESSIONS, guidedMarkOf, seedGuidedReadings, writeGuidedWorktrees, type DemoGuidedSession } from "./demo.guided.js";
+import { GUIDED_SESSIONS, guidedMarkOf, LAUNCH_FAILED, LAUNCH_MERGED, LAUNCH_OPEN, seedGuidedReadings, seedLaunchedReview, writeGuidedWorktrees, writeMergedWorks, type DemoGuidedSession } from "./demo.guided.js";
 import { historySessions } from "./demo.stats.js";
 import { createProjectScratchpadRepository } from "../features/projects/projects.repository.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
 import { createNotificationRepository } from "../features/push/push.repository.js";
-import { createSessionArchiveRepository, createSessionFileReadingRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionFileReadingRepository, createSessionLandingRepository, createSessionLaunchedReviewRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import { createSessionStepRepository } from "../features/tickets/tickets.repository.js";
 import type { Clock } from "../shared/clock.js";
@@ -114,9 +114,9 @@ const HARBOR_RESEARCHER = "5e2b8d4f-7a1c-4f93-b6e0-2d9c4a7f1b38";
 const HARBOR_BUG_RESEARCH = "a1c7e5f3-2b8d-4e69-9f04-5d3b7a1e8c62";
 const HARBOR_BUG_RESEARCH_RUNNING = "f3b9d7c5-4e1a-4c82-8b26-7e5d9c3a1f04";
 const REVIEW_FUNCTIONAL = "e2a4c6f8-1b3d-4e5f-8a7b-9c0d1e2f3a41";
-const REVIEW_CODE = "f3b5d7e9-2c4e-4f60-9b8c-0d1e2f3a4b52";
+const REVIEW_CODE = LAUNCH_OPEN;
 const REVIEW_PLAN = "a4c6e8f0-3d5f-4a71-8c9d-1e2f3a4b5c63";
-const DONE_WITHOUT_REVIEW = "b5d7f9a1-4e6a-4b82-9d0e-2f3a4b5c6d74";
+const DONE_WITHOUT_REVIEW = LAUNCH_MERGED;
 // `sessions-live` FR-178: the size guide's session, Job done with a « Prêt » landing, shows its end under the orchestrator.
 const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18", "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845"];
 
@@ -321,7 +321,7 @@ const SESSIONS: DemoSession[] = [
     request: "Trier les produits par nouveauté", model: SONNET, effort: "medium", perms: "acceptEdits", blockers: [],
     recap: "Le catalogue se trie par nouveauté, la plus récente d’abord.", commits: [{ sha: "2d7a4e1", subject: "feat(catalog): sort by newest" }],
     files: ["web/src/features/catalog/ui/SortMenu.tsx"], review: { kind: "none", reason: "rien de risqué (1 fichier), aucun choix pris sans toi" } },
-  { id: "a9c7e215-3f8b-4d06-b2e4-61d0f5a8c793", project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 540,
+  { id: LAUNCH_FAILED, project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 540,
     request: "Le filtre par taille se vide quand on revient en arrière", model: SONNET, effort: "medium", perms: "acceptEdits", blockers: [],
     recap: "Le filtre par taille garde la sélection après un retour arrière.",
     commits: [{ sha: "c7d21f0", subject: "fix(catalog): keep size filter on back navigation" }],
@@ -454,7 +454,7 @@ const USAGE: Record<string, DemoUsage> = {
   "7c3a9e51-0f2b-4d84-a6e7-b19d4c2f8a03": { scale: 1_234_567, model: OPUS, prompts: 6, isProvisional: true, agents: [HAIKU, OPUS] },
   "3f9c2a71-5b0e-4d8a-9c1f-a2e7b6d40c13": { scale: 4_800_000, model: OPUS, prompts: 50, agents: [HAIKU] },
   "5a6e3d92-81bf-4c07-9e2a-d4f1b0c87e36": { scale: 2_600_000, model: OPUS, prompts: 3, isPartial: true, agents: [null] },
-  "a9c7e215-3f8b-4d06-b2e4-61d0f5a8c793": { scale: 34_000, model: SONNET, prompts: 2, hasUntimedPrompt: true },
+  [LAUNCH_FAILED]: { scale: 34_000, model: SONNET, prompts: 2, hasUntimedPrompt: true },
   "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58": { scale: 999, model: SONNET, prompts: 1 },
   // sessions-live FR-185: the dev agent's turn, its Selo Ops tools in « Outils » (`seedDevAgentExchange`).
   [ORCHESTRATOR]: {
@@ -725,6 +725,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
 
   // `project` BR-01: each project's planning, its worktrees' own blueprints in their folder.
   const worktreeRootOf = (project: string, name: string) => `${ROOT}/${project}/.claude/worktrees/${name}`;
+  for (const [demo, real] of writeMergedWorks(`${ROOT}/atelier-web`)) realShas.set(demo, real);
   const returnsLabelSha = writeReviewWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", "returns-label"), "returns-label");
   if (returnsLabelSha !== null) realShas.set("8c2f0a5", returnsLabelSha);
   const guidedBases = writeGuidedWorktrees(`${ROOT}/atelier-web`, (name) => worktreeRootOf("atelier-web", name));
@@ -853,6 +854,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // waits until the person turns the CLI mode on; the demo never starts a monitor, it records one of its sessions.
   await appSettings.setBugMonitor(true);
   await seedGuidedReadings(createSessionFileReadingRepository(db), now);
+  await seedLaunchedReview(createSessionLaunchedReviewRepository(db), now);
   await appSettings.write("bugMonitorState", { sessionId: BUG_MONITOR, events: [] });
   const bugIds = seedBugs(folders.bugsDir, ROOT, at);
   // `dev-agent` BR-10: harbor-mobile's orchestrator is its dev agent, so that its Dashboard Projet's ideas offer « Confier au dev ».
@@ -1018,7 +1020,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
 
 const DEMO_SELO_FEED_VERSION = "3.13.0";
 // `project` BR-38: the versions developed in the demo's selo-ops, which holds the « selo » marketplace.
-const DEMO_SELO_FLOW_VERSION = "3.23.0";
+// `session` BR-109: at least the one whose `guided` takes a launched review's corrections (`GUIDED_PLUGIN_MIN`).
+const DEMO_SELO_FLOW_VERSION = "3.27.0";
 // `project` BR-40: each project's selo version; atelier-web's manifest gives none. Two are behind (`project` BR-44): ledger-api's
 // update starts, harbor-mobile's is refused while its release train runs.
 export const DEMO_SELO_OF: Record<string, string | null> = { "selo-ops": DEMO_SELO_FLOW_VERSION, "ledger-api": "3.10.0", "harbor-mobile": "3.12.0", "atelier-web": null };
@@ -1056,11 +1059,11 @@ function seedInstalledPlugins(file: string, root: string) {
     installPath: `${root}/.plugins/${version}`,
     version,
   });
-  const [first, second] = Object.keys(PROJECTS);
+  const [first, second, third] = Object.keys(PROJECTS);
   writeJson(dirname(file), basename(file), {
     version: 2,
     plugins: {
-      "selo-flow@selo": [entry(DEMO_SELO_FLOW_VERSION, `${root}/${first}`), entry("3.21.1", `${root}/${second}`)],
+      "selo-flow@selo": [entry(DEMO_SELO_FLOW_VERSION, `${root}/${first}`), entry("3.21.1", `${root}/${second}`), entry(DEMO_SELO_FLOW_VERSION, `${root}/${third}`)],
       "selo-feed@selo": [entry(DEMO_SELO_FEED_VERSION)],
     },
   });

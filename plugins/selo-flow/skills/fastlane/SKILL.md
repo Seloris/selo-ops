@@ -1,18 +1,19 @@
 ---
 name: fastlane
 description: "Implement a development request directly (feature, change, bug fix) on one page and every component behind it, no blueprint: test-first, spec delta in the same commit, one review, the suites and the browser test at the end. Use for a fix or a change of one page, about 300 lines or less; a new page or entity, or several pages, goes to the blueprint."
-argument-hint: "{request} [--iterate] [--mockup {file}] [--single-commit] [--no-browser] [--model {model}] [--effort {level}] [--guided-review] [--worktree [{name}]] [--questions {none|unforeseen|business|all}] [--review {findings | none}] [--browser {gaps | none}]"
+argument-hint: "{request} | guided {list file}: {message} [--iterate] [--mockup {file}] [--single-commit] [--no-browser] [--model {model}] [--effort {level}] [--guided-review] [--worktree [{name}]] [--questions {none|unforeseen|business|all}] [--review {findings | none}] [--browser {gaps | none}]"
 ---
 
 # Fastlane
 
-Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` first, and `rules-ops.md` when you talk to the person, `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-single-commit.md` with ` --single-commit` or ` --guided-review` (or the person's `SELO_SINGLE_COMMIT=on`), `rules-run.md` for the browser test and ` --iterate`, `rules-autonomous.md` with ` --questions`, `rules-guided-review.md` with ` --guided-review`, `rules-landing.md` at step 12 (all in `reference/`), and `iterate.md` beside this file with ` --iterate`. Then the manifest: the `stages` order, each component's `layers`, `commands` (`build`, `test`, `lint`, `prepare`, `handoff`, `integration_tests`, `demo`, `serve`), `handoff` file, `url`, `serveUrl`, `demoUrl`.
+Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` first, and `rules-ops.md` when you talk to the person, `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-single-commit.md` with ` --single-commit` or ` --guided-review` (or the person's `SELO_SINGLE_COMMIT=on`), `rules-run.md` for the browser test and ` --iterate`, `rules-autonomous.md` with ` --questions`, `rules-guided-review.md` with ` --guided-review` or `guided`, `rules-landing.md` at step 12 (all in `reference/`), and `iterate.md` beside this file with ` --iterate`. Then the manifest: the `stages` order, each component's `layers`, `commands` (`build`, `test`, `lint`, `prepare`, `handoff`, `integration_tests`, `demo`, `serve`), `handoff` file, `url`, `serveUrl`, `demoUrl`.
 
 ## Input
 
 `/selo-flow:fastlane {request}`, of any size, optionally ending with ` --iterate` (**Iterate mode**), ` --mockup .planning/mockups/{file}`, ` --single-commit`, ` --no-browser`, ` --model {model}`, ` --effort {level}`, ` --guided-review` (**Guided review**), ` --worktree [{name}]`, ` --review {findings | none}` and ` --browser {gaps | none}` (from `pilot`, `rules-orchestrator.md`, **Pipeline**) or ` --questions {none|unforeseen|business|all}` (**Autonomous mode**), combined in that order (`pilot` sends ` --mockup {file} --single-commit --worktree {name} --questions none`; ` --questions all` is no option). A ` --step-by-step` prompt: the option is gone, `rules.md` **Arguments**.
 
 - **One commit** (` --single-commit`, implied by ` --guided-review`, or the person's `singleCommit: on`, `node ${CLAUDE_PLUGIN_ROOT}/scripts/settings.mjs`, never guessed): `rules-single-commit.md`; steps 3, 11 and 12 change as it says.
+- **A guided review taken up after the work**, `guided {list file}: {message}`, sent by Selo Ops: `rules-guided-review.md`, **After the work**, read now, in place of **Stages** and **Workflow**. Only when a path ending in `.json` and a colon follow the word: a request that merely starts with the word « guided » is a request.
 - **A blueprint** `.planning/blueprints/{file}`: this skill does not build it; give `/selo-flow:pilot {file}` instead.
 - **A worktree** (` --worktree [{name}]`): `rules-worktree.md` **Choosing the checkout**, before step 1.
 - **A mockup** (` --mockup {file}`, from `/selo-flow:mockup`): read it at step 2 and build to it; a missing file: say so and stop, naming the worktrees that hold it (`rules-worktree.md`, **The worktree follows the work**); it is committed with the front's component when it is not yet, and the browser test compares the page with it.

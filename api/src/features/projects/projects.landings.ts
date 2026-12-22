@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { z } from "zod";
+import { ConflictError } from "../../shared/errors.js";
 import { REVIEW_KINDS, type SessionFile } from "../sessions/sessions.export.js";
 import { seloPath } from "./projects.home.js";
 
@@ -68,6 +69,11 @@ const reviewOf = (raw: unknown): Pick<LandingEntryFile, "review" | "isReviewUnre
 // `validated` holds the entries' commits validated (`entryKeyOf`), a validation lifting either.
 export const isEntryHeld = (e: Pick<LandingEntryFile, "review" | "isReviewUnreadable" | "path" | "sha">, validated: ReadonlySet<string>): boolean =>
   (e.isReviewUnreadable || (e.review !== null && e.review.kind !== "none")) && !validated.has(entryKeyOf(e.path, e.sha));
+// `project` BR-55: the worktrees (`pathKey`) whose session has a launched guided review, landed by nobody meanwhile.
+export function assertNotInGuidedReview(entries: readonly Pick<LandingEntryFile, "path" | "worktree">[], guidedHolds: ReadonlySet<string>): void {
+  const held = entries.find((e) => guidedHolds.has(pathKey(e.path)));
+  if (held !== undefined) throw new ConflictError("landing_guided_review", `The work of ${held.worktree} is in a guided review`);
+}
 // One entry's commit, whatever the spelling of its folder.
 export const entryKeyOf = (path: string, sha: string) => `${pathKey(path)}@${sha.toLowerCase()}`;
 

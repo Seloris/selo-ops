@@ -63,6 +63,7 @@ const REVIEW_REFUSALS: Record<string, MessageKey> = {
   corrections_empty: "sessions.review.error.empty",
   entry_changed: "sessions.review.error.entryChanged",
   cli_launch_off: "sessions.review.error.cliOff",
+  landing_guided_review: "sessions.review.error.guidedReview",
 };
 // The reply's own refusals (the corrections go as a reply, `session` BR-28) in its words, never the API's English.
 export const reviewErrorText = (code: string | null, message: string) => {

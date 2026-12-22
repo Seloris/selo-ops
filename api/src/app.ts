@@ -74,7 +74,7 @@ import { createGitDiffReader } from "./features/sessions/sessions.git.js";
 import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
-import { createSessionArchiveRepository, createSessionConsultationRepository, createSessionFileReadingRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionConsultationRepository, createSessionFileReadingRepository, createSessionLandingRepository, createSessionLaunchedReviewRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
 import { createAgents, devAgentResumePromptOf } from "./features/sessions/sessions.agents.js";
 import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
@@ -82,12 +82,14 @@ import { createOrchestratorEvents, type EventDebounce } from "./features/session
 import { createReplyQueue } from "./features/sessions/sessions.queue.js";
 import { createReviewService, createReviewStore, runKeyOf } from "./features/sessions/sessions.review.js";
 import { createGuidedReviewService } from "./features/sessions/sessions.guided.js";
+import { createCorrectionsSender } from "./features/sessions/sessions.corrections.js";
+import { createLaunchedReviewService } from "./features/sessions/sessions.launched.js";
 import { EDITOR_KEY, editorOf } from "./features/settings/settings.models.js";
 import { DEV_AGENT_EVENTS_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
 import { GUIDED_BODY_MAX, type SessionsResponse } from "./features/sessions/sessions.schema.js";
-import { createSessionService, worktreeKeyOf } from "./features/sessions/sessions.service.js";
+import { createSessionService, guidedHoldsOf, WORKTREE_ROOT, worktreeKeyOf } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
 import { remoteRoutes } from "./features/remote/remote.routes.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
@@ -129,6 +131,8 @@ export interface AppContext {
   todoEstimator: QuestionRunner;
   // `todo` BR-02: 60 s unless a test says otherwise.
   todoEstimateTimeoutMs?: number;
+  // `session` BR-110: 3 minutes unless a test says otherwise.
+  guidedListTimeoutMs?: number;
   // Starts a session in the background (`session` BR-24): Claude Code in the server, a fake in the tests and the demo.
   sessionLauncher: SessionLauncher;
   // Stops a CLI session (`session` BR-26): Claude Code in the server, a fake in the tests and the demo.
@@ -188,7 +192,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), settingsOverview, diskFolders = {} }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), settingsOverview, diskFolders = {} }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -224,9 +228,15 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const reviewStore = createReviewStore({ appSettings, clock });
   const installedPlugins = createInstalledPluginReader(claudePluginsFile);
   const fileReadings = createSessionFileReadingRepository(db);
+  const launchedReviewRows = createSessionLaunchedReviewRepository(db);
   const sessions = createSessionService({
     opsExport,
     fileReadings,
+    launchedReviews: launchedReviewRows,
+    guidedPlugin: (root) => pluginOf(claudePluginsFile, root)?.version ?? null,
+    // Reached at call time, built after.
+    onArchived: (id) => launchedReviews.forget(id),
+    assertArchivable: (id) => launchedReviews.assertArchivable(id),
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
     archives: createSessionArchiveRepository(db),
     consultations: createSessionConsultationRepository(db),
@@ -327,10 +337,12 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `session` BR-68: the quota guard of every start and of the ticks' sends.
   const usage = createUsageService({ reader: usageReader, clock, threshold: async () => quotaThresholdOf(await appSettings.read(QUOTA_THRESHOLD_KEY)) });
   const isQuotaHeld = async () => (await usage.hold()) !== null;
+  // `project` BR-55: the worktrees held by a launched guided review.
+  const guidedHolds = async () => guidedHoldsOf(await launchedReviewRows.states(), opsExport.read().sessions);
   // `dev-agent` BR-19: the project of this checkout, or of the base checkout of its worktree when the export does not list it;
   // never a project whose folder merely holds this one.
   const seloOpsProjectId = () => projects.projectIdOf(bugMonitor.root) ?? projects.projectIdOf(mainOf(bugMonitor.root));
-  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId), childLaunched: (projectId, parentId, sessionId) => tickets.childLaunched(projectId, parentId, sessionId), nextLaunched: (projectId, parentId, sessionId, workProjectId) => tickets.nextLaunched(projectId, parentId, sessionId, workProjectId), createdWithSession: (projectId, sessionId, title, request) => tickets.createdWithSession(projectId, sessionId, title, request) }, usage, specQueue: { holderOf: (...a) => orchestratorEvents.holderOf(...a), hold: (...a) => orchestratorEvents.hold(...a), recordTouches: (...a) => orchestratorEvents.recordTouches(...a) }, seloOpsProjectId, clock, ...(handoverPollMs === undefined ? {} : { handoverPollMs }) });
+  const launches = createLaunchService({ projects, guidedHolds, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId), childLaunched: (projectId, parentId, sessionId) => tickets.childLaunched(projectId, parentId, sessionId), nextLaunched: (projectId, parentId, sessionId, workProjectId) => tickets.nextLaunched(projectId, parentId, sessionId, workProjectId), createdWithSession: (projectId, sessionId, title, request) => tickets.createdWithSession(projectId, sessionId, title, request) }, usage, specQueue: { holderOf: (...a) => orchestratorEvents.holderOf(...a), hold: (...a) => orchestratorEvents.hold(...a), recordTouches: (...a) => orchestratorEvents.recordTouches(...a) }, seloOpsProjectId, clock, ...(handoverPollMs === undefined ? {} : { handoverPollMs }) });
 
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), notifications: createNotificationRepository(db), pusher, reminders: reviewStore, clock });
   app.use(pushRoutes({ push }));
@@ -340,7 +352,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(buildsRoutes({ builds }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
-  const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths), validatedReviews: async () => new Set((await reviewStore.read()).validated), clock });
+  const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths), validatedReviews: async () => new Set((await reviewStore.read()).validated), guidedHolds, clock });
   // `session` BR-49: a landing session of the project running or starting.
   const isLandingRunning = async (id: string, list?: SessionsResponse) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id, list)) !== null;
   // `workbench` FR-58: refused while a landing runs or starts, as the queue says (`session` BR-49).
@@ -351,6 +363,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     // A question sheet's discussion holds its folder too.
     liveFolders: async () => (await sessions.all()).sessions.filter((s) => !s.isArchived && !s.isClosed).map((s) => s.folder),
     isLandingRunning,
+    guidedHolds,
   });
   // `project` BR-18: a fresh pass of the cleanup on its own, whose tick the server runs on a timer and the tests by hand.
   const worktreeSweep = () =>
@@ -466,13 +479,33 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `session` BR-94: validation and corrections, the tickets' corrections included (`ticket` BR-29).
   const reviews = createReviewService({ store: reviewStore, sessions, reply: (id, body) => replyQueue.reply(id, body), land, projects });
   // `session` BR-97 to BR-100: a guided review, the person's reading kept, their word as replies.
-  const guidedReviews = createGuidedReviewService({ sessions, readings: fileReadings, reply: (id, body) => replyQueue.reply(id, body), git: createGitDiffReader(), clock, isFormatOn: async () => editorOf(await appSettings.read(EDITOR_KEY)).isFormatOnValidate });
+  const guidedReviews = createGuidedReviewService({ sessions, launched: { sourceOf: (...a) => launchedReviews.sourceOf(...a), edits: (id) => launchedReviews.edits(id), end: (id) => launchedReviews.end(id), send: (...a) => launchedReviews.send(...a) }, readings: fileReadings, reply: (id, body) => replyQueue.reply(id, body), git: createGitDiffReader(), clock, isFormatOn: async () => editorOf(await appSettings.read(EDITOR_KEY)).isFormatOnValidate });
+  // `session` BR-109, BR-110: a guided review launched on a finished session, its list prepared by one headless run.
+  const launchedReviews = createLaunchedReviewService({
+    sessions,
+    reviews: launchedReviewRows,
+    archives: createSessionArchiveRepository(db),
+    readings: fileReadings,
+    isLanding: async (folder) => {
+      const worktree = WORKTREE_ROOT.exec(folder.replace(/\\/g, "/"))?.[0];
+      const projectId = worktree === undefined ? undefined : projects.projectIdsHolding([worktree])[0];
+      return worktree !== undefined && projectId != null && (await land.isLandingWorktree(projectId, worktree));
+    },
+    // `session` BR-111.
+    corrections: createCorrectionsSender({ reviews: launchedReviewRows, readings: fileReadings, git: createGitDiffReader(), reply: (id, body) => replyQueue.reply(id, body), launches, projects, sessions, parents: sessionParents, names: sessionNames, clock }),
+    git: createGitDiffReader(),
+    manifests: createSeloFeedManifestReader({ pluginsFile: claudePluginsFile }),
+    runner: todoEstimator,
+    hiddenRuns: estimateRuns,
+    clock,
+    ...(guidedListTimeoutMs === undefined ? {} : { timeoutMs: guidedListTimeoutMs }),
+  });
   const replyQueue = createReplyQueue({ appSettings, sessions: { list: sessions.all, reply: sessions.reply }, stops: sessionStops, attachments, clock, isHeld: isQuotaHeld, onSettled: (id, itemIds, isSent) => questionSheets.queueSettled(id, itemIds, isSent), isRotating: (id) => orchestratorEvents.isRotating(id) });
   // After the monitor, whose row they serve (sessions-live FR-103).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes(), replies: replyQueue });
   const questionSheets = createQuestionSheetService({ sheets: createQuestionSheetRepository(db), sessions, opsExport, replyQueue, launches, projects, apiUrl, clock });
   app.use(questionSheetsRoutes({ questionSheets }));
-  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews, guidedReviews }));
+  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews, guidedReviews, launchedReviews }));
   // `session` BR-76: the tools of the orchestrators and dev agents, relayed by the selo plugin's proxy.
   app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions, tickets, land, cleanup, pinnedIds: async () => new Set((await push.readChoice()).flagged), seloOpsProjectId }) }));
   app.use(todosRoutes({ todos }));
@@ -504,6 +537,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     const qaWatch = qa.watch();
     return {
       async tick(): Promise<void> {
+        // `session` BR-110: a request a restart cut starts again.
+        await launchedReviews.tick();
         // `question-sheet` BR-13: a discussion reaches its sheet and its queued messages alone.
         const { list, all } = await sessions.both();
         const changed = await pushes.tick(list);

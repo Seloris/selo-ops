@@ -158,3 +158,49 @@ test("guided review: ops.mjs accepts its marks, silently", () => {
     assert.equal(r.stderr, "", mark);
   }
 });
+
+// Selo Ops #307: a guided review launched by Selo Ops on a work already committed.
+const between = (file, from, to) => {
+  const text = read(file);
+  const start = text.indexOf(from);
+  assert.ok(start >= 0, `${file}: ${from.trim()}`);
+  const end = to === undefined ? -1 : text.indexOf(to, start + from.length);
+  return text.slice(start, end < 0 ? undefined : end);
+};
+
+test("guided after the work: a subcommand of fastlane alone, told from a request by its list file", () => {
+  assert.ok(argumentHint("skills/fastlane/SKILL.md").startsWith("{request} | guided {list file}: {message} "));
+  for (const skill of ["pilot", "build", "blueprint", "mockup", "review", "grill", "try"]) {
+    assert.ok(!argumentHint(`skills/${skill}/SKILL.md`).includes("guided {list file}"), `${skill} never takes it`);
+  }
+  const input = between("skills/fastlane/SKILL.md", "## Input\n", "## Stages\n");
+  assert.match(input, /`guided \{list file\}: \{message\}`[^\n]*\*\*After the work\*\*/);
+  assert.match(input, /a request that merely starts with the word « guided »/);
+  assert.match(read("reference/rules.md"), /a subcommand \([^)]*`\/selo-flow:fastlane guided \{list file\}: \{message\}`/);
+  assert.match(read("reference/rules.md"), /\| `rules-guided-review\.md` \|[^\n]*`fastlane guided`/);
+});
+
+test("guided after the work: the message is the person's word, with no approach, no reviewer and no size stop", () => {
+  const section = between("reference/rules-guided-review.md", "## After the work\n");
+  assert.match(section, /`\/selo-flow:fastlane guided \{list file\}: \{message\} \[--worktree \{name\}\] --questions none`/);
+  assert.match(section, /no approach, no size stop, no `reviewer`/);
+  assert.match(section, /\*\*The replies\*\*/);
+  assert.match(section, /missing or unreadable[^\n]*stop before any code/);
+  assert.match(section, /never on `baseBranch`/);
+});
+
+test("guided after the work: its three ends, squashed and registered again, a work of its own, nothing changed", () => {
+  const section = between("reference/rules-guided-review.md", "## After the work\n");
+  const same = /- \*\*Not merged\*\*[^\n]*/.exec(section)?.[0] ?? "";
+  assert.match(same, /`landing\.mjs show \{worktree\}`/);
+  assert.match(same, /squashed into the work's commit/);
+  assert.match(same, /`landing\.mjs add`/);
+  assert.match(same, /never registered[^\n]*not registered/);
+  const merged = /- \*\*Merged\*\*[^\n]*/.exec(section)?.[0] ?? "";
+  assert.match(merged, /new worktree/);
+  assert.match(merged, /changelog entry/);
+  assert.match(merged, /steps 1 and 3/);
+  const none = /- \*\*Nothing changed\*\*[^\n]*/.exec(section)?.[0] ?? "";
+  assert.match(none, /no commit/);
+  assert.match(none, /recap line alone/);
+});

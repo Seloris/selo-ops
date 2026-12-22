@@ -1,9 +1,9 @@
-import { GUIDED_BACK, GUIDED_FRESH, GUIDED_RESUMING } from "../../src/seed/demo.guided.js";
+import { GUIDED_BACK, GUIDED_FRESH, GUIDED_RESUMING, LAUNCH_FAILED, LAUNCH_MERGED, LAUNCH_OPEN } from "../../src/seed/demo.guided.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
 import { migrateDatabase, openDatabase } from "../../src/db/client.js";
 import { bugsResponseSchema } from "../../src/features/bugs/bugs.schema.js";
@@ -99,6 +99,32 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(summary.files.length).toBe(3);
     expect(summary.files.every((f) => (f.added ?? 0) > 0)).toBe(true);
     expect(code.landingEntry?.sha).toBe(code.commits.at(-1)?.sha);
+  });
+
+  // `session` BR-109, BR-110, sessions-live FR-245, FR-246: the launched reviews the browser test reads.
+  it("offers a guided review on a work not merged, on a merged one and on a failed one, each prepared without Claude Code", async () => {
+    // Arrange
+    const app = await demoApp();
+    const read = async () => sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body).sessions;
+    const pick = (sessions: Awaited<ReturnType<typeof read>>, id: string) => sessions.find((s) => s.id === id)!;
+    const offered = await read();
+
+    // Act
+    await request(app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+    const enabled = await read();
+    for (const id of [LAUNCH_OPEN, LAUNCH_MERGED, LAUNCH_FAILED]) await request(app).put(`/v1/sessions/${id}/launched-review`).send({ runId: pick(enabled, id).runId }).expect(202);
+    const ready = async (id: string) => pick(await read(), id);
+
+    // Assert
+    expect([LAUNCH_OPEN, LAUNCH_MERGED, LAUNCH_FAILED].map((id) => pick(offered, id).guidedLaunch)).toEqual([{ block: "cli_off" }, { block: "cli_off" }, { block: "cli_off" }]);
+    expect(pick(offered, LAUNCH_FAILED).launchedReview).toMatchObject({ state: "failed", failure: "timeout", isMerged: true });
+    expect([LAUNCH_OPEN, LAUNCH_MERGED, LAUNCH_FAILED].map((id) => pick(enabled, id).guidedLaunch)).toEqual([{ block: null }, { block: null }, { block: null }]);
+    await vi.waitFor(async () => {
+      expect((await ready(LAUNCH_OPEN)).launchedReview).toMatchObject({ state: "ready", isMerged: false, fileCount: 3 });
+      expect((await ready(LAUNCH_MERGED)).launchedReview).toMatchObject({ state: "ready", isMerged: true, fileCount: 1 });
+      expect((await ready(LAUNCH_FAILED)).launchedReview).toMatchObject({ state: "ready", isMerged: true, fileCount: 1 });
+    }, { timeout: 20_000, interval: 200 });
+    expect((await ready(LAUNCH_MERGED)).guidedReview?.files).toMatchObject([{ path: "web/src/features/catalog/ui/SortMenu.tsx", kind: "changed", line: "Ajoute le tri par nouveauté, choisi par défaut." }]);
   });
 
   // `session` BR-96 to BR-99, sessions-live FR-224 to FR-228: the guided reviews the browser test reads.
@@ -383,12 +409,12 @@ describe("demo", { timeout: 30_000 }, () => {
     const versions = pluginVersionsSchema.parse(res.body);
     expect(versions.reference?.name).toBe("selo-ops");
     const [flow, feed] = versions.plugins;
-    expect([flow?.name, flow?.developed, feed?.name, feed?.developed]).toEqual(["selo-flow", "3.23.0", "selo-feed", "3.13.0"]);
+    expect([flow?.name, flow?.developed, feed?.name, feed?.developed]).toEqual(["selo-flow", "3.27.0", "selo-feed", "3.13.0"]);
     expect(flow?.sessions.some((s) => s.state === "behind")).toBe(true);
     expect(flow?.sessions.some((s) => s.state === "unknown")).toBe(true);
     expect(feed?.sessions.some((s) => s.state === "behind" && s.version === "3.11.1")).toBe(true);
     expect(flow?.projects?.behind.map((p) => p.name)).toEqual(["harbor-mobile", "ledger-api"]);
-    expect(new Map(projects.map((p) => [p.name, p.seloVersion]))).toEqual(new Map([["atelier-web", null], ["harbor-mobile", "3.12.0"], ["ledger-api", "3.10.0"], ["selo-ops", "3.23.0"]]));
+    expect(new Map(projects.map((p) => [p.name, p.seloVersion]))).toEqual(new Map([["atelier-web", null], ["harbor-mobile", "3.12.0"], ["ledger-api", "3.10.0"], ["selo-ops", "3.27.0"]]));
     // projects FR-05: the exports written by the developed selo-feed, but harbor-mobile's.
     expect(new Map(projects.map((p) => [p.name, p.feedVersion]))).toEqual(new Map([["atelier-web", "3.13.0"], ["harbor-mobile", "3.12.0"], ["ledger-api", "3.13.0"], ["selo-ops", "3.13.0"]]));
     // projects FR-32: each project's settings give the selo version its card and its view show.
@@ -408,7 +434,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const exported = sessions.filter((s) => !s.isOutsideSelo && s.flow !== "launch");
     expect(exported.every((s) => s.writtenBy === "3.13.0")).toBe(true);
     expect(plugins).toEqual([
-      { name: "selo-flow", versions: ["3.23.0", "3.21.1"] },
+      { name: "selo-flow", versions: ["3.27.0", "3.21.1"] },
       { name: "selo-feed", versions: ["3.13.0"] },
     ]);
   });

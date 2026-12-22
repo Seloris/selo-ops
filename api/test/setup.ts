@@ -75,7 +75,7 @@ function createStatusDir() {
   const dir = mkdtempSync(join(tmpdir(), "selo-ops-status-"));
   const raw = (name: string, content: string) => writeFileSync(join(dir, name), content);
   const clear = () => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     mkdirSync(dir);
   };
   return {
@@ -98,7 +98,7 @@ function createClaudeProjectsDir() {
     return path;
   };
   const clear = () => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     mkdirSync(dir);
   };
   return { dir, transcript, clear };
@@ -129,7 +129,7 @@ function createCodeDir() {
     return path;
   };
   const clear = () => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     mkdirSync(dir);
   };
   return { dir, folder, repo, worktree, clear };
@@ -508,7 +508,7 @@ const inOwnTurn = (watch: { tick(): Promise<void> }) => ({
   },
 });
 
-export async function createTestContext({ replyStopPoll, webDir, withoutRestarter = false, seloOpsRoot = BUG_MONITOR_ROOT, allowedHosts, appFrameProxies = createFrameProxies({ recheckMs: 0 }) }: { replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean; seloOpsRoot?: string; allowedHosts?: string[]; appFrameProxies?: FrameProxies } = {}) {
+export async function createTestContext({ replyStopPoll, guidedListTimeoutMs, webDir, withoutRestarter = false, seloOpsRoot = BUG_MONITOR_ROOT, allowedHosts, appFrameProxies = createFrameProxies({ recheckMs: 0 }) }: { replyStopPoll?: { intervalMs: number; attempts: number }; guidedListTimeoutMs?: number; webDir?: string; withoutRestarter?: boolean; seloOpsRoot?: string; allowedHosts?: string[]; appFrameProxies?: FrameProxies } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
@@ -550,6 +550,7 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     usageReader: usage.reader,
     folderOpener: bugs.folderOpener,
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
+    ...(guidedListTimeoutMs === undefined ? {} : { guidedListTimeoutMs }),
     // `session` BR-80: the handover's turn read at once.
     handoverPollMs: 5,
     // `apps` FR-07: an app that never answers is given up quickly; a loopback app answers well within it.

@@ -1,5 +1,6 @@
 import { RunError, type QuestionRunner } from "../features/questions/questions.runner.js";
 import { intakePromptOf } from "../features/tickets/tickets.intake.js";
+import { demoListAnswerOf } from "./demo.guided.js";
 import { appended, readTodos, writeTodos, type TodoItem } from "../features/todos/todos.file.js";
 
 // The demo never starts Claude Code: its estimator answers a fixed size after 2 s, long enough to show « Estimation… ».
@@ -28,7 +29,7 @@ export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionR
           signal.removeEventListener("abort", onAbort);
           // `ticket` BR-03: Auto's suggestion, always a bug with its fiche, as the validated mockup shows it.
           const isIntake = prompt.startsWith(INTAKE_MARK);
-          resolve({ answer: "", structuredOutput: isIntake ? DEMO_SUGGESTION : DEMO_SIZE, model: "claude-haiku-4-5", durationMs: delayMs, tokens: isIntake ? DEMO_INTAKE_TOKENS : null });
+          resolve({ answer: "", structuredOutput: isIntake ? DEMO_SUGGESTION : (demoListAnswerOf(prompt) ?? DEMO_SIZE), model: "claude-haiku-4-5", durationMs: delayMs, tokens: isIntake ? DEMO_INTAKE_TOKENS : null });
         }, delayMs);
         signal.addEventListener("abort", onAbort, { once: true });
       }),

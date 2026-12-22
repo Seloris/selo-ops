@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isGuidedStep,
   agentOf,
   fullOf,
   olderArchivedCount,
@@ -47,6 +48,8 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     id: `s${counter}`,
     review: null,
     guidedReview: null,
+    guidedLaunch: null,
+    launchedReview: null,
     projectId: "p-ledger",
     branch: "main",
     folder: "~/code/ledger-api",
@@ -652,7 +655,9 @@ describe("isFinished", () => {
 });
 
 describe("a guided review waiting (`session` BR-97)", () => {
-  const review = (isWaiting: boolean): Session["guidedReview"] => ({ isWaiting, isResuming: false, lane: "fastlane", base: null, checks: { tests: null, browser: null }, files: [], at: ago(1) });
+  const review = (isWaiting: boolean): Session["guidedReview"] => ({ isWaiting, isResuming: false, lane: "fastlane", base: null, checks: { tests: null, browser: null }, files: [], at: ago(1), isLaunched: false });
+  const launched = (state: "preparing" | "ready" | "sent" | "failed"): Session["launchedReview"] => ({ state, failure: null, detail: null, fileCount: 2, isMerged: false, followUpId: null, at: ago(1) });
+  const launchedList = (isWaiting: boolean): Session["guidedReview"] => ({ ...review(isWaiting)!, isLaunched: true });
 
   it("asks the person once the turn ended on it", () => {
     const s = buildSession({ state: "turn-ended", guidedReview: review(true), attention: { kind: "guided-review", isRead: false } });
@@ -675,6 +680,27 @@ describe("a guided review waiting (`session` BR-97)", () => {
       buildSession({ id: "ask", state: "awaiting-answer" }),
     ]);
     expect(ids(sorted)).toEqual(["ask", "guided", "perm"]);
+  });
+
+  it("is « Code à relire » however the turn ended once a launched one is ready (BR-110), « à traiter » while the session is open", () => {
+    for (const state of ["job-done", "turn-ended", "stopped"] as const) {
+      const s = buildSession({ state, guidedReview: launchedList(true), launchedReview: launched("ready") });
+      expect([stateOf(s), isTodo(s), isFinished(s)]).toEqual(["awaiting-guided-review", true, false]);
+    }
+    const closed = buildSession({ state: "job-done", isClosed: true, guidedReview: launchedList(true), launchedReview: launched("ready") });
+    expect([stateOf(closed), isTodo(closed)]).toEqual(["awaiting-guided-review", false]);
+  });
+
+  it("keeps the session's own state while a launched one is prepared, failed, or not waiting", () => {
+    for (const state of ["preparing", "failed"] as const) expect(stateOf(buildSession({ state: "job-done", launchedReview: launched(state) }))).toBe("job-done");
+    expect(stateOf(buildSession({ state: "working", guidedReview: launchedList(false), launchedReview: launched("sent") }))).toBe("working");
+  });
+
+  it("is the work's step but for a launched one before its corrections are sent (sessions-live FR-224)", () => {
+    expect(isGuidedStep(buildSession({ guidedReview: review(true) }))).toBe(true);
+    expect(isGuidedStep(buildSession({ guidedReview: launchedList(true), launchedReview: launched("ready") }))).toBe(false);
+    expect(isGuidedStep(buildSession({ guidedReview: launchedList(false), launchedReview: launched("sent") }))).toBe(true);
+    expect(isGuidedStep(buildSession({ launchedReview: launched("preparing") }))).toBe(false);
   });
 });
 
@@ -970,12 +996,12 @@ describe("landingLineOf (sessions-live FR-105)", () => {
   it("reads « en cours » until the landing session is done, then « mergé », an « Échec » left winning", () => {
     const landed0 = buildSession();
     const landing = buildSession({ isLanding: true, state: "working", landingWorks: [{ worktree: "w", sessionId: landed0.id, step: "merged", commit: null, reason: null }] });
-    const landed = buildSession({ id: landed0.id, landedBy: landing.id, landingEntry: { worktree: "w", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false } });
+    const landed = buildSession({ id: landed0.id, landedBy: landing.id, landingEntry: { worktree: "w", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } });
     expect(landingLineOf(landed, [landed, landing])?.kind).toBe("landing");
     expect(landingLineOf(landed, [landed, { ...landing, state: "awaiting-answer" }])?.kind).toBe("landing");
     expect(landingLineOf(landed, [landed, { ...landing, state: "job-done" }])?.kind).toBe("landed");
     expect(landingLineOf({ ...landed, landingEntry: null }, [landed, { ...landing, isClosed: true, state: "stopped" }])?.kind).toBe("landed");
-    expect(landingLineOf({ ...landed, landingEntry: { worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false } }, [landed, { ...landing, state: "job-done" }])).toEqual({ kind: "entry", worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false });
+    expect(landingLineOf({ ...landed, landingEntry: { worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } }, [landed, { ...landing, state: "job-done" }])).toEqual({ kind: "entry", worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false });
   });
 
   it("reads « Retiré de la file », never « Mergé », when the landing's work did not merge (`session` BR-63)", () => {
@@ -987,8 +1013,8 @@ describe("landingLineOf (sessions-live FR-105)", () => {
   });
 
   it("falls back on the worktree's landing entry", () => {
-    const s = buildSession({ landingEntry: { worktree: "size-guide", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false } });
-    expect(landingLineOf(s, [s])).toEqual({ kind: "entry", worktree: "size-guide", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false });
+    const s = buildSession({ landingEntry: { worktree: "size-guide", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } });
+    expect(landingLineOf(s, [s])).toEqual({ kind: "entry", worktree: "size-guide", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false });
     expect(landingLineOf(buildSession(), [])).toBeNull();
   });
 });
@@ -1192,9 +1218,16 @@ describe("mergedSessionsOf (`session` BR-58)", () => {
     expect(ids(mergedSessionsOf([train, first], (s) => s.id === "train"))).toEqual(["first"]);
   });
 
+  it("keeps a work whose launched review is prepared, ready or failed, which its archive would drop (BR-110)", () => {
+    const under = (state: "preparing" | "ready" | "failed" | "sent") => ({ ...first, launchedReview: { state, failure: null, detail: null, fileCount: 1, isMerged: true, followUpId: null, at: ago(1) } });
+    for (const state of ["preparing", "ready", "failed"] as const) expect(ids(mergedSessionsOf([train, under(state)], notPinned))).toEqual(["train"]);
+    // Its corrections go on in another session: it is as it was before.
+    expect(ids(mergedSessionsOf([train, under("sent")], notPinned))).toEqual(["train", "first"]);
+  });
+
   it("keeps a landed session whose entry is still « Prêt » or « Échec », or whose landing has not ended", () => {
-    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false } }], notPinned))).toEqual(["train"]);
-    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false } }], notPinned))).toEqual(["train"]);
+    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } }], notPinned))).toEqual(["train"]);
+    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } }], notPinned))).toEqual(["train"]);
     expect(mergedSessionsOf([{ ...train, state: "working" }, first], notPinned)).toEqual([]);
     expect(mergedSessionsOf([{ ...train, state: "stopped" }, first], notPinned)).toEqual([]);
     expect(mergedSessionsOf([buildSession({ landedBy: "gone", state: "job-done" })], notPinned)).toEqual([]);

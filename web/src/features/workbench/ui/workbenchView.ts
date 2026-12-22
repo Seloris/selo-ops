@@ -32,20 +32,33 @@ export type LaunchAvailability = "hidden" | "launched" | "running" | "ready";
 // the landing session) the newest session whose landing entry is this worktree's; `isCorrecting` while that session works
 // (its corrections pass, `session` BR-94): the entry stays held, with nothing to review until its next footer.
 const TURN_OVER = new Set(["job-done", "turn-ended", "stopped"]);
+type KnownSession = { id: string; updatedAt: string; state: string; landingEntry: { worktree: string } | null; launchedReview: { state: string } | null };
 export function reviewSessionOf(
-  e: Pick<LandingEntry, "worktree" | "sessionId">,
-  sessions: readonly { id: string; updatedAt: string; state: string; landingEntry: { worktree: string } | null }[] = [],
+  e: Pick<LandingEntry, "worktree" | "sessionId" | "isInGuidedReview">,
+  sessions: readonly KnownSession[] = [],
 ): { id: string; isCorrecting: boolean } | null {
   const own = sessions.filter((s) => s.landingEntry?.worktree === e.worktree).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  // `project` BR-55: a launched guided review opens on the session it was launched on, whatever it does.
+  const reviewed = e.isInGuidedReview ? own.find((s) => s.launchedReview !== null) : undefined;
+  if (reviewed !== undefined) return { id: reviewed.id, isCorrecting: false };
   const id = e.sessionId ?? own[0]?.id ?? null;
   if (id === null) return null;
   const session = sessions.find((s) => s.id === id);
-  return { id, isCorrecting: session !== undefined && !TURN_OVER.has(session.state) };
+  return { id, isCorrecting: !e.isInGuidedReview && session !== undefined && !TURN_OVER.has(session.state) };
+}
+
+// FR-75: held by its review (`project` BR-20) or by a launched guided review (BR-55).
+export const isRetained = (e: Pick<LandingEntry, "isHeld" | "isInGuidedReview">) => e.isHeld || e.isInGuidedReview;
+// « Retenu : {raison} », the guided review first: « Relire » opens it.
+export function heldTextOf(e: Pick<LandingEntry, "review" | "isReviewUnreadable" | "isInGuidedReview">, isCorrecting: boolean): string {
+  const own = e.review?.reason ?? t(e.isReviewUnreadable ? "workbench.queue.heldUnreadable" : "workbench.queue.heldNoReason");
+  const reason = e.isInGuidedReview ? t("workbench.queue.heldGuidedReview") : isCorrecting ? t("workbench.queue.heldCorrecting") : own;
+  return t("workbench.queue.held", { reason });
 }
 
 // `project` BR-20: a held entry is never landed from here (its review validates it, sessions-live FR-216).
-export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "isHeld">, isLandingRunning = false): LaunchAvailability =>
-  !isLandable(e) || e.isHeld ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : "ready";
+export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "isHeld" | "isInGuidedReview">, isLandingRunning = false): LaunchAvailability =>
+  !isLandable(e) || isRetained(e) ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : "ready";
 
 // `workbench` FR-25: the « Prêt » and interrupted entries not orphan whose landing session was not launched, oldest first.
 export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "readyAt">>(entries: E[]): E[] =>
@@ -53,8 +66,8 @@ export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "
 
 // `workbench` FR-35: what « Tout merger » or « Merger la sélection » lands: the checked entries still waiting once two are,
 // else every waiting one, in the queue's order; a single one is landed on its own (FR-11); a held one never (`project` BR-20).
-export function trainOf<E extends Pick<LandingEntry, "worktree" | "isHeld">>(waiting: E[], checked: ReadonlySet<string>): string[] {
-  const free = waiting.filter((e) => !e.isHeld);
+export function trainOf<E extends Pick<LandingEntry, "worktree" | "isHeld" | "isInGuidedReview">>(waiting: E[], checked: ReadonlySet<string>): string[] {
+  const free = waiting.filter((e) => !isRetained(e));
   const picked = free.filter((e) => checked.has(e.worktree)).map((e) => e.worktree);
   return picked.length >= 2 ? picked : free.map((e) => e.worktree);
 }
@@ -76,6 +89,7 @@ const REFUSALS: Record<string, MessageKey> = {
   worktree_open_failed: "workbench.error.openFailed",
   landing_launched: "workbench.error.launched",
   landing_held: "workbench.error.held",
+  landing_guided_review: "workbench.error.guidedReview",
   cli_launch_off: "workbench.error.cliOff",
   claude_not_found: "workbench.error.claudeNotFound",
   launch_failed: "workbench.error.launchFailed",

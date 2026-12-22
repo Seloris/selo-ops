@@ -14,7 +14,7 @@ import type { LaunchPlace } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
 import type { mergeHintOf, WorkView } from "./landingWorks.ts";
-import { endingText, fullTitleOf, laneColor, requestText, rowContext, stateLabel, toneOf, workLabel, type PluginMark } from "./sessionText.ts";
+import { endingText, fullTitleOf, guidedChipOf, laneColor, requestText, rowContext, stateLabel, toneOf, workLabel, type PluginMark } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
 import { FoldButton } from "./SubSessions.tsx";
 import { NextButton } from "./NextAction.tsx";
@@ -49,6 +49,9 @@ export interface SessionActions {
   replyingId: string | null;
   // sessions-live FR-126: « Répondre » on a row, a card or a sub-session line.
   inlineReply: InlineReply;
+  // sessions-live FR-245: « Lancer une relecture guidée », the session opened on it; `guidedLaunchingId`: the one on its way.
+  onGuidedReview: (session: Session) => void;
+  guidedLaunchingId: string | null;
   // sessions-live FR-64: « Arrêter », on a CLI session.
   onStop: (session: Session) => void;
   onArchive: (session: Session) => void;
@@ -184,7 +187,7 @@ export function SessionList({
               <PluginBadge mark={pluginMarks.get(s.id)} />
             </span>
             {/* sessions-live FR-228: on a line of its own, never cut with the title. */}
-            {s.guidedReview !== null && (
+            {guidedChipOf(s) !== null && (
               <span className={styles.guided}>
                 <GuidedChip session={s} />
               </span>

@@ -349,6 +349,16 @@
   padding: 8px 14px 0;
 }
 
+/* FR-247: the session a merged work's review goes on in, over the thread. */
+.followUp {
+  flex: none;
+  display: flex;
+  padding: 8px 18px;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+  border-bottom: var(--border-width) solid var(--border);
+}
+
 /* FR-19: what leads the dock (Dock.module.css) colours its edge and its icon. */
 .dockWarn { --tone: var(--warn); }
 .dockDanger { --tone: var(--danger); }
@@ -841,6 +851,13 @@ and the bar saying so. */
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+/* FR-245: « Lancer une relecture guidée » beside « Explorer », under it in a narrow panel. */
+.filesActions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

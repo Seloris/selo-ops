@@ -1,13 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
+  aloneTextOf,
   commentsToKeepAgain,
   editsAfter,
   editedLinesOf,
+  endBlockText,
+  endToastOf,
   fileViewsOf,
   finishBlockOf,
   firstToReadOf,
+  followUpOf,
+  guidedBlockText,
   guidedErrorText,
   guidedGroupsOf,
+  isLaunchOffered,
+  isUnsentLaunched,
+  mergedNoteOf,
+  preparationOf,
+  retryBlockText,
+  sendBlockText,
+  sentToastOf,
   keptCommentsOf,
   lineChanges,
   nextToReadOf,
@@ -17,6 +29,7 @@ import {
   shownEditsOf,
   withPending,
   type GuidedFile,
+  type LaunchedReview,
 } from "./guidedView.ts";
 
 const file = (path: string, over: Partial<GuidedFile> = {}): GuidedFile => ({ path, from: null, component: "api", isTest: false, kind: "new", line: "", answer: null, state: "to-read", isEdited: false, comment: null, ...over });
@@ -213,12 +226,131 @@ describe("fileViewsOf", () => {
 
 describe("guidedErrorText", () => {
   it("words every refusal of the guided review in French", () => {
-    const codes = ["not_open", "not_waiting", "file_unknown", "file_changed", "file_missing", "file_outside", "file_read_only", "file_too_large", "no_comment", "comments_too_large", "unfinished"];
+    const codes = ["not_open", "not_waiting", "file_unknown", "file_changed", "file_missing", "file_outside", "file_read_only", "file_too_large", "no_comment", "comments_too_large", "unfinished", "not_offered", "edited", "sent", "sending", "no_checkout"];
     expect(codes.filter((code) => guidedErrorText(`guided_${code}`, "API detail").includes("API detail"))).toEqual([]);
   });
 
   it("words the reply's own refusals, and falls back on the API's words for a code it does not know", () => {
     expect(guidedErrorText("run_changed", "API detail")).not.toBe("API detail");
     expect(guidedErrorText(null, "Boom")).toBe("Boom");
+  });
+
+  it("words a new session that did not start (`session` BR-111)", () => {
+    for (const code of ["launch_failed", "git_failed"]) expect(guidedErrorText(code, "API detail")).toContain("la relecture reste ouverte");
+  });
+
+  it("says a launched review's word may have gone when no answer came in time (`session` BR-111)", () => {
+    expect(guidedErrorText("launch_timeout", "", true)).toContain("peut-être partis");
+    expect(guidedErrorText("reply_timeout", "", true)).toContain("peut-être partis");
+    expect(guidedErrorText("reply_timeout", "")).not.toContain("retours");
+  });
+
+  it("words the block a refused launch gives as its detail (sessions-live FR-245)", () => {
+    expect(guidedErrorText("guided_launch_blocked", "landing")).toBe("Un merge de ce travail est en cours");
+    expect(guidedErrorText("guided_launch_blocked", "new_block")).toBe("new_block");
+  });
+});
+
+describe("a launched review's reasons (sessions-live FR-245, FR-246)", () => {
+  const launched = (state: LaunchedReview["state"]): LaunchedReview => ({ state, failure: null, detail: null, fileCount: 2, isMerged: false, followUpId: null, at: "2026-12-22T10:00:00.000Z" });
+  const review = { isWaiting: true } as unknown as NonNullable<Parameters<typeof preparationOf>[0]["guidedReview"]>;
+
+  it("words every block, the selo-flow version named, and none when it can start", () => {
+    expect(guidedBlockText(null)).toBeNull();
+    const texts = (["cli_off", "held", "replied", "gone", "worktree_gone", "landing", "plugin_old"] as const).map(guidedBlockText);
+    expect(new Set(texts).size).toBe(7);
+    expect(texts.at(-1)).toContain("3.27.0");
+  });
+
+  it("holds « Réessayer » with its block, or while the session is not at rest", () => {
+    expect(retryBlockText({ guidedLaunch: { block: null } })).toBeNull();
+    expect(retryBlockText({ guidedLaunch: { block: "landing" } })).toBe("Un merge de ce travail est en cours");
+    expect(retryBlockText({ guidedLaunch: null })).not.toBeNull();
+  });
+
+  it("offers it in « Fichiers » but over a failed one, which has « Réessayer »", () => {
+    expect(isLaunchOffered({ guidedLaunch: null, launchedReview: null })).toBe(false);
+    expect(isLaunchOffered({ guidedLaunch: { block: "landing" }, launchedReview: null })).toBe(true);
+    expect(isLaunchOffered({ guidedLaunch: { block: null }, launchedReview: launched("sent") })).toBe(true);
+    expect(isLaunchOffered({ guidedLaunch: { block: null }, launchedReview: launched("failed") })).toBe(false);
+  });
+
+  it("shows the preparation or the failure until a list is there, the session's own included", () => {
+    expect(preparationOf({ guidedReview: null, launchedReview: null })).toBeNull();
+    for (const state of ["preparing", "failed"] as const) {
+      expect(preparationOf({ guidedReview: null, launchedReview: launched(state) })?.state).toBe(state);
+      expect(preparationOf({ guidedReview: review, launchedReview: launched(state) })).toBeNull();
+    }
+    for (const state of ["ready", "sent"] as const) expect(preparationOf({ guidedReview: null, launchedReview: launched(state) })).toBeNull();
+  });
+});
+
+describe("a launched review's end (sessions-live FR-247, `session` BR-111, BR-112)", () => {
+  type Reviewed = Parameters<typeof sendBlockText>[0];
+  const reviewed = (over: { isMerged?: boolean; isEdited?: boolean; isLaunched?: boolean; state?: LaunchedReview["state"]; followUpId?: string | null; replyBlock?: Reviewed["replyBlock"] } = {}): Reviewed => ({
+    guidedReview: { isWaiting: true, isResuming: false, lane: "fastlane", base: null, isLaunched: over.isLaunched ?? true, checks: { tests: null, browser: null }, files: [file("a.ts", { isEdited: over.isEdited ?? false })], at: "2026-12-22T10:00:00.000Z" },
+    launchedReview: { state: over.state ?? "ready", failure: null, detail: null, fileCount: 1, isMerged: over.isMerged ?? false, followUpId: over.followUpId ?? null, at: "2026-12-22T10:00:00.000Z" },
+    replyBlock: over.replyBlock ?? null,
+  });
+
+  it("is cancelled only before anything is sent, never a review of the session's own", () => {
+    expect(isUnsentLaunched(reviewed())).toBe(true);
+    expect(isUnsentLaunched(reviewed({ state: "sent" }))).toBe(false);
+    expect(isUnsentLaunched(reviewed({ isLaunched: false }))).toBe(false);
+  });
+
+  it("sends a merged work's comments whatever holds its session, but the CLI mode off", () => {
+    expect(sendBlockText(reviewed({ replyBlock: "gone" }))).not.toBeNull();
+    expect(sendBlockText(reviewed({ isMerged: true, replyBlock: "gone" }))).toBeNull();
+    expect(sendBlockText(reviewed({ isMerged: true, replyBlock: "cli_off" }))).not.toBeNull();
+    // Its corrections sent, the review is the session's again.
+    expect(sendBlockText(reviewed({ isMerged: true, state: "sent", replyBlock: "gone" }))).not.toBeNull();
+  });
+
+  it("ends with no edit whatever holds the session, nothing being sent", () => {
+    expect(endBlockText(reviewed({ replyBlock: "cli_off" }))).toBeNull();
+    expect(endBlockText(reviewed({ replyBlock: "cli_off", isEdited: true }))).not.toBeNull();
+    expect(endBlockText(reviewed({ replyBlock: "cli_off", state: "sent" }))).not.toBeNull();
+    expect(endBlockText(reviewed({ replyBlock: "cli_off", isLaunched: false }))).not.toBeNull();
+  });
+
+  it("says where a merged work's corrections go until they are sent", () => {
+    expect(mergedNoteOf(reviewed({ isMerged: true }))).toBe("Travail déjà mergé : tes corrections iront dans un nouveau worktree");
+    expect(mergedNoteOf(reviewed())).toBeNull();
+    expect(mergedNoteOf(reviewed({ isMerged: true, state: "sent" }))).toBeNull();
+  });
+
+  it("asks « Finir sans moi » by what it would send", () => {
+    const messages = [reviewed(), reviewed({ isEdited: true }), reviewed({ isEdited: true, isMerged: true }), reviewed({ state: "sent" })].map((s) => aloneTextOf(s).message);
+    expect(new Set(messages).size).toBe(4);
+    expect(aloneTextOf(reviewed({ isMerged: true })).message).toBe(messages[0]);
+    expect(aloneTextOf(reviewed({ isLaunched: false }))).toEqual(aloneTextOf(reviewed({ state: "sent" })));
+  });
+
+  it("tells the end by what became of the review", () => {
+    const end = (after: Parameters<typeof endToastOf>[0]["after"], isAlone = false, isLaunched = true) => endToastOf({ isAlone, isLaunched, after });
+    expect(end({ launchedReview: null })).toEqual({ title: "Relecture terminée, rien à corriger" });
+    expect(end({ launchedReview: null }, true)).toEqual({ title: "Relecture terminée, rien à corriger" });
+    expect(end(reviewed({ state: "sent" })).hint).toBe("La session passe au commit.");
+    expect(end(reviewed({ state: "sent", isMerged: true, followUpId: "new" }), true).hint).toContain("Une nouvelle session");
+    // The list not read again: nothing is claimed.
+    expect(end(undefined)).toEqual({ title: "Relecture terminée" });
+    expect(end(reviewed())).toEqual({ title: "Relecture terminée" });
+    expect(end({ launchedReview: null }, true, false)).toEqual({ title: "La session finit seule" });
+    expect(end(undefined, false, false).hint).toBe("La session passe au commit.");
+  });
+
+  it("tells who takes the comments", () => {
+    expect(sentToastOf(undefined).hint).toBe("La session les reprend, puis revient à la relecture.");
+    expect(sentToastOf(reviewed({ state: "sent" })).hint).toBe("La session les reprend, puis revient à la relecture.");
+    expect(sentToastOf(reviewed({ state: "sent", followUpId: "new" })).hint).toContain("Une nouvelle session");
+  });
+
+  it("links the session the review goes on in, listed or not yet", () => {
+    const sent = reviewed({ state: "sent", isMerged: true, followUpId: "new" });
+    expect(followUpOf(sent, [{ id: "new", title: "Relecture : Tri" }])).toEqual({ id: "new", title: "Relecture : Tri" });
+    expect(followUpOf(sent, [])).toEqual({ id: "new", title: "une nouvelle session" });
+    expect(followUpOf(reviewed({ state: "sent" }), [])).toBeNull();
+    expect(followUpOf({ launchedReview: null }, [])).toBeNull();
   });
 });

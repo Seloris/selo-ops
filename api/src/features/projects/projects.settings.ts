@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { z } from "zod";
 import { AppError, BusinessRuleError } from "../../shared/errors.js";
 import type { GitDiffReader } from "../sessions/sessions.git.js";
+import type { ComponentLayout } from "../sessions/sessions.reviewfiles.js";
 import { pluginOf } from "../servers/servers.runner.js";
 import { isIgnoredByGit } from "../settings/settings.file.js";
 import { companionOf, homePrefix } from "./projects.home.js";
@@ -20,6 +21,8 @@ const LOCAL_SETTINGS = ".claude/settings.local.json";
 // `project` BR-32: a project's manifest as selo resolves it, from its selo home.
 export interface ProjectManifestReader {
   read(root: string): Promise<SettingsManifest>;
+  // `session` BR-110: the components in the order they are built, with their layers and generated contract.
+  layout(root: string): Promise<ComponentLayout[]>;
 }
 
 const text = z.string().nullable().catch(null);
@@ -30,7 +33,7 @@ const resolvedSchema = z.object({
   language: z.object({ chat: z.string(), repo: z.string() }),
   changelog: z.enum(CHANGELOG_MODES).catch("file"),
   fixedPorts: z.boolean().catch(false),
-  components: z.array(z.object({ name: z.string(), path: z.string(), kind: text, stack: text, skin: text, needs: z.array(z.string()).catch([]) })),
+  components: z.array(z.object({ name: z.string(), path: z.string(), kind: text, stack: text, skin: text, needs: z.array(z.string()).catch([]), handoff: text, layers: z.array(z.string()).catch([]) })),
   services: z.array(z.object({ name: z.string(), port: z.number() })).catch([]),
   warnings: z.array(z.string()).catch([]),
   stages: z.array(z.string()).catch([]),
@@ -45,31 +48,36 @@ const reasonOf = (error: unknown) => {
 
 // The installed selo-feed's `manifest.mjs` run in the checkout, as the rescan of `project` BR-31 finds the plugin.
 export function createSeloFeedManifestReader({ pluginsFile }: { pluginsFile: string }): ProjectManifestReader {
+  const resolved = async (root: string) => {
+    const plugin = pluginOf(pluginsFile, root, "selo-feed");
+    if (plugin === null) throw new BusinessRuleError("selo_feed_missing", "selo-feed is not installed: Selo Ops cannot read the manifest");
+    let stdout: string;
+    try {
+      ({ stdout } = await run(process.execPath, [join(plugin.path, "scripts", "manifest.mjs"), root], { cwd: root, windowsHide: true, timeout: MANIFEST_TIMEOUT_MS }));
+    } catch (error) {
+      throw new AppError(502, "manifest_unreadable", reasonOf(error));
+    }
+    let m: z.infer<typeof resolvedSchema>;
+    try {
+      m = resolvedSchema.parse(JSON.parse(stdout));
+    } catch {
+      throw new AppError(502, "manifest_unreadable", `selo-feed ${plugin.version} gave a manifest Selo Ops cannot read`);
+    }
+    const rank = (name: string) => (m.stages.includes(name) ? m.stages.indexOf(name) : m.stages.length);
+    const components = [...m.components].sort((a, b) => rank(a.name) - rank(b.name));
+    return { ...m, components };
+  };
   return {
+    layout: async (root) => (await resolved(root)).components.map(({ name, path, handoff, layers }) => ({ name, path, handoff, layers })),
     read: async (root) => {
-      const plugin = pluginOf(pluginsFile, root, "selo-feed");
-      if (plugin === null) throw new BusinessRuleError("selo_feed_missing", "selo-feed is not installed: Selo Ops cannot read the manifest");
-      let stdout: string;
-      try {
-        ({ stdout } = await run(process.execPath, [join(plugin.path, "scripts", "manifest.mjs"), root], { cwd: root, windowsHide: true, timeout: MANIFEST_TIMEOUT_MS }));
-      } catch (error) {
-        throw new AppError(502, "manifest_unreadable", reasonOf(error));
-      }
-      let m: z.infer<typeof resolvedSchema>;
-      try {
-        m = resolvedSchema.parse(JSON.parse(stdout));
-      } catch {
-        throw new AppError(502, "manifest_unreadable", `selo-feed ${plugin.version} gave a manifest Selo Ops cannot read`);
-      }
-      const rank = (name: string) => (m.stages.includes(name) ? m.stages.indexOf(name) : m.stages.length);
-      const components = [...m.components].sort((a, b) => rank(a.name) - rank(b.name));
+      const m = await resolved(root);
       return {
         baseBranch: m.baseBranch,
         selo: m.selo,
         language: m.language,
         changelog: m.changelog,
         fixedPorts: m.fixedPorts,
-        components: components.map(({ name, path, kind, stack, skin, needs }) => ({ name, path, kind, stack, skin, needs })),
+        components: m.components.map(({ name, path, kind, stack, skin, needs }) => ({ name, path, kind, stack, skin, needs })),
         services: m.services.map(({ name, port }) => ({ name, port })),
         warnings: m.warnings,
       };
@@ -98,7 +106,7 @@ export function createSettingsOverviewService({
 }: {
   projects: Pick<ProjectService, "baseOf">;
   git: Pick<GitDiffReader, "branchTree" | "remoteUrl">;
-  manifests: ProjectManifestReader;
+  manifests: Pick<ProjectManifestReader, "read">;
   // `server` BR-08: the servers' settings, Selo Ops' own.
   isFixedPortsForced: (projectId: string) => Promise<boolean>;
 }) {

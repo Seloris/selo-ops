@@ -1,6 +1,6 @@
 # Rules: the guided review
 
-Read with `rules.md` when the prompt has ` --guided-review` (`pilot`, `fastlane`, `build`). The session develops and tests alone; before the commit, the person reads the code file by file in Selo Ops: validates, edits, comments. Nothing is committed before their word.
+Read with `rules.md` when the prompt has ` --guided-review` (`pilot`, `fastlane`, `build`), or for `/selo-flow:fastlane guided …` (**After the work**, last). The session develops and tests alone; before the commit, the person reads the code file by file in Selo Ops: validates, edits, comments. Nothing is committed before their word.
 
 ## The mode
 
@@ -56,3 +56,18 @@ The person's word comes as a message from Selo Ops opening with `Guided review:`
 - **Finish without me:** the files left are not read, the comments not sent are dropped. Mark `done`, run the checks of **Finished**, fixing a failure as the lane does without the mode, then commit.
 
 Selo's `reviewer` never runs again after the review opened. A worktree's sync at its landing goes as the lane does, not reviewed again.
+
+## After the work
+
+`/selo-flow:fastlane guided {list file}: {message} [--worktree {name}] --questions none`: Selo Ops launched the review itself on a work already finished and committed, wrote its list file, and the person read the files there. It sends this prompt with their first word, only when they commented or edited something. The path ends at `.json`, before the colon; it may hold spaces and a drive's colon.
+
+- **The start.** The worktree first (`rules-worktree.md`, **Choosing the checkout**), never on `baseBranch`: with no worktree nor branch of its own, stop and say so. Then the list file: missing or unreadable, stop before any code and say so. The message is the person's word, not a request: no approach, no size stop, no `reviewer`, no lane switch. A comment that asks for more than a correction (a new page, an entity) gets its `answer`, saying the lane to use, and no change.
+- **What is on disk is theirs.** The uncommitted changes found at the start in the listed files are the person's edits: kept, and part of the work. In a session that did not do the work, read what it was first: `git log {base}..HEAD -- {paths}`, the specs its `Spec:` lines name, its blueprint.
+- **The message** is one of **The replies**, done as it says there (comments: the list written again in the same file, `base` and `lane` kept, `checks` filled, `open`, the turn ended; finished; finish without me). Later rounds come as `Guided review:` messages. Nothing is committed before the review ends; a question in a comment with no defensible reading gets its `answer`, never a question.
+- **The spec** follows a behaviour that changes, straight in its page or domain sheet, as a fastlane's (`rules.md`, **The spec follows the code**); a blueprint with `Spec merged` ticked is never edited, one still open takes the `~` line in its delta.
+
+Once the review is over, its checks green and `done` marked, one of three ends, without a question:
+
+- **Not merged** (the session's own branch): `landing.mjs show {worktree}` first; an entry `landing`: stop before any commit and say so. Then the corrections committed on the branch, `fix({name}): guided review — {summary}`, with their `Spec:` line. An entry: `rules-landing.md`, **The landing**, step 1, the suites of its step 2 when the sync changed a component, then step 3: the corrections squashed into the work's commit, which keeps the entry's subject and body (the corrections added as the message style allows, their ids joining its `Spec:` line), and `landing.mjs add` with `--base` alone, which keeps its blueprint and changelog. The work's changelog fragment is reworded only when the corrections made it wrong. No entry (exit 6): a work never registered stays not registered, the corrections' commit its last.
+- **Merged** (a new worktree made from `baseBranch`, the prompt's `--worktree`): a work of its own, committed as fastlane's step 11 says, with its own changelog entry when it is a change the user sees, then `rules-landing.md`, **The landing**, steps 1 and 3. The work's former commits are never touched.
+- **Nothing changed** (every comment only answered, or the changes undone): no commit, no squash, no `add`: an entry already registered stays as it is, a new worktree is left clean for « Nettoyer ». The turn ends with the done footer, its recap line alone.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sessionMenuOf } from "./sessionMenu.ts";
 
-const base: Parameters<typeof sessionMenuOf>[0] = { flow: "fastlane", isArchived: false, canArchive: true, nextAction: null, nextSteps: [], isBugMonitor: false, isDevAgent: false, isOrchestrator: false, isLanding: false, isResearch: false, isRecette: false, researchQuestion: null };
+const base: Parameters<typeof sessionMenuOf>[0] = { flow: "fastlane", isArchived: false, canArchive: true, nextAction: null, nextSteps: [], isBugMonitor: false, isDevAgent: false, isOrchestrator: false, isLanding: false, isResearch: false, isRecette: false, researchQuestion: null, guidedLaunch: null };
 
 describe("sessionMenuOf", () => {
   it("holds the row's actions, then the copies, then « Archiver »", () => {
@@ -22,6 +22,15 @@ describe("sessionMenuOf", () => {
 
   it("offers « Recréer · Réexécuter » and « Recréer · Continuer dans une nouvelle session » before « Archiver » on a session of an outdated plugin", () => {
     expect(sessionMenuOf(base, true)[2]).toEqual(["recreate", "recreateContinue", "archive"]);
+  });
+
+  it("offers « Lancer une relecture guidée » right before « Archiver » or « Désarchiver », only where the session offers it (FR-245)", () => {
+    const offered = { ...base, guidedLaunch: { block: null } };
+    expect(sessionMenuOf(offered)[2]).toEqual(["guidedReview", "archive"]);
+    expect(sessionMenuOf(offered, true)[2]).toEqual(["recreate", "recreateContinue", "guidedReview", "archive"]);
+    expect(sessionMenuOf({ ...offered, isArchived: true, canArchive: false })[2]).toEqual(["guidedReview", "unarchive"]);
+    // Disabled, it still shows, with its reason.
+    expect(sessionMenuOf({ ...base, guidedLaunch: { block: "landing" } })[2]).toEqual(["guidedReview", "archive"]);
   });
 
   it("offers no recreation on an archived session, an orchestrator, an agent, a landing, a research or a recette", () => {

@@ -1,10 +1,11 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { ContextMenu, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
-import { ArchiveIcon, ChatIcon, CodeIcon, CopyIcon, OpenIcon, PinIcon, PlusIcon, PromptIcon, RefreshIcon, RenameIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, ChatIcon, CodeIcon, CopyIcon, EyeIcon, OpenIcon, PinIcon, PlusIcon, PromptIcon, RefreshIcon, RenameIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import type { Agent, Session } from "../data/sessionView.ts";
 import { AgentMenuItems, AgentResetConfirm } from "./AgentControls.tsx";
 import { replyKeyOf, type ReplyPlace } from "./InlineReply.tsx";
+import { guidedBlockText } from "./guidedView.ts";
 import { launchedNextOf } from "./nextLaunched.ts";
 import { replyBlockText } from "./reply.ts";
 import { sessionMenuOf, type SessionMenuAction } from "./sessionMenu.ts";
@@ -89,6 +90,10 @@ export function SessionMenu({
         // FR-184: the handover needs a turn of the old session, so FR-127's reason holds it as it holds a reply.
         const reason = replyBlockText(s.replyBlock);
         return <DropdownItem key={action} icon={<RefreshIcon />} label={t("sessions.actions.recreateContinue")} hint={reason} disabled={reason !== null || actions.isBusy(s.id)} onSelect={pick(() => actions.onRecreate(s, "continue"))} />;
+      }
+      case "guidedReview": {
+        const reason = guidedBlockText(s.guidedLaunch?.block ?? null);
+        return <DropdownItem key={action} icon={<EyeIcon />} label={t("sessions.actions.guidedReview")} hint={reason} disabled={reason !== null || actions.guidedLaunchingId === s.id} onSelect={pick(() => actions.onGuidedReview(s))} />;
       }
       case "archive":
         return <DropdownItem key={action} icon={<ArchiveIcon />} label={t("sessions.actions.archive")} disabled={actions.isBusy(s.id)} onSelect={pick(() => actions.onArchive(s))} />;

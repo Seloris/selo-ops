@@ -7,6 +7,7 @@ import { sheetSummarySchema } from "../question-sheets/question-sheets.schema.js
 import { agentModelSchema, launchEffortSchema, launchModelSchema } from "../settings/settings.models.js";
 import { TODO_ID } from "../todos/todos.file.js";
 import { REVIEW_KINDS, type ExportRun } from "./sessions.export.js";
+import { LAUNCHED_FAILURES } from "./sessions.table.js";
 
 type Phase = ExportRun["phase"];
 
@@ -195,12 +196,38 @@ export const sessionGuidedReviewSchema = z
     lane: z.string().nullable(),
     // The commit the files are compared with, its full hash; null when the session gave none.
     base: z.string().nullable(),
+    // `session` BR-110: the one Selo Ops launched, not one the session came to.
+    isLaunched: z.boolean(),
     checks: z.object({ tests: guidedCheckViewSchema, browser: guidedCheckViewSchema }),
     files: z.array(guidedFileViewSchema),
     at: z.iso.datetime(),
   })
   .meta({ id: "SessionGuidedReview" });
 export type SessionGuidedReview = z.infer<typeof sessionGuidedReviewSchema>;
+
+// `session` BR-109, sessions-live FR-245: why « Lancer une relecture guidée » is offered but disabled, the first reason that
+// holds: the reply's own reasons for a work not merged (BR-54), its worktree gone before its merge, a merge of it under
+// way, a selo-flow without `guided`.
+export const guidedLaunchBlockSchema = z.enum(["cli_off", "held", "replied", "gone", "worktree_gone", "landing", "plugin_old"]).meta({ id: "GuidedLaunchBlock" });
+export type GuidedLaunchBlock = z.infer<typeof guidedLaunchBlockSchema>;
+
+// `session` BR-110, sessions-live FR-246: the guided review Selo Ops launched on the session.
+export const launchedReviewSchema = z
+  .object({
+    // `sent`: the corrections reached a session (BR-111), the review going on there.
+    state: z.enum(["preparing", "ready", "sent", "failed"]),
+    // `failed` only: why, with the failure's own words when it gave some.
+    failure: z.enum(LAUNCHED_FAILURES).nullable(),
+    detail: z.string().nullable(),
+    // The files read, those of the session until git gave the work's.
+    fileCount: z.number().int().nonnegative(),
+    // The files are the base branch's: the corrections go to a new worktree (BR-111).
+    isMerged: z.boolean(),
+    // A merged work's `sent` only: the session started for its corrections, null when its id is not known.
+    followUpId: z.string().nullable(),
+    at: z.iso.datetime(),
+  })
+  .meta({ id: "LaunchedReview" });
 
 export type LandingWork = z.infer<typeof landingWorkSchema>;
 export type LandingRelease = z.infer<typeof landingReleaseSchema>;
@@ -288,6 +315,8 @@ export const sessionSchema = z
         review: z.object({ kind: z.enum(REVIEW_KINDS), reason: z.string().nullable(), points: z.array(z.string()) }).nullable(),
         // `project` BR-20: held for a review it cannot read (« review illisible »).
         isReviewUnreadable: z.boolean(),
+        // `project` BR-55: held by a launched guided review of its worktree, whatever `isHeld` says.
+        isInGuidedReview: z.boolean(),
       })
       .nullable(),
     // sessions-live FR-105: the version the landing gives, on the landing session and the session it lands once linked; planned
@@ -310,6 +339,9 @@ export const sessionSchema = z
     review: sessionReviewSchema.nullable(),
     // `session` BR-96: null without a guided review, once it is over, or archived.
     guidedReview: sessionGuidedReviewSchema.nullable(),
+    // `session` BR-109: null where « Lancer une relecture guidée » is not offered, or once one is under way.
+    guidedLaunch: z.object({ block: guidedLaunchBlockSchema.nullable() }).nullable(),
+    launchedReview: launchedReviewSchema.nullable(),
     commits: z.array(commitSchema),
     // sessions-live FR-21: the resume prompt, else the first next step's command.
     nextAction: z.string().nullable(),
@@ -715,7 +747,7 @@ registry.registerPath({
   responses: {
     204: { description: "Archived" },
     404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
-    409: problem("A session Selo Ops launched that the export has not seen yet (launch_not_seen)"),
+    409: problem("A session Selo Ops launched that the export has not seen yet (launch_not_seen), or one whose launched guided review holds the person's edits in the work's files, not committed (guided_edited), or whose corrections are on their way (guided_sending)"),
     502: problem("Claude Code was not found, or failed to stop the session: its own words as the detail"),
     504: problem("Claude Code did not stop the session within 30 s"),
   },
@@ -1126,7 +1158,7 @@ const commentTextSchema = z.string().trim().min(1).max(1000);
 export const reviewCommentBodySchema = z.object({ file: z.string().trim().min(1).max(1000), side: commentSideSchema.default("new"), line: z.number().int().positive(), text: commentTextSchema });
 export const reviewCommentPatchSchema = z.object({ text: commentTextSchema });
 export const reviewCommentParamsSchema = z.object({ id: z.string().min(1), commentId: z.uuid() });
-const runIdSchema = z.object({ runId: z.string().min(1).max(200) });
+export const runIdSchema = z.object({ runId: z.string().min(1).max(200) });
 // `session` BR-94: the run the review was shown on, so that a click never lands on a later run; `sha`, the entry's commit
 // shown, refused `409 entry_changed` once the entry was registered again.
 export const reviewValidateBodySchema = runIdSchema.extend({ sha: z.string().regex(/^[0-9a-f]{4,40}$/i).optional() });
@@ -1153,7 +1185,7 @@ registry.registerPath({
   responses: {
     200: { description: "Validated", content: { "application/json": { schema: reviewValidatedSchema } } },
     404: problem("No such session"),
-    409: problem(`${reviewNotPending}, or the entry was registered again since the commit sent (entry_changed); a held entry takes a validation whatever its session's run`),
+    409: problem(`${reviewNotPending}, or the entry was registered again since the commit sent (entry_changed), or its work is in a launched guided review (landing_guided_review); a held entry takes a validation whatever its session's run`),
   },
 });
 registry.registerPath({
@@ -1225,8 +1257,34 @@ export const guidedReviewFileSchema = z
   .meta({ id: "GuidedReviewFile" });
 export type GuidedReviewFile = z.infer<typeof guidedReviewFileSchema>;
 
+registry.registerPath({
+  method: "put",
+  path: "/v1/sessions/{id}/launched-review",
+  summary: "« Lancer une relecture guidée » and « Réessayer »: the review's list prepared in the background, one already under way joined (`session` BR-109, BR-110)",
+  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: runIdSchema } } } },
+  responses: {
+    202: { description: "Under way: the session's `launchedReview` says where it stands" },
+    404: problem("No such session"),
+    409: problem("The session's current run is not that run (run_changed), it takes no guided review (guided_not_offered), or its corrections could not be sent (guided_launch_blocked, the block in the detail)"),
+  },
+});
+registry.registerPath({
+  method: "delete",
+  path: "/v1/sessions/{id}/launched-review",
+  summary: "« Annuler », « Fermer »: the launched review dropped, its request stopped, the session archived again when it was (`session` BR-110)",
+  request: { params: sessionParamsSchema },
+  responses: { 204: { description: "Dropped" }, 404: problem("No launched review on that session"), 409: problem("The person's edits are already in the work's files: « Finir sans moi » ends it (guided_edited), its corrections are sent (guided_sent), or on their way (guided_sending)") },
+});
+
 const guidedNotWaiting = "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting)";
 const guidedFileRefusals = "the file is not one of the review (guided_file_unknown), changed on disk since it was shown (guided_file_changed), missing (guided_file_missing) or outside the session's folder (guided_file_outside)";
+// `session` BR-111: a launched review's word goes to its session as the first prompt of the corrections, or for a merged work
+// to a new session in a new worktree.
+const guidedSend = "the reply's own refusals (session BR-28), or for a launched review of a merged work the base checkout not listed (guided_no_checkout) or « Lancer les sessions en CLI » off (cli_launch_off)";
+const guidedSendFailures = {
+  502: problem("The reply or the new session failed (claude_not_found, reply_failed, reply_copy, launch_failed), or git could not make its worktree (git_failed): the review stays open"),
+  504: problem("Claude Code did not return in time (stop_not_landed: nothing sent; reply_timeout, launch_timeout: for a launched review, whether its corrections went is read from the sessions, the review not waiting meanwhile, 3 minutes at most)"),
+};
 const guidedBody = <T extends z.ZodType>(schema: T) => ({ body: { content: { "application/json": { schema } } } });
 registry.registerPath({
   method: "get",
@@ -1279,21 +1337,22 @@ registry.registerPath({
   responses: {
     204: { description: "Sent" },
     404: problem("No such session"),
-    409: problem(`${guidedNotWaiting}, no comment waits (guided_no_comment), or a file commented with edits changed on disk since (guided_file_changed); the reply's own refusals (session BR-28)`),
+    409: problem(`${guidedNotWaiting}, no comment waits (guided_no_comment), or a file commented with edits changed on disk since (guided_file_changed); ${guidedSend}`),
     422: problem("The comments are too long for a reply (guided_comments_too_large)"),
+    ...guidedSendFailures,
   },
 });
 registry.registerPath({
   method: "post",
   path: "/v1/sessions/{id}/guided-review/finish",
-  summary: "« Terminer la relecture »: the session goes on to its commit, the edited files named (`session` BR-98, BR-100)",
+  summary: "« Terminer la relecture »: the session goes on to its commit, the edited files named; a launched review with no edit ends, nothing sent (`session` BR-98, BR-100, BR-112)",
   request: { params: sessionParamsSchema, ...guidedBody(guidedReplyBodySchema) },
-  responses: { 204: { description: "Sent" }, 404: problem("No such session"), 409: problem(`${guidedNotWaiting}, or files are left to read or comments to send (guided_unfinished); the reply's own refusals (session BR-28)`) },
+  responses: { 204: { description: "Sent" }, 404: problem("No such session"), 409: problem(`${guidedNotWaiting}, or files are left to read or comments to send (guided_unfinished); ${guidedSend}`), ...guidedSendFailures },
 });
 registry.registerPath({
   method: "post",
   path: "/v1/sessions/{id}/guided-review/finish-alone",
-  summary: "« Finir sans moi »: the files left are not read, the comments not sent dropped (`session` BR-100)",
+  summary: "« Finir sans moi »: the files left are not read, the comments not sent dropped; a launched review with no edit ends, nothing sent (`session` BR-100, BR-112)",
   request: { params: sessionParamsSchema, ...guidedBody(guidedReplyBodySchema) },
-  responses: { 204: { description: "Sent" }, 404: problem("No such session"), 409: problem(`${guidedNotWaiting}; the reply's own refusals (session BR-28)`) },
+  responses: { 204: { description: "Sent" }, 404: problem("No such session"), 409: problem(`${guidedNotWaiting}; ${guidedSend}`), ...guidedSendFailures },
 });

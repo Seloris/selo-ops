@@ -106,7 +106,7 @@ describe("noticesOf", () => {
   });
 
   it("raises a guided review waiting where « Attend ta réponse » is checked (`session` BR-97)", () => {
-    const guidedReview: Session["guidedReview"] = { isWaiting: true, isResuming: false, lane: "fastlane", base: null, checks: { tests: null, browser: null }, files: [], at: "2026-12-19T10:00:00.000Z" };
+    const guidedReview: Session["guidedReview"] = { isWaiting: true, isResuming: false, lane: "fastlane", base: null, isLaunched: false, checks: { tests: null, browser: null }, files: [], at: "2026-12-19T10:00:00.000Z" };
     const first = noticesOf(null, [session("a", "working"), session("b", "working")], choice({ states: ["awaiting-answer"] }));
     const next = noticesOf(first.seen, [session("a", "turn-ended", { guidedReview }), session("b", "turn-ended")], choice({ states: ["awaiting-answer"] }));
     expect(next.raised.map((s) => s.id)).toEqual(["a"]);

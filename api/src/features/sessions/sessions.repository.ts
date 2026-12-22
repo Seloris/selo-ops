@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import { sessionArchives, sessionConsultations, sessionFileReadings, sessionLandings, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionConsultation, type SessionFileReading, type SessionLanding, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
+import type { ExportGuidedReview } from "./sessions.export.js";
+import { sessionArchives, sessionConsultations, sessionFileReadings, sessionLandings, sessionLaunchedReviews, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionConsultation, type SessionFileReading, type SessionLanding, type SessionLaunch, type SessionLaunchedReview, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
@@ -252,6 +253,12 @@ export interface SessionFileReadingRepository {
   dropComments(sessionId: string, path?: string): Promise<boolean>;
   markSent(sessionId: string, paths: string[], sentAt: Date): Promise<void>;
   removeMany(sessionIds: string[]): Promise<void>;
+  // `session` BR-110: the review's files read anew: only the comments not sent stay, without their pending edits.
+  restart(sessionId: string): Promise<void>;
+  // The files whose content the person edited (`session` BR-98), as they left it.
+  edited(sessionId: string): Promise<{ path: string; content: string | null }[]>;
+  // `session` BR-111: the files given go on in the session `to`, with their content there; the others go.
+  carry(sessionId: string, to: string, files: readonly Pick<SessionFileReading, "path" | "hash" | "content">[]): Promise<void>;
 }
 
 export function createSessionFileReadingRepository(db: Database): SessionFileReadingRepository {
@@ -305,5 +312,58 @@ export function createSessionFileReadingRepository(db: Database): SessionFileRea
       if (sessionIds.length === 0) return;
       await db.delete(t).where(inArray(t.sessionId, sessionIds));
     },
+    restart: async (sessionId) => {
+      await db.transaction(async (tx) => {
+        await tx.delete(t).where(and(eq(t.sessionId, sessionId), or(isNull(t.comment), isNotNull(t.commentSentAt))));
+        await tx.update(t).set({ content: null, isValidated: false, isEdited: false, commentEdits: null }).where(eq(t.sessionId, sessionId));
+      });
+    },
+    edited: (sessionId) => db.select({ path: t.path, content: t.content }).from(t).where(and(eq(t.sessionId, sessionId), eq(t.isEdited, true))),
+    carry: async (sessionId, to, files) => {
+      await db.transaction(async (tx) => {
+        for (const { path, hash, content } of files) await tx.update(t).set({ sessionId: to, hash, content }).where(and(eq(t.sessionId, sessionId), eq(t.path, path)));
+        await tx.delete(t).where(eq(t.sessionId, sessionId));
+      });
+    },
+  };
+}
+
+// `session` BR-110: the guided reviews Selo Ops launched, one per session at most.
+export type LaunchedReviewState = Omit<SessionLaunchedReview, "list">;
+export interface SessionLaunchedReviewRepository {
+  // Every row without its list: the sessions list reads them on each poll.
+  states(): Promise<LaunchedReviewState[]>;
+  // The lists of those read in their own session, by session: ready, or sent to it (a merged work's go on in another one).
+  openLists(): Promise<Map<string, ExportGuidedReview["list"]>>;
+  find(sessionId: string): Promise<LaunchedReviewState | undefined>;
+  list(sessionId: string): Promise<ExportGuidedReview["list"] | null>;
+  // A session's first launch, or one after a failed one or one gone on in another session; false when one is under way.
+  start(review: Pick<SessionLaunchedReview, "sessionId" | "runId" | "fileCount" | "archivedAt" | "launchedAt">): Promise<boolean>;
+  update(sessionId: string, change: Partial<Pick<SessionLaunchedReview, "state" | "failure" | "detail" | "fileCount" | "list" | "commitRead" | "root" | "worktree" | "sentAt" | "followUpId" | "attempt">>): Promise<void>;
+  // The row removed, undefined when there was none.
+  remove(sessionId: string): Promise<LaunchedReviewState | undefined>;
+}
+
+export function createSessionLaunchedReviewRepository(db: Database): SessionLaunchedReviewRepository {
+  const t = sessionLaunchedReviews;
+  const columns = { sessionId: t.sessionId, runId: t.runId, state: t.state, failure: t.failure, detail: t.detail, fileCount: t.fileCount, commitRead: t.commitRead, root: t.root, worktree: t.worktree, sentAt: t.sentAt, followUpId: t.followUpId, attempt: t.attempt, archivedAt: t.archivedAt, launchedAt: t.launchedAt };
+  return {
+    states: () => db.select(columns).from(t),
+    openLists: async () => new Map((await db.select({ sessionId: t.sessionId, list: t.list }).from(t).where(or(eq(t.state, "ready"), and(eq(t.state, "sent"), isNull(t.commitRead))))).flatMap((r) => (r.list === null ? [] : [[r.sessionId, r.list] as const]))),
+    find: async (sessionId) => (await db.select(columns).from(t).where(eq(t.sessionId, sessionId)))[0],
+    list: async (sessionId) => (await db.select({ list: t.list }).from(t).where(eq(t.sessionId, sessionId)))[0]?.list ?? null,
+    start: async ({ sessionId, runId, fileCount, archivedAt, launchedAt }) => {
+      const started = await db
+        .insert(t)
+        .values({ sessionId, runId, fileCount, archivedAt, launchedAt, state: "preparing" })
+        // The first launch's archive stays the one to put back while the session is on the run it covered.
+        .onConflictDoUpdate({ target: t.sessionId, set: { runId, fileCount, archivedAt: sql`coalesce(excluded.archived_at, case when ${t.runId} = excluded.run_id then ${t.archivedAt} end)`, launchedAt, state: "preparing", failure: null, detail: null, list: null, commitRead: null, root: null, worktree: null, sentAt: null, followUpId: null, attempt: null }, setWhere: sql`${t.state} = 'failed' or (${t.state} = 'sent' and ${t.commitRead} is not null)` })
+        .returning({ sessionId: t.sessionId });
+      return started.length > 0;
+    },
+    update: async (sessionId, change) => {
+      await db.update(t).set(change).where(eq(t.sessionId, sessionId));
+    },
+    remove: async (sessionId) => (await db.delete(t).where(eq(t.sessionId, sessionId)).returning(columns))[0],
   };
 }

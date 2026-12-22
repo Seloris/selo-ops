@@ -8,6 +8,8 @@ import { AppError } from "../../shared/errors.js";
 // each recorded commit read once, a worktree's in its base checkout; their failure is never an error there.
 
 const TIMEOUT_MS = 5000;
+// A worktree writes every file of the repository.
+const WORKTREE_TIMEOUT_MS = 120_000;
 // A recorded sha as git prints it; anything else never reaches git.
 const SHA = /^[0-9a-f]{4,40}$/i;
 // What git may print before it is stopped; the diff the response carries is cut shorter.
@@ -67,6 +69,8 @@ export interface GitDiffReader {
   // `session` BR-96: the file as a guided review shows it before the work; null when the commit or the file is not there, or
   // when it is no text or over `max` bytes.
   textAt(root: string, sha: string, file: string, max: number): Promise<string | null>;
+  // `session` BR-110: a file's blob in a commit, from the repository's top; null when the commit has no such file.
+  blobAt(root: string, sha: string, file: string): Promise<{ hash: string; size: number } | null>;
   // `workbench` FR-28: the files a commit changes against its first parent, each with its patch; null when git does not have it.
   commitFiles(root: string, sha: string): Promise<PatchedFile[] | null>;
   // `workbench` FR-03: the files `branch` changes against its merge base with `base` (both full refs); null when git lacks one.
@@ -77,7 +81,22 @@ export interface GitDiffReader {
   commitsOf(root: string, shas: readonly string[]): Promise<Map<string, CommitHead>>;
   // `project` BR-30: the absolute git common dir of the repository holding the folder; null when none holds it.
   commonDir(root: string): Promise<string | null>;
-  // `project` BR-30: `git init` of the folder on `branch`, the one write of this runner, on the person's request.
+  // `session` BR-110: the full hash of the commit `rev` names; null when git has none.
+  commitAt(root: string, rev: string): Promise<string | null>;
+  // The common ancestor of two commits; null when they share none or git lacks one.
+  mergeBase(root: string, a: string, b: string): Promise<string | null>;
+  isAncestor(root: string, sha: string, of: string): Promise<boolean>;
+  // The top of the checkout holding the folder, and the folder's path in it (`api/`, "" at the top); null outside git.
+  checkoutOf(folder: string): Promise<{ top: string; prefix: string } | null>;
+  // The files of `files` that differ between two commits.
+  rangeStats(root: string, from: string, to: string, files: readonly string[]): Promise<FileStat[]>;
+  // Each file's patch from `from` to the commit `to`, or to the working tree when null; "" for a file git does not track.
+  rangePatches(root: string, from: string, to: string | null, files: readonly string[]): Promise<Map<string, DiffText>>;
+  // `session` BR-111: a worktree at `path` on a new `branch` from the commit `sha`, on the person's request; nothing left of one that failed.
+  addWorktree(root: string, path: string, branch: string, sha: string): Promise<void>;
+  // Every path that differs from HEAD, the untracked ones included.
+  dirtyPaths(root: string): Promise<string[]>;
+  // `project` BR-30: `git init` of the folder on `branch`, on the person's request.
   init(root: string, branch: string): Promise<void>;
   // `project` BR-32: the files the local `branch` holds, under `folder` when given, from the repository's top; null when
   // git has no such branch.
@@ -128,14 +147,14 @@ interface GitResult<T = string> {
 // No shell: arguments go to git as they are. Paths are literal (a `[slug]` folder is no glob). No pager, colour,
 // external diff, textconv driver nor fsmonitor hook; no optional lock, so a read never writes the shared checkout's index.
 // Text by default; `buffer` for a file whose encoding is to be checked.
-function git(cwd: string, args: string[]): Promise<GitResult>;
+function git(cwd: string, args: string[], encoding?: "utf8", timeout?: number): Promise<GitResult>;
 function git(cwd: string, args: string[], encoding: "buffer"): Promise<GitResult<Buffer>>;
-function git(cwd: string, args: string[], encoding: "utf8" | "buffer" = "utf8"): Promise<GitResult<string | Buffer>> {
+function git(cwd: string, args: string[], encoding: "utf8" | "buffer" = "utf8", timeout = TIMEOUT_MS): Promise<GitResult<string | Buffer>> {
   return new Promise((resolve) => {
     execFile(
       "git",
       ["-c", "core.quotepath=off", "-c", "core.fsmonitor=false", "--no-pager", "--literal-pathspecs", ...args],
-      { cwd, timeout: TIMEOUT_MS, maxBuffer: MAX_BUFFER, windowsHide: true, encoding, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } },
+      { cwd, timeout, maxBuffer: MAX_BUFFER, windowsHide: true, encoding, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } },
       (error, stdout) => {
         if (!error) return resolve({ code: 0, stdout, isCut: false });
         const code = (error as { code?: unknown }).code;
@@ -386,6 +405,13 @@ export function createGitDiffReader(): GitDiffReader {
       return res.stdout.length > max || res.stdout.includes(0) || !isUtf8(res.stdout) ? null : res.stdout.toString("utf8");
     },
 
+    async blobAt(root, sha, file) {
+      const res = await git(root, ["ls-tree", "-l", "--full-tree", sha, "--", file]);
+      if (failed(res)) throw new GitFailedError();
+      const [, hash, size] = /^\d+ blob ([0-9a-f]+) +(\d+)\t/.exec(res.stdout) ?? [];
+      return hash === undefined ? null : { hash, size: Number(size) };
+    },
+
     async commitFiles(root, sha) {
       const range = ["--format=", "--diff-merges=first-parent", `${sha}^{commit}`];
       const stats = await git(root, ["show", ...STAT_FLAGS, ...range]);
@@ -415,6 +441,60 @@ export function createGitDiffReader(): GitDiffReader {
       const res = await git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
       if (failed(res)) throw new GitFailedError();
       return res.code === 0 ? res.stdout.trim() : null;
+    },
+
+    async commitAt(root, rev) {
+      const res = await git(root, ["rev-parse", "--quiet", "--verify", "--end-of-options", `${rev}^{commit}`]);
+      if (failed(res)) throw new GitFailedError();
+      return res.code === 0 ? res.stdout.trim() : null;
+    },
+
+    async mergeBase(root, a, b) {
+      const res = await git(root, ["merge-base", a, b]);
+      if (failed(res)) throw new GitFailedError();
+      return res.code === 0 ? res.stdout.trim() : null;
+    },
+
+    async isAncestor(root, sha, of) {
+      const res = await git(root, ["merge-base", "--is-ancestor", sha, of]);
+      if (failed(res)) throw new GitFailedError();
+      return res.code === 0;
+    },
+
+    async checkoutOf(folder) {
+      if (!existsSync(folder)) return null;
+      const res = await git(folder, ["rev-parse", "--show-toplevel", "--show-prefix"]);
+      if (failed(res)) throw new GitFailedError();
+      const [top = "", prefix = ""] = res.stdout.split(/\r?\n/);
+      return res.code === 0 && top !== "" ? { top, prefix } : null;
+    },
+
+    async rangeStats(root, from, to, files) {
+      const res = await git(root, ["diff", ...STAT_FLAGS, from, to, ...pathspec(files)]);
+      if (res.code !== 0) throw new GitFailedError();
+      const wanted = new Set(files);
+      return parseStats(wholeLines(res)).filter((s) => wanted.has(s.file));
+    },
+
+    async rangePatches(root, from, to, files) {
+      const res = await git(root, ["diff", ...PATCH_FLAGS, from, ...(to === null ? [] : [to]), ...pathspec(files)]);
+      if (res.code !== 0) throw new GitFailedError();
+      return new Map(patchedFiles(files.map((file) => ({ file, status: "M", added: null, removed: null })), res).map(({ file, diff, isCut }) => [file, { diff, isCut }]));
+    },
+
+    async addWorktree(root, path, branch, sha) {
+      const res = await git(root, ["worktree", "add", "--quiet", "-b", branch, path, sha], "utf8", WORKTREE_TIMEOUT_MS);
+      if (res.code === 0) return;
+      await git(root, ["worktree", "remove", "--force", path], "utf8", WORKTREE_TIMEOUT_MS);
+      // Only the branch `-b` made, still where it started.
+      await git(root, ["update-ref", "-d", `refs/heads/${branch}`, sha]);
+      throw new GitFailedError();
+    },
+
+    async dirtyPaths(root) {
+      const res = await git(root, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"]);
+      if (res.code !== 0 || res.isCut) throw new GitFailedError();
+      return res.stdout.split("\0").filter((entry) => entry !== "").map((entry) => entry.slice(3));
     },
 
     async init(root, branch) {

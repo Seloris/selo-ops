@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ExportGuidedFile, ExportGuidedReview } from "../features/sessions/sessions.export.js";
-import type { SessionFileReadingRepository } from "../features/sessions/sessions.repository.js";
+import type { SessionFileReadingRepository, SessionLaunchedReviewRepository } from "../features/sessions/sessions.repository.js";
+import { listPromptOf } from "../features/sessions/sessions.reviewfiles.js";
 
 // `session` BR-96 to BR-99, sessions-live FR-224 to FR-228: atelier-web's guided reviews the browser test reads, each in a
 // real worktree: one nothing is read of, one back after a comment (a file changed since, the others validated), and one at
@@ -12,6 +13,12 @@ import type { SessionFileReadingRepository } from "../features/sessions/sessions
 export const GUIDED_FRESH = "c1e3a5b7-9d2f-4a61-8c3e-5b7d9f1a3c01";
 export const GUIDED_BACK = "c2f4b6d8-0e3a-4b72-9d4f-6c8e0a2b4d02";
 export const GUIDED_RESUMING = "c3a5c7e9-1f4b-4c83-ae5a-7d9f1b3c5e03";
+
+// `session` BR-109, BR-110, sessions-live FR-245, FR-246: the finished sessions of atelier-web a guided review is launched
+// on: one not merged, in its worktree, one committed on main, one whose preparation failed, « Réessayer » reading it.
+export const LAUNCH_OPEN = "f3b5d7e9-2c4e-4f60-9b8c-0d1e2f3a4b52";
+export const LAUNCH_MERGED = "b5d7f9a1-4e6a-4b82-9d0e-2f3a4b5c6d74";
+export const LAUNCH_FAILED = "a9c7e215-3f8b-4d06-b2e4-61d0f5a8c793";
 
 const COMMAND = `import { eq } from "drizzle-orm";
 import { db } from "../db/client";
@@ -170,4 +177,81 @@ export async function seedGuidedReadings(readings: SessionFileReadingRepository,
   await comment(GUIDED_RESUMING, PATHS.service, SERVICE_V1, "Vérifie aussi le délai de 30 jours après la livraison.");
   await comment(GUIDED_RESUMING, PATHS.button, files[PATHS.button] ?? "", "Ouvre le PDF dans un nouvel onglet.");
   await readings.markSent(GUIDED_RESUMING, [PATHS.service, PATHS.button], new Date(now - 20 * 1000));
+}
+
+// The two works committed on atelier-web's main, each after its file as it was before: the real sha of each demo sha; none
+// without git.
+const MERGED_WORKS = [
+  {
+    sha: "2d7a4e1", subject: "feat(catalog): sort by newest", path: "web/src/features/catalog/ui/SortMenu.tsx",
+    before: `const SORTS = ["price", "name"] as const;
+export type Sort = (typeof SORTS)[number];
+
+export function SortMenu({ value, onChange }: { value: Sort; onChange(sort: Sort): void }) {
+  return <Select label="Trier" value={value} options={SORTS} onChange={onChange} />;
+}
+`,
+    after: `const SORTS = ["newest", "price", "name"] as const;
+export type Sort = (typeof SORTS)[number];
+
+// The newest products come first until the person picks another sort.
+export function SortMenu({ value = "newest", onChange }: { value?: Sort; onChange(sort: Sort): void }) {
+  return <Select label="Trier" value={value} options={SORTS} onChange={onChange} />;
+}
+`,
+  },
+  {
+    sha: "c7d21f0", subject: "fix(catalog): keep size filter on back navigation", path: "web/src/features/catalog/ui/SizeFilter.tsx",
+    before: `export function SizeFilter({ sizes }: { sizes: string[] }) {
+  const [picked, setPicked] = useState<string[]>([]);
+  return <CheckList options={sizes} value={picked} onChange={setPicked} />;
+}
+`,
+    after: `export function SizeFilter({ sizes }: { sizes: string[] }) {
+  const [params, setParams] = useSearchParams();
+  const picked = params.getAll("size");
+  return <CheckList options={sizes} value={picked} onChange={(next) => setParams({ size: next })} />;
+}
+`,
+  },
+];
+export function writeMergedWorks(repository: string): Map<string, string> {
+  const shas = new Map<string, string>();
+  try {
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Demo", "-c", "user.email=demo@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], { cwd: repository, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const commit = (subject: string, files: { path: string; content: string }[]) => {
+      for (const { path, content } of files) {
+        mkdirSync(dirname(join(repository, path)), { recursive: true });
+        writeFileSync(join(repository, path), content);
+      }
+      git("add", "--", ...files.map((f) => f.path));
+      git("commit", "-q", "-m", subject);
+      return git("rev-parse", "--short", "HEAD");
+    };
+    commit("feat(catalog): product list", MERGED_WORKS.map(({ path, before }) => ({ path, content: before })));
+    for (const { sha, subject, path, after } of MERGED_WORKS) shas.set(sha, commit(subject, [{ path, content: after }]));
+  } catch {
+    // Without git the recorded shas stay, and no review can be prepared.
+  }
+  return shas;
+}
+
+export async function seedLaunchedReview(reviews: SessionLaunchedReviewRepository, now: number) {
+  await reviews.start({ sessionId: LAUNCH_FAILED, runId: `${LAUNCH_FAILED}:1`, fileCount: 1, archivedAt: null, launchedAt: new Date(now - 240 * 1000) });
+  await reviews.update(LAUNCH_FAILED, { state: "failed", failure: "timeout" });
+}
+
+// `session` BR-110: the answer of the demo's fake run to a launched review's request, one sentence per file it names; null
+// for another request.
+const LIST_MARK = listPromptOf({ files: [], components: [], subjects: [], recap: null }).slice(0, 60);
+const LINES: Record<string, string> = {
+  "api/drizzle/0007_return_labels.sql": "Crée la table des étiquettes de retour, une ligne par impression.",
+  "api/src/features/returns/returns.service.ts": "Enregistre l’étiquette d’une commande et donne l’adresse de son PDF.",
+  "web/src/features/orders/ui/ReturnLabel.tsx": "Le bouton « Imprimer l’étiquette de retour ».",
+  "web/src/features/catalog/ui/SortMenu.tsx": "Ajoute le tri par nouveauté, choisi par défaut.",
+  "web/src/features/catalog/ui/SizeFilter.tsx": "Garde les tailles cochées dans l’adresse, donc après un retour arrière.",
+};
+export function demoListAnswerOf(prompt: string) {
+  if (!prompt.startsWith(LIST_MARK)) return null;
+  return { files: [...prompt.matchAll(/^### (.+) \((?:new|changed|deleted)[^)]*\)$/gm)].map(([, path = ""]) => ({ path, line: LINES[path] ?? "Ce que ce travail change ici.", layer: null, isGenerated: false })) };
 }

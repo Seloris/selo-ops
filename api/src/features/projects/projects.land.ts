@@ -4,7 +4,7 @@ import { landingCommandOf, trainTitleOf } from "../launches/launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "../launches/launches.schema.js";
 import type { SessionsResponse } from "../sessions/sessions.schema.js";
 import { isLanded } from "./projects.cleanup.js";
-import { isEntryHeld, isLandingStalled } from "./projects.landings.js";
+import { assertNotInGuidedReview, isEntryHeld, isLandingStalled, pathKey } from "./projects.landings.js";
 import { landingEntrySchema, type LandingEntry, type LandingsResponse } from "./projects.schema.js";
 import type { ProjectService, ReadEntry } from "./projects.service.js";
 
@@ -22,6 +22,7 @@ export function createLandService({
   runningLandingSession,
   stopInWorktrees,
   validatedReviews,
+  guidedHolds,
   clock,
 }: {
   projects: Pick<ProjectService, "baseOf" | "landingEntry" | "landings" | "rootOf">;
@@ -37,6 +38,8 @@ export function createLandService({
   stopInWorktrees: (paths: string[]) => Promise<void>;
   // `project` BR-20: the entries' commits whose review the person validated (`entryKeyOf`).
   validatedReviews: () => Promise<ReadonlySet<string>>;
+  // `project` BR-55: the worktrees (`pathKey`) held by a launched guided review.
+  guidedHolds: () => Promise<ReadonlySet<string>>;
   clock: Clock;
 }) {
   // `workbench` FR-25: the landing session running now and the worktrees it lands, in their order (`session` BR-56).
@@ -66,6 +69,7 @@ export function createLandService({
   const assertLaunchable = async (projectId: string, entries: ReadEntry[]) => {
     const orphan = entries.find((e) => e.isOrphan);
     if (orphan !== undefined) throw new ConflictError("landing_orphan", `git records no worktree at the folder of ${orphan.worktree}`);
+    assertNotInGuidedReview(entries, await guidedHolds());
     // `project` BR-20: « Retenu » until its review is validated, whoever asks (a train, the dev agent, Selo Ops' own tick).
     const validated = await validatedReviews();
     const held = entries.find((e) => isEntryHeld(e, validated));
@@ -87,18 +91,26 @@ export function createLandService({
     return launched;
   };
   return {
+    // `project` BR-55: whether a landing of that worktree starts or runs, from the mark a launch sets before anything else.
+    async isLandingWorktree(projectId: string, path: string): Promise<boolean> {
+      const key = pathKey(path);
+      const isStarting = projects.landings(projectId).entries.some((e) => pathKey(e.path) === key && isLandingStarting(projectId, e.worktree));
+      return isStarting || (await runningOf(projectId)).rows.some((l) => pathKey(l.worktreePath) === key);
+    },
+
     // `workbench` FR-25: the entries and the landing running now.
     async landings(projectId: string): Promise<LandingsResponse> {
       const { entries, skippedFiles } = projects.landings(projectId);
       const { launched: launchedList, sessionId: runningId, rows: running } = await runningOf(projectId);
       const launched = new Set(launchedList.map((l) => `${l.worktreePath}@${l.sha}`));
       const validated = await validatedReviews();
+      const holds = await guidedHolds();
       return {
         entries: await Promise.all(
           entries.map(async (e) => {
             const stall = await stallOf(projectId, e, running);
             // `session` BR-49: the landing launched for an interrupted entry's commit ended before landing it.
-            return landingEntrySchema.parse({ ...e, stall, isLaunched: stall === null && launched.has(`${e.path}@${e.sha}`), isHeld: isEntryHeld(e, validated) });
+            return landingEntrySchema.parse({ ...e, stall, isLaunched: stall === null && launched.has(`${e.path}@${e.sha}`), isHeld: isEntryHeld(e, validated), isInGuidedReview: holds.has(pathKey(e.path)) });
           }),
         ),
         skippedFiles,
@@ -131,7 +143,7 @@ export type LandService = ReturnType<typeof createLandService>;
 
 // `settings` BR-35: Selo Ops' own landings, whose tick the server runs on a timer and the tests by hand: for each project
 // whose « Merge » is « Seul quand rien n'attend », its oldest « Prêt » entry not orphan, launched nor held by its review
-// (`project` BR-20: a held one never blocks the queue behind it), while no landing of the project runs,
+// (`project` BR-20, BR-55: a held one never blocks the queue behind it), while no landing of the project runs,
 // through « Merger »'s own launch and refusals. A refusal or a failure is logged once, never thrown.
 export function createAutoLanding({
   land,
@@ -150,7 +162,7 @@ export function createAutoLanding({
       for (const id of projectIds()) {
         try {
           if (!(await isMergeAuto(id)) || (await isLandingRunning(id))) continue;
-          const next = (await land.landings(id)).entries.filter((e) => e.status === "ready" && !e.isOrphan && !e.isLaunched && !e.isHeld).sort(byReadyAt)[0];
+          const next = (await land.landings(id)).entries.filter((e) => e.status === "ready" && !e.isOrphan && !e.isLaunched && !e.isHeld && !e.isInGuidedReview).sort(byReadyAt)[0];
           if (next === undefined) continue;
           await land.launchLanding(id, next.worktree);
           lastFailure.delete(id);

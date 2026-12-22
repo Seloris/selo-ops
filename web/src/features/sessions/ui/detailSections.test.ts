@@ -138,7 +138,7 @@ describe("waitKeyOf", () => {
 
 describe("detailActionsOf", () => {
   const can = { resume: false, review: true, feedback: true, orchestrate: false, addSubSession: false, pin: true, isPhone: false };
-  const base = { state: "working", canStop: true, canArchive: true, isArchived: false, isClosed: false, isStopped: false, origin: "cli", note: null, hasScreen: false, isLaunch: false, researchQuestion: null } as const;
+  const base = { state: "working", canStop: true, canArchive: true, isArchived: false, isClosed: false, isStopped: false, origin: "cli", note: null, hasScreen: false, isLaunch: false, researchQuestion: null, guidedLaunch: null } as const;
 
   it("leads the menu with « Lancer un dev » on a research answered and not sent yet (FR-231)", () => {
     const research = { ...base, state: "job-done", researchQuestion: { id: "q1", developedAt: null } } as const;
@@ -146,6 +146,15 @@ describe("detailActionsOf", () => {
     expect(detailActionsOf(research, { ...can, isPhone: true }).more[0]).toEqual(["develop"]);
     expect(detailActionsOf({ ...research, canArchive: false, isArchived: true }, can).more[0]).toEqual(["develop"]);
     expect(detailActionsOf({ ...research, researchQuestion: { id: "q1", developedAt: "2026-01-01T00:00:00.000Z" } }, can).more.flat()).not.toContain("develop");
+  });
+
+  it("offers « Lancer une relecture guidée » after « Revue de code », disabled or not, never in the line (FR-245)", () => {
+    for (const block of [null, "plugin_old"] as const) {
+      const { line, more } = detailActionsOf({ ...base, state: "job-done", guidedLaunch: { block } }, { ...can, addSubSession: true });
+      expect(more[1]).toEqual(["reportBug", "feedback", "codeReview", "guidedReview", "addSubSession"]);
+      expect(line).not.toContain("guidedReview");
+    }
+    expect(detailActionsOf({ ...base, state: "job-done", guidedLaunch: { block: null } }, { ...can, review: false, feedback: false }).more[1]).toEqual(["guidedReview"]);
   });
 
   it("keeps « Arrêter » and « Archiver » in the line while it runs, the rest in the menu, « Ouvrir dans Claude Code » first", () => {

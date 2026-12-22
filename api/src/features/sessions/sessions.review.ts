@@ -149,6 +149,8 @@ export function createReviewService({
       const projectId = projects.projectIdsHolding([s.folder])[0] ?? null;
       const entry = s.landingEntry === null || projectId === null ? null : projects.landingEntry(projectId, s.landingEntry.worktree);
       if (entry !== null && sha !== undefined && entry.sha !== sha) throw new ConflictError("entry_changed", "The entry was registered again since the review shown");
+      // `project` BR-55: neither validated nor merged until the guided review ends.
+      if (s.landingEntry?.isInGuidedReview === true) throw new ConflictError("landing_guided_review", "The work is in a guided review");
       // The run shown, and the current one when its own review waits: the person validated the work.
       const runs = [runKeyOf(id, runId), ...(isReviewPending(s) ? [runKeyOf(id, s.runId)] : [])];
       await store.validate(id, [...runs, ...(entry === null ? [] : [entryKeyOf(entry.path, entry.sha)])]);

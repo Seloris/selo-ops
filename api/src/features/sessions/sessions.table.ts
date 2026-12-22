@@ -1,4 +1,5 @@
-import { boolean, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import type { ExportGuidedReview } from "./sessions.export.js";
 
 // Selo Ops' own data: the ops export is read-only, so an archive lives here, tied to the run it was made on.
 export const sessionArchives = pgTable("session_archives", {
@@ -153,6 +154,54 @@ export const sessionFileReadings = pgTable(
 );
 
 export type SessionFileReading = typeof sessionFileReadings.$inferSelect;
+
+// Why a launched review's list could not be prepared (`session` BR-110), or a ready one no longer holds (`merged`: merged by
+// hand meanwhile, `worktree_gone`); the page gives the words.
+export const LAUNCHED_FAILURES = ["timeout", "claude_not_found", "run_failed", "git_failed", "worktree_gone", "gone", "nothing_to_read", "merged"] as const;
+export type LaunchedFailure = (typeof LAUNCHED_FAILURES)[number];
+
+// `session` BR-111: the last sending of a launched review's corrections, recorded before it goes.
+export interface CorrectionsAttempt {
+  at: string;
+  // Whether the session took them is not known yet: on their way, or no answer came in time.
+  isPending: boolean;
+  // The list file their prompt names.
+  file: string;
+  // The files whose comments they carry; null when the comments not sent are dropped.
+  comments: string[] | null;
+  // A merged work's: the list's files in its new worktree as Selo Ops left them.
+  hashes: Record<string, string>;
+}
+
+// A guided review Selo Ops launched on a finished session (`session` BR-110): its key refuses a second one.
+export const sessionLaunchedReviews = pgTable("session_launched_reviews", {
+  sessionId: text().primaryKey(),
+  // The run it was launched on.
+  runId: text().notNull(),
+  // `sent`: the corrections reached a session (BR-111), the reviewed one, or for a merged work the one of `followUpId`.
+  state: text({ enum: ["preparing", "ready", "sent", "failed"] }).notNull(),
+  // `failed` only: why, and the failure's own words when it gave some.
+  failure: text({ enum: LAUNCHED_FAILURES }),
+  detail: text(),
+  fileCount: integer().notNull(),
+  // The review's list once ready, its paths from the checkout's root, as a session's own list file gives it.
+  list: jsonb().$type<ExportGuidedReview["list"]>(),
+  // The base branch's commit a merged work is read at; null for a work not merged, read on disk, or not known yet.
+  commitRead: text(),
+  // The checkout the list's paths start from: the work's own, read and written on disk, or the base one once merged.
+  root: text(),
+  // A merged work's worktree made for its corrections (BR-111), kept through a failed launch so that the next one takes it.
+  worktree: text(),
+  // `sent` only: when, and the session started for a merged work's corrections, null when its id was not known.
+  sentAt: timestamp({ withTimezone: true }),
+  followUpId: text(),
+  attempt: jsonb().$type<CorrectionsAttempt>(),
+  // The archive the launch lifted, put back once the review ends; null when the session was not archived.
+  archivedAt: timestamp({ withTimezone: true }),
+  launchedAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+export type SessionLaunchedReview = typeof sessionLaunchedReviews.$inferSelect;
 
 // The person's consultation of a child session's « Job done » (`session` BR-40), tied to the run it was made on.
 export const sessionConsultations = pgTable("session_consultations", {

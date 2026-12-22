@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SessionLauncher } from "../../src/features/launches/launches.launcher.js";
 import { createLaunchService } from "../../src/features/launches/launches.service.js";
+import { pathKey } from "../../src/features/projects/projects.landings.js";
 import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { createTestClock } from "../setup.js";
 
@@ -113,6 +114,46 @@ describe("createLaunchService", () => {
     expect(launched.sessionId).toBe("0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13");
     expect(logged).toHaveBeenCalledWith("session name not recorded:", "disk full");
     logged.mockRestore();
+  });
+
+  // `project` BR-55: the hold read once the landing is marked starting, whatever the caller checked before.
+  it("refuses a landing whose worktree entered a guided review since its caller's check, the mark set by then", async () => {
+    // Arrange
+    const ok = () => Promise.resolve();
+    const entry = { worktree: "due-date", path: "C:/code/ledger-api/.claude/worktrees/due-date", sha: "a1b2c3d", status: "ready" } as ReturnType<Parameters<typeof createLaunchService>[0]["projects"]["landingEntry"]>;
+    const launch = vi.fn(() => Promise.reject(new Error("not used")));
+    const marks: boolean[] = [];
+    const service = createLaunchService({
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), baseOf: () => ({ root: "C:/code/ledger-api", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => entry, projectIdsHolding: () => [], developingSession: () => null },
+      sessions: { lastExchange: notUsed, list: notUsed, one: notUsed, firstPrompt: notUsed, archive: notUsed, reply: notUsed, conversation: notUsed },
+      appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
+      launcher: { launch, resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
+      links: { saveMany: ok },
+      launches: { save: ok },
+      nextLaunches: { save: ok },
+      parents: { save: ok, list: () => Promise.resolve([]) },
+      landings: { save: ok, list: () => Promise.resolve([]) },
+      orchestrators: { save: ok, list: () => Promise.resolve([]) },
+      bugs: { assertFixable: () => undefined, fixLaunched: ok },
+      attachments: { referencesOf: () => [] },
+      names: { save: ok },
+      apiUrl: "http://127.0.0.1:3000",
+      usage: { assertBelow: () => Promise.resolve() },
+      guidedHolds: () => {
+        marks.push(service.isLandingStarting("C--code-ledger-api", "due-date"));
+        return Promise.resolve(new Set([pathKey(entry.path)]));
+      },
+      clock: createTestClock(),
+    });
+
+    // Act
+    const landing = service.launch("C--code-ledger-api", { folder: "C:/code/ledger-api", command: "land", title: "Land", isAutoMode: true, landing: "due-date" });
+
+    // Assert
+    await expect(landing).rejects.toMatchObject({ code: "landing_guided_review" });
+    expect(marks).toEqual([true]);
+    expect(launch).not.toHaveBeenCalled();
+    expect(service.isLandingStarting("C--code-ledger-api")).toBe(false);
   });
 
   // `dev-agent` BR-08: selo work for a project that has a dev agent goes under it, never a free session in its checkout.

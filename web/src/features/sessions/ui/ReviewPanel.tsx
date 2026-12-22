@@ -80,6 +80,8 @@ export function ReviewPanel(p: ReviewPanelProps) {
   const askLabel = isPlan ? t("sessions.review.fixPlan") : isAskFirst ? t("sessions.review.askCount", { count: askCount }) : t("sessions.review.ask");
   // « Valider et merger » only where a landing starts: an entry « Prêt »; an « Échec » or no entry, « Valider ».
   const validateLabel = t(isPlan ? "sessions.review.validatePlan" : s.landingEntry?.status === "ready" ? "sessions.review.validateMerge" : "sessions.review.validate");
+  // `project` BR-55: nothing lands while a launched guided review reads it; the corrections stay possible.
+  const isInGuidedReview = s.landingEntry?.isInGuidedReview === true;
   const unsent = isPlan ? [] : unsentAsksOf(checkedPoints, p.comments);
   // The dock's head says a waiting review's reason (`awaitedOf`); a held entry's panel says it itself, a plan what it is,
   // each once.
@@ -182,13 +184,14 @@ export function ReviewPanel(p: ReviewPanelProps) {
         </span>
       )}
       <div className={styles.actions}>
-        <Button variant={isAskFirst ? undefined : "primary"} size="sm" disabled={p.isPending} onClick={() => (unsent.length > 0 ? setConfirming(true) : p.onValidate())}>
+        <Button variant={isAskFirst ? undefined : "primary"} size="sm" disabled={p.isPending || isInGuidedReview} onClick={() => (unsent.length > 0 ? setConfirming(true) : p.onValidate())}>
           {validateLabel}
         </Button>
         <Button variant={isAskFirst ? "primary" : undefined} size="sm" disabled={p.isPending} onClick={() => setAsking(true)}>
           {askLabel}
         </Button>
       </div>
+      {isInGuidedReview && <p className={styles.muted}>{t("sessions.review.inGuidedReview")}</p>}
       <ConfirmDialog
         isOpen={isConfirming}
         title={p.comments.length === 0 ? tn("sessions.review.validateWithout", checkedPoints.length) : tn("sessions.review.validateWithoutAsks", unsent.length)}

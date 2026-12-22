@@ -105,10 +105,10 @@ export function waitKeyOf(s: Session): string {
 // sessions-live FR-19, FR-88: the actions of an open session's first line, the others in « Plus d'actions », in groups a
 // separator splits; on a phone « Archiver » (or « Désarchiver ») goes into the menu's first group.
 export type LineAction = "stop" | "resume" | "archive" | "unarchive";
-export type MoreAction = "develop" | "open" | "rename" | "pin" | "archive" | "unarchive" | "reportBug" | "feedback" | "orchestrate" | "codeReview" | "addSubSession" | "copyId" | "copyResume" | "showScreen" | "stop" | "clearNote" | "stopArchive";
+export type MoreAction = "develop" | "open" | "rename" | "pin" | "archive" | "unarchive" | "reportBug" | "feedback" | "orchestrate" | "codeReview" | "guidedReview" | "addSubSession" | "copyId" | "copyResume" | "showScreen" | "stop" | "clearNote" | "stopArchive";
 
 export function detailActionsOf(
-  s: Pick<Session, "state" | "canStop" | "canArchive" | "isArchived" | "isClosed" | "isStopped" | "origin" | "note" | "hasScreen" | "researchQuestion"> & { isLaunch: boolean },
+  s: Pick<Session, "state" | "canStop" | "canArchive" | "isArchived" | "isClosed" | "isStopped" | "origin" | "note" | "hasScreen" | "researchQuestion" | "guidedLaunch"> & { isLaunch: boolean },
   can: { resume: boolean; review: boolean; feedback: boolean; orchestrate: boolean; addSubSession: boolean; pin: boolean; isPhone: boolean },
 ): { line: LineAction[]; more: MoreAction[][] } {
   // sessions-live FR-80: a launch the export has not seen yet is only stopped.
@@ -122,7 +122,7 @@ export function detailActionsOf(
     // FR-231: « Lancer un dev » first, on a research answered and not sent yet.
     isDevelopable(s) ? ["develop"] : [],
     ["open", "rename", ...(can.pin ? ["pin" as const] : []), ...(can.isPhone ? shelf : [])],
-    [...(can.feedback ? ["reportBug" as const, "feedback" as const] : []), ...(can.orchestrate ? ["orchestrate" as const] : []), ...(can.review ? ["codeReview" as const] : []), ...(can.addSubSession ? ["addSubSession" as const] : [])],
+    [...(can.feedback ? ["reportBug" as const, "feedback" as const] : []), ...(can.orchestrate ? ["orchestrate" as const] : []), ...(can.review ? ["codeReview" as const] : []), ...(s.guidedLaunch !== null ? ["guidedReview" as const] : []), ...(can.addSubSession ? ["addSubSession" as const] : [])],
     ["copyId", "copyResume", ...(s.hasScreen ? ["showScreen" as const] : []), ...(s.canStop && !isStopInLine ? ["stop" as const] : [])],
     [...(s.note ? ["clearNote" as const] : []), ...(s.origin === "cli" && !s.isClosed && !s.isStopped && s.canArchive ? ["stopArchive" as const] : [])],
   ];

@@ -272,6 +272,8 @@ export interface DevAgentEvents {
 }
 
 // BR-41: the merge queue's count is the project's listed sessions whose worktree's entry is « Prêt ».
+// `project` BR-20, BR-55: by its review, or a launched guided one.
+const isHeldEntry = (s: Session) => s.landingEntry?.isHeld === true || s.landingEntry?.isInGuidedReview === true;
 const eventOf = (s: Session, list: Session[], chained: string[]): ChildEvent => ({
   sessionId: s.id,
   state: s.state,
@@ -281,9 +283,9 @@ const eventOf = (s: Session, list: Session[], chained: string[]): ChildEvent => 
   runId: s.runId,
   commits: s.commits.slice(-5).map((c) => `${c.sha.slice(0, 8)} ${c.subject}`),
   nextAction: s.nextAction,
-  landing: s.landingEntry?.isHeld === true ? "held" : (s.landingEntry?.status ?? null),
-  ...(s.landingEntry?.status === "ready" && !s.landingEntry.isHeld ? { mergeQueue: new Set(list.filter((o) => o.projectId === s.projectId && o.landingEntry?.status === "ready" && !o.landingEntry.isHeld).map((o) => o.landingEntry!.worktree)).size, worktree: s.landingEntry.worktree } : {}),
-  ...(s.landingEntry?.isHeld === true ? { worktree: s.landingEntry.worktree } : {}),
+  landing: isHeldEntry(s) ? "held" : (s.landingEntry?.status ?? null),
+  ...(s.landingEntry?.status === "ready" && !isHeldEntry(s) ? { mergeQueue: new Set(list.filter((o) => o.projectId === s.projectId && o.landingEntry?.status === "ready" && !isHeldEntry(o)).map((o) => o.landingEntry!.worktree)).size, worktree: s.landingEntry.worktree } : {}),
+  ...(s.landingEntry !== null && isHeldEntry(s) ? { worktree: s.landingEntry.worktree } : {}),
   ...(chained.length === 0 ? {} : { chained }),
 });
 export const messageOf = (error: unknown) => (error instanceof AppError ? `${error.code} ${error.message}` : error instanceof Error ? error.message : String(error));

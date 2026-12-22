@@ -24,10 +24,10 @@ export function createdText(iso: string, now: number): string {
 export const stateLabel = (s: Session): string => t(`sessions.state.${stateOf(s)}` as MessageKey);
 
 // sessions-live FR-228: « Relecture · {v}/{N} » in the list, with « reprend tes retours » while the session works on the
-// comments; null without a guided review.
+// comments; FR-246: « Relecture en préparation » while a launched one's list is rebuilt; null without a guided review.
 export function guidedChipOf(s: Session): { label: string; detail: string | null } | null {
   const review = s.guidedReview;
-  if (review === null) return null;
+  if (review === null) return s.launchedReview?.state === "preparing" ? { label: t("sessions.guidedLaunch.chip"), detail: null } : null;
   const label = t("sessions.guided.chip", { n: review.files.filter((f) => f.state === "validated").length, total: review.files.length });
   return { label, detail: review.isResuming ? t("sessions.guided.chipResuming") : null };
 }
@@ -379,9 +379,14 @@ export function mergeArchiveToastOf({ done, failed }: BulkArchiveResult): { titl
 // The codes a stop, or an archive that stops, answers with (`session` BR-26); any other code keeps the problem's detail.
 const ACTION_ERRORS: ReadonlySet<string> = new Set(["stop_timeout", "claude_not_found", "stop_failed", "not_cli_session", "already_stopped", "no_job_id", "session_closed", "no_turn", "reply_in_progress", "stop_not_landed"]);
 
+// `project` BR-55: an archive its launched guided review refuses.
+const GUIDED_ARCHIVE_ERRORS: Record<string, MessageKey> = { guided_edited: "sessions.guidedLaunch.error.archiveEdited", guided_sending: "sessions.guidedLaunch.error.sending" };
+
 // sessions-live FR-64, FR-65: why a stop failed, in the page's words, Claude Code's own as the detail.
 export function actionErrorText(code: string | null, detail: string): string {
   if (code !== null && ACTION_ERRORS.has(code)) return t(`sessions.stopError.${code}` as MessageKey, { detail });
+  const guided = code === null ? undefined : GUIDED_ARCHIVE_ERRORS[code];
+  if (guided !== undefined) return t(guided);
   return detail || t("sessions.toast.failedUnknown");
 }
 

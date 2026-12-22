@@ -65,12 +65,14 @@ import {
   type Nested,
   type Project,
   type Session,
+  isGuidedStep,
 } from "../data/sessionView.ts";
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
 import { useReview } from "../data/useReview.ts";
 import { useGuidedReview } from "../data/useGuidedReview.ts";
-import { GuidedReviewPanel } from "../ui/GuidedReviewPanel.tsx";
-import { guidedErrorText } from "../ui/guidedView.ts";
+import { useLaunchedReview } from "../data/useLaunchedReview.ts";
+import { GuidedLaunchButton, GuidedReviewPanel, LaunchedReviewPanel } from "../ui/GuidedReviewPanel.tsx";
+import { aloneTextOf, endBlockText, endToastOf, followUpOf, guidedBlockText, guidedErrorText, isLaunchOffered, isUnsentLaunched, mergedNoteOf, preparationOf, retryBlockText, sendBlockText, sentToastOf } from "../ui/guidedView.ts";
 import { DEFAULT_EDITOR } from "../../../shared/lib/codeEditor.ts";
 import { ReviewPanel } from "../ui/ReviewPanel.tsx";
 import { isBlueprintOf, lineTotals, reviewErrorText, reviewPositionOf } from "../ui/reviewView.ts";
@@ -531,6 +533,8 @@ export function SessionsLivePage() {
   const review = useReview(selected, fileSummary.data?.isAvailable ? (fileSummary.data.files[0]?.file ?? null) : null);
   // sessions-live FR-224 to FR-229: the guided review's file, pending edits, comments and replies.
   const guided = useGuidedReview(selected !== null && selected.guidedReview !== null ? selected : null);
+  // sessions-live FR-245, FR-246: the review launched on a finished session.
+  const launchedReview = useLaunchedReview();
   const isSmall = useIsSmall();
   // sessions-live FR-68: the transcript is read while the centre shows it, « Fil » on a phone (a launch not yet seen by the
   // export has none, FR-80).
@@ -1157,6 +1161,12 @@ export function SessionsLivePage() {
       ),
   };
 
+  const guidedErrorOf = (error: Error) => guidedErrorText(error instanceof ActionFailure ? error.code : null, error.message, selected?.guidedReview?.isLaunched === true);
+  const guidedFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: guidedErrorOf(error), tone: "danger" });
+  // Each call's own outcome: mutate's callbacks would fire for the latest call alone.
+  const launchGuidedReview = (s: Pick<Session, "id" | "runId">) => void launchedReview.launch.mutateAsync({ id: s.id, runId: s.runId }).catch(guidedFailed);
+  const guidedLaunchingId = launchedReview.launch.isPending ? launchedReview.launch.variables.id : null;
+
   const actions: SessionActions = {
     onOpen: (id) => {
       // sessions-live FR-78: in selection mode, a session that can be archived is picked, not opened.
@@ -1229,6 +1239,15 @@ export function SessionsLivePage() {
     onQuickReply: quickReply,
     replyingId: reply.isPending ? (reply.variables?.id ?? null) : null,
     inlineReply,
+    // sessions-live FR-245: launched at once, the session open on « Relecture ».
+    onGuidedReview: (s) => {
+      setFiltersOpen(false);
+      setFilesOpen(null);
+      setNarrowTab("thread");
+      openSession(s.id);
+      launchGuidedReview(s);
+    },
+    guidedLaunchingId,
     onStop: (s) => {
       // sessions-live FR-64: a session that works or waits on the person asks first.
       const confirm = stopConfirmOf(s);
@@ -1285,10 +1304,21 @@ export function SessionsLivePage() {
     sheetChips: (s) => <SheetChips summary={sheetSummaries.get(s.id)} onOpen={() => showSheet(s.id)} />,
   };
   // sessions-live FR-224 to FR-229, `session` BR-96 to BR-100: the session's guided review and « Finir sans moi »; null
-  // without one.
-  const guidedErrorOf = (error: Error) => guidedErrorText(error instanceof ActionFailure ? error.code : null, error.message);
-  const guidedFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: guidedErrorOf(error), tone: "danger" });
-  const guidedPanel = selected !== null && selected.guidedReview !== null && (
+  // without one. FR-246: a launched one's preparation or failure in its place.
+  const preparation = selected === null ? null : preparationOf(selected);
+  const cancelGuidedReview = (id: string) => launchedReview.cancel.mutate(id, { onError: guidedFailed });
+  const finishGuidedReview = (s: Session, isAlone: boolean) =>
+    guided.finish.mutate(isAlone, { onSuccess: (after) => showToast(endToastOf({ isAlone, isLaunched: s.guidedReview?.isLaunched === true, after })), onError: guidedFailed });
+  const guidedPanel = selected !== null && preparation !== null ? (
+    <LaunchedReviewPanel
+      review={preparation}
+      isPhone={isSmall}
+      isPending={launchedReview.cancel.isPending || guidedLaunchingId === selected.id}
+      retryBlock={retryBlockText(selected)}
+      onRetry={() => launchGuidedReview(selected)}
+      onCancel={() => cancelGuidedReview(selected.id)}
+    />
+  ) : selected !== null && selected.guidedReview !== null && (
     <GuidedReviewPanel
       key={selected.id}
       review={selected.guidedReview}
@@ -1302,8 +1332,11 @@ export function SessionsLivePage() {
       unkeptPath={guided.unkeptPath}
       settings={cliLaunch.data?.seloOps.editor ?? DEFAULT_EDITOR}
       isPhone={isSmall}
-      isPending={guided.isPending}
-      block={replyBlockText(selected.replyBlock)}
+      isPending={guided.isPending || launchedReview.cancel.isPending}
+      block={sendBlockText(selected)}
+      endBlock={endBlockText(selected)}
+      mergedNote={mergedNoteOf(selected)}
+      onCancelReview={isUnsentLaunched(selected) ? () => cancelGuidedReview(selected.id) : null}
       onPick={guided.onPick}
       onEdit={guided.onEdit}
       onCancelEdits={() => guided.onCancelEdits(guidedFailed)}
@@ -1312,19 +1345,19 @@ export function SessionsLivePage() {
       onKeep={() => guided.onKeep(guidedFailed)}
       onDrop={() => guided.onDrop(guidedFailed)}
       onValidate={() => guided.onValidate(guidedFailed)}
-      onSend={() => guided.send.mutate(undefined, { onSuccess: () => showToast({ title: t("sessions.guided.toast.sent"), hint: t("sessions.guided.toast.sentHint") }), onError: guidedFailed })}
-      onFinish={() => guided.finish.mutate(false, { onSuccess: () => showToast({ title: t("sessions.guided.toast.finished"), hint: t("sessions.guided.toast.finishedHint") }), onError: guidedFailed })}
+      onSend={() => guided.send.mutate(undefined, { onSuccess: (after) => showToast(sentToastOf(after)), onError: guidedFailed })}
+      onFinish={() => finishGuidedReview(selected, false)}
     />
   );
   const guidedFinish =
     selected?.guidedReview?.isWaiting === true
-      ? { isPending: guided.isPending, block: replyBlockText(selected.replyBlock), onFinish: () => guided.finish.mutate(true, { onSuccess: () => showToast({ title: t("sessions.guided.toast.alone") }), onError: guidedFailed }) }
+      ? { isPending: guided.isPending || launchedReview.cancel.isPending, block: endBlockText(selected), ...aloneTextOf(selected), onFinish: () => finishGuidedReview(selected, true) }
       : null;
   // sessions-live FR-214, FR-215: its own ticket's current step and four steps, else the ticket it is only linked to.
   const openSelectedTicket = () => {
     if (selectedTicket !== null && recapProjectId !== null) openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id);
   };
-  const buildingLabel = selected === null || selected.guidedReview === null ? undefined : t("sessions.guided.phase");
+  const buildingLabel = selected === null || !isGuidedStep(selected) ? undefined : t("sessions.guided.phase");
   const ticketHead =
     selectedTicket === null
       ? { ticketChip: null, ticketStep: null, ticketSteps: null }
@@ -2115,6 +2148,7 @@ export function SessionsLivePage() {
             reviewPanel={reviewPanel}
             guidedPanel={guidedPanel}
             guidedFinish={guidedFinish}
+            guidedFollowUp={followUpOf(selected, sessions)}
             recapCard={
               recap !== null &&
               selectedWorks.length <= 1 &&
@@ -2228,6 +2262,11 @@ export function SessionsLivePage() {
             filesWindow.file === null
               ? null
               : { file: filesWindow.file, diff: fileDiff.data, isLoading: fileDiff.isFetching, error: fileDiff.isError ? fileDiff.error.message : null }
+          }
+          headAction={
+            isLaunchOffered(selected) && (
+              <GuidedLaunchButton reason={guidedBlockText(selected.guidedLaunch?.block ?? null)} isPending={guidedLaunchingId === selected.id} onLaunch={() => actions.onGuidedReview(selected)} />
+            )
           }
           onShow={(file) => setFilesOpen({ ...filesWindow, file })}
           onClose={() => setFilesOpen(null)}

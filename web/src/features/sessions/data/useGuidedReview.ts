@@ -129,6 +129,13 @@ export function useGuidedReview(session: Session | null) {
     },
     onSettled: readAgain,
   });
+  // A launched review's session as the list gives it once its word went; a review of the session's own may still carry an
+  // earlier launched one's row.
+  const readAfter = async () => {
+    await readAgain();
+    if (review?.isLaunched !== true) return undefined;
+    return queryClient.getQueryData<{ sessions: Session[] }>(sessionsKeys.list())?.sessions.find((s) => s.id === id);
+  };
   const send = useMutation({
     mutationFn: async () => {
       // `session` BR-98: each comment goes with the edits as they are now.
@@ -136,16 +143,27 @@ export function useGuidedReview(session: Session | null) {
       const { error } = await api.POST("/v1/sessions/{id}/guided-review/comments/send", { params: { path: { id } }, body: { runId } });
       if (error !== undefined) throw actionFailureOf(error);
       changePending(id, (m) => keptCommentsOf(files).reduce((left, f) => withPending(left, f.path, null), m));
+      const after = await readAfter();
+      const followUpId = after?.launchedReview?.followUpId ?? null;
+      if (followUpId !== null) {
+        // `session` BR-111: the review goes on there, with what is written here and not sent.
+        const left = readPending(id);
+        if (Object.keys(left).length > 0) writeStored(pendingKey(followUpId), left);
+        changePending(id, () => ({}));
+        setDrafts((all) => Object.fromEntries(Object.entries(all).map(([key, text]) => [key.startsWith(`${id}:`) ? `${followUpId}${key.slice(id.length)}` : key, text])));
+      }
+      return after;
     },
-    onSettled: readAgain,
+    onError: readAgain,
   });
   const finish = useMutation({
     mutationFn: async (isAlone: boolean) => {
       const { error } = await api.POST(isAlone ? "/v1/sessions/{id}/guided-review/finish-alone" : "/v1/sessions/{id}/guided-review/finish", { params: { path: { id } }, body: { runId } });
       if (error !== undefined) throw actionFailureOf(error);
       changePending(id, () => ({}));
+      return readAfter();
     },
-    onSettled: readAgain,
+    onError: readAgain,
   });
 
   const keptText = listed?.comment?.state === "kept" ? listed.comment.text : null;

@@ -351,6 +351,13 @@
       "when": 1797895260456,
       "tag": "0049_guided_review_readings",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797959365581,
+      "tag": "0050_session_launched_reviews",
+      "breakpoints": true
     }
   ]
 }

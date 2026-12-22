@@ -1278,6 +1278,9 @@
               },
               "isReviewUnreadable": {
                 "type": "boolean"
+              },
+              "isInGuidedReview": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -1286,7 +1289,8 @@
               "isHeld",
               "sha",
               "review",
-              "isReviewUnreadable"
+              "isReviewUnreadable",
+              "isInGuidedReview"
             ]
           },
           "landingVersion": {
@@ -1369,6 +1373,23 @@
           },
           "guidedReview": {
             "$ref": "#/components/schemas/SessionGuidedReview"
+          },
+          "guidedLaunch": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "block": {
+                "$ref": "#/components/schemas/GuidedLaunchBlock"
+              }
+            },
+            "required": [
+              "block"
+            ]
+          },
+          "launchedReview": {
+            "$ref": "#/components/schemas/LaunchedReview"
           },
           "commits": {
             "type": "array",
@@ -1619,6 +1640,8 @@
           "recap",
           "review",
           "guidedReview",
+          "guidedLaunch",
+          "launchedReview",
           "commits",
           "nextAction",
           "nextSteps",
@@ -1967,6 +1990,9 @@
               "null"
             ]
           },
+          "isLaunched": {
+            "type": "boolean"
+          },
           "checks": {
             "type": "object",
             "properties": {
@@ -2116,8 +2142,91 @@
           "isResuming",
           "lane",
           "base",
+          "isLaunched",
           "checks",
           "files",
+          "at"
+        ]
+      },
+      "GuidedLaunchBlock": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "cli_off",
+          "held",
+          "replied",
+          "gone",
+          "worktree_gone",
+          "landing",
+          "plugin_old",
+          null
+        ]
+      },
+      "LaunchedReview": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "preparing",
+              "ready",
+              "sent",
+              "failed"
+            ]
+          },
+          "failure": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "timeout",
+              "claude_not_found",
+              "run_failed",
+              "git_failed",
+              "worktree_gone",
+              "gone",
+              "nothing_to_read",
+              "merged",
+              null
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fileCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "isMerged": {
+            "type": "boolean"
+          },
+          "followUpId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "state",
+          "failure",
+          "detail",
+          "fileCount",
+          "isMerged",
+          "followUpId",
           "at"
         ]
       },
@@ -2692,6 +2801,9 @@
               },
               "isReviewUnreadable": {
                 "type": "boolean"
+              },
+              "isInGuidedReview": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -2700,7 +2812,8 @@
               "isHeld",
               "sha",
               "review",
-              "isReviewUnreadable"
+              "isReviewUnreadable",
+              "isInGuidedReview"
             ]
           },
           "landingVersion": {
@@ -2783,6 +2896,23 @@
           },
           "guidedReview": {
             "$ref": "#/components/schemas/SessionGuidedReview"
+          },
+          "guidedLaunch": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "block": {
+                "$ref": "#/components/schemas/GuidedLaunchBlock"
+              }
+            },
+            "required": [
+              "block"
+            ]
+          },
+          "launchedReview": {
+            "$ref": "#/components/schemas/LaunchedReview"
           },
           "commits": {
             "type": "array",
@@ -3118,6 +3248,8 @@
           "recap",
           "review",
           "guidedReview",
+          "guidedLaunch",
+          "launchedReview",
           "commits",
           "nextAction",
           "nextSteps",
@@ -5736,6 +5868,9 @@
           },
           "isHeld": {
             "type": "boolean"
+          },
+          "isInGuidedReview": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -5758,7 +5893,8 @@
           "sessionId",
           "review",
           "isReviewUnreadable",
-          "isHeld"
+          "isHeld",
+          "isInGuidedReview"
         ]
       },
       "LandingReview": {
@@ -6177,6 +6313,7 @@
             ],
             "enum": [
               "merge_queue",
+              "guided_review",
               "live_session",
               "running_app",
               "locked",
@@ -6229,6 +6366,7 @@
                       "type": "string",
                       "enum": [
                         "merge_queue",
+                        "guided_review",
                         "live_session",
                         "running_app",
                         "locked",
@@ -12755,7 +12893,7 @@
             }
           },
           "409": {
-            "description": "A session Selo Ops launched that the export has not seen yet (launch_not_seen)",
+            "description": "A session Selo Ops launched that the export has not seen yet (launch_not_seen), or one whose launched guided review holds the person's edits in the work's files, not committed (guided_edited), or whose corrections are on their way (guided_sending)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14538,7 +14676,7 @@
             }
           },
           "409": {
-            "description": "The session's current run is not that run (run_changed), or no review waits on it (review_not_pending), or the entry was registered again since the commit sent (entry_changed); a held entry takes a validation whatever its session's run",
+            "description": "The session's current run is not that run (run_changed), or no review waits on it (review_not_pending), or the entry was registered again since the commit sent (entry_changed), or its work is in a launched guided review (landing_guided_review); a held entry takes a validation whatever its session's run",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14853,6 +14991,105 @@
           },
           "404": {
             "description": "No such comment",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/launched-review": {
+      "put": {
+        "summary": "« Lancer une relecture guidée » and « Réessayer »: the review's list prepared in the background, one already under way joined (`session` BR-109, BR-110)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "runId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Under way: the session's `launchedReview` says where it stands"
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session's current run is not that run (run_changed), it takes no guided review (guided_not_offered), or its corrections could not be sent (guided_launch_blocked, the block in the detail)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "« Annuler », « Fermer »: the launched review dropped, its request stopped, the session archived again when it was (`session` BR-110)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Dropped"
+          },
+          "404": {
+            "description": "No launched review on that session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The person's edits are already in the work's files: « Finir sans moi » ends it (guided_edited), its corrections are sent (guided_sent), or on their way (guided_sending)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15221,7 +15458,7 @@
             }
           },
           "409": {
-            "description": "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), no comment waits (guided_no_comment), or a file commented with edits changed on disk since (guided_file_changed); the reply's own refusals (session BR-28)",
+            "description": "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), no comment waits (guided_no_comment), or a file commented with edits changed on disk since (guided_file_changed); the reply's own refusals (session BR-28), or for a launched review of a merged work the base checkout not listed (guided_no_checkout) or « Lancer les sessions en CLI » off (cli_launch_off)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15239,13 +15476,33 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "The reply or the new session failed (claude_not_found, reply_failed, reply_copy, launch_failed), or git could not make its worktree (git_failed): the review stays open",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return in time (stop_not_landed: nothing sent; reply_timeout, launch_timeout: for a launched review, whether its corrections went is read from the sessions, the review not waiting meanwhile, 3 minutes at most)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
     },
     "/v1/sessions/{id}/guided-review/finish": {
       "post": {
-        "summary": "« Terminer la relecture »: the session goes on to its commit, the edited files named (`session` BR-98, BR-100)",
+        "summary": "« Terminer la relecture »: the session goes on to its commit, the edited files named; a launched review with no edit ends, nothing sent (`session` BR-98, BR-100, BR-112)",
         "parameters": [
           {
             "schema": {
@@ -15291,7 +15548,27 @@
             }
           },
           "409": {
-            "description": "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), or files are left to read or comments to send (guided_unfinished); the reply's own refusals (session BR-28)",
+            "description": "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting), or files are left to read or comments to send (guided_unfinished); the reply's own refusals (session BR-28), or for a launched review of a merged work the base checkout not listed (guided_no_checkout) or « Lancer les sessions en CLI » off (cli_launch_off)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The reply or the new session failed (claude_not_found, reply_failed, reply_copy, launch_failed), or git could not make its worktree (git_failed): the review stays open",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return in time (stop_not_landed: nothing sent; reply_timeout, launch_timeout: for a launched review, whether its corrections went is read from the sessions, the review not waiting meanwhile, 3 minutes at most)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15305,7 +15582,7 @@
     },
     "/v1/sessions/{id}/guided-review/finish-alone": {
       "post": {
-        "summary": "« Finir sans moi »: the files left are not read, the comments not sent dropped (`session` BR-100)",
+        "summary": "« Finir sans moi »: the files left are not read, the comments not sent dropped; a launched review with no edit ends, nothing sent (`session` BR-100, BR-112)",
         "parameters": [
           {
             "schema": {
@@ -15351,7 +15628,27 @@
             }
           },
           "409": {
-            "description": "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting); the reply's own refusals (session BR-28)",
+            "description": "The session's current run is not that run (run_changed), or it waits on no guided review (guided_not_waiting); the reply's own refusals (session BR-28), or for a launched review of a merged work the base checkout not listed (guided_no_checkout) or « Lancer les sessions en CLI » off (cli_launch_off)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The reply or the new session failed (claude_not_found, reply_failed, reply_copy, launch_failed), or git could not make its worktree (git_failed): the review stays open",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return in time (stop_not_landed: nothing sent; reply_timeout, launch_timeout: for a launched review, whether its corrections went is read from the sessions, the review not waiting meanwhile, 3 minutes at most)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17332,7 +17629,7 @@
             }
           },
           "409": {
-            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
+            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17419,7 +17716,7 @@
             }
           },
           "409": {
-            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan) or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
+            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23538,7 +23835,7 @@
     },
     "/v1/agent-tools/list_landings": {
       "get": {
-        "summary": "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall, isHeld: « Retenu » until the person validates its review, never landed) and mergedSessionCount (the merged sessions archive_merged_sessions would archive).",
+        "summary": "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall, isHeld: « Retenu » until the person validates its review, isInGuidedReview: until the person ends its guided review, never landed) and mergedSessionCount (the merged sessions archive_merged_sessions would archive).",
         "parameters": [
           {
             "schema": {
@@ -23652,6 +23949,9 @@
                           "isHeld": {
                             "type": "boolean"
                           },
+                          "isInGuidedReview": {
+                            "type": "boolean"
+                          },
                           "ticketId": {
                             "type": [
                               "integer",
@@ -23680,6 +23980,7 @@
                           "review",
                           "isReviewUnreadable",
                           "isHeld",
+                          "isInGuidedReview",
                           "ticketId"
                         ]
                       }
@@ -23759,7 +24060,7 @@
     },
     "/v1/agent-tools/land": {
       "post": {
-        "summary": "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks).",
+        "summary": "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_guided_review (the person's guided review of it under way), landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks).",
         "parameters": [
           {
             "schema": {

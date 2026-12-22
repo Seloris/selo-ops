@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { BranchIcon, FoldAllIcon, ListIcon, SearchIcon } from "../../../shared/ui/icons.tsx";
@@ -48,6 +48,7 @@ export function FilesWindow({
   shown,
   isFromExplorer,
   diff,
+  headAction,
   onShow,
   onClose,
 }: {
@@ -61,6 +62,8 @@ export function FilesWindow({
   // Opened by « Explorer » rather than by a file: below 640 px it starts on the explorer (FR-57).
   isFromExplorer: boolean;
   diff: FileDiffState | null;
+  // FR-245: « Lancer une relecture guidée » in the head; none for a PR's files.
+  headAction?: ReactNode;
   onShow: (file: string | null) => void;
   onClose: () => void;
 }) {
@@ -138,10 +141,14 @@ export function FilesWindow({
           <span>{projectName}</span>
         </span>
       }
+      isTitleWrapped={Boolean(headAction)}
       aside={
-        <span className={styles.headTotals}>
-          <Totals count={paths.length} stats={statList} />
-        </span>
+        <>
+          <span className={styles.headTotals}>
+            <Totals count={paths.length} stats={statList} />
+          </span>
+          {headAction}
+        </>
       }
       onClose={onClose}
     >

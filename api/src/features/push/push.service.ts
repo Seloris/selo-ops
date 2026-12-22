@@ -181,7 +181,7 @@ export function createPushService({
   const remindOf = async (list: SessionsResponse, wasWaiting: (id: string) => boolean, seen: Set<string>) => {
     if (reminders === undefined) return;
     try {
-      const waiting = new Set(list.sessions.filter((o) => !o.isArchived && o.landingEntry?.status === "ready" && !o.landingEntry.isHeld).map((o) => o.projectId));
+      const waiting = new Set(list.sessions.filter((o) => !o.isArchived && o.landingEntry?.status === "ready" && !o.landingEntry.isHeld && !o.landingEntry.isInGuidedReview).map((o) => o.projectId));
       const due: { s: Session; key: string }[] = [];
       for (const s of list.sessions) {
         if (s.isArchived || s.landingEntry?.isHeld !== true) continue;

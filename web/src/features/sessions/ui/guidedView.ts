@@ -1,6 +1,6 @@
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { Session } from "../data/sessionView.ts";
-import { replyErrorText } from "./reply.ts";
+import { replyBlockText, replyErrorText } from "./reply.ts";
 
 // sessions-live FR-224 to FR-229, `session` BR-96 to BR-100: what a session's guided review shows. Pure: no React.
 
@@ -179,6 +179,71 @@ export function fileViewsOf(file: { base: string | null; seen: string | null }):
   return { views, first: views[0] ?? "whole" };
 }
 
+// sessions-live FR-245: why « Lancer une relecture guidée » is disabled (`session` BR-109), null when it is not.
+// The API's own `GUIDED_PLUGIN_MIN`: the two change together.
+const GUIDED_PLUGIN_MIN = "3.27.0";
+type LaunchBlock = NonNullable<Session["guidedLaunch"]>["block"];
+export function guidedBlockText(block: LaunchBlock): string | null {
+  if (block === "worktree_gone" || block === "landing" || block === "plugin_old") return t(`sessions.guidedLaunch.block.${block}`, { version: GUIDED_PLUGIN_MIN });
+  return replyBlockText(block);
+}
+
+// sessions-live FR-246: why « Réessayer » cannot go now: its own reason, or the session no longer at rest.
+export const retryBlockText = (s: Pick<Session, "guidedLaunch">) => (s.guidedLaunch === null ? t("sessions.guidedLaunch.error.notOffered") : guidedBlockText(s.guidedLaunch.block));
+
+// sessions-live FR-246: a launched review shows its own preparation or failure until its list is there.
+export type LaunchedReview = NonNullable<Session["launchedReview"]>;
+export const preparationOf = (s: Pick<Session, "guidedReview" | "launchedReview">): LaunchedReview | null =>
+  s.guidedReview === null && (s.launchedReview?.state === "preparing" || s.launchedReview?.state === "failed") ? s.launchedReview : null;
+
+// `session` BR-111, BR-112: a launched review nothing was sent of yet.
+type Reviewed = Pick<Session, "guidedReview" | "launchedReview" | "replyBlock">;
+export const isUnsentLaunched = (s: Pick<Reviewed, "guidedReview" | "launchedReview">) => s.guidedReview?.isLaunched === true && s.launchedReview?.state === "ready";
+const isMergedUnsent = (s: Pick<Reviewed, "guidedReview" | "launchedReview">) => isUnsentLaunched(s) && s.launchedReview?.isMerged === true;
+const hasEdits = (s: Pick<Reviewed, "guidedReview">) => s.guidedReview?.files.some((f) => f.isEdited) === true;
+
+// Why its comments cannot go now, then why it cannot end: a merged work's corrections go to a new session, which only the
+// CLI mode off refuses; an end with no edit sends nothing.
+export const sendBlockText = (s: Reviewed): string | null => (isMergedUnsent(s) && s.replyBlock !== "cli_off" ? null : replyBlockText(s.replyBlock));
+export const endBlockText = (s: Reviewed): string | null => (isUnsentLaunched(s) && !hasEdits(s) ? null : sendBlockText(s));
+
+// sessions-live FR-247: said over a launched review of a merged work.
+export const mergedNoteOf = (s: Reviewed): string | null => (isMergedUnsent(s) ? t("sessions.guidedLaunch.merged") : null);
+
+// FR-228, FR-247: the question « Finir sans moi » asks first, by what it would send.
+export function aloneTextOf(s: Reviewed): { title: string; message: string } {
+  if (!isUnsentLaunched(s)) return { title: t("sessions.guided.aloneTitle"), message: t("sessions.guided.aloneMessage") };
+  const message = !hasEdits(s) ? "sessions.guidedLaunch.aloneNothing" : isMergedUnsent(s) ? "sessions.guidedLaunch.aloneMerged" : "sessions.guidedLaunch.aloneEdits";
+  return { title: t("sessions.guidedLaunch.aloneTitle"), message: t(message) };
+}
+
+// The toasts of a review's comments sent, and of its end, told from the session as read again after it (undefined: not
+// read): a launched one may have sent nothing, or started a new session.
+export interface GuidedToast {
+  title: string;
+  hint?: string;
+}
+type After = Pick<Session, "launchedReview"> | undefined;
+const isToNewSession = (after: After) => after?.launchedReview?.state === "sent" && after.launchedReview.followUpId !== null;
+export const sentToastOf = (after: After): GuidedToast => ({ title: t("sessions.guided.toast.sent"), hint: t(isToNewSession(after) ? "sessions.guidedLaunch.toast.sentHint" : "sessions.guided.toast.sentHint") });
+export function endToastOf({ isAlone, isLaunched, after }: { isAlone: boolean; isLaunched: boolean; after: After }): GuidedToast {
+  if (isLaunched) {
+    if (after?.launchedReview === null) return { title: t("sessions.guidedLaunch.toast.nothing") };
+    if (after?.launchedReview.state !== "sent") return { title: t("sessions.guided.toast.finished") };
+    if (isToNewSession(after)) return { title: t("sessions.guided.toast.finished"), hint: t("sessions.guidedLaunch.toast.finishedHint") };
+  }
+  return isAlone ? { title: t("sessions.guided.toast.alone") } : { title: t("sessions.guided.toast.finished"), hint: t("sessions.guided.toast.finishedHint") };
+}
+
+// FR-247: the session a merged work's review goes on in, its title once it is listed.
+export function followUpOf(s: Pick<Session, "launchedReview">, sessions: readonly Pick<Session, "id" | "title">[]): { id: string; title: string } | null {
+  const id = s.launchedReview?.state === "sent" ? s.launchedReview.followUpId : null;
+  return id === null ? null : { id, title: sessions.find((o) => o.id === id)?.title ?? t("sessions.guidedLaunch.followUpUnlisted") };
+}
+
+// FR-245: the « Fichiers » tab and window offer it, « Réessayer » of a failed one aside.
+export const isLaunchOffered = (s: Pick<Session, "guidedLaunch" | "launchedReview">) => s.guidedLaunch !== null && s.launchedReview?.state !== "failed";
+
 // A refusal in the page's words by the problem's code, else the reply's own (`session` BR-28).
 const GUIDED_REFUSALS: Record<string, MessageKey> = {
   guided_not_open: "sessions.guided.error.notOpen",
@@ -192,8 +257,21 @@ const GUIDED_REFUSALS: Record<string, MessageKey> = {
   guided_no_comment: "sessions.guided.error.noComment",
   guided_comments_too_large: "sessions.guided.error.commentsTooLarge",
   guided_unfinished: "sessions.guided.error.unfinished",
+  guided_not_offered: "sessions.guidedLaunch.error.notOffered",
+  guided_edited: "sessions.guidedLaunch.error.edited",
+  guided_sent: "sessions.guidedLaunch.error.sent",
+  guided_no_checkout: "sessions.guidedLaunch.error.noCheckout",
+  launch_failed: "sessions.guidedLaunch.error.launchFailed",
+  guided_sending: "sessions.guidedLaunch.error.sending",
+  launch_timeout: "sessions.guidedLaunch.error.launchTimeout",
+  git_failed: "sessions.guidedLaunch.error.gitFailed",
 };
-export const guidedErrorText = (code: string | null, message: string) => {
+const LAUNCH_BLOCKS: readonly string[] = ["cli_off", "held", "replied", "gone", "worktree_gone", "landing", "plugin_old"] satisfies LaunchBlock[];
+// `isLaunched`: a launched review's word given no answer in time may have gone, which Selo Ops then checks.
+export const guidedErrorText = (code: string | null, message: string, isLaunched = false) => {
+  if (code === "reply_timeout" && isLaunched) return t("sessions.guidedLaunch.error.launchTimeout");
+  // The block is the problem's detail.
+  if (code === "guided_launch_blocked" && LAUNCH_BLOCKS.includes(message)) return guidedBlockText(message as LaunchBlock) ?? message;
   const key = code === null ? undefined : GUIDED_REFUSALS[code];
   return key === undefined ? replyErrorText(code, message) : t(key);
 };

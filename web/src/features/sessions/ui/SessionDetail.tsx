@@ -5,10 +5,10 @@ import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, PinIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, PinIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, EyeIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { ageMs, baseCheckoutBranchOf, isAlwaysPinned, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
+import { ageMs, baseCheckoutBranchOf, isAlwaysPinned, isGuidedStep, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
 import { detailActionsOf, dockKindOf, isEndOfThread, panelTabsOf, shownPanelTab, waitKeyOf, wholeQuestion, type DetailSection, type LineAction, type MoreAction, type NarrowTab, type PanelTab } from "./detailSections.ts";
 import { LandingProgress, LandingProgressBody, LandingTimeline, MergeHint } from "./LandingWorks.tsx";
 import { isLandingEnded, landingTimelineOf, mergedCount, type WorkView } from "./landingWorks.ts";
@@ -41,7 +41,8 @@ import { Dock } from "./Dock.tsx";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { answerSetOf, answersByWaitOf, composerAnswersOf, isAnswerComplete, type AnswerDraft } from "./waits.ts";
 import { noReviewReasonOf } from "./reviewView.ts";
-import { GuidedFinishDialog } from "./GuidedReviewPanel.tsx";
+import { GuidedFinishDialog, GuidedLaunchButton } from "./GuidedReviewPanel.tsx";
+import { guidedBlockText, isLaunchOffered } from "./guidedView.ts";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, fullTitleOf, laneColor, nextCommands, requestLineOf, resumeCommand, stageText, toneOf, workLabel, shownBlockers, stateLabel, type PluginLine } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -114,6 +115,7 @@ export function SessionDetail({
   reviewPanel = null,
   guidedPanel = null,
   guidedFinish = null,
+  guidedFollowUp = null,
   ticket,
   ticketChip,
   ticketStep,
@@ -200,7 +202,9 @@ export function SessionDetail({
   // sessions-live FR-224 to FR-229: its guided review, in the thread's place (« Fil » a click away); null when none.
   guidedPanel?: ReactNode;
   // FR-228: « Finir sans moi » in « Plus d'actions » while its guided review waits; null otherwise.
-  guidedFinish?: { isPending: boolean; block: string | null; onFinish: () => void } | null;
+  guidedFinish?: { isPending: boolean; block: string | null; title: string; message: string; onFinish: () => void } | null;
+  // FR-247: the session its launched review goes on in, its work merged; null otherwise.
+  guidedFollowUp?: { id: string; title: string } | null;
   // sessions-live FR-145: « Ticket #{n} » of the ticket it is linked to, under the « Récap » card; null when none.
   ticket: ReactNode;
   // sessions-live FR-214: « #{n} · {statut} » among its infos, for a ticket whose step the head does not show; null when none.
@@ -244,6 +248,13 @@ export function SessionDetail({
   const [fileFilter, setFileFilter] = useState("");
   // sessions-live FR-224: the thread shown in the guided review's place, by « Fil ».
   const [isThreadShown, setThreadShown] = useState(false);
+  // FR-245: a review launched here opens on « Relecture », whatever showed before.
+  const launchedAt = s.launchedReview?.at ?? null;
+  const [seenLaunchedAt, setSeenLaunchedAt] = useState(launchedAt);
+  if (launchedAt !== seenLaunchedAt) {
+    setSeenLaunchedAt(launchedAt);
+    setThreadShown(false);
+  }
   // sessions-live FR-19: under « Action suivante », a landing's end or a wait it cannot go to, the reply on one line until the
   // person opens it; a field they are in never folds under them, one sent does.
   // Opened by its line, until a text is sent; or in use, until the person leaves it empty.
@@ -625,6 +636,10 @@ export function SessionDetail({
   const fileStats = fileSummary?.isAvailable ? fileSummary.files : null;
   const totals = fileStats ? fileTotals(fileStats) : null;
   const shownFiles = filterPaths(s.touchedFiles, fileFilter);
+  // FR-245: « Lancer une relecture guidée », where it is offered.
+  const isGuidedOffered = isLaunchOffered(s);
+  const guidedOff = isGuidedOffered ? guidedBlockText(s.guidedLaunch?.block ?? null) : null;
+  const isGuidedLaunching = actions.guidedLaunchingId === s.id;
   const filesTab =
     s.touchedFiles.length === 0 ? (
       <p className={styles.muted}>{t("sessions.detail.none")}</p>
@@ -641,11 +656,15 @@ export function SessionDetail({
             {tn("sessions.files.count", s.touchedFiles.length)}
             {totals && totals.uncommitted > 0 && ` · ${tn("sessions.files.uncommitted", totals.uncommitted)}`}
           </span>
-          <Button size="sm" onClick={() => onOpenFiles(null)}>
-            <PopOutIcon />
-            {t("sessions.files.explore")}
-          </Button>
+          <span className={styles.filesActions}>
+            {isGuidedOffered && <GuidedLaunchButton reason={guidedOff} isPending={isGuidedLaunching} onLaunch={() => actions.onGuidedReview(s)} />}
+            <Button size="sm" onClick={() => onOpenFiles(null)}>
+              <PopOutIcon />
+              {t("sessions.files.explore")}
+            </Button>
+          </span>
         </div>
+        {guidedOff !== null && <p className={styles.muted}>{t("sessions.guidedLaunch.off", { reason: guidedOff })}</p>}
         <SearchInput placeholder={t("sessions.files.filter")} aria-label={t("sessions.files.filter")} value={fileFilter} onChange={(e) => setFileFilter(e.target.value)} />
         {shownFiles.length > 0 ? (
           <FileTree paths={shownFiles} selected={null} onSelect={(file) => onOpenFiles(file)} stats={fileStats ? new Map(fileStats.map((f) => [f.file, f])) : undefined} />
@@ -783,6 +802,8 @@ export function SessionDetail({
         return <DropdownItem key={action} icon={<TreeIcon />} label={t("sessions.actions.orchestrateNext")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onOrchestrateFrom?.(s))} />;
       case "codeReview":
         return <DropdownItem key={action} icon={<SearchIcon />} label={t("sessions.actions.codeReview")} hint={CODE_REVIEW_COMMAND} disabled={isSending} onSelect={more(() => sendHere(CODE_REVIEW_COMMAND))} />;
+      case "guidedReview":
+        return <DropdownItem key={action} icon={<EyeIcon />} label={t("sessions.actions.guidedReview")} hint={guidedOff} disabled={guidedOff !== null || isGuidedLaunching} onSelect={more(() => actions.onGuidedReview(s))} />;
       case "addSubSession":
         return <DropdownItem key={action} icon={<PlusIcon />} label={t("sessions.actions.addSubSession")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onAddSubSession?.(s))} />;
       case "copyId":
@@ -887,11 +908,11 @@ export function SessionDetail({
           <span className={styles.mono}>{modelText}</span>
         </Info>
       )}
-      {(s.origin !== null || (s.guidedReview !== null && !ticketSteps) || s.isBugMonitor) && (
+      {(s.origin !== null || (isGuidedStep(s) && !ticketSteps) || s.isBugMonitor) && (
         <Info label={t("sessions.detail.infos.origin")}>
           <OriginTag session={s} />
           {/* FR-224: a guided review's step, when no ticket's steps say it. */}
-          {s.guidedReview !== null && !ticketSteps && t("sessions.guided.phase")}
+          {isGuidedStep(s) && !ticketSteps && t("sessions.guided.phase")}
           <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
         </Info>
       )}
@@ -1022,6 +1043,8 @@ export function SessionDetail({
       {guidedFinish && (
         <GuidedFinishDialog
           isOpen={isFinishAsked}
+          title={guidedFinish.title}
+          message={guidedFinish.message}
           isPending={guidedFinish.isPending}
           onConfirm={() => {
             setFinishAsked(false);
@@ -1190,6 +1213,13 @@ export function SessionDetail({
   const threadBody = (
     <>
       {mergeStrip}
+      {guidedFollowUp && (
+        <div className={styles.followUp}>
+          <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(guidedFollowUp.id)}>
+            {t("sessions.guidedLaunch.followUp", { session: guidedFollowUp.title })}
+          </button>
+        </div>
+      )}
       {guidedPanel && (
         <div className={styles.guidedSwitch}>
           <Segmented

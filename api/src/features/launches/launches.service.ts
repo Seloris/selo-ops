@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { AppError, ConflictError } from "../../shared/errors.js";
+import { assertNotInGuidedReview } from "../projects/projects.landings.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
 import type { SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
@@ -56,6 +57,13 @@ const lastSegment = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "
 // yet seen by the export counts (BR-35), one at « Tour terminé » only while a live process runs it (`hasScreen`; BR-23's crash).
 export const isRunningSession = (s: Session) => !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped" && (s.state !== "turn-ended" || s.hasScreen);
 
+// A session that takes over from another one starts with its mode, model family and effort.
+export const sessionOptionsOf = (old: Pick<Session, "permissionMode" | "model" | "effort">): Pick<LaunchSession, "isAutoMode" | "model" | "effort"> => {
+  const model = MODELS.find((m) => old.model?.includes(m) === true);
+  const effort = launchEffortSchema.safeParse(old.effort).data;
+  return { isAutoMode: old.permissionMode === "auto", ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }) };
+};
+
 interface LaunchFlags {
   isDevAgent?: boolean;
   isBugMonitor?: boolean;
@@ -66,6 +74,8 @@ interface LaunchFlags {
   // agent's of `dev-agent` BR-08).
   isRecreate?: boolean;
   parentHow?: SessionParent["how"];
+  // `ticket` BR-28: the description of the ticket it gets, for a command Selo Ops wrote; the command by default.
+  ticketRequest?: string;
 }
 
 interface SetupLaunch {
@@ -94,6 +104,7 @@ export function createLaunchService({
   tickets,
   usage,
   specQueue,
+  guidedHolds = () => Promise.resolve(new Set()),
   seloOpsProjectId,
   clock,
   handoverPollMs = HANDOVER_POLL_MS,
@@ -126,6 +137,8 @@ export function createLaunchService({
   usage: Pick<UsageService, "assertBelow">;
   // `session` BR-78: the queue per spec sheet, reached at call time, the orchestrator events built after.
   specQueue?: Pick<OrchestratorEvents, "holderOf" | "hold" | "recordTouches">;
+  // `project` BR-55: the worktrees (`pathKey`) held by a launched guided review.
+  guidedHolds?: () => Promise<ReadonlySet<string>>;
   // `dev-agent` BR-19: Selo Ops' own project, null while the export lists none.
   seloOpsProjectId: () => string | null;
   clock: Clock;
@@ -157,7 +170,7 @@ export function createLaunchService({
   // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
   // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), `isBugMonitor` of the bug monitor
   // (`bug-monitor` BR-01), never a route's.
-  async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false, agent: sleepingAgent, disallowedTools, isRecreate = false, parentHow }: LaunchFlags = {}): Promise<LaunchedSession> {
+  async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false, agent: sleepingAgent, disallowedTools, isRecreate = false, parentHow, ticketRequest }: LaunchFlags = {}): Promise<LaunchedSession> {
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
     // `session` BR-68: whoever asks, unless the person said « lancer quand même ».
     if (input.isQuotaOverride !== true) await usage.assertBelow();
@@ -171,6 +184,9 @@ export function createLaunchService({
     // `session` BR-47: only a worktree the project's entries name; several for a release train (BR-56).
     const isTrain = Array.isArray(input.landing);
     const landed = (input.landing === undefined ? [] : typeof input.landing === "string" ? [input.landing] : input.landing).map((w) => projects.landingEntry(projectId, w));
+    // `project` BR-55: read once the landing is marked starting, as a guided review's launch reads that mark once its hold is
+    // recorded, so that the two never both pass.
+    if (landed.length > 0) assertNotInGuidedReview(landed, await guidedHolds());
     // `session` BR-49: one landing session per worktree and commit, whoever asks.
     // shortcut: one that ended before landing keeps its commit refused until a re-squash (a train's aside, BR-56), and one
     // launched with no session id known is not recorded, so not refused, and its entry reads interrupted while it lands
@@ -342,7 +358,7 @@ export function createLaunchService({
     if (sessionId !== null && input.ticketId === undefined && !isTicketChild && isDevelopment && !isLanding && !isDevAgent && !isBugMonitor && sleepingAgent === undefined && !isRecreate) {
       try {
         const isFollowed = namedParent !== null && (tickets?.nextLaunched(projectId, namedParent, sessionId, projectId) ?? false);
-        if (!isFollowed && (namedParent === null || !(await orchestrators.list()).some((o) => o.sessionId === namedParent))) tickets?.createdWithSession(projectId, sessionId, input.name || input.title, input.command);
+        if (!isFollowed && (namedParent === null || !(await orchestrators.list()).some((o) => o.sessionId === namedParent))) tickets?.createdWithSession(projectId, sessionId, input.name || input.title, ticketRequest ?? input.command);
       } catch (error) {
         console.error("ticket of the session not created:", error instanceof Error ? error.message : error);
       }
@@ -407,16 +423,12 @@ export function createLaunchService({
     if (mode === "continue" && budget < EXCHANGE_MIN) throw new ConflictError("handover_no_room", "The first prompt leaves no room for the handover");
     const handover = mode === "continue" ? await askHandover(old) : null;
     await sessions.archive(id);
-    const model = MODELS.find((m) => old.model?.includes(m) === true);
-    const effort = launchEffortSchema.safeParse(old.effort).data;
     const { request, options } = optionsApart(command.data);
     const input: LaunchSession = {
       folder: old.folder,
       command: handover === null ? command.data : [request, handoverPartOf({ apiUrl, sessionId: id, handover, budget }), options].filter((part) => part !== null).join("\n\n"),
       title: old.request === "" ? command.data.slice(0, 2_000) : old.request,
-      isAutoMode: old.permissionMode === "auto",
-      ...(model === undefined ? {} : { model }),
-      ...(effort === undefined ? {} : { effort }),
+      ...sessionOptionsOf(old),
       ...(old.name === null ? {} : { name: old.name }),
       ...(old.parentId === null ? {} : { parentSessionId: old.parentId }),
       // Checked above: the old session is archived already.

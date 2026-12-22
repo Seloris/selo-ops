@@ -56,7 +56,8 @@ const DONE = { isDone: true } as const;
 // `session` BR-58: a session ended in « Job done » or « Tour terminé ».
 const isEnded = (s: Session) => s.state === "job-done" || s.state === "turn-ended";
 // `session` BR-58, as web's `mergedSessionsOf`: the landings ended so, and the works they landed whose worktree reads
-// « Mergé » (BR-63), each ended itself, neither archived nor pinned (a dev agent and the bug monitor always pinned), the works first.
+// « Mergé » (BR-63), each ended itself, neither archived nor pinned (a dev agent and the bug monitor always pinned), the works first;
+// `session` BR-110: none whose launched guided review an archive would drop.
 export function mergedSessionsOf(sessions: readonly Session[], pinnedIds: ReadonlySet<string>): Session[] {
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const endedLanding = (s: Session | undefined) => s !== undefined && s.isLanding && isEnded(s);
@@ -67,7 +68,8 @@ export function mergedSessionsOf(sessions: readonly Session[], pinnedIds: Readon
     const landing = s.landedBy === null ? undefined : byId.get(s.landedBy);
     return landing !== undefined && s.landingEntry === null && endedLanding(landing) && isLandedMerged(s, landing);
   };
-  const merged = sessions.filter((s) => isMerged(s) && isEnded(s) && !s.isArchived && !s.isDevAgent && !s.isBugMonitor && !pinnedIds.has(s.id));
+  const isUnderReview = (s: Session) => s.launchedReview !== null && s.launchedReview.state !== "sent";
+  const merged = sessions.filter((s) => isMerged(s) && isEnded(s) && !isUnderReview(s) && !s.isArchived && !s.isDevAgent && !s.isBugMonitor && !pinnedIds.has(s.id));
   return [...merged.filter((s) => !s.isLanding), ...merged.filter((s) => s.isLanding)];
 }
 

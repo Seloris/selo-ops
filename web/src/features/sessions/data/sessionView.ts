@@ -21,8 +21,13 @@ type AgentFlags = "isBugMonitor" | "isDevAgent";
 // `session` BR-93: a « Job done » whose review is neither validated nor `none`; « Terminé » otherwise.
 export const isReviewWaiting = (s: Pick<Session, "state" | "review">) => s.state === "job-done" && s.review !== null && s.review.kind !== "none" && !s.review.isValidated;
 
-// `session` BR-97: a session whose turn ended on its guided review.
-export const isGuidedWaiting = (s: Pick<Session, "state" | "guidedReview">) => s.state === "turn-ended" && s.guidedReview?.isWaiting === true;
+// `session` BR-97: a session whose turn ended on its guided review, or whose launched one (BR-110) is ready, however its turn
+// ended.
+export const isGuidedWaiting = (s: Pick<Session, "state" | "guidedReview">) => s.guidedReview?.isWaiting === true && (s.guidedReview.isLaunched || s.state === "turn-ended");
+
+// sessions-live FR-224: whether « Construction · relecture » is its step; a launched review keeps its work's own step until
+// its corrections are sent.
+export const isGuidedStep = (s: Pick<Session, "guidedReview" | "launchedReview">) => s.guidedReview !== null && (!s.guidedReview.isLaunched || s.launchedReview?.state === "sent");
 
 // `session` BR-94, `project` BR-20: the review the panel shows: the run's while it waits, else a held entry's whatever the
 // run says (the person replied after the footer, a later footer with no Review line, a stopped session), so that a held
@@ -190,7 +195,9 @@ export function mergedSessionsOf(sessions: readonly Session[], isPinned: (s: Ses
     return by !== undefined && s.landingEntry === null && endedLanding(by) && isMergedBy(s, by);
   };
   const inScope = (s: Session) => landing === undefined || s.id === landing.id || s.landedBy === landing.id;
-  return sessions.filter((s) => inScope(s) && isMerged(s) && isEnded(s) && !s.isArchived && !isPinned(s));
+  // `session` BR-110: an archive would drop a launched review, one being prepared included.
+  const isUnderReview = (s: Session) => s.launchedReview !== null && s.launchedReview.state !== "sent";
+  return sessions.filter((s) => inScope(s) && isMerged(s) && isEnded(s) && !isUnderReview(s) && !s.isArchived && !isPinned(s));
 }
 
 // sessions-live FR-144, workbench FR-51: the works archived before their landings.

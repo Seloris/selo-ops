@@ -4,11 +4,12 @@ import type { Agents } from "./sessions.agents.js";
 import type { DevAgents } from "./sessions.devagents.js";
 import type { QuestionSheetService } from "../question-sheets/question-sheets.service.js";
 import type { GuidedReviewService } from "./sessions.guided.js";
+import type { LaunchedReviewService } from "./sessions.launched.js";
 import type { ProjectLogoService } from "./sessions.logos.js";
 import type { OrchestratorEvents } from "./sessions.orchestrators.js";
 import type { ReplyQueue } from "./sessions.queue.js";
 import type { ReviewService } from "./sessions.review.js";
-import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, fileSummaryQuerySchema, guidedCommentBodySchema, guidedFileQuerySchema, guidedReplyBodySchema, guidedValidateBodySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, fileSummaryQuerySchema, guidedCommentBodySchema, guidedFileQuerySchema, guidedReplyBodySchema, guidedValidateBodySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, runIdSchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
@@ -37,6 +38,7 @@ const reviewCommentItem = { params: reviewCommentParamsSchema };
 const guidedFile = { params: sessionParamsSchema, query: guidedFileQuerySchema };
 const guidedValidate = { params: sessionParamsSchema, body: guidedValidateBodySchema };
 const guidedComment = { params: sessionParamsSchema, body: guidedCommentBodySchema };
+const launchedReview = { params: sessionParamsSchema, body: runIdSchema };
 const guidedReply = { params: sessionParamsSchema, body: guidedReplyBodySchema };
 
 // Public, like the whole application (see app.ts).
@@ -50,6 +52,7 @@ export function sessionsRoutes({
   logos,
   reviews,
   guidedReviews,
+  launchedReviews,
 }: {
   sessions: SessionService;
   devAgents: Pick<DevAgents, "open" | "handOff">;
@@ -60,6 +63,7 @@ export function sessionsRoutes({
   logos: ProjectLogoService;
   reviews: ReviewService;
   guidedReviews: GuidedReviewService;
+  launchedReviews: Pick<LaunchedReviewService, "launch" | "cancel">;
 }): Router {
   const router = Router();
   router.get("/v1/project-logos", async (_req, res) => {
@@ -232,6 +236,16 @@ export function sessionsRoutes({
   router.post("/v1/sessions/:id/guided-review/finish-alone", validate(guidedReply), async (_req, res) => {
     const { params, body } = inputOf<typeof guidedReply>(res);
     await guidedReviews.finishAlone(params.id, body.runId);
+    res.status(204).end();
+  });
+  // `session` BR-109, BR-110, sessions-live FR-245, FR-246.
+  router.put("/v1/sessions/:id/launched-review", validate(launchedReview), async (_req, res) => {
+    const { params, body } = inputOf<typeof launchedReview>(res);
+    await launchedReviews.launch(params.id, body.runId);
+    res.status(202).end();
+  });
+  router.delete("/v1/sessions/:id/launched-review", validate(byId), async (_req, res) => {
+    await launchedReviews.cancel(inputOf<typeof byId>(res).params.id);
     res.status(204).end();
   });
   router.get("/v1/sessions/:id/review/comments", validate(byId), async (_req, res) => {

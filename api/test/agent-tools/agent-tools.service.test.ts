@@ -8,7 +8,7 @@ const PROJECT_ID = "C--work-atelier";
 
 // Only the fields `session` BR-58's selection reads.
 const ended = (id: string, overrides: Partial<Session> = {}) =>
-  ({ id, folder: "C:/work/atelier", state: "job-done", isLanding: true, landedBy: null, landingEntry: null, isArchived: false, isDevAgent: false, isBugMonitor: false, ...overrides }) as Session;
+  ({ id, folder: "C:/work/atelier", state: "job-done", isLanding: true, landedBy: null, landingEntry: null, isArchived: false, isDevAgent: false, isBugMonitor: false, launchedReview: null, ...overrides }) as Session;
 
 describe("archiveMergedSessions", () => {
   it("archives the others when one archive fails, and names the failed one with its reason", async () => {
@@ -45,7 +45,7 @@ describe("the project's sessions", () => {
     const agentTools = createAgentToolService({
       appSettings: { read: (key: string) => Promise.resolve(key === "devAgents" ? { [PROJECT_ID]: { sessionId: DEV_AGENT_ID, predecessors: [] } } : null) },
       sessions: {
-        list: () => Promise.resolve({ sessions: [ended("land-1"), ended("elsewhere", { folder: "C:/work/billing" }), ended("nowhere", { folder: "C:/tmp" }), ended("land-2")] }),
+        list: () => Promise.resolve({ sessions: [ended("land-1"), ended("under-review", { launchedReview: { state: "ready" } as Session["launchedReview"] }), ended("elsewhere", { folder: "C:/work/billing" }), ended("nowhere", { folder: "C:/tmp" }), ended("land-2")] }),
         archive: (id: string) => {
           archivedIds.push(id);
           return Promise.resolve();
@@ -64,7 +64,7 @@ describe("the project's sessions", () => {
     return { agentTools, reads, archivedIds };
   };
 
-  it("counts the project's merged sessions alone, in one read of the projects", async () => {
+  it("counts the project's merged sessions alone, none under a launched review (`session` BR-110), in one read of the projects", async () => {
     // Arrange
     const { agentTools, reads } = setup();
 
@@ -76,7 +76,7 @@ describe("the project's sessions", () => {
     expect(reads).toHaveLength(1);
   });
 
-  it("archives the project's merged sessions alone, in one read of the projects", async () => {
+  it("archives the project's merged sessions alone, none under a launched review (`session` BR-110), in one read of the projects", async () => {
     // Arrange
     const { agentTools, reads, archivedIds } = setup();
 

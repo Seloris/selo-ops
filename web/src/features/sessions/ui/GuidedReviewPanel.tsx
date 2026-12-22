@@ -5,12 +5,13 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { CodeEditor } from "../../../shared/ui/CodeEditor.tsx";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
+import { EyeIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import type { GuidedReviewFile } from "../data/useGuidedReview.ts";
-import { editedLinesOf, fileViewsOf, finishBlockOf, guidedGroupsOf, keptCommentsOf, lineChanges, nameOf, nextToReadOf, progressOf, railText, type FileView, type GuidedFile, type GuidedReview, type PendingMap } from "./guidedView.ts";
+import { editedLinesOf, fileViewsOf, finishBlockOf, guidedGroupsOf, keptCommentsOf, lineChanges, nameOf, nextToReadOf, progressOf, railText, type FileView, type GuidedFile, type GuidedReview, type LaunchedReview, type PendingMap } from "./guidedView.ts";
 import styles from "./GuidedReviewPanel.module.css";
 
 // The longest comment (`session` BR-97).
@@ -34,8 +35,13 @@ export interface GuidedReviewPanelProps {
   isPhone: boolean;
   isPending: boolean;
   // Why the session takes no reply now (`session` BR-28, BR-54), null when it does: what sends one is disabled, the reason
-  // under it; a validation and a comment send nothing.
+  // under it; a validation and a comment send nothing. `endBlock`: the same for « Terminer la relecture ».
   block: string | null;
+  endBlock: string | null;
+  // FR-247: where a merged work's corrections go; null for any other.
+  mergedNote: string | null;
+  // « Annuler la relecture » of a launched review nothing was sent of; null otherwise.
+  onCancelReview: (() => void) | null;
   onPick(path: string): void;
   onEdit(content: string): void;
   onCancelEdits(): void;
@@ -67,7 +73,9 @@ export function GuidedReviewPanel(p: GuidedReviewPanelProps) {
   );
   return (
     <div className={styles.panel}>
-      <Checks checks={review.checks} />
+      {/* A launched review (`session` BR-110) tested nothing: « non lancé » would say so of the work. */}
+      {!review.isLaunched && <Checks checks={review.checks} />}
+      {p.mergedNote !== null && <p className={styles.muted}>{p.mergedNote}</p>}
       {review.isResuming ? <Resuming files={review.files} /> : !review.isWaiting && <p className={styles.muted}>{t("sessions.guided.busy")}</p>}
       <Progress files={review.files} />
       {p.isPhone ? (
@@ -370,38 +378,118 @@ function FileContent(p: GuidedReviewPanelProps & { data: GuidedReviewFile; canEd
 // under it.
 function Foot(p: GuidedReviewPanelProps) {
   const { files, isWaiting } = p.review;
+  const [isCancelAsked, setCancelAsked] = useState(false);
   if (!isWaiting) return null;
   const count = keptCommentsOf(files).length;
   const finishBlock = finishBlockOf(files, p.pending, p.unkeptPath);
   const unkept = p.unkeptPath === null ? null : t("sessions.guided.unkept", { name: nameOf(p.unkeptPath) });
-  const reason = p.block ?? finishBlock;
-  const isOff = p.isPending || p.block !== null;
+  const reason = (count > 0 ? p.block : p.endBlock) ?? finishBlock;
   const finish = (
-    <Button variant={finishBlock === null ? "primary" : undefined} disabled={isOff || finishBlock !== null} onClick={p.onFinish}>
+    <Button variant={finishBlock === null ? "primary" : undefined} disabled={p.isPending || p.endBlock !== null || finishBlock !== null} onClick={p.onFinish}>
       {t("sessions.guided.finish")}
     </Button>
   );
   const send = count > 0 && (
-    <Button variant="primary" disabled={isOff} onClick={p.onSend}>
+    <Button variant="primary" disabled={p.isPending || p.block !== null} onClick={p.onSend}>
       {tn("sessions.guided.send", count)}
     </Button>
   );
   return (
     <div className={styles.foot}>
-      <Actions isPhone={p.isPhone} primary={send || finish} others={send && finish} />
+      <Actions
+        isPhone={p.isPhone}
+        primary={send || finish}
+        others={
+          <>
+            {send && finish}
+            {p.onCancelReview !== null && (
+              <Button variant="ghost" disabled={p.isPending} onClick={() => setCancelAsked(true)}>
+                {t("sessions.guidedLaunch.cancelReview")}
+              </Button>
+            )}
+          </>
+        }
+      />
       {unkept !== null && <p className={styles.muted}>{unkept}</p>}
       {reason !== null && reason !== unkept && <p className={styles.muted}>{reason}</p>}
+      <ConfirmDialog
+        isOpen={isCancelAsked && p.onCancelReview !== null}
+        title={t("sessions.guidedLaunch.cancelTitle")}
+        message={t("sessions.guidedLaunch.cancelMessage")}
+        confirmLabel={t("sessions.guidedLaunch.cancelReview")}
+        cancelLabel={t("sessions.guided.aloneCancel")}
+        isPending={p.isPending}
+        error={null}
+        onConfirm={() => {
+          setCancelAsked(false);
+          p.onCancelReview?.();
+        }}
+        onCancel={() => setCancelAsked(false)}
+      />
     </div>
   );
 }
 
+// sessions-live FR-246: a launched review while its list is rebuilt, or why it could not be.
+export function LaunchedReviewPanel(p: { review: LaunchedReview; isPhone: boolean; isPending: boolean; retryBlock: string | null; onRetry(): void; onCancel(): void }) {
+  const { review } = p;
+  if (review.state === "preparing")
+    return (
+      <div className={styles.panel}>
+        <LoadingState>{t("sessions.guidedLaunch.preparing")}</LoadingState>
+        {review.fileCount > 0 && <p className={styles.muted}>{tn("sessions.files.count", review.fileCount)}</p>}
+        <Actions
+          isPhone={p.isPhone}
+          primary={null}
+          others={
+            <Button disabled={p.isPending} onClick={p.onCancel}>
+              {t("sessions.guidedLaunch.cancel")}
+            </Button>
+          }
+        />
+      </div>
+    );
+  return (
+    <div className={styles.panel}>
+      <ErrorMessage>{t("sessions.guidedLaunch.failed")}</ErrorMessage>
+      <p>{t(`sessions.guidedLaunch.failure.${review.failure ?? "run_failed"}`)}</p>
+      {review.detail !== null && <p className={`${styles.muted} ${styles.mono} ${styles.path}`}>{review.detail}</p>}
+      <Actions
+        isPhone={p.isPhone}
+        primary={null}
+        others={
+          <>
+            <Button variant="primary" disabled={p.isPending || p.retryBlock !== null} onClick={p.onRetry}>
+              {t("sessions.guidedLaunch.retry")}
+            </Button>
+            <Button disabled={p.isPending} onClick={p.onCancel}>
+              {t("sessions.guidedLaunch.close")}
+            </Button>
+          </>
+        }
+      />
+      {p.retryBlock !== null && <p className={styles.muted}>{p.retryBlock}</p>}
+    </div>
+  );
+}
+
+// FR-245: « Lancer une relecture guidée » as a button, its reason on hover when disabled.
+export function GuidedLaunchButton({ reason, isPending, onLaunch }: { reason: string | null; isPending: boolean; onLaunch(): void }) {
+  return (
+    <Button size="sm" disabled={isPending || reason !== null} title={reason ?? undefined} onClick={onLaunch}>
+      <EyeIcon />
+      {t("sessions.actions.guidedReview")}
+    </Button>
+  );
+}
+
 // FR-228: the question « Finir sans moi » of « Plus d'actions » asks first.
-export function GuidedFinishDialog({ isOpen, isPending, onConfirm, onCancel }: { isOpen: boolean; isPending: boolean; onConfirm(): void; onCancel(): void }) {
+export function GuidedFinishDialog({ isOpen, title, message, isPending, onConfirm, onCancel }: { isOpen: boolean; title: string; message: string; isPending: boolean; onConfirm(): void; onCancel(): void }) {
   return (
     <ConfirmDialog
       isOpen={isOpen}
-      title={t("sessions.guided.aloneTitle")}
-      message={t("sessions.guided.aloneMessage")}
+      title={title}
+      message={message}
       confirmLabel={t("sessions.guided.alone")}
       confirmVariant="primary"
       cancelLabel={t("sessions.guided.aloneCancel")}
