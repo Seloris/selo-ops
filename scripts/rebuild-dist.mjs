@@ -139,18 +139,23 @@ function updatePlugins() {
     log(`plugins: updating ${behind.map((p) => `${p.name} ${p.installed} -> ${p.developed}${at(p)}`).join(", ")}`);
     const start = statSync(logFile).size;
     let exitCode = 0;
-    const commands = [{ args: ["marketplace", "update", "selo"], cwd: root }, ...behind.map((p) => ({ args: ["update", `${p.name}@selo`, "--scope", p.scope], cwd: p.folder ?? root }))];
-    for (const { args, cwd } of commands) {
+    // The installations Claude Code reads from the marketplace's folder: nothing to update, their entry keeps its version.
+    const folderRead = new Set();
+    const key = (p) => `${p.name} ${p.scope} ${p.folder}`;
+    const commands = [{ args: ["marketplace", "update", "selo"], cwd: root }, ...behind.map((p) => ({ args: ["update", `${p.name}@selo`, "--scope", p.scope], cwd: p.folder ?? root, plugin: p }))];
+    for (const { args, cwd, plugin } of commands) {
+      const from = statSync(logFile).size;
       const fd = openSync(logFile, "a");
       // No shell, so that the timeout ends `claude` itself.
       const run = spawnSync(process.env.CLAUDE_BIN || "claude", ["plugin", ...args], { cwd, stdio: ["ignore", fd, fd], windowsHide: true, timeout: 120_000 });
       closeSync(fd);
       if (run.error) log(`claude plugin ${args.join(" ")}: ${run.error.message}`);
       if (run.status !== 0) exitCode = run.status;
+      else if (plugin && lastLines(from).some((line) => line.includes(`${plugin.name} is read from its folder`))) folderRead.add(key(plugin));
     }
-    // The versions installed now decide, not the exit codes.
+    // The versions installed now decide, not the exit codes; the installations read from the folder aside.
     const lines = lastLines(start);
-    const still = pluginsBehind().map((p) => `${p.name}: ${p.installed} still installed${at(p)}, ${p.developed} developed`);
+    const still = pluginsBehind().filter((p) => !folderRead.has(key(p))).map((p) => `${p.name}: ${p.installed} still installed${at(p)}, ${p.developed} developed`);
     if (!still.length) {
       log("plugins: done");
       return null;

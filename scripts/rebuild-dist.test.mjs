@@ -92,7 +92,9 @@ test('a failed build records its exit code and last lines, cleared by the next s
 
 // `project` BR-43: a scratch checkout holding the « selo » marketplace (p developed in 1.10.0) and a config folder where p
 // is installed, for the person and for each of `projects` (a folder of the checkout, made unless `gone`); its fake `claude`
-// notes its arguments and folder and, unless `broken` exists there, installs the developed version at that scope and folder.
+// notes its arguments and folder and, unless `broken` exists there, installs the developed version at that scope and folder;
+// where `folder-read` exists, it says so of p as Claude Code does and leaves the version as it is. A project's `q` is the
+// version of q installed there, which the fake never moves.
 function pluginsRepo({ installed = '1.9.0', scope = 'user', source, projects = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'rebuild-'))
   const config = join(dir, 'config')
@@ -107,7 +109,8 @@ function pluginsRepo({ installed = '1.9.0', scope = 'user', source, projects = [
   write('plugins/p/.claude-plugin/plugin.json', { name: 'p', version: '1.10.0' })
   write('plugins/q/.claude-plugin/plugin.json', { name: 'q', version: '1.0.0' })
   const entries = projects.map((p) => ({ scope: p.scope ?? 'project', projectPath: join(dir, p.folder), version: p.version ?? '1.9.0' }))
-  const install = (version) => write('config/plugins/installed_plugins.json', { version: 2, plugins: { 'p@selo': [...entries, { scope, version }], 'other@else': [{ scope: 'user', version: '0.1.0' }] } })
+  const qs = projects.filter((p) => p.q).map((p) => ({ scope: 'project', projectPath: join(dir, p.folder), version: p.q }))
+  const install = (version) => write('config/plugins/installed_plugins.json', { version: 2, plugins: { 'p@selo': [...entries, { scope, version }], 'q@selo': qs, 'other@else': [{ scope: 'user', version: '0.1.0' }] } })
   install(installed)
   write('config/plugins/known_marketplaces.json', { selo: { source: source ?? { source: 'directory', path: dir } } })
   const claude = `const fs = require('node:fs')
@@ -115,12 +118,16 @@ const path = require('node:path')
 const config = process.env.CLAUDE_CONFIG_DIR
 const folder = path.relative(path.dirname(config), process.cwd())
 fs.appendFileSync(path.join(config, '..', 'calls'), process.argv.slice(2).join(' ') + (folder && ' in ' + folder) + '\\n')
+if (process.argv[3] === 'p@selo' && fs.existsSync('folder-read')) {
+  console.log('p is read from its folder, C:\\\\selo\\\\plugins\\\\p: nothing to update. Edits there take effect at the next session start or /reload-plugins.')
+  if (!fs.existsSync('broken')) { console.log('p is already at the latest version (1.10.0).'); process.exit(0) }
+}
 if (fs.existsSync('broken')) { console.error('no network'); process.exit(3) }
 if (process.argv[2] === 'update') {
   const file = config + '/plugins/installed_plugins.json'
   const list = JSON.parse(fs.readFileSync(file, 'utf8'))
   const scope = process.argv[5]
-  for (const i of list.plugins['p@selo']) if (i.version === '1.9.0' && i.scope === scope && (scope === 'user' || i.projectPath === process.cwd())) i.version = '1.10.0'
+  for (const i of list.plugins[process.argv[3]]) if (i.version === '1.9.0' && i.scope === scope && (scope === 'user' || i.projectPath === process.cwd())) i.version = '1.10.0'
   fs.writeFileSync(file, JSON.stringify(list))
 }
 `
@@ -200,6 +207,53 @@ test('a project installation that cannot be updated is recorded with its folder,
     s.remove('app/broken')
     s.run()
     assert.equal(s.pending(), undefined)
+  } finally { s.done() }
+})
+
+// The bug of ticket #313: a worktree's installation read from the marketplace's folder, its entry left behind by an update that succeeds.
+test('an installation Claude Code reads from the marketplace folder is no failure, an earlier one cleared', () => {
+  const s = pluginsRepo({ projects: [{ folder: 'app' }, { folder: 'tree' }] })
+  try {
+    s.write('tree/broken', '')
+    s.run()
+    assert.equal(s.pending().reason, 'failed')
+    s.remove('tree/broken')
+    s.write('tree/folder-read', '')
+    s.run()
+    assert.equal(s.pending(), undefined)
+    assert.equal(s.read('config/plugins/installed_plugins.json').match(/1\.9\.0/g).length, 1, 'its entry stays behind')
+    s.run()
+    assert.equal(s.pending(), undefined, 'nor at the next commit')
+  } finally { s.done() }
+})
+
+test('beside an installation read from the marketplace folder, a real failure is still recorded, alone', () => {
+  const s = pluginsRepo({ projects: [{ folder: 'app' }, { folder: 'tree' }] })
+  try {
+    s.write('tree/folder-read', '')
+    s.write('app/broken', '')
+    s.run()
+    const still = () => s.pending().failure.lines.filter((l) => l.includes('still installed'))
+    assert.equal(still().length, 1, still().join('\n'))
+    assert.match(still()[0], /in .*app, /)
+    s.remove('app/broken')
+    s.write('tree/broken', '')
+    s.run()
+    assert.equal(s.pending().failure.exitCode, 3, 'an update that fails is a failure, whatever it says')
+    assert.match(still()[0], /in .*tree, /)
+  } finally { s.done() }
+})
+
+test('two plugins behind in one folder: the one read from the marketplace folder does not hide the other left behind', () => {
+  const s = pluginsRepo({ projects: [{ folder: 'tree', q: '0.9.0' }] })
+  try {
+    s.write('tree/folder-read', '')
+    s.run()
+    const { failure } = s.pending()
+    assert.equal(failure.exitCode, 0)
+    const still = failure.lines.filter((l) => l.includes('still installed'))
+    assert.equal(still.length, 1, still.join('\n'))
+    assert.match(still[0], /^q: 0\.9\.0 still installed in .*tree, 1\.0\.0 developed$/)
   } finally { s.done() }
 })
 
