@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.175 — 2026-12-22
+
+- Ajouté — Un clic droit sur un agent dev, dans Sessions live, propose « Ajouter une sous-session » : « Nouvelle session » s’ouvre avec le projet et l’agent déjà choisis, et l’agent suit la session comme l’une des siennes.
+- Ajouté — Les réglages d’un lancement (la flèche de « Lancer un dev » et des autres boutons qui lancent un dev) ont un menu « Effort » sous « Modèle », de « Faible » à « Maximal » : il vaut pour toute la session de ce lancement, et « Recréer » le reprend ; « Selon Claude Code », par défaut, garde tes réglages.
+
 ## 0.174 — 2026-12-22
 
 - Ajouté — Dans « Sessions live », un bouton « Interrompre le tour » à côté du champ de réponse coupe le tour en cours sans arrêter la session, qui attend ton prochain message ; « Envoyer maintenant » est proposé dès que tu écris, à côté de « Mettre en attente », et part en un clic.

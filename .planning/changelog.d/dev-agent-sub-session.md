@@ -1,1 +1,0 @@
-- Ajouté — Un clic droit sur un agent dev, dans Sessions live, propose « Ajouter une sous-session » : « Nouvelle session » s’ouvre avec le projet et l’agent déjà choisis, et l’agent suit la session comme l’une des siennes.

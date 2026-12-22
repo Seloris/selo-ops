@@ -1,1 +1,0 @@
-- Ajouté — Les réglages d’un lancement (la flèche de « Lancer un dev » et des autres boutons qui lancent un dev) ont un menu « Effort » sous « Modèle », de « Faible » à « Maximal » : il vaut pour toute la session de ce lancement, et « Recréer » le reprend ; « Selon Claude Code », par défaut, garde tes réglages.
