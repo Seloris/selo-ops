@@ -9,7 +9,7 @@ import { BUG_EVENTS_TITLE, BUG_MONITOR_NAME } from "../../src/features/sessions/
 import { API_URL_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
-import { sessionArchives, sessionLinks, sessionNames, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionLinks, sessionNames, sessionNotes, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { API_URL, BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -724,6 +724,20 @@ describe("bug monitor", () => {
       expect((await ctx.db.select().from(sessionParents)).map((p) => [p.sessionId, p.parentId])).toEqual([[CHILD_ID, SUCCESSOR_ID]]);
       expect((await ctx.db.select().from(sessionLinks).where(eq(sessionLinks.sessionId, SUCCESSOR_ID)))[0]).toMatchObject({ origin: "cli", jobId: MONITOR_JOB });
       expect((await list()).find((s) => s.id === MONITOR_ID)).toMatchObject({ isBugMonitor: false, name: null, isArchived: false });
+    });
+
+    it("moves the predecessor's note to the successor (`session` BR-21)", async () => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+      const notes = async () => (await ctx.db.select().from(sessionNotes)).map((n) => [n.sessionId, n.text]);
+      await ctx.db.insert(sessionNotes).values({ sessionId: MONITOR_ID, text: "à relire", updatedAt: ctx.clock.now() });
+      clear();
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect(await notes()).toEqual([[SUCCESSOR_ID, "à relire"]]);
     });
 
     it("keeps the queued events for the successor, followed with the CLI mode off too", async () => {

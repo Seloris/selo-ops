@@ -8,7 +8,7 @@ import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
 import { isAgentDisabled, NOT_LISTENING } from "./sessions.agents.js";
 import { afterSent, AGENT_RESUME_TITLE, ANSWER_IN_FRENCH, API_URL_TITLE, apiUrlLineOf, apiUrlPromptOf, cut, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, field, messageOf, NO_RUN_YET, storeOf, type EventDebounce, type Recipient } from "./sessions.orchestrators.js";
-import { turnCutsOf, type SessionLinkRepository, type SessionNameRepository, type SessionParentRepository, type SessionStopRepository } from "./sessions.repository.js";
+import { turnCutsOf, type SessionLinkRepository, type SessionNameRepository, type SessionNoteRepository, type SessionParentRepository, type SessionStopRepository } from "./sessions.repository.js";
 import type { Session, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
@@ -159,17 +159,19 @@ export const isBugEventSession = (s: Pick<Session, "isDevAgent" | "isOrchestrato
   !(s.isDevAgent || s.isOrchestrator || s.isResearch || s.isRecette || s.isLanding);
 
 // `bug-monitor` BR-10, BR-11, `dev-agent` BR-05: the session a kept session's job goes on in after a `/clear`, null when
-// none, the predecessor's name, children and job moved to it. Every write is safe to run again; a chain of clears is
+// none, the predecessor's name, note, children and job moved to it. Every write is safe to run again; a chain of clears is
 // followed in one step.
 export function successorMover({
   links,
   launcher,
   names,
+  notes,
   parents,
 }: {
   links: Pick<SessionLinkRepository, "list" | "saveMany">;
   launcher: Pick<SessionLauncher, "currentSessionOf">;
   names: Pick<SessionNameRepository, "list" | "save" | "remove">;
+  notes: Pick<SessionNoteRepository, "list" | "save" | "remove">;
   parents: Pick<SessionParentRepository, "moveChildren">;
 }) {
   return async (current: string, predecessors: string[]): Promise<string | null> => {
@@ -181,6 +183,11 @@ export function successorMover({
     if (name !== undefined) {
       await names.save({ ...name, sessionId: next });
       await names.remove(current);
+    }
+    const note = (await notes.list()).find((n) => n.sessionId === current);
+    if (note !== undefined) {
+      await notes.save({ ...note, sessionId: next });
+      await notes.remove(current);
     }
     await parents.moveChildren(current, next);
     await links.saveMany([{ sessionId: next, origin: "cli", jobId, bridgeSessionId: null, desktopSessionId: null }]);
@@ -234,6 +241,7 @@ export function createBugMonitor({
   links,
   parents,
   names,
+  notes,
   config,
   apiUrl,
   clock,
@@ -249,6 +257,7 @@ export function createBugMonitor({
   links: Pick<SessionLinkRepository, "list" | "saveMany">;
   parents: Pick<SessionParentRepository, "moveChildren">;
   names: Pick<SessionNameRepository, "list" | "save" | "remove">;
+  notes: Pick<SessionNoteRepository, "list" | "save" | "remove">;
   config: BugMonitorConfig;
   apiUrl: string;
   clock: Clock;
@@ -258,7 +267,7 @@ export function createBugMonitor({
 }) {
   const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], delivered: [], startedAt: null, failedAt: null, apiUrlGiven: null, rulesGiven: null });
 
-  const toSuccessor = successorMover({ links, launcher, names, parents });
+  const toSuccessor = successorMover({ links, launcher, names, notes, parents });
   // `bug-monitor` BR-10, BR-11: the recorded monitor's job goes on in another session after a `/clear`: that successor
   // becomes the monitor, the state written last, so that a failure is tried again on the next tick.
   const follow = async (): Promise<boolean> => {

@@ -1,0 +1,1 @@
+- Ajouté — Sessions live : un clic droit sur une session (ou son menu « ⋯ ») propose « Ajouter une note », un rappel pour toi de 280 caractères au plus, bien visible sur sa ligne et sa carte dans la liste, et en entier dans la session ouverte. Tu peux la modifier ou la supprimer ; l’agent ne la voit pas et elle ne bloque aucun merge.

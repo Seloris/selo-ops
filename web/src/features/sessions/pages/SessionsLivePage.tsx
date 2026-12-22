@@ -143,6 +143,7 @@ import { SessionCards } from "../ui/SessionCards.tsx";
 import { panelTabsOf, parseFoldedSections, parsePanelTab, shownPanelTab, toggleSection, type FoldedSections, type NarrowTab, type PanelTab } from "../ui/detailSections.ts";
 import type { BugFixes } from "../ui/ConversationThread.tsx";
 import { SessionDetail, useIsSmall, type DockHeights } from "../ui/SessionDetail.tsx";
+import { NoteDialog } from "../ui/NoteDialog.tsx";
 import { RenameDialog } from "../ui/RenameDialog.tsx";
 import { useSaveNameMutation } from "../data/useSaveNameMutation.ts";
 import { QuestionSheetView } from "../../question-sheets/pages/QuestionSheetView.tsx";
@@ -376,6 +377,8 @@ export function SessionsLivePage() {
   const [scratchpadFor, setScratchpadFor] = useState<{ id: string; name: string } | null>(null);
   // sessions-live FR-87: the session being renamed.
   const [renameFor, setRenameFor] = useState<Session | null>(null);
+  // sessions-live FR-253: the session whose note is being written.
+  const [noteFor, setNoteFor] = useState<Session | null>(null);
   // sessions-live FR-66: the « Action suivante » launched, while it runs or once it failed (its error under its command).
   const [nextRun, setNextRun] = useState<{ sessionId: string; runId: string; command: string; isPending: boolean; error: string | null } | null>(null);
   // sessions-live FR-89: the « Action suivante » launched here, marked at once, before the list carries them.
@@ -479,7 +482,7 @@ export function SessionsLivePage() {
   const projectsQuery = useProjectsQuery();
   const settingsProject = settingsId === null ? undefined : projectsQuery.data?.projects.find((p) => p.id === settingsId);
   // The Dashboard Projet's window (`workbench` FR-01) and « Réglages du projet » hold the keys while they show.
-  const isDialogOpen = isWorkbenchShown || settingsProject !== undefined || scratchpadFor !== null || feedbackFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || ticketFor !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  const isDialogOpen = isWorkbenchShown || settingsProject !== undefined || scratchpadFor !== null || feedbackFor !== null || renameFor !== null || noteFor !== null || asked !== null || bulkAsked !== null || newSession !== null || ticketFor !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
   useConsultOnLeave(selectedId, selected);
   // sessions-live FR-45: « Questions » preset with the project the window shows.
   const shownQuestions = useShownProjectQuestions(newSession !== null);
@@ -1293,7 +1296,10 @@ export function SessionsLivePage() {
     },
     onUnarchive: (id) =>
       unarchive.mutate(id, { onSuccess: () => showToast({ title: t("sessions.toast.unarchived"), hint: t("sessions.toast.unarchivedHint") }), onError: failed }),
-    // `session` BR-21: a note written before stays until « Effacer », the only write left.
+    onNote: (s) => {
+      saveNote.reset();
+      setNoteFor(s);
+    },
     onClearNote: (s) => saveNote.mutate({ id: s.id, text: "" }, { onSuccess: () => showToast({ title: t("sessions.toast.noteCleared") }), onError: failed }),
     onRename: (s) => {
       saveName.reset();
@@ -2326,6 +2332,16 @@ export function SessionsLivePage() {
           error={saveName.isError ? saveName.error.message || t("sessions.toast.failedUnknown") : null}
           onSave={(text) => saveName.mutate({ id: renameFor.id, text }, { onSuccess: () => setRenameFor(null) })}
           onClose={() => setRenameFor(null)}
+        />
+      )}
+      {noteFor && (
+        <NoteDialog
+          key={noteFor.id}
+          note={noteFor.note}
+          isPending={saveNote.isPending}
+          error={saveNote.isError ? saveNote.error.message || t("sessions.toast.failedUnknown") : null}
+          onSave={(text) => saveNote.mutate({ id: noteFor.id, text }, { onSuccess: () => setNoteFor(null) })}
+          onClose={() => setNoteFor(null)}
         />
       )}
       {ticketFor && (

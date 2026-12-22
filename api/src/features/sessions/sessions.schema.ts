@@ -502,7 +502,7 @@ export const agentSwitchBodySchema = z
 
 export const sessionParamsSchema = z.object({ id: z.string().min(1) });
 
-export const NOTE_MAX = 200;
+export const NOTE_MAX = 280;
 // Trimmed before the length check; an empty text removes the note.
 export const noteBodySchema = z.object({ text: z.string().trim().max(NOTE_MAX) });
 

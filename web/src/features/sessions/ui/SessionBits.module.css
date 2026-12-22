@@ -250,13 +250,27 @@
   color: var(--text-muted);
 }
 
+/* sessions-live FR-11: the person's note, in the blue of what holds something of theirs. */
 .note {
+  align-self: flex-start;
   display: inline-flex;
   align-items: flex-start;
   gap: 6px;
   min-width: 0;
-  color: var(--text-muted);
+  max-width: 100%;
+  padding: 2px 8px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--mark) 14%, transparent);
+  border-radius: var(--radius-control);
   overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.noteCut {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .note > svg {
@@ -264,24 +278,7 @@
   margin-top: 0.15em;
   width: 14px;
   height: 14px;
-}
-
-/* `session` BR-21: « Effacer », the only write left on a note. */
-.noteClear {
-  flex: none;
-  padding: 0;
-  font: inherit;
-  color: var(--text);
-  text-decoration: underline;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-.noteClear:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--focus);
-  border-radius: var(--radius-control);
+  color: var(--mark);
 }
 
 /* sessions-live FR-78: the shared checkbox's look (shared/ui/Checkbox), drawn inside a row or a card's button. */

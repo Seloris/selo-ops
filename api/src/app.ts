@@ -216,6 +216,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const sessionNextLaunches = createSessionNextLaunchRepository(db);
   const appSettings = createAppSettingsRepository(db);
   const sessionNames = createSessionNameRepository(db);
+  const sessionNotes = createSessionNoteRepository(db);
   const sessionParents = createSessionParentRepository(db);
   const sessionOrchestrators = createSessionOrchestratorRepository(db);
   const sessionStops = createSessionStopRepository(db);
@@ -245,7 +246,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
     archives: createSessionArchiveRepository(db),
     consultations: createSessionConsultationRepository(db),
-    notes: createSessionNoteRepository(db),
+    notes: sessionNotes,
     names: sessionNames,
     stops: sessionStops,
     stopper: sessionStopper,
@@ -355,7 +356,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `dev-agent` BR-19: the project of this checkout, or of the base checkout of its worktree when the export does not list it;
   // never a project whose folder merely holds this one.
   const seloOpsProjectId = () => projects.projectIdOf(bugMonitor.root) ?? projects.projectIdOf(mainOf(bugMonitor.root));
-  const launches = createLaunchService({ projects, guidedHolds, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId), childLaunched: (projectId, parentId, sessionId) => tickets.childLaunched(projectId, parentId, sessionId), nextLaunched: (projectId, parentId, sessionId, workProjectId) => tickets.nextLaunched(projectId, parentId, sessionId, workProjectId), createdWithSession: (projectId, sessionId, title, request) => tickets.createdWithSession(projectId, sessionId, title, request) }, chooseTest: (sessionId, isTested) => testQueue.choose(sessionId, isTested), checkout: { assertCheckoutFree: (folder) => testQueue.assertCheckoutFree(folder), restoreForLaunch: (projectId, folder, command) => testQueue.restoreForLaunch(projectId, folder, command) }, usage, specQueue: { holderOf: (...a) => orchestratorEvents.holderOf(...a), hold: (...a) => orchestratorEvents.hold(...a), recordTouches: (...a) => orchestratorEvents.recordTouches(...a) }, seloOpsProjectId, clock, ...(handoverPollMs === undefined ? {} : { handoverPollMs }) });
+  const launches = createLaunchService({ projects, guidedHolds, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, notes: sessionNotes, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId), childLaunched: (projectId, parentId, sessionId) => tickets.childLaunched(projectId, parentId, sessionId), nextLaunched: (projectId, parentId, sessionId, workProjectId) => tickets.nextLaunched(projectId, parentId, sessionId, workProjectId), createdWithSession: (projectId, sessionId, title, request) => tickets.createdWithSession(projectId, sessionId, title, request) }, chooseTest: (sessionId, isTested) => testQueue.choose(sessionId, isTested), checkout: { assertCheckoutFree: (folder) => testQueue.assertCheckoutFree(folder), restoreForLaunch: (projectId, folder, command) => testQueue.restoreForLaunch(projectId, folder, command) }, usage, specQueue: { holderOf: (...a) => orchestratorEvents.holderOf(...a), hold: (...a) => orchestratorEvents.hold(...a), recordTouches: (...a) => orchestratorEvents.recordTouches(...a) }, seloOpsProjectId, clock, ...(handoverPollMs === undefined ? {} : { handoverPollMs }) });
 
   // `project` BR-20: the reviews the person validated.
   const validatedReviews = async () => new Set((await reviewStore.read()).validated);
@@ -393,7 +394,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(lifeRoutes({ life, vault }));
   app.use(usageRoutes({ usage }));
   app.use(buildsRoutes({ builds }));
-  const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
+  const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, notes: sessionNotes, config: bugMonitor, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
   const land = createLandService({ projects, launch: (projectId, input, flags) => launches.launch(projectId, input, flags), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths), validatedReviews, guidedHolds, testQueue, migrationsOf, clock });
   // `project` BR-58 to BR-62: the branch tested in the main checkout, fixed there, merged or abandoned, and those that skip their test.
@@ -434,7 +435,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(launchesRoutes({ launches }));
   app.use(addProjectRoutes({ adds: createProjectAddService({ projects, launches, git: createGitDiffReader(), scanner: projectScanner }), updates: createSeloUpdateService({ projects, sessions, launches, pluginVersions, installedFor: (root) => pluginOf(claudePluginsFile, root)?.version ?? null, isLandingRunning, updates: seloUpdates }) }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_EVENTS_REMINDER }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
-  const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, nextLaunches: sessionNextLaunches, orchestratorEvents, bugs, notify: push, sessions, assertCheckoutFree: testQueue.assertCheckoutFree, clock });
+  const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, notes: sessionNotes, parents: sessionParents, orchestrators: sessionOrchestrators, nextLaunches: sessionNextLaunches, orchestratorEvents, bugs, notify: push, sessions, assertCheckoutFree: testQueue.assertCheckoutFree, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });
   // `researcher` BR-04: Selo Ops' own project, whose « Bug » proposals go to the bug list.
   const seloOps = () => {

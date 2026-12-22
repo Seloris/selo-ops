@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { sessionMenuOf } from "./sessionMenu.ts";
 
-const base: Parameters<typeof sessionMenuOf>[0] = { flow: "fastlane", isArchived: false, canArchive: true, nextAction: null, nextSteps: [], isBugMonitor: false, isDevAgent: false, isOrchestrator: false, isLanding: false, isResearch: false, isRecette: false, researchQuestion: null, guidedLaunch: null };
+const base: Parameters<typeof sessionMenuOf>[0] = { flow: "fastlane", isArchived: false, canArchive: true, nextAction: null, nextSteps: [], isBugMonitor: false, isDevAgent: false, isOrchestrator: false, isLanding: false, isResearch: false, isRecette: false, researchQuestion: null, guidedLaunch: null, note: null };
 
 describe("sessionMenuOf", () => {
   it("holds the row's actions, then the copies, then « Archiver »", () => {
-    expect(sessionMenuOf(base)).toEqual([["reply", "pin", "rename", "open"], ["copyId", "copyResume"], ["archive"]]);
+    expect(sessionMenuOf(base)).toEqual([["reply", "pin", "rename", "note", "open"], ["copyId", "copyResume"], ["archive"]]);
   });
 
   it("leads with « Action suivante » when the session has one", () => {
-    expect(sessionMenuOf({ ...base, nextAction: "/selo-flow:build x.md" })[0]).toEqual(["next", "reply", "pin", "rename", "open"]);
+    expect(sessionMenuOf({ ...base, nextAction: "/selo-flow:build x.md" })[0]).toEqual(["next", "reply", "pin", "rename", "note", "open"]);
+  });
+
+  it("adds « Supprimer la note » beside « Modifier la note » on a session with a note, archived or not", () => {
+    expect(sessionMenuOf({ ...base, note: "à revoir" })[0]).toEqual(["reply", "pin", "rename", "note", "clearNote", "open"]);
+    expect(sessionMenuOf({ ...base, note: "à revoir", isArchived: true, canArchive: false })[0]).toContain("clearNote");
   });
 
   it("offers « Désarchiver » on an archived session", () => {
@@ -17,7 +22,7 @@ describe("sessionMenuOf", () => {
   });
 
   it("offers no pin on an always pinned agent", () => {
-    expect(sessionMenuOf({ ...base, isDevAgent: true })[0]).toEqual(["reply", "rename", "open"]);
+    expect(sessionMenuOf({ ...base, isDevAgent: true })[0]).toEqual(["reply", "rename", "note", "open"]);
   });
 
   it("offers « Recréer · Réexécuter » and « Recréer · Continuer dans une nouvelle session » before « Archiver » on a session of an outdated plugin", () => {
@@ -40,8 +45,8 @@ describe("sessionMenuOf", () => {
 
   it("leads with « Lancer un dev » on a research answered and not sent yet (FR-231)", () => {
     const research = { ...base, isResearch: true, researchQuestion: { id: "q1", developedAt: null } };
-    expect(sessionMenuOf(research)[0]).toEqual(["develop", "reply", "pin", "rename", "open"]);
-    expect(sessionMenuOf({ ...research, nextAction: "/selo-flow:build x.md" })[0]).toEqual(["next", "develop", "reply", "pin", "rename", "open"]);
+    expect(sessionMenuOf(research)[0]).toEqual(["develop", "reply", "pin", "rename", "note", "open"]);
+    expect(sessionMenuOf({ ...research, nextAction: "/selo-flow:build x.md" })[0]).toEqual(["next", "develop", "reply", "pin", "rename", "note", "open"]);
     // An archived research never sent still offers it.
     expect(sessionMenuOf({ ...research, isArchived: true, canArchive: false })[0]).toContain("develop");
   });

@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { ContextMenu, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
-import { ArchiveIcon, ChatIcon, CodeIcon, CopyIcon, EyeIcon, OpenIcon, PinIcon, PlusIcon, PromptIcon, RefreshIcon, RenameIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, ChatIcon, CodeIcon, CopyIcon, EyeIcon, NoteIcon, OpenIcon, PinIcon, PlusIcon, PromptIcon, RefreshIcon, RenameIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import type { Agent, Session } from "../data/sessionView.ts";
 import { AgentMenuItems, AgentResetConfirm } from "./AgentControls.tsx";
 import { replyKeyOf, type ReplyPlace } from "./InlineReply.tsx";
@@ -79,6 +79,10 @@ export function SessionMenu({
       }
       case "rename":
         return <DropdownItem key={action} icon={<RenameIcon />} label={t("sessions.actions.rename")} onSelect={pick(() => actions.onRename(s))} />;
+      case "note":
+        return <DropdownItem key={action} icon={<NoteIcon />} label={t(s.note ? "sessions.note.edit" : "sessions.note.add")} onSelect={pick(() => actions.onNote(s))} />;
+      case "clearNote":
+        return <DropdownItem key={action} icon={<TrashIcon />} label={t("sessions.note.clearLong")} onSelect={pick(() => actions.onClearNote(s))} />;
       case "open":
         return <DropdownItem key={action} icon={<OpenIcon />} label={t("sessions.actions.open")} onSelect={pick(() => actions.onResume(s))} />;
       case "copyId":

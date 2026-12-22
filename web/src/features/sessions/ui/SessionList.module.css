@@ -186,6 +186,18 @@
   margin-left: -4px;
 }
 
+/* sessions-live FR-11: the person's note under all the row's lines, at every width. */
+.note {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  display: flex;
+  margin-top: -3px;
+  padding: 0 12px 6px calc(32px + var(--depth, 0) * var(--guide-step));
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
 /* A parent's request bolder while its children show. */
 .parentOpen .request {
   font-weight: 650;
@@ -317,19 +329,13 @@
   color: var(--text-muted);
 }
 
-.noteMark,
 .pinMark {
   display: grid;
 }
 
-.noteMark svg,
 .pinMark svg {
   width: 12px;
   height: 12px;
-}
-
-.noteMark {
-  color: var(--mark);
 }
 
 .pinMark {
@@ -408,7 +414,8 @@
 
 /* A long press opens the session's menu (FR-165), not the browser's text selection. */
 @media (pointer: coarse) {
-  .main {
+  .main,
+  .note {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
@@ -620,6 +627,10 @@ button:focus-visible .tree > .treeTip,
     grid-column: 1 / -1;
   }
 
+  .note {
+    padding-left: calc(12px + var(--depth, 0) * var(--guide-step));
+  }
+
   .badge,
   .origin {
     display: inline-flex;
@@ -707,7 +718,7 @@ button:focus-visible .tree > .treeTip,
 /* sessions-live FR-117: « Oui, commit » on a line under the row, shown whatever the hover and the list's width, on a row « Commit à valider ». */
 .yes {
   grid-column: 1 / -1;
-  grid-row: 2;
+  grid-row: 3;
   justify-self: end;
   padding: 0 4px 4px 0;
 }

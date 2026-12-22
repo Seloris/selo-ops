@@ -14698,7 +14698,7 @@
                 "properties": {
                   "text": {
                     "type": "string",
-                    "maxLength": 200
+                    "maxLength": 280
                   }
                 },
                 "required": [

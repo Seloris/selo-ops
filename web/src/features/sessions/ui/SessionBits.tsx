@@ -186,18 +186,15 @@ export function AwaitedIcon({ kind, isMuted = false }: { kind: AwaitedKind; isMu
   );
 }
 
-// sessions-live FR-13, FR-19: the person's note, written before notes were removed (`session` BR-21), whole, on a card
-// and in the detail; `onClear`: its « Effacer », the only write left.
-export function NoteText({ note, onClear }: { note: string; onClear?: () => void }) {
+// sessions-live FR-11, FR-13, FR-19: the person's note (`session` BR-21), whole, or cut to two lines and whole on hover
+// with `isCut`.
+export function NoteText({ note, isCut = false }: { note: string; isCut?: boolean }) {
   return (
     <span className={styles.note}>
       <NoteIcon />
-      <span>{note}</span>
-      {onClear && (
-        <button type="button" className={styles.noteClear} onClick={onClear}>
-          {t("sessions.note.clear")}
-        </button>
-      )}
+      <span className={isCut ? styles.noteCut : undefined} title={isCut ? note : undefined}>
+        {note}
+      </span>
     </span>
   );
 }

@@ -92,18 +92,30 @@ describe("session note routes", () => {
     expect(session.note).toBe("for later");
   });
 
-  it("accepts 200 characters and refuses 201", async () => {
+  it("keeps the note once the session is archived, which the note never refuses", async () => {
+    // Arrange
+    ctx.seed.session(buildSessionFile({ sessionId: "s1", current: buildRun({ phase: "job-done" }) }));
+    await putNote("s1", { text: "NE PAS MERGE" }).expect(204);
+
+    // Act
+    await request(ctx.app).put("/v1/sessions/s1/archive").expect(204);
+
+    // Assert
+    expect(await only()).toMatchObject({ isArchived: true, note: "NE PAS MERGE" });
+  });
+
+  it("accepts 280 characters and refuses 281", async () => {
     // Arrange
     ctx.seed.session(buildSessionFile({ sessionId: "s1", current: buildRun({ phase: "working" }) }));
 
     // Act
-    const ok = await putNote("s1", { text: "a".repeat(200) });
-    const tooLong = await putNote("s1", { text: "b".repeat(201) });
+    const ok = await putNote("s1", { text: "a".repeat(280) });
+    const tooLong = await putNote("s1", { text: "b".repeat(281) });
 
     // Assert
     expect(ok.status).toBe(204);
     expect(tooLong.status).toBe(400);
-    expect((await only()).note).toBe("a".repeat(200));
+    expect((await only()).note).toBe("a".repeat(280));
   });
 
   it("returns 400 when the body has no text", async () => {

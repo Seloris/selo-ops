@@ -12,7 +12,7 @@ import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { disabledAgentsOf, isAgentDisabled } from "./sessions.agents.js";
 import { keptSessionIdOf, legacyNameFixer, presenceOf, successorMover } from "./sessions.bugmonitor.js";
 import { messageOf, storeOf, type OrchestratorEvents } from "./sessions.orchestrators.js";
-import type { SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "./sessions.repository.js";
+import type { SessionLinkRepository, SessionNameRepository, SessionNoteRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "./sessions.repository.js";
 import type { DevAgentWork, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 import type { HeldTicket } from "../tickets/tickets.service.js";
@@ -50,6 +50,7 @@ export function createDevAgents({
   launcher,
   links,
   names,
+  notes,
   parents,
   orchestrators,
   nextLaunches,
@@ -66,6 +67,7 @@ export function createDevAgents({
   launcher: Pick<SessionLauncher, "currentSessionOf">;
   links: Pick<SessionLinkRepository, "list" | "saveMany">;
   names: Pick<SessionNameRepository, "list" | "save" | "remove">;
+  notes: Pick<SessionNoteRepository, "list" | "save" | "remove">;
   parents: Pick<SessionParentRepository, "moveChildren">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   nextLaunches: Pick<SessionNextLaunchRepository, "save">;
@@ -78,7 +80,7 @@ export function createDevAgents({
   clock: Clock;
 }) {
   const update = storeOf<DevAgentsState>(appSettings, STATE, stateSchema, {});
-  const toSuccessor = successorMover({ links, launcher, names, parents });
+  const toSuccessor = successorMover({ links, launcher, names, notes, parents });
   // One start at a time per project, whatever the watch: a second « Agent dev » meanwhile gets the same session.
   const starting = new Map<string, Promise<string>>();
 

@@ -3,7 +3,7 @@ import { tn } from "../../../shared/lib/i18n/index.ts";
 import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { isOpen, type Session } from "../data/sessionView.ts";
-import { AgeLabel, CommitYesButton, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, CommitYesButton, NoteText, StateLabel } from "./SessionBits.tsx";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, WorkRows } from "./LandingWorks.tsx";
 import type { WorkView } from "./landingWorks.ts";
@@ -69,6 +69,12 @@ export function SubSessionList({
             {ending !== null && (
               <span className={styles.ending} title={ending}>
                 {ending}
+              </span>
+            )}
+            {/* sessions-live FR-13: a sub-session's note, on its parent's card only. */}
+            {s.note && !isBadge && (
+              <span className={styles.note}>
+                <NoteText note={s.note} isCut />
               </span>
             )}
             {works.length > 0 && <WorkRows works={works} now={now} onOpen={onOpen} depth={(depths?.get(s.id) ?? 0) + 1} reply={reply && { landingId: s.id, inline: reply }} />}

@@ -6,7 +6,7 @@ import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
 import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, PinIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, EyeIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, PinIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, EyeIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TrashIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, baseCheckoutBranchOf, isAlwaysPinned, isGuidedStep, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
@@ -775,6 +775,10 @@ export function SessionDetail({
         return <DropdownItem key={action} icon={<PinIcon isFilled={isPinned} />} label={t(isPinned ? "sessions.actions.unpin" : "sessions.actions.pin")} onSelect={more(() => actions.flags.toggleFlag(s.id))} />;
       case "rename":
         return <DropdownItem key={action} icon={<RenameIcon />} label={t("sessions.actions.rename")} onSelect={more(() => actions.onRename(s))} />;
+      case "note":
+        return <DropdownItem key={action} icon={<NoteIcon />} label={t(s.note ? "sessions.note.edit" : "sessions.note.add")} onSelect={more(() => actions.onNote(s))} />;
+      case "clearNote":
+        return <DropdownItem key={action} icon={<TrashIcon />} label={t("sessions.note.clearLong")} onSelect={more(() => actions.onClearNote(s))} />;
       case "archive":
         return <DropdownItem key={action} icon={<ArchiveIcon />} label={t("sessions.actions.archive")} disabled={busy} onSelect={more(() => actions.onArchive(s))} />;
       case "unarchive":
@@ -797,8 +801,6 @@ export function SessionDetail({
         return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={more(() => actions.onCopyResume(s))} />;
       case "stop":
         return <DropdownItem key={action} icon={<StopIcon />} label={t("sessions.actions.stop")} disabled={busy} onSelect={more(() => actions.onStop(s))} />;
-      case "clearNote":
-        return <DropdownItem key={action} icon={<NoteIcon />} label={t("sessions.note.clearLong")} onSelect={more(() => actions.onClearNote(s))} />;
       case "stopArchive":
         return <DropdownItem key={action} icon={<ArchiveIcon />} label={t("sessions.more.stopArchive")} tone="danger" onSelect={more(() => actions.onArchive(s))} />;
     }
@@ -844,7 +846,7 @@ export function SessionDetail({
   const mergeHint = actions.mergeHintOf(s);
   const worked = workedText(s, now);
   const modelText = [s.model, s.effort].filter(Boolean).join(" · ");
-  // FR-86: the request when it differs from the title; `session` BR-21: a note written before stays shown.
+  // FR-86: the request when it differs from the title.
   const requestLine = requestLineOf(s);
   // FR-219: a « Terminé » says why it asked no review.
   const noReview = noReviewReasonOf(s);
@@ -865,6 +867,12 @@ export function SessionDetail({
       <Info label={t("sessions.detail.infos.state")} isWide narrowClass={isSmall ? undefined : styles.narrowOnly}>
         {stateLabel(s)}
       </Info>
+      {/* Among them while they show, so that both share one height. */}
+      {s.note && (
+        <Info label={t("sessions.note.label")} isWide>
+          <NoteText note={s.note} />
+        </Info>
+      )}
       {requestLine !== null && (
         <Info label={t("sessions.detail.infos.request")} isWide>
           {requestLine}
@@ -873,11 +881,6 @@ export function SessionDetail({
       {noReview !== null && (
         <Info label={t("sessions.detail.infos.review")} isWide>
           {t("sessions.review.whyNone", { reason: noReview })}
-        </Info>
-      )}
-      {s.note && (
-        <Info label={t("sessions.detail.infos.note")} isWide>
-          <NoteText note={s.note} />
         </Info>
       )}
       {ticketSteps && (
@@ -1034,6 +1037,11 @@ export function SessionDetail({
         {ticketStep}
         {testSwitch}
       </div>
+      {s.note && !areInfosOpen && (
+        <div className={styles.note} role="group" aria-label={t("sessions.note.label")} tabIndex={0}>
+          <NoteText note={s.note} />
+        </div>
+      )}
       {infos}
       {guidedFinish && (
         <GuidedFinishDialog

@@ -10,7 +10,7 @@ import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { API_URL_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
-import { sessionArchives, sessionLandings, sessionNames, sessionNextLaunches, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionLandings, sessionNames, sessionNotes, sessionNextLaunches, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildBug, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { API_URL, BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -329,6 +329,19 @@ describe("dev agent", () => {
       await vi.waitFor(() => expect(ctx.resumes.map((r) => r.sessionId)).toEqual([NEXT_DEV_ID]));
       expect(ctx.resumes[0]!.prompt).toContain(CHILD_ID);
       expect((await request(ctx.app).get("/v1/notify").expect(200)).body).toMatchObject({ notify: [NEXT_DEV_ID] });
+    });
+
+    it.each([[null], ["à relire"]])("gives the successor the predecessor's note, %j here (`session` BR-21)", async (text) => {
+      // Arrange
+      const { watch } = await start("working");
+      if (text !== null) await ctx.db.insert(sessionNotes).values({ sessionId: DEV_ID, text, updatedAt: ctx.clock.now() });
+      clear();
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect((await ctx.db.select().from(sessionNotes)).map((n) => [n.sessionId, n.text])).toEqual(text === null ? [] : [[SUCCESSOR_ID, text]]);
     });
 
     it("records the successor as the dev agent, an orchestrator with its name, children, events not sent yet and API address given", async () => {

@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { LaunchError, type BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
-import { sessionArchives, sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionNames, sessionNotes, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { argLengthOf, FIRST_PROMPT_MAX, HANDOVER_TITLE } from "../../src/features/launches/launches.prompt.js";
@@ -74,6 +74,19 @@ describe("POST /v1/sessions/:id/recreate", () => {
     // Assert
     expect((await ctx.db.select().from(sessionParents)).find((p) => p.sessionId === LAUNCHED_SESSION_ID)).toMatchObject({ parentId: PARENT_ID, how: "named" });
     expect((await ctx.db.select().from(sessionNames)).find((n) => n.sessionId === LAUNCHED_SESSION_ID)?.name).toBe("Tags");
+  });
+
+  it.each([[null], ["NE PAS MERGE"]])("copies the old session's note to the new one, %j here (`session` BR-21)", async (text) => {
+    // Arrange
+    const id = oldSession();
+    if (text !== null) await ctx.db.insert(sessionNotes).values({ sessionId: id, text, updatedAt: ctx.clock.now() });
+
+    // Act
+    await recreate(id).expect(201);
+
+    // Assert
+    expect((await ctx.db.select().from(sessionNotes)).map((n) => [n.sessionId, n.text]).sort()).toEqual(text === null ? [] : [[id, text], [LAUNCHED_SESSION_ID, text]].sort());
+    expect(ctx.launches[0]?.command).not.toContain("NE PAS MERGE");
   });
 
   it("keeps how an « Action suivante »'s session was its parent", async () => {
@@ -323,6 +336,19 @@ describe("POST /v1/sessions/:id/recreate", () => {
       });
       expect((await ctx.db.select().from(sessionParents)).find((p) => p.sessionId === LAUNCHED_SESSION_ID)).toMatchObject({ parentId: PARENT_ID, how: "named" });
       expect((await ctx.db.select().from(sessionNames)).find((n) => n.sessionId === LAUNCHED_SESSION_ID)?.name).toBe("Tags");
+    });
+
+    it("copies the old session's note to the new one, never into its first prompt (`session` BR-21)", async () => {
+      // Arrange
+      const { id } = continuable(HANDOVER);
+      await ctx.db.insert(sessionNotes).values({ sessionId: id, text: "NE PAS MERGE", updatedAt: ctx.clock.now() });
+
+      // Act
+      await recreate(id, { mode: "continue" }).expect(201);
+
+      // Assert
+      expect((await ctx.db.select().from(sessionNotes)).find((n) => n.sessionId === LAUNCHED_SESSION_ID)?.text).toBe("NE PAS MERGE");
+      expect(`${ctx.resumes[0]?.prompt}${ctx.launches[0]?.command}`).not.toContain("NE PAS MERGE");
     });
 
     it("never takes the handover's request as the old session's request", async () => {

@@ -4,7 +4,7 @@ import { assertNotInGuidedReview } from "../projects/projects.landings.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { TestQueueService } from "../projects/projects.testqueue.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
-import type { SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
+import type { SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNoteRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AttachmentService } from "../attachments/attachments.service.js";
 import type { BugService } from "../bugs/bugs.service.js";
@@ -106,6 +106,7 @@ export function createLaunchService({
   landings,
   orchestrators,
   names,
+  notes,
   bugs,
   attachments,
   apiUrl,
@@ -130,6 +131,7 @@ export function createLaunchService({
   landings: Pick<SessionLandingRepository, "save" | "list">;
   orchestrators: Pick<SessionOrchestratorRepository, "save" | "list">;
   names: Pick<SessionNameRepository, "save">;
+  notes: Pick<SessionNoteRepository, "list" | "save">;
   bugs: Pick<BugService, "assertFixable" | "fixLaunched">;
   // `session` BR-55: the references the command must carry for its attached files.
   attachments: Pick<AttachmentService, "referencesOf">;
@@ -463,7 +465,15 @@ export function createLaunchService({
       isQuotaOverride: true,
     };
     const parentHow = (await parents.list()).find((p) => p.sessionId === id && p.parentId === old.parentId)?.how;
-    return tracked(launchSession(projectId, input, { isRecreate: true, ...(parentHow === undefined ? {} : { parentHow }) }));
+    const launched = await tracked(launchSession(projectId, input, { isRecreate: true, ...(parentHow === undefined ? {} : { parentHow }) }));
+    // `session` BR-21: read now, the handover having taken minutes; the session started whatever the record does.
+    try {
+      const note = (await notes.list()).find((n) => n.sessionId === id);
+      if (note !== undefined && launched.sessionId !== null) await notes.save({ ...note, sessionId: launched.sessionId });
+    } catch (error) {
+      console.error("session note not copied:", error instanceof Error ? error.message : error);
+    }
+    return launched;
   }
 
   // `session` BR-78: per project, the last launch declaring sheets, the next one chained after it.

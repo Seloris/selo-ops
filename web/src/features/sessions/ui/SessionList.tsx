@@ -3,13 +3,13 @@ import type { SessionFlags } from "../data/useSessionFlags.ts";
 import type { RecreateMode } from "../data/useRecreateSessionMutation.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { PinIcon, NoteIcon, OpenIcon, PromptIcon, RenameIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
+import { PinIcon, OpenIcon, PromptIcon, RenameIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { AGENT_ORDER, agentKeyOf, agentOf, agentRankOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeCards, treeGuides, worktreeOf, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
 import { agentClassOf, agentHint, canOpenAgent, agentKindClass, agentName, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginBadge, StateLabel, GuidedChip, WorkedTime } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginBadge, StateLabel, GuidedChip, WorkedTime } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
@@ -61,7 +61,8 @@ export interface SessionActions {
   // Whether the session's stop, archive or recreation runs: its « Arrêter », « Archiver » and « Recréer » wait for it (a stop
   // takes up to 30 s, a continuation up to 5 min).
   isBusy: (id: string) => boolean;
-  // `session` BR-21: « Effacer » on a note written before, the only write left.
+  // sessions-live FR-253: « Ajouter une note » or « Modifier la note », and « Supprimer la note ».
+  onNote: (session: Session) => void;
   onClearNote: (session: Session) => void;
   // sessions-live FR-87, FR-88: « Renommer », and the copies of « Plus d'actions ».
   onRename: (session: Session) => void;
@@ -227,11 +228,6 @@ export function SessionList({
             <span className={styles.age}>
               {actions.sheetChips(s)}
               <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
-              {s.note && (
-                <span className={styles.noteMark} title={s.note}>
-                  <NoteIcon />
-                </span>
-              )}
               {actions.flags.isPinned(s) && (
                 <span className={styles.pinMark} title={t(isAlwaysPinned(s) ? "sessions.row.alwaysPinned" : "sessions.row.pinned")}>
                   <PinIcon isFilled />
@@ -241,6 +237,12 @@ export function SessionList({
               <AgeLabel session={s} now={now} />
             </span>
           </button>
+          {/* Out of the button, so that the row's buttons stay centred on its lines; a click still opens the session. */}
+          {s.note && (
+            <div className={styles.note} onClick={() => actions.onOpen(s.id)}>
+              <NoteText note={s.note} isCut />
+            </div>
+          )}
           {/* sessions-live FR-77: a launch the export has not seen yet is only stopped and watched, from its card or detail. */}
           {!isLaunch(s) && <RowActions session={s} actions={actions} />}
           {/* sessions-live FR-117: « Oui, commit » on a line under the row, shown whatever the hover and the list's width. */}
