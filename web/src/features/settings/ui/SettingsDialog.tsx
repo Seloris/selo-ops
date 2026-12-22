@@ -17,6 +17,8 @@ import {
   canChooseBugMonitor,
   changesOf,
   choicesOf,
+  outputStyleLabel,
+  outputStyleOptions,
   presetSummary,
   previewOf,
   quotaThresholdOf,
@@ -121,7 +123,7 @@ export function SettingsDialog({
   // The choices start from the file once it is read; the same window shows the reading, then the settings.
   const [form, setForm] = useState<{ initial: SettingsChoices; choices: SettingsChoices } | null>(null);
   if (settings !== null && form === null) {
-    const initial = choicesOf(settings.values, settings.catalog, settings.seloOps);
+    const initial = choicesOf(settings.values, settings.catalog, settings.seloOps, settings.outputStyle);
     setForm({ initial, choices: initial });
   }
   if (settings === null || form === null) {
@@ -137,8 +139,8 @@ export function SettingsDialog({
   const isUnreadable = settings.state === "unreadable";
   const changes = changesOf(initial, choices, catalog);
   const count = Object.keys(changes).length;
-  // app FR-13, FR-18: Selo Ops' own settings are no `env` key; they count one by one.
-  const hasEnvChanges = Object.keys(changes).some((key) => key !== "seloOps");
+  // app FR-10, FR-13, FR-18: Selo Ops' own settings and « Verbosité des agents » are no `env` key; the former count one by one.
+  const hasEnvChanges = Object.keys(changes).some((key) => key !== "seloOps" && key !== "outputStyle");
   const pending = Object.keys(changes).filter((key) => key !== "seloOps").length + Object.keys(changes.seloOps ?? {}).length;
   const setRole = (role: Role, model: string) => setChoices((c) => ({ ...c, roles: { ...c.roles, [role]: model } }));
 
@@ -358,6 +360,20 @@ export function SettingsDialog({
               </div>
             );
           })}
+          {/* `settings` BR-38: Claude Code's own `outputStyle`, beside `env`. */}
+          <div className={`${styles.option} ${styles.choice}`}>
+            <span className={styles.name}>{t("settings.outputStyle.label")}</span>
+            <Segmented
+              label={t("settings.outputStyle.label")}
+              value={choices.outputStyle}
+              onChange={(outputStyle) => setChoices((c) => ({ ...c, outputStyle }))}
+              options={outputStyleOptions(initial.outputStyle).map((style) => ({ value: style, label: outputStyleLabel(style) }))}
+            />
+            <span className={styles.flag}>
+              outputStyle = <b>{choices.outputStyle}</b>
+            </span>
+            <span className={styles.desc}>{t("settings.outputStyle.desc")}</span>
+          </div>
         </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
           <SectionHead label={t("settings.models.label")} sub={t("settings.models.sub")} when="next" />

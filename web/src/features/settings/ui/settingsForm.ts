@@ -1,4 +1,5 @@
 import type { components } from "../../../api/schema.d.ts";
+import { t } from "../../../shared/lib/i18n/index.ts";
 import type { AgentModel, LaunchModel } from "./launchModels.ts";
 import { DEFAULT_DASHBOARD_SHORTCUT, DEFAULT_SHORTCUT, shortcutOf } from "./shortcut.ts";
 
@@ -37,6 +38,17 @@ export const QUESTIONS: Questions[] = ["none", "unforeseen", "business", "all"];
 export const USER_FLOW = FLOW.filter((f) => f.key !== "SELO_SINGLE_COMMIT");
 type UserFlowKey = Exclude<FlowKey, "SELO_SINGLE_COMMIT">;
 
+// `settings` BR-38: « Verbosité des agents », Claude Code's output styles offered, from the shortest answers to the longest.
+export const OUTPUT_STYLES = ["Concise", "default", "Explanatory"] as const;
+export type OutputStyle = (typeof OUTPUT_STYLES)[number];
+export const isOutputStyle = (style: string): style is OutputStyle => (OUTPUT_STYLES as readonly string[]).includes(style);
+// Absent or empty, no style is chosen: Claude Code's default; any other name as is.
+const outputStyleOf = (value: string | null) => value || "default";
+// A style Selo Ops does not offer goes by its own name.
+export const outputStyleLabel = (style: string) => (isOutputStyle(style) ? t(`settings.outputStyle.${style}`) : style);
+// The styles offered, then the one the file holds when it is another, so that it shows and can be chosen back.
+export const outputStyleOptions = (held: string): string[] => (held === INHERIT || isOutputStyle(held) ? [...OUTPUT_STYLES] : [...OUTPUT_STYLES, held]);
+
 // The window's choices: the preset, each role's model ("" follows the preset), routing, one commit per work, the flow settings, then Selo Ops' own.
 export interface SettingsChoices {
   preset: string;
@@ -44,6 +56,7 @@ export interface SettingsChoices {
   isRouting: boolean;
   isSingleCommit: boolean;
   flow: Record<UserFlowKey, string>;
+  outputStyle: string;
   // app FR-13: « Lancer les sessions en CLI » (`settings` BR-05).
   isCliLaunch: boolean;
   // app FR-13: « Moniteur de bugs : écoute des sessions » (`bug-monitor` BR-03).
@@ -122,13 +135,14 @@ export function presetOf(value: string | null, catalog: Catalog): string {
   return preset !== null && catalog.presets.some((p) => p.id === preset) ? preset : catalog.defaultPreset;
 }
 
-export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: SeloOpsSettings): SettingsChoices {
+export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: SeloOpsSettings, outputStyle: string | null): SettingsChoices {
   return {
     preset: presetOf(values.SELO_MODELS, catalog),
     roles: Object.fromEntries(catalog.roles.map((role) => [role, set(values[roleKey(role)]) ?? ""])) as Record<Role, string>,
     isRouting: values.SELO_ROUTING === "on",
     isSingleCommit: values.SELO_SINGLE_COMMIT === "on",
     flow: Object.fromEntries(USER_FLOW.map((f) => [f.key, flowOf(f, values[f.key])])) as Record<UserFlowKey, string>,
+    outputStyle: outputStyleOf(outputStyle),
     isCliLaunch: seloOps.cliLaunch,
     isBugMonitor: seloOps.bugMonitor,
     isAutoCleanup: seloOps.autoCleanup,
@@ -162,6 +176,12 @@ export function shownFlowOf(setting: FlowSetting, settings: ProjectSettings, sav
   if (pending !== undefined) return pending ?? INHERIT;
   const raw = settings.values[setting.key];
   return raw === null ? INHERIT : flowOf(setting, raw);
+}
+
+// projects FR-26, `settings` BR-38: as shownFlowOf, a style Selo Ops does not offer shown as the file holds it.
+export function shownOutputStyleOf(settings: ProjectSettings, saving: ProjectChanges | undefined): string {
+  const style = saving?.outputStyle !== undefined ? saving.outputStyle : settings.outputStyle.value;
+  return style === null ? INHERIT : outputStyleOf(style);
 }
 
 // projects FR-26: « Branche cible » as the API takes it (the selo plugin's rule), so a refused name is said in French.
@@ -229,6 +249,8 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
     const value = current.flow[f.key as UserFlowKey];
     if (value !== initial.flow[f.key as UserFlowKey]) changes[f.key] = value === f.fallback ? null : value;
   }
+  // `settings` BR-38: the default leaves the file.
+  if (current.outputStyle !== initial.outputStyle) changes.outputStyle = current.outputStyle === "default" ? null : current.outputStyle;
   // `settings` BR-05: kept by Selo Ops, not in `env`.
   const seloOps: NonNullable<SettingChanges["seloOps"]> = {};
   if (current.isCliLaunch !== initial.isCliLaunch) seloOps.cliLaunch = current.isCliLaunch;

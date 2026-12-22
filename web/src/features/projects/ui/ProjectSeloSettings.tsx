@@ -5,7 +5,7 @@ import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { InfoIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
-import { FLOW, INHERIT, isBranchName, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, type FlowSetting } from "../../settings/ui/settingsForm.ts";
+import { FLOW, INHERIT, isBranchName, isOutputStyle, outputStyleLabel, outputStyleOptions, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, shownOutputStyleOf, type FlowSetting } from "../../settings/ui/settingsForm.ts";
 import { changedCount, flowHeadText } from "./projectSettings.ts";
 import { Mono } from "./SettingsPlaces.tsx";
 import styles from "./ProjectSettingsDialog.module.css";
@@ -28,12 +28,13 @@ export interface SeloSettingsState {
 
 const flowWord = (setting: FlowSetting, value: string) => t(`settings.flow.${setting.name}.${value}` as MessageKey);
 const byName = (name: string) => FLOW.filter((f) => f.name === name);
-// projects FR-26: the nine flow settings in three themes; « Branche cible » closes « Commits et branches ».
+// projects FR-26: the nine flow settings in three themes; « Verbosité des agents » closes « Questions et réflexion »,
+// « Branche cible » « Commits et branches ».
 const THEMES = [
-  { title: "projects.flow.theme.questions", settings: [...byName("questions"), ...byName("reflection")], hasTarget: false },
-  { title: "projects.flow.theme.commits", settings: [...byName("commits"), ...byName("singleCommit"), ...byName("worktree")], hasTarget: true },
-  { title: "projects.flow.theme.reviews", settings: [...byName("review"), ...byName("codeReview"), ...byName("merge")], hasTarget: false },
-] as const satisfies readonly { title: MessageKey; settings: FlowSetting[]; hasTarget: boolean }[];
+  { title: "projects.flow.theme.questions", settings: [...byName("questions"), ...byName("reflection")], hasTarget: false, hasStyle: true },
+  { title: "projects.flow.theme.commits", settings: [...byName("commits"), ...byName("singleCommit"), ...byName("worktree")], hasTarget: true, hasStyle: false },
+  { title: "projects.flow.theme.reviews", settings: [...byName("review"), ...byName("codeReview"), ...byName("merge")], hasTarget: false, hasStyle: false },
+] as const satisfies readonly { title: MessageKey; settings: FlowSetting[]; hasTarget: boolean; hasStyle: boolean }[];
 
 // projects FR-26: « Revue », two cards, each with what stops the person; « Personnalisé » said while « Déroulé du travail »
 // sets another « Relecture du code » (`settings` BR-34).
@@ -114,7 +115,7 @@ export function FlowSettings({ state }: { state: SeloSettingsState }) {
         <span className={`${styles.chev} ${isOpen ? styles.open : ""}`}>
           <ChevronRightIcon />
         </span>
-        {flowHeadText(changedCount(settings.values))}
+        {flowHeadText(changedCount(settings))}
       </button>
       {isOpen && (
         <fieldset className={styles.fields} disabled={isUnreadable}>
@@ -122,6 +123,7 @@ export function FlowSettings({ state }: { state: SeloSettingsState }) {
             <div key={theme.title} className={styles.theme}>
               <h4 className={styles.sub}>{t(theme.title)}</h4>
               {theme.settings.map(row)}
+              {theme.hasStyle && <StyleRow settings={settings} saving={saving} onSave={onSave} />}
               {theme.hasTarget && <TargetRow settings={settings} saving={saving} onSave={onSave} />}
             </div>
           ))}
@@ -138,6 +140,31 @@ export function FlowSettings({ state }: { state: SeloSettingsState }) {
         </p>
       )}
     </>
+  );
+}
+
+// projects FR-26, `settings` BR-38: « Verbosité des agents »; a style Selo Ops does not offer is only shown, never written.
+function StyleRow({ settings, saving, onSave }: { settings: Settings; saving: Changes | undefined; onSave: (changes: Changes) => void }) {
+  const style = shownOutputStyleOf(settings, saving);
+  const label = t("settings.outputStyle.label");
+  return (
+    <div className={styles.row}>
+      <div className={styles.rowText}>
+        <span className={styles.rowLabel}>{label}</span>
+        <span className={styles.help}>{t("projects.flow.help.outputStyle")}</span>
+      </div>
+      <div className={styles.control}>
+        <Segmented
+          label={label}
+          value={style}
+          onChange={(v) => (v === INHERIT ? onSave({ outputStyle: null }) : isOutputStyle(v) && onSave({ outputStyle: v }))}
+          options={[
+            { value: INHERIT, label: t("projects.settings.inherited", { value: outputStyleLabel(settings.outputStyle.inherited) }) },
+            ...outputStyleOptions(style).map((v) => ({ value: v, label: outputStyleLabel(v) })),
+          ]}
+        />
+      </div>
+    </div>
   );
 }
 

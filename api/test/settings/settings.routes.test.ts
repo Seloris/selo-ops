@@ -419,6 +419,151 @@ describe("settings routes", () => {
     });
   });
 
+  // `settings` BR-38: a key of the file's root, not of `env`.
+  describe("outputStyle", () => {
+    it.each([
+      ["a missing key", {}, null],
+      ["a null key as absent", { outputStyle: null }, null],
+      ["a style Selo Ops offers", { outputStyle: "Concise" }, "Concise"],
+      ["a custom style, as is", { outputStyle: "Diagrams first" }, "Diagrams first"],
+      ["an empty value", { outputStyle: "" }, ""],
+      ["a value of another type, as JSON", { outputStyle: 5 }, "5"],
+    ])("reads %s", async (_case, root, outputStyle) => {
+      // Arrange
+      ctx.settings.write(JSON.stringify(root));
+
+      // Act
+      const settings = await read();
+
+      // Assert
+      expect(settings.outputStyle).toBe(outputStyle);
+    });
+
+    it("reads a missing and an unreadable file as no style", async () => {
+      // Act
+      const missing = await read();
+      ctx.settings.write("{ broken");
+      const unreadable = await read();
+
+      // Assert
+      expect(missing.outputStyle).toBeNull();
+      expect(unreadable.outputStyle).toBeNull();
+    });
+
+    it.each(["Concise", "Explanatory"])("writes %s at the root of a missing file, no env added", async (outputStyle) => {
+      // Act
+      const res = await save({ outputStyle });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(settingsSchema.parse(res.body).outputStyle).toBe(outputStyle);
+      expect(fileJson()).toEqual({ outputStyle });
+    });
+
+    it("replaces the style in its place, every other key kept", async () => {
+      // Arrange
+      ctx.settings.write(JSON.stringify({ model: "opus", outputStyle: "Diagrams first", env: { A: "1" }, theme: "dark" }));
+
+      // Act
+      await save({ outputStyle: "Concise" });
+
+      // Assert
+      expect(fileJson()).toEqual({ model: "opus", outputStyle: "Concise", env: { A: "1" }, theme: "dark" });
+      expect(Object.keys(fileJson())).toEqual(["model", "outputStyle", "env", "theme"]);
+    });
+
+    it("removes the key when set back to the default", async () => {
+      // Arrange
+      ctx.settings.write(JSON.stringify({ outputStyle: "Concise", theme: "dark" }));
+
+      // Act
+      const res = await save({ outputStyle: null });
+
+      // Assert
+      expect(settingsSchema.parse(res.body).outputStyle).toBeNull();
+      expect(fileJson()).toEqual({ theme: "dark" });
+    });
+
+    it("removes a null key when set to the default", async () => {
+      // Arrange
+      ctx.settings.write('{"outputStyle":null,"theme":"dark"}');
+
+      // Act
+      await save({ outputStyle: null });
+
+      // Assert
+      expect(fileJson()).toEqual({ theme: "dark" });
+    });
+
+    it("keeps a style Selo Ops does not know when another setting is saved", async () => {
+      // Arrange
+      ctx.settings.write(JSON.stringify({ outputStyle: "Diagrams first" }));
+
+      // Act
+      const res = await save({ SELO_ROUTING: "on" });
+
+      // Assert
+      expect(settingsSchema.parse(res.body).outputStyle).toBe("Diagrams first");
+      expect(fileJson()).toEqual({ outputStyle: "Diagrams first", env: { SELO_ROUTING: "on" } });
+    });
+
+    it("is written with a key of env in one save", async () => {
+      // Act
+      await save({ outputStyle: "Concise", SELO_ROUTING: "on" });
+
+      // Assert
+      expect(fileJson()).toEqual({ outputStyle: "Concise", env: { SELO_ROUTING: "on" } });
+    });
+
+    it.each([
+      ["the style it already holds", '{"outputStyle":"Concise",  "x":1}', "Concise"],
+      ["no style, already absent", '{"x":1,  "y":2}', null],
+    ])("writes nothing for %s", async (_case, content, outputStyle) => {
+      // Arrange
+      ctx.settings.write(content);
+
+      // Act
+      const res = await save({ outputStyle });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(ctx.settings.read()).toBe(content);
+    });
+
+    it("converts the old keys on its save, the first that writes the file (settings BR-09)", async () => {
+      // Arrange
+      ctx.settings.write(JSON.stringify({ env: { SELO_PILOT: "auto" } }));
+
+      // Act
+      await save({ outputStyle: "Concise" });
+
+      // Assert
+      expect(fileJson()).toEqual({ env: { SELO_QUESTIONS: "none" }, outputStyle: "Concise" });
+    });
+
+    it.each(["{ broken", "[]", '{"env":[]}'])("returns 409 and writes nothing when the file is unreadable: %s", async (content) => {
+      // Arrange
+      ctx.settings.write(content);
+
+      // Act
+      const res = await save({ outputStyle: "Concise" });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("settings_unreadable");
+      expect(ctx.settings.read()).toBe(content);
+    });
+
+    it.each(["default", "concise", "Learning", "", 5])("returns 400 and writes nothing for %s", async (outputStyle) => {
+      // Act
+      const res = await save({ outputStyle });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(ctx.settings.read()).toBeNull();
+    });
+  });
+
   // `settings` BR-05: Selo Ops' own settings, in its database, never in the file.
   describe("seloOps.cliLaunch", () => {
     it("is off by default", async () => {

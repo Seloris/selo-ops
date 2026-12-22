@@ -4,7 +4,8 @@ import { FLOW } from "../../settings/ui/settingsForm.ts";
 
 type ChangelogMode = NonNullable<components["schemas"]["SettingsOverview"]["manifest"]>["changelog"];
 type LocalSettings = components["schemas"]["SettingsOverview"]["localSettings"];
-type Values = components["schemas"]["ProjectSeloSettings"]["values"];
+// What the project's own file sets (`settings` BR-08, BR-38).
+type OwnSettings = Pick<components["schemas"]["ProjectSeloSettings"], "values" | "outputStyle">;
 type Levels = components["schemas"]["FlowLevels"];
 
 // projects FR-31: the window's sections in order, « Fichiers du compagnon » for a detached project only.
@@ -42,24 +43,26 @@ export interface PlaceLine {
 // The flow settings in `settings` BR-32's order, « Branche cible » last.
 const SETTINGS = [...FLOW.map((f) => ({ key: f.key, name: f.name })), { key: "SELO_TARGET" as const, name: "target" }];
 const labelOf = (name: string) => t(`settings.flow.${name}.label` as MessageKey);
-const setKeysOf = (values: Values) => SETTINGS.filter((s) => values[s.key] !== null);
+// « Verbosité des agents », beside the flow settings (`settings` BR-38), last.
+const TOTAL = SETTINGS.length + 1;
+const setLabelsOf = ({ values, outputStyle }: OwnSettings) => [...SETTINGS.filter((s) => values[s.key] !== null).map((s) => labelOf(s.name)), ...(outputStyle.value === null ? [] : [t("settings.outputStyle.label")])];
 
 // projects FR-26: the settings this project's file sets.
-export const changedCount = (values: Values) => setKeysOf(values).length;
-export const flowHeadText = (changed: number) => (changed === 0 ? t("projects.flow.head", { count: SETTINGS.length }) : `${t("projects.flow.head", { count: SETTINGS.length })} · ${tn("projects.flow.changed", changed)}`);
+export const changedCount = (settings: OwnSettings) => setLabelsOf(settings).length;
+export const flowHeadText = (changed: number) => (changed === 0 ? t("projects.flow.head", { count: TOTAL }) : `${t("projects.flow.head", { count: TOTAL })} · ${tn("projects.flow.changed", changed)}`);
 
-// projects FR-38, `settings` BR-10: place B, absent, or the settings it sets by name (`values` null while unread), and
+// projects FR-38, `settings` BR-10: place B, absent, or the settings it sets by name (`settings` null while unread), and
 // whether git ignores it (null: git could not say).
-export function localSettingsLine(local: LocalSettings, values: Values | null, isUnreadable: boolean): PlaceLine {
+export function localSettingsLine(local: LocalSettings, settings: OwnSettings | null, isUnreadable: boolean): PlaceLine {
   if (!local.isPresent) return { text: t("projects.places.b.absent"), tone: "muted" };
-  const set = values === null ? [] : setKeysOf(values);
+  const set = settings === null ? [] : setLabelsOf(settings);
   const head = isUnreadable
     ? t("projects.places.b.unreadable")
-    : values === null
+    : settings === null
       ? t("projects.places.b.present")
       : set.length === 0
         ? t("projects.places.b.none")
-        : tn("projects.places.b.set", set.length, { names: set.map((s) => labelOf(s.name)).join(", ") });
+        : tn("projects.places.b.set", set.length, { names: set.join(", ") });
   const git = local.isIgnored === null ? "" : ` · ${t(local.isIgnored ? "projects.places.b.ignored" : "projects.places.b.notIgnored")}`;
   return { text: `${head}${git}`, tone: isUnreadable || local.isIgnored === false ? "warn" : "ok" };
 }
@@ -73,7 +76,8 @@ export function inheritedLine(inherited: Levels): string {
     const word = s.key === "SELO_TARGET" ? value : t(`settings.flow.${s.name}.${value}` as MessageKey);
     return [`${t(`projects.places.c.short.${s.name}` as MessageKey)} ${word}`];
   });
-  return t("projects.places.c.values", { count: held.length, names: `${held.slice(0, SHOWN).join(", ")}${held.length > SHOWN ? "…" : ""}` });
+  // « Verbosité des agents » is always one more, past the names shown.
+  return t("projects.places.c.values", { count: held.length + 1, names: `${held.slice(0, SHOWN).join(", ")}${held.length > SHOWN ? "…" : ""}` });
 }
 
 // projects FR-38: the companion's remote, its scheme dropped.

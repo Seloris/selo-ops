@@ -8445,6 +8445,12 @@
               "string",
               "null"
             ]
+          },
+          "outputStyle": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -8454,7 +8460,8 @@
           "values",
           "catalog",
           "seloOps",
-          "claudeCodeModel"
+          "claudeCodeModel",
+          "outputStyle"
         ]
       },
       "SeloSettingValues": {
@@ -8959,6 +8966,24 @@
           "effective": {
             "$ref": "#/components/schemas/FlowLevels"
           },
+          "outputStyle": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "inherited": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "inherited"
+            ]
+          },
           "choice": {
             "type": "string",
             "enum": [
@@ -8985,6 +9010,7 @@
           "values",
           "inherited",
           "effective",
+          "outputStyle",
           "choice",
           "warning"
         ]
@@ -9181,6 +9207,18 @@
               "off",
               null
             ]
+          },
+          "outputStyle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "default",
+              "Concise",
+              "Explanatory",
+              null
+            ]
           }
         },
         "additionalProperties": false
@@ -9349,6 +9387,17 @@
             "enum": [
               "propose",
               "off",
+              null
+            ]
+          },
+          "outputStyle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "Concise",
+              "Explanatory",
               null
             ]
           },
@@ -19410,7 +19459,7 @@
     },
     "/v1/settings": {
       "get": {
-        "summary": "The person's selo settings (the SELO_ keys of the env block of Claude Code's user settings file) and Selo Ops' own",
+        "summary": "The person's selo settings (the SELO_ keys of the env block of Claude Code's user settings file, and its outputStyle) and Selo Ops' own",
         "responses": {
           "200": {
             "description": "The settings, as the file holds them",
@@ -19425,7 +19474,7 @@
         }
       },
       "patch": {
-        "summary": "Save the changed settings: the file read again, only these keys of its env block written; Selo Ops' own in its database and remote.json",
+        "summary": "Save the changed settings: the file read again, only these keys of its env block and its outputStyle written; Selo Ops' own in its database and remote.json",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19457,7 +19506,7 @@
             }
           },
           "409": {
-            "description": "The file is unreadable and a SELO_ key changed: nothing written",
+            "description": "The file is unreadable and a SELO_ key or outputStyle changed: nothing written",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19527,7 +19576,7 @@
         }
       },
       "put": {
-        "summary": "Save a project's own flow settings, or its « Revue » choice: the file read again, only these keys of its env block written, null removing one, SELO_MODE converted",
+        "summary": "Save a project's own flow settings, or its « Revue » choice: the file read again, only these keys of its env block and its outputStyle written, null removing one, SELO_MODE converted",
         "parameters": [
           {
             "schema": {

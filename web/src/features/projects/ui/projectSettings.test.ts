@@ -97,32 +97,40 @@ describe("uncommittedText", () => {
   });
 });
 
+const own = (values: Values, value: string | null = null) => ({ values, outputStyle: { value, inherited: "default" } });
+
 describe("localSettingsLine", () => {
+  it("names « Verbosité des agents » among what the file sets (settings BR-38)", () => {
+    expect(localSettingsLine({ isPresent: true, isIgnored: null }, own({ ...NONE, SELO_MERGE: "ask" }, "Concise"), false).text).toBe("2 réglages posés : Merge, Verbosité des agents");
+    expect(changedCount(own(NONE, "Mine"))).toBe(1);
+    expect(changedCount(own(NONE, "default"))).toBe(1);
+  });
+
   it("says an absent file leaves everything inherited", () => {
-    expect(localSettingsLine({ isPresent: false, isIgnored: true }, NONE, false)).toEqual({ text: "Absent : tout est « Hérité » de C", tone: "muted" });
+    expect(localSettingsLine({ isPresent: false, isIgnored: true }, own(NONE), false)).toEqual({ text: "Absent : tout est « Hérité » de C", tone: "muted" });
   });
 
   it("names the settings the file sets, and that git ignores it", () => {
-    expect(localSettingsLine({ isPresent: true, isIgnored: true }, { ...NONE, SELO_COMMITS: "ask", SELO_CODE_REVIEW: "useful" }, false)).toEqual({
+    expect(localSettingsLine({ isPresent: true, isIgnored: true }, own({ ...NONE, SELO_COMMITS: "ask", SELO_CODE_REVIEW: "useful" }), false)).toEqual({
       text: "2 réglages posés : Commits, Relecture du code · ignoré par git",
       tone: "ok",
     });
   });
 
   it("counts one setting in the singular, « Branche cible » included", () => {
-    expect(localSettingsLine({ isPresent: true, isIgnored: null }, { ...NONE, SELO_TARGET: "develop" }, false)).toEqual({ text: "1 réglage posé : Branche cible", tone: "ok" });
+    expect(localSettingsLine({ isPresent: true, isIgnored: null }, own({ ...NONE, SELO_TARGET: "develop" }), false)).toEqual({ text: "1 réglage posé : Branche cible", tone: "ok" });
   });
 
   it("warns while git does not ignore the file", () => {
-    expect(localSettingsLine({ isPresent: true, isIgnored: false }, { ...NONE, SELO_MERGE: "ask" }, false)).toEqual({ text: "1 réglage posé : Merge · pas ignoré par git", tone: "warn" });
+    expect(localSettingsLine({ isPresent: true, isIgnored: false }, own({ ...NONE, SELO_MERGE: "ask" }), false)).toEqual({ text: "1 réglage posé : Merge · pas ignoré par git", tone: "warn" });
   });
 
   it("says a present file that sets nothing", () => {
-    expect(localSettingsLine({ isPresent: true, isIgnored: true }, NONE, false)).toEqual({ text: "Aucun réglage posé : tout est « Hérité » de C · ignoré par git", tone: "ok" });
+    expect(localSettingsLine({ isPresent: true, isIgnored: true }, own(NONE), false)).toEqual({ text: "Aucun réglage posé : tout est « Hérité » de C · ignoré par git", tone: "ok" });
   });
 
   it("says an unreadable file, whatever it holds", () => {
-    expect(localSettingsLine({ isPresent: true, isIgnored: true }, NONE, true)).toEqual({ text: "Illisible · ignoré par git", tone: "warn" });
+    expect(localSettingsLine({ isPresent: true, isIgnored: true }, own(NONE), true)).toEqual({ text: "Illisible · ignoré par git", tone: "warn" });
   });
 
   it("says only that the file is there while its settings are unread", () => {
@@ -132,24 +140,24 @@ describe("localSettingsLine", () => {
 
 describe("inheritedLine", () => {
   it("counts the values « Hérité » shows and names the first three", () => {
-    expect(inheritedLine(LEVELS)).toBe("8 valeurs : Questions Métier, Commits Seuls, Un seul commit Non…");
+    expect(inheritedLine(LEVELS)).toBe("9 valeurs : Questions Métier, Commits Seuls, Un seul commit Non…");
   });
 
   it("counts « Branche cible » when it is set, by its branch", () => {
-    expect(inheritedLine({ ...LEVELS, SELO_TARGET: "develop" })).toBe("9 valeurs : Questions Métier, Commits Seuls, Un seul commit Non…");
+    expect(inheritedLine({ ...LEVELS, SELO_TARGET: "develop" })).toBe("10 valeurs : Questions Métier, Commits Seuls, Un seul commit Non…");
   });
 });
 
 describe("changedCount and flowHeadText", () => {
   it("counts the settings the project sets", () => {
-    expect(changedCount(NONE)).toBe(0);
-    expect(changedCount({ ...NONE, SELO_COMMITS: "ask", SELO_TARGET: "develop" })).toBe(2);
+    expect(changedCount(own(NONE))).toBe(0);
+    expect(changedCount(own({ ...NONE, SELO_COMMITS: "ask", SELO_TARGET: "develop" }))).toBe(2);
   });
 
-  it("heads « Réglages avancés » with its nine settings, and the changed ones when there are", () => {
-    expect(flowHeadText(0)).toBe("Réglages avancés · 9");
-    expect(flowHeadText(1)).toBe("Réglages avancés · 9 · 1 changé");
-    expect(flowHeadText(2)).toBe("Réglages avancés · 9 · 2 changés");
+  it("heads « Réglages avancés » with its ten settings, and the changed ones when there are", () => {
+    expect(flowHeadText(0)).toBe("Réglages avancés · 10");
+    expect(flowHeadText(1)).toBe("Réglages avancés · 10 · 1 changé");
+    expect(flowHeadText(2)).toBe("Réglages avancés · 10 · 2 changés");
   });
 });
 

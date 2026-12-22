@@ -1,0 +1,1 @@
+- Ajouté — « Verbosité des agents » dans Réglages : tu choisis des réponses concises, normales ou avec explications pour toutes tes sessions, et chaque projet peut garder ce choix (« Hérité ») ou prendre le sien.

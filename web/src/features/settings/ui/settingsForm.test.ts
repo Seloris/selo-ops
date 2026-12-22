@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EDITOR } from "../../../shared/lib/codeEditor.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { FLOW, INHERIT, isBranchName, QUESTIONS, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, worktreeDefaultOf, type ProjectChoice, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, refusedVault, roleModel, vaultFoldersOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { FLOW, INHERIT, isBranchName, outputStyleLabel, outputStyleOptions, shownOutputStyleOf, QUESTIONS, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, worktreeDefaultOf, type ProjectChoice, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, refusedVault, roleModel, vaultFoldersOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -36,40 +36,40 @@ const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: 
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
-    const choices = choicesOf({ ...empty, SELO_MODELS: "lean" }, catalog, off);
+    const choices = choicesOf({ ...empty, SELO_MODELS: "lean" }, catalog, off, null);
     expect(roleModel(choices, "implementer", catalog)).toEqual({ model: "sonnet", isCustom: false });
   });
 
   it("reads an unknown preset as the default one", () => {
-    const choices = choicesOf({ ...empty, SELO_MODELS: "turbo" }, catalog, off);
+    const choices = choicesOf({ ...empty, SELO_MODELS: "turbo" }, catalog, off, null);
     expect(choices.preset).toBe("standard");
     expect(roleModel(choices, "implementer", catalog).model).toBe("opus");
   });
 
   it("marks a role pinned to its preset's model as custom", () => {
-    const choices = choicesOf({ ...empty, SELO_MODEL_PLANNER: "opus" }, catalog, off);
+    const choices = choicesOf({ ...empty, SELO_MODEL_PLANNER: "opus" }, catalog, off, null);
     expect(roleModel(choices, "planner", catalog)).toEqual({ model: "opus", isCustom: true });
   });
 
   it("keeps a model the menu does not offer as the role's choice", () => {
-    const choices = choicesOf({ ...empty, SELO_MODEL_RUNNER: " gpt " }, catalog, off);
+    const choices = choicesOf({ ...empty, SELO_MODEL_RUNNER: " gpt " }, catalog, off, null);
     expect(roleModel(choices, "runner", catalog)).toEqual({ model: "gpt", isCustom: true });
   });
 
   it("reads an empty value as not set", () => {
-    const choices = choicesOf({ ...empty, SELO_MODEL_RUNNER: " " }, catalog, off);
+    const choices = choicesOf({ ...empty, SELO_MODEL_RUNNER: " " }, catalog, off, null);
     expect(roleModel(choices, "runner", catalog)).toEqual({ model: "haiku", isCustom: false });
   });
 });
 
 describe("changesOf", () => {
   it("has no change while nothing moved", () => {
-    const initial = choicesOf({ ...empty, SELO_MODELS: "turbo", SELO_ROUTING: "ON" }, catalog, off);
+    const initial = choicesOf({ ...empty, SELO_MODELS: "turbo", SELO_ROUTING: "ON" }, catalog, off, null);
     expect(changesOf(initial, { ...initial }, catalog)).toEqual({});
   });
 
   it("writes what moved and removes what came back to its default", () => {
-    const initial = choicesOf({ ...empty, SELO_COMMITS: "auto", SELO_MODEL_RUNNER: "sonnet" }, catalog, off);
+    const initial = choicesOf({ ...empty, SELO_COMMITS: "auto", SELO_MODEL_RUNNER: "sonnet" }, catalog, off, null);
     const current = { ...initial, preset: "lean", isRouting: true, flow: { ...initial.flow, SELO_COMMITS: "ask" }, roles: { ...initial.roles, reviewer: "fable", runner: "" } };
     expect(changesOf(initial, current, catalog)).toEqual({
       SELO_MODELS: "lean",
@@ -81,21 +81,21 @@ describe("changesOf", () => {
   });
 
   it("reads one commit per work as on only for `on`, and removes its key when switched off (settings BR-02, BR-03)", () => {
-    expect(choicesOf({ ...empty, SELO_SINGLE_COMMIT: "on" }, catalog, off).isSingleCommit).toBe(true);
-    expect(choicesOf({ ...empty, SELO_SINGLE_COMMIT: "ON" }, catalog, off).isSingleCommit).toBe(false);
-    const initial = choicesOf(empty, catalog, off);
+    expect(choicesOf({ ...empty, SELO_SINGLE_COMMIT: "on" }, catalog, off, null).isSingleCommit).toBe(true);
+    expect(choicesOf({ ...empty, SELO_SINGLE_COMMIT: "ON" }, catalog, off, null).isSingleCommit).toBe(false);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(changesOf(initial, { ...initial, isSingleCommit: true }, catalog)).toEqual({ SELO_SINGLE_COMMIT: "on" });
-    const on = choicesOf({ ...empty, SELO_SINGLE_COMMIT: "on" }, catalog, off);
+    const on = choicesOf({ ...empty, SELO_SINGLE_COMMIT: "on" }, catalog, off, null);
     expect(changesOf(on, { ...on, isSingleCommit: false }, catalog)).toEqual({ SELO_SINGLE_COMMIT: null });
   });
 
   it("reads each flow setting, an unknown or absent value as its default (settings BR-32)", () => {
     const set = { ...empty, SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "off" };
-    expect(choicesOf(set, catalog, off).flow).toEqual({ SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "off" });
+    expect(choicesOf(set, catalog, off, null).flow).toEqual({ SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "off" });
     const defaults = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "useful", SELO_MERGE: "ask", SELO_REFLECTION: "notes" };
-    expect(choicesOf(empty, catalog, off).flow).toEqual(defaults);
+    expect(choicesOf(empty, catalog, off, null).flow).toEqual(defaults);
     const unknown = { ...empty, SELO_QUESTIONS: "some", SELO_COMMITS: "yes", SELO_WORKTREE: "ALWAYS", SELO_REVIEW: "", SELO_CODE_REVIEW: "maybe", SELO_MERGE: "x", SELO_REFLECTION: "y" };
-    expect(choicesOf(unknown, catalog, off).flow).toEqual(defaults);
+    expect(choicesOf(unknown, catalog, off, null).flow).toEqual(defaults);
   });
 
   it("offers the questions from the fewest to the most (settings BR-02)", () => {
@@ -103,49 +103,64 @@ describe("changesOf", () => {
   });
 
   it("writes a flow setting that moved, and removes it when set back to its default (settings BR-03)", () => {
-    const initial = choicesOf({ ...empty, SELO_MERGE: "auto" }, catalog, off);
+    const initial = choicesOf({ ...empty, SELO_MERGE: "auto" }, catalog, off, null);
     const moved = { ...initial.flow, SELO_QUESTIONS: "none", SELO_WORKTREE: "always", SELO_CODE_REVIEW: "always", SELO_REFLECTION: "propose" };
     expect(changesOf(initial, { ...initial, flow: moved }, catalog)).toEqual({ SELO_QUESTIONS: "none", SELO_WORKTREE: "always", SELO_CODE_REVIEW: "always", SELO_REFLECTION: "propose" });
     expect(changesOf(initial, { ...initial, flow: { ...initial.flow, SELO_MERGE: "ask" } }, catalog)).toEqual({ SELO_MERGE: null });
-    const business = choicesOf({ ...empty, SELO_QUESTIONS: "business" }, catalog, off);
+    const business = choicesOf({ ...empty, SELO_QUESTIONS: "business" }, catalog, off, null);
     expect(changesOf(business, { ...business, flow: { ...business.flow, SELO_QUESTIONS: "all" } }, catalog)).toEqual({ SELO_QUESTIONS: null });
     // « Relecture du code »: « Si utile » is its default (settings BR-32).
-    const open = choicesOf({ ...empty, SELO_CODE_REVIEW: "open" }, catalog, off);
+    const open = choicesOf({ ...empty, SELO_CODE_REVIEW: "open" }, catalog, off, null);
     expect(changesOf(open, { ...open, flow: { ...open.flow, SELO_CODE_REVIEW: "useful" } }, catalog)).toEqual({ SELO_CODE_REVIEW: null });
   });
 
+  it("writes « Verbosité des agents » once moved, its default as null, a style of the person's own kept (settings BR-38)", () => {
+    const styled = (style: string | null) => choicesOf(empty, catalog, off, style);
+    expect([null, "", "default", "Concise", "Mine"].map((s) => styled(s).outputStyle)).toEqual(["default", "default", "default", "Concise", "Mine"]);
+    expect(changesOf(styled(null), { ...styled(null), outputStyle: "Concise" }, catalog)).toEqual({ outputStyle: "Concise" });
+    expect(changesOf(styled("Mine"), { ...styled("Mine"), outputStyle: "default" }, catalog)).toEqual({ outputStyle: null });
+    expect(changesOf(styled("Mine"), { ...styled("Mine"), isRouting: true }, catalog)).toEqual({ SELO_ROUTING: "on" });
+  });
+
+  it("offers the three styles, and the file's own when it is another, under its name (settings BR-38)", () => {
+    expect(outputStyleOptions("Concise")).toEqual(["Concise", "default", "Explanatory"]);
+    expect(outputStyleOptions(INHERIT)).toEqual(["Concise", "default", "Explanatory"]);
+    expect(outputStyleOptions("Mine")).toEqual(["Concise", "default", "Explanatory", "Mine"]);
+    expect(["default", "Mine"].map(outputStyleLabel)).toEqual(["Normale", "Mine"]);
+  });
+
   it("removes the preset's key when it is set back to the default", () => {
-    const initial = choicesOf({ ...empty, SELO_MODELS: "lean" }, catalog, off);
+    const initial = choicesOf({ ...empty, SELO_MODELS: "lean" }, catalog, off, null);
     expect(changesOf(initial, { ...initial, preset: "standard" }, catalog)).toEqual({ SELO_MODELS: null });
   });
 
   it("saves « Lancer les sessions en CLI » apart from the SELO_ keys (app FR-13)", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(initial.isCliLaunch).toBe(false);
     expect(changesOf(initial, { ...initial, isCliLaunch: true }, catalog)).toEqual({ seloOps: { cliLaunch: true } });
-    const on = choicesOf(empty, catalog, { ...off, cliLaunch: true });
+    const on = choicesOf(empty, catalog, { ...off, cliLaunch: true }, null);
     expect(changesOf(on, { ...on, isCliLaunch: false }, catalog)).toEqual({ seloOps: { cliLaunch: false } });
   });
 
   it("saves « Moniteur de bugs : écoute des sessions » with Selo Ops' own settings (app FR-13)", () => {
-    const initial = choicesOf(empty, catalog, { ...off, cliLaunch: true });
+    const initial = choicesOf(empty, catalog, { ...off, cliLaunch: true }, null);
     expect(initial.isBugMonitor).toBe(false);
     expect(changesOf(initial, { ...initial, isBugMonitor: true }, catalog)).toEqual({ seloOps: { bugMonitor: true } });
-    const on = choicesOf(empty, catalog, { ...off, cliLaunch: true, bugMonitor: true });
+    const on = choicesOf(empty, catalog, { ...off, cliLaunch: true, bugMonitor: true }, null);
     expect(on.isBugMonitor).toBe(true);
     expect(changesOf(on, { ...on, isBugMonitor: false }, catalog)).toEqual({ seloOps: { bugMonitor: false } });
   });
 
   it("saves « Nettoyer les worktrees mergés automatiquement » with Selo Ops' own settings, on as read (app FR-13, `settings` BR-20)", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(initial.isAutoCleanup).toBe(true);
     expect(changesOf(initial, { ...initial, isAutoCleanup: false }, catalog)).toEqual({ seloOps: { autoCleanup: false } });
-    const offNow = choicesOf(empty, catalog, { ...off, autoCleanup: false });
+    const offNow = choicesOf(empty, catalog, { ...off, autoCleanup: false }, null);
     expect(changesOf(offNow, { ...offNow, isAutoCleanup: true }, catalog)).toEqual({ seloOps: { autoCleanup: true } });
   });
 
   it("saves « Archivées récentes » once it reads as whole days from 0 to 365, nothing otherwise (app FR-34, `settings` BR-18)", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(initial.archivedDays).toBe("3");
     expect(changesOf(initial, { ...initial, archivedDays: " 10 " }, catalog)).toEqual({ seloOps: { archivedDays: 10 } });
     expect(changesOf(initial, { ...initial, archivedDays: "0" }, catalog)).toEqual({ seloOps: { archivedDays: 0 } });
@@ -155,7 +170,7 @@ describe("changesOf", () => {
 
   // `settings` BR-19: « Seuil de quota ».
   it("saves « Seuil de quota » once it reads as a whole percent from 1 to 100", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(initial.quotaThreshold).toBe("90");
     expect(changesOf(initial, { ...initial, quotaThreshold: " 75 " }, catalog)).toEqual({ seloOps: { quotaThreshold: 75 } });
     expect(["", "0", "101", "80.5", "100"].map(quotaThresholdOf)).toEqual([null, null, null, null, 100]);
@@ -163,14 +178,14 @@ describe("changesOf", () => {
   });
 
   it("saves « Sons » whole once one of its choices moved, nothing while none did (app FR-32, `settings` BR-17)", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(changesOf(initial, { ...initial, sounds: { ...initial.sounds } }, catalog)).toEqual({});
     const quiet = { ...initial.sounds, quiet: true };
     expect(changesOf(initial, { ...initial, sounds: quiet }, catalog)).toEqual({ seloOps: { sounds: quiet } });
   });
 
   it("saves « Éditeur de code » whole once one of its choices moved, nothing while none did (app FR-42, `settings` BR-36)", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(initial.editor).toEqual(DEFAULT_EDITOR);
     expect(changesOf(initial, { ...initial, editor: { ...initial.editor } }, catalog)).toEqual({});
     const vim = { ...initial.editor, keys: "vim" as const, tabSize: 4 as const };
@@ -183,50 +198,50 @@ describe("changesOf", () => {
   });
 
   it("saves « Modèle des sessions » and « Modèle des orchestrateurs », « Selon Claude Code » as null (app FR-13)", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(initial).toMatchObject({ sessionModel: "opus", orchestratorModel: "default" });
     expect(changesOf(initial, { ...initial, sessionModel: null, orchestratorModel: "haiku" }, catalog)).toEqual({ seloOps: { sessionModel: null, orchestratorModel: "haiku" } });
     expect(changesOf(initial, { ...initial }, catalog)).toEqual({});
   });
 
   it("saves « Modèle de saisie » (`settings` BR-14)", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(initial.ticketModel).toBe("haiku");
     expect(changesOf(initial, { ...initial, ticketModel: "sonnet" }, catalog)).toEqual({ seloOps: { ticketModel: "sonnet" } });
   });
 
   it("saves the swap's combination, its default Ctrl+Tab as null (app FR-26, `settings` BR-13)", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(initial.switchShortcut).toBe("Ctrl+Tab");
     expect(changesOf(initial, { ...initial, switchShortcut: "Alt+S" }, catalog)).toEqual({ seloOps: { switchShortcut: "Alt+S" } });
-    const set = choicesOf(empty, catalog, { ...off, switchShortcut: "Alt+S" });
+    const set = choicesOf(empty, catalog, { ...off, switchShortcut: "Alt+S" }, null);
     expect(set.switchShortcut).toBe("Alt+S");
     expect(changesOf(set, { ...set, switchShortcut: "Ctrl+Tab" }, catalog)).toEqual({ seloOps: { switchShortcut: null } });
   });
 
   it("saves the Dashboard Projet's combination, its default Ctrl+D as null (app FR-26, `settings` BR-16)", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(initial.dashboardShortcut).toBe("Ctrl+D");
     expect(changesOf(initial, { ...initial, dashboardShortcut: "Alt+D" }, catalog)).toEqual({ seloOps: { dashboardShortcut: "Alt+D" } });
-    const set = choicesOf(empty, catalog, { ...off, dashboardShortcut: "Alt+D" });
+    const set = choicesOf(empty, catalog, { ...off, dashboardShortcut: "Alt+D" }, null);
     expect(set.dashboardShortcut).toBe("Alt+D");
     expect(changesOf(set, { ...set, dashboardShortcut: "Ctrl+D" }, catalog)).toEqual({ seloOps: { dashboardShortcut: null } });
   });
 
   it("lets « Moniteur de bugs » be chosen only while « Lancer les sessions en CLI » is on (app FR-13)", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(canChooseBugMonitor(initial)).toBe(false);
     expect(canChooseBugMonitor({ ...initial, isCliLaunch: true })).toBe(true);
   });
 
   it("saves the phone mode with Selo Ops' own settings, in one part, no delay (app FR-18)", () => {
-    const initial = choicesOf(empty, catalog, off);
+    const initial = choicesOf(empty, catalog, off, null);
     expect(changesOf(initial, { ...initial, isPhone: false }, catalog)).toEqual({ seloOps: { phone: false } });
     expect(changesOf(initial, { ...initial, isCliLaunch: true, isPhone: false }, catalog)).toEqual({ seloOps: { cliLaunch: true, phone: false } });
   });
 
   it("saves a Whisper path typed, trimmed, and counts the same path as no change (app FR-21)", () => {
-    const initial = choicesOf(empty, catalog, { ...off, whisperModel: "D:/models/ggml.bin" });
+    const initial = choicesOf(empty, catalog, { ...off, whisperModel: "D:/models/ggml.bin" }, null);
     expect(initial).toMatchObject({ whisperProgram: "", whisperModel: "D:/models/ggml.bin" });
     expect(changesOf(initial, { ...initial, whisperProgram: "  D:/whisper/whisper-cli.exe  " }, catalog)).toEqual({ seloOps: { whisperProgram: "D:/whisper/whisper-cli.exe" } });
     expect(changesOf(initial, { ...initial, whisperModel: " D:/models/ggml.bin " }, catalog)).toEqual({});
@@ -234,7 +249,7 @@ describe("changesOf", () => {
   });
 
   it("removes a saved Whisper path once its field is emptied (app FR-21)", () => {
-    const initial = choicesOf(empty, catalog, { ...off, whisperProgram: "D:/whisper/whisper-cli.exe" });
+    const initial = choicesOf(empty, catalog, { ...off, whisperProgram: "D:/whisper/whisper-cli.exe" }, null);
     expect(changesOf(initial, { ...initial, whisperProgram: " " }, catalog)).toEqual({ seloOps: { whisperProgram: null } });
   });
 
@@ -247,11 +262,11 @@ describe("changesOf", () => {
   });
 
   it("sends « Dossier du coffre » only when changed, trimmed, and null once emptied (app FR-43, `settings` BR-37)", () => {
-    const none = choicesOf(empty, catalog, off);
+    const none = choicesOf(empty, catalog, off, null);
     expect(none.vault).toBe("");
     expect(changesOf(none, { ...none, vault: "  C:\\vault  " }, catalog)).toEqual({ seloOps: { vault: "C:\\vault" } });
     expect(changesOf(none, { ...none, vault: "   " }, catalog)).toEqual({});
-    const set = choicesOf(empty, catalog, { ...off, vault: "C:\\vault" });
+    const set = choicesOf(empty, catalog, { ...off, vault: "C:\\vault" }, null);
     expect(set.vault).toBe("C:\\vault");
     expect(changesOf(set, { ...set, vault: " C:\\vault " }, catalog)).toEqual({});
     expect(changesOf(set, { ...set, vault: "" }, catalog)).toEqual({ seloOps: { vault: null } });
@@ -280,7 +295,7 @@ describe("changesOf", () => {
   });
 
   it("counts a setting moved and moved back as no change", () => {
-    const initial = choicesOf({ ...empty, SELO_MODELS: "turbo" }, catalog, off);
+    const initial = choicesOf({ ...empty, SELO_MODELS: "turbo" }, catalog, off, null);
     const moved = { ...initial, preset: "lean" };
     expect(changesOf(initial, { ...moved, preset: "standard" }, catalog)).toEqual({});
   });
@@ -354,7 +369,7 @@ describe("a project's flow settings (projects FR-26)", () => {
   const flow = (key: string) => FLOW.find((f) => f.key === key)!;
   const levels = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_SINGLE_COMMIT: "off", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "useful", SELO_MERGE: "ask", SELO_TARGET: null, SELO_REFLECTION: "notes" } as const;
   const none = { SELO_QUESTIONS: null, SELO_COMMITS: null, SELO_SINGLE_COMMIT: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_MERGE: null, SELO_REFLECTION: null, SELO_TARGET: null };
-  const project = (values: Partial<Record<keyof typeof none, string>>, choice: ProjectChoice = "custom") => ({ path: "p", state: "ok" as const, error: null, values: { ...none, ...values }, inherited: levels, effective: levels, choice, warning: null });
+  const project = (values: Partial<Record<keyof typeof none, string>>, choice: ProjectChoice = "custom") => ({ path: "p", state: "ok" as const, error: null, values: { ...none, ...values }, inherited: levels, effective: levels, outputStyle: { value: null as string | null, inherited: "Concise" }, choice, warning: null });
 
   it("shows « Hérité » for a key the file lacks, its value, and an unknown or empty one as the default (settings BR-08, BR-32)", () => {
     expect(shownFlowOf(flow("SELO_MERGE"), project({}), undefined)).toBe(INHERIT);
@@ -368,6 +383,16 @@ describe("a project's flow settings (projects FR-26)", () => {
     expect(shownFlowOf(flow("SELO_COMMITS"), project({ SELO_COMMITS: "ask" }), { SELO_COMMITS: "auto" })).toBe("auto");
     expect(shownFlowOf(flow("SELO_COMMITS"), project({ SELO_COMMITS: "ask" }), { SELO_COMMITS: null })).toBe(INHERIT);
     expect(shownFlowOf(flow("SELO_COMMITS"), project({ SELO_COMMITS: "ask" }), { SELO_MERGE: "auto" })).toBe("ask");
+  });
+
+  it("shows « Verbosité des agents » as the file holds it, a choice being saved at once (settings BR-38)", () => {
+    const styled = (value: string | null) => ({ ...project({}), outputStyle: { value, inherited: "Concise" } });
+    expect(shownOutputStyleOf(styled(null), undefined)).toBe(INHERIT);
+    expect(shownOutputStyleOf(styled("default"), undefined)).toBe("default");
+    expect(shownOutputStyleOf(styled(""), undefined)).toBe("default");
+    expect(shownOutputStyleOf(styled("Mine"), { SELO_MERGE: "auto" })).toBe("Mine");
+    expect(shownOutputStyleOf(styled("Mine"), { outputStyle: "Concise" })).toBe("Concise");
+    expect(shownOutputStyleOf(styled("Mine"), { outputStyle: null })).toBe(INHERIT);
   });
 
   it("shows the choice read, a choice being saved at once, and keeps the read one while a row saves (settings BR-34)", () => {

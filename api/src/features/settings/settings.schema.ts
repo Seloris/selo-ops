@@ -55,6 +55,8 @@ export const REVIEW_CHOICES = { functional: "no", functionalDev: "useful" } as c
 export const CHOICE_IDS = ["functional", "functionalDev"] as const;
 // `settings` BR-09: the switches of before, read as the mode and questions they stood for while the new keys are absent.
 export const LEGACY_KEYS = ["SELO_COMMIT", "SELO_PILOT", "SELO_LAND"] as const;
+// `settings` BR-38: Claude Code's output styles Selo Ops offers, spelt as Claude Code matches them, its default first.
+export const OUTPUT_STYLES = ["default", "Concise", "Explanatory"] as const;
 // A branch name git takes, never an option (as the plugin's settings.mjs reads SELO_TARGET).
 export const isBranchName = (name: string) => /^[\w][\w./-]*$/u.test(name) && !name.includes("..") && !name.endsWith(".lock") && !name.endsWith("/");
 const roleSchema = z.enum(ROLES);
@@ -135,6 +137,8 @@ export const settingsSchema = z
     seloOps: seloOpsSettingsSchema,
     // `settings` BR-11: the top-level `model` of the user file, for « Selon Claude Code ({model}) »; null when it holds none.
     claudeCodeModel: z.string().nullable(),
+    // `settings` BR-38: the top-level `outputStyle` as the file holds it, a style Selo Ops does not know included; null when absent.
+    outputStyle: valueSchema,
   })
   .meta({ id: "SeloSettings" });
 
@@ -172,6 +176,7 @@ export const settingChangesSchema = z
     SELO_CODE_REVIEW: change(z.enum(["no", "open", "always"])),
     SELO_MERGE: change(z.literal("auto")),
     SELO_REFLECTION: change(z.enum(["propose", "off"])),
+    outputStyle: change(z.enum(OUTPUT_STYLES).exclude(["default"])),
     seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange("Ctrl+Tab"), dashboardShortcut: shortcutChange("Ctrl+D"), ticketModel: ticketModelSchema.optional(), autoCleanup: z.boolean().optional(), sounds: soundsSchema.optional(), editor: editorSchema.optional(), archivedDays: archivedDaysSchema.optional(), quotaThreshold: quotaThresholdSchema.optional(), vault: vaultChange }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
@@ -204,6 +209,8 @@ export const projectSettingsSchema = z
     inherited: flowLevelsSchema,
     // What a session opened in the checkout reads: the project's file over the user file, as Claude Code lays them.
     effective: flowLevelsSchema,
+    // `settings` BR-38: the project file's own style as it holds it, null when absent (« Hérité »), and the user file's, else `default`.
+    outputStyle: z.object({ value: valueSchema, inherited: z.string() }),
     // `settings` BR-34: « Revue », read from the effective « Relecture du code », never stored.
     choice: z.enum([...CHOICE_IDS, "custom"]),
     // `settings` BR-10: `not_ignored` while the file exists and git does not ignore it; null otherwise.
@@ -226,6 +233,7 @@ export const projectSettingChangesSchema = z
     // A value passed to git: a branch name, never an option.
     SELO_TARGET: z.string().trim().max(200).refine(isBranchName, "Not a branch name").nullable().optional(),
     SELO_REFLECTION: flowChange(FLOW_LEVELS.SELO_REFLECTION),
+    outputStyle: flowChange(OUTPUT_STYLES),
   })
   .meta({ id: "ProjectSeloSettingChanges" });
 
@@ -245,7 +253,7 @@ const settingsResponse = { description: "The settings, as the file holds them", 
 registry.registerPath({
   method: "get",
   path: "/v1/settings",
-  summary: "The person's selo settings (the SELO_ keys of the env block of Claude Code's user settings file) and Selo Ops' own",
+  summary: "The person's selo settings (the SELO_ keys of the env block of Claude Code's user settings file, and its outputStyle) and Selo Ops' own",
   responses: { 200: settingsResponse },
 });
 
@@ -262,7 +270,7 @@ registry.registerPath({
 registry.registerPath({
   method: "put",
   path: "/v1/projects/{id}/settings",
-  summary: "Save a project's own flow settings, or its « Revue » choice: the file read again, only these keys of its env block written, null removing one, SELO_MODE converted",
+  summary: "Save a project's own flow settings, or its « Revue » choice: the file read again, only these keys of its env block and its outputStyle written, null removing one, SELO_MODE converted",
   request: { params: projectParamsSchema, body: { content: { "application/json": { schema: projectSettingChangesSchema } } } },
   responses: {
     200: projectSettingsResponse,
@@ -276,12 +284,12 @@ registry.registerPath({
 registry.registerPath({
   method: "patch",
   path: "/v1/settings",
-  summary: "Save the changed settings: the file read again, only these keys of its env block written; Selo Ops' own in its database and remote.json",
+  summary: "Save the changed settings: the file read again, only these keys of its env block and its outputStyle written; Selo Ops' own in its database and remote.json",
   request: { body: { content: { "application/json": { schema: settingChangesSchema } } } },
   responses: {
     200: settingsResponse,
     400: problem("An unknown key, or a value not allowed (a delay outside 30 to 570 seconds, a Whisper path that is not the full path of an existing file, a vault folder refused: vault_missing, vault_not_git or vault_no_origin)"),
-    409: problem("The file is unreadable and a SELO_ key changed: nothing written"),
+    409: problem("The file is unreadable and a SELO_ key or outputStyle changed: nothing written"),
     500: problem("The file could not be written"),
   },
 });

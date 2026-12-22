@@ -107,7 +107,7 @@ export function SettingsPlaces({
             </>
           }
           writtenBy={t("projects.places.b.writtenBy")}
-          line={localSettingsLine(local, settings?.values ?? null, settings?.state === "unreadable")}
+          line={localSettingsLine(local, settings ?? null, settings?.state === "unreadable")}
         />
         <Place
           id="d"

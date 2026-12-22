@@ -7971,7 +7971,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The person's selo settings (the SELO_ keys of the env block of Claude Code's user settings file) and Selo Ops' own */
+        /** The person's selo settings (the SELO_ keys of the env block of Claude Code's user settings file, and its outputStyle) and Selo Ops' own */
         get: {
             parameters: {
                 query?: never;
@@ -7997,7 +7997,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Save the changed settings: the file read again, only these keys of its env block written; Selo Ops' own in its database and remote.json */
+        /** Save the changed settings: the file read again, only these keys of its env block and its outputStyle written; Selo Ops' own in its database and remote.json */
         patch: {
             parameters: {
                 query?: never;
@@ -8029,7 +8029,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The file is unreadable and a SELO_ key changed: nothing written */
+                /** @description The file is unreadable and a SELO_ key or outputStyle changed: nothing written */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8099,7 +8099,7 @@ export interface paths {
                 };
             };
         };
-        /** Save a project's own flow settings, or its « Revue » choice: the file read again, only these keys of its env block written, null removing one, SELO_MODE converted */
+        /** Save a project's own flow settings, or its « Revue » choice: the file read again, only these keys of its env block and its outputStyle written, null removing one, SELO_MODE converted */
         put: {
             parameters: {
                 query?: never;
@@ -13339,6 +13339,7 @@ export interface components {
             };
             seloOps: components["schemas"]["SeloOpsSettings"];
             claudeCodeModel: string | null;
+            outputStyle: string | null;
         };
         SeloSettingValues: {
             SELO_MODELS: string | null;
@@ -13432,6 +13433,10 @@ export interface components {
             };
             inherited: components["schemas"]["FlowLevels"];
             effective: components["schemas"]["FlowLevels"];
+            outputStyle: {
+                value: string | null;
+                inherited: string;
+            };
             /** @enum {string} */
             choice: "functional" | "functionalDev" | "custom";
             /** @enum {string|null} */
@@ -13476,6 +13481,8 @@ export interface components {
             SELO_TARGET?: string | null;
             /** @enum {string|null} */
             SELO_REFLECTION?: "notes" | "propose" | "off" | null;
+            /** @enum {string|null} */
+            outputStyle?: "default" | "Concise" | "Explanatory" | null;
         };
         SeloSettingChanges: {
             /** @enum {string|null} */
@@ -13508,6 +13515,8 @@ export interface components {
             SELO_MERGE?: "auto" | null;
             /** @enum {string|null} */
             SELO_REFLECTION?: "propose" | "off" | null;
+            /** @enum {string|null} */
+            outputStyle?: "Concise" | "Explanatory" | null;
             seloOps?: {
                 cliLaunch?: boolean;
                 bugMonitor?: boolean;

@@ -408,6 +408,127 @@ describe("project settings routes", () => {
     });
   });
 
+  // `settings` BR-38: a key of the file's root, not of `env`.
+  describe("outputStyle", () => {
+    it.each([
+      ["nothing set", {}, {}, { value: null, inherited: "default" }],
+      ["the user file's style", { outputStyle: "Concise" }, {}, { value: null, inherited: "Concise" }],
+      ["null keys as absent", { outputStyle: null }, { outputStyle: null }, { value: null, inherited: "default" }],
+      ["an empty user style as the default", { outputStyle: "" }, {}, { value: null, inherited: "default" }],
+      ["the project's own beside the user's", { outputStyle: "Concise" }, { outputStyle: "default" }, { value: "default", inherited: "Concise" }],
+      ["custom styles, as they are", { outputStyle: "Mine" }, { outputStyle: "Learning" }, { value: "Learning", inherited: "Mine" }],
+    ])("reads %s", async (_case, user, project, outputStyle) => {
+      // Arrange
+      ctx.settings.write(JSON.stringify(user));
+      writeLocal(JSON.stringify(project));
+
+      // Act
+      const settings = await read();
+
+      // Assert
+      expect(settings.outputStyle).toEqual(outputStyle);
+    });
+
+    it.each(["Concise", "default", "Explanatory"])("saves %s at the root of a missing file, no env added, the user file untouched", async (outputStyle) => {
+      // Arrange
+      const user = '{"outputStyle":"Concise"}';
+      ctx.settings.write(user);
+
+      // Act
+      const res = await save({ outputStyle });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(localJson()).toEqual({ outputStyle });
+      expect(projectSettingsSchema.parse(res.body).outputStyle).toEqual({ value: outputStyle, inherited: "Concise" });
+      expect(ctx.settings.read()).toBe(user);
+    });
+
+    it("removes the key set to inherited, every other key kept", async () => {
+      // Arrange
+      writeLocal(JSON.stringify({ permissions: { allow: ["Bash"] }, outputStyle: "Mine", env: { A: "1" } }));
+
+      // Act
+      const res = await save({ outputStyle: null });
+
+      // Assert
+      expect(localJson()).toEqual({ permissions: { allow: ["Bash"] }, env: { A: "1" } });
+      expect(projectSettingsSchema.parse(res.body).outputStyle.value).toBeNull();
+    });
+
+    it("removes a null key when set to inherited", async () => {
+      // Arrange
+      writeLocal('{"outputStyle":null,"env":{"A":"1"}}');
+
+      // Act
+      await save({ outputStyle: null });
+
+      // Assert
+      expect(localJson()).toEqual({ env: { A: "1" } });
+    });
+
+    it("keeps a style Selo Ops does not know when another setting is saved", async () => {
+      // Arrange
+      writeLocal(JSON.stringify({ outputStyle: "Mine" }));
+
+      // Act
+      await save({ SELO_MERGE: "auto" });
+
+      // Assert
+      expect(localJson()).toEqual({ outputStyle: "Mine", env: { SELO_MERGE: "auto" } });
+    });
+
+    it("converts the former « Merge automatique » on its save, as any other (settings BR-33)", async () => {
+      // Arrange
+      await automerge([projectId]);
+
+      // Act
+      const res = await save({ outputStyle: "Concise" });
+
+      // Assert
+      expect(localJson()).toEqual({ env: { SELO_MERGE: "auto" }, outputStyle: "Concise" });
+      expect(projectSettingsSchema.parse(res.body).effective.SELO_MERGE).toBe("auto");
+      expect(await automerged()).toEqual([]);
+    });
+
+    it("returns 409 and writes nothing when the file is unreadable", async () => {
+      // Arrange
+      writeLocal("{ broken");
+
+      // Act
+      const res = await save({ outputStyle: "Concise" });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(readFileSync(localFile(), "utf8")).toBe("{ broken");
+    });
+
+    it("refuses a project file under a linked .claude folder, the target untouched (settings BR-10)", async () => {
+      // Arrange
+      const dir = mkdtempSync(join(tmpdir(), "selo-ops-outside-"));
+      writeFileSync(join(dir, "settings.local.json"), '{"keep":true}');
+      symlinkSync(dir, join(root, ".claude"), "junction");
+
+      // Act
+      const res = await save({ outputStyle: "Concise" });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("settings_symlink");
+      expect(readFileSync(join(dir, "settings.local.json"), "utf8")).toBe('{"keep":true}');
+      rmSync(join(root, ".claude"), { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it.each(["concise", "Mine", "", 5])("returns 400 for %s", async (outputStyle) => {
+      // Act
+      const res = await save({ outputStyle });
+
+      // Assert
+      expect(res.status).toBe(400);
+    });
+  });
+
   describe("PUT /v1/projects/{id}/settings", () => {
     it.each([
       ["SELO_QUESTIONS", ["none", "unforeseen", "business", "all"]],

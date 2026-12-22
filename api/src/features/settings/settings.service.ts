@@ -49,6 +49,8 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 const envOf = (read: SettingsRead) => (read.state === "ok" ? (read.root.env as Env | undefined) : undefined);
 // `settings` BR-02: as the file holds them, a value of another type shown as JSON.
 const valueOf = (v: unknown) => (v === undefined ? null : typeof v === "string" ? v : JSON.stringify(v));
+// `settings` BR-38: beside `env`, not in it; a null key reads as absent.
+const outputStyleOf = (read: SettingsRead) => (read.state === "ok" ? valueOf(read.root.outputStyle ?? undefined) : null);
 const levelOf = <T extends string>(known: readonly T[], v: unknown): T | null => (known.find((k) => k === v) ?? null);
 // As the plugin reads a key: absent or empty is unset.
 const isSet = (v: unknown) => v !== undefined && v !== null && v !== "";
@@ -177,15 +179,15 @@ export function createSettingsService({
     // `settings` BR-11: read only, never written.
     const model = read.state === "ok" ? read.root.model : undefined;
     const claudeCodeModel = typeof model === "string" ? model : null;
-    return { path: file.path, state: read.state, error: read.state === "unreadable" ? read.error : null, values, catalog: CATALOG, seloOps, claudeCodeModel };
+    return { path: file.path, state: read.state, error: read.state === "unreadable" ? read.error : null, values, catalog: CATALOG, seloOps, claudeCodeModel, outputStyle: outputStyleOf(read) };
   };
 
-  // `settings` BR-03 and BR-04: the file read again, only the changed keys of `env` touched, the rest left as it is;
-  // `prepare` gives the `env` the changes apply to.
-  const writeEnv = (target: SettingsFile, changes: Record<string, string | null | undefined>, prepare: (env: Env) => Env = (env) => env): SettingsRead => {
+  // `settings` BR-03 and BR-04: the file read again, only the changed keys of `env` and a changed
+  // `outputStyle` (BR-38) touched, the rest left as it is; `prepare` gives the `env` the changes apply to.
+  const writeChanges = (target: SettingsFile, { outputStyle, ...changes }: Record<string, string | null | undefined>, prepare: (env: Env) => Env = (env) => env): SettingsRead => {
     const current = readOf(target);
-    // No SELO_ key changed: the file is not even checked, so that Selo Ops' own settings save beside an unreadable one.
-    if (Object.values(changes).every((v) => v === undefined)) return current;
+    // Nothing of the file changed: it is not even checked, so that Selo Ops' own settings save beside an unreadable one.
+    if (outputStyle === undefined && Object.values(changes).every((v) => v === undefined)) return current;
     if (current.state === "unreadable") throw new ConflictError("settings_unreadable", "The settings file is unreadable: fix it, then read it again");
     const root = current.state === "ok" ? current.root : {};
     // Spread keeps each key's place: a changed key stays where it was, a new one goes last.
@@ -193,13 +195,21 @@ export function createSettingsService({
     const env = prepare({ ...held });
     // What the file already holds is no change: nothing to write, not even a re-indented file; what `prepare` converted is.
     const changed = Object.entries(changes).filter(([key, v]) => v !== undefined && v !== (env[key] ?? null));
-    if (changed.length === 0 && JSON.stringify(env) === JSON.stringify(held)) return current;
+    const isEnvChanged = changed.length > 0 || JSON.stringify(env) !== JSON.stringify(held);
+    // Removing takes a key held as null too.
+    const isStyleChanged = outputStyle !== undefined && (outputStyle ?? undefined) !== root.outputStyle;
+    if (!isEnvChanged && !isStyleChanged) return current;
     for (const [key, value] of changed) {
       if (value === null) delete env[key];
       else env[key] = value;
     }
+    const next: Record<string, unknown> = isEnvChanged ? { ...root, env } : { ...root };
+    if (isStyleChanged) {
+      if (outputStyle === null) delete next.outputStyle;
+      else next.outputStyle = outputStyle;
+    }
     try {
-      target.write({ ...root, env });
+      target.write(next);
     } catch (err) {
       if (err instanceof AppError) throw err;
       throw new AppError(500, "settings_write_failed", `The settings file could not be written: ${messageOf(err)}`);
@@ -210,7 +220,8 @@ export function createSettingsService({
   // `settings` BR-08, BR-32: the project's file laid over the user file, as Claude Code gives a session their env; an
   // unknown value of the project's reads as its default, as the plugin reads it.
   const toProject = (projectId: string, target: SettingsFile, read: SettingsRead, isAutomerge: boolean): ProjectSettings => {
-    const userEnv = envOf(readFile()) ?? {};
+    const user = readFile();
+    const userEnv = envOf(user) ?? {};
     const env = projectWithDerived(envOf(read) ?? {}, userEnv, isAutomerge);
     const effective = flowLevelsOf({ ...userEnv, ...env });
     return {
@@ -220,6 +231,7 @@ export function createSettingsService({
       values: Object.fromEntries([...FLOW_KEYS, "SELO_TARGET"].map((key) => [key, valueOf(env[key])])) as ProjectSettings["values"],
       inherited: flowLevelsOf(userEnv),
       effective,
+      outputStyle: { value: outputStyleOf(read), inherited: outputStyleOf(user) || "default" },
       choice: choiceOf(effective),
       warning: null,
     };
@@ -255,7 +267,7 @@ export function createSettingsService({
       const isAutomerge = await isAutomergeOf(projectId);
       const userEnv = envOf(readFile()) ?? {};
       const changes = { ...(choice === undefined ? {} : { SELO_CODE_REVIEW: REVIEW_CHOICES[choice] }), ...keys };
-      const read = writeEnv(target, changes, (env) => projectWithDerived(env, userEnv, isAutomerge));
+      const read = writeChanges(target, changes, (env) => projectWithDerived(env, userEnv, isAutomerge));
       const isCleared = isAutomerge && Object.values(changes).some((v) => v !== undefined);
       if (isCleared) await clearAutomerge(appSettings, projectId);
       return withWarning(projectId, toProject(projectId, target, read, isAutomerge && !isCleared));
@@ -279,7 +291,7 @@ export function createSettingsService({
           ...(vaultRefusal === null ? {} : { "body.seloOps.vault": [vaultRefusal] }),
         });
       }
-      const read = writeEnv(file, changes, withDerived);
+      const read = writeChanges(file, changes, withDerived);
       if (seloOps?.phone !== undefined) remote.save({ phone: seloOps.phone });
       if (seloOps?.cliLaunch !== undefined) await appSettings.setCliLaunch(seloOps.cliLaunch);
       if (seloOps?.bugMonitor !== undefined) await appSettings.setBugMonitor(seloOps.bugMonitor);
