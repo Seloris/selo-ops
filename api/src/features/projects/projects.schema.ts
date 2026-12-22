@@ -3,7 +3,9 @@ import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { launchedSessionSchema } from "../launches/launches.schema.js";
 import { BLUEPRINT_STATES } from "../sessions/sessions.export.js";
+import { testChoiceBodySchema, testChoiceSchema } from "../sessions/sessions.schema.js";
 import { entryReviewSchema, trainWorktreesSchema, WORKTREE_NAME } from "./projects.landings.js";
+import { TEST_STATES } from "./projects.table.js";
 
 // `project` BR-02: the export's states, in the order the page shows them.
 export const blueprintStateSchema = z.enum(BLUEPRINT_STATES).meta({ id: "BlueprintState" });
@@ -149,6 +151,58 @@ export const projectDeliveriesSchema = z
   .meta({ id: "ProjectDeliveries" });
 export const deliveriesResponseSchema = z.object({ projects: z.array(projectDeliveriesSchema) }).meta({ id: "DeliveriesResponse" });
 
+// `project` BR-58, BR-60: the state of the branch taken for its test, « Validé » included.
+const testStateSchema = z.enum(TEST_STATES).meta({ id: "TestState" });
+
+// `project` BR-57: why the worktree of a branch waiting for its test is not freed yet.
+export const freeBlockSchema = z
+  .object({
+    code: z.enum(["session_working", "live_session", "running_app", "locked", "uncommitted", "moved", "plugin_too_old", "failed"]),
+    // As the plugin says it, in English; null for a session at work.
+    message: z.string().nullable(),
+    files: z.array(z.object({ file: z.string(), change: z.enum(["modified", "new", "deleted"]) })),
+  })
+  .meta({ id: "FreeBlock" });
+export type FreeBlock = z.infer<typeof freeBlockSchema>;
+
+// `workbench` FR-78: the branch taken: its tests so far, an update's files in conflict, the session at work on it in the
+// checkout (`agent`: at work, waiting on the person or stopped, null when unknown), and why its update or merge stopped.
+export const takenViewSchema = z
+  .object({
+    branch: z.string(),
+    state: testStateSchema,
+    since: z.string(),
+    passes: z.number().int(),
+    conflicts: z.array(z.string()),
+    sessionId: z.string().nullable(),
+    agent: z.enum(["working", "waiting", "stopped"]).nullable(),
+    // A refusal's code, `landing_failed` with the landing's own reason, or `landing_ended`: it ended without landing.
+    failure: z.object({ code: z.string(), message: z.string().nullable() }).nullable(),
+    // `workbench` FR-81: the problem last sent, while it is fixed and until the branch is tested again, then the recap of its
+    // fix, null when its session gave none.
+    problem: z.string().nullable(),
+    fix: z.string().nullable(),
+  })
+  .meta({ id: "BranchUnderTest" });
+export type TakenView = z.infer<typeof takenViewSchema>;
+
+// `project` BR-56: a landing entry's place in its project's « File de test ».
+export const landingTestSchema = z
+  .object({
+    // `ticket` BR-31: its work's choice; false goes straight to « File de merge » (« Sans test »).
+    isTested: z.boolean(),
+    // It waits for its test or is under it: nobody lands it.
+    isAwaiting: z.boolean(),
+    // `project` BR-60: it skips its test, its merge asked by the person: it goes by itself once nothing holds the checkout.
+    isMergeAsked: z.boolean(),
+    // Its place among the entries waiting, 1 the oldest; null when it does not wait, or is under test.
+    rank: z.number().int().positive().nullable(),
+    // The branch taken: its state and since when; null for any other.
+    underTest: z.object({ state: testStateSchema, since: z.string() }).nullable(),
+    freeBlock: freeBlockSchema.nullable(),
+  })
+  .meta({ id: "LandingTest" });
+
 // `project` BR-07: a landing entry selo wrote for one of the project's worktrees.
 export const landingEntrySchema = z
   .object({
@@ -165,8 +219,10 @@ export const landingEntrySchema = z
     readyAt: z.string(),
     status: z.enum(["ready", "landing", "failed"]),
     reason: z.string().nullable(),
-    // git records no worktree at its folder.
+    // git records no worktree at its folder, which no test freed (`freedAt`).
     isOrphan: z.boolean(),
+    // `project` BR-57: when its worktree was freed for its test, its branch kept; null while it has it.
+    freedAt: z.string().nullable(),
     // `session` BR-49, `workbench` FR-11: a landing session already launched for this commit.
     isLaunched: z.boolean(),
     // `project` BR-17: a « landing » entry no landing is at work on any more: `interrupted`, landed as a « Prêt » one, or
@@ -180,6 +236,10 @@ export const landingEntrySchema = z
     isReviewUnreadable: z.boolean(),
     // `project` BR-20: « Retenu », its review neither validated nor `none`: never landed alone nor by « Tout merger ».
     isHeld: z.boolean(),
+    // `project` BR-63: the migrations its work adds, without folder nor extension.
+    migrations: z.array(z.string()),
+    // `project` BR-56: where it stands in « File de test »; null while the project's is off.
+    test: landingTestSchema.nullable(),
     // `project` BR-55: held by a launched guided review of its worktree, beside its own review's hold: never landed.
     isInGuidedReview: z.boolean(),
   })
@@ -195,6 +255,10 @@ export const landingsResponseSchema = z
     // `workbench` FR-25: the landing session running now and the worktree it lands (a release train's first), with every
     // worktree it lands (`session` BR-56), null when none.
     runningLanding: z.object({ sessionId: z.string(), worktree: z.string(), worktrees: z.array(z.string()) }).nullable(),
+    // `workbench` FR-77, FR-78: the branch the main checkout is on (null on a detached HEAD) and the one under test, its
+    // merge included (`project` BR-58, BR-60); `abandoned`: the migrations a branch abandoned after its test may have left in
+    // the database, oldest first, until « C'est fait » (FR-82, `project` BR-63); null while the project's « File de test » is off.
+    testQueue: z.object({ checkoutBranch: z.string().nullable(), underTest: takenViewSchema.nullable(), abandoned: z.array(z.object({ branch: z.string(), worktree: z.string(), migrations: z.array(z.string()), abandonedAt: z.string() })) }).nullable(),
   })
   .meta({ id: "LandingsResponse" });
 
@@ -208,6 +272,13 @@ export const landingParamsSchema = z.object({ id: z.string().min(1), worktree: z
 // `workbench` FR-35: the entries of a release train (`session` BR-56), landed oldest first whatever their order here.
 // `session` BR-68: the person's « lancer quand même » to a landing held by the quota.
 export const launchLandingSchema = z.strictObject({ isQuotaOverride: z.boolean().optional() }).optional();
+// `project` BR-61, BR-63.
+export const reportProblemSchema = z.strictObject({ text: z.string().trim().min(1).max(2000), isQuotaOverride: z.boolean().optional() }).meta({ id: "ReportProblem" });
+export const migrationsDoneSchema = z.strictObject({ branch: z.string().min(1).max(300) }).meta({ id: "MigrationsDone" });
+// `ticket` BR-31: an entry's choice, whoever made its branch.
+export const landingChoiceSchema = testChoiceBodySchema;
+// `workbench` FR-79: `started`, its landing launched; `queued`, asked, it goes once nothing holds the checkout.
+export const mergeUntestedSchema = z.object({ landing: z.enum(["started", "queued"]) }).meta({ id: "MergeUntested" });
 export const launchTrainSchema = z.strictObject({ worktrees: trainWorktreesSchema, isQuotaOverride: z.boolean().optional() }).meta({ id: "LaunchTrain" });
 
 // `workbench` FR-26: a commit of the base branch's first-parent line adding an entry to its changelog.
@@ -500,9 +571,103 @@ registry.registerPath({
     201: { description: "The landing session started", content: { "application/json": { schema: launchedSessionSchema } } },
     400: problem("Not a worktree name"),
     404: problem("No such project, or no entry for that worktree"),
-    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)"),
+    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test), « File de test » unknown, the project's settings file unreadable (test_queue_unreadable), a branch under test in the checkout (branch_under_test), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)"),
     502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
     504: problem("Claude Code did not return within 30 s (launch_timeout)"),
+  },
+});
+
+const testRefusals = "a landing session of the project running (landing_running), the entry held by its review (landing_held) or by a launched guided review (landing_guided_review), a session at work in the main checkout (checkout_session_working), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old)";
+const testBody = { required: false, content: { "application/json": { schema: launchLandingSchema } } } as const;
+const taken = { description: "The branch taken", content: { "application/json": { schema: takenViewSchema } } };
+const landingNotFound = problem("No such project, or no entry for that worktree");
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/landings/{worktree}/test",
+  summary: "« Tester »: put the project's main checkout on the entry's branch, updated with the base branch; `updating` with its conflicts, a session settling them, else `testing`; again on one still updating, or whose merge failed",
+  request: { params: landingParamsSchema, body: testBody },
+  responses: {
+    200: taken,
+    400: problem("Not a worktree name"),
+    404: landingNotFound,
+    409: problem(`« File de test » off (test_queue_off), the entry not waiting for its test (branch_not_waiting) or orphan (landing_orphan), a branch already under test (branch_under_test) or merging (merge_started), a merge without a test about to start (merge_pending), a session at work in its worktree (session_working), its worktree not freed (worktree_not_freed), ${testRefusals}, or the plugin's own refusal (test_failed)`),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/landings/{worktree}/validate",
+  summary: "« Validé »: put the checkout back on the base branch and start the landing of the branch under test, `merging`, or `merge-failed` with its reason when it did not start; again on one whose merge failed",
+  request: { params: landingParamsSchema, body: testBody },
+  responses: {
+    200: taken,
+    400: problem("Not a worktree name"),
+    404: landingNotFound,
+    409: problem(`The branch not under test (branch_not_under_test), not ready to be validated (test_not_ready) or already merging (merge_started), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), ${testRefusals}, or the plugin's own refusal (test_failed): nothing started`),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/landings/{worktree}/problem",
+  summary: "« Signaler un problème »: start a session that fixes it in the checkout, on the branch under test, `correcting` until it is done, then `retest`; again on a fix that stopped",
+  request: { params: landingParamsSchema, body: { content: { "application/json": { schema: reportProblemSchema } } } },
+  responses: {
+    200: taken,
+    400: problem("Not a worktree name, or a text empty or over 2000 characters"),
+    404: landingNotFound,
+    409: problem("The branch not under test (branch_not_under_test), its update not finished or its merge failed (test_not_ready), or merging (merge_started), a session at work in the main checkout (checkout_session_working), a landing running (landing_running), another action of the queue under way (test_action_running), « Lancer les sessions en CLI » off (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing changed"),
+    502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
+    504: problem("Claude Code did not return within 30 s (launch_timeout)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/landings/{worktree}/abandon",
+  summary: "« Abandonner »: take the branch under test out of the queue, neither merged nor deleted, its worktree made again and the checkout put back on the base branch",
+  request: { params: landingParamsSchema },
+  responses: {
+    204: { description: "Out of the queue, its ticket back in « Construction »; its migrations, once tested, kept as a reminder" },
+    400: problem("Not a worktree name"),
+    404: landingNotFound,
+    409: problem("The branch not under test (branch_not_under_test) or merging (merge_started), a session at work in the main checkout (checkout_session_working), a landing running (landing_running), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old), or the plugin's own refusal (test_failed, worktree_not_restored)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/test-queue/migrations-done",
+  summary: "« C'est fait »: drop the reminder of the migrations an abandoned branch left; nothing for one that has none",
+  request: { params: projectParamsSchema, body: { content: { "application/json": { schema: migrationsDoneSchema } } } },
+  responses: { 204: { description: "Dropped" }, 400: problem("No branch"), 404: problem("No such project") },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/landings/{worktree}/merge-untested",
+  summary: "« Merger sans test »: the person's yes to the merge of a branch without its test, started now, or once nothing holds the checkout",
+  request: { params: landingParamsSchema, body: testBody },
+  responses: {
+    200: { description: "Started or queued", content: { "application/json": { schema: mergeUntestedSchema } } },
+    400: problem("Not a worktree name"),
+    404: landingNotFound,
+    409: problem("« File de test » off (no_test_choice), the branch under test (branch_under_test) or merging (merge_started), held by its review (landing_held) or by a launched guided review (landing_guided_review), or a landing's own refusal"),
+    502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
+    504: problem("Claude Code did not return within 30 s (launch_timeout)"),
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/v1/projects/{id}/landings/{worktree}/test-choice",
+  summary: "Send a finished branch to « File de test » or to « File de merge »: its work's choice, or its own when no session is known",
+  request: { params: landingParamsSchema, body: { content: { "application/json": { schema: landingChoiceSchema } } } },
+  responses: {
+    200: { description: "The choice", content: { "application/json": { schema: testChoiceSchema } } },
+    400: problem("Not a worktree name"),
+    404: landingNotFound,
+    409: problem("« File de test » off (no_test_choice), the branch under test (branch_under_test), or its merge started (merge_started)"),
   },
 });
 
@@ -515,7 +680,7 @@ registry.registerPath({
     201: { description: "The landing session started", content: { "application/json": { schema: launchedSessionSchema } } },
     400: problem("Fewer than two worktrees, one twice, or not a worktree name"),
     404: problem("No such project, or no entry for one of the worktrees"),
-    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)"),
+    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test) or whose landing session was launched (landing_launched), the detail naming its worktree; the project's settings file unreadable (test_queue_unreadable); a branch under test in the checkout (branch_under_test); « Lancer les sessions en CLI » off (cli_launch_off), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)"),
     502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
     504: problem("Claude Code did not return within 30 s (launch_timeout)"),
   },
@@ -530,6 +695,7 @@ registry.registerPath({
     204: { description: "The entry removed" },
     400: problem("Not a worktree name"),
     404: problem("No such project, or no entry for that worktree"),
+    409: problem("The entry's branch is under test (branch_under_test), or its worktree, freed for its test, could not be made again (worktree_not_restored): nothing removed"),
     500: problem("The entry's file could not be deleted (landing_remove_failed)"),
   },
 });
@@ -581,7 +747,7 @@ registry.registerPath({
     200: { description: "The base branch written", content: { "application/json": { schema: baseBranchResponseSchema } } },
     400: problem("Not a local branch of the checkout"),
     404: problem("No such project"),
-    409: problem("A landing session of the project running (landing_running), or no readable selo.yaml (manifest_missing)"),
+    409: problem("A landing session of the project running (landing_running), a branch under test (branch_under_test), or no readable selo.yaml (manifest_missing)"),
     500: problem("selo.yaml could not be written (manifest_write_failed)"),
     502: problem("git could not list the branches (git_failed)"),
   },

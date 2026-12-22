@@ -75,6 +75,8 @@ export function createLaunchedReviewService({
   archives,
   readings,
   isLanding,
+  isTesting,
+  restoreFor,
   corrections,
   git,
   manifests,
@@ -90,6 +92,10 @@ export function createLaunchedReviewService({
   readings: Pick<SessionFileReadingRepository, "removeMany" | "restart" | "markSent" | "dropComments">;
   // `project` BR-55: whether a landing of the worktree holding the folder starts or runs.
   isLanding: (folder: string) => Promise<boolean>;
+  // `project` BR-58: whether that worktree's branch is under test in the main checkout; BR-57: the worktree made again when
+  // it was freed for a test.
+  isTesting: (folder: string) => Promise<boolean>;
+  restoreFor: (folder: string) => Promise<void>;
   // `session` BR-111: what the person changed, and their word sent.
   corrections: CorrectionsSender;
   git: GitDiffReader;
@@ -261,6 +267,8 @@ export function createLaunchedReviewService({
     try {
       // `project` BR-55: read once the hold is recorded, as a landing reads the hold once it is marked starting.
       if (await isLanding(session.folder)) throw new ConflictError("guided_launch_blocked", "landing");
+      if (await isTesting(session.folder)) throw new ConflictError("guided_launch_blocked", "testing");
+      await restoreFor(session.folder);
       if (row === undefined) await readings.removeMany([id]);
       else await readings.restart(id);
       if (session.isArchived) await sessions.unarchive(id);

@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import type { ExportGuidedReview } from "./sessions.export.js";
-import { sessionArchives, sessionConsultations, sessionFileReadings, sessionLandings, sessionLaunchedReviews, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionConsultation, type SessionFileReading, type SessionLanding, type SessionLaunch, type SessionLaunchedReview, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
+import { sessionArchives, sessionConsultations, sessionFileReadings, sessionLandings, sessionLaunchedReviews, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, sessionTestChoices, type SessionArchive, type SessionConsultation, type SessionFileReading, type SessionLanding, type SessionLaunch, type SessionLaunchedReview, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop, type SessionTestChoice } from "./sessions.table.js";
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
@@ -232,6 +232,21 @@ export function createSessionLandingRepository(db: Database): SessionLandingRepo
     },
     setLanded: async (sessionId, worktreePath, landedSessionId) => {
       await db.update(sessionLandings).set({ landedSessionId }).where(and(eq(sessionLandings.sessionId, sessionId), eq(sessionLandings.worktreePath, worktreePath)));
+    },
+  };
+}
+
+// `ticket` BR-31: the choice of a session no ticket holds.
+export interface SessionTestChoiceRepository {
+  list(): Promise<SessionTestChoice[]>;
+  save(choice: SessionTestChoice): Promise<void>;
+}
+
+export function createSessionTestChoiceRepository(db: Database): SessionTestChoiceRepository {
+  return {
+    list: () => db.select().from(sessionTestChoices),
+    save: async (choice) => {
+      await db.insert(sessionTestChoices).values(choice).onConflictDoUpdate({ target: sessionTestChoices.sessionId, set: { isTested: choice.isTested } });
     },
   };
 }

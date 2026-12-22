@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { isTodo, shownReviewOf, stateOf, type Session } from "../data/sessionView.ts";
-import { childReviewCount, codeAlertReasonOf, isBlueprintOf, lineTotals, noReviewReasonOf, reviewErrorText, isCodeAlertOf, reviewPositionOf, reviewTabsOf, unsentAsksOf } from "./reviewView.ts";
+import { childReviewCount, codeAlertReasonOf, isBlueprintOf, lineTotals, noReviewReasonOf, reviewErrorText, isCodeAlertOf, reviewPositionOf, reviewTabsOf, unsentAsksOf, untestedMergeOf, validatedHint } from "./reviewView.ts";
 
 const REVIEW: NonNullable<Session["review"]> = { kind: "functional", reason: "2 choix pris sans toi", points: ["a"], isValidated: false, pass: 1, reviewedSha: null };
 const session = (id: string, extra: Partial<Session> = {}) =>
   ({ id, state: "job-done", review: REVIEW, isClosed: false, isArchived: false, isStopped: false, isBugMonitor: false, isDevAgent: false, pendingProposals: 0, attention: null, updatedAt: "2026-12-14T10:00:00.000Z", ...extra }) as Session;
+
+describe("validatedHint (`session` BR-94, `project` BR-56)", () => {
+  it("says what the validation started, or that the branch waits for its test", () => {
+    const hints = [validatedHint("started", "functional", false), validatedHint("queued", "code", false), validatedHint("none", "plan", false), validatedHint("none", "functional", true), validatedHint("none", "functional", false)];
+    expect(new Set(hints).size).toBe(5);
+    expect(hints[3]).toBe("Sa branche attend maintenant son test dans la file de test.");
+  });
+});
 
 describe("the shown state of a review (`session` BR-93)", () => {
   it("reads « Review attendue » while it waits, « Terminé » once validated, for kind none or with no review", () => {
@@ -21,7 +29,7 @@ describe("the shown state of a review (`session` BR-93)", () => {
 });
 
 describe("shownReviewOf (`session` BR-94, `project` BR-20)", () => {
-  const ENTRY = { worktree: "w", status: "ready" as const, isHeld: true, sha: "a1b2c3d", review: { kind: "code" as const, reason: "migration", points: [] }, isReviewUnreadable: false, isInGuidedReview: false };
+  const ENTRY = { worktree: "w", status: "ready" as const, isHeld: true, sha: "a1b2c3d", review: { kind: "code" as const, reason: "migration", points: [] }, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] };
 
   it("gives the run's review while it waits, else a held entry's whatever the run, else none", () => {
     expect(shownReviewOf(session("a"))).toEqual(REVIEW);
@@ -36,6 +44,18 @@ describe("shownReviewOf (`session` BR-94, `project` BR-20)", () => {
     // An entry held for an unreadable review shows a review to validate, with no points.
     expect(shownReviewOf(session("a", { state: "turn-ended", review: null, landingEntry: { ...ENTRY, review: null, isReviewUnreadable: true, isInGuidedReview: false } }))).toEqual({ kind: "functional", reason: null, points: [], isValidated: false, pass: 1, reviewedSha: null });
     expect(shownReviewOf(session("a", { state: "turn-ended", review: null, landingEntry: { ...ENTRY, review: null } }))).toBeNull();
+  });
+});
+
+describe("untestedMergeOf (`project` BR-63)", () => {
+  const entry = { worktree: "w", status: "ready" as const, isHeld: true, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: ["0002_theme"] };
+
+  it("asks before a branch merges untested with a migration, never before one that waits for its test, failed or has none", () => {
+    expect(untestedMergeOf({ landingEntry: entry })).toEqual({ worktree: "w", migrations: ["0002_theme"] });
+    expect(untestedMergeOf({ landingEntry: { ...entry, isAwaitingTest: true, untestedMigrations: [] } })).toBeNull();
+    expect(untestedMergeOf({ landingEntry: { ...entry, status: "failed" } })).toBeNull();
+    expect(untestedMergeOf({ landingEntry: { ...entry, untestedMigrations: [] } })).toBeNull();
+    expect(untestedMergeOf({ landingEntry: null })).toBeNull();
   });
 });
 
@@ -97,7 +117,7 @@ describe("reviewPositionOf (sessions-live FR-216)", () => {
   });
 
   it("counts a held entry's session whose run shows no review waiting (`project` BR-20)", () => {
-    const held = session("held", { state: "turn-ended", review: null, landingEntry: { worktree: "w", status: "ready", isHeld: true, sha: "a1b2c3d", review: null, isReviewUnreadable: true, isInGuidedReview: false } });
+    const held = session("held", { state: "turn-ended", review: null, landingEntry: { worktree: "w", status: "ready", isHeld: true, sha: "a1b2c3d", review: null, isReviewUnreadable: true, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] } });
     expect(reviewPositionOf([session("a"), held], "held")).toEqual({ index: 2, count: 2, nextId: "a" });
     expect(reviewPositionOf([session("a"), held], "a")).toEqual({ index: 1, count: 2, nextId: "held" });
   });

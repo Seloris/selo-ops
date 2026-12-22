@@ -296,6 +296,15 @@ describe("eventsPromptOf's extras", () => {
     expect(prompt).toContain("   Landing: its landing failed");
   });
 
+  it("says a child's landing waiting in « File de test » is never landed (`project` BR-56)", () => {
+    // Act
+    const { prompt } = eventsPromptOf([event({ state: "job-done", question: null, landing: "test", worktree: "tag-filter" })], API);
+
+    // Assert
+    expect(prompt).toContain("   Landing: registered in « File de test » as worktree tag-filter, it waits for the person's own test: never land it");
+    expect(prompt).not.toContain("File de merge");
+  });
+
   it("gives a successor its predecessor's open children and chained works", () => {
     // Act
     const { prompt } = eventsPromptOf([{ handover: { from: "old-dev", children: [{ sessionId: CHILD_ID, name: "#231 Agents moins chers", state: "working", request: "Ajoute un tag" }], chained: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }] } }], API);

@@ -85,12 +85,16 @@ export const useArchiveDeliveredMutation = (projectId: string) =>
 
 // `dev-agent` BR-12: with the launch choices of the button's menu, none for the defaults.
 export const useLaunchTicketMutation = (projectId: string) =>
-  useTicketMutation(projectId, ({ ticketId, launch, mode }: { ticketId: number; launch?: components["schemas"]["DevLaunch"] | undefined; mode?: "orchestrator" | undefined }) =>
+  useTicketMutation(projectId, ({ ticketId, launch, mode, isTested }: { ticketId: number; launch?: components["schemas"]["DevLaunch"] | undefined; mode?: "orchestrator" | undefined; isTested?: boolean | undefined }) =>
     api.POST("/v1/projects/{id}/tickets/{ticketId}/launch", {
       ...ticketPath(projectId, ticketId),
-      ...(launch === undefined && mode === undefined ? {} : { body: { ...(launch === undefined ? {} : { launch }), ...(mode === undefined ? {} : { mode }) } }),
+      ...(launch === undefined && mode === undefined && isTested === undefined ? {} : { body: { ...(launch === undefined ? {} : { launch }), ...(mode === undefined ? {} : { mode }), ...(isTested === undefined ? {} : { isTested }) } }),
     }),
   );
+
+// FR-84, `ticket` BR-31: « Passer par la file de test », its session's too.
+export const useTicketTestChoiceMutation = (projectId: string) =>
+  useTicketMutation(projectId, ({ ticketId, isTested }: { ticketId: number; isTested: boolean }) => api.PUT("/v1/projects/{id}/tickets/{ticketId}/test-choice", { ...ticketPath(projectId, ticketId), body: { isTested } }));
 
 // FR-49: a research of its own on an idea, recorded on it.
 export const useResearchTicketMutation = (projectId: string) =>

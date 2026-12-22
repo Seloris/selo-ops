@@ -5,8 +5,9 @@ import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
+import { Switch } from "../../../shared/ui/Switch.tsx";
 import { ArchiveIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, RobotIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
-import { actionsOf, dueOf, isOrchestrated, isStalled, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
+import { actionsOf, dueOf, isOrchestrated, isStalled, testPresetOf, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { columnLabel, stallText } from "./TicketBoard.tsx";
@@ -18,6 +19,7 @@ import { DueTag, dueDateText, EffortPill, SizeBadge, ReviewWaitTag, TicketSessio
 import { localDay } from "../../projects/ui/changelog.ts";
 import { groupedLinks, linksOf } from "./ticketSessions.ts";
 import { reviewWaitOf } from "./ticketSteps.ts";
+import { ticketTestHint } from "./testChoice.ts";
 import { SIZES, sizeTint, type TodoSize } from "./todoView.ts";
 import styles from "./Tickets.module.css";
 
@@ -47,6 +49,8 @@ export function TicketDetail({
   launchBlock,
   launchDefaults,
   checkoutBranch,
+  isTestQueueOn,
+  savingTest,
   orchestratorBlock,
   projectName,
   isPending,
@@ -54,6 +58,7 @@ export function TicketDetail({
   sessions,
   onClose,
   onAction,
+  onTestChoice,
   onStatus,
   onSave,
   onSize,
@@ -70,6 +75,9 @@ export function TicketDetail({
   launchDefaults: DevLaunchDefaults | undefined;
   // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
   checkoutBranch: string | undefined;
+  // FR-84: the project's « File de test » (`settings` BR-41); `savingTest`, the choice being saved, shown at once.
+  isTestQueueOn: boolean;
+  savingTest: boolean | undefined;
   // FR-67: why no orchestrator can start (`sessions-live` FR-60), and the project's name.
   orchestratorBlock: string | null;
   projectName: string;
@@ -77,7 +85,9 @@ export function TicketDetail({
   pr: ReactNode;
   onClose(): void;
   // FR-53: a launch's choices, undefined for the defaults and for every other action; FR-67: `mode`, to an orchestrator.
-  onAction(action: TicketAction, launch?: DevLaunch, mode?: "orchestrator"): void;
+  // FR-84: `isTested`, « Passer par la file de test » once changed.
+  onAction(action: TicketAction, launch?: DevLaunch, mode?: "orchestrator", isTested?: boolean): void;
+  onTestChoice(isTested: boolean): void;
   onStatus(status: TicketStatus): void;
   onSave(draft: TicketDraft, onDone: () => void): void;
   onSize(size: TodoSize): void;
@@ -90,6 +100,8 @@ export function TicketDetail({
   const [isStatusOpen, setStatusOpen] = useState(false);
   const [draft, setDraft] = useState<TicketDraft | null>(null);
   const ticket = card.ticket;
+  // FR-84: from its launch on.
+  const testChoice = ticket === null || (ticket.handedAt === null && ticket.sessionId === null) || ticket.testChoice === null ? null : { ...ticket.testChoice, isTested: savingTest ?? ticket.testChoice.isTested };
   const age = (iso: string) => formatAge(now - new Date(iso).getTime(), AGE_UNITS);
   const isLaunch = (a: TicketAction) => a === "launchDev" || a === "launchFix";
   const intakeTokens = intakeTokensText(ticket?.intakeTokens);
@@ -160,6 +172,12 @@ export function TicketDetail({
       </header>
       {ticket !== null && <TicketSessions links={sessionLinks} sessions={sessions} linkOf={sessionLink} />}
       {ticket !== null && <TicketSteps ticket={ticket} />}
+      {testChoice !== null && (
+        <div className={styles.fact}>
+          <Switch label={t("workbench.testChoice.label")} checked={testChoice.isTested} disabled={testChoice.lock !== null || savingTest !== undefined} onChange={onTestChoice} />
+          <p className={styles.muted}>{ticketTestHint(testChoice, { entry: card.entry?.test ?? null, isOrchestrated: isOrchestrated(ticket), base: checkoutBranch })}</p>
+        </div>
+      )}
       {/* FR-76: a review waiting on the person, and « Relire », which opens its session's review. */}
       {ticket !== null && reviewWaitOf(ticket) !== null && (
         <p className={styles.detailMeta}>
@@ -189,7 +207,8 @@ export function TicketDetail({
                 checkoutBranch={checkoutBranch}
                 summary={t("workbench.devLaunch.toAgent", { subject: card.number === null ? card.title : `#${String(card.number)} ${card.title}` })}
                 orchestrator={{ devBlock: launchBlock, block: orchestratorBlock, project: projectName, subject: card.number === null ? card.title : `#${String(card.number)} ${card.title}` }}
-                onLaunch={(launch, _place, mode) => onAction(action, launch, mode)}
+                isTested={testPresetOf(ticket, isTestQueueOn)}
+                onLaunch={(launch, _place, mode, isTested) => onAction(action, launch, mode, isTested)}
               />
             ) : (
             <Button

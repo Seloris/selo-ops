@@ -194,6 +194,11 @@ export function shownOutputStyleOf(settings: ProjectSettings, saving: ProjectCha
   return style === null ? INHERIT : outputStyleOf(style);
 }
 
+// projects FR-26, `settings` BR-41: « File de test », the project's own, never « Hérité ».
+export const TEST_QUEUE = ["off", "on"] as const;
+export const shownTestQueueOf = (settings: ProjectSettings, saving: ProjectChanges | undefined): (typeof TEST_QUEUE)[number] =>
+  (saving?.SELO_TEST_QUEUE !== undefined ? saving.SELO_TEST_QUEUE === "on" : settings.isTestQueueOn) ? "on" : "off";
+
 // projects FR-26: « Branche cible » as the API takes it (the selo plugin's rule), so a refused name is said in French.
 export const isBranchName = (name: string) => /^[\w][\w./-]*$/u.test(name) && !name.includes("..") && !name.endsWith(".lock") && !name.endsWith("/");
 

@@ -57,7 +57,7 @@ export interface GitDiffReader {
   followRewrite(root: string, commits: readonly { sha: string; subject: string }[]): Promise<Map<string, string>>;
   // `session` BR-56: the latest 500 first-parent commits of `ref` (a full ref or HEAD), newest first, each with its committer time.
   firstParentLog(root: string, ref: string): Promise<{ sha: string; subject: string; at: string }[]>;
-  // `projects` FR-18: each line of a file in the working tree, or at `rev` (a hex sha, then `^`s), with the commit that wrote it.
+  // `projects` FR-18: each line of a file in the working tree, or at `rev` (a hex sha, then `^`s, or a branch's full ref), with the commit that wrote it.
   blame(root: string, file: string, rev?: string): Promise<BlameLine[]>;
   // `workbench` FR-26: `count` first-parent commits of `ref` changing `file`, newest first, after `skip` of them, each with
   // the lines it adds to the file.
@@ -369,7 +369,7 @@ export function createGitDiffReader(): GitDiffReader {
     },
 
     async blame(root, file, rev) {
-      if (rev !== undefined && !/^[0-9a-f]{4,40}\^*$/i.test(rev)) throw new GitFailedError();
+      if (rev !== undefined && !/^(?:[0-9a-f]{4,40}\^*|refs\/heads\/(?!.*\.\.)[\w./-]+)$/i.test(rev)) throw new GitFailedError();
       const res = await git(root, ["blame", "--porcelain", ...(rev === undefined ? [] : [rev]), "--", file]);
       if (res.code !== 0) throw new GitFailedError();
       return parseBlame(wholeLines(res));

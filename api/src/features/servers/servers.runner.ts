@@ -60,7 +60,7 @@ export const runEnv = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv 
 
 const norm = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 export const mainOf = (root: string) => root.replace(/[\\/]\.claude[\\/]worktrees[\\/][^\\/]+[\\/]?$/i, "");
-const isOlder = (version: string, than: string) => version.localeCompare(than, "en", { numeric: true }) < 0;
+export const isOlder = (version: string, than: string) => version.localeCompare(than, "en", { numeric: true }) < 0;
 
 const installSchema = z.object({ installPath: z.string(), version: z.string(), scope: z.string().nullish(), projectPath: z.string().nullish() });
 

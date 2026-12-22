@@ -31,6 +31,23 @@
 //       to resolve and `git add`; run it again after), then squashes the branch again onto the base (`reset --soft` +
 //       one commit: the entry's subject and body, the ids `spec-check --renumber` moved renamed in its Spec: line, the
 //       note appended; the files it wrote staged) and registers it again as `add` does
+//   free {worktree}           the test queue (rules-landing.md, A branch under test): its worktree and, detached, its
+//       companion's removed, both branches kept, the entry's `freedAt` set, so the main checkout can take the branch.
+//       Never forced: a file not committed (exit 5, `files`), a branch moved since its entry (4), a merge under way, a
+//       live run or session, a lock not provably stale (1, the reason). Already freed: said
+//   restore {worktree}        that worktree made again, at the same path on the same branch, with its companion's
+//   test {worktree}           from the main checkout on the base branch: the branch itself taken there (its worktree
+//       freed first), a `.selo/` clone on the companion's branch with it, the vault's worktree at `.selo/` when the
+//       branch holds selo work or `.planning/` lies in the home (the vault itself never changes branch); then updated:
+//       the base merged, squashed again onto it, registered again. A conflict: exit 3, the checkout left mid-merge on
+//       the branch; resolved and `git add`ed there, `test` again concludes. Files not committed: exit 5, nothing
+//       changed, but those Selo Ops writes itself (CARRIED), carried along unless the branch holds another version
+//   untest {worktree} [--abort]  the main checkout put back on the base branch, the branch and its entry kept; an update
+//       under way: exit 3, or with --abort undone (the branch back at its entry's commit)
+//       These four print the entry and an `action`; a refusal, `{worktree, action, reason, files?, conflicts?}`
+//   `add` and `resync` run in the main checkout on a registered branch keep the entry's worktree, path, rank and
+//       message: the commits made on top are squashed under it, their `Spec:` ids joined (joinSpecs); `workSha`, as
+//       after any `resync`: the commit the work's own session registered, which the new one rewrites
 //   land {worktree}… [--yes]  step 4, run from the checkout of the base branch, each name (a worktree, or its branch)
 //       in order, stopping at the first failure; `prune` first (without --yes: what it would prune, on stderr).
 //       Checks: the entry exists, its branch is still at its sha, its files (and, under `changelog: fragments`,
@@ -68,14 +85,15 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { companionBranchOf, findRoot, HOME_RECORD, homeRecord, MANIFEST_FILE, readManifest, SELO_HOME, VAULT_DIR } from "./manifest.mjs";
-import { normRoot, seloDir, withLock } from "./slots.mjs";
+import { companionBranchOf, findRoot, headBranch, HOME_RECORD, homeRecord, MANIFEST_FILE, readManifest, SELO_HOME, VAULT_DIR } from "./manifest.mjs";
+import { isLive, normRoot, readSlots, seloDir, withLock } from "./slots.mjs";
 import { checkSpec, renumberLine } from "./spec-check.mjs";
 import { liveSession, normalize, worktreeUnlock } from "./worktree-unlock.mjs";
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const tryGit = (cwd, ...args) => spawnSync("git", args, { cwd, encoding: "utf8" });
 
+const claudeHome = () => process.env.SELO_CLAUDE_HOME || join(homedir(), ".claude");
 const landingsDir = (cwd) => join(seloDir(cwd), "landings");
 // Every lock on the landings folder: a waiter judges staleness by age, so a live landing's merge must outlast it.
 const lock = (dir, fn) => withLock(dir, fn, { timeoutMs: 120000, staleMs: 600000 });
@@ -168,15 +186,26 @@ const today = () => {
 };
 const TEMPLATE = fileURLToPath(new URL("../templates/changelog.md", import.meta.url));
 
-export const add = (path, { base, blueprint, changelog }) => {
+export const add = (path, options) => {
   const top = git(path, "rev-parse", "--show-toplevel");
+  // The main checkout on a registered worktree's branch (under test): the entry stays its worktree's.
+  const kept = isMain(top) ? list(top).find((e) => e.branch === headBranch(top) && isElsewhere(e, top)) : null;
+  if (kept) settle(top, kept, changelogOf(top, path));
+  return register(path, top, options, kept);
+};
+
+// Registered from a worktree, not from the checkout `top` itself.
+const isElsewhere = (entry, top) => entry.path !== normRoot(top);
+
+// `kept`: the entry the main checkout keeps; `work`: the one whose commit this one rewrites (`workSha`).
+const register = (path, top, { base, blueprint, changelog }, kept = null, work = kept) => {
   const branch = git(top, "branch", "--show-current");
   if (!branch) throw new Error(`${path} has no branch checked out`);
   if (branch === base) throw new Error(`${top} is the checkout of ${base}: register a worktree's branch`);
   const dir = landingsDir(top);
   const entry = {
-    worktree: basename(top),
-    path: normRoot(top),
+    worktree: kept?.worktree ?? basename(top),
+    path: kept?.path ?? normRoot(top),
     branch,
     baseBranch: base,
     sha: git(top, "rev-parse", "--short", "HEAD"),
@@ -184,14 +213,17 @@ export const add = (path, { base, blueprint, changelog }) => {
     body: git(top, "log", "-1", "--format=%b"),
     // refs/heads: a remote or tag named like the base branch makes the bare name ambiguous.
     files: git(top, "diff", "--name-only", "--no-renames", `refs/heads/${base}...HEAD`).split(/\r?\n/).filter(Boolean),
-    readyAt: new Date().toISOString(),
+    readyAt: kept?.readyAt ?? new Date().toISOString(),
     status: "ready",
     reason: null,
+    ...(kept?.freedAt && { freedAt: kept.freedAt }),
+    ...(work && { workSha: work.workSha ?? work.sha }),
   };
   const cl = changelogOf(top, path);
   // A detached project: the companion's worktree, on the same branch, squashed too; null when its branch adds nothing.
   let companion = null;
-  if (cl.companion) {
+  if (kept && cl.companion && !companionHere(top, cl)) companion = kept.companion ?? null; // the vault itself: untouched
+  else if (cl.companion) {
     const ctop = cl.companion.top;
     const cbranch = git(ctop, "branch", "--show-current");
     if (cbranch !== cl.companion.branch(branch)) throw new Error(`the companion worktree ${normRoot(ctop)} is on ${cbranch || "a detached HEAD"}, not ${cl.companion.branch(branch)}`);
@@ -203,7 +235,9 @@ export const add = (path, { base, blueprint, changelog }) => {
   const fromFragment = fragment?.status === 0 ? fragmentEntries(fragment.stdout, side.cl.fragment(entry.worktree)).join("\n") : null;
   return lock(dir, () => {
     const old = existsSync(file(dir, entry.worktree)) ? read(dir, entry.worktree) : {};
-    return write(dir, { ...entry, ...(cl.companion && { companion }), changelog: fromFragment ?? changelog ?? old.changelog ?? null, blueprint: blueprint ?? old.blueprint ?? null });
+    // The review asked for this very commit stays; a new commit asks its own.
+    const review = old.sha === entry.sha && old.review !== undefined ? { review: old.review } : {};
+    return write(dir, { ...entry, ...review, ...(cl.companion && { companion }), changelog: fromFragment ?? changelog ?? old.changelog ?? null, blueprint: blueprint ?? old.blueprint ?? null });
   });
 };
 
@@ -221,6 +255,12 @@ export const companion = (path) => {
   const home = manifest.companion;
   const target = join(resolve(path), SELO_HOME);
   if (resolve(target) === resolve(home)) throw new Error(`${normRoot(main)} is the base checkout: its companion is ${SELO_HOME} itself`);
+  return addCompanion(manifest, top, target, branch);
+};
+
+// `reuse`: a registered branch, whose companion branch is its own work whatever the project's branch adds.
+const addCompanion = (manifest, top, target, branch, { reuse = false } = {}) => {
+  const home = manifest.companion;
   const cbranch = companionBranchOf(manifest, branch);
   if (existsSync(target)) return { path: normRoot(target), branch: cbranch, action: "exists" };
   const base = manifest.companionBranch;
@@ -232,7 +272,7 @@ export const companion = (path) => {
   // An old companion branch of the same name holds selo work of an earlier work: reused only when it adds nothing, or
   // when the project's branch adds something too (the same work, its companion worktree made again).
   const ahead = (cwd, b) => Number(tryGit(cwd, "rev-list", "--count", `refs/heads/${base}..refs/heads/${b}`).stdout.trim() || 0);
-  if (known && ahead(home, cbranch) > 0 && ahead(top, branch) === 0)
+  if (!reuse && known && ahead(home, cbranch) > 0 && ahead(top, branch) === 0)
     throw new Error(`the companion's branch ${cbranch} already holds ${ahead(home, cbranch)} commit(s) beyond ${base}, an earlier work's selo files: land or delete it (\`git -C ${normRoot(home)} branch -D ${cbranch}\`, from the base checkout, once checked), or name this worktree otherwise`);
   git(home, "worktree", "add", "-q", target, ...(known ? [cbranch] : ["-b", cbranch, `refs/heads/${base}`]));
   return { path: normRoot(target), branch: cbranch, action: known ? "added on its branch" : "added" };
@@ -334,6 +374,334 @@ class LandError extends Error {
   }
 }
 
+// ---- The test queue (rules-landing.md, A branch under test): a registered branch tested in the main checkout ----
+
+const lines = (out) => out.split(/\r?\n/).filter(Boolean);
+const isMain = (top) => normalize(git(top, "rev-parse", "--absolute-git-dir")) === normalize(git(top, "rev-parse", "--path-format=absolute", "--git-common-dir"));
+const entryOf = (top, name) => {
+  const entry = findEntry(top, name);
+  if (!entry) throw new LandError("missing", `no landing entry for ${name}`);
+  return entry;
+};
+const mainCheckout = (cwd) => {
+  const top = git(cwd, "rev-parse", "--show-toplevel");
+  if (!isMain(top)) throw new Error(`run from the main checkout, not the worktree ${normRoot(top)}`);
+  return top;
+};
+// The companion's repository when it lies in this checkout: a `.selo/` clone, or the vault's worktree a test put there;
+// null attached, or when the companion is the vault itself.
+const companionHere = (top, cl) => (cl.companion && resolve(cl.companion.top) === resolve(join(top, SELO_HOME)) ? cl.companion.top : null);
+
+// The files Selo Ops writes in the checkout and never commits (`ticket` BR-01, `todo` BR-01, BR-05).
+const CARRIED = /(?:^|\/)\.planning\/(?:tickets\.json|todo\.md|ideas\.md)$/;
+
+// The files of a repository not committed, new ones included: `{file, change, unstaged}`, change modified, new or deleted.
+const uncommitted = (repo) => {
+  const out = tryGit(repo, "status", "--porcelain", "-z", "-uall", "--no-renames");
+  if (out.status !== 0) throw new Error(out.stderr?.trim() || `git status failed in ${repo}`); // never read as clean
+  return out.stdout.split("\0").filter(Boolean).map((l) => {
+    const xy = l.slice(0, 2);
+    return { file: l.slice(3), change: xy === "??" || xy[0] === "A" ? "new" : xy.includes("D") ? "deleted" : "modified", unstaged: xy[1] !== " " };
+  });
+};
+const unmergedIn = (s) => lines(git(s.repo, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=U")).map((f) => s.prefix + f);
+// Those that block: all but the carried ones, which block only when the commit `to` holds another version than HEAD
+// (git cannot carry them to it).
+const blocking = (repo, to = null) => {
+  const files = uncommitted(repo);
+  const carried = files.filter((f) => CARRIED.test(f.file)).map((f) => f.file);
+  const other = to && carried.length ? new Set(lines(git(repo, "-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", "HEAD", to, "--", ...carried))) : new Set();
+  return files.filter((f) => !carried.includes(f.file) || other.has(f.file));
+};
+const refuseDirty = (where, files) => {
+  if (files.length) throw new LandError("dirty", `files not committed in ${where}: ${files.map((f) => f.file).join(", ")}`, { files: files.map(({ file, change }) => ({ file, change })) });
+};
+const from = (prefix, files) => files.map((f) => ({ ...f, file: prefix + f.file }));
+
+// The merge, rebase or cherry-pick a repository is in the middle of, or null.
+const midState = (repo) => {
+  const dir = git(repo, "rev-parse", "--absolute-git-dir");
+  return [["MERGE_HEAD", "mid-merge"], ["rebase-merge", "mid-rebase"], ["rebase-apply", "mid-rebase"], ["CHERRY_PICK_HEAD", "mid-cherry-pick"]].find(([f]) => existsSync(join(dir, f)))?.[1] ?? null;
+};
+
+// The ids of the `Spec:` lines of `bodies` joined to `body`'s own line: an id the work added stays added when a later
+// commit edits it and goes when one removes it; else the later mark wins. No id in `bodies`: `body` as it is.
+export const joinSpecs = (body, bodies) => {
+  const idsOf = (text) =>
+    [...text.matchAll(/^[ \t]*Spec:[ \t]*(.*)$/gm)].flatMap(([, line]) =>
+      line.split("·").flatMap((group) => {
+        const [slug, ...rest] = group.trim().split(/\s+/);
+        return rest.map((t) => /^([+~-])((?:FR|BR|US|Q)-\d+)$/.exec(t)).filter(Boolean).map(([, op, id]) => ({ slug, op, id }));
+      }));
+  const added = bodies.flatMap(idsOf);
+  if (!added.length) return body;
+  const groups = new Map();
+  for (const { slug, op, id } of [...idsOf(body), ...added]) {
+    const group = groups.get(slug) ?? groups.set(slug, new Map()).get(slug);
+    if (group.get(id) !== "+") group.set(id, op);
+    else if (op === "-") group.delete(id);
+  }
+  const text = [...groups].filter(([, g]) => g.size).map(([slug, g]) => `${slug} ${[...g].map(([id, op]) => op + id).join(" ")}`).join(" · ");
+  const line = `Spec: ${text || "none (added, then removed)"}`;
+  let placed = false;
+  const kept = body.split("\n").flatMap((l) => (!/^[ \t]*Spec:/.test(l) ? [l] : placed ? [] : ((placed = true), [line])));
+  return placed ? kept.join("\n") : [body, line].filter(Boolean).join("\n\n");
+};
+
+// The registered branch checked out in the main checkout `top` (and its companion's there) brought to one commit under
+// the work's own message: the commits made on top of the entry's folded in; with `merge`, its base merged first (every
+// side before any squash, a conflict: exit 3, left mid-merge, concluded by a second run). Nothing to do: untouched.
+const settle = (top, entry, cl, { merge = false, note = null } = {}) => {
+  const ctop = companionHere(top, cl);
+  const sides = [{ repo: top, prefix: "", entry, specs: !cl.companion || Boolean(cl.planning) }];
+  if (ctop) sides.push({ repo: ctop, prefix: `${SELO_HOME}/`, specs: true, entry: companionEntry(entry, cl) ?? { baseBranch: cl.companion.base, branch: cl.companion.branch(entry.branch), files: [] } });
+  for (const s of sides) {
+    const current = headBranch(s.repo);
+    if (current !== s.entry.branch) throw new Error(`${normRoot(s.repo)} is on ${current ?? "a detached HEAD"}, not ${s.entry.branch}`);
+    const state = midState(s.repo);
+    if (state === "mid-merge") {
+      const conflicts = unmergedIn(s);
+      if (conflicts.length || !merge) throw new LandError("conflict", conflicts.length ? `unresolved conflicts: ${conflicts.join(", ")}` : "an update is under way: `test` again concludes it", { conflicts });
+    } else if (state) throw new Error(`${normRoot(s.repo)} is ${state}`);
+    s.merging = state === "mid-merge";
+    s.log = renumberLog(s.repo);
+  }
+  refuseDirty("the main checkout", sides.flatMap((s) => from(s.prefix, blocking(s.repo).filter((f) => !s.log.written.has(f.file) && !(s.merging && !f.unstaged)))));
+  for (const s of sides) {
+    // Carried files another tool staged: never swept into the work's commit.
+    const staged = uncommitted(s.repo).map((f) => f.file).filter((f) => CARRIED.test(f));
+    if (staged.length && !s.merging) git(s.repo, "reset", "-q", "--", ...staged);
+    const base = `refs/heads/${s.entry.baseBranch}`;
+    s.merged = s.merging;
+    if (s.merging) git(s.repo, "commit", "--no-edit");
+    if (merge && tryGit(s.repo, "merge-base", "--is-ancestor", base, "HEAD").status !== 0) {
+      const out = tryGit(s.repo, "merge", "--no-edit", base);
+      if (out.status !== 0) {
+        const conflicts = unmergedIn(s);
+        if (conflicts.length) throw new LandError("conflict", `conflicts: ${conflicts.join(", ")}`, { conflicts });
+        throw new Error(out.stderr.trim() || out.stdout.trim() || "git merge failed");
+      }
+      s.merged = true;
+    }
+    s.onto = git(s.repo, "merge-base", base, "HEAD");
+  }
+  for (const s of sides) {
+    const { repo, onto, log } = s;
+    const registered = s.entry.sha && s.entry.files.length > 0;
+    const range = ["--no-merges", "HEAD", `^refs/heads/${s.entry.baseBranch}`, ...(registered ? [`^${s.entry.sha}`] : [])];
+    const asRegistered = registered ? git(repo, "rev-parse", "HEAD").startsWith(s.entry.sha) : Number(git(repo, "rev-list", "--count", `${onto}..HEAD`)) <= 1;
+    if (asRegistered && !s.merged && !log.renumbers.length && !(note && s.specs)) continue;
+    if (!log.renumbers.length && tryGit(repo, "diff", "--quiet", onto, "HEAD").status === 0) {
+      git(repo, "reset", "--soft", onto); // nothing left of this side's work
+      continue;
+    }
+    const bodies = git(repo, "log", "--reverse", "--format=%b%x00", ...range).split("\0");
+    // A side the entry had nothing on: its last commit's message is the work's.
+    const own = registered ? s.entry : { subject: git(repo, "log", "-1", "--format=%s", ...range), body: git(repo, "log", "-1", "--format=%b", ...range) };
+    squashAgain(repo, { subject: own.subject, body: s.specs ? joinSpecs(own.body ?? "", bodies) : own.body }, s.specs ? note : null, onto, log);
+  }
+};
+
+// The project's worktree and its companion's removed, their branches kept; `entry` returned with `freedAt`. Every check
+// before either is touched. Called under the lock.
+const freeWorktree = (entry, top, cl, home) => {
+  const freed = () => write(landingsDir(top), { ...entry, freedAt: entry.freedAt ?? new Date().toISOString() });
+  const wt = entry.path;
+  const cwt = join(wt, SELO_HOME);
+  const forget = () => [top, cl.companion?.top].filter(Boolean).forEach((repo) => tryGit(repo, "worktree", "prune"));
+  // Freed before, a process holding its folder then: what is left of it is no worktree any more.
+  if (entry.freedAt && !isListed(top, wt)) dropLeftover(wt);
+  if (!existsSync(wt) || (entry.freedAt && !isListed(top, wt))) {
+    try {
+      worktreeUnlock(wt, { cwd: top, home }); // a lock keeps git's record of a folder already gone
+    } catch {
+      // git no longer lists it
+    }
+    forget();
+    return freed();
+  }
+  if (normalize(realpathSync.native(git(wt, "rev-parse", "--show-toplevel"))) !== normalize(realpathSync.native(wt))) throw new Error(`${wt} is no worktree`);
+  const hasCompanion = cl.companion && existsSync(cwt);
+  const sides = [{ repo: wt, prefix: "", branch: entry.branch, sha: entry.sha }];
+  if (hasCompanion) sides.push({ repo: cwt, prefix: `${SELO_HOME}/`, branch: cl.companion.branch(entry.branch), sha: entry.companion?.sha });
+  for (const s of sides) {
+    const state = midState(s.repo);
+    if (state) throw new Error(`${normRoot(s.repo)} is ${state}`);
+    if (headBranch(s.repo) !== s.branch) throw new Error(`${normRoot(s.repo)} is on ${headBranch(s.repo) ?? "a detached HEAD"}, not ${s.branch}`);
+  }
+  refuseDirty(wt, sides.flatMap((s) => from(s.prefix, uncommitted(s.repo))));
+  // No commit of the companion's on the entry: its branch must still add nothing.
+  const moved = (s) => (s.sha ? !git(s.repo, "rev-parse", "HEAD").startsWith(s.sha) : tryGit(s.repo, "diff", "--quiet", `refs/heads/${cl.companion.base}...HEAD`).status !== 0);
+  if (sides.some(moved)) throw new LandError("moved", "branch moved since the entry");
+  if (readSlots(seloDir(top)).some((r) => r.root === wt && isLive(r))) throw new Error(`its app runs in ${wt}`);
+  const live = liveSession(normalize(realpathSync.native(wt)), home);
+  if (live) throw new Error(live);
+  const unlock = worktreeUnlock(wt, { cwd: top, home });
+  if (unlock.message.startsWith("kept:")) throw new Error(unlock.message);
+  if (hasCompanion) dropWorktree(cl.companion.top, cwt);
+  try {
+    dropWorktree(top, wt);
+  } catch (e) {
+    if (hasCompanion) addCompanion(readManifest(top), top, cwt, entry.branch, { reuse: true });
+    throw e;
+  }
+  return freed();
+};
+
+const isListed = (repo, path) => lines(git(repo, "worktree", "list", "--porcelain")).some((l) => l.startsWith("worktree ") && normalize(l.slice(9)) === normalize(path));
+const dropLeftover = (path) => {
+  try {
+    rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    // still held: the next command on it tries again
+  }
+};
+
+// `git worktree remove`, never forced. Git forgets the worktree even when Windows holds one of its files: what is left
+// of its folder, checked clean before, is then deleted, or left to `restore` when it is still held.
+const dropWorktree = (repo, path) => {
+  const rm = tryGit(repo, "worktree", "remove", path);
+  if (rm.status === 0) return;
+  if (isListed(repo, path)) throw new Error(rm.stderr.trim());
+  dropLeftover(path);
+};
+
+export const free = (name, { cwd = process.cwd(), home = claudeHome() } = {}) => {
+  const top = mainCheckout(cwd);
+  return lock(landingsDir(top), () => {
+    const entry = entryOf(top, name);
+    if (entry.freedAt && !existsSync(entry.path)) return { ...entry, action: "already freed" };
+    return { ...freeWorktree(entry, top, changelogOf(top, cwd), home), action: "freed" };
+  });
+};
+
+export const restore = (name, { cwd = process.cwd() } = {}) => {
+  const top = git(cwd, "rev-parse", "--show-toplevel");
+  return lock(landingsDir(top), () => {
+    const { freedAt, ...entry } = entryOf(top, name);
+    const wt = entry.path;
+    if (headBranch(top) === entry.branch) throw new Error(`${entry.branch} is under test in ${normRoot(top)}: its worktree is made again after the test`);
+    if (tryGit(top, "rev-parse", "-q", "--verify", `refs/heads/${entry.branch}`).status !== 0) throw new Error(`the branch ${entry.branch} is gone`);
+    tryGit(top, "worktree", "prune");
+    const there = existsSync(join(wt, ".git")) && isListed(top, wt); // a leftover may hold its `.git` file still
+    if (!there) {
+      if (existsSync(wt) && freedAt) rmSync(wt, { recursive: true, force: true }); // what `free` could not delete
+      git(top, "worktree", "add", "-q", wt, entry.branch);
+    }
+    const manifest = findRoot(cwd) ? readManifest(cwd) : null;
+    if (manifest?.detached) addCompanion(manifest, wt, join(wt, relative(top, manifest.root), SELO_HOME), entry.branch, { reuse: true });
+    return { ...write(landingsDir(top), entry), action: there ? "exists" : "restored" };
+  });
+};
+
+const switchTo = (repo, branch, base) => {
+  const known = tryGit(repo, "rev-parse", "-q", "--verify", `refs/heads/${branch}`).status === 0;
+  git(repo, "switch", "-q", "--no-guess", ...(known ? [branch] : ["-c", branch, `refs/heads/${base}`]));
+};
+// Several repositories switched, or none: a failure puts those already done back.
+const switchAll = (moves) => {
+  const done = [];
+  try {
+    for (const m of moves) {
+      m.go();
+      done.push(m);
+    }
+  } catch (e) {
+    for (const m of done.reverse()) m.back();
+    throw e;
+  }
+};
+
+// The project's checkout and, in a `.selo/` clone, its companion's: the branch and the base each switches between.
+const switchSides = (top, entry, cl) => [
+  { repo: top, prefix: "", branch: entry.branch, base: entry.baseBranch },
+  ...(cl.companion && !cl.companion.vault ? [{ repo: cl.companion.top, prefix: `${SELO_HOME}/`, branch: cl.companion.branch(entry.branch), base: cl.companion.base }] : []),
+];
+
+// The branch taken by the main checkout, under the lock: every check first, then its worktree freed, then the switch.
+const take = (name, top, cwd, home) => {
+  const entry = entryOf(top, name);
+  inBase(top, entry);
+  const cl = changelogOf(top, cwd);
+  const sides = switchSides(top, entry, cl);
+  if (tryGit(top, "rev-parse", "-q", "--verify", `refs/heads/${entry.branch}`).status !== 0) throw new Error(`the branch ${entry.branch} is gone`);
+  for (const s of sides) {
+    const state = midState(s.repo);
+    if (state) throw new Error(`${normRoot(s.repo)} is ${state}`);
+    if (headBranch(s.repo) !== s.base) throw new Error(`${normRoot(s.repo)} is on ${headBranch(s.repo) ?? "a detached HEAD"}, not ${s.base}`);
+    s.known = tryGit(s.repo, "rev-parse", "-q", "--verify", `refs/heads/${s.branch}`).status === 0;
+  }
+  // The vault keeps its branch: the checkout gets the companion's worktree when the test needs its selo files.
+  const target = cl.companion?.vault && (entry.companion || !cl.planning) ? join(top, SELO_HOME) : null;
+  if (target && existsSync(target)) throw new Error(`${normRoot(target)} is already there: the companion's worktree cannot be made`);
+  refuseDirty("the main checkout", sides.flatMap((s) => from(s.prefix, blocking(s.repo, s.known ? `refs/heads/${s.branch}` : null))));
+  const manifest = target ? readManifest(cwd) : null;
+  if (!entry.freedAt || existsSync(entry.path)) freeWorktree(entry, top, cl, home);
+  switchAll([
+    ...sides.map((s) => ({ go: () => switchTo(s.repo, s.branch, s.base), back: () => switchTo(s.repo, s.base) })),
+    ...(target ? [{ go: () => addCompanion(manifest, top, target, entry.branch, { reuse: true }), back: () => {} }] : []),
+  ]);
+};
+
+export const testBranch = async (name, { cwd = process.cwd(), home = claudeHome() } = {}) => {
+  const top = mainCheckout(cwd);
+  if (headBranch(top) !== entryOf(top, name).branch) await lock(landingsDir(top), () => take(name, top, cwd, home));
+  return { ...(await updateHere(entryOf(top, name), top, cwd)), action: "testing" };
+};
+
+const updateHere = (entry, top, cwd, note = null) => {
+  settle(top, entry, changelogOf(top, cwd), { merge: true, note });
+  return register(cwd, top, { base: entry.baseBranch }, entry);
+};
+
+// An update not finished, undone: the merge under way, or concluded and not squashed yet, the branch back at its commit.
+// What was edited beyond the files the merge brings blocks, named, before anything is undone.
+const undoUpdate = (sides) => {
+  for (const s of sides) {
+    s.merging = midState(s.repo) === "mid-merge";
+    const files = s.merging ? new Set(lines(git(s.repo, "-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", "HEAD...MERGE_HEAD"))) : new Set();
+    const all = blocking(s.repo);
+    s.brought = all.filter((f) => files.has(f.file)).map((f) => f.file);
+    s.others = all.filter((f) => !files.has(f.file));
+  }
+  refuseDirty("the main checkout", sides.flatMap((s) => from(s.prefix, s.others)));
+  for (const s of sides) {
+    if (s.merging) {
+      if (s.brought.length) git(s.repo, "add", "-A", "--", ...s.brought); // merge --abort keeps nothing of them
+      git(s.repo, "merge", "--abort");
+    } else if (s.sha && tryGit(s.repo, "rev-parse", "-q", "--verify", "HEAD^2").status === 0 && git(s.repo, "rev-parse", "HEAD^1").startsWith(s.sha)) git(s.repo, "reset", "-q", "--keep", "HEAD^1");
+  }
+};
+
+export const untest = (name, { cwd = process.cwd(), abort = false } = {}) => {
+  const top = mainCheckout(cwd);
+  return lock(landingsDir(top), () => {
+    const entry = entryOf(top, name);
+    const cl = changelogOf(top, cwd);
+    const current = headBranch(top);
+    if (current !== entry.branch && current !== entry.baseBranch) throw new Error(`the main checkout is on ${current ?? "a detached HEAD"}, not ${entry.branch}`);
+    // Those still on the branch: a run stopped halfway is finished by the next.
+    const sides = switchSides(top, entry, cl).filter((s) => headBranch(s.repo) === s.branch);
+    const vaultWt = cl.companion?.vault && companionHere(top, cl);
+    const all = [...sides, ...(vaultWt ? [{ repo: vaultWt, prefix: `${SELO_HOME}/` }] : [])];
+    for (const s of all) s.sha = s.prefix ? entry.companion?.sha : entry.sha;
+    if (abort) undoUpdate(all);
+    for (const s of all) {
+      const state = midState(s.repo);
+      if (state === "mid-merge") throw new LandError("conflict", "an update is under way: conclude it (`test`), or undo it (`untest --abort`)", { conflicts: unmergedIn(s) });
+      if (state) throw new Error(`${normRoot(s.repo)} is ${state}`);
+    }
+    // The vault's worktree goes: nothing in it is carried.
+    refuseDirty("the main checkout", all.flatMap((s) => from(s.prefix, s.base ? blocking(s.repo, `refs/heads/${s.base}`) : uncommitted(s.repo))));
+    const manifest = vaultWt ? readManifest(cwd) : null;
+    switchAll([
+      ...(vaultWt ? [{ go: () => dropWorktree(cl.companion.vault, vaultWt), back: () => addCompanion({ ...manifest, companion: cl.companion.vault }, top, vaultWt, entry.branch, { reuse: true }) }] : []),
+      ...sides.map((s) => ({ go: () => switchTo(s.repo, s.base), back: () => switchTo(s.repo, s.branch) })),
+    ]);
+    return { ...entry, action: all.length ? "untested" : "already on the base" };
+  });
+};
+
 const SHEET = /(?:^|\/)\.planning\/(?:pages\/.+|domain\/[^/]+)\.md$/;
 
 // The checks of step 4, nothing written: the branch where the entry left it, its files (and the changelog it will
@@ -430,11 +798,12 @@ export const prune = (cwd = process.cwd(), { dryRun = false } = {}) => {
 // `git add`ed there, then resync again concludes it.
 export const resync = async (name, { note, cwd = process.cwd() } = {}) => {
   const top = git(cwd, "rev-parse", "--show-toplevel");
-  const entry = findEntry(top, name);
-  if (!entry) throw new LandError("missing", `no landing entry for ${name}`);
+  const entry = entryOf(top, name);
+  // Under test: resynced where it is.
+  if (headBranch(top) === entry.branch && isMain(top) && isElsewhere(entry, top)) return updateHere(entry, top, cwd, note);
   inBase(top, entry);
   const wt = entry.path;
-  if (!existsSync(wt)) throw new Error(`the worktree ${wt} is gone`);
+  if (!existsSync(wt)) await restore(name, { cwd }); // freed for a test, or removed
   // A detached project: the companion's worktree too, every merge before any squash, so a conflict on either side
   // leaves both branches where a second run finds them (the entry's sha, or a merge concluded on it).
   // The note is selo's: never in a detached project's own commit, but under `planning: project` (BR-41), whose specs
@@ -446,20 +815,23 @@ export const resync = async (name, { note, cwd = process.cwd() } = {}) => {
   if (entry.companion) sides.push({ wt: join(wt, ".selo"), entry: companionEntry(entry, cl), note });
   const squashes = sides.map((s) => prepareResync(s.wt, s.entry, s.note));
   for (const squash of squashes) squash();
-  return add(wt, { base: entry.baseBranch });
+  return register(wt, wt, { base: entry.baseBranch }, null, entry);
+};
+
+// The ids and files spec-check --renumber logged: the Spec: line's renames, and the only edits staged here.
+const renumberLog = (wt) => {
+  const path = join(git(wt, "rev-parse", "--absolute-git-dir"), "selo-renumbered.json");
+  const renumbers = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : [];
+  return { path, renumbers, written: new Set(renumbers.flatMap((r) => r.files ?? [])) };
 };
 
 // One repository of a resync: checks and merge now; the squash it returns runs once every side merged.
 const prepareResync = (wt, entry, note) => {
   const base = `refs/heads/${entry.baseBranch}`;
-  const lines = (out) => out.split(/\r?\n/).filter(Boolean);
   const unmerged = () => lines(git(wt, "diff", "--name-only", "--diff-filter=U"));
   const contains = () => tryGit(wt, "merge-base", "--is-ancestor", base, "HEAD").status === 0;
   const rev = (r) => tryGit(wt, "rev-parse", "-q", "--verify", r);
-  // The ids and files spec-check --renumber logged: the Spec: line's renames, and the only edits staged here.
-  const log = join(git(wt, "rev-parse", "--absolute-git-dir"), "selo-renumbered.json");
-  const renumbers = existsSync(log) ? JSON.parse(readFileSync(log, "utf8")) : [];
-  const written = new Set(renumbers.flatMap((r) => r.files ?? []));
+  const log = renumberLog(wt);
   const merging = rev("MERGE_HEAD").status === 0;
   // The branch must be the registered one: at the entry's sha, or a merge concluded on top of it.
   const isSha = (r) => rev(r).stdout.trim().startsWith(entry.sha);
@@ -469,7 +841,7 @@ const prepareResync = (wt, entry, note) => {
     if (files.length) throw new LandError("conflict", `unresolved conflicts: ${files.join(", ")}`, { conflicts: files });
   }
   // Other tracked edits in the worktree are not this landing's: never swept into the squash.
-  const dirty = [...lines(git(wt, "diff", "--name-only")), ...(merging ? [] : lines(git(wt, "diff", "--cached", "--name-only")))].filter((f) => !written.has(f));
+  const dirty = [...lines(git(wt, "diff", "--name-only")), ...(merging ? [] : lines(git(wt, "diff", "--cached", "--name-only")))].filter((f) => !log.written.has(f));
   if (dirty.length) throw new LandError("dirty", `dirty files in the worktree: ${[...new Set(dirty)].join(", ")}`);
   if (merging) git(wt, "commit", "--no-edit");
   else if (!contains()) {
@@ -482,10 +854,10 @@ const prepareResync = (wt, entry, note) => {
   }
   // step 3's reset --soft onto a base the branch does not contain would silently revert the other work
   if (!contains()) throw new Error(`${entry.branch} does not contain ${entry.baseBranch}`);
-  return () => squashAgain(wt, entry, note, base, renumbers, written, log);
+  return () => squashAgain(wt, entry, note, base, log);
 };
 
-const squashAgain = (wt, entry, note, base, renumbers, written, log) => {
+const squashAgain = (wt, entry, note, base, { path, renumbers, written }) => {
   // The renamed ids, one map per sheet (a later run chains on an earlier one).
   const maps = {};
   for (const { slug, from, to } of renumbers) {
@@ -498,9 +870,15 @@ const squashAgain = (wt, entry, note, base, renumbers, written, log) => {
   const message = [body, note].filter(Boolean).join("\n\n");
   const toStage = [...written].filter((f) => existsSync(join(wt, f)));
   if (toStage.length) git(wt, "add", "--", ...toStage);
+  const before = git(wt, "rev-parse", "HEAD");
   git(wt, "reset", "--soft", base);
-  git(wt, "commit", "-m", entry.subject, ...(message ? ["-m", message] : []));
-  rmSync(log, { force: true });
+  try {
+    git(wt, "commit", "-m", entry.subject, ...(message ? ["-m", message] : []));
+  } catch (e) {
+    git(wt, "reset", "--soft", before); // a commit hook refused: the branch keeps its commits
+    throw e;
+  }
+  rmSync(path, { force: true });
 };
 
 // The worktree and its branch removed after the landing, never forced; kept, with the reason, when a session still
@@ -514,7 +892,8 @@ const removeWorktree = (entry, top, home, companionTop = null, cbranch = entry.b
     const br = tryGit(companionTop, "branch", entry.companion ? "-D" : "-d", cbranch);
     return br.status === 0 ? "" : `, companion branch kept: ${br.stderr.trim()}`;
   };
-  if (!existsSync(entry.path)) {
+  if (entry.freedAt && !isListed(top, entry.path)) dropLeftover(entry.path);
+  if (!existsSync(entry.path) || (entry.freedAt && !isListed(top, entry.path))) {
     // the folder already gone: git forgets the worktree, then the branch goes
     tryGit(top, "worktree", "prune");
     if (companionTop) tryGit(companionTop, "worktree", "prune");
@@ -598,8 +977,7 @@ const squashSide = ({ entry, top, cl, hooks }, { subject, body }) => {
 // The vault, a home's companion (`project` BR-37), is the person's live checkout: one on no branch, or mid-merge,
 // -rebase or -cherry-pick (LifeOS's sync, the person), lands nothing (exit 3), the entry kept for the next `land`.
 const vaultReady = (top) => {
-  const dir = git(top, "rev-parse", "--absolute-git-dir");
-  const state = [["MERGE_HEAD", "mid-merge"], ["rebase-merge", "mid-rebase"], ["rebase-apply", "mid-rebase"], ["CHERRY_PICK_HEAD", "mid-cherry-pick"]].find(([f]) => existsSync(join(dir, f)))?.[1];
+  const state = midState(top);
   const branch = tryGit(top, "branch", "--show-current").stdout.trim();
   if (state || !branch) throw new LandError("conflict", `the vault ${normRoot(top)} is ${state ?? "on no branch"}: land again once it is back on its branch`);
 };
@@ -612,7 +990,7 @@ export const teamBody = (body) => (/^[ \t]*(?:Spec|Code):/m.test(body ?? "") ? "
 // A detached project's entry lands its companion's branch after the project's, in the base checkout's companion, its
 // message ending with `Code: {the project's commit}` (rules.md, A detached project); both sides are checked before
 // either commits, so a companion conflict stops the landing as a project conflict does.
-export const landOne = async (name, { yes = false, cwd = process.cwd(), home = process.env.SELO_CLAUDE_HOME || join(homedir(), ".claude"), chain = {} } = {}) => {
+export const landOne = async (name, { yes = false, cwd = process.cwd(), home = claudeHome(), chain = {} } = {}) => {
   const top = git(cwd, "rev-parse", "--show-toplevel");
   const entry = findEntry(top, name);
   if (!entry) throw new LandError("missing", `no landing entry for ${name}`);
@@ -651,6 +1029,7 @@ export const landOne = async (name, { yes = false, cwd = process.cwd(), home = p
   let code = projectLanded ? (entry.landedCode ?? null) : null;
   const squash = () => {
     try {
+      inBase(top, entry); // a test may have taken the checkout since
       for (const s of sides) check(s);
     } catch (e) {
       return e;
@@ -707,7 +1086,7 @@ export const land = async (names, options = {}) => {
 };
 
 const usage = () => {
-  process.stderr.write("usage: node landing.mjs add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}] | companion {worktree path} | home {vault} {folder} [--existing] | folder {companion path} {name} | list | show {worktree} | landing {worktree} | remove {worktree} | fail {worktree} {reason} | prune | resync {worktree} [--note {text}] | land {worktree}… [--yes]\n");
+  process.stderr.write("usage: node landing.mjs add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}] | companion {worktree path} | home {vault} {folder} [--existing] | folder {companion path} {name} | list | show {worktree} | landing {worktree} | remove {worktree} | fail {worktree} {reason} | prune | resync {worktree} [--note {text}] | free {worktree} | restore {worktree} | test {worktree} | untest {worktree} [--abort] | land {worktree}… [--yes]\n");
   process.exit(2);
 };
 
@@ -768,6 +1147,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     landing: () => arg && !rest.length && setLanding(arg),
     remove: () => arg && !rest.length && remove(arg),
     fail: () => arg && rest.length === 1 && fail(arg, rest[0]),
+    free: () => arg && !rest.length && free(arg),
+    restore: () => arg && !rest.length && restore(arg),
+    test: () => arg && !rest.length && testBranch(arg),
+    untest: () => arg && (!rest.length || (rest.length === 1 && rest[0] === "--abort")) && untest(arg, { abort: rest.length === 1 }),
   }[command];
   if (!run) usage();
   try {
@@ -775,7 +1158,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!result) usage();
     process.stdout.write(JSON.stringify(result, null, 2) + "\n");
   } catch (e) {
-    process.stderr.write(`landing: ${e.stderr?.toString().trim() || e.message}\n`);
-    process.exit(1);
+    const reason = e.stderr?.toString().trim() || e.message;
+    if (["add", "free", "restore", "test", "untest"].includes(command)) process.stdout.write(JSON.stringify({ worktree: arg, action: e.conflicts ? "conflict" : "refused", reason, ...(e.files && { files: e.files }), ...(e.conflicts && { conflicts: e.conflicts }) }, null, 2) + "\n");
+    process.stderr.write(`landing: ${reason}\n`);
+    process.exit(e.exitCode ?? 1);
   }
 }

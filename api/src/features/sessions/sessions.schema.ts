@@ -207,8 +207,8 @@ export type SessionGuidedReview = z.infer<typeof sessionGuidedReviewSchema>;
 
 // `session` BR-109, sessions-live FR-245: why « Lancer une relecture guidée » is offered but disabled, the first reason that
 // holds: the reply's own reasons for a work not merged (BR-54), its worktree gone before its merge, a merge of it under
-// way, a selo-flow without `guided`.
-export const guidedLaunchBlockSchema = z.enum(["cli_off", "held", "replied", "gone", "worktree_gone", "landing", "plugin_old"]).meta({ id: "GuidedLaunchBlock" });
+// way, its branch under test in the main checkout (`project` BR-58), a selo-flow without `guided`.
+export const guidedLaunchBlockSchema = z.enum(["cli_off", "held", "replied", "gone", "worktree_gone", "landing", "testing", "plugin_old"]).meta({ id: "GuidedLaunchBlock" });
 export type GuidedLaunchBlock = z.infer<typeof guidedLaunchBlockSchema>;
 
 // `session` BR-110, sessions-live FR-246: the guided review Selo Ops launched on the session.
@@ -315,6 +315,10 @@ export const sessionSchema = z
         review: z.object({ kind: z.enum(REVIEW_KINDS), reason: z.string().nullable(), points: z.array(z.string()) }).nullable(),
         // `project` BR-20: held for a review it cannot read (« review illisible »).
         isReviewUnreadable: z.boolean(),
+        // `project` BR-56: « Prêt » but in its project's « File de test », waiting or under test: nobody lands it.
+        isAwaitingTest: z.boolean(),
+        // `project` BR-63: its migrations when it skips that test, asked about before « Valider et merger »; empty otherwise.
+        untestedMigrations: z.array(z.string()),
         // `project` BR-55: held by a launched guided review of its worktree, whatever `isHeld` says.
         isInGuidedReview: z.boolean(),
       })
@@ -470,17 +474,24 @@ export const agentSchema = z
 // read by `GET /v1/sessions/{id}`).
 export const SESSION_DETAIL_ONLY = { runs: true, isRunListCut: true, runUsage: true, subagents: true, trail: true, isTrailCut: true } as const;
 export const sessionRowSchema = sessionSchema.omit(SESSION_DETAIL_ONLY).meta({ id: "SessionRow" });
+// `ticket` BR-31: whether a work goes through its project's « File de test », and why that is fixed: its branch is under
+// test, its merge started or done.
+export const testChoiceSchema = z.object({ isTested: z.boolean(), lock: z.enum(["under_test", "merging"]).nullable() }).meta({ id: "TestChoice" });
+export type TestChoice = z.infer<typeof testChoiceSchema>;
+export const testChoiceBodySchema = z.strictObject({ isTested: z.boolean() });
 export const sessionsListSchema = sessionsResponseSchema.extend({
   sessions: z.array(sessionRowSchema),
   agents: z.array(agentSchema),
   // Each question sheet's state and counts (sessions-live FR-166, FR-168), whatever its session's.
   questionSheets: z.array(sheetSummarySchema),
+  // sessions-live FR-249: by session id, the sessions that have the choice alone.
+  testChoices: z.record(z.string(), testChoiceSchema),
   // `session` BR-64: per project, the archived sessions older than « Archivées récentes » (`settings` BR-18), left out.
   olderArchived: z.array(z.object({ projectId: z.string(), count: z.number().int().positive() })),
 });
 export const olderArchivedSchema = z.object({ sessions: z.array(sessionRowSchema) }).meta({ id: "OlderArchivedSessions" });
 export type SessionRow = z.infer<typeof sessionRowSchema>;
-export type SessionsList = Omit<z.infer<typeof sessionsListSchema>, "agents" | "questionSheets">;
+export type SessionsList = Omit<z.infer<typeof sessionsListSchema>, "agents" | "questionSheets" | "testChoices">;
 export type Agent = z.infer<typeof agentSchema>;
 export type AgentKind = z.infer<typeof agentKindSchema>;
 export const agentParamsSchema = z.object({ id: z.string().min(1), kind: agentKindSchema });
@@ -736,6 +747,18 @@ registry.registerPath({
 
 registry.registerPath({
   method: "put",
+  path: "/v1/sessions/{id}/test-choice",
+  summary: "Send the session's work through its project's « File de test », or not: the same choice as its ticket's",
+  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: testChoiceBodySchema } } } },
+  responses: {
+    200: { description: "The choice", content: { "application/json": { schema: testChoiceSchema } } },
+    404: problem("No such session"),
+    409: problem("The session has no such choice (no_test_choice), its branch is under test (branch_under_test), or its merge started (merge_started)"),
+  },
+});
+
+registry.registerPath({
+  method: "put",
   path: "/v1/sessions/{id}/archive",
   summary: "Archive a session, whatever its state; an open CLI session not stopped yet is stopped first, and a failed stop archives nothing",
   request: { params: sessionParamsSchema },
@@ -783,7 +806,7 @@ registry.registerPath({
     400: problem("The prompt is blank, longer than 2000 characters or starts with « - », the run id is missing, more than 5 files are attached, or one Selo Ops does not hold (attachment_unknown)"),
     404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
     409: problem(
-      "« Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), its job id is unknown (no_job_id), a stop of it is under way (already_stopped), or a reply to its current run is under way or was sent (reply_in_progress)",
+      "« Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), the main checkout on a branch under test (checkout_under_test, the branch in the detail), its job id is unknown (no_job_id), a stop of it is under way (already_stopped), or a reply to its current run is under way or was sent (reply_in_progress)",
     ),
     502: problem("Claude Code was not found (claude_not_found), failed to stop (stop_failed) or to resume the session (reply_failed), its own words as the detail, or started a copy under another id, left running (reply_copy)"),
     504: problem("The session's process did not end within 20 s of its stop (stop_not_landed), or Claude Code did not stop (stop_timeout) or resume it (reply_timeout) within 30 s"),
@@ -939,7 +962,7 @@ registry.registerPath({
     202: { description: "The work handed to the dev agent", content: { "application/json": { schema: handedWorkSchema } } },
     400: problem("An empty or too long request, a too long title, or an invalid origin"),
     404: problem("No such project, no such origin project, or no such bug"),
-    409: problem("The project has no dev agent (no_dev_agent, never for a work handed on from another project: its dev agent is started), its dev agent is switched off for a work handed on (agent_disabled), a fix of that bug already waits for the dev agent (already_queued), the bug is not open (bug_not_open), or the dev agent's start was refused (cli_launch_off among others)"),
+    409: problem("The project has no dev agent (no_dev_agent, never for a work handed on from another project: its dev agent is started), its dev agent is switched off for a work handed on (agent_disabled), a fix of that bug already waits for the dev agent (already_queued), the bug is not open (bug_not_open), the main checkout on a branch under test (checkout_under_test, the branch in the detail), or the dev agent's start was refused (cli_launch_off among others)"),
     422: problem("A bug's fix handed in another project than the bug's own (bug_fix_elsewhere), or a work handed on to its own project (handoff_same_project)"),
     502: problem("Claude Code failed to start the dev agent of a work handed on"),
   },
@@ -1152,10 +1175,11 @@ export const reviewCorrectionsBodySchema = runIdSchema.extend({
   points: z.array(correctionPointSchema).max(20).default([]),
   text: z.string().trim().max(4000).default(""),
 });
-// `session` BR-94: `started`, the landing of its entry launched; `refused`, the launch refused (`refusal` its code, the review
+// `session` BR-94: `started`, the landing of its entry launched; `queued`, launched once the branch under test leaves the
+// checkout (`project` BR-60); `refused`, the launch refused (`refusal` its code, the review
 // still validated); `none`, no entry « Prêt » or a plan (its build sent as a reply).
 export const reviewValidatedSchema = z
-  .object({ landing: z.enum(["started", "refused", "none"]), refusal: z.string().nullable() })
+  .object({ landing: z.enum(["started", "queued", "refused", "none"]), refusal: z.string().nullable() })
   .meta({ id: "ReviewValidated" });
 
 const reviewNotPending = "The session's current run is not that run (run_changed), or no review waits on it (review_not_pending)";

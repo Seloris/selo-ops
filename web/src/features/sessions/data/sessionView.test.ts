@@ -996,12 +996,12 @@ describe("landingLineOf (sessions-live FR-105)", () => {
   it("reads « en cours » until the landing session is done, then « mergé », an « Échec » left winning", () => {
     const landed0 = buildSession();
     const landing = buildSession({ isLanding: true, state: "working", landingWorks: [{ worktree: "w", sessionId: landed0.id, step: "merged", commit: null, reason: null }] });
-    const landed = buildSession({ id: landed0.id, landedBy: landing.id, landingEntry: { worktree: "w", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } });
+    const landed = buildSession({ id: landed0.id, landedBy: landing.id, landingEntry: { worktree: "w", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] } });
     expect(landingLineOf(landed, [landed, landing])?.kind).toBe("landing");
     expect(landingLineOf(landed, [landed, { ...landing, state: "awaiting-answer" }])?.kind).toBe("landing");
     expect(landingLineOf(landed, [landed, { ...landing, state: "job-done" }])?.kind).toBe("landed");
     expect(landingLineOf({ ...landed, landingEntry: null }, [landed, { ...landing, isClosed: true, state: "stopped" }])?.kind).toBe("landed");
-    expect(landingLineOf({ ...landed, landingEntry: { worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } }, [landed, { ...landing, state: "job-done" }])).toEqual({ kind: "entry", worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false });
+    expect(landingLineOf({ ...landed, landingEntry: { worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] } }, [landed, { ...landing, state: "job-done" }])).toEqual({ kind: "entry", worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] });
   });
 
   it("reads « Retiré de la file », never « Mergé », when the landing's work did not merge (`session` BR-63)", () => {
@@ -1013,8 +1013,8 @@ describe("landingLineOf (sessions-live FR-105)", () => {
   });
 
   it("falls back on the worktree's landing entry", () => {
-    const s = buildSession({ landingEntry: { worktree: "size-guide", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } });
-    expect(landingLineOf(s, [s])).toEqual({ kind: "entry", worktree: "size-guide", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false });
+    const s = buildSession({ landingEntry: { worktree: "size-guide", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] } });
+    expect(landingLineOf(s, [s])).toEqual({ kind: "entry", worktree: "size-guide", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] });
     expect(landingLineOf(buildSession(), [])).toBeNull();
   });
 });
@@ -1226,8 +1226,8 @@ describe("mergedSessionsOf (`session` BR-58)", () => {
   });
 
   it("keeps a landed session whose entry is still « Prêt » or « Échec », or whose landing has not ended", () => {
-    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } }], notPinned))).toEqual(["train"]);
-    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } }], notPinned))).toEqual(["train"]);
+    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] } }], notPinned))).toEqual(["train"]);
+    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] } }], notPinned))).toEqual(["train"]);
     expect(mergedSessionsOf([{ ...train, state: "working" }, first], notPinned)).toEqual([]);
     expect(mergedSessionsOf([{ ...train, state: "stopped" }, first], notPinned)).toEqual([]);
     expect(mergedSessionsOf([buildSession({ landedBy: "gone", state: "job-done" })], notPinned)).toEqual([]);

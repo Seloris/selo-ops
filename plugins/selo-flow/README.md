@@ -33,7 +33,7 @@ agents/                 reviewer.md (read-only review), runner.md (builds, tests
 scripts/                manifest.mjs (the manifest parser, the selo home), spec-check.mjs (spec ids, --merge), commit-hook.mjs, agent-model.mjs, lane-hint.mjs,
                         instructions.mjs (a detached project's .selo/CLAUDE.md and rules, given at session and subagent start, with a shorter `SELO_COMMIT_MESSAGE` in any selo project), settings.mjs, timestamp.mjs,
                         run.mjs + slots.mjs (the app on a slot per worktree, its services, the registry of runs), ops.mjs (the marks' stub),
-                        landing.mjs (the landing queue of the worktrees), worktree-unlock.mjs (a stale lock lifted before a landing),
+                        landing.mjs (the landing queue of the worktrees, a branch tested in the main checkout), worktree-unlock.mjs (a stale lock lifted before a landing),
                         selo-ops-mcp.mjs (the selo-ops MCP server of .mcp.json: Selo Ops' agent tools relayed to the sessions it starts)
 hooks/hooks.json        the commit hook (warns, never blocks), the model hook (selo's subagents on their role's model and effort), the lane hook (a free request routed to `pilot`, `SELO_ROUTING`; the person's other settings, `SELO_MODE` (the approvals), `SELO_QUESTIONS` (the questions), `SELO_SINGLE_COMMIT` (one commit at the end) and `SELO_COMMIT_MESSAGE` (what a commit says under its subject), are read by the skills through `settings.mjs`); the ops export is the selo-feed plugin's
 .mcp.json               the selo-ops MCP server (scripts/selo-ops-mcp.mjs): Selo Ops' agent tools, mcp__plugin_selo-flow_selo-ops__{tool}

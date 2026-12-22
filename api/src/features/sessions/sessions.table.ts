@@ -211,3 +211,12 @@ export const sessionConsultations = pgTable("session_consultations", {
 });
 
 export type SessionConsultation = typeof sessionConsultations.$inferSelect;
+
+// « Passer par la file de test » (`ticket` BR-31) of a session with no ticket to hold its choice, an orchestrator's child
+// included; no row follows the project's setting.
+export const sessionTestChoices = pgTable("session_test_choices", {
+  sessionId: text().primaryKey(),
+  isTested: boolean().notNull(),
+});
+
+export type SessionTestChoice = typeof sessionTestChoices.$inferSelect;

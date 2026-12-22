@@ -96,7 +96,9 @@ export function createReviewStore({ appSettings, clock }: { appSettings: Pick<Ap
 
 export type ReviewStore = ReturnType<typeof createReviewStore>;
 
-const TURN_OVER: ReadonlySet<Session["state"]> = new Set(["job-done", "turn-ended", "stopped"]);
+export const TURN_OVER: ReadonlySet<Session["state"]> = new Set(["job-done", "turn-ended", "stopped"]);
+// `session` BR-113: the agents that edit no code go on while a branch is under test in their checkout.
+export const editsNoCode = (s: Session) => s.isDevAgent || s.isOrchestrator || s.isBugMonitor || s.isResearch || s.isRecette;
 const WORKTREE = /\/\.claude\/worktrees\/([^/]+)/i;
 const worktreeOf = (folder: string) => WORKTREE.exec(folder.replace(/\\/g, "/"))?.[1] ?? null;
 
@@ -107,12 +109,15 @@ export function createReviewService({
   sessions,
   reply,
   land,
+  askMerge,
   projects,
 }: {
   store: ReviewStore;
   sessions: { one: (id: string) => Promise<Session> };
   reply: (id: string, body: ReplyBody) => Promise<void>;
   land: Pick<LandService, "launchLanding">;
+  // `project` BR-60: the merge of a branch that skips its test, done once the branch under test leaves the checkout.
+  askMerge: (projectId: string, worktree: string) => Promise<void>;
   projects: Pick<ProjectService, "projectIdsHolding" | "landingEntry">;
 }) {
   // A held entry (`project` BR-20) takes its review whatever the session's run says (the person replied after the
@@ -139,7 +144,7 @@ export function createReviewService({
   };
   return {
     // `sha`: the entry's commit the page showed, so that a re-squash meanwhile is never validated unseen.
-    async validate(id: string, runId: string, sha?: string): Promise<{ landing: "started" | "refused" | "none"; refusal: string | null }> {
+    async validate(id: string, runId: string, sha?: string): Promise<{ landing: "started" | "queued" | "refused" | "none"; refusal: string | null }> {
       const { s, isPlan, replyRunId, options } = await pendingOf(id, runId);
       if (isPlan) {
         await reply(id, { prompt: `/selo-flow:pilot ${blueprintOf(s)}${options}`, runId: replyRunId });
@@ -154,11 +159,16 @@ export function createReviewService({
       // The run shown, and the current one when its own review waits: the person validated the work.
       const runs = [runKeyOf(id, runId), ...(isReviewPending(s) ? [runKeyOf(id, s.runId)] : [])];
       await store.validate(id, [...runs, ...(entry === null ? [] : [entryKeyOf(entry.path, entry.sha)])]);
-      if (entry === null || projectId === null || entry.status !== "ready") return { landing: "none", refusal: null };
+      // `project` BR-56: a work waiting for its test, or under it, is validated alone.
+      if (entry === null || projectId === null || entry.status !== "ready" || s.landingEntry?.isAwaitingTest === true) return { landing: "none", refusal: null };
       try {
         await land.launchLanding(projectId, entry.worktree);
         return { landing: "started", refusal: null };
       } catch (error) {
+        if (error instanceof ConflictError && error.code === "branch_under_test") {
+          await askMerge(projectId, entry.worktree);
+          return { landing: "queued", refusal: null };
+        }
         // Validated whatever the launch says: the entry is no longer held, « Merger » or Selo Ops' own landing takes it.
         if (error instanceof AppError) return { landing: "refused", refusal: error.code };
         throw error;

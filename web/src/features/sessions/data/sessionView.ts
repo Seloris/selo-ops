@@ -160,7 +160,7 @@ export const baseCheckoutBranchOf = (s: CheckoutFacts): string | null =>
 // when none is known.
 export type LandingLine =
   | { kind: "lands" | "landing" | "landed" | "removed"; session: Session }
-  | { kind: "entry"; status: "ready" | "failed"; worktree: string }
+  | { kind: "entry"; status: "ready" | "failed"; worktree: string; isAwaitingTest: boolean }
   | null;
 
 export function landingLineOf(s: Session, sessions: readonly Session[]): LandingLine {

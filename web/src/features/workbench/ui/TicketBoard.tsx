@@ -28,6 +28,7 @@ import {
   isStalled,
   parseFoldedColumns,
   queuedReasonOf,
+  testPresetOf,
   TICKET_TYPES,
   toggleColumn,
   typeCounts,
@@ -37,6 +38,7 @@ import {
 } from "./board.ts";
 import { localDay } from "../../projects/ui/changelog.ts";
 import { statusColor, statusLabel, statusOf } from "./workbenchView.ts";
+import { testTagOf } from "./testQueue.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { DueTag, ReviewWaitTag, SizeBadge, TypeChip, TYPE_COLOR, TYPE_ICON } from "./TicketParts.tsx";
@@ -93,6 +95,7 @@ export function TicketBoard({
   launchBlock,
   launchDefaults,
   checkoutBranch,
+  isTestQueueOn,
   onOpenAgent,
   sessions,
   orchestratorBlock,
@@ -127,6 +130,8 @@ export function TicketBoard({
   launchDefaults: DevLaunchDefaults | undefined;
   // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
   checkoutBranch: string | undefined;
+  // FR-84: the project's « File de test » (`settings` BR-41).
+  isTestQueueOn: boolean;
   // `ticket` BR-15: opens the project's dev agent, which holds a ticket's work; none while it has no dev agent.
   onOpenAgent?: (() => void) | undefined;
   // FR-67, FR-68: the export's sessions (undefined while unread), why no orchestrator can start, the project's name, and
@@ -149,7 +154,8 @@ export function TicketBoard({
   // FR-45: the phone's round button goes to the « Nouveau ticket » entry.
   onNewEntry(): void;
   onMove(card: Card, status: TicketStatus): void;
-  onLaunch(card: Card, launch: DevLaunch | undefined, mode?: "orchestrator"): void;
+  // FR-84: `isTested`, « Passer par la file de test » once changed.
+  onLaunch(card: Card, launch: DevLaunch | undefined, mode?: "orchestrator", isTested?: boolean): void;
   // FR-54: asks to delete a ticket's card, a work of its own having none.
   onDelete(card: Card): void;
   // FR-63: copies a ticket's « #n ».
@@ -204,6 +210,8 @@ export function TicketBoard({
   const card = (c: Card) => {
     const isDraggable = c.ticket !== null;
     const entryStatus = c.entry === null ? null : statusOf(c.entry);
+    // FR-42: its place in « File de test » in the place of « Prêt ».
+    const place = c.entry === null ? null : testTagOf(c.entry);
     const isCardStalled = isStalled(c);
     const isCardHeld = isHeld(c);
     const reason = stallText(c, sessions);
@@ -272,8 +280,8 @@ export function TicketBoard({
             )}
             {entryStatus !== null && c.status === "review" && (
               <>
-                <span className={styles.tag} style={{ "--c": statusColor(entryStatus) } as CSSProperties}>
-                  {statusLabel(entryStatus)}
+                <span className={styles.tag} style={{ "--c": place?.color ?? statusColor(entryStatus) } as CSSProperties}>
+                  {place?.label ?? statusLabel(entryStatus)}
                 </span>
                 <code>{c.entry?.worktree}</code>
               </>
@@ -316,7 +324,8 @@ export function TicketBoard({
               checkoutBranch={checkoutBranch}
               summary={t("workbench.devLaunch.toAgent", { subject: c.number === null ? c.title : `#${String(c.number)} ${c.title}` })}
               orchestrator={{ devBlock: launchBlock, block: orchestratorBlock, project: projectName, subject: c.number === null ? c.title : `#${String(c.number)} ${c.title}` }}
-              onLaunch={(launch, _place, mode) => onLaunch(c, launch, mode)}
+              isTested={testPresetOf(c.ticket, isTestQueueOn)}
+              onLaunch={(launch, _place, mode, isTested) => onLaunch(c, launch, mode, isTested)}
               />
             )}
             {actions.includes("relaunchOrchestrator") && (

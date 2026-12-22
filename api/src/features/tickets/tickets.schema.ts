@@ -3,7 +3,7 @@ import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { attachedFileSchema, attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
-import { devLaunchSchema, tokensSchema } from "../sessions/sessions.schema.js";
+import { devLaunchSchema, testChoiceBodySchema, testChoiceSchema, tokensSchema } from "../sessions/sessions.schema.js";
 import { REVIEW_KINDS } from "../sessions/sessions.export.js";
 import { SIZES } from "../todos/todos.file.js";
 
@@ -59,7 +59,9 @@ export const ticketEventSchema = z
     kind: z.enum(["created", "type", "status", "edited", "launched", "research", "research_failed", "session", "landed"]),
     from: z.string().nullable(),
     to: z.string().nullable(),
-    reason: z.enum(["launched", "accepted", "cite", "resume", "next", "created", "stopped", "delivered", "corrected"]).optional(),
+    reason: z.enum(["launched", "accepted", "cite", "resume", "next", "created", "stopped", "delivered", "corrected", "test", "abandoned"]).optional(),
+    // `ticket` BR-32: the worktree of the branch an `abandoned` event took out of « File de test », where its work goes on.
+    worktree: z.string().optional(),
     // `ticket` BR-24: a `launched` event of a launch as an orchestrator.
     mode: z.literal("orchestrator").optional(),
   })
@@ -116,6 +118,10 @@ export const ticketSchema = z
     deliveredAt: z.string().nullable().optional(),
     // `ticket` BR-30: the sessions the person refused to attach to it (« Non »), never offered again for it.
     refusedSessionIds: z.array(z.string()).optional(),
+    // `ticket` BR-31: « Passer par la file de test » once the person chose, absent while it follows the project's setting;
+    // `isOnCheckout`: its last launch ran « Sur le checkout », with no branch to test.
+    isTested: z.boolean().optional(),
+    isOnCheckout: z.literal(true).optional(),
     history: z.array(ticketEventSchema),
   })
   .meta({ id: "StoredTicket" });
@@ -124,8 +130,9 @@ export type StoredTicket = z.infer<typeof ticketSchema>;
 // `ticket` BR-15: why a ticket handed to the dev agent stalls, null while it does not; `agent_question` and `agent_paused`:
 // its work still waits unsent, held by its dev agent's question or by the agent switched off or « En pause »; BR-25:
 // `orchestrator_waiting`, its orchestrator waiting on the person; `queued`: its launch held behind a session holding its
-// spec sheets (`session` BR-78), or just given back to be launched.
-export const TICKET_STALLS = ["no_session", "session_ended", "session_gone", "agent_question", "agent_paused", "orchestrator_waiting", "queued"] as const;
+// spec sheets (`session` BR-78), or just given back to be launched; BR-32: `test_abandoned`, its test abandoned, nothing of
+// it at work since.
+export const TICKET_STALLS = ["no_session", "session_ended", "session_gone", "agent_question", "agent_paused", "orchestrator_waiting", "queued", "test_abandoned"] as const;
 export const TICKET_HOLDS = ["agent_question", "agent_paused", "queued"] as const;
 // `ticket` BR-15: the session a queued ticket waits behind, and the project's ticket it works on, when one recorded it.
 export const queuedBehindSchema = z.object({ sessionId: z.string(), name: z.string().nullable(), ticketId: z.number().int().nullable() }).meta({ id: "QueuedBehind" });
@@ -136,8 +143,10 @@ export const queuedBehindSchema = z.object({ sessionId: z.string(), name: z.stri
 // `workbench` FR-76: `review`, the review waiting on the person (its session's, else its held entry's), null when none
 // waits; `isHeld`, its landing entry « Retenu » (`project` BR-20), its review null when it cannot be read (« review illisible »).
 export const ticketReviewSchema = z.object({ kind: z.enum(REVIEW_KINDS), reason: z.string().nullable() }).meta({ id: "TicketReview" });
+// `ticket` BR-31: `testChoice`, null while its project's « File de test » is off, or for a work with no branch; inline,
+// since a nullable reference to a component loses its null in the front's types.
 export const ticketViewSchema = ticketSchema
-  .extend({ status: ticketStatusSchema, passage: z.number().int().positive(), isEstimating: z.boolean(), stall: z.enum(TICKET_STALLS).nullable(), queuedBehind: queuedBehindSchema.nullable(), landingWorktree: z.string().nullable(), landingProjectId: z.string().nullable(), review: ticketReviewSchema.nullable(), isHeld: z.boolean() })
+  .extend({ status: ticketStatusSchema, passage: z.number().int().positive(), isEstimating: z.boolean(), stall: z.enum(TICKET_STALLS).nullable(), queuedBehind: queuedBehindSchema.nullable(), landingWorktree: z.string().nullable(), landingProjectId: z.string().nullable(), review: ticketReviewSchema.nullable(), isHeld: z.boolean(), testChoice: z.object(testChoiceSchema.shape).nullable() })
   .meta({ id: "Ticket" });
 export type TicketView = z.infer<typeof ticketViewSchema>;
 
@@ -253,8 +262,10 @@ export const ticketAttachSchema = z.strictObject({ sessionId: z.string().min(1).
 
 export const ticketParamsSchema = projectParamsSchema.extend({ ticketId: z.string().regex(/^\d{1,6}$/).transform(Number) });
 // `dev-agent` BR-12: the launch choices of the button's menu (`workbench` FR-53); no body launches with the dev agent's own.
+// `ticket` BR-31: `isTested`, « Passer par la file de test », kept on the ticket, never sent to the dev agent.
 // `ticket` BR-24: `mode: "orchestrator"` starts an orchestrator instead, `launch.model` and `launch.effort` alone read.
-export const ticketLaunchSchema = z.strictObject({ launch: devLaunchSchema.optional(), mode: z.literal("orchestrator").optional() }).optional();
+export const ticketLaunchSchema = z.strictObject({ launch: devLaunchSchema.optional(), mode: z.literal("orchestrator").optional(), isTested: z.boolean().optional() }).optional();
+export { testChoiceBodySchema as ticketTestChoiceSchema };
 
 const problem = (description: string) => ({ description, content: { "application/problem+json": { schema: problemDetailsSchema } } });
 const json = (schema: z.ZodType, description: string) => ({ description, content: { "application/json": { schema } } });
@@ -357,6 +368,17 @@ registry.registerPath({
   summary: "Attach a session waiting for the ticket to it, or refuse it for good (`ticket` BR-27, BR-30)",
   request: { params: ticketParams, body: { content: { "application/json": { schema: ticketAttachSchema } } } },
   responses: { 200: json(ticketViewSchema, "The ticket"), 404: problem("No such project or ticket"), 409: problem("The session no longer waits for this ticket (not_a_candidate)") },
+});
+registry.registerPath({
+  method: "put",
+  path: "/v1/projects/{id}/tickets/{ticketId}/test-choice",
+  summary: "Send the ticket's work through its project's « File de test », or not: the same choice as its session's",
+  request: { params: ticketParams, body: { content: { "application/json": { schema: testChoiceBodySchema } } } },
+  responses: {
+    200: json(ticketViewSchema, "The ticket"),
+    404: problem("No such project or ticket"),
+    409: problem("The ticket has no such choice (no_test_choice), its branch is under test (branch_under_test), or its merge started (merge_started)"),
+  },
 });
 registry.registerPath({
   method: "post",

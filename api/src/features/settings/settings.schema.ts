@@ -234,6 +234,8 @@ export const projectSettingsSchema = z
     effective: flowLevelsSchema,
     // `settings` BR-38: the project file's own style as it holds it, null when absent (« Hérité »), and the user file's, else `default`.
     outputStyle: z.object({ value: valueSchema, inherited: z.string() }),
+    // `settings` BR-41: « File de test », the project's file alone, whatever the user file holds.
+    isTestQueueOn: z.boolean(),
     // `settings` BR-34: « Revue », read from the effective « Relecture du code », never stored.
     choice: z.enum([...CHOICE_IDS, "custom"]),
     // `settings` BR-10: `not_ignored` while the file exists and git does not ignore it; null otherwise.
@@ -258,6 +260,8 @@ export const projectSettingChangesSchema = z
     SELO_TARGET: z.string().trim().max(200).refine(isBranchName, "Not a branch name").nullable().optional(),
     SELO_REFLECTION: flowChange(FLOW_LEVELS.SELO_REFLECTION),
     outputStyle: flowChange(OUTPUT_STYLES),
+    // `settings` BR-41: null is « Non », the key removed.
+    SELO_TEST_QUEUE: z.literal("on").nullable().optional(),
   })
   .meta({ id: "ProjectSeloSettingChanges" });
 
@@ -300,7 +304,8 @@ registry.registerPath({
     200: projectSettingsResponse,
     400: problem("An unknown key, or a value not allowed"),
     404: problem("The export lists no such project"),
-    409: problem("The file is unreadable, or it or its .claude folder is a symbolic link: nothing written"),
+    409: problem("The file is unreadable, or it or its .claude folder is a symbolic link, or « File de test » turned off while a branch is under test (branch_under_test): nothing written"),
+    422: problem("« File de test » turned on while the installed selo-flow is too old for it (plugin_too_old) or none is installed (plugin_missing): nothing written"),
     500: problem("The file could not be written"),
   },
 });

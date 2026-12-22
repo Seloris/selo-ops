@@ -2,13 +2,14 @@ import { useState, type ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
-import { BranchIcon, CheckIcon, CommitIcon, GaugeIcon, LaneIcon, MockupIcon, ModelIcon, NoBrowserIcon, QuestionMarkIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, CheckIcon, CommitIcon, FlaskIcon, GaugeIcon, LaneIcon, MockupIcon, ModelIcon, NoBrowserIcon, QuestionMarkIcon } from "../../../shared/ui/icons.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
 import { launchModelOf, modelLabel, optionOf, presetModelOptions } from "../../settings/ui/launchModels.ts";
 import { effortLabel } from "../../settings/ui/settingsForm.ts";
 import { devLaunchFlags, devLaunchOf, effortSummaryOf, EMPTY_DEV_LAUNCH, GRILL_FLAG, heldEffortReason, heldModelReason, initialModeOf, isModeShut, orchestratorLaunchOf, type DevLane, type LaunchMode, type DevLaunch, type DevLaunchDefaults, type DevLaunchForm, type DevPlace } from "./devLaunch.ts";
+import { launchTestHint, testSentOf } from "./testChoice.ts";
 import styles from "./DevLaunchButton.module.css";
 
 // `workbench` FR-53: a dev launch button made double: its main part launches with the defaults (`launch` undefined), its
@@ -34,6 +35,7 @@ export function DevLaunchButton({
   place,
   checkoutBranch,
   orchestrator,
+  isTested,
   onLaunch,
 }: {
   label: string;
@@ -62,18 +64,24 @@ export function DevLaunchButton({
   // take it (the main part disabled, the chevron opening on « Orchestrateur »); `block`: why no orchestrator can start
   // (`sessions-live` FR-60); `subject`: « #n titre », for the grey line.
   orchestrator?: { devBlock: string | null; block: string | null; project: string; subject: string } | undefined;
-  onLaunch(launch: DevLaunch | undefined, place: DevPlace | undefined, mode?: "orchestrator"): void;
+  // FR-84: a ticket's launch in a project whose « File de test » is on, the choice it has; undefined: no switch.
+  isTested?: boolean | undefined;
+  // `isTested`: « Passer par la file de test », only once changed.
+  onLaunch(launch: DevLaunch | undefined, place: DevPlace | undefined, mode?: "orchestrator", isTested?: boolean): void;
 }) {
   const [isOpen, setOpen] = useState(false);
   const [form, setForm] = useState<DevLaunchForm>(EMPTY_DEV_LAUNCH);
   const [picked, setPicked] = useState<DevPlace | undefined>(place?.initial);
   const [mode, setMode] = useState<LaunchMode>("dev");
+  // Undefined while untouched.
+  const [pickedTest, setPickedTest] = useState<boolean | undefined>(undefined);
   const set = (change: Partial<DevLaunchForm>) => setForm((f) => ({ ...f, ...change }));
   const devBlock = orchestrator?.devBlock ?? null;
   const isShut = disabled || isBlocked || defaults === undefined || isModeShut(devBlock, orchestrator?.block ?? null);
   const toggle = () => {
     if (!isOpen) {
       setForm(EMPTY_DEV_LAUNCH);
+      setPickedTest(undefined);
       setPicked(place?.initial);
       setMode(orchestrator ? initialModeOf(devBlock, orchestrator.block) : "dev");
     }
@@ -81,6 +89,15 @@ export function DevLaunchButton({
   };
   const isOrchestrator = orchestrator !== undefined && mode === "orchestrator";
   const launch = defaults && (isOrchestrator ? orchestratorLaunchOf(form, defaults) : devLaunchOf(form, defaults, picked));
+  const testSent = testSentOf(pickedTest, isTested, launch);
+  const shownTest = pickedTest ?? isTested;
+  const testRow = shownTest !== undefined && launch?.checkout !== true && (
+    <div className={styles.row}>
+      <FlaskIcon />
+      <Switch label={t("workbench.testChoice.label")} checked={shownTest} onChange={setPickedTest} />
+      <span className={styles.hint}>{launchTestHint(shownTest)}</span>
+    </div>
+  );
   const modelHeld = heldModelReason(picked);
   const effortHeld = heldEffortReason(picked);
   const effortSummary = defaults ? effortSummaryOf(launch, defaults) : null;
@@ -168,14 +185,17 @@ export function DevLaunchButton({
               </>
             )}
             {isOrchestrator ? (
-              <div className={styles.orchestratorNote}>
-                {t("workbench.devLaunch.orchestratorNote", { project: orchestrator.project })}
-                <ul>
-                  <li>{t("workbench.devLaunch.orchestratorNote.split")}</li>
-                  <li>{t("workbench.devLaunch.orchestratorNote.children")}</li>
-                  <li>{t("workbench.devLaunch.orchestratorNote.relay")}</li>
-                </ul>
-              </div>
+              <>
+                <div className={styles.orchestratorNote}>
+                  {t("workbench.devLaunch.orchestratorNote", { project: orchestrator.project })}
+                  <ul>
+                    <li>{t("workbench.devLaunch.orchestratorNote.split")}</li>
+                    <li>{t("workbench.devLaunch.orchestratorNote.children")}</li>
+                    <li>{t("workbench.devLaunch.orchestratorNote.relay")}</li>
+                  </ul>
+                </div>
+                {testRow}
+              </>
             ) : (
               <>
                 <DropdownNote>{t("workbench.devLaunch.note")}</DropdownNote>
@@ -187,6 +207,7 @@ export function DevLaunchButton({
                   </span>
                   <Segmented label={t("workbench.devLaunch.lane")} options={lanes} value={form.lane} onChange={(lane) => set({ lane })} />
                 </div>
+                {testRow}
                 <div className={styles.row}>
                   <MockupIcon />
                   <Switch label={t("workbench.devLaunch.mockup")} checked={form.mockup} onChange={(mockup) => set({ mockup })} />
@@ -288,7 +309,14 @@ export function DevLaunchButton({
                 </p>
               )}
               <div className={styles.buttons}>
-                <Button variant="quiet" size="sm" onClick={() => setForm(EMPTY_DEV_LAUNCH)}>
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  onClick={() => {
+                    setForm(EMPTY_DEV_LAUNCH);
+                    setPickedTest(undefined);
+                  }}
+                >
                   {t("workbench.devLaunch.reset")}
                 </Button>
                 <span className={styles.grow} />
@@ -297,8 +325,8 @@ export function DevLaunchButton({
                   size="sm"
                   onClick={() => {
                     setOpen(false);
-                    if (isOrchestrator) onLaunch(launch, picked, "orchestrator");
-                    else onLaunch(launch, picked);
+                    if (isOrchestrator) onLaunch(launch, picked, "orchestrator", testSent);
+                    else onLaunch(launch, picked, undefined, testSent);
                   }}
                 >
                   {isOrchestrator ? t("workbench.devLaunch.orchestratorLaunch") : picked !== undefined && place?.choice ? place.choice.launchLabels[picked] : label}

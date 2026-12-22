@@ -46,11 +46,15 @@ export function Dropdown({
   panelLabel: string;
   children: ReactNode;
 }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!isOpen) return;
     // Captured first, so the page's own Échap (closing a panel, a detail) never sees it.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      // A dialog opened over the panel (a question it asks) takes its own Échap.
+      const dialog = e.target instanceof Element ? e.target.closest("dialog") : null;
+      if (dialog !== null && triggerRef.current !== null && !dialog.contains(triggerRef.current)) return;
       e.stopPropagation();
       e.preventDefault();
       onClose();
@@ -58,7 +62,6 @@ export function Dropdown({
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [isOpen, onClose]);
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<CSSProperties | undefined>(undefined);
   useLayoutEffect(() => {

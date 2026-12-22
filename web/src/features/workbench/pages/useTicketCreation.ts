@@ -19,10 +19,11 @@ export function useTicketCreation(projectId: string, projectName: string, showTo
   // Promises, not mutate's callbacks: their toast still shows once the window that created the ticket is gone.
   // `ticket` BR-06: handed to the dev agent, said in a toast; a refusal worded by its code.
   // `ticket` BR-24: `mode` "orchestrator", to an orchestrator Selo Ops starts.
-  const sendTicket = (id: number, launch?: DevLaunch, mode?: "orchestrator") =>
-    void launchTicket.mutateAsync({ ticketId: id, launch, mode }).then(
+  // `ticket` BR-31: `isTested`, « Passer par la file de test » once changed.
+  const sendTicket = (id: number, launch?: DevLaunch, mode?: "orchestrator", isTested?: boolean) =>
+    void launchTicket.mutateAsync({ ticketId: id, launch, mode, isTested }).then(
       () => showToast(t(mode === "orchestrator" ? "workbench.ticket.orchestratorToast" : "workbench.ticket.launchToast", { id }), "done"),
-      (error: Error) => showToast(t("workbench.ticket.launchFailed", { reason: errorText(codeOf(error)) }), "danger"),
+      (error: Error) => showToast(t("workbench.ticket.launchFailed", { reason: errorText(codeOf(error), error.message) }), "danger"),
     );
   // `ticket` BR-10: a research of its own on the idea.
   const deepen = (id: number) =>
@@ -37,7 +38,7 @@ export function useTicketCreation(projectId: string, projectName: string, showTo
       (ticket) => {
         onCreated(ticket.id);
         showToast(t("workbench.ticket.createdToast", { id: ticket.id }), "done");
-        if (then.launch) sendTicket(ticket.id, then.choices, then.mode);
+        if (then.launch) sendTicket(ticket.id, then.choices, then.mode, then.isTested);
         if (then.research) deepen(ticket.id);
       },
       () => undefined,

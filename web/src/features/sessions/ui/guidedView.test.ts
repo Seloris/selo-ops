@@ -247,6 +247,7 @@ describe("guidedErrorText", () => {
 
   it("words the block a refused launch gives as its detail (sessions-live FR-245)", () => {
     expect(guidedErrorText("guided_launch_blocked", "landing")).toBe("Un merge de ce travail est en cours");
+    expect(guidedErrorText("guided_launch_blocked", "testing")).toBe("Sa branche est en test dans le checkout");
     expect(guidedErrorText("guided_launch_blocked", "new_block")).toBe("new_block");
   });
 });

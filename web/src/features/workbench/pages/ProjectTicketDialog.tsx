@@ -5,6 +5,7 @@ import { uploadAttachment } from "../../sessions/data/uploadAttachment.ts";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { agentName } from "../../sessions/ui/agentsStrip.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
+import { useProjectSettingsQuery } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { devLaunchDefaultsOf } from "../ui/devLaunch.ts";
 import { NewTicketDialog } from "../ui/NewTicketDialog.tsx";
@@ -30,6 +31,7 @@ export function ProjectTicketDialog({
   const projects = useProjectsQuery();
   const sessions = useSessionsQuery();
   const cliLaunch = useCliLaunchQuery();
+  const settings = useProjectSettingsQuery(projectId);
   const project = projects.data?.projects.find((p) => p.id === projectId) ?? null;
   const name = project?.name ?? "";
   const { createTicket, create, suggest } = useTicketCreation(projectId, name, onToast);
@@ -47,6 +49,7 @@ export function ProjectTicketDialog({
       project={name}
       launchDefaults={devLaunchDefaultsOf(cliLaunch.data)}
       checkoutBranch={project?.baseBranch ?? project?.branch ?? undefined}
+      isTestQueueOn={settings.data?.isTestQueueOn === true}
       agent={agentName(name, "devAgent")}
       onSuggest={suggest}
       onCreate={(input, then) => create(input, then, onCreated)}

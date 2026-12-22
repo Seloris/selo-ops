@@ -4,6 +4,7 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
+import { Switch } from "../../../shared/ui/Switch.tsx";
 import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, PinIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, EyeIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
@@ -118,6 +119,7 @@ export function SessionDetail({
   ticketChip,
   ticketStep,
   ticketSteps,
+  testChoice,
   notedBugs,
   newSessionOff,
   onOrchestrateFrom,
@@ -207,6 +209,8 @@ export function SessionDetail({
   // alone; null when none.
   ticketStep: ReactNode;
   ticketSteps: ReactNode;
+  // sessions-live FR-249: « File de test », where the finished branch goes on hover; null without a choice.
+  testChoice: { isTested: boolean; isDisabled: boolean; hint: string; onChange: (isTested: boolean) => void } | null;
   // sessions-live FR-150: the bugs a research noted, under its ticket; null when none.
   notedBugs: ReactNode;
   // sessions-live FR-60: why a new session cannot start, null when it can.
@@ -844,15 +848,20 @@ export function SessionDetail({
   // FR-219: a « Terminé » says why it asked no review.
   const noReview = noReviewReasonOf(s);
   const landingLine = landing.line;
-  const landingEntry = landingLine?.kind === "entry" && landing.entryTo !== null ? { isFailed: landingLine.status === "failed", onOpen: landing.entryTo } : null;
+  const landingEntry = landingLine?.kind === "entry" && landing.entryTo !== null ? { isFailed: landingLine.status === "failed", isAwaitingTest: landingLine.isAwaitingTest, onOpen: landing.entryTo } : null;
   // FR-235: a failed merge folded away leaves its dot on « Plus d'infos ».
   const isAlertShown = !areInfosOpen && landingEntry?.isFailed === true;
   const infosText = t(areInfosOpen ? "sessions.detail.infos.less" : "sessions.detail.infos.more");
   const infosLabel = isAlertShown ? `${infosText} · ${t("sessions.detail.landing.failed")}` : infosText;
+  const testSwitch = testChoice && (
+    <span className={styles.testSwitch}>
+      <Switch label={t("sessions.testChoice.label")} size="sm" checked={testChoice.isTested} disabled={testChoice.isDisabled} title={testChoice.hint} onChange={testChoice.onChange} />
+    </span>
+  );
   // FR-235: what the three lines leave out, « État », « Branche » and « Modèle » where a phone cuts them.
   const infos = areInfosOpen && (
     <div id={infosId} className={styles.infos} role="group" aria-label={t("sessions.detail.infos.label")}>
-      <Info label={t("sessions.detail.infos.state")} isWide isNarrowOnly={!isSmall}>
+      <Info label={t("sessions.detail.infos.state")} isWide narrowClass={isSmall ? undefined : styles.narrowOnly}>
         {stateLabel(s)}
       </Info>
       {requestLine !== null && (
@@ -903,6 +912,12 @@ export function SessionDetail({
           </span>
         </Info>
       )}
+      {/* FR-249: where the third line lacks its room. */}
+      {testSwitch && (
+        <Info label={t("sessions.detail.infos.test")} narrowClass={styles.testInfo}>
+          {testSwitch}
+        </Info>
+      )}
       {(mergeHint || landingSession || landingEntry || s.landingVersion) && (
         <Info label={t("sessions.detail.infos.merge")}>
           {/* sessions-live FR-157: a session being landed keeps its « merge n/N ». */}
@@ -914,7 +929,7 @@ export function SessionDetail({
           )}
           {landingEntry && (
             <button type="button" className={`${styles.launchedBy} ${landingEntry.isFailed ? styles.mergeFailed : ""}`} onClick={landingEntry.onOpen}>
-              {t(landingEntry.isFailed ? "sessions.detail.landing.failed" : "sessions.detail.landing.ready")}
+              {t(landingEntry.isFailed ? "sessions.detail.landing.failed" : landingEntry.isAwaitingTest ? "sessions.detail.landing.test" : "sessions.detail.landing.ready")}
             </button>
           )}
           {s.landingVersion !== null && (
@@ -1016,6 +1031,7 @@ export function SessionDetail({
           )
         )}
         {ticketStep}
+        {testSwitch}
       </div>
       {infos}
       {guidedFinish && (
@@ -1318,10 +1334,10 @@ export function SessionDetail({
 }
 
 // sessions-live FR-235: one line of the infos, its name then what it holds; `isWide`: over both columns;
-// `isNarrowOnly`: only while a narrow centre shows the state as its dot.
-function Info({ label, isWide = false, isNarrowOnly = false, children }: { label: string; isWide?: boolean; isNarrowOnly?: boolean; children: ReactNode }) {
+// `narrowClass`: shown only while a narrow centre leaves it out of the head.
+function Info({ label, isWide = false, narrowClass = "", children }: { label: string; isWide?: boolean; narrowClass?: string | undefined; children: ReactNode }) {
   return (
-    <div className={`${styles.info} ${isWide ? styles.wide : ""} ${isNarrowOnly ? styles.narrowOnly : ""}`}>
+    <div className={`${styles.info} ${isWide ? styles.wide : ""} ${narrowClass}`}>
       <span className={styles.key}>{label}</span>
       <div className={styles.infoValue}>{children}</div>
     </div>

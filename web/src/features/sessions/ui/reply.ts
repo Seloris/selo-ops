@@ -53,11 +53,13 @@ const REPLY_ERRORS: Record<string, MessageKey> = {
   not_queueable: "sessions.reply.error.notQueueable",
   queue_full: "sessions.reply.error.queueFull",
   queue_sending: "sessions.reply.error.queueSending",
+  // `session` BR-113.
+  checkout_under_test: "sessions.recap.error.checkoutUnderTest",
 };
 
 // sessions-live FR-72: why a reply was refused or failed, in the page's words, Claude Code's own as the detail.
 export function replyErrorText(code: string | null, detail: string): string {
   const key = REPLY_ERRORS[code ?? ""];
-  if (key !== undefined) return t(key, { detail });
+  if (key !== undefined) return t(key, { detail, branch: detail });
   return detail || t("sessions.toast.failedUnknown");
 }

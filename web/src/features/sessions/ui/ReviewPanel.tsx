@@ -78,8 +78,8 @@ export function ReviewPanel(p: ReviewPanelProps) {
   const askCount = checkedPoints.length + (isPlan ? 0 : p.comments.length);
   const isAskFirst = askCount > 0;
   const askLabel = isPlan ? t("sessions.review.fixPlan") : isAskFirst ? t("sessions.review.askCount", { count: askCount }) : t("sessions.review.ask");
-  // « Valider et merger » only where a landing starts: an entry « Prêt »; an « Échec » or no entry, « Valider ».
-  const validateLabel = t(isPlan ? "sessions.review.validatePlan" : s.landingEntry?.status === "ready" ? "sessions.review.validateMerge" : "sessions.review.validate");
+  // « Valider et merger » only where a landing starts: an entry « Prêt » that waits for no test; an « Échec » or no entry, « Valider ».
+  const validateLabel = t(isPlan ? "sessions.review.validatePlan" : s.landingEntry?.status === "ready" && !s.landingEntry.isAwaitingTest ? "sessions.review.validateMerge" : "sessions.review.validate");
   // `project` BR-55: nothing lands while a launched guided review reads it; the corrections stay possible.
   const isInGuidedReview = s.landingEntry?.isInGuidedReview === true;
   const unsent = isPlan ? [] : unsentAsksOf(checkedPoints, p.comments);

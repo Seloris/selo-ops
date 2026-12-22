@@ -6,7 +6,9 @@ import type { SessionsResponse } from "../sessions/sessions.schema.js";
 import { isLanded } from "./projects.cleanup.js";
 import { assertNotInGuidedReview, isEntryHeld, isLandingStalled, pathKey } from "./projects.landings.js";
 import { landingEntrySchema, type LandingEntry, type LandingsResponse } from "./projects.schema.js";
+import type { MigrationReader } from "./projects.migrations.js";
 import type { ProjectService, ReadEntry } from "./projects.service.js";
+import type { TestQueueService } from "./projects.testqueue.js";
 
 const ON_BASE_CACHE_MS = 30_000;
 
@@ -22,12 +24,14 @@ export function createLandService({
   runningLandingSession,
   stopInWorktrees,
   validatedReviews,
+  testQueue,
+  migrationsOf,
   guidedHolds,
   clock,
 }: {
   projects: Pick<ProjectService, "baseOf" | "landingEntry" | "landings" | "rootOf">;
   // `workbench` FR-11: Selo Ops' launch (`session` BR-24), and the landing sessions it launched (`session` BR-47, BR-49).
-  launch: (projectId: string, input: LaunchSession) => Promise<LaunchedSession>;
+  launch: (projectId: string, input: LaunchSession, flags?: { isLandingAgain?: boolean }) => Promise<LaunchedSession>;
   // `list`: the sessions as the tick read them, else read again.
   launchedLandings: (list?: SessionsResponse) => Promise<{ sessionId: string; worktree: string; worktreePath: string; sha: string }[]>;
   // `workbench` FR-11: a landing launch of the project (of that worktree, when named) under way, its session not known yet.
@@ -38,6 +42,9 @@ export function createLandService({
   stopInWorktrees: (paths: string[]) => Promise<void>;
   // `project` BR-20: the entries' commits whose review the person validated (`entryKeyOf`).
   validatedReviews: () => Promise<ReadonlySet<string>>;
+  // `project` BR-56: the project's « File de test ».
+  testQueue: Pick<TestQueueService, "view" | "assertLandable">;
+  migrationsOf: MigrationReader;
   // `project` BR-55: the worktrees (`pathKey`) held by a launched guided review.
   guidedHolds: () => Promise<ReadonlySet<string>>;
   clock: Clock;
@@ -66,7 +73,8 @@ export function createLandService({
   };
   // `workbench` FR-11, FR-35: only a « Prêt » entry or an interrupted one (`project` BR-17), not orphan. landing.mjs and the
   // landing's step 4 take an entry « landing » as it is, so its file is never written here.
-  const assertLaunchable = async (projectId: string, entries: ReadEntry[]) => {
+  // `isValidated`: the person's « Validé » (`project` BR-60), which takes a « Échec » entry again: landing.mjs does too.
+  const assertLaunchable = async (projectId: string, entries: ReadEntry[], isValidated = false) => {
     const orphan = entries.find((e) => e.isOrphan);
     if (orphan !== undefined) throw new ConflictError("landing_orphan", `git records no worktree at the folder of ${orphan.worktree}`);
     assertNotInGuidedReview(entries, await guidedHolds());
@@ -74,9 +82,11 @@ export function createLandService({
     const validated = await validatedReviews();
     const held = entries.find((e) => isEntryHeld(e, validated));
     if (held !== undefined) throw new ConflictError("landing_held", `The work of ${held.worktree} waits for its review`);
-    if (entries.every((e) => e.status === "ready")) return;
+    await testQueue.assertLandable(projectId, entries);
+    const others = entries.filter((e) => e.status !== "ready" && !(isValidated && e.status === "failed"));
+    if (others.length === 0) return;
     const { rows } = await runningOf(projectId);
-    for (const e of entries.filter((x) => x.status !== "ready")) {
+    for (const e of others) {
       const stall = await stallOf(projectId, e, rows, true);
       if (stall === "on_base") throw new ConflictError("landing_on_base", `The work of ${e.worktree} is already on the base branch`);
       if (stall === null) throw new ConflictError("landing_not_ready", `The entry ${e.worktree} is ${e.status}`);
@@ -84,8 +94,8 @@ export function createLandService({
   };
   // `session` BR-26: after the launch, so that a refused one stops nothing; the landing session reaches its removal
   // of the worktrees minutes later.
-  const launchAndRelease = async (projectId: string, input: LaunchSession, paths: string[]) => {
-    const launched = await launch(projectId, input);
+  const launchAndRelease = async (projectId: string, input: LaunchSession, paths: string[], isLandingAgain = false) => {
+    const launched = await launch(projectId, input, { isLandingAgain });
     // Not awaited: each stop may take its timeout, and a failure never fails the landing already started.
     void stopInWorktrees(paths).catch((error: unknown) => console.error("worktree sessions not stopped for the landing:", error instanceof Error ? error.message : error));
     return launched;
@@ -104,28 +114,34 @@ export function createLandService({
       const { launched: launchedList, sessionId: runningId, rows: running } = await runningOf(projectId);
       const launched = new Set(launchedList.map((l) => `${l.worktreePath}@${l.sha}`));
       const validated = await validatedReviews();
+      const stalls = new Map(await Promise.all(entries.map(async (e) => [e, await stallOf(projectId, e, running)] as const)));
+      const isLanding = (e: ReadEntry) => running.some((l) => l.worktreePath === e.path) || isLandingStarting(projectId, e.worktree) || (e.status === "landing" && stalls.get(e) !== "interrupted");
+      const tests = await testQueue.view(projectId, entries, isLanding, skippedFiles.length === 0);
+      const { root } = projects.baseOf(projectId);
       const holds = await guidedHolds();
       return {
         entries: await Promise.all(
           entries.map(async (e) => {
-            const stall = await stallOf(projectId, e, running);
+            const stall = stalls.get(e) ?? null;
             // `session` BR-49: the landing launched for an interrupted entry's commit ended before landing it.
-            return landingEntrySchema.parse({ ...e, stall, isLaunched: stall === null && launched.has(`${e.path}@${e.sha}`), isHeld: isEntryHeld(e, validated), isInGuidedReview: holds.has(pathKey(e.path)) });
+            return landingEntrySchema.parse({ ...e, stall, isLaunched: stall === null && launched.has(`${e.path}@${e.sha}`), isHeld: isEntryHeld(e, validated), isInGuidedReview: holds.has(pathKey(e.path)), migrations: await migrationsOf(root, e), test: tests?.testOf(e) ?? null });
           }),
         ),
         skippedFiles,
         isLandingRunning: runningId !== null || isLandingStarting(projectId),
         runningLanding: running[0] === undefined ? null : { sessionId: running[0].sessionId, worktree: running[0].worktree, worktrees: running.map((l) => l.worktree) },
+        testQueue: tests?.queue ?? null,
       };
     },
 
     // `workbench` FR-11: the landing session of a « Prêt » or interrupted entry, not orphan, started in the project's
     // checkout in auto mode, whatever the mode and the dev agent; the launch refuses a second one for the same commit (`session` BR-49).
     // `session` BR-68: `isQuotaOverride`, the person's « lancer quand même ».
-    async launchLanding(projectId: string, worktree: string, isQuotaOverride?: boolean): Promise<LaunchedSession> {
+    // `isValidated`: « Validé », which starts again one that ended without landing the same commit.
+    async launchLanding(projectId: string, worktree: string, isQuotaOverride?: boolean, isValidated = false): Promise<LaunchedSession> {
       const entry = projects.landingEntry(projectId, worktree);
-      await assertLaunchable(projectId, [entry]);
-      return launchAndRelease(projectId, { folder: projects.rootOf(projectId), command: landingCommandOf(entry.worktree), title: `Land ${entry.worktree}`, isAutoMode: true, landing: entry.worktree, ...(isQuotaOverride === true ? { isQuotaOverride } : {}) }, [entry.path]);
+      await assertLaunchable(projectId, [entry], isValidated);
+      return launchAndRelease(projectId, { folder: projects.rootOf(projectId), command: landingCommandOf(entry.worktree), title: `Land ${entry.worktree}`, isAutoMode: true, landing: entry.worktree, ...(isQuotaOverride === true ? { isQuotaOverride } : {}) }, [entry.path], isValidated);
     },
 
     // `session` BR-56, `workbench` FR-35: one landing session for several such entries, oldest first, started in the
@@ -143,7 +159,8 @@ export type LandService = ReturnType<typeof createLandService>;
 
 // `settings` BR-35: Selo Ops' own landings, whose tick the server runs on a timer and the tests by hand: for each project
 // whose « Merge » is « Seul quand rien n'attend », its oldest « Prêt » entry not orphan, launched nor held by its review
-// (`project` BR-20, BR-55: a held one never blocks the queue behind it), while no landing of the project runs,
+// (`project` BR-20, BR-55: a held one never blocks the queue behind it) nor waiting for its test (BR-56), one that skips its test
+// with a migration left to the person's click (BR-63), while no landing of the project runs and no branch is under test,
 // through « Merger »'s own launch and refusals. A refusal or a failure is logged once, never thrown.
 export function createAutoLanding({
   land,
@@ -162,7 +179,10 @@ export function createAutoLanding({
       for (const id of projectIds()) {
         try {
           if (!(await isMergeAuto(id)) || (await isLandingRunning(id))) continue;
-          const next = (await land.landings(id)).entries.filter((e) => e.status === "ready" && !e.isOrphan && !e.isLaunched && !e.isHeld && !e.isInGuidedReview).sort(byReadyAt)[0];
+          const { entries, testQueue } = await land.landings(id);
+          // A failed merge left the checkout on the base branch, its own branch waiting for the person (BR-60).
+          if (testQueue !== null && testQueue.underTest !== null && testQueue.underTest.state !== "merge-failed") continue;
+          const next = entries.filter((e) => e.status === "ready" && !e.isOrphan && !e.isLaunched && !e.isHeld && !e.isInGuidedReview && e.test?.isAwaiting !== true && e.test?.underTest == null && !(e.test !== null && e.migrations.length > 0)).sort(byReadyAt)[0];
           if (next === undefined) continue;
           await land.launchLanding(id, next.worktree);
           lastFailure.delete(id);

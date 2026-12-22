@@ -159,6 +159,16 @@ test("guided review: ops.mjs accepts its marks, silently", () => {
   }
 });
 
+// Selo Ops #306: a branch tested in the main checkout, and the worktrees made meanwhile.
+test("test queue: the correction's rules, and a worktree made during a test starts from the base branch", () => {
+  const landing = read("reference/rules-landing.md");
+  const section = landing.slice(landing.indexOf("## A branch under test"), landing.indexOf("## Conflicts"));
+  assert.match(section, /no sync with `baseBranch`, no squash by hand, no changelog entry of its own/);
+  assert.match(section, /landing\.mjs add \{root\} --base \{baseBranch\}/);
+  assert.match(read("reference/rules-worktree.md"), /While the main checkout is on a branch under test\*\*[^\n]*refs\/heads\/\{baseBranch\}/);
+  assert.match(read("skills/fastlane/SKILL.md"), /\*\*A branch under test\*\*/);
+});
+
 // Selo Ops #307: a guided review launched by Selo Ops on a work already committed.
 const between = (file, from, to) => {
   const text = read(file);

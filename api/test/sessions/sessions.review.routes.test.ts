@@ -80,7 +80,7 @@ describe("reviews", () => {
       // Assert
       expect(session.state).toBe("job-done");
       expect(session.review).toEqual({ kind: "functional", reason: "2 choix pris sans toi", points: POINTS, isValidated: false, pass: 1, reviewedSha: null });
-      expect(session.landingEntry).toEqual({ worktree: WORKTREE, status: "ready", isHeld: true, sha: SHA, review: { kind: "functional", reason: "2 choix pris sans toi", points: POINTS }, isReviewUnreadable: false, isInGuidedReview: false });
+      expect(session.landingEntry).toEqual({ worktree: WORKTREE, status: "ready", isHeld: true, sha: SHA, review: { kind: "functional", reason: "2 choix pris sans toi", points: POINTS }, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] });
     });
 
     it("reads `none` with its reason, its entry not held", async () => {

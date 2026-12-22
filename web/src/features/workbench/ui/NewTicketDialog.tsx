@@ -38,6 +38,8 @@ export interface CreateThen {
   choices?: DevLaunch | undefined;
   // FR-67: to an orchestrator instead (`ticket` BR-24).
   mode?: "orchestrator" | undefined;
+  // FR-84: « Passer par la file de test », once changed.
+  isTested?: boolean | undefined;
 }
 // FR-53: the grey line of a create-and-launch menu: what is created, then handed to whom.
 export const launchSummaryOf = (type: "dev" | "bug", title: string, agent: string) => {
@@ -83,6 +85,7 @@ export function NewTicketDialog({
   project,
   launchDefaults,
   checkoutBranch,
+  isTestQueueOn,
   agent,
   onSuggest,
   onCreate,
@@ -104,6 +107,8 @@ export function NewTicketDialog({
   launchDefaults: DevLaunchDefaults | undefined;
   // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
   checkoutBranch: string | undefined;
+  // FR-84: the project's « File de test » (`settings` BR-41).
+  isTestQueueOn: boolean;
   agent: string;
   // Resolves the suggestion, or rejects with the refusal's words.
   onSuggest(text: string): Promise<Suggestion>;
@@ -200,7 +205,8 @@ export function NewTicketDialog({
               checkoutBranch={checkoutBranch}
               summary={launchSummaryOf(draft.type, draft.title, agent)}
               orchestrator={{ devBlock: launchBlock, block: orchestratorBlock, project, subject: draft.title.trim() }}
-              onLaunch={(choices, _place, launchMode) => create({ launch: true, research: false, choices, mode: launchMode })}
+              isTested={isTestQueueOn ? true : undefined}
+              onLaunch={(choices, _place, launchMode, isTested) => create({ launch: true, research: false, choices, mode: launchMode, isTested })}
             />
           )}
           <Button variant="primary" disabled={isPending || attachments.isStoring || !isDraftValid(draft)} onClick={() => create({ launch: false, research: draft.type === "idea" && isDeep })}>

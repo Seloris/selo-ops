@@ -46,6 +46,7 @@ export function ProjectLauncher({
   models,
   launchDefaults,
   checkoutBranch,
+  isTestQueueOn,
   launchBlock,
   devAgent,
   project,
@@ -73,6 +74,8 @@ export function ProjectLauncher({
   launchDefaults: DevLaunchDefaults | undefined;
   // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
   checkoutBranch: string | undefined;
+  // FR-84: the project's « File de test » (`settings` BR-41).
+  isTestQueueOn: boolean;
   // `ticket` BR-06: no dev agent, its reason; the launch disabled, the creation not.
   launchBlock: string | null;
   // « {projet}/dev », for the launch's grey line; the project's name, for an orchestrator's (FR-67).
@@ -264,7 +267,8 @@ export function ProjectLauncher({
           checkoutBranch={checkoutBranch}
           summary={launchSummaryOf(shownType === "bug" ? "bug" : "dev", ticket?.title ?? "", devAgent)}
           orchestrator={{ devBlock: launchBlock, block, project, subject: ticket?.title ?? "" }}
-          onLaunch={(choices, _place, mode) => create({ launch: true, research: false, choices, mode })}
+          isTested={isTestQueueOn ? true : undefined}
+          onLaunch={(choices, _place, mode, isTested) => create({ launch: true, research: false, choices, mode, isTested })}
         />
       </>
     );

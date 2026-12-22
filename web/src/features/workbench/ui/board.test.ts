@@ -30,6 +30,7 @@ const ticket = (overrides: Partial<Ticket> = {}): Ticket => ({
   landingProjectId: null,
   review: null,
   isHeld: false,
+  testChoice: null,
   ...overrides,
 });
 const entry = (worktree: string, sessionId: string | null, readyAt = "2026-11-22T10:00:00.000Z") => ({ worktree, sessionId, subject: `feat: ${worktree}`, readyAt }) as unknown as LandingEntry;

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import { assertNotInGuidedReview } from "../projects/projects.landings.js";
 import type { ProjectService } from "../projects/projects.service.js";
+import type { TestQueueService } from "../projects/projects.testqueue.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
 import type { SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Clock } from "../../shared/clock.js";
@@ -57,6 +58,9 @@ const lastSegment = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "
 // yet seen by the export counts (BR-35), one at « Tour terminé » only while a live process runs it (`isInBackground`; BR-23's crash).
 export const isRunningSession = (s: Session) => !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped" && (s.state !== "turn-ended" || s.isInBackground);
 
+// `session` BR-113: a command that takes a worktree of its own, new or named (sessions-live FR-46).
+const hasOwnWorktree = (command: string) => /(?:^| )--worktree(?: |$)/.test(optionsApart(command).options ?? "");
+
 // A session that takes over from another one starts with its mode, model family and effort.
 export const sessionOptionsOf = (old: Pick<Session, "permissionMode" | "model" | "effort">): Pick<LaunchSession, "isAutoMode" | "model" | "effort"> => {
   const model = MODELS.find((m) => old.model?.includes(m) === true);
@@ -74,6 +78,10 @@ interface LaunchFlags {
   // agent's of `dev-agent` BR-08).
   isRecreate?: boolean;
   parentHow?: SessionParent["how"];
+  // `project` BR-60: « Validé » starts again the landing of a commit whose first one ended without landing it.
+  isLandingAgain?: boolean;
+  // `session` BR-113, `ticket` BR-28: a session on the branch under test in the main checkout (`project` BR-59, BR-61).
+  isTestSession?: boolean;
   // `ticket` BR-28: the description of the ticket it gets, for a command Selo Ops wrote; the command by default.
   ticketRequest?: string;
 }
@@ -102,6 +110,8 @@ export function createLaunchService({
   attachments,
   apiUrl,
   tickets,
+  chooseTest,
+  checkout,
   usage,
   specQueue,
   guidedHolds = () => Promise.resolve(new Set()),
@@ -129,10 +139,15 @@ export function createLaunchService({
   // BR-24: a child of a ticket's orchestrator recorded on its ticket, true when it was one.
   tickets?: {
     sessionLaunched(projectId: string, ticketId: number, sessionId: string, workProjectId: string): void;
-    childLaunched(projectId: string, parentId: string, sessionId: string): boolean;
-    nextLaunched(projectId: string, parentId: string, sessionId: string, workProjectId: string): boolean;
+    childLaunched(projectId: string, parentId: string, sessionId: string): Promise<boolean>;
+    nextLaunched(projectId: string, parentId: string, sessionId: string, workProjectId: string): Promise<boolean>;
     createdWithSession(projectId: string, sessionId: string, title: string, request: string): void;
   };
+  // `ticket` BR-31: the choice made at the launch, on the session's ticket once recorded, else on the session.
+  chooseTest?: (sessionId: string, isTested: boolean) => Promise<void>;
+  // `session` BR-113, `project` BR-57: the main checkout refused while a branch is under test there, a worktree freed for a
+  // test made again.
+  checkout?: Pick<TestQueueService, "assertCheckoutFree" | "restoreForLaunch">;
   // `session` BR-68: the quota guard.
   usage: Pick<UsageService, "assertBelow">;
   // `session` BR-78: the queue per spec sheet, reached at call time, the orchestrator events built after.
@@ -170,11 +185,13 @@ export function createLaunchService({
   // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
   // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), `isBugMonitor` of the bug monitor
   // (`bug-monitor` BR-01), never a route's.
-  async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false, agent: sleepingAgent, disallowedTools, isRecreate = false, parentHow, ticketRequest }: LaunchFlags = {}): Promise<LaunchedSession> {
+  async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false, agent: sleepingAgent, disallowedTools, isRecreate = false, parentHow, isLandingAgain = false, isTestSession = false, ticketRequest }: LaunchFlags = {}): Promise<LaunchedSession> {
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
     // `session` BR-68: whoever asks, unless the person said « lancer quand même ».
     if (input.isQuotaOverride !== true) await usage.assertBelow();
     const target = projects.launchTarget(projectId, input.folder);
+    // `session` BR-113: a read-only agent, an orchestrator and a landing, held by its own rule (`project` BR-56), go on.
+    if (!isTestSession && input.landing === undefined && !isDevAgent && !isBugMonitor && sleepingAgent === undefined && disallowedTools === undefined && input.isOrchestrator !== true && !hasOwnWorktree(input.command)) await checkout?.assertCheckoutFree(target.root);
     const name = remoteControlNameOf(target.name, input.title);
     if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
     // `session` BR-55: the page writes each reference into the command (sessions-live FR-47 shows what runs); each one checked there.
@@ -191,7 +208,7 @@ export function createLaunchService({
     // shortcut: one that ended before landing keeps its commit refused until a re-squash (a train's aside, BR-56), and one
     // launched with no session id known is not recorded, so not refused, and its entry reads interrupted while it lands
     // (`project` BR-17); upgrade if seen.
-    const launched = landed.length === 0 ? [] : await launchedLandings();
+    const launched = landed.length === 0 || isLandingAgain ? [] : await launchedLandings();
     // An entry « landing » gets here only once interrupted (the land service's check, `project` BR-17): its landing ended.
     const taken = landed.find((e) => e.status !== "landing" && launched.some((l) => l.worktreePath === e.path && l.sha === e.sha));
     if (taken !== undefined) throw new ConflictError("landing_launched", `A landing session was already launched for the commit of ${taken.worktree}`);
@@ -247,9 +264,10 @@ export function createLaunchService({
     try {
       const { request, options } = exchange === null ? { request: launchCommand, options: null } : optionsApart(launchCommand);
       const command = [request, exchange, options, instructions].filter((part) => part !== null).join("\n\n");
+      if (input.landing === undefined) await checkout?.restoreForLaunch(projectId, target.root, input.command);
       ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, ...(input.isRaw === true ? { isRaw: true } : {}), model, ...(input.effort === undefined ? {} : { effort: input.effort }), ...(disallowedTools === undefined ? {} : { disallowedTools }) }));
     } catch (error) {
-      throw launchFailureOf(error);
+      throw error instanceof AppError ? error : launchFailureOf(error);
     }
     // `session` BR-25: a session Selo Ops launched is a CLI one from its launch; its status file completes the rest once
     // seen, and gives it all when Claude Code's session id was not known yet.
@@ -335,7 +353,7 @@ export function createLaunchService({
     let isTicketChild = false;
     if (sessionId !== null && parentId !== undefined) {
       try {
-        isTicketChild = tickets?.childLaunched(projectId, parentId, sessionId) ?? false;
+        isTicketChild = (await tickets?.childLaunched(projectId, parentId, sessionId)) ?? false;
       } catch (error) {
         console.error("ticket child not recorded:", error instanceof Error ? error.message : error);
       }
@@ -355,12 +373,19 @@ export function createLaunchService({
     // started whatever the record does.
     const namedParent = input.parentSessionId || input.source?.sessionId || null;
     const isDevelopment = WORK_COMMAND.test(input.command) || input.isOrchestrator === true;
-    if (sessionId !== null && input.ticketId === undefined && !isTicketChild && isDevelopment && !isLanding && !isDevAgent && !isBugMonitor && sleepingAgent === undefined && !isRecreate) {
+    if (sessionId !== null && input.ticketId === undefined && !isTicketChild && isDevelopment && !isLanding && !isDevAgent && !isBugMonitor && sleepingAgent === undefined && !isRecreate && !isTestSession) {
       try {
-        const isFollowed = namedParent !== null && (tickets?.nextLaunched(projectId, namedParent, sessionId, projectId) ?? false);
+        const isFollowed = namedParent !== null && ((await tickets?.nextLaunched(projectId, namedParent, sessionId, projectId)) ?? false);
         if (!isFollowed && (namedParent === null || !(await orchestrators.list()).some((o) => o.sessionId === namedParent))) tickets?.createdWithSession(projectId, sessionId, input.name || input.title, ticketRequest ?? input.command);
       } catch (error) {
         console.error("ticket of the session not created:", error instanceof Error ? error.message : error);
+      }
+    }
+    if (sessionId !== null && input.isTested !== undefined) {
+      try {
+        await chooseTest?.(sessionId, input.isTested);
+      } catch (error) {
+        console.error("test choice not recorded:", error instanceof Error ? error.message : error);
       }
     }
     return { id, sessionId, name, folder: target.root };
@@ -417,6 +442,9 @@ export function createLaunchService({
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
     if (!isQuotaOverride) await usage.assertBelow();
     projects.launchTarget(projectId, old.folder);
+    if (!hasOwnWorktree(command.data)) await checkout?.assertCheckoutFree(old.folder);
+    // `project` BR-57: refused before the archive when its branch is under test.
+    await checkout?.restoreForLaunch(projectId, old.folder, command.data);
     // `session` BR-80: after the request, before a selo command's options, within the first prompt's size; checked before
     // the handover is asked, so that a first prompt leaving no room asks nothing and archives nothing.
     const budget = Math.min(EXCHANGE_MAX, FIRST_PROMPT_MAX - argLengthOf(command.data) - 4);
@@ -452,6 +480,7 @@ export function createLaunchService({
   const inFlight = new Set<Promise<unknown>>();
   async function launchSetupSession(folder: string, { command, title = SETUP_TITLE, isAutoMode, isQuotaOverride }: SetupLaunch): Promise<LaunchedSession> {
     await assertSetupLaunchable(isQuotaOverride);
+    await checkout?.assertCheckoutFree(folder);
     const name = remoteControlNameOf(lastSegment(folder), title);
     let id: string | null;
     let sessionId: string | null;

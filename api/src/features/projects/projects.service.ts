@@ -1,10 +1,12 @@
-import { statSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
 import type { FolderOpener } from "../bugs/bugs.opener.js";
-import { developingSessionOf, landedSessionOf, parseIdeas, pathKey, type LandingReader } from "./projects.landings.js";
+import { developingSessionOf, entrySessionOf, parseIdeas, pathKey, type LandingReader } from "./projects.landings.js";
 import type { ExportBlueprint, ExportSheet, OpsExportReader, ProjectFile, SessionFile } from "../sessions/sessions.export.js";
 import { baseBranchOf, MANIFEST_FILE } from "./projects.manifest.js";
+import { headBranch } from "./projects.home.js";
+import type { LandedReader } from "./projects.landed.js";
 import type { PlanningReader } from "./projects.planning.js";
 import type { SlotReader } from "./projects.slots.js";
 import type { AutoCleanup, Blueprint, Idea, LandingEntry, Mockup, Project, ProjectSlot, ProjectFileResponse, ProjectsResponse, SpecSheet } from "./projects.schema.js";
@@ -26,20 +28,24 @@ interface Checkouts {
   worktrees: ProjectFile[];
 }
 
+const isBase = (f: ProjectFile) => f.repo != null && norm(f.root) === norm(mainRootOf(f.repo));
+// `project` BR-58: a test changes the main checkout's branch with no session there to export it: read from its HEAD.
+const withLiveBranch = (f: ProjectFile): ProjectFile => (isBase(f) ? { ...f, branch: headBranch(f.root) ?? f.branch ?? null } : f);
 const sameRepo = (a: ProjectFile, b: ProjectFile) => a.repo != null && b.repo != null && norm(a.repo) === norm(b.repo);
 
 // `project` BR-01: the base checkout is the folder whose repository is its own; another file of that repository is a
 // worktree when it is on another branch (git never checks one branch out twice) and no checkout of its branch holds its
 // folder; a folder inside a checkout, on its branch (a project nested in a bigger repository), stands as a project of its own.
 function groupCheckouts(files: ProjectFile[]): Checkouts[] {
-  const isBase = (f: ProjectFile) => f.repo != null && norm(f.root) === norm(mainRootOf(f.repo));
+  // Exported on the branch its checkout was on before a test: told from a worktree by the `.git` a worktree has.
   const isNested = (f: ProjectFile) =>
-    files.some((g) => g !== f && sameRepo(f, g) && g.branch === f.branch && norm(f.root).startsWith(`${norm(g.root)}/`));
+    files.some((g) => g !== f && sameRepo(f, g) && norm(f.root).startsWith(`${norm(g.root)}/`) && (g.branch === f.branch || (isBase(g) && !norm(f.root).includes("/.claude/worktrees/") && existsSync(join(g.root, ".git")) && existsSync(f.root) && !existsSync(join(f.root, ".git")))));
   const bases = files.filter(isBase);
-  const baseOf = (f: ProjectFile) => (isNested(f) ? undefined : bases.find((b) => b !== f && sameRepo(b, f) && b.branch !== f.branch));
+  // Once per file: read many times in one request, and the folders are looked at.
+  const baseOf = new Map(files.map((f) => [f, bases.find((b) => b !== f && sameRepo(b, f) && b.branch !== f.branch && !isNested(f))]));
   return files
-    .filter((f) => baseOf(f) === undefined)
-    .map((base) => ({ base, worktrees: files.filter((f) => baseOf(f) === base) }));
+    .filter((f) => baseOf.get(f) === undefined)
+    .map((base) => ({ base, worktrees: files.filter((f) => baseOf.get(f) === base) }));
 }
 
 // `project` BR-15: the base checkout's manifest, read on each request, the export's copy only when it cannot be read.
@@ -137,22 +143,22 @@ function slotsOf({ base, worktrees }: Checkouts, slots: SlotReader): ProjectSlot
 }
 
 // An entry as the projects read it; the land service adds whether its landing was launched (`session` BR-49), whether it
-// stalled (`project` BR-17) and whether its review holds it (`project` BR-20).
-export type ReadEntry = Omit<LandingEntry, "isLaunched" | "stall" | "isHeld" | "isInGuidedReview">;
+// stalled (`project` BR-17), whether its review or a launched guided one holds it (`project` BR-20, BR-55), its migrations and its test (BR-56, BR-63).
+export type ReadEntry = Omit<LandingEntry, "isLaunched" | "stall" | "isHeld" | "isInGuidedReview" | "migrations" | "test">;
 export interface ReadLandings {
   entries: ReadEntry[];
   skippedFiles: string[];
 }
 
 // `project` BR-07: the repository's entries, each orphan when git records no worktree at its folder, whatever the export
-// lists; newest first.
+// lists, unless that worktree was freed for a test (BR-57); newest first.
 function landingsOf({ base }: Checkouts, landings: LandingReader, files: SessionFile[]): ReadLandings {
   if (base.repo == null) return { entries: [], skippedFiles: [] };
   const recorded = landings.worktrees(base.repo);
   const { entries, skippedFiles } = landings.read(base.repo);
   return {
     entries: entries
-      .map((e): ReadEntry => ({ ...e, isOrphan: !recorded.has(pathKey(resolve(e.path))), sessionId: landedSessionOf(files, e.path, e.sha) }))
+      .map((e): ReadEntry => ({ ...e, isOrphan: e.freedAt === null && !recorded.has(pathKey(resolve(e.path))), sessionId: entrySessionOf(files, e) }))
       .sort((a, b) => b.readyAt.localeCompare(a.readyAt)),
     skippedFiles,
   };
@@ -217,6 +223,7 @@ export function createProjectService({
   landings,
   folderOpener,
   lastAutoCleanup,
+  landed,
 }: {
   opsExport: OpsExportReader;
   planning: PlanningReader;
@@ -226,10 +233,21 @@ export function createProjectService({
   folderOpener: FolderOpener;
   // `project` BR-18: the last pass of the cleanup that removed worktrees, run by the server alone.
   lastAutoCleanup: (id: string) => AutoCleanup | null;
+  // `project` BR-64.
+  landed: Pick<LandedReader, "changelog">;
 }) {
+  // One read per turn of the event loop: a request asks for it many times, each reading every checkout's HEAD.
+  let read: ReturnType<typeof readCheckouts> | null = null;
   const checkoutsOf = () => {
+    if (read === null) {
+      read = readCheckouts();
+      setImmediate(() => (read = null));
+    }
+    return read;
+  };
+  const readCheckouts = () => {
     const { projects, sessions } = opsExport.read();
-    return { groups: groupCheckouts(projects).filter((g) => hasPlanningOf(g.base)), live: sessions.filter((s) => s.status === "live"), sessions };
+    return { groups: groupCheckouts(projects.map(withLiveBranch)).filter((g) => hasPlanningOf(g.base)), live: sessions.filter((s) => s.status === "live"), sessions };
   };
   const groupOf = (id: string) => {
     const read = checkoutsOf();
@@ -270,11 +288,12 @@ export function createProjectService({
       return { projects: projects.sort((a, b) => a.name.localeCompare(b.name)) };
     },
     // Only a file the export lists for the project, or its ideas, debt or changelog: never any path of the disk.
-    readFile: (id: string, path: string): ProjectFileResponse => {
+    readFile: async (id: string, path: string): Promise<ProjectFileResponse> => {
       const group = checkoutsOf().groups.find((g) => keyOf(g.base.root) === id);
       if (group === undefined) throw new NotFoundError("Project", id);
       const root = filesOf(group).get(path);
-      const text = root === undefined ? null : planning.read(root, path);
+      const landedText = root === undefined || path !== CHANGELOG_FILE ? undefined : await landed.changelog(root);
+      const text = root === undefined ? null : landedText === undefined ? planning.read(root, path) : landedText;
       if (text === null) throw new NotFoundError("File", path);
       return { path, text };
     },
@@ -295,8 +314,11 @@ export function createProjectService({
       const group = checkoutsOf().groups.find((g) => keyOf(g.base.root) === id);
       if (group === undefined) throw new NotFoundError("Project", id);
       const checkout = [group.base, ...group.worktrees].find((c) => norm(c.root) === norm(folder));
-      if (checkout === undefined) throw new ValidationError({ "body.folder": ["Not a checkout nor a worktree of the project"] });
-      return { name: group.base.manifest?.name ?? lastSegment(group.base.root), root: checkout.root };
+      // `project` BR-57: a worktree freed for its test, which the launch makes again (`launches`).
+      const freed = checkout === undefined && group.base.repo != null ? landings.read(group.base.repo).entries.find((e) => e.freedAt !== null && pathKey(e.path) === pathKey(folder)) : undefined;
+      const root = checkout?.root ?? freed?.path;
+      if (root === undefined) throw new ValidationError({ "body.folder": ["Not a checkout nor a worktree of the project"] });
+      return { name: group.base.manifest?.name ?? lastSegment(group.base.root), root };
     },
     // `session` BR-43: whether a session's folder lies in the project: the deepest checkout holding it is the project's
     // base checkout or one of its worktrees (a project nested in another's folder is its own).
@@ -344,6 +366,9 @@ export function createProjectService({
     },
     // `project` BR-08: read here; written only by the conversion of an idea (`todo` BR-05).
     ideas: (id: string): Idea[] => parseIdeas(planning.read(groupOf(id).group.base.root, IDEAS_FILE) ?? ""),
+    // Every project's id and own checkout, in one read, without what the list adds.
+    ids: (): string[] => checkoutsOf().groups.map((g) => keyOf(g.base.root)),
+    roots: (): string[] => checkoutsOf().groups.map((g) => g.base.root),
     // `dev-agent` BR-01: the project's own checkout.
     rootOf: (id: string): string => {
       const group = checkoutsOf().groups.find((g) => keyOf(g.base.root) === id);

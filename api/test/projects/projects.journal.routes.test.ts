@@ -95,6 +95,7 @@ describe("changelog links", () => {
         opsExport: createOpsExportReader(ctx.code.folder("no-export")),
         git: { ...git, blame: (...args) => (++blames === 1 && blameFirst !== undefined ? blameFirst() : git.blame(...args)) },
         landings: { list: () => Promise.resolve([]) },
+        landedRefOf: () => null,
       });
       return { repo, first, blames: () => blames, shas: async () => (await journal.changelogLinks("ledger")).map((l) => l.sha) };
     };

@@ -26,9 +26,10 @@ import type { SettingsFile } from "../settings/settings.file.js";
 import { isPidAlive, resumeFolderOf, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
 import { landedCommitsOf, landingWorksOf } from "./sessions.landings.js";
-import { BRANCH } from "../projects/projects.journal.js";
+import { BRANCH, type LandedReader } from "../projects/projects.landed.js";
 import { entryKeyOf, isEntryHeld, landedSessionOf, landingVersionOf, pathKey, readLandingBase, sameCommit, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
-import { runKeyOf, type ReviewStore } from "./sessions.review.js";
+import type { TestQueueService } from "../projects/projects.testqueue.js";
+import { editsNoCode, runKeyOf, type ReviewStore } from "./sessions.review.js";
 import { TURN_STOP } from "./sessions.repository.js";
 import type { SessionArchiveRepository, SessionConsultationRepository, SessionFileReadingRepository, FileReadingState, SessionLandingRepository, LaunchedReviewState, SessionLaunchedReviewRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { landingTitleOf, titleOf } from "./sessions.title.js";
@@ -843,6 +844,8 @@ export function createSessionService({
   slots,
   landingReader,
   landingLinks,
+  testQueue,
+  landed,
   ticketLinks,
   reviews,
   fileReadings,
@@ -894,6 +897,10 @@ export function createSessionService({
   // sessions-live FR-159: git's record of the repositories' worktrees, read by plain fs.
   landingReader: Pick<LandingReader, "read" | "worktrees">;
   landingLinks: Pick<SessionLandingRepository, "list" | "setLanded">;
+  // `project` BR-56, BR-57: the worktrees whose work waits for its test, and a session's own freed one made again.
+  testQueue: Pick<TestQueueService, "entryTests" | "restoreFor" | "assertCheckoutFree">;
+  // `project` BR-64.
+  landed: Pick<LandedReader, "refOf" | "landingBase">;
   // `session` BR-75, `ticket` BR-11: each session's ticket, read from the given base checkouts' tickets files.
   ticketLinks: TicketLinkReader;
   // `session` BR-93, `project` BR-20: the reviews validated and their passes.
@@ -1286,9 +1293,15 @@ export function createSessionService({
         const root = WORKTREE_ROOT.exec(folder.replace(/\\/g, "/"))?.[0];
         return root === undefined ? undefined : entriesOf(projectId).find((e) => e.worktree === lastSegment(root));
       };
+      const readyPaths = [...new Set(sessions.flatMap((f) => { const e = worktreeEntryOf(f.root, projectIdOf(f, projects)); return e?.status === "ready" ? [e.path] : []; }))];
+      const entryTests = await testQueue.entryTests(readyPaths);
+      // Launched for its merge, its entry « Prêt » until that landing reaches it.
+      const isBeingLanded = (entry: LandingEntryFile) => landingLinksNow.some((l) => pathKey(l.worktreePath) === pathKey(entry.path) && sameCommit(l.sha, entry.sha) && isLandingAtWork(l.sessionId));
       const landingEntryOf = (folder: string, projectId: string): Session["landingEntry"] => {
         const entry = worktreeEntryOf(folder, projectId);
-        return entry === undefined || entry.status === "landing" ? null : { worktree: entry.worktree, status: entry.status, isHeld: heldOf(entry), sha: entry.sha, review: entry.review, isReviewUnreadable: entry.isReviewUnreadable, isInGuidedReview: guidedHolds.has(pathKey(entry.path)) };
+        if (entry === undefined || entry.status === "landing") return null;
+        const test = entryTests.get(pathKey(entry.path));
+        return { worktree: entry.worktree, status: entry.status, isHeld: heldOf(entry), sha: entry.sha, review: entry.review, isReviewUnreadable: entry.isReviewUnreadable, isInGuidedReview: guidedHolds.has(pathKey(entry.path)), isAwaitingTest: test?.isAwaiting === true && !isBeingLanded(entry), untestedMigrations: test?.untestedMigrations ?? [] };
       };
       // `session` BR-93: the review of the run « Job done » shows, its points its worktree's entry's (`project` BR-20).
       const reviewOf = (session: Pick<Session, "id" | "runId" | "state" | "folder" | "projectId">): Session["review"] => {
@@ -1326,6 +1339,8 @@ export function createSessionService({
         return guidedReviews.viewOf({ list, at: row.launchedAt.toISOString() }, row.commitRead === null ? row.root : null, isTurnOver, readings, true);
       };
       const baseByRoot = new Map<string, LandingBase>();
+      // `project` BR-64: read apart, through git, for the checkouts on a branch under test.
+      for (const root of new Set(landingLinksNow.length === 0 ? [] : projects.map((p) => mainRootOf(p.repo ?? p.root)))) if (landed.refOf(root, root) !== null) baseByRoot.set(root, await landed.landingBase(root));
       const linkOfLanding = new Map(landingLinksNow.map((l) => [l.sessionId, l]));
       // `session` BR-56: a session a release train landed takes its own entry's row, not the train's first.
       const linkOfLanded = new Map([...landingLinksNow].sort((a, b) => a.linkedAt.getTime() - b.linkedAt.getTime()).flatMap((l) => (l.landedSessionId === null ? [] : [[l.landedSessionId, l] as const])));
@@ -1521,7 +1536,8 @@ export function createSessionService({
             launchedNextOf.get(file.sessionId) ?? [],
             file.sessionId === bugMonitorId || devAgentIds.has(file.sessionId),
             isRelayAnswered,
-            () => existsSync(file.root),
+            // `project` BR-57: a worktree freed for a test is made again by the reply.
+            () => existsSync(file.root) || worktreeEntryOf(file.root, projectIdOf(file, projects))?.freedAt != null,
           ), current));
       const firstListed: Session[] = [
         ...withRun.map((r) => exportSession(r)),
@@ -1622,11 +1638,15 @@ export function createSessionService({
         // « Arrêtée » counts as finished only over a turn that had ended.
         if (s.state === "stopped" && !isMerged && !(s.isStopped && (run.phase === "job-done" || run.phase === "turn-ended"))) return none;
         // A merged work's corrections go to a new session (BR-111): its own reply's reasons do not hold.
-        const replyBlock = isMerged || isOnBase ? (base.isThere ? null : "gone") : s.isArchived ? (existsSync(s.folder) ? null : "gone") : s.replyBlock;
+        // Its worktree freed for a test is made again at the launch (`project` BR-57).
+        const test = entryTests.get(worktreeKeyOf(s.folder) ?? "");
+        const isFreed = test?.isFreed === true;
+        const replyBlock = isMerged || isOnBase ? (base.isThere ? null : "gone") : s.isArchived ? (isFreed || existsSync(s.folder) ? null : "gone") : s.replyBlock;
         const block: GuidedLaunchBlock | null =
           !isCliOn ? "cli_off"
-          : !isMerged && s.worktreeState === "removed" ? "worktree_gone"
+          : !isMerged && s.worktreeState === "removed" && !isFreed ? "worktree_gone"
           : isLandingNow(s) ? "landing"
+          : test?.isUnderTest === true ? "testing"
           : replyBlock === "held" || replyBlock === "replied" || replyBlock === "gone" ? replyBlock
           : !isGuidedPlugin(base.plugin) ? "plugin_old"
           : null;
@@ -1741,6 +1761,8 @@ export function createSessionService({
         if (live.some((status) => status.kind !== BACKGROUND_KIND && status.startedAt > closedAt)) throw new ConflictError("held_elsewhere", REPLY_REFUSALS.held_elsewhere);
         const running = live.find((status) => status.kind === BACKGROUND_KIND);
         if (!session.canReply && !(isWorking && running !== undefined)) throw new ConflictError("not_resumable", REPLY_REFUSALS.not_resumable);
+        // `session` BR-113: before anything stops the session.
+        if (!isKept && (listed === undefined || (!editsNoCode(listed) && !(await discussionFilter())(listed)))) await testQueue.assertCheckoutFree(session.folder, id);
         refuseStopping();
         resuming.set(id, { runId, at: clock.now().getTime(), isCopy: false });
         // A process still running would make Claude Code start a copy: Claude Code's own stop first, then its end awaited.
@@ -1750,6 +1772,7 @@ export function createSessionService({
           if (jobId === null) throw new ConflictError("no_job_id", REPLY_REFUSALS.no_job_id);
           await stopAndWait(id, runId, jobId, true);
         }
+        await testQueue.restoreFor(session.folder);
         let resumed;
         const repliedAt = clock.now().getTime();
         try {

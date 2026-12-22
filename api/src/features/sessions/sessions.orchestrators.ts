@@ -21,7 +21,8 @@ const childEventSchema = z.object({
   commits: z.array(z.string()).optional(),
   nextAction: z.string().nullable().optional(),
   // `held`: « Prêt » but « Retenu » by its review (`project` BR-20).
-  landing: z.enum(["ready", "held", "failed"]).nullable().optional(),
+  // `test`: « Prêt » but waiting for its test, or under it (BR-56).
+  landing: z.enum(["ready", "held", "test", "failed"]).nullable().optional(),
   mergeQueue: z.number().int().optional(),
   // `dev-agent` BR-17: the « Prêt » entry's worktree, which its merge tools take.
   worktree: z.string().optional(),
@@ -217,7 +218,7 @@ const launchLines = (launch: DevLaunch | undefined) => {
 const extraLines = (e: ChildEvent) => [
   ...(e.commits === undefined || e.commits.length === 0 ? [] : [field("Commits", e.commits.join(" · "), TEXT_MAX)]),
   ...(e.nextAction ? [field("Next step", e.nextAction, TEXT_MAX)] : []),
-  ...(e.landing === "ready" ? [`   Landing: registered in « File de merge »${e.worktree === undefined ? "" : ` as worktree ${cut(e.worktree, ID_MAX)}`}, ${String(e.mergeQueue ?? 1)} work(s) waiting there`] : e.landing === "held" ? [`   Landing: registered in « File de merge »${e.worktree === undefined ? "" : ` as worktree ${cut(e.worktree, ID_MAX)}`}, « Retenu » until the person validates its review in Selo Ops: never land it`] : e.landing === "failed" ? ["   Landing: its landing failed"] : []),
+  ...(e.landing === "ready" ? [`   Landing: registered in « File de merge »${e.worktree === undefined ? "" : ` as worktree ${cut(e.worktree, ID_MAX)}`}, ${String(e.mergeQueue ?? 1)} work(s) waiting there`] : e.landing === "held" ? [`   Landing: registered in « File de merge »${e.worktree === undefined ? "" : ` as worktree ${cut(e.worktree, ID_MAX)}`}, « Retenu » until the person validates its review in Selo Ops: never land it`] : e.landing === "test" ? [`   Landing: registered in « File de test »${e.worktree === undefined ? "" : ` as worktree ${cut(e.worktree, ID_MAX)}`}, it waits for the person's own test: never land it`] : e.landing === "failed" ? ["   Landing: its landing failed"] : []),
   // BR-78: a held launch's arguments must reach the orchestrator whole.
   ...(e.chained ?? []).map((w) => `   Chained after this child, launch it now as your first rule says: ${cut(w.replace(/\s+/g, " ").trim(), WORK_MAX)}`),
 ];
@@ -274,6 +275,7 @@ export interface DevAgentEvents {
 // BR-41: the merge queue's count is the project's listed sessions whose worktree's entry is « Prêt ».
 // `project` BR-20, BR-55: by its review, or a launched guided one.
 const isHeldEntry = (s: Session) => s.landingEntry?.isHeld === true || s.landingEntry?.isInGuidedReview === true;
+const isInMergeQueue = (s: Session) => s.landingEntry?.status === "ready" && !isHeldEntry(s) && !s.landingEntry.isAwaitingTest;
 const eventOf = (s: Session, list: Session[], chained: string[]): ChildEvent => ({
   sessionId: s.id,
   state: s.state,
@@ -283,9 +285,9 @@ const eventOf = (s: Session, list: Session[], chained: string[]): ChildEvent => 
   runId: s.runId,
   commits: s.commits.slice(-5).map((c) => `${c.sha.slice(0, 8)} ${c.subject}`),
   nextAction: s.nextAction,
-  landing: isHeldEntry(s) ? "held" : (s.landingEntry?.status ?? null),
-  ...(s.landingEntry?.status === "ready" && !isHeldEntry(s) ? { mergeQueue: new Set(list.filter((o) => o.projectId === s.projectId && o.landingEntry?.status === "ready" && !isHeldEntry(o)).map((o) => o.landingEntry!.worktree)).size, worktree: s.landingEntry.worktree } : {}),
-  ...(s.landingEntry !== null && isHeldEntry(s) ? { worktree: s.landingEntry.worktree } : {}),
+  landing: isHeldEntry(s) ? "held" : s.landingEntry?.isAwaitingTest === true ? "test" : (s.landingEntry?.status ?? null),
+  ...(isInMergeQueue(s) ? { mergeQueue: new Set(list.filter((o) => o.projectId === s.projectId && isInMergeQueue(o)).map((o) => o.landingEntry!.worktree)).size, worktree: s.landingEntry!.worktree } : {}),
+  ...(s.landingEntry !== null && (isHeldEntry(s) || s.landingEntry.isAwaitingTest) ? { worktree: s.landingEntry.worktree } : {}),
   ...(chained.length === 0 ? {} : { chained }),
 });
 export const messageOf = (error: unknown) => (error instanceof AppError ? `${error.code} ${error.message}` : error instanceof Error ? error.message : String(error));

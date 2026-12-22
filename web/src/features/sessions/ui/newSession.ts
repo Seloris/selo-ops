@@ -90,6 +90,8 @@ export interface NewSessionForm {
   newWorktree: boolean;
   // FR-223: « Relecture guidée », off at each window, never remembered.
   guidedReview: boolean;
+  // FR-248: « Passer par la file de test », on at each window as the project's setting, never remembered.
+  isTested: boolean;
   // FR-96: the free session's exchange attached, sent whatever is chosen.
   exchange: Exchange | null;
   // FR-45: « Questions », for the three pilot cards of « Simple », preset with the project's.
@@ -123,6 +125,7 @@ export const EMPTY_FORM: NewSessionForm = {
   isMockupWorktreeOnly: false,
   newWorktree: true,
   guidedReview: false,
+  isTested: true,
   exchange: null,
   questions: "all",
   parent: null,
@@ -162,6 +165,10 @@ export function offersNewWorktree(f: NewSessionForm): boolean {
   return isPilotCard(f.card) && f.resume?.kind !== "blueprint" && f.resume?.isWorktreeOnly !== true;
 }
 export const isNewWorktree = (f: NewSessionForm) => f.newWorktree && offersNewWorktree(f);
+
+// sessions-live FR-248: « Passer par la file de test », in a project whose « File de test » is on, for a session that gets a
+// branch of its own.
+export const offersTestQueue = (f: NewSessionForm, isTestQueueOn: boolean) => isTestQueueOn && isNewWorktree(f);
 
 // sessions-live FR-223: « Relecture guidée » for the three pilot cards of « Simple » and, in « Avancé », for « Laisser selo
 // choisir la voie », « Changer quelque chose » (« Itérer » on included) and « Construire un blueprint ».
@@ -390,6 +397,8 @@ export interface LaunchRequest {
   model?: LaunchModel;
   // FR-133: the attached files' ids, their references in the command (`session` BR-55).
   attachments?: string[];
+  // FR-248: « Passer par la file de test », sent while its switch shows (`ticket` BR-31).
+  isTested?: boolean;
 }
 
 // sessions-live FR-61, FR-87, `session` BR-37: the longest name, in the recap and in a rename.
@@ -418,6 +427,8 @@ const LAUNCH_ERRORS: Record<string, MessageKey> = {
   bug_monitor_not_listening: "sessions.agent.notListening",
   // `session` BR-68: held by the quota, the person said no (or nothing asked them).
   quota_near: "sessions.recap.error.quotaNear",
+  // `session` BR-113: the branch under test in the detail.
+  checkout_under_test: "sessions.recap.error.checkoutUnderTest",
   // FR-182: a session no longer recreatable, or whose first prompt cannot be read.
   not_recreatable: "sessions.recreate.notRecreatable",
   first_prompt_unreadable: "sessions.recreate.firstPromptUnreadable",
@@ -430,7 +441,7 @@ const LAUNCH_ERRORS: Record<string, MessageKey> = {
 };
 export const launchErrorKey = (code: string | null): MessageKey => LAUNCH_ERRORS[code ?? ""] ?? "sessions.recap.error.failed";
 // FR-62: the page's reason, then the API's detail (Claude Code's words); a refusal of Selo Ops itself is said alone.
-const OWN_REFUSALS = new Set(["bug_monitor_not_listening", "quota_near", "not_recreatable", "first_prompt_unreadable", "recreate_in_progress", "not_resumable", "handover_no_room", "handover_missing", "handover_timeout"]);
+const OWN_REFUSALS = new Set(["bug_monitor_not_listening", "checkout_under_test", "quota_near", "not_recreatable", "first_prompt_unreadable", "recreate_in_progress", "not_resumable", "handover_no_room", "handover_missing", "handover_timeout"]);
 export const isOwnRefusal = (code: string | null): boolean => OWN_REFUSALS.has(code ?? "");
 export const launchFailureText = (code: string | null, message: string): string =>
-  [t(launchErrorKey(code)), isOwnRefusal(code) ? "" : message].filter(Boolean).join(" ");
+  [t(launchErrorKey(code), { branch: message }), isOwnRefusal(code) ? "" : message].filter(Boolean).join(" ");

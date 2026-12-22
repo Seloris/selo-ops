@@ -17,6 +17,7 @@ import {
   isGuidedReview,
   offersNewWorktree,
   offersGuidedReview,
+  offersTestQueue,
   mockupChoiceOf,
   orchestratePresetOf,
   subSessionPresetOf,
@@ -660,7 +661,27 @@ describe("a recette's request (sessions-live FR-136, workbench FR-39, FR-41)", (
   });
 });
 
+describe("« Passer par la file de test » (sessions-live FR-248)", () => {
+  const form = { ...EMPTY_FORM, request: "Trier la liste" };
+
+  it("is offered with « Nouveau worktree » on, in a project whose « File de test » is on", () => {
+    expect(offersTestQueue(form, true)).toBe(true);
+    expect(offersTestQueue({ ...form, newWorktree: false }, true)).toBe(false);
+    expect(offersTestQueue({ ...form, card: "question" }, true)).toBe(false);
+    expect(offersTestQueue(form, false)).toBe(false);
+  });
+
+  it("starts as the project's setting, on, and is never remembered", () => {
+    expect(EMPTY_FORM.isTested).toBe(true);
+    expect(parsePrefs({ isTested: false })).not.toHaveProperty("isTested");
+  });
+});
+
 describe("launchFailureText", () => {
+  it("names the branch under test that holds the checkout (`session` BR-113)", () => {
+    expect(launchFailureText("checkout_under_test", "worktree-menus")).toBe("Le checkout teste worktree-menus : lance dans un nouveau worktree, ou attends la fin du test.");
+  });
+
   it("says the monitor's listening is off in the page's words alone, not the API's", () => {
     expect(launchFailureText("bug_monitor_not_listening", "Turn on listening")).toBe("Active « Moniteur de bugs : écoute des sessions » dans Réglages");
   });

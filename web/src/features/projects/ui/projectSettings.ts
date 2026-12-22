@@ -4,8 +4,8 @@ import { FLOW } from "../../settings/ui/settingsForm.ts";
 
 type ChangelogMode = NonNullable<components["schemas"]["SettingsOverview"]["manifest"]>["changelog"];
 type LocalSettings = components["schemas"]["SettingsOverview"]["localSettings"];
-// What the project's own file sets (`settings` BR-08, BR-38).
-type OwnSettings = Pick<components["schemas"]["ProjectSeloSettings"], "values" | "outputStyle">;
+// What the project's own file sets (`settings` BR-08, BR-38, BR-41).
+type OwnSettings = Pick<components["schemas"]["ProjectSeloSettings"], "values" | "outputStyle" | "isTestQueueOn">;
 type Levels = components["schemas"]["FlowLevels"];
 
 // projects FR-31: the window's sections in order, « Fichiers du compagnon » for a detached project only.
@@ -43,9 +43,9 @@ export interface PlaceLine {
 // The flow settings in `settings` BR-32's order, « Branche cible » last.
 const SETTINGS = [...FLOW.map((f) => ({ key: f.key, name: f.name })), { key: "SELO_TARGET" as const, name: "target" }];
 const labelOf = (name: string) => t(`settings.flow.${name}.label` as MessageKey);
-// « Verbosité des agents », beside the flow settings (`settings` BR-38), last.
-const TOTAL = SETTINGS.length + 1;
-const setLabelsOf = ({ values, outputStyle }: OwnSettings) => [...SETTINGS.filter((s) => values[s.key] !== null).map((s) => labelOf(s.name)), ...(outputStyle.value === null ? [] : [t("settings.outputStyle.label")])];
+// « Verbosité des agents » and « File de test », beside the flow settings (`settings` BR-38, BR-41), last.
+const TOTAL = SETTINGS.length + 2;
+const setLabelsOf = ({ values, outputStyle, isTestQueueOn }: OwnSettings) => [...SETTINGS.filter((s) => values[s.key] !== null).map((s) => labelOf(s.name)), ...(outputStyle.value === null ? [] : [t("settings.outputStyle.label")]), ...(isTestQueueOn ? [t("settings.flow.testQueue.label")] : [])];
 
 // projects FR-26: the settings this project's file sets.
 export const changedCount = (settings: OwnSettings) => setLabelsOf(settings).length;
@@ -86,6 +86,7 @@ export const remoteText = (remote: string) => remote.replace(/^[a-z+]+:\/\//u, "
 // projects FR-39: a refused or failed read or save of the base branch, by its code.
 const BASE_BRANCH_REFUSALS: Record<string, MessageKey> = {
   landing_running: "projects.repo.error.landingRunning",
+  branch_under_test: "projects.repo.error.branchUnderTest",
   manifest_missing: "projects.repo.error.manifestMissing",
   git_failed: "projects.repo.error.gitFailed",
   manifest_write_failed: "projects.repo.error.writeFailed",
@@ -93,6 +94,18 @@ const BASE_BRANCH_REFUSALS: Record<string, MessageKey> = {
   not_found: "projects.repo.error.notFound",
 };
 export const baseBranchErrorText = (code: string | null) => t(BASE_BRANCH_REFUSALS[code ?? ""] ?? "projects.repo.error.unknown");
+
+// projects FR-26, `settings` BR-41: why « File de test » is refused, any other failure in the API's own words.
+const SETTINGS_REFUSALS: Record<string, MessageKey> = {
+  // The branch in the detail.
+  branch_under_test: "projects.settings.error.branchUnderTest",
+  plugin_missing: "projects.settings.error.pluginMissing",
+  plugin_too_old: "projects.settings.error.pluginTooOld",
+};
+export function settingsErrorText(code: string | null, detail: string): string {
+  const key = SETTINGS_REFUSALS[code ?? ""];
+  return key === undefined ? detail : t(key, { branch: detail });
+}
 
 export interface FileGroup {
   // From the selo home; "" for the home's own files.

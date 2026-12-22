@@ -1,8 +1,10 @@
-import { AppError, ConflictError, ValidationError } from "../../shared/errors.js";
+import { AppError, BusinessRuleError, ConflictError, ValidationError } from "../../shared/errors.js";
 import { isFile } from "../../shared/files.js";
 import { automergeProjectsOf, clearAutomerge } from "../projects/projects.automerge.js";
 import type { VaultService } from "../life/life.vault.js";
+import type { UnderTest } from "../projects/projects.testqueue.js";
 import type { RemoteService } from "../remote/remote.service.js";
+import { isOlder } from "../servers/servers.runner.js";
 import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
 import { ARCHIVED_DAYS_KEY, archivedDaysOf, AUTO_CLEANUP_KEY, EDITOR_KEY, editorOf, EFFORTS, isAutoCleanupOf, MODELS, QUOTA_THRESHOLD_KEY, quotaThresholdOf, SOUNDS_KEY, soundsOf, TICKET_MODEL_KEY, ticketModelOf } from "./settings.models.js";
@@ -42,10 +44,17 @@ export interface SettingsService {
   showProject(projectId: string): Promise<ProjectSettings>;
   // `settings` BR-35: whether Selo Ops lands the project's « Prêt » entries by itself.
   isAutoLanding(projectId: string): Promise<boolean>;
+  // `settings` BR-41: a file that cannot be read reads off.
+  isTestQueueOn(projectId: string): boolean;
+  // `project` BR-56: the same, a file that cannot be read said, so that no merge is started on a guess.
+  testQueueOf(projectId: string): "on" | "off" | "unreadable";
   saveProject(projectId: string, changes: ProjectSettingChanges): Promise<ProjectSettings>;
 }
 
 type Env = Record<string, unknown>;
+// `settings` BR-41: the first selo-flow whose `landing.mjs` frees a worktree and puts the main checkout on its branch.
+export const MIN_TEST_QUEUE_PLUGIN = "3.28.0";
+const isTestQueueIn = (read: SettingsRead) => envOf(read)?.SELO_TEST_QUEUE === "on";
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const envOf = (read: SettingsRead) => (read.state === "ok" ? (read.root.env as Env | undefined) : undefined);
 // `settings` BR-02: as the file holds them, a value of another type shown as JSON.
@@ -135,6 +144,8 @@ export function createSettingsService({
   file,
   projectFile,
   isProjectFileIgnored,
+  installedPlugin,
+  underTest,
   appSettings,
   remote,
   vault,
@@ -143,6 +154,9 @@ export function createSettingsService({
   projectFile: (projectId: string) => SettingsFile;
   // `settings` BR-10: whether git ignores the project's file, null when it cannot say.
   isProjectFileIgnored: (projectId: string) => Promise<boolean | null>;
+  // `settings` BR-41: the selo-flow version a session of the project's checkout loads, null when none is installed.
+  installedPlugin: (projectId: string) => string | null;
+  underTest: UnderTest;
   appSettings: AppSettingsRepository;
   remote: RemoteService;
   // `settings` BR-37: « Coffre », checked and laid out by LifeOS's vault.
@@ -234,9 +248,30 @@ export function createSettingsService({
       inherited: flowLevelsOf(userEnv),
       effective,
       outputStyle: { value: outputStyleOf(read), inherited: outputStyleOf(user) || "default" },
+      isTestQueueOn: isTestQueueIn(read),
       choice: choiceOf(effective),
       warning: null,
     };
+  };
+  // `settings` BR-41: a value already held is no change, never refused.
+  const assertTestQueue = async (projectId: string, wanted: "on" | null | undefined): Promise<void> => {
+    if (wanted === undefined || (wanted === "on") === isTestQueueIn(readOf(projectFile(projectId)))) return;
+    if (wanted === null) {
+      const tested = await underTest(projectId);
+      if (tested !== null) throw new ConflictError("branch_under_test", tested.branch);
+      return;
+    }
+    const version = installedPlugin(projectId);
+    if (version === null) throw new BusinessRuleError("plugin_missing", "selo-flow is not installed for the project");
+    if (isOlder(version, MIN_TEST_QUEUE_PLUGIN)) throw new BusinessRuleError("plugin_too_old", `selo-flow ${version} is installed; « File de test » needs ${MIN_TEST_QUEUE_PLUGIN} or later`);
+  };
+  const testQueueOf = (projectId: string): "on" | "off" | "unreadable" => {
+    try {
+      const read = projectFile(projectId).read();
+      return read.state === "unreadable" ? "unreadable" : isTestQueueIn(read) ? "on" : "off";
+    } catch {
+      return "unreadable";
+    }
   };
   const isAutomergeOf = async (projectId: string) => (await automergeProjectsOf(appSettings)).includes(projectId);
 
@@ -261,12 +296,15 @@ export function createSettingsService({
       if (!isSet(env.SELO_MERGE) && user.state === "unreadable") return false;
       return isAutoLandingOf(env, envOf(user) ?? {}, await isAutomergeOf(projectId));
     },
+    isTestQueueOn: (projectId) => testQueueOf(projectId) === "on",
+    testQueueOf,
     // `settings` BR-33, BR-34: a choice's « Relecture du code » first, the keys given over it; SELO_MODE and the former « Merge
     // automatique » converted on the save that writes the file, the latter cleared by any save not refused (« Hérité »
     // included: the person's choice).
     saveProject: async (projectId, { choice, ...keys }) => {
       const target = projectFile(projectId);
       const isAutomerge = await isAutomergeOf(projectId);
+      await assertTestQueue(projectId, keys.SELO_TEST_QUEUE);
       const userEnv = envOf(readFile()) ?? {};
       const changes = { ...(choice === undefined ? {} : { SELO_CODE_REVIEW: REVIEW_CHOICES[choice] }), ...keys };
       const read = writeChanges(target, changes, (env) => projectWithDerived(env, userEnv, isAutomerge));

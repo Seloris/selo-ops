@@ -1206,6 +1206,9 @@ export interface paths {
                             plugins: components["schemas"]["InstalledPlugin"][];
                             agents: components["schemas"]["Agent"][];
                             questionSheets: components["schemas"]["QuestionSheetSummary"][];
+                            testChoices: {
+                                [key: string]: components["schemas"]["TestChoice"];
+                            };
                             olderArchived: {
                                 projectId: string;
                                 count: number;
@@ -1299,6 +1302,68 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/test-choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Send the session's work through its project's « File de test », or not: the same choice as its ticket's */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isTested: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The choice */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TestChoice"];
+                    };
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session has no such choice (no_test_choice), its branch is under test (branch_under_test), or its merge started (merge_started) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -1585,7 +1650,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), its job id is unknown (no_job_id), a stop of it is under way (already_stopped), or a reply to its current run is under way or was sent (reply_in_progress) */
+                /** @description « Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), the main checkout on a branch under test (checkout_under_test, the branch in the detail), its job id is unknown (no_job_id), a stop of it is under way (already_stopped), or a reply to its current run is under way or was sent (reply_in_progress) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2129,7 +2194,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The project has no dev agent (no_dev_agent, never for a work handed on from another project: its dev agent is started), its dev agent is switched off for a work handed on (agent_disabled), a fix of that bug already waits for the dev agent (already_queued), the bug is not open (bug_not_open), or the dev agent's start was refused (cli_launch_off among others) */
+                /** @description The project has no dev agent (no_dev_agent, never for a work handed on from another project: its dev agent is started), its dev agent is switched off for a work handed on (agent_disabled), a fix of that bug already waits for the dev agent (already_queued), the bug is not open (bug_not_open), the main checkout on a branch under test (checkout_under_test, the branch in the detail), or the dev agent's start was refused (cli_launch_off among others) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3924,7 +3989,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), the stop of the old CLI session refused, or with mode continue a session no reply can resume (not_resumable, its replyBlock or the reply's refusal as the detail), the reply asking the handover refused as a reply is (reply_in_progress, run_changed, held_elsewhere, no_job_id), a first prompt leaving no room for the handover (handover_no_room), a turn ending without a handover or a malformed one (handover_missing) or no turn end within 5 minutes (handover_timeout): nothing archived nor started, but for a launch failing after the archive */
+                /** @description A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), the main checkout on a branch under test (checkout_under_test, the branch in the detail), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), the stop of the old CLI session refused, or with mode continue a session no reply can resume (not_resumable, its replyBlock or the reply's refusal as the detail), the reply asking the handover refused as a reply is (reply_in_progress, run_changed, held_elsewhere, no_job_id), a first prompt leaving no room for the handover (handover_no_room), a turn ending without a handover or a malformed one (handover_missing) or no turn end within 5 minutes (handover_timeout): nothing archived nor started, but for a launch failing after the archive */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4020,7 +4085,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a spec sheet of `touches` is held by another work and no orchestrator would take the launch back or the launch is too long to hold (sheet_held, the holder's session in the detail), the orchestrator already holds 20 chained works (chain_full), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`) */
+                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), the main checkout on a branch under test (checkout_under_test, the branch in the detail), a spec sheet of `touches` is held by another work and no orchestrator would take the launch back or the launch is too long to hold (sheet_held, the holder's session in the detail), the orchestrator already holds 20 chained works (chain_full), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5726,7 +5791,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near) */
+                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test), « File de test » unknown, the project's settings file unreadable (test_queue_unreadable), a branch under test in the checkout (branch_under_test), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5755,6 +5820,522 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings/{worktree}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Tester »: put the project's main checkout on the entry's branch, updated with the base branch; `updating` with its conflicts, a session settling them, else `testing`; again on one still updating, or whose merge failed */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    worktree: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isQuotaOverride?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The branch taken */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BranchUnderTest"];
+                    };
+                };
+                /** @description Not a worktree name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no entry for that worktree */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « File de test » off (test_queue_off), the entry not waiting for its test (branch_not_waiting) or orphan (landing_orphan), a branch already under test (branch_under_test) or merging (merge_started), a merge without a test about to start (merge_pending), a session at work in its worktree (session_working), its worktree not freed (worktree_not_freed), a landing session of the project running (landing_running), the entry held by its review (landing_held) or by a launched guided review (landing_guided_review), a session at work in the main checkout (checkout_session_working), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old), or the plugin's own refusal (test_failed) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings/{worktree}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Validé »: put the checkout back on the base branch and start the landing of the branch under test, `merging`, or `merge-failed` with its reason when it did not start; again on one whose merge failed */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    worktree: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isQuotaOverride?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The branch taken */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BranchUnderTest"];
+                    };
+                };
+                /** @description Not a worktree name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no entry for that worktree */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The branch not under test (branch_not_under_test), not ready to be validated (test_not_ready) or already merging (merge_started), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), a landing session of the project running (landing_running), the entry held by its review (landing_held) or by a launched guided review (landing_guided_review), a session at work in the main checkout (checkout_session_working), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old), or the plugin's own refusal (test_failed): nothing started */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings/{worktree}/problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Signaler un problème »: start a session that fixes it in the checkout, on the branch under test, `correcting` until it is done, then `retest`; again on a fix that stopped */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    worktree: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReportProblem"];
+                };
+            };
+            responses: {
+                /** @description The branch taken */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BranchUnderTest"];
+                    };
+                };
+                /** @description Not a worktree name, or a text empty or over 2000 characters */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no entry for that worktree */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The branch not under test (branch_not_under_test), its update not finished or its merge failed (test_not_ready), or merging (merge_started), a session at work in the main checkout (checkout_session_working), a landing running (landing_running), another action of the queue under way (test_action_running), « Lancer les sessions en CLI » off (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing changed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found), or failed to start the session (launch_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not return within 30 s (launch_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings/{worktree}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Abandonner »: take the branch under test out of the queue, neither merged nor deleted, its worktree made again and the checkout put back on the base branch */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    worktree: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Out of the queue, its ticket back in « Construction »; its migrations, once tested, kept as a reminder */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a worktree name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no entry for that worktree */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The branch not under test (branch_not_under_test) or merging (merge_started), a session at work in the main checkout (checkout_session_working), a landing running (landing_running), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old), or the plugin's own refusal (test_failed, worktree_not_restored) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/test-queue/migrations-done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « C'est fait »: drop the reminder of the migrations an abandoned branch left; nothing for one that has none */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["MigrationsDone"];
+                };
+            };
+            responses: {
+                /** @description Dropped */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No branch */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings/{worktree}/merge-untested": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Merger sans test »: the person's yes to the merge of a branch without its test, started now, or once nothing holds the checkout */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    worktree: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isQuotaOverride?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Started or queued */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MergeUntested"];
+                    };
+                };
+                /** @description Not a worktree name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no entry for that worktree */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « File de test » off (no_test_choice), the branch under test (branch_under_test) or merging (merge_started), held by its review (landing_held) or by a launched guided review (landing_guided_review), or a landing's own refusal */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found), or failed to start the session (launch_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not return within 30 s (launch_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings/{worktree}/test-choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Send a finished branch to « File de test » or to « File de merge »: its work's choice, or its own when no session is known */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    worktree: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isTested: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The choice */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TestChoice"];
+                    };
+                };
+                /** @description Not a worktree name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no entry for that worktree */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « File de test » off (no_test_choice), the branch under test (branch_under_test), or its merge started (merge_started) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5813,7 +6394,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near) */
+                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test) or whose landing session was launched (landing_launched), the detail naming its worktree; the project's settings file unreadable (test_queue_unreadable); a branch under test in the checkout (branch_under_test); « Lancer les sessions en CLI » off (cli_launch_off), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5889,6 +6470,15 @@ export interface paths {
                 };
                 /** @description No such project, or no entry for that worktree */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The entry's branch is under test (branch_under_test), or its worktree, freed for its test, could not be made again (worktree_not_restored): nothing removed */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6132,7 +6722,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A landing session of the project running (landing_running), or no readable selo.yaml (manifest_missing) */
+                /** @description A landing session of the project running (landing_running), a branch under test (branch_under_test), or no readable selo.yaml (manifest_missing) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8505,8 +9095,17 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The file is unreadable, or it or its .claude folder is a symbolic link: nothing written */
+                /** @description The file is unreadable, or it or its .claude folder is a symbolic link, or « File de test » turned off while a branch is under test (branch_under_test): nothing written */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « File de test » turned on while the installed selo-flow is too old for it (plugin_too_old) or none is installed (plugin_missing): nothing written */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9015,6 +9614,7 @@ export interface paths {
                         launch?: components["schemas"]["DevLaunch"];
                         /** @enum {string} */
                         mode?: "orchestrator";
+                        isTested?: boolean;
                     };
                 };
             };
@@ -9197,6 +9797,69 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/tickets/{ticketId}/test-choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Send the ticket's work through its project's « File de test », or not: the same choice as its session's */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isTested: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The ticket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ticket"];
+                    };
+                };
+                /** @description No such project or ticket */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The ticket has no such choice (no_test_choice), its branch is under test (branch_under_test), or its merge started (merge_started) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10640,7 +11303,7 @@ export interface paths {
                                 title: string;
                                 fields: components["schemas"]["TicketFields"];
                                 /** @enum {string|null} */
-                                stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | null;
+                                stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | "test_abandoned" | null;
                                 handedAt: string | null;
                                 sessionId: string | null;
                                 /** @enum {string|null} */
@@ -11114,16 +11777,24 @@ export interface paths {
                             dueDate?: string | null;
                             deliveredAt?: string | null;
                             refusedSessionIds?: string[];
+                            isTested?: boolean;
+                            /** @enum {boolean} */
+                            isOnCheckout?: true;
                             history: components["schemas"]["TicketEvent"][];
                             passage: number;
                             isEstimating: boolean;
                             /** @enum {string|null} */
-                            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | null;
+                            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | "test_abandoned" | null;
                             queuedBehind: components["schemas"]["QueuedBehind"];
                             landingWorktree: string | null;
                             landingProjectId: string | null;
                             review: components["schemas"]["TicketReview"];
                             isHeld: boolean;
+                            testChoice: {
+                                isTested: boolean;
+                                /** @enum {string|null} */
+                                lock: "under_test" | "merging" | null;
+                            } | null;
                             handedToProjectId: string | null;
                         };
                     };
@@ -11197,7 +11868,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall, isHeld: « Retenu » until the person validates its review, isInGuidedReview: until the person ends its guided review, never landed) and mergedSessionCount (the merged sessions archive_merged_sessions would archive). */
+        /** Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall, isHeld: « Retenu » until the person validates its review, isInGuidedReview: until the person ends its guided review, never landed; test.isAwaiting: in « File de test » until the person tested it, never landed) and mergedSessionCount (the merged sessions archive_merged_sessions would archive). */
         get: {
             parameters: {
                 query?: never;
@@ -11233,6 +11904,7 @@ export interface paths {
                                 status: "ready" | "landing" | "failed";
                                 reason: string | null;
                                 isOrphan: boolean;
+                                freedAt: string | null;
                                 isLaunched: boolean;
                                 /** @enum {string|null} */
                                 stall: "interrupted" | "on_base" | null;
@@ -11240,6 +11912,8 @@ export interface paths {
                                 review: components["schemas"]["LandingReview"];
                                 isReviewUnreadable: boolean;
                                 isHeld: boolean;
+                                migrations: string[];
+                                test: components["schemas"]["LandingTest"];
                                 isInGuidedReview: boolean;
                                 ticketId: number | null;
                             }[];
@@ -11249,6 +11923,16 @@ export interface paths {
                                 sessionId: string;
                                 worktree: string;
                                 worktrees: string[];
+                            } | null;
+                            testQueue: {
+                                checkoutBranch: string | null;
+                                underTest: components["schemas"]["BranchUnderTest"];
+                                abandoned: {
+                                    branch: string;
+                                    worktree: string;
+                                    migrations: string[];
+                                    abandonedAt: string;
+                                }[];
                             } | null;
                             mergedSessionCount: number;
                         };
@@ -11291,7 +11975,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_guided_review (the person's guided review of it under way), landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks). */
+        /** Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_guided_review (the person's guided review of it under way), landing_launched, landing_orphan, landing_not_ready, landing_on_base, landing_awaiting_test or branch_under_test (« File de test »: the person's test first), test_queue_unreadable or quota_near (isQuotaOverride only when the person asks). */
         post: {
             parameters: {
                 query?: never;
@@ -11433,6 +12117,15 @@ export interface paths {
                 };
                 /** @description As DELETE /v1/projects/{id}/landings/{worktree} */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As DELETE /v1/projects/{id}/landings/{worktree} */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -12073,6 +12766,11 @@ export interface components {
                 branch: string | null;
                 components: string[];
             };
+            files?: {
+                file: string;
+                /** @enum {string} */
+                change: "modified" | "new" | "deleted";
+            }[];
         };
         PendingBuilds: {
             pending: components["schemas"]["PendingBuild"][];
@@ -12309,6 +13007,8 @@ export interface components {
                     points: string[];
                 } | null;
                 isReviewUnreadable: boolean;
+                isAwaitingTest: boolean;
+                untestedMigrations: string[];
                 isInGuidedReview: boolean;
             } | null;
             landingVersion: {
@@ -12476,7 +13176,7 @@ export interface components {
             at: string;
         } | null;
         /** @enum {string|null} */
-        GuidedLaunchBlock: "cli_off" | "held" | "replied" | "gone" | "worktree_gone" | "landing" | "plugin_old" | null;
+        GuidedLaunchBlock: "cli_off" | "held" | "replied" | "gone" | "worktree_gone" | "landing" | "testing" | "plugin_old" | null;
         LaunchedReview: {
             /** @enum {string} */
             state: "preparing" | "ready" | "sent" | "failed";
@@ -12554,6 +13254,11 @@ export interface components {
             discussionCount: number;
             isDiscussionWorking: boolean;
         };
+        TestChoice: {
+            isTested: boolean;
+            /** @enum {string|null} */
+            lock: "under_test" | "merging" | null;
+        };
         OlderArchivedSessions: {
             sessions: components["schemas"]["SessionRow"][];
         };
@@ -12616,6 +13321,8 @@ export interface components {
                     points: string[];
                 } | null;
                 isReviewUnreadable: boolean;
+                isAwaitingTest: boolean;
+                untestedMigrations: string[];
                 isInGuidedReview: boolean;
             } | null;
             landingVersion: {
@@ -12917,7 +13624,7 @@ export interface components {
         };
         ReviewValidated: {
             /** @enum {string} */
-            landing: "started" | "refused" | "none";
+            landing: "started" | "queued" | "refused" | "none";
             refusal: string | null;
         };
         ReviewComments: {
@@ -12974,6 +13681,7 @@ export interface components {
             attachments?: string[];
             isQuotaOverride?: boolean;
             touches?: string[];
+            isTested?: boolean;
         };
         Life: {
             today: string;
@@ -13235,6 +13943,16 @@ export interface components {
                 worktree: string;
                 worktrees: string[];
             } | null;
+            testQueue: {
+                checkoutBranch: string | null;
+                underTest: components["schemas"]["BranchUnderTest"];
+                abandoned: {
+                    branch: string;
+                    worktree: string;
+                    migrations: string[];
+                    abandonedAt: string;
+                }[];
+            } | null;
         };
         LandingEntry: {
             worktree: string;
@@ -13252,6 +13970,7 @@ export interface components {
             status: "ready" | "landing" | "failed";
             reason: string | null;
             isOrphan: boolean;
+            freedAt: string | null;
             isLaunched: boolean;
             /** @enum {string|null} */
             stall: "interrupted" | "on_base" | null;
@@ -13259,6 +13978,8 @@ export interface components {
             review: components["schemas"]["LandingReview"];
             isReviewUnreadable: boolean;
             isHeld: boolean;
+            migrations: string[];
+            test: components["schemas"]["LandingTest"];
             isInGuidedReview: boolean;
         };
         LandingReview: {
@@ -13267,6 +13988,56 @@ export interface components {
             reason: string | null;
             points: string[];
         } | null;
+        LandingTest: {
+            isTested: boolean;
+            isAwaiting: boolean;
+            isMergeAsked: boolean;
+            rank: number | null;
+            underTest: {
+                state: components["schemas"]["TestState"];
+                since: string;
+            } | null;
+            freeBlock: components["schemas"]["FreeBlock"];
+        } | null;
+        /** @enum {string} */
+        TestState: "updating" | "testing" | "correcting" | "retest" | "merging" | "merge-failed";
+        FreeBlock: {
+            /** @enum {string} */
+            code: "session_working" | "live_session" | "running_app" | "locked" | "uncommitted" | "moved" | "plugin_too_old" | "failed";
+            message: string | null;
+            files: {
+                file: string;
+                /** @enum {string} */
+                change: "modified" | "new" | "deleted";
+            }[];
+        } | null;
+        BranchUnderTest: {
+            branch: string;
+            state: components["schemas"]["TestState"];
+            since: string;
+            passes: number;
+            conflicts: string[];
+            sessionId: string | null;
+            /** @enum {string|null} */
+            agent: "working" | "waiting" | "stopped" | null;
+            failure: {
+                code: string;
+                message: string | null;
+            } | null;
+            problem: string | null;
+            fix: string | null;
+        } | null;
+        ReportProblem: {
+            text: string;
+            isQuotaOverride?: boolean;
+        };
+        MigrationsDone: {
+            branch: string;
+        };
+        MergeUntested: {
+            /** @enum {string} */
+            landing: "started" | "queued";
+        };
         LaunchTrain: {
             worktrees: string[];
             isQuotaOverride?: boolean;
@@ -13906,6 +14677,7 @@ export interface components {
                 value: string | null;
                 inherited: string;
             };
+            isTestQueueOn: boolean;
             /** @enum {string} */
             choice: "functional" | "functionalDev" | "custom";
             /** @enum {string|null} */
@@ -13956,6 +14728,8 @@ export interface components {
             SELO_REFLECTION?: "notes" | "propose" | "off" | null;
             /** @enum {string|null} */
             outputStyle?: "default" | "Concise" | "Explanatory" | null;
+            /** @enum {string|null} */
+            SELO_TEST_QUEUE?: "on" | null;
         };
         SeloSettingChanges: {
             /** @enum {string|null} */
@@ -14132,16 +14906,24 @@ export interface components {
             dueDate?: string | null;
             deliveredAt?: string | null;
             refusedSessionIds?: string[];
+            isTested?: boolean;
+            /** @enum {boolean} */
+            isOnCheckout?: true;
             history: components["schemas"]["TicketEvent"][];
             passage: number;
             isEstimating: boolean;
             /** @enum {string|null} */
-            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | null;
+            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | "test_abandoned" | null;
             queuedBehind: components["schemas"]["QueuedBehind"];
             landingWorktree: string | null;
             landingProjectId: string | null;
             review: components["schemas"]["TicketReview"];
             isHeld: boolean;
+            testChoice: {
+                isTested: boolean;
+                /** @enum {string|null} */
+                lock: "under_test" | "merging" | null;
+            } | null;
         };
         /** @enum {string} */
         TicketType: "dev" | "idea" | "bug";
@@ -14183,7 +14965,8 @@ export interface components {
             from: string | null;
             to: string | null;
             /** @enum {string} */
-            reason?: "launched" | "accepted" | "cite" | "resume" | "next" | "created" | "stopped" | "delivered" | "corrected";
+            reason?: "launched" | "accepted" | "cite" | "resume" | "next" | "created" | "stopped" | "delivered" | "corrected" | "test" | "abandoned";
+            worktree?: string;
             /** @enum {string} */
             mode?: "orchestrator";
         };
@@ -14202,7 +14985,7 @@ export interface components {
             /** @enum {string} */
             kind: "stalled" | "attach" | "undelivered";
             /** @enum {string|null} */
-            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | null;
+            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | "test_abandoned" | null;
             sessionId: string | null;
             fixes: ("resume" | "relaunch" | "deliver" | "attach" | "refuse" | "reopen")[];
         };

@@ -50,7 +50,7 @@ import {
   useRemoveLandingMutation,
   useStartResearchMutation,
 } from "../data/useWorkbench.ts";
-import { useArchiveDeliveredMutation, useArchivedTicketsQuery, useAttachTicketMutation, useCreateTicketsMutation, useDeleteTicketMutation, useMoveTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
+import { useArchiveDeliveredMutation, useArchivedTicketsQuery, useAttachTicketMutation, useCreateTicketsMutation, useDeleteTicketMutation, useMoveTicketMutation, useTicketsQuery, useTicketTestChoiceMutation, useUpdateTicketMutation } from "../data/useTickets.ts";
 import { GapsBlock, type GapFix } from "../ui/GapsBlock.tsx";
 import { MoveDialog, type MoveQuestion } from "../ui/MoveDialog.tsx";
 import { actionOf, gapKey, movePlanOf, type MoveOption, type TicketGap } from "../ui/ticketMove.ts";
@@ -78,8 +78,12 @@ import { NewTicketDialog, type CreateThen, type NewTicket } from "../ui/NewTicke
 import { TicketBoard } from "../ui/TicketBoard.tsx";
 import { TicketDetail } from "../ui/TicketDetail.tsx";
 import type { TicketDraft } from "../ui/TicketForm.tsx";
-import { EntryDetail, Gone, LandedDetail, LandingQueue, LaunchButton } from "../ui/WorkbenchParts.tsx";
-import { errorText, launchAvailability, moveErrorText, reviewSessionOf, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
+import { TestDialogs } from "../ui/TestDialogs.tsx";
+import { TestQueue } from "../ui/TestQueue.tsx";
+import { checkoutHoldOf, goesAlone, landedTestOf, testWaitingOf } from "../ui/testQueue.ts";
+import { EntryDetail, Gone, LandedDetail, LandingQueue, LaunchButton, QueueBar } from "../ui/WorkbenchParts.tsx";
+import { useTestQueueActions } from "./useTestQueueActions.ts";
+import { errorText, launchAvailability, moveErrorText, queueErrorText, reviewSessionOf, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
 import { CleanupDialog } from "../ui/CleanupDialog.tsx";
 import { autoCleanupText, cleanupToastOf } from "../ui/cleanup.ts";
 import styles from "./WorkbenchModal.module.css";
@@ -236,6 +240,26 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const launchDefaults = devLaunchDefaultsOf(cliLaunch.data);
   // `dev-agent` BR-12: a ticket's launch offers its project's base branch, else the branch its checkout is on.
   const checkoutBranch = project?.baseBranch ?? project?.branch ?? undefined;
+  // FR-84: the queue read with the landings, null while the project's « File de test » is off.
+  const testQueue = landings.data?.testQueue ?? null;
+  const isTestQueueOn = testQueue !== null;
+  // FR-83: the checkout on the branch under test, or that branch merging: nothing else merges.
+  const { testedBranch, isMerging: isTestMerging } = checkoutHoldOf(testQueue);
+  const isLandingBusy = (landings.data?.isLandingRunning ?? false) || isTestMerging;
+  const testActions = useTestQueueActions(projectId, showToast);
+  // The branch validated, seen until its merge ends: merged, it says so with the next one to test.
+  const [merging, setMerging] = useState<{ worktree: string; branch: string; baseBranch: string } | null>(null);
+  const mergingNow = testQueue?.underTest?.state === "merging" ? entries.find((e) => e.branch === testQueue.underTest?.branch) : undefined;
+  if (mergingNow !== undefined && mergingNow.branch !== merging?.branch) setMerging({ worktree: mergingNow.worktree, branch: mergingNow.branch, baseBranch: mergingNow.baseBranch });
+  else if (merging !== null && landings.data !== undefined) {
+    const end = landedTestOf(merging, testQueue, entries);
+    if (end !== "running") setMerging(null);
+    if (end === "landed") {
+      const next = testWaitingOf(entries)[0];
+      showToast(t("workbench.testQueue.toast.merged", { branch: merging.worktree, base: merging.baseBranch }), "done", next && t("workbench.testQueue.toast.next", { branch: next.worktree }));
+    }
+  }
+  const saveTestChoice = useTicketTestChoiceMutation(projectId);
   const modelOfAgent = (kind: AgentKind) => launchModels && effectiveModel(projectAgents.find((a) => a.kind === kind)?.model ?? "default", launchModels.sessionModel);
   const block = freeQaBlock(fixBlock);
   // `project` BR-11, `workbench` FR-03, FR-27: the PR detail's « Récap » card, its developer's recap (when the work is its
@@ -315,18 +339,25 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   };
 
   // `workbench` FR-11: the landing session started says so; a refusal is worded by its code.
-  const startLanding = (worktree: string) =>
+  // FR-83: one with a migration never tested asks first.
+  const landNow = (worktree: string) =>
     launchLanding.mutate(worktree, {
       onSuccess: () => showToast(t("workbench.launch.toast"), "done"),
-      onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
+      onError: (error) => showToast(t("workbench.launch.failed", { reason: queueErrorText(codeOf(error), error.message) }), "danger"),
     });
+  const beforeMerge = (worktrees: string[], go: () => void) => testActions.beforeMerge(entries.filter((e) => worktrees.includes(e.worktree)), go);
+  const startLanding = (worktree: string) => beforeMerge([worktree], () => landNow(worktree));
   // `workbench` FR-35: the release train started says so, a single entry landed on its own (FR-11); a refusal is worded by
   // its code, as FR-11's.
   const startTrain = (worktrees: string[]) =>
-    worktrees.length === 1 ? startLanding(worktrees[0] ?? "") : launchTrain.mutate(worktrees, {
-      onSuccess: () => showToast(t("workbench.train.toast", { count: worktrees.length }), "done"),
-      onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
-    });
+    worktrees.length === 1
+      ? startLanding(worktrees[0] ?? "")
+      : beforeMerge(worktrees, () =>
+          launchTrain.mutate(worktrees, {
+            onSuccess: () => showToast(t("workbench.train.toast", { count: worktrees.length }), "done"),
+            onError: (error) => showToast(t("workbench.launch.failed", { reason: queueErrorText(codeOf(error), error.message) }), "danger"),
+          }),
+        );
   // `workbench` FR-51: the project's merged sessions (`session` BR-58), archived at once, no confirmation.
   const merged = mergedSessionsOf(sessions.data?.sessions.filter((s) => s.projectId === projectId) ?? [], flags.isPinned);
   const archiveMerged = () =>
@@ -386,7 +417,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     );
   // `workbench` FR-37: the session started closes the window; a failed start keeps it open.
   // `sessions-live` FR-108: a session started under the agent chosen; the launcher's text clears once it starts.
-  const startSession = ({ project: target, folder, command, title, isAutoMode, isRaw, isOrchestrator, parentSessionId, name, model, attachments }: LaunchRequest) =>
+  const startSession = ({ project: target, folder, command, title, isAutoMode, isRaw, isOrchestrator, parentSessionId, name, model, attachments, isTested }: LaunchRequest) =>
     launch.mutate(
       {
         projectId: target.id,
@@ -401,6 +432,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           ...(name === undefined ? {} : { name }),
           ...(model === undefined ? {} : { model }),
           ...(attachments === undefined ? {} : { attachments }),
+          ...(isTested === undefined ? {} : { isTested }),
         },
       },
       {
@@ -487,7 +519,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // FR-48: each action of a ticket's detail; an idea's « Lancer un dev » goes as a dev's (`ticket` BR-06).
   // FR-68: an orchestrator opened in Sessions live.
   const openSession = (id: string) => void navigate(`/?session=${encodeURIComponent(id)}`);
-  const act = (card: Card, action: TicketAction, choices?: DevLaunch, mode?: "orchestrator") => {
+  const act = (card: Card, action: TicketAction, choices?: DevLaunch, mode?: "orchestrator", isTested?: boolean) => {
     const ticket = card.ticket;
     if (ticket === null) return;
     if (action === "openAgent") openAgent?.();
@@ -496,7 +528,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     } else if (action === "relaunchOrchestrator") sendTicket(ticket.id, undefined, "orchestrator");
     else if (action === "accept") moveTo(card, "accepted");
     else if (action === "acceptDev") patchTicket(ticket.id, { type: "dev", status: "accepted" }, () => showToast(t("workbench.ticket.acceptedDev", { id: ticket.id }), "done"));
-    else if (action === "launchDev" || action === "launchFix") sendTicket(ticket.id, choices, mode);
+    else if (action === "launchDev" || action === "launchFix") sendTicket(ticket.id, choices, mode, isTested);
     else if (action === "research") deepen(ticket.id);
     else if (action === "archive") moveTo(card, "archived");
     else moveTo(card, "new");
@@ -513,6 +545,11 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     if (tickets.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
     if (!tickets.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(tickets.error)) })}</ErrorMessage>;
     const waiting = waitingOf(entries);
+    const isMergeAuto = settings.data?.effective.SELO_MERGE === "auto";
+    const numberOf = (e: LandingEntry) => cards.find((c) => c.entry?.worktree === e.worktree)?.number ?? null;
+    const reviewOf = (e: LandingEntry) => reviewSessionOf(e, knownSessions);
+    const taken = testQueue?.underTest ?? null;
+    const takenName = entries.find((e) => e.branch === taken?.branch)?.worktree ?? taken?.branch ?? "";
     return (
       <>
         {tickets.isError && <ErrorMessage>{t("workbench.page.stale", { message: errorText(codeOf(tickets.error)) })}</ErrorMessage>}
@@ -533,16 +570,47 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           onOpenSession={openSession}
         />
         {landings.data && (
-          <LandingQueue
-            running={landings.data.runningLanding}
-            waiting={waiting}
-            isLandingRunning={landings.data.isLandingRunning}
-            isTrainPending={launchTrain.isPending || launchLanding.isPending}
-            onTrain={startTrain}
-            archive={{ count: merged.length, isPending: archiveMany.isPending, onArchive: archiveMerged }}
-            reviewSessionOf={(e) => reviewSessionOf(e, knownSessions)}
-            actionsOf={(e) => <LaunchButton launch={launchAvailability(e, landings.data?.isLandingRunning)} isPending={launchLanding.isPending} onLaunch={() => startLanding(e.worktree)} />}
-          />
+          <QueueBar>
+            {testQueue !== null && (
+              <TestQueue
+                queue={testQueue}
+                entries={entries}
+                baseBranch={project?.baseBranch ?? t("workbench.testChoice.aBase")}
+                now={now}
+                busy={testActions.busy}
+                donePending={testActions.donePending}
+                leavingNext={waiting.filter((e) => goesAlone(e, isMergeAuto)).map((e) => e.worktree)}
+                numberOf={numberOf}
+                recapOf={(e) => knownSessions?.find((s) => s.id === e.sessionId)?.recap ?? null}
+                reviewSessionOf={reviewOf}
+                onTest={testActions.test}
+                onMergeUntested={testActions.mergeUntested}
+                onAction={(e, action) => testActions.onTaken(e, action, taken?.passes ?? 0)}
+                onProblem={testActions.report}
+                onMigrationsDone={testActions.migrationsDone}
+              />
+            )}
+            <LandingQueue
+              running={landings.data.runningLanding}
+              waiting={waiting}
+              isLandingRunning={isLandingBusy}
+              isTrainPending={launchTrain.isPending || launchLanding.isPending}
+              onTrain={startTrain}
+              archive={{ count: merged.length, isPending: archiveMany.isPending, onArchive: archiveMerged }}
+              reviewSessionOf={reviewOf}
+              actionsOf={(e) => <LaunchButton launch={launchAvailability(e, isLandingBusy, testedBranch !== null)} testedBranch={testedBranch} isPending={launchLanding.isPending} onLaunch={() => startLanding(e.worktree)} />}
+              untested={
+                testQueue && {
+                  tested: testedBranch === null ? null : { branch: testedBranch, name: takenName },
+                  isMergeAuto,
+                  numberOf,
+                  movingWorktree: testActions.busy?.action === "to-queue" ? testActions.busy.worktree : null,
+                  isBusy: testActions.busy !== null,
+                  onToTest: testActions.toQueue,
+                }
+              }
+            />
+          </QueueBar>
         )}
         {cards.length === 0 && <EmptyState>{t("workbench.ticket.empty")}</EmptyState>}
         <TicketBoard
@@ -558,6 +626,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           launchBlock={ticketLaunchBlock}
           launchDefaults={launchDefaults}
           checkoutBranch={checkoutBranch}
+          isTestQueueOn={isTestQueueOn}
           onOpenAgent={openAgent}
           sessions={knownSessions}
           orchestratorBlock={block}
@@ -582,7 +651,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             entryRef.current?.focus();
           }}
           onMove={moveTo}
-          onLaunch={(card, launch, mode) => card.ticket !== null && sendTicket(card.ticket.id, launch, mode)}
+          onLaunch={(card, launch, mode, isTested) => card.ticket !== null && sendTicket(card.ticket.id, launch, mode, isTested)}
           onDelete={askDelete}
           onCopyId={(id) => void copyText(`#${String(id)}`).then((ok) => (ok ? showToast(t("workbench.ticket.idCopied", { id }), "done") : showToast(t("workbench.ticket.copyBlocked"), "danger")))}
         />
@@ -597,7 +666,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       return (
         <EntryDetail
           entry={e}
-          launch={launchAvailability(e, landings.data?.isLandingRunning)}
+          launch={launchAvailability(e, isLandingBusy, testedBranch !== null)}
+          testedBranch={testedBranch}
           isLaunchPending={launchLanding.isPending}
           onLaunch={() => startLanding(e.worktree)}
           onOpenFolder={() => openWorktree(e)}
@@ -636,13 +706,19 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         launchBlock={ticketLaunchBlock}
         launchDefaults={launchDefaults}
         checkoutBranch={checkoutBranch}
+        isTestQueueOn={isTestQueueOn}
         orchestratorBlock={block}
         projectName={project?.name ?? ""}
         isPending={isPending}
         pr={prOf(card)}
         sessions={knownSessions}
         onClose={back}
-        onAction={(action, choices, mode) => act(card, action, choices, mode)}
+        savingTest={saveTestChoice.isPending && saveTestChoice.variables.ticketId === card.ticket?.id ? saveTestChoice.variables.isTested : undefined}
+        onTestChoice={(isTested) =>
+          card.ticket !== null &&
+          saveTestChoice.mutate({ ticketId: card.ticket.id, isTested }, { onError: (error) => showToast(t("workbench.testChoice.failed", { reason: errorText(codeOf(error)) }), "danger") })
+        }
+        onAction={(action, choices, mode, isTested) => act(card, action, choices, mode, isTested)}
         onStatus={(status) => moveTo(card, status)}
         onSave={(draft, onDone) => card.ticket !== null && draft.type !== null && patchTicket(card.ticket.id, { title: draft.title.trim(), type: draft.type, fields: draft.fields, dueDate: draft.dueDate || null }, onDone)}
         onSize={(size) => card.ticket !== null && patchTicket(card.ticket.id, { size })}
@@ -738,6 +814,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               models={launchModels ? { claudeCodeModel: launchModels.claudeCodeModel, presetOf: modelOfAgent } : null}
               launchDefaults={launchDefaults}
               checkoutBranch={checkoutBranch}
+              isTestQueueOn={isTestQueueOn}
               launchBlock={ticketLaunchBlock}
               devAgent={devAgentName}
               project={project?.name ?? ""}
@@ -847,6 +924,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           project={project?.name ?? ""}
           launchDefaults={launchDefaults}
           checkoutBranch={checkoutBranch}
+          isTestQueueOn={isTestQueueOn}
           agent={devAgentName}
           onSuggest={suggest}
           onCreate={(input, then) => create({ ...input, ...newTicket.extra }, then, newTicket.onCreated)}
@@ -934,6 +1012,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         }
         onCancel={() => setArchivingDelivered(false)}
       />
+      <TestDialogs ask={testActions.ask} refusal={testActions.refusal} onClose={testActions.closeDialogs} />
       <MoveDialog question={moveQuestion} isPending={moveTicket.isPending} error={moveError} onChoose={chooseMove} onCancel={() => setMoveQuestion(null)} />
       <ConfirmDialog
         isOpen={deleting !== null}
@@ -970,13 +1049,14 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       {isCleanupOpen && (
         <CleanupDialog
           worktrees={cleanupList.data?.worktrees}
+          isTestQueueOn={isTestQueueOn}
           readError={cleanupList.isError ? errorText(codeOf(cleanupList.error)) : null}
           isRemoving={cleanup.isPending}
           removeError={cleanup.isError ? errorText(codeOf(cleanup.error)) : null}
           onRemove={(names) =>
             cleanup.mutate(names, {
               onSuccess: (result) => {
-                const { title, hint } = cleanupToastOf(result);
+                const { title, hint } = cleanupToastOf(result, isTestQueueOn);
                 showToast(title, result.removed.length > 0 ? "done" : "danger", hint);
                 cleanup.reset();
                 setCleanupOpen(false);

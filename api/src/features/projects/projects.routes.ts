@@ -5,9 +5,11 @@ import type { LandService } from "./projects.land.js";
 import type { BaseBranchService } from "./projects.basebranch.js";
 import type { CleanupService } from "./projects.cleanup.js";
 import type { ProjectAddService } from "./projects.add.js";
-import { addProjectSchema, cleanupRequestSchema, folderCheckQuerySchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, projectScratchpadSchema, saveBaseBranchSchema, seloUpdateSchema } from "./projects.schema.js";
+import { addProjectSchema, cleanupRequestSchema, folderCheckQuerySchema, landingChoiceSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, migrationsDoneSchema, projectFileQuerySchema, projectParamsSchema, projectScratchpadSchema, reportProblemSchema, saveBaseBranchSchema, seloUpdateSchema } from "./projects.schema.js";
 import type { ProjectScratchpadService } from "./projects.scratchpad.js";
 import type { ProjectService } from "./projects.service.js";
+import type { TestQueueService } from "./projects.testqueue.js";
+import type { TestRunService } from "./projects.testruns.js";
 import type { SeloUpdateService } from "./projects.update.js";
 import type { SettingsOverviewService } from "./projects.settings.js";
 
@@ -15,6 +17,9 @@ const file = { params: projectParamsSchema, query: projectFileQuerySchema };
 const project = { params: projectParamsSchema };
 const landing = { params: landingParamsSchema };
 const launchLanding = { params: landingParamsSchema, body: launchLandingSchema };
+const reportProblem = { params: landingParamsSchema, body: reportProblemSchema };
+const migrationsDone = { params: projectParamsSchema, body: migrationsDoneSchema };
+const landingChoice = { params: landingParamsSchema, body: landingChoiceSchema };
 const landed = { params: projectParamsSchema, query: landedPrsQuerySchema };
 const landedPr = { params: landedPrParamsSchema };
 const train = { params: projectParamsSchema, body: launchTrainSchema };
@@ -34,9 +39,9 @@ export function projectsRoutes({ projects, journal, settingsOverview, scratchpad
   router.get("/v1/deliveries", async (_req, res) => {
     res.json(await journal.deliveries());
   });
-  router.get("/v1/projects/:id/file", validate(file), (_req, res) => {
+  router.get("/v1/projects/:id/file", validate(file), async (_req, res) => {
     const { params, query } = inputOf<typeof file>(res);
-    res.json(projects.readFile(params.id, query.path));
+    res.json(await projects.readFile(params.id, query.path));
   });
   router.get("/v1/projects/:id/changelog/links", validate(project), async (_req, res) => {
     res.json({ links: await journal.changelogLinks(inputOf<typeof project>(res).params.id) });
@@ -52,11 +57,6 @@ export function projectsRoutes({ projects, journal, settingsOverview, scratchpad
   router.get("/v1/projects/:id/landings/:worktree/files", validate(landing), async (_req, res) => {
     const { params } = inputOf<typeof landing>(res);
     res.json(await journal.entryFiles(params.id, params.worktree));
-  });
-  router.delete("/v1/projects/:id/landings/:worktree", validate(landing), (_req, res) => {
-    const { params } = inputOf<typeof landing>(res);
-    projects.removeLanding(params.id, params.worktree);
-    res.status(204).end();
   });
   router.post("/v1/projects/:id/landings/:worktree/open-folder", validate(landing), async (_req, res) => {
     const { params } = inputOf<typeof landing>(res);
@@ -80,7 +80,7 @@ export function projectsRoutes({ projects, journal, settingsOverview, scratchpad
 }
 
 // Public, like the whole application (see app.ts). Apart: it reaches the dev agents, built after the projects.
-export function landRoutes({ land, baseBranch, cleanup }: { land: LandService; baseBranch: BaseBranchService; cleanup: CleanupService }): Router {
+export function landRoutes({ land, baseBranch, cleanup, testQueue, testRuns }: { land: LandService; baseBranch: BaseBranchService; cleanup: CleanupService; testQueue: Pick<TestQueueService, "removeEntry" | "setForEntry" | "migrationsDone">; testRuns: TestRunService }): Router {
   const router = Router();
   router.get("/v1/projects/:id/worktrees/cleanup", validate(project), async (_req, res) => {
     res.json(await cleanup.preview(inputOf<typeof project>(res).params.id));
@@ -99,6 +99,11 @@ export function landRoutes({ land, baseBranch, cleanup }: { land: LandService; b
   router.get("/v1/projects/:id/landings", validate(project), async (_req, res) => {
     res.json(await land.landings(inputOf<typeof project>(res).params.id));
   });
+  router.delete("/v1/projects/:id/landings/:worktree", validate(landing), async (_req, res) => {
+    const { params } = inputOf<typeof landing>(res);
+    await testQueue.removeEntry(params.id, params.worktree);
+    res.status(204).end();
+  });
   router.post("/v1/projects/:id/landings/train", validate(train), async (_req, res) => {
     const { params, body } = inputOf<typeof train>(res);
     res.status(201).json(await land.launchTrain(params.id, body.worktrees, body.isQuotaOverride));
@@ -106,6 +111,38 @@ export function landRoutes({ land, baseBranch, cleanup }: { land: LandService; b
   router.post("/v1/projects/:id/landings/:worktree/launch", validate(launchLanding), async (_req, res) => {
     const { params, body } = inputOf<typeof launchLanding>(res);
     res.status(201).json(await land.launchLanding(params.id, params.worktree, body?.isQuotaOverride));
+  });
+  // `workbench` FR-78, FR-79: « Tester », « Validé », « Merger sans test » and the switch of a finished branch.
+  router.post("/v1/projects/:id/landings/:worktree/test", validate(launchLanding), async (_req, res) => {
+    const { params, body } = inputOf<typeof launchLanding>(res);
+    res.json(await testRuns.take(params.id, params.worktree, body?.isQuotaOverride));
+  });
+  router.post("/v1/projects/:id/landings/:worktree/validate", validate(launchLanding), async (_req, res) => {
+    const { params, body } = inputOf<typeof launchLanding>(res);
+    res.json(await testRuns.validate(params.id, params.worktree, body?.isQuotaOverride));
+  });
+  router.post("/v1/projects/:id/landings/:worktree/merge-untested", validate(launchLanding), async (_req, res) => {
+    const { params, body } = inputOf<typeof launchLanding>(res);
+    res.json(await testRuns.mergeUntested(params.id, params.worktree, body?.isQuotaOverride));
+  });
+  // `workbench` FR-81, FR-82: « Signaler un problème », « Abandonner », « C'est fait ».
+  router.post("/v1/projects/:id/landings/:worktree/problem", validate(reportProblem), async (_req, res) => {
+    const { params, body } = inputOf<typeof reportProblem>(res);
+    res.json(await testRuns.report(params.id, params.worktree, body.text, body.isQuotaOverride));
+  });
+  router.post("/v1/projects/:id/landings/:worktree/abandon", validate(landing), async (_req, res) => {
+    const { params } = inputOf<typeof landing>(res);
+    await testRuns.abandon(params.id, params.worktree);
+    res.status(204).end();
+  });
+  router.post("/v1/projects/:id/test-queue/migrations-done", validate(migrationsDone), async (_req, res) => {
+    const { params, body } = inputOf<typeof migrationsDone>(res);
+    await testQueue.migrationsDone(params.id, body.branch);
+    res.status(204).end();
+  });
+  router.put("/v1/projects/:id/landings/:worktree/test-choice", validate(landingChoice), async (_req, res) => {
+    const { params, body } = inputOf<typeof landingChoice>(res);
+    res.json(await testQueue.setForEntry(params.id, params.worktree, body.isTested));
   });
   return router;
 }

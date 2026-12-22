@@ -184,7 +184,7 @@ export function fileViewsOf(file: { base: string | null; seen: string | null }):
 const GUIDED_PLUGIN_MIN = "3.27.0";
 type LaunchBlock = NonNullable<Session["guidedLaunch"]>["block"];
 export function guidedBlockText(block: LaunchBlock): string | null {
-  if (block === "worktree_gone" || block === "landing" || block === "plugin_old") return t(`sessions.guidedLaunch.block.${block}`, { version: GUIDED_PLUGIN_MIN });
+  if (block === "worktree_gone" || block === "landing" || block === "testing" || block === "plugin_old") return t(`sessions.guidedLaunch.block.${block}`, { version: GUIDED_PLUGIN_MIN });
   return replyBlockText(block);
 }
 
@@ -266,7 +266,7 @@ const GUIDED_REFUSALS: Record<string, MessageKey> = {
   launch_timeout: "sessions.guidedLaunch.error.launchTimeout",
   git_failed: "sessions.guidedLaunch.error.gitFailed",
 };
-const LAUNCH_BLOCKS: readonly string[] = ["cli_off", "held", "replied", "gone", "worktree_gone", "landing", "plugin_old"] satisfies LaunchBlock[];
+const LAUNCH_BLOCKS: readonly string[] = ["cli_off", "held", "replied", "gone", "worktree_gone", "landing", "testing", "plugin_old"] satisfies LaunchBlock[];
 // `isLaunched`: a launched review's word given no answer in time may have gone, which Selo Ops then checks.
 export const guidedErrorText = (code: string | null, message: string, isLaunched = false) => {
   if (code === "reply_timeout" && isLaunched) return t("sessions.guidedLaunch.error.launchTimeout");

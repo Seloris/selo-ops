@@ -17,8 +17,9 @@ export const CALLER_HEADER = "x-selo-session-id";
 const projectId = z.string().min(1).max(200);
 const childId = z.string().min(1).max(200);
 
+// `ticket` BR-31: nor the test choice, the person's alone.
 // BR-38, BR-76: no parent, no orchestrator child (the catalogue stays an orchestrator's), no « Action suivante » nor free session.
-export const launchChildSchema = publicLaunchSessionSchema.omit({ parentSessionId: true, isOrchestrator: true, source: true, freeSessionId: true }).extend({ projectId });
+export const launchChildSchema = publicLaunchSessionSchema.omit({ parentSessionId: true, isOrchestrator: true, source: true, freeSessionId: true, isTested: true }).extend({ projectId });
 // `session` BR-28: the run list_children gave, so that a reply never lands on a run the caller did not read.
 export const replyChildSchema = z.strictObject({ childId, runId: replyBodySchema.shape.runId, prompt: replyBodySchema.shape.prompt, attachments: attachmentIdsSchema.optional() });
 // One object rather than a union, so that the tool's input schema stays an object; its kind is checked against the wait.
@@ -150,8 +151,8 @@ export const AGENT_TOOLS = [
   { name: "delete_ticket", method: "POST", input: ticketRefSchema, description: "Delete one of your project's tickets, only one the person named in your session (else archive it with update_ticket): its number is never given again." },
   { name: "research_ticket", method: "POST", input: ticketRefSchema, description: "Deepen an idea ticket of your project (ticketId) through Selo Ops' research (« Approfondir »), recorded on the ticket: a reply to the ticket's earlier research, refused with its reason while that one takes none for now, or a new research when it has none or that one is gone." },
   { name: "launch_ticket", method: "POST", input: launchTicketSchema, description: "Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket in « Cadrage » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null." },
-  { name: "list_landings", method: "GET", input: NO_INPUT, description: "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall, isHeld: « Retenu » until the person validates its review, isInGuidedReview: until the person ends its guided review, never landed) and mergedSessionCount (the merged sessions archive_merged_sessions would archive)." },
-  { name: "land", method: "POST", input: landSchema, description: "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_guided_review (the person's guided review of it under way), landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks)." },
+  { name: "list_landings", method: "GET", input: NO_INPUT, description: "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall, isHeld: « Retenu » until the person validates its review, isInGuidedReview: until the person ends its guided review, never landed; test.isAwaiting: in « File de test » until the person tested it, never landed) and mergedSessionCount (the merged sessions archive_merged_sessions would archive)." },
+  { name: "land", method: "POST", input: landSchema, description: "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_guided_review (the person's guided review of it under way), landing_launched, landing_orphan, landing_not_ready, landing_on_base, landing_awaiting_test or branch_under_test (« File de test »: the person's test first), test_queue_unreadable or quota_near (isQuotaOverride only when the person asks)." },
   { name: "remove_landing", method: "POST", input: removeLandingSchema, description: "Remove an entry of your project's « File de merge » (its worktree), only on the person's request: its worktree and branch are left as they are." },
   { name: "archive_merged_sessions", method: "POST", input: NO_INPUT, description: "Archive your project's merged sessions (the landing sessions ended and the works they landed, none running, waiting or pinned), only on the person's request; answers the ids archived and those that failed (failed, each with its reason)." },
   { name: "clean_worktrees", method: "POST", input: cleanWorktreesSchema, description: "Without worktrees: the worktrees of your project « Nettoyer » would remove (their work landed), each with its size and its skip reason. With worktrees (names from that list), only on the person's request: removes them, answering what was removed and what was not." },
@@ -232,7 +233,7 @@ const responses: Record<AgentToolName, Record<number, unknown>> = {
     201: json("The landing session started, a release train's for several worktrees", launchedSessionSchema),
     ...like("POST /v1/projects/{id}/landings/{worktree}/launch and POST /v1/projects/{id}/landings/train", [400, 404, 409, 502, 504]),
   },
-  remove_landing: { 200: json("The entry removed", toolDoneSchema), ...like("DELETE /v1/projects/{id}/landings/{worktree}", [404, 500]) },
+  remove_landing: { 200: json("The entry removed", toolDoneSchema), ...like("DELETE /v1/projects/{id}/landings/{worktree}", [404, 409, 500]) },
   archive_merged_sessions: { 200: json("The ids of the sessions archived", archivedSessionsSchema) },
   clean_worktrees: {
     200: json("Without worktrees, the cleanup's preview; with them, what was removed and what was not", z.union([cleanupPreviewSchema, cleanupResultSchema])),

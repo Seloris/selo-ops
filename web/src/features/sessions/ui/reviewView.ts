@@ -29,6 +29,13 @@ export function codeAlertReasonOf(reason: string | null): string | null {
   return rest === "" ? null : rest;
 }
 
+// `project` BR-63: what « Valider et merger » asks first, the branch merging untested with a migration; null otherwise.
+export function untestedMergeOf(s: Pick<Session, "landingEntry">): { worktree: string; migrations: string[] } | null {
+  const entry = s.landingEntry;
+  if (entry?.status !== "ready" || entry.isAwaitingTest || entry.untestedMigrations.length === 0) return null;
+  return { worktree: entry.worktree, migrations: entry.untestedMigrations };
+}
+
 // FR-216: « {i} sur {n} » among the open sessions whose review shows (a review waiting, or an entry held once its turn is
 // over, `project` BR-20), in the list's order, « Suivante » to the one after it, the first after the last; null when it is
 // the only one.
@@ -55,6 +62,11 @@ export const noReviewReasonOf = (s: Pick<Session, "state" | "review">): string |
 // FR-217: « +{a} −{b} depuis ta review ».
 export const lineTotals = (files: readonly { added: number | null; removed: number | null }[]) =>
   files.reduce<{ added: number; removed: number }>((sum, f) => ({ added: sum.added + (f.added ?? 0), removed: sum.removed + (f.removed ?? 0) }), { added: 0, removed: 0 });
+
+// `session` BR-94, `project` BR-56: what a validation started: the landing, now or once the test under way ends, a plan's
+// build, or nothing, the branch waiting for its test in « File de test ».
+export const validatedHint = (landing: "started" | "queued" | "none", kind: Review["kind"], isAwaitingTest: boolean): string =>
+  t(landing === "started" ? "sessions.review.landingStarted" : landing === "queued" ? "sessions.review.landingQueued" : kind === "plan" ? "sessions.review.buildStarted" : isAwaitingTest ? "sessions.review.validatedForTest" : "sessions.review.validatedHint");
 
 // `session` BR-94: a validation or corrections refused, in the page's words by the problem's code, else the API's.
 const REVIEW_REFUSALS: Record<string, MessageKey> = {

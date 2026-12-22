@@ -6,6 +6,7 @@ import { DEV_AGENT_REQUEST, DEV_AGENT_ROLE, devAgentNameOf } from "../launches/l
 import type { SessionLauncher } from "../launches/launches.launcher.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
+import type { TestQueueService } from "../projects/projects.testqueue.js";
 import type { PushService } from "../push/push.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { disabledAgentsOf, isAgentDisabled } from "./sessions.agents.js";
@@ -56,6 +57,7 @@ export function createDevAgents({
   bugs,
   notify,
   sessions,
+  assertCheckoutFree,
   clock,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write">;
@@ -72,6 +74,7 @@ export function createDevAgents({
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
   notify: Pick<PushService, "moveNotify">;
   sessions: Pick<SessionService, "runlessRootOf" | "list">;
+  assertCheckoutFree: TestQueueService["assertCheckoutFree"];
   clock: Clock;
 }) {
   const update = storeOf<DevAgentsState>(appSettings, STATE, stateSchema, {});
@@ -126,6 +129,8 @@ export function createDevAgents({
         if (originProjectId === projectId) throw new BusinessRuleError("handoff_same_project", "A work is handed on to another project's dev agent");
         if (await isAgentDisabled(appSettings, projectId, "devAgent")) throw new AppError(409, "agent_disabled", "The dev agent is switched off");
       }
+      // `session` BR-113: « Sur le checkout », said now rather than by the dev agent's own launch.
+      if (input.launch?.checkout === true) await assertCheckoutFree(projects.rootOf(projectId));
       const bugId = input.origin?.kind === "bug" ? input.origin.key : null;
       if (bugId !== null) bugs.assertFixable(bugId, projectId);
       // A bug's fix refused below as already queued has started the dev agent all the same: kept, as one the person started.

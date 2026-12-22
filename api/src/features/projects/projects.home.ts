@@ -27,7 +27,7 @@ function gitCommonDir(top: string): string | null {
 }
 
 // The branch a repository has checked out, from its HEAD; null on a detached HEAD (a rebase) or no repository.
-function headBranch(top: string): string | null {
+export function headBranch(top: string): string | null {
   let gitdir = join(top, ".git");
   try {
     if (!statSync(gitdir).isDirectory()) {

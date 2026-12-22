@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { projectTestBranches } from "../../src/features/projects/projects.table.js";
 import { projectSettingsSchema } from "../../src/features/settings/settings.schema.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
@@ -527,6 +528,91 @@ describe("project settings routes", () => {
 
       // Assert
       expect(res.status).toBe(400);
+    });
+  });
+
+  // `settings` BR-41.
+  describe("« File de test »", () => {
+    const install = (version: string) => ctx.seed.plugins(JSON.stringify({ plugins: { "selo-flow@selo": [{ installPath: "C:/selo-flow", version, scope: "user" }] } }));
+    const underTest = (branch: string, state: "testing" | "merging" | "merge-failed") => ctx.db.insert(projectTestBranches).values({ projectId, branch, state, since: ctx.clock.now() });
+    const checkout = (branch: string) => writeFileSync(join(root, ".git", "HEAD"), `ref: refs/heads/${branch}\n`);
+
+    it("is off by default, the user file's value never read", async () => {
+      // Arrange
+      ctx.settings.write(JSON.stringify({ env: { SELO_TEST_QUEUE: "on" } }));
+
+      // Act, Assert
+      expect((await read()).isTestQueueOn).toBe(false);
+    });
+
+    it("is turned on, then off, in the project's file alone, its other keys kept", async () => {
+      // Arrange
+      install("3.28.0");
+      ctx.settings.write(JSON.stringify({ env: { KEEP: "1" } }));
+      writeLocal(JSON.stringify({ permissions: {}, env: { MINE: "1" } }));
+
+      // Act
+      const on = await save({ SELO_TEST_QUEUE: "on" });
+      const held = localJson();
+      const off = await save({ SELO_TEST_QUEUE: null });
+
+      // Assert
+      expect(projectSettingsSchema.parse(on.body).isTestQueueOn).toBe(true);
+      expect(held).toEqual({ permissions: {}, env: { MINE: "1", SELO_TEST_QUEUE: "on" } });
+      expect(projectSettingsSchema.parse(off.body).isTestQueueOn).toBe(false);
+      expect(localJson()).toEqual({ permissions: {}, env: { MINE: "1" } });
+      expect(ctx.settings.read()).toBe(JSON.stringify({ env: { KEEP: "1" } }));
+    });
+
+    it("is refused while the installed selo-flow is too old, or none is installed, nothing written", async () => {
+      // Act
+      const none = await save({ SELO_TEST_QUEUE: "on" });
+      install("3.27.0");
+      const old = await save({ SELO_TEST_QUEUE: "on", SELO_REVIEW: "always" });
+
+      // Assert
+      expect([none.status, (none.body as ProblemDetails).code]).toEqual([422, "plugin_missing"]);
+      expect([old.status, (old.body as ProblemDetails).code]).toEqual([422, "plugin_too_old"]);
+      expect((await read()).state).toBe("missing");
+    });
+
+    it("leaves a value already on alone whatever the plugin, and every other setting free", async () => {
+      // Arrange
+      install("3.0.0");
+      writeLocal(JSON.stringify({ env: { SELO_TEST_QUEUE: "on" } }));
+
+      // Act, Assert
+      expect((await save({ SELO_TEST_QUEUE: "on" })).status).toBe(200);
+      expect((await save({ SELO_REVIEW: "always" })).status).toBe(200);
+      expect((await read()).isTestQueueOn).toBe(true);
+    });
+
+    it.each(["testing", "merging", "merge-failed"] as const)("stays on while a branch is %s", async (state) => {
+      // Arrange
+      writeLocal(JSON.stringify({ env: { SELO_TEST_QUEUE: "on" } }));
+      await underTest("export", state);
+      if (state === "testing") checkout("export");
+
+      // Act
+      const res = await save({ SELO_TEST_QUEUE: null });
+
+      // Assert
+      expect([res.status, (res.body as ProblemDetails).code]).toEqual([409, "branch_under_test"]);
+      expect(localJson()).toEqual({ env: { SELO_TEST_QUEUE: "on" } });
+    });
+
+    it("is turned off once the checkout was switched away from the branch by hand", async () => {
+      // Arrange
+      writeLocal(JSON.stringify({ env: { SELO_TEST_QUEUE: "on" } }));
+      await underTest("export", "testing");
+
+      // Act, Assert
+      expect((await save({ SELO_TEST_QUEUE: null })).status).toBe(200);
+    });
+
+    it.each(["off", "", true])("returns 400 for %s", async (value) => {
+      // Act, Assert
+      expect((await save({ SELO_TEST_QUEUE: value })).status).toBe(400);
     });
   });
 

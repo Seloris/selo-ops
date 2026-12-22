@@ -5,6 +5,7 @@ import type { OpsExportReader, SessionFile } from "../sessions/sessions.export.j
 import type { SessionLandingRepository } from "../sessions/sessions.repository.js";
 import type { SessionLanding } from "../sessions/sessions.table.js";
 import { codeOf, companionOf, planningHome, seloPath } from "./projects.home.js";
+import { BRANCH, type LandedReader } from "./projects.landed.js";
 import { committingSessionOf, developingSessionOf, pathKey, sameCommit } from "./projects.landings.js";
 import type { ChangelogLink, DeliveriesResponse, LandedPrDetail, LandedPrsResponse, PrFilesResponse } from "./projects.schema.js";
 import { CHANGELOG_FILE, type ProjectService } from "./projects.service.js";
@@ -58,8 +59,6 @@ export function versionsOf(lines: { text: string }[]): Map<string, string | null
 
 // `workbench` FR-26: 30 PRs per page.
 export const LANDED_PAGE = 30;
-// A branch name as a file spells it; anything else never reaches git, and `refs/heads/` keeps it from reading as an option.
-export const BRANCH = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]+$/;
 const VERSION_LINE = /^Version:\s*(\d+\.\d+)\s*$/m;
 const VERSION_HEADING = /^## (\d+\.\d+) — /;
 
@@ -136,20 +135,24 @@ export function createJournalService({
   opsExport,
   git: gitReader,
   landings,
+  landedRefOf,
 }: {
   projects: Pick<ProjectService, "list" | "rootOf" | "baseOf" | "landingEntry">;
   opsExport: OpsExportReader;
   git: Pick<GitDiffReader, "blame" | "fileLog" | "fileCommit" | "fileAt" | "commitFiles" | "branchFiles" | "commitsOf">;
   landings: Pick<SessionLandingRepository, "list">;
+  // `project` BR-64.
+  landedRefOf: LandedReader["refOf"];
 }) {
-  // What git says of HEAD, kept while neither its branch nor the changelog moves: the tickets ask for the links every 5 s.
+  // What git says of HEAD, or of the base branch during a test, kept while neither that branch nor the changelog moves: the
+  // tickets ask for the links every 5 s.
   // The branch's own reflog, which tells a move made from another worktree too, and its ref, which git moves just after. A
   // failure is never kept, nor anything in a repository with no reflog.
   const atHead = new Map<string, { stamp: string; results: Map<string, Promise<unknown>> }>();
-  const keptAtHead = <T>(root: string, key: string, run: () => Promise<T>): Promise<T> => {
+  const keptAtHead = <T>(root: string, key: string, run: () => Promise<T>, tested?: string): Promise<T> => {
     let stamp: string;
     try {
-      const head = readFileSync(join(root, ".git", "HEAD"), "utf8").trim();
+      const head = tested === undefined ? readFileSync(join(root, ".git", "HEAD"), "utf8").trim() : `ref: ${tested}`;
       const ref = /^ref: (.+)$/.exec(head)?.[1] ?? "HEAD";
       // No file for a packed ref: its next move writes one.
       const stats = [statSync(join(root, ".git", "logs", ref)), statSync(join(root, CHANGELOG_FILE)), statSync(join(root, ".git", ref), { throwIfNoEntry: false })];
@@ -157,8 +160,9 @@ export function createJournalService({
     } catch {
       return run();
     }
-    let held = atHead.get(root);
-    if (held?.stamp !== stamp) atHead.set(root, (held = { stamp, results: new Map() }));
+    const place = `${root} ${tested ?? ""}`;
+    let held = atHead.get(place);
+    if (held?.stamp !== stamp) atHead.set(place, (held = { stamp, results: new Map() }));
     const { results } = held;
     const known = results.get(key) as Promise<T> | undefined;
     if (known !== undefined) return known;
@@ -167,11 +171,12 @@ export function createJournalService({
     result.catch(() => results.delete(key));
     return result;
   };
+  const testedRef = (rev?: string) => (rev?.startsWith("refs/heads/") === true ? rev : undefined);
   const git: typeof gitReader = {
     ...gitReader,
-    blame: (root, file, rev) => keptAtHead(root, `blame ${file} ${rev ?? ""}`, () => gitReader.blame(root, file, rev)),
+    blame: (root, file, rev) => keptAtHead(root, `blame ${file} ${rev ?? ""}`, () => gitReader.blame(root, file, rev), testedRef(rev)),
     fileAt: (root, sha, file) => keptAtHead(root, `show ${sha} ${file}`, () => gitReader.fileAt(root, sha, file)),
-    fileLog: (root, ref, file, skip, count) => (ref === "HEAD" ? keptAtHead(root, `log ${file} ${skip} ${count}`, () => gitReader.fileLog(root, ref, file, skip, count)) : gitReader.fileLog(root, ref, file, skip, count)),
+    fileLog: (root, ref, file, skip, count) => keptAtHead(root, `log ${file} ${skip} ${count}`, () => gitReader.fileLog(root, ref, file, skip, count), testedRef(ref)),
   };
 
   // Only this project's landings: another project's entry may read the same.
@@ -205,11 +210,12 @@ export function createJournalService({
   // back the same way; a rewrite git cannot read back keeps its lines. git failing on the blame throws.
   // shortcut: a rewrite merging two entries of one heading into one pairs the next lines with their neighbours' commits; a
   // translation never does.
-  const linesOf = async (root: string): Promise<JournalLine[]> => {
-    const head = await git.blame(root, CHANGELOG_FILE);
+  // `project` BR-64: `ref`, the base branch while the checkout is on a branch under test, null its working tree.
+  const linesOf = async (root: string, ref: string | null): Promise<JournalLine[]> => {
+    const head = await (ref === null ? git.blame(root, CHANGELOG_FILE) : git.blame(root, CHANGELOG_FILE, ref));
     let log: FileCommit[];
     try {
-      log = await git.fileLog(root, "HEAD", CHANGELOG_FILE, 0, REWRITE_SCAN);
+      log = await git.fileLog(root, ref ?? "HEAD", CHANGELOG_FILE, 0, REWRITE_SCAN);
     } catch {
       return head;
     }
@@ -265,8 +271,9 @@ export function createJournalService({
   // `project` BR-14: each line a release commit wrote takes the commit that added its entry's fragment.
   const linkedLinesOf = async (root: string) => {
     const home = planningHome(root);
-    const { folded } = await releases(home, "HEAD");
-    const companionLines = (await linesOf(home)).map((l) => {
+    const ref = landedRefOf(root, home);
+    const { folded } = await releases(home, ref ?? "HEAD");
+    const companionLines = (await linesOf(home, ref)).map((l) => {
       const adder = l.sha === null || !BULLET.test(l.text) ? undefined : folded.get(l.sha)?.get(entryKeyOf(l.text));
       return adder === undefined ? l : { ...l, sha: adder.sha, subject: adder.subject, at: adder.date };
     });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, heldTextOf, isRetained, launchAvailability, queueCount, reviewSessionOf, segmentOf, statusOf, trainOf, waitingOf, workbenchParams } from "./workbenchView.ts";
+import { errorText, heldTextOf, isRetained, launchAvailability, queueCount, queueErrorText, reviewSessionOf, segmentOf, statusOf, trainOf, waitingOf, workbenchParams } from "./workbenchView.ts";
 
 describe("workbenchParams (workbench FR-01, FR-03)", () => {
   it("names the project, the segment and the entry when given", () => {
@@ -47,7 +47,30 @@ describe("workbenchView", () => {
     expect(errorText("worktree_not_recorded")).not.toBe(errorText(null));
     for (const code of ["landing_launched", "landing_on_base", "cli_launch_off", "claude_not_found", "launch_failed", "launch_timeout", "git_failed"]) expect(errorText(code)).not.toBe(errorText(null));
     expect(errorText("agent_disabled")).toBe("l'agent dev est désactivé");
+    // `session` BR-113: the branch under test named when the refusal gives it.
+    expect(errorText("checkout_under_test", "worktree-menus")).toBe("le checkout teste worktree-menus : lance dans un nouveau worktree, ou attends la fin du test");
+    expect(errorText("checkout_under_test")).toBe("le checkout teste une branche : lance dans un nouveau worktree, ou attends la fin du test");
+    for (const code of ["branch_under_test", "merge_started", "no_test_choice"]) expect(errorText(code)).not.toBe(errorText(null));
     expect(errorText("something")).toBe(errorText(null));
+  });
+
+  it("words the refusals of « File de test », naming the branch or the session the detail gives (project BR-56 to BR-62)", () => {
+    const codes = ["landing_awaiting_test", "test_queue_unreadable", "test_queue_off", "test_not_ready", "test_failed", "test_action_running", "merge_pending", "checkout_session_working", "session_working", "checkout_other_branch", "checkout_dirty", "branch_not_waiting", "branch_not_under_test", "worktree_not_freed", "worktree_not_restored", "landing_ended", "landing_failed", "plugin_missing", "plugin_too_old"];
+    for (const code of codes) expect(errorText(code), code).not.toBe(errorText(null));
+    expect(errorText("checkout_session_working", "Refonte")).toContain("« Refonte »");
+    expect(errorText("merge_pending", "footer")).toContain("footer, sans test");
+    expect(queueErrorText("branch_under_test", "menus")).toBe("la branche menus est en test");
+    expect(queueErrorText("landing_running")).toBe(errorText("landing_running"));
+  });
+
+  it("launches no work of « File de test », nor any while the checkout is on a branch under test (workbench FR-79, FR-83)", () => {
+    const place = { isTested: false, isAwaiting: false, isMergeAsked: false, rank: null, underTest: null, freeBlock: null };
+    const ready = { status: "ready" as const, isOrphan: false, stall: null, isLaunched: false, isHeld: false, isInGuidedReview: false, test: place };
+    expect(launchAvailability(ready)).toBe("ready");
+    expect(launchAvailability(ready, false, true)).toBe("testing");
+    expect(launchAvailability(ready, true, true)).toBe("running");
+    expect(launchAvailability({ ...ready, test: { ...place, isTested: true, isAwaiting: true, rank: 1 } })).toBe("hidden");
+    expect(launchAvailability({ ...ready, test: { ...place, isTested: true, underTest: { state: "merge-failed" as const, since: "" } } })).toBe("hidden");
   });
 });
 
@@ -66,6 +89,10 @@ describe("waitingOf (workbench FR-25)", () => {
     ];
     expect(waitingOf(entries).map((e) => e.worktree)).toEqual(["oldest", "interrupted", "newest"]);
     expect(waitingOf([])).toEqual([]);
+    // `project` BR-56: it waits for its test, or is under it.
+    const place = { isTested: true, isAwaiting: true, isMergeAsked: false, rank: 1, underTest: null, freeBlock: null };
+    const tests = [{ ...at("to-test", "2026-11-18T10:00:00.000Z"), test: place }, { ...at("tested", "2026-11-18T10:00:00.000Z"), test: { ...place, isAwaiting: false, rank: null, underTest: { state: "merge-failed" as const, since: "" } } }, { ...at("skips", "2026-11-18T10:00:00.000Z"), test: { ...place, isTested: false, isAwaiting: false, rank: null } }];
+    expect(waitingOf(tests).map((e) => e.worktree)).toEqual(["skips"]);
   });
 });
 

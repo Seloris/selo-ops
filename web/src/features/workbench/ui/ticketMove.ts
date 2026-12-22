@@ -1,5 +1,6 @@
 import type { components } from "../../../api/schema.d.ts";
 import { isHeld, isOrchestrated, isQueued, isStalled, type Card, type Ticket, type TicketStatus } from "./board.ts";
+import { isInTestQueue } from "./workbenchView.ts";
 import { passageOf, stepsOf, type Step } from "./ticketSteps.ts";
 
 // `workbench` FR-44, FR-48, FR-74, `sessions-live` FR-214, `ticket` BR-29, BR-30, `session` BR-92: what a move does to a ticket's session,
@@ -9,7 +10,7 @@ export type TicketGap = components["schemas"]["TicketGap"];
 export type MoveAction = NonNullable<components["schemas"]["TicketMove"]["action"]>;
 // « Ouvrir la session » acts on nothing: it opens the session in Sessions live; « Envoyer la correction » sends its text.
 export type MoveOption = "launch" | "deliver" | "stop" | "open" | "correct";
-export type MoveReason = "launch" | "deliver" | "stop" | "attached" | "step" | "correct" | "queued" | "landed" | "refused";
+export type MoveReason = "launch" | "deliver" | "stop" | "attached" | "step" | "correct" | "queued" | "queuedTest" | "landed" | "refused";
 export type MovePlan = { kind: "now" } | { kind: "ask"; reason: MoveReason; options: MoveOption[] };
 
 const BACK: ReadonlySet<TicketStatus> = new Set(["new", "accepted", "archived"]);
@@ -20,14 +21,14 @@ const isAttached = (status: TicketStatus) => isStart(status) || status === "revi
 
 // Null: nothing to do (the same column, a work of its own). « now »: the move goes at once; « ask »: the question, its
 // options in order, the first primary, none when the move is refused.
-export function movePlanOf(card: Pick<Card, "status" | "ticket">, target: TicketStatus): MovePlan | null {
+export function movePlanOf(card: Pick<Card, "status" | "ticket"> & Partial<Pick<Card, "entry">>, target: TicketStatus): MovePlan | null {
   const ticket = card.ticket;
   if (ticket === null || target === card.status) return null;
   const open: MoveOption[] = ticket.sessionId === null ? [] : ["open"];
   if (target === "review") return { kind: "ask", reason: "step", options: isAttached(card.status) ? open : [] };
   if (isAttached(card.status)) {
     // Its hand-off cleared, a work queued would land with no ticket to follow it: its queue entry goes first.
-    if (BACK.has(target)) return card.status === "review" ? { kind: "ask", reason: "queued", options: open } : { kind: "ask", reason: "stop", options: ["stop"] };
+    if (BACK.has(target)) return card.status === "review" ? { kind: "ask", reason: isInTestQueue(card.entry ?? {}) ? "queuedTest" : "queued", options: open } : { kind: "ask", reason: "stop", options: ["stop"] };
     if (target === "done") return { kind: "ask", reason: "attached", options: [...open, "deliver"] };
     // `session` BR-92: from « Review » back to « Construction », a correction its session takes as a reply; an
     // orchestrator's ticket takes none (its children come and go).

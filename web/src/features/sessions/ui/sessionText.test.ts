@@ -1012,9 +1012,13 @@ describe("mergeArchiveToastOf (sessions-live FR-144, workbench FR-51)", () => {
 describe("endingText", () => {
   const done = buildSession({ state: "job-done", recap: "Tag ajouté\nDétails", commits: [{ sha: "a1b2c3d4e5f6", subject: "feat(home): tag" }], landingEntry: null });
 
+  it("says « en file de test » while its work waits for its test (`project` BR-56)", () => {
+    expect(endingText({ ...done, landingEntry: { worktree: "tags", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: true, untestedMigrations: [] } })).toBe("en file de test · a1b2c3d4 · Tag ajouté · feat(home): tag");
+  });
+
   it("gives the recap's first line and the last commit, then « en file de merge » once registered", () => {
     expect(endingText(done)).toBe("a1b2c3d4 · Tag ajouté · feat(home): tag");
-    expect(endingText({ ...done, landingEntry: { worktree: "tags", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false } })).toBe("en file de merge · a1b2c3d4 · Tag ajouté · feat(home): tag");
+    expect(endingText({ ...done, landingEntry: { worktree: "tags", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] } })).toBe("en file de merge · a1b2c3d4 · Tag ajouté · feat(home): tag");
   });
 
   it("gives nothing with no recap, or in another state", () => {

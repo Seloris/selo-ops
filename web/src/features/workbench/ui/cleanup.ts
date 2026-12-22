@@ -21,11 +21,12 @@ export function sizeText(bytes: number): string {
 export const autoCleanupText = (last: components["schemas"]["AutoCleanup"] | null): string | null =>
   last === null ? null : tn("workbench.cleanup.auto", last.removedCount, { size: sizeText(last.freedBytes) });
 
-export const reasonText = (reason: CleanupReason): string => t(`workbench.cleanup.reason.${reason}`);
+// `project` BR-56: a finished work waits in either queue while the project has a « File de test ».
+export const reasonText = (reason: CleanupReason, isTestQueueOn = false): string => t(reason === "merge_queue" && isTestQueueOn ? "workbench.cleanup.reason.anyQueue" : `workbench.cleanup.reason.${reason}`);
 
 // `workbench` FR-59: « {n} worktree(s) supprimé(s) · {taille} libérés », those not removed named with their reason.
-export function cleanupToastOf(result: CleanupResult): { title: string; hint: string | undefined } {
+export function cleanupToastOf(result: CleanupResult, isTestQueueOn = false): { title: string; hint: string | undefined } {
   const title = tn("workbench.cleanup.done", result.removed.length, { size: sizeText(result.freedBytes) });
-  const hint = result.failed.length === 0 ? undefined : t("workbench.cleanup.notRemoved", { list: result.failed.map((f) => `${f.worktree} (${reasonText(f.reason)})`).join(", ") });
+  const hint = result.failed.length === 0 ? undefined : t("workbench.cleanup.notRemoved", { list: result.failed.map((f) => `${f.worktree} (${reasonText(f.reason, isTestQueueOn)})`).join(", ") });
   return { title, hint };
 }

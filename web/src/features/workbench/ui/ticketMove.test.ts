@@ -38,6 +38,9 @@ describe("movePlanOf (workbench FR-44, FR-48, `ticket` BR-29)", () => {
   it("refuses to put back a ticket whose work waits in the merge queue, its session a click away", () => {
     expect(movePlanOf(card({ ...running, status: "review" }), "archived")).toEqual({ kind: "ask", reason: "queued", options: ["open"] });
     expect(movePlanOf(card({ ...running, status: "review" }), "accepted")).toEqual({ kind: "ask", reason: "queued", options: ["open"] });
+    // `project` BR-56: its branch waits for its test.
+    const waiting = { test: { isTested: true, isAwaiting: true, isMergeAsked: false, rank: 1, underTest: null, freeBlock: null } } as Card["entry"];
+    expect(movePlanOf({ ...card({ ...running, status: "review" }), entry: waiting }, "accepted")).toEqual({ kind: "ask", reason: "queuedTest", options: ["open"] });
   });
 
   it("opens the session first, or stops it and marks the ticket delivered, for « Mergé »", () => {

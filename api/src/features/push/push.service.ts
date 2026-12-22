@@ -90,13 +90,13 @@ const isVapidKeys = (value: unknown): value is VapidKeys =>
   typeof value === "object" && value !== null && typeof (value as VapidKeys).publicKey === "string" && typeof (value as VapidKeys).privateKey === "string";
 
 // `session` BR-41, app FR-35: an orchestrator's child's « Job done » reads its end in place of its request: its recap's first
-// line, its last commit and « en file de merge » once its work waits for its landing; null without a recap. Same rule as
+// line, its last commit and « en file de merge » once its work waits for its landing (« en file de test » for its test, `project` BR-56); null without a recap. Same rule as
 // web's `endingText` parts (sessions-live FR-178): kept here since the notification stores its text; change both together.
 export function endingOf(s: Pick<Session, "state" | "recap" | "commits" | "landingEntry">): string | null {
   const recap = s.recap?.split("\n")[0]?.trim();
   if (s.state !== "job-done" || !recap) return null;
   const commit = s.commits.at(-1);
-  const parts = [recap, ...(commit === undefined ? [] : [`${commit.sha.slice(0, 8)} ${commit.subject}`]), ...(s.landingEntry?.status === "ready" ? ["en file de merge"] : [])];
+  const parts = [recap, ...(commit === undefined ? [] : [`${commit.sha.slice(0, 8)} ${commit.subject}`]), ...(s.landingEntry?.status === "ready" ? [s.landingEntry.isAwaitingTest ? "en file de test" : "en file de merge"] : [])];
   const text = parts.join(" · ");
   return text.length > BODY_MAX ? `${text.slice(0, BODY_MAX)}…` : text;
 }

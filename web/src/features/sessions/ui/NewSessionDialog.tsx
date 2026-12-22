@@ -43,6 +43,7 @@ import {
   NAME_MAX,
   offersNewWorktree,
   offersGuidedReview,
+  offersTestQueue,
   mockupChoiceOf,
   isOwnRefusal,
   launchErrorKey,
@@ -69,6 +70,7 @@ import type { Agent } from "../data/sessionView.ts";
 import { actionErrorText } from "./sessionText.ts";
 import { agentModelOf, effectiveModel, launchModelOf, modelOptions, optionOf, pickedOrPreset, presetModelOptions, recapPreset, type AgentModel, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
 import { isTaskKind } from "./agentsStrip.ts";
+import { launchTestHint } from "../../workbench/ui/testChoice.ts";
 import { MULTI_MAX } from "../../workbench/ui/multiAction.ts";
 import { AttachButton, AttachmentDrop } from "./Attachments.tsx";
 import { useAttachments, type UploadAttachment } from "./useAttachments.ts";
@@ -169,8 +171,8 @@ export function NewSessionDialog({
   onLaunch(request: LaunchRequest): void;
   onClose(): void;
   // FR-45, FR-222: the effective SELO_QUESTIONS of the project it names (`settings` BR-08), its « Revue » (BR-34) and its
-  // « Nouveau worktree » (null while no file sets « Worktree »), undefined while not read.
-  projectQuestions: { projectId: string; questions: Questions; choice: ProjectChoice; worktree: boolean | null } | undefined;
+  // « Nouveau worktree » (null while no file sets « Worktree »), its « File de test » (FR-248), undefined while not read.
+  projectQuestions: { projectId: string; questions: Questions; choice: ProjectChoice; worktree: boolean | null; isTestQueueOn: boolean } | undefined;
   // FR-45: the project « Dans » shows, so that the page reads its settings.
   onProjectShown(projectId: string | null): void;
   agents?: AgentPicker | undefined;
@@ -316,6 +318,7 @@ export function NewSessionDialog({
         ...(launchName === undefined ? {} : { name: launchName }),
         ...(model === undefined ? {} : { model }),
         ...(sent.attachments.length > 0 ? { attachments: attachments.ids } : {}),
+        ...(offersTestQueue(form, shown?.isTestQueueOn === true) ? { isTested: form.isTested } : {}),
       });
     }
   };
@@ -346,6 +349,16 @@ export function NewSessionDialog({
   // FR-95: « Nouveau worktree », in « Simple » under the three pilot cards and in the options of « Avancé ».
   const worktreeOption = () =>
     offersNewWorktree(form) && option(t("sessions.new.worktree"), "--worktree", t("sessions.new.worktreeHint"), form.newWorktree, (on) => update({ newWorktree: on }));
+
+  // FR-248: « Passer par la file de test », under « Nouveau worktree » while it is on.
+  const isTestOffered = offersTestQueue(form, shown?.isTestQueueOn === true);
+  const testOption = () =>
+    isTestOffered && (
+      <div key="test-queue" className={styles.option}>
+        <Switch label={t("workbench.testChoice.label")} checked={form.isTested} onChange={(isTested) => update({ isTested })} />
+        <span className={styles.hint}>{launchTestHint(form.isTested)}</span>
+      </div>
+    );
 
   // FR-223: « Relecture guidée », under « Nouveau worktree », for this session only (never remembered, FR-49).
   const guidedReviewOption = () =>
@@ -526,6 +539,7 @@ export function NewSessionDialog({
       {/* FR-134: a blueprint resumed has no request to grill. */}
       {isPilot && form.resume?.kind !== "blueprint" && option(t("sessions.new.grill"), "grill › pilot", t("sessions.new.grillHint"), form.grill, (on) => update({ grill: on }))}
       {worktreeOption()}
+      {testOption()}
       {guidedReviewOption()}
       {isPilot && form.resume === null && resumables.length > 0 && (
         <>
@@ -699,6 +713,7 @@ export function NewSessionDialog({
     ),
     hasNoBrowser(form.skill) && option(t("sessions.new.noBrowser"), "--no-browser", t("sessions.new.noBrowserHint"), form.noBrowser, (on) => update({ noBrowser: on })),
     worktreeOption(),
+    testOption(),
     guidedReviewOption(),
   ].filter(Boolean);
 
@@ -931,7 +946,7 @@ export function NewSessionDialog({
                         setProjectId(event.target.value);
                         setAwaited(null);
                         // Files and agents of the other project are picked again.
-                        update({ resume: null, blueprintFile: null, ...mockupChoice(null), touches: [], ...withoutExchange(form), parent: null, agent: null });
+                        update({ resume: null, blueprintFile: null, ...mockupChoice(null), touches: [], ...withoutExchange(form), parent: null, agent: null, isTested: true });
                       }}
                     >
                       {list.map((p) => (
@@ -1003,7 +1018,7 @@ function RecapFoot({ launch, onBack, onStart }: { launch: LaunchState; onBack():
     <div className={styles.foot}>
       {launch.error !== null && errorKey !== null && (
         <ErrorMessage>
-          {t(errorKey)}
+          {t(errorKey, { branch: launch.error.message })}
           {launch.error.message !== "" && !isOwnRefusal(launch.error.code) && <span className={styles.errorDetail}>{launch.error.message}</span>}
         </ErrorMessage>
       )}

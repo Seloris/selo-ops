@@ -254,6 +254,29 @@
               "branch",
               "components"
             ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "change": {
+                  "type": "string",
+                  "enum": [
+                    "modified",
+                    "new",
+                    "deleted"
+                  ]
+                }
+              },
+              "required": [
+                "file",
+                "change"
+              ]
+            }
           }
         },
         "required": [
@@ -1279,6 +1302,15 @@
               "isReviewUnreadable": {
                 "type": "boolean"
               },
+              "isAwaitingTest": {
+                "type": "boolean"
+              },
+              "untestedMigrations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "isInGuidedReview": {
                 "type": "boolean"
               }
@@ -1290,6 +1322,8 @@
               "sha",
               "review",
               "isReviewUnreadable",
+              "isAwaitingTest",
+              "untestedMigrations",
               "isInGuidedReview"
             ]
           },
@@ -2160,6 +2194,7 @@
           "gone",
           "worktree_gone",
           "landing",
+          "testing",
           "plugin_old",
           null
         ]
@@ -2529,6 +2564,29 @@
           "isDiscussionWorking"
         ]
       },
+      "TestChoice": {
+        "type": "object",
+        "properties": {
+          "isTested": {
+            "type": "boolean"
+          },
+          "lock": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "under_test",
+              "merging",
+              null
+            ]
+          }
+        },
+        "required": [
+          "isTested",
+          "lock"
+        ]
+      },
       "OlderArchivedSessions": {
         "type": "object",
         "properties": {
@@ -2802,6 +2860,15 @@
               "isReviewUnreadable": {
                 "type": "boolean"
               },
+              "isAwaitingTest": {
+                "type": "boolean"
+              },
+              "untestedMigrations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "isInGuidedReview": {
                 "type": "boolean"
               }
@@ -2813,6 +2880,8 @@
               "sha",
               "review",
               "isReviewUnreadable",
+              "isAwaitingTest",
+              "untestedMigrations",
               "isInGuidedReview"
             ]
           },
@@ -4231,6 +4300,7 @@
             "type": "string",
             "enum": [
               "started",
+              "queued",
               "refused",
               "none"
             ]
@@ -4496,6 +4566,9 @@
               "pattern": "^[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)?$"
             },
             "maxItems": 20
+          },
+          "isTested": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -5758,13 +5831,65 @@
               "worktree",
               "worktrees"
             ]
+          },
+          "testQueue": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "checkoutBranch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "underTest": {
+                "$ref": "#/components/schemas/BranchUnderTest"
+              },
+              "abandoned": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "branch": {
+                      "type": "string"
+                    },
+                    "worktree": {
+                      "type": "string"
+                    },
+                    "migrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "abandonedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "branch",
+                    "worktree",
+                    "migrations",
+                    "abandonedAt"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "checkoutBranch",
+              "underTest",
+              "abandoned"
+            ]
           }
         },
         "required": [
           "entries",
           "skippedFiles",
           "isLandingRunning",
-          "runningLanding"
+          "runningLanding",
+          "testQueue"
         ]
       },
       "LandingEntry": {
@@ -5829,6 +5954,12 @@
           "isOrphan": {
             "type": "boolean"
           },
+          "freedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "isLaunched": {
             "type": "boolean"
           },
@@ -5858,6 +5989,15 @@
           "isHeld": {
             "type": "boolean"
           },
+          "migrations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "test": {
+            "$ref": "#/components/schemas/LandingTest"
+          },
           "isInGuidedReview": {
             "type": "boolean"
           }
@@ -5877,12 +6017,15 @@
           "status",
           "reason",
           "isOrphan",
+          "freedAt",
           "isLaunched",
           "stall",
           "sessionId",
           "review",
           "isReviewUnreadable",
           "isHeld",
+          "migrations",
+          "test",
           "isInGuidedReview"
         ]
       },
@@ -5919,6 +6062,260 @@
           "kind",
           "reason",
           "points"
+        ]
+      },
+      "LandingTest": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "isTested": {
+            "type": "boolean"
+          },
+          "isAwaiting": {
+            "type": "boolean"
+          },
+          "isMergeAsked": {
+            "type": "boolean"
+          },
+          "rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "underTest": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "$ref": "#/components/schemas/TestState"
+              },
+              "since": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "since"
+            ]
+          },
+          "freeBlock": {
+            "$ref": "#/components/schemas/FreeBlock"
+          }
+        },
+        "required": [
+          "isTested",
+          "isAwaiting",
+          "isMergeAsked",
+          "rank",
+          "underTest",
+          "freeBlock"
+        ]
+      },
+      "TestState": {
+        "type": "string",
+        "enum": [
+          "updating",
+          "testing",
+          "correcting",
+          "retest",
+          "merging",
+          "merge-failed"
+        ]
+      },
+      "FreeBlock": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "session_working",
+              "live_session",
+              "running_app",
+              "locked",
+              "uncommitted",
+              "moved",
+              "plugin_too_old",
+              "failed"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "change": {
+                  "type": "string",
+                  "enum": [
+                    "modified",
+                    "new",
+                    "deleted"
+                  ]
+                }
+              },
+              "required": [
+                "file",
+                "change"
+              ]
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "files"
+        ]
+      },
+      "BranchUnderTest": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TestState"
+          },
+          "since": {
+            "type": "string"
+          },
+          "passes": {
+            "type": "integer"
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "agent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "working",
+              "waiting",
+              "stopped",
+              null
+            ]
+          },
+          "failure": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fix": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "branch",
+          "state",
+          "since",
+          "passes",
+          "conflicts",
+          "sessionId",
+          "agent",
+          "failure",
+          "problem",
+          "fix"
+        ]
+      },
+      "ReportProblem": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "isQuotaOverride": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "MigrationsDone": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "branch"
+        ],
+        "additionalProperties": false
+      },
+      "MergeUntested": {
+        "type": "object",
+        "properties": {
+          "landing": {
+            "type": "string",
+            "enum": [
+              "started",
+              "queued"
+            ]
+          }
+        },
+        "required": [
+          "landing"
         ]
       },
       "LaunchTrain": {
@@ -9157,6 +9554,9 @@
               "inherited"
             ]
           },
+          "isTestQueueOn": {
+            "type": "boolean"
+          },
           "choice": {
             "type": "string",
             "enum": [
@@ -9184,6 +9584,7 @@
           "inherited",
           "effective",
           "outputStyle",
+          "isTestQueueOn",
           "choice",
           "warning"
         ]
@@ -9412,6 +9813,15 @@
               "Concise",
               "Explanatory",
               null
+            ]
+          },
+          "SELO_TEST_QUEUE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "on"
             ]
           }
         },
@@ -10275,6 +10685,15 @@
               "type": "string"
             }
           },
+          "isTested": {
+            "type": "boolean"
+          },
+          "isOnCheckout": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "history": {
             "type": "array",
             "items": {
@@ -10301,6 +10720,7 @@
               "agent_paused",
               "orchestrator_waiting",
               "queued",
+              "test_abandoned",
               null
             ]
           },
@@ -10324,6 +10744,32 @@
           },
           "isHeld": {
             "type": "boolean"
+          },
+          "testChoice": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "isTested": {
+                "type": "boolean"
+              },
+              "lock": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "under_test",
+                  "merging",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "isTested",
+              "lock"
+            ]
           }
         },
         "required": [
@@ -10351,7 +10797,8 @@
           "landingWorktree",
           "landingProjectId",
           "review",
-          "isHeld"
+          "isHeld",
+          "testChoice"
         ]
       },
       "TicketType": {
@@ -10549,8 +10996,13 @@
               "created",
               "stopped",
               "delivered",
-              "corrected"
+              "corrected",
+              "test",
+              "abandoned"
             ]
+          },
+          "worktree": {
+            "type": "string"
           },
           "mode": {
             "type": "string",
@@ -10649,6 +11101,7 @@
               "agent_paused",
               "orchestrator_waiting",
               "queued",
+              "test_abandoned",
               null
             ]
           },
@@ -12763,6 +13216,12 @@
                         "$ref": "#/components/schemas/QuestionSheetSummary"
                       }
                     },
+                    "testChoices": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "$ref": "#/components/schemas/TestChoice"
+                      }
+                    },
                     "olderArchived": {
                       "type": "array",
                       "items": {
@@ -12789,6 +13248,7 @@
                     "plugins",
                     "agents",
                     "questionSheets",
+                    "testChoices",
                     "olderArchived"
                   ]
                 }
@@ -12842,6 +13302,72 @@
           },
           "404": {
             "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/test-choice": {
+      "put": {
+        "summary": "Send the session's work through its project's « File de test », or not: the same choice as its ticket's",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isTested": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "isTested"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The choice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestChoice"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session has no such choice (no_test_choice), its branch is under test (branch_under_test), or its merge started (merge_started)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13129,7 +13655,7 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), its job id is unknown (no_job_id), a stop of it is under way (already_stopped), or a reply to its current run is under way or was sent (reply_in_progress)",
+            "description": "« Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), the main checkout on a branch under test (checkout_under_test, the branch in the detail), its job id is unknown (no_job_id), a stop of it is under way (already_stopped), or a reply to its current run is under way or was sent (reply_in_progress)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13673,7 +14199,7 @@
             }
           },
           "409": {
-            "description": "The project has no dev agent (no_dev_agent, never for a work handed on from another project: its dev agent is started), its dev agent is switched off for a work handed on (agent_disabled), a fix of that bug already waits for the dev agent (already_queued), the bug is not open (bug_not_open), or the dev agent's start was refused (cli_launch_off among others)",
+            "description": "The project has no dev agent (no_dev_agent, never for a work handed on from another project: its dev agent is started), its dev agent is switched off for a work handed on (agent_disabled), a fix of that bug already waits for the dev agent (already_queued), the bug is not open (bug_not_open), the main checkout on a branch under test (checkout_under_test, the branch in the detail), or the dev agent's start was refused (cli_launch_off among others)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15659,7 +16185,7 @@
             }
           },
           "409": {
-            "description": "A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), the stop of the old CLI session refused, or with mode continue a session no reply can resume (not_resumable, its replyBlock or the reply's refusal as the detail), the reply asking the handover refused as a reply is (reply_in_progress, run_changed, held_elsewhere, no_job_id), a first prompt leaving no room for the handover (handover_no_room), a turn ending without a handover or a malformed one (handover_missing) or no turn end within 5 minutes (handover_timeout): nothing archived nor started, but for a launch failing after the archive",
+            "description": "A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), the main checkout on a branch under test (checkout_under_test, the branch in the detail), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), the stop of the old CLI session refused, or with mode continue a session no reply can resume (not_resumable, its replyBlock or the reply's refusal as the detail), the reply asking the handover refused as a reply is (reply_in_progress, run_changed, held_elsewhere, no_job_id), a first prompt leaving no room for the handover (handover_no_room), a turn ending without a handover or a malformed one (handover_missing) or no turn end within 5 minutes (handover_timeout): nothing archived nor started, but for a launch failing after the archive",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15756,7 +16282,7 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a spec sheet of `touches` is held by another work and no orchestrator would take the launch back or the launch is too long to hold (sheet_held, the holder's session in the detail), the orchestrator already holds 20 chained works (chain_full), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`)",
+            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), the main checkout on a branch under test (checkout_under_test, the branch in the detail), a spec sheet of `touches` is held by another work and no orchestrator would take the launch back or the launch is too long to hold (sheet_held, the holder's session in the detail), the orchestrator already holds 20 chained works (chain_full), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17560,7 +18086,7 @@
             }
           },
           "409": {
-            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
+            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test), « File de test » unknown, the project's settings file unreadable (test_queue_unreadable), a branch under test in the checkout (branch_under_test), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17581,6 +18107,566 @@
           },
           "504": {
             "description": "Claude Code did not return within 30 s (launch_timeout)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/{worktree}/test": {
+      "post": {
+        "summary": "« Tester »: put the project's main checkout on the entry's branch, updated with the base branch; `updating` with its conflicts, a session settling them, else `testing`; again on one still updating, or whose merge failed",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "required": true,
+            "name": "worktree",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isQuotaOverride": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The branch taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchUnderTest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a worktree name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "« File de test » off (test_queue_off), the entry not waiting for its test (branch_not_waiting) or orphan (landing_orphan), a branch already under test (branch_under_test) or merging (merge_started), a merge without a test about to start (merge_pending), a session at work in its worktree (session_working), its worktree not freed (worktree_not_freed), a landing session of the project running (landing_running), the entry held by its review (landing_held) or by a launched guided review (landing_guided_review), a session at work in the main checkout (checkout_session_working), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old), or the plugin's own refusal (test_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/{worktree}/validate": {
+      "post": {
+        "summary": "« Validé »: put the checkout back on the base branch and start the landing of the branch under test, `merging`, or `merge-failed` with its reason when it did not start; again on one whose merge failed",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "required": true,
+            "name": "worktree",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isQuotaOverride": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The branch taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchUnderTest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a worktree name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The branch not under test (branch_not_under_test), not ready to be validated (test_not_ready) or already merging (merge_started), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), a landing session of the project running (landing_running), the entry held by its review (landing_held) or by a launched guided review (landing_guided_review), a session at work in the main checkout (checkout_session_working), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old), or the plugin's own refusal (test_failed): nothing started",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/{worktree}/problem": {
+      "post": {
+        "summary": "« Signaler un problème »: start a session that fixes it in the checkout, on the branch under test, `correcting` until it is done, then `retest`; again on a fix that stopped",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "required": true,
+            "name": "worktree",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportProblem"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The branch taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchUnderTest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a worktree name, or a text empty or over 2000 characters",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The branch not under test (branch_not_under_test), its update not finished or its merge failed (test_not_ready), or merging (merge_started), a session at work in the main checkout (checkout_session_working), a landing running (landing_running), another action of the queue under way (test_action_running), « Lancer les sessions en CLI » off (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing changed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return within 30 s (launch_timeout)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/{worktree}/abandon": {
+      "post": {
+        "summary": "« Abandonner »: take the branch under test out of the queue, neither merged nor deleted, its worktree made again and the checkout put back on the base branch",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "required": true,
+            "name": "worktree",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Out of the queue, its ticket back in « Construction »; its migrations, once tested, kept as a reminder"
+          },
+          "400": {
+            "description": "Not a worktree name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The branch not under test (branch_not_under_test) or merging (merge_started), a session at work in the main checkout (checkout_session_working), a landing running (landing_running), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old), or the plugin's own refusal (test_failed, worktree_not_restored)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/test-queue/migrations-done": {
+      "post": {
+        "summary": "« C'est fait »: drop the reminder of the migrations an abandoned branch left; nothing for one that has none",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationsDone"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Dropped"
+          },
+          "400": {
+            "description": "No branch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/{worktree}/merge-untested": {
+      "post": {
+        "summary": "« Merger sans test »: the person's yes to the merge of a branch without its test, started now, or once nothing holds the checkout",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "required": true,
+            "name": "worktree",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isQuotaOverride": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Started or queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeUntested"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a worktree name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "« File de test » off (no_test_choice), the branch under test (branch_under_test) or merging (merge_started), held by its review (landing_held) or by a launched guided review (landing_guided_review), or a landing's own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return within 30 s (launch_timeout)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/{worktree}/test-choice": {
+      "put": {
+        "summary": "Send a finished branch to « File de test » or to « File de merge »: its work's choice, or its own when no session is known",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "required": true,
+            "name": "worktree",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isTested": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "isTested"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The choice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestChoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a worktree name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "« File de test » off (no_test_choice), the branch under test (branch_under_test), or its merge started (merge_started)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17647,7 +18733,7 @@
             }
           },
           "409": {
-            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
+            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test) or whose landing session was launched (landing_launched), the detail naming its worktree; the project's settings file unreadable (test_queue_unreadable); a branch under test in the checkout (branch_under_test); « Lancer les sessions en CLI » off (cli_launch_off), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17718,6 +18804,16 @@
           },
           "404": {
             "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The entry's branch is under test (branch_under_test), or its worktree, freed for its test, could not be made again (worktree_not_restored): nothing removed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17958,7 +19054,7 @@
             }
           },
           "409": {
-            "description": "A landing session of the project running (landing_running), or no readable selo.yaml (manifest_missing)",
+            "description": "A landing session of the project running (landing_running), a branch under test (branch_under_test), or no readable selo.yaml (manifest_missing)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20342,7 +21438,17 @@
             }
           },
           "409": {
-            "description": "The file is unreadable, or it or its .claude folder is a symbolic link: nothing written",
+            "description": "The file is unreadable, or it or its .claude folder is a symbolic link, or « File de test » turned off while a branch is under test (branch_under_test): nothing written",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "« File de test » turned on while the installed selo-flow is too old for it (plugin_too_old) or none is installed (plugin_missing): nothing written",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20862,6 +21968,9 @@
                     "enum": [
                       "orchestrator"
                     ]
+                  },
+                  "isTested": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -21050,6 +22159,79 @@
           },
           "409": {
             "description": "The session no longer waits for this ticket (not_a_candidate)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/tickets/{ticketId}/test-choice": {
+      "put": {
+        "summary": "Send the ticket's work through its project's « File de test », or not: the same choice as its session's",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "ticketId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isTested": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "isTested"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or ticket",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The ticket has no such choice (no_test_choice), its branch is under test (branch_under_test), or its merge started (merge_started)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22876,6 +24058,7 @@
                               "agent_paused",
                               "orchestrator_waiting",
                               "queued",
+                              "test_abandoned",
                               null
                             ]
                           },
@@ -23612,6 +24795,15 @@
                         "type": "string"
                       }
                     },
+                    "isTested": {
+                      "type": "boolean"
+                    },
+                    "isOnCheckout": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
                     "history": {
                       "type": "array",
                       "items": {
@@ -23638,6 +24830,7 @@
                         "agent_paused",
                         "orchestrator_waiting",
                         "queued",
+                        "test_abandoned",
                         null
                       ]
                     },
@@ -23661,6 +24854,32 @@
                     },
                     "isHeld": {
                       "type": "boolean"
+                    },
+                    "testChoice": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "isTested": {
+                          "type": "boolean"
+                        },
+                        "lock": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "under_test",
+                            "merging",
+                            null
+                          ]
+                        }
+                      },
+                      "required": [
+                        "isTested",
+                        "lock"
+                      ]
                     },
                     "handedToProjectId": {
                       "type": [
@@ -23695,6 +24914,7 @@
                     "landingProjectId",
                     "review",
                     "isHeld",
+                    "testChoice",
                     "handedToProjectId"
                   ]
                 }
@@ -23766,7 +24986,7 @@
     },
     "/v1/agent-tools/list_landings": {
       "get": {
-        "summary": "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall, isHeld: « Retenu » until the person validates its review, isInGuidedReview: until the person ends its guided review, never landed) and mergedSessionCount (the merged sessions archive_merged_sessions would archive).",
+        "summary": "Your project's « File de merge »: the landing running (runningLanding, its worktrees), each entry (worktree, status, an « Échec »'s reason, subject, ticketId, readyAt, isOrphan, stall, isHeld: « Retenu » until the person validates its review, isInGuidedReview: until the person ends its guided review, never landed; test.isAwaiting: in « File de test » until the person tested it, never landed) and mergedSessionCount (the merged sessions archive_merged_sessions would archive).",
         "parameters": [
           {
             "schema": {
@@ -23851,6 +25071,12 @@
                           "isOrphan": {
                             "type": "boolean"
                           },
+                          "freedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "isLaunched": {
                             "type": "boolean"
                           },
@@ -23880,6 +25106,15 @@
                           "isHeld": {
                             "type": "boolean"
                           },
+                          "migrations": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "test": {
+                            "$ref": "#/components/schemas/LandingTest"
+                          },
                           "isInGuidedReview": {
                             "type": "boolean"
                           },
@@ -23905,12 +25140,15 @@
                           "status",
                           "reason",
                           "isOrphan",
+                          "freedAt",
                           "isLaunched",
                           "stall",
                           "sessionId",
                           "review",
                           "isReviewUnreadable",
                           "isHeld",
+                          "migrations",
+                          "test",
                           "isInGuidedReview",
                           "ticketId"
                         ]
@@ -23950,6 +25188,57 @@
                         "worktrees"
                       ]
                     },
+                    "testQueue": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "checkoutBranch": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "underTest": {
+                          "$ref": "#/components/schemas/BranchUnderTest"
+                        },
+                        "abandoned": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "branch": {
+                                "type": "string"
+                              },
+                              "worktree": {
+                                "type": "string"
+                              },
+                              "migrations": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "abandonedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "branch",
+                              "worktree",
+                              "migrations",
+                              "abandonedAt"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "checkoutBranch",
+                        "underTest",
+                        "abandoned"
+                      ]
+                    },
                     "mergedSessionCount": {
                       "type": "integer",
                       "minimum": 0
@@ -23960,6 +25249,7 @@
                     "skippedFiles",
                     "isLandingRunning",
                     "runningLanding",
+                    "testQueue",
                     "mergedSessionCount"
                   ]
                 }
@@ -23991,7 +25281,7 @@
     },
     "/v1/agent-tools/land": {
       "post": {
-        "summary": "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_guided_review (the person's guided review of it under way), landing_launched, landing_orphan, landing_not_ready, landing_on_base or quota_near (isQuotaOverride only when the person asks).",
+        "summary": "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_guided_review (the person's guided review of it under way), landing_launched, landing_orphan, landing_not_ready, landing_on_base, landing_awaiting_test or branch_under_test (« File de test »: the person's test first), test_queue_unreadable or quota_near (isQuotaOverride only when the person asks).",
         "parameters": [
           {
             "schema": {
@@ -24172,6 +25462,16 @@
             }
           },
           "404": {
+            "description": "As DELETE /v1/projects/{id}/landings/{worktree}",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "As DELETE /v1/projects/{id}/landings/{worktree}",
             "content": {
               "application/problem+json": {

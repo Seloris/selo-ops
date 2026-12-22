@@ -8,8 +8,10 @@ import { projectSummaryText, projectToneOf } from "../../servers/ui/servers.ts";
 import { fixBlockOf, fixBlockText, fixProjectOf, fixTextOf, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
 import { devLaunchDefaultsOf, type DevLaunch } from "../../workbench/ui/devLaunch.ts";
 import { useHandOffMutation, useLaunchQaMutation, useStartResearchMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
+import { sessionTestHint } from "../../workbench/ui/testChoice.ts";
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
 import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
+import { TestDialogs, type TestAsk } from "../../workbench/ui/TestDialogs.tsx";
 import { RecapCard } from "../../workbench/ui/RecapCard.tsx";
 import { useArchivedTicketsQueries, useTicketsQueries, useTicketsQuery } from "../../workbench/data/useTickets.ts";
 import { hiddenWorksOf, mergeHintOf, withoutHidden, workViewsOf } from "../ui/landingWorks.ts";
@@ -75,7 +77,7 @@ import { GuidedLaunchButton, GuidedReviewPanel, LaunchedReviewPanel } from "../u
 import { aloneTextOf, endBlockText, endToastOf, followUpOf, guidedBlockText, guidedErrorText, isLaunchOffered, isUnsentLaunched, mergedNoteOf, preparationOf, retryBlockText, sendBlockText, sentToastOf } from "../ui/guidedView.ts";
 import { DEFAULT_EDITOR } from "../../../shared/lib/codeEditor.ts";
 import { ReviewPanel } from "../ui/ReviewPanel.tsx";
-import { isBlueprintOf, lineTotals, reviewErrorText, reviewPositionOf } from "../ui/reviewView.ts";
+import { isBlueprintOf, lineTotals, reviewErrorText, reviewPositionOf, untestedMergeOf, validatedHint } from "../ui/reviewView.ts";
 import { useRecreateSessionMutation } from "../data/useRecreateSessionMutation.ts";
 import { useConsultOnLeave } from "../data/useConsultOnLeave.ts";
 import { useUsageQuotasQuery } from "../data/useUsageQuotasQuery.ts";
@@ -88,6 +90,7 @@ import { useSessionLookupsQuery } from "../data/useSessionLookupsQuery.ts";
 import { SessionRefsContext, type SessionRefs } from "../ui/SessionRefText.tsx";
 import { fullIdsIn, resolveRef } from "../ui/sessionRefs.ts";
 import { useSessionsQuery } from "../data/useSessionsQuery.ts";
+import { useTestChoiceMutation } from "../data/useTestChoiceMutation.ts";
 import { useFileDiffQuery } from "../data/useFileDiffQuery.ts";
 import { useConversationQuery } from "../data/useConversationQuery.ts";
 import { useFileSummaryQuery } from "../data/useFileSummaryQuery.ts";
@@ -394,6 +397,7 @@ export function SessionsLivePage() {
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   // sessions-live FR-216: the session whose review « Plus tard » folded, the only one waiting; unfolded by its chevron.
   const [laterReviewId, setLaterReviewId] = useState<string | null>(null);
+  const [mergeAsk, setMergeAsk] = useState<TestAsk | null>(null);
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
 
   // sessions-live FR-37: the session alone on the screen, the header's line and the list hidden, the browser in full
@@ -477,6 +481,7 @@ export function SessionsLivePage() {
   useConsultOnLeave(selectedId, selected);
   // sessions-live FR-45: « Questions » preset with the project the window shows.
   const shownQuestions = useShownProjectQuestions(newSession !== null);
+  const saveTestChoice = useTestChoiceMutation();
   // sessions-live FR-179: each project block's « Serveur » dot, every 30 s as the shell's tab count (`app` FR-03), the same cache.
   const serversQuery = useServersQuery(30_000);
   const canOrchestrateSelected = selected !== null && canOrchestrateFrom(selected, projectsQuery.data?.projects ?? []);
@@ -980,7 +985,7 @@ export function SessionsLivePage() {
             { projectId: project.id, ...target.work },
             {
               onSuccess: () => done({ title: t("sessions.toast.handedToDevAgent", { project: project.name }), hint: t("sessions.toast.launchedHint") }),
-              onError: (error) => fail(handOffErrorText(error instanceof WorkbenchFailure ? error.code : null)),
+              onError: (error) => fail(handOffErrorText(error instanceof WorkbenchFailure ? error.code : null, error.message)),
             },
           );
           return;
@@ -1062,7 +1067,7 @@ export function SessionsLivePage() {
       },
       {
         onSuccess: () => showToast({ title: t("bugs.fix.toast"), hint: t("bugs.fix.toastHint"), tone: "done" }),
-        onError: (error) => showToast({ title: t("bugs.fix.failed", { reason: handOffErrorText(error instanceof WorkbenchFailure ? error.code : null) }), tone: "danger" }),
+        onError: (error) => showToast({ title: t("bugs.fix.failed", { reason: handOffErrorText(error instanceof WorkbenchFailure ? error.code : null, error.message) }), tone: "danger" }),
       },
     );
   const bugFixes: BugFixes = {
@@ -1137,7 +1142,7 @@ export function SessionsLivePage() {
           showToast({ title: t("sessions.toast.researchLaunched", { label: project.name }) });
         },
         (error: Error) => {
-          throw new Error(handOffErrorText(error instanceof WorkbenchFailure ? error.code : null));
+          throw new Error(handOffErrorText(error instanceof WorkbenchFailure ? error.code : null, error.message));
         },
       ),
     onRecette: (project, body) =>
@@ -1147,7 +1152,7 @@ export function SessionsLivePage() {
           showToast({ title: t("workbench.qa.launched") });
         },
         (error: Error) => {
-          throw new Error(handOffErrorText(error instanceof WorkbenchFailure ? error.code : null));
+          throw new Error(handOffErrorText(error instanceof WorkbenchFailure ? error.code : null, error.message));
         },
       ),
   };
@@ -1355,6 +1360,24 @@ export function SessionsLivePage() {
       : selectedTicket.sessionId === selected?.id && sessionStepOf(selectedTicket) !== null
         ? { ticketChip: null, ticketStep: <TicketStep ticket={selectedTicket} buildingLabel={buildingLabel} onOpen={openSelectedTicket} />, ticketSteps: <TicketSteps ticket={selectedTicket} buildingLabel={buildingLabel} /> }
         : { ticketChip: <TicketStatusChip ticket={selectedTicket} onOpen={openSelectedTicket} />, ticketStep: null, ticketSteps: null };
+  // sessions-live FR-249, `ticket` BR-31: « File de test » in the head, the choice being saved shown at once.
+  const testChoiceOf = (s: Session) => {
+    const choice = query.data?.testChoices[s.id];
+    if (choice === undefined) return null;
+    const isSaving = saveTestChoice.isPending && saveTestChoice.variables.id === s.id;
+    const shown = isSaving ? { ...choice, isTested: saveTestChoice.variables.isTested } : choice;
+    const project = projectOfFolder(s.folder, projectsQuery.data?.projects ?? []);
+    return {
+      isTested: shown.isTested,
+      isDisabled: isSaving || shown.lock !== null,
+      hint: sessionTestHint(shown, project?.baseBranch ?? project?.branch ?? undefined),
+      onChange: (isTested: boolean) =>
+        saveTestChoice.mutate(
+          { id: s.id, isTested },
+          { onError: (error) => showToast({ title: t("sessions.testChoice.failed"), hint: handOffErrorText(error instanceof ActionFailure ? error.code : null), tone: "danger" }) },
+        ),
+    };
+  };
   // sessions-live FR-216 to FR-218, `session` BR-94: the review panel of a session « Review attendue »; null otherwise.
   const reviewFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: reviewErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" });
   const shownReview = selected === null ? null : shownReviewOf(selected);
@@ -1362,6 +1385,17 @@ export function SessionsLivePage() {
   const reviewPosition = reviewing && reviewPositionOf(sessions, reviewing.session.id);
   const reviewBlueprintPath = reviewing?.session.blueprint ?? null;
   const reviewBlueprint = reviewBlueprintPath === null ? undefined : projectsQuery.data?.projects.find((p) => p.id === recapProjectId)?.blueprints.find((b) => isBlueprintOf(b, reviewBlueprintPath));
+  const validateReview = () =>
+    reviewing &&
+    review.validate.mutate(undefined, {
+      onSuccess: (result) =>
+        showToast(
+          result.landing === "refused"
+            ? { title: t("sessions.review.validated"), hint: t("sessions.review.landingRefused", { reason: handOffErrorText(result.refusal) }), tone: "warn" }
+            : { title: t("sessions.review.validated"), hint: validatedHint(result.landing, reviewing.review.kind, reviewing.session.landingEntry?.isAwaitingTest === true) },
+        ),
+      onError: reviewFailed,
+    });
   const reviewPanel = reviewing && (
       <ReviewPanel
         session={reviewing.session}
@@ -1385,17 +1419,12 @@ export function SessionsLivePage() {
         onShowFiles={() => openFiles(null)}
         isCodeHidden={isReviewCodeHidden}
         isPending={review.validate.isPending || review.corrections.isPending}
-        onValidate={() =>
-          review.validate.mutate(undefined, {
-            onSuccess: (result) =>
-              showToast(
-                result.landing === "refused"
-                  ? { title: t("sessions.review.validated"), hint: t("sessions.review.landingRefused", { reason: handOffErrorText(result.refusal) }), tone: "warn" }
-                  : { title: t("sessions.review.validated"), hint: t(result.landing === "started" ? "sessions.review.landingStarted" : reviewing.review.kind === "plan" ? "sessions.review.buildStarted" : "sessions.review.validatedHint") },
-              ),
-            onError: reviewFailed,
-          })
-        }
+        onValidate={() => {
+          const untested = untestedMergeOf(reviewing.session);
+          if (untested === null) return validateReview();
+          const project = projectOfFolder(reviewing.session.folder, projectsQuery.data?.projects ?? []);
+          setMergeAsk({ kind: "merge", names: [untested.worktree], baseBranch: project?.baseBranch ?? project?.branch ?? "", migrations: untested.migrations, onConfirm: validateReview });
+        }}
         onCorrections={(points, text, onSent) =>
           review.corrections.mutate(
             { points, text },
@@ -1720,7 +1749,7 @@ export function SessionsLivePage() {
   };
 
   // sessions-live FR-62: a session started closes the window; a failed start keeps it open with its error.
-  const startSession = ({ project, folder, command, title, isAutoMode, isRaw, isOrchestrator, freeSessionId, parentSessionId, name, model, attachments }: LaunchRequest) => {
+  const startSession = ({ project, folder, command, title, isAutoMode, isRaw, isOrchestrator, freeSessionId, parentSessionId, name, model, attachments, isTested }: LaunchRequest) => {
     launch.mutate(
       {
         projectId: project.id,
@@ -1736,6 +1765,7 @@ export function SessionsLivePage() {
           ...(name === undefined ? {} : { name }),
           ...(model === undefined ? {} : { model }),
           ...(attachments === undefined ? {} : { attachments }),
+          ...(isTested === undefined ? {} : { isTested }),
         },
       },
       {
@@ -2151,6 +2181,7 @@ export function SessionsLivePage() {
             }
             // sessions-live FR-215: the ticket's own session alone reads its steps (a research's or a landing's never does).
             {...ticketHead}
+            testChoice={testChoiceOf(selected)}
             ticket={
               selectedTicket !== null && <SessionTicket ticket={selectedTicket} onOpen={openSelectedTicket} />
             }
@@ -2196,6 +2227,7 @@ export function SessionsLivePage() {
           />
         </Suspense>
       )}
+      <TestDialogs ask={mergeAsk} refusal={null} onClose={() => setMergeAsk(null)} />
       <ConfirmDialog
         isOpen={asked !== null}
         title={asked?.confirm.title ?? ""}

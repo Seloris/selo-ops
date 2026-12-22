@@ -148,4 +148,6 @@ if (statSync(join(config.bugMonitor.root, ".git"), { throwIfNoEntry: false })?.i
   void sweepLoop();
   // `settings` BR-35: Selo Ops' own landings, here alone for the same reason: two APIs would each land the same entry.
   runEvery("automatic landing", app.autoLanding().tick, SWEEP_MS);
+  // `project` BR-57: the worktrees of the branches waiting for their test, freed here alone too.
+  runEvery("test queue", app.testQueue.tick, SWEEP_MS);
 }

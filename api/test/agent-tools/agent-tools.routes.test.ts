@@ -1315,6 +1315,22 @@ describe("agent tools", () => {
       expect(ctx.launches).toEqual([]);
     });
 
+    // `project` BR-56: nor one waiting for its test.
+    it("refuses landing_awaiting_test for an entry waiting in « File de test », served so in list_landings, nothing launched", async () => {
+      // Arrange
+      entry(WORKTREE);
+      mkdirSync(join(root, ".claude"), { recursive: true });
+      writeFileSync(join(root, ".claude", "settings.local.json"), JSON.stringify({ env: { SELO_TEST_QUEUE: "on" } }));
+
+      // Act
+      const res = await as(ORCHESTRATOR_ID).post("/v1/agent-tools/land", { worktrees: [WORKTREE] });
+
+      // Assert
+      expect([res.status, codeOf(res)]).toEqual([409, "landing_awaiting_test"]);
+      expect((await landings()).entries).toEqual([expect.objectContaining({ worktree: WORKTREE, test: expect.objectContaining({ isAwaiting: true }) as unknown })]);
+      expect(ctx.launches).toEqual([]);
+    });
+
     it("lands one worktree as its landing, then refuses another landing_running while it runs", async () => {
       // Arrange
       entry(WORKTREE);

@@ -9,7 +9,8 @@ import type { ProjectLogoService } from "./sessions.logos.js";
 import type { OrchestratorEvents } from "./sessions.orchestrators.js";
 import type { ReplyQueue } from "./sessions.queue.js";
 import type { ReviewService } from "./sessions.review.js";
-import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, fileSummaryQuerySchema, guidedCommentBodySchema, guidedFileQuerySchema, guidedReplyBodySchema, guidedValidateBodySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, runIdSchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, fileSummaryQuerySchema, guidedCommentBodySchema, guidedFileQuerySchema, guidedReplyBodySchema, guidedValidateBodySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, runIdSchema, sessionParamsSchema, testChoiceBodySchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import type { TestQueueService } from "../projects/projects.testqueue.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
@@ -29,6 +30,7 @@ const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
 const files = { params: sessionParamsSchema, query: fileSummaryQuerySchema };
 const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
+const testChoice = { params: sessionParamsSchema, body: testChoiceBodySchema };
 const logo = { body: projectLogoChangeSchema };
 const reviewValidate = { params: sessionParamsSchema, body: reviewValidateBodySchema };
 const reviewCorrections = { params: sessionParamsSchema, body: reviewCorrectionsBodySchema };
@@ -52,6 +54,7 @@ export function sessionsRoutes({
   logos,
   reviews,
   guidedReviews,
+  testQueue,
   launchedReviews,
 }: {
   sessions: SessionService;
@@ -63,6 +66,7 @@ export function sessionsRoutes({
   logos: ProjectLogoService;
   reviews: ReviewService;
   guidedReviews: GuidedReviewService;
+  testQueue: Pick<TestQueueService, "choicesOf" | "setForSession">;
   launchedReviews: Pick<LaunchedReviewService, "launch" | "cancel">;
 }): Router {
   const router = Router();
@@ -97,7 +101,7 @@ export function sessionsRoutes({
   router.get("/v1/sessions", async (_req, res) => {
     // `session` BR-64: the agents read from the whole list, the response cut to what the list shows.
     const { list, all } = await sessions.both();
-    res.json({ ...(await sessions.shown(list)), agents: await agents.listFor(list), questionSheets: await questionSheets.summaries(all.sessions) });
+    res.json({ ...(await sessions.shown(list)), agents: await agents.listFor(list), questionSheets: await questionSheets.summaries(all.sessions), testChoices: await testQueue.choicesOf(list) });
   });
   // Before `/v1/sessions/:id`, which would take « archived » as an id.
   router.get("/v1/sessions/archived", async (_req, res) => {
@@ -105,6 +109,10 @@ export function sessionsRoutes({
   });
   router.get("/v1/sessions/:id", validate(byId), async (_req, res) => {
     res.json(await sessions.one(inputOf<typeof byId>(res).params.id));
+  });
+  router.put("/v1/sessions/:id/test-choice", validate(testChoice), async (_req, res) => {
+    const { params, body } = inputOf<typeof testChoice>(res);
+    res.json(await testQueue.setForSession(params.id, body.isTested));
   });
   router.put("/v1/sessions/:id/archive", validate(byId), async (_req, res) => {
     await sessions.archive(inputOf<typeof byId>(res).params.id);

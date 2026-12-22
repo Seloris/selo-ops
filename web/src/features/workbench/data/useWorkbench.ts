@@ -22,17 +22,21 @@ export const workbenchKeys = {
 };
 
 // `workbench` FR-10: a failed call keeps the problem's code, which the page words; the message is never shown.
+export type UncommittedFile = NonNullable<components["schemas"]["ProblemDetails"]["files"]>[number];
 export class WorkbenchFailure extends Error {
   readonly code: string | null;
+  // FR-80: the files not committed a test is refused for.
+  readonly files: UncommittedFile[];
 
-  constructor(code: string | null, message: string) {
+  constructor(code: string | null, message: string, files: UncommittedFile[] = []) {
     super(message);
     this.code = code;
+    this.files = files;
     this.name = "WorkbenchFailure";
   }
 }
 
-const failureOf = (error: { code?: string }) => new WorkbenchFailure(error.code ?? null, problemMessage(error));
+export const failureOf = (error: { code?: string; files?: UncommittedFile[] }) => new WorkbenchFailure(error.code ?? null, problemMessage(error), error.files);
 
 // `workbench` FR-02: the entries read again every 5 s; a failed refresh keeps the last ones read. None read while no
 // project is known (`sessions-live` FR-116).

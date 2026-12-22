@@ -163,6 +163,11 @@ export const isOrchestrated = (ticket: Pick<Ticket, "launchMode"> | null) => tic
 export const isLaunchedFromCard = (card: Pick<Card, "type" | "status" | "ticket">) =>
   card.ticket !== null && !isOrchestrated(card.ticket) && !isHeld(card) && (isStalled(card) || (card.ticket.handedAt === null && card.status === "accepted" && card.type !== "idea"));
 
+// FR-84, `ticket` BR-31: the choice a ticket's launch menu starts from, undefined without a queue; the ticket's own even
+// once its last launch ran « Sur le checkout », which leaves it no `testChoice`.
+export const testPresetOf = (ticket: Pick<Ticket, "testChoice" | "isTested"> | null, isTestQueueOn: boolean): boolean | undefined =>
+  isTestQueueOn ? (ticket?.testChoice?.isTested ?? ticket?.isTested ?? true) : undefined;
+
 // FR-48: the actions of a ticket by its type and status.
 export type TicketAction = "accept" | "acceptDev" | "launchDev" | "launchFix" | "openAgent" | "openOrchestrator" | "relaunchOrchestrator" | "research" | "archive" | "restore";
 export function actionsOf(card: Pick<Card, "type" | "status" | "ticket">): TicketAction[] {

@@ -92,6 +92,7 @@ export function createAgentToolService({
   questions,
   tickets,
   land,
+  removeLanding,
   cleanup,
   pinnedIds,
   seloOpsProjectId,
@@ -102,7 +103,8 @@ export function createAgentToolService({
   sessions: Pick<SessionService, "list" | "shown" | "answerWait" | "archive" | "conversation">;
   replyQueue: Pick<ReplyQueue, "reply">;
   launches: Pick<LaunchService, "launch" | "settled">;
-  projects: Pick<ProjectService, "list" | "removeLanding" | "projectIdsHolding" | "rootOf">;
+  projects: Pick<ProjectService, "list" | "projectIdsHolding" | "rootOf">;
+  removeLanding: (projectId: string, worktree: string) => Promise<void>;
   orchestratorEvents: Pick<OrchestratorEvents, "chain" | "chainsOf" | "drop">;
   devAgents: Pick<DevAgents, "handOff">;
   questions: Pick<QuestionService, "research">;
@@ -333,7 +335,7 @@ export function createAgentToolService({
 
     // `workbench` FR-07, `project` BR-07.
     async removeLanding(callerId: string | undefined, { worktree }: { worktree: string }) {
-      projects.removeLanding(await projectOf(callerId), worktree);
+      await removeLanding(await projectOf(callerId), worktree);
       return DONE;
     },
 

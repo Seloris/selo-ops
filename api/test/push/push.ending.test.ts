@@ -15,6 +15,11 @@ describe("endingOf", () => {
     expect(endingOf({ ...done, landingEntry: { worktree: "tags", status: "failed" } })).toBe("Tag ajouté au filtre · a1b2c3d4 fix(home): review");
   });
 
+  it("says « en file de test » while its work waits for its test (`project` BR-56)", () => {
+    const landingEntry = { worktree: "tags", status: "ready" as const, isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: true, untestedMigrations: [] };
+    expect(endingOf({ ...done, landingEntry })).toBe("Tag ajouté au filtre · a1b2c3d4 fix(home): review · en file de test");
+  });
+
   it("gives the recap alone with no commit, and nothing with no recap or in another state", () => {
     expect(endingOf({ ...done, commits: [] })).toBe("Tag ajouté au filtre");
     expect(endingOf({ ...done, recap: null })).toBeNull();

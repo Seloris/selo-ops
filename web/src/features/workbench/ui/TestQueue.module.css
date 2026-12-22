@@ -1,0 +1,202 @@
+/* `workbench` FR-77 to FR-82: « File de test », its panel laid out as « File de merge »'s (WorkbenchParts.module.css). */
+.checkout {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 0 9px;
+  font-size: 0.78em;
+  color: var(--base-checkout);
+  background: var(--base-checkout-soft);
+  border-radius: var(--radius-pill);
+}
+
+.checkout b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.checkout svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+/* The branch taken, in its state's tone (`--tone`, set inline). */
+.now {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  font-size: 0.93em;
+  background: color-mix(in srgb, var(--tone) 7%, var(--item-bg));
+  border: var(--border-width) solid color-mix(in srgb, var(--tone) 45%, transparent);
+  border-radius: var(--item-radius);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.name {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.age {
+  margin-left: auto;
+  font-size: 0.86em;
+  color: var(--text-muted);
+}
+
+.subject,
+.recap,
+.agent {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.recap {
+  color: var(--text-muted);
+}
+
+.note,
+.foot {
+  margin: 0;
+  font-size: 0.87em;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* In a queue's row: a line of its own under the subject. */
+.rowNote {
+  flex: 1 1 100%;
+  order: 2;
+}
+
+.amber {
+  color: var(--warn);
+}
+
+.agent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.grow {
+  flex: 1;
+}
+
+.sub {
+  margin: 6px 0 0;
+  font-size: 0.87em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.rank {
+  min-width: 14px;
+  font-size: 0.86em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.quote {
+  margin: 0;
+  padding-left: 10px;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-left: 3px solid var(--border);
+}
+
+.steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.steps svg {
+  width: 14px;
+  height: 14px;
+  color: var(--done);
+}
+
+.files {
+  display: grid;
+  gap: 4px;
+  max-height: 40vh;
+  margin: 0;
+  padding: 8px 12px;
+  overflow: auto;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  background: var(--surface-2);
+  border-radius: var(--radius-control);
+}
+
+.files li {
+  overflow-wrap: anywhere;
+}
+
+.change {
+  display: inline-block;
+  min-width: 62px;
+  margin-right: 8px;
+  font-family: var(--font-sans);
+  color: var(--text-muted);
+}
+
+/* FR-80, FR-82: a migration's warning, and what an abandoned one left. */
+.warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: 0.93em;
+  background: var(--warn-soft);
+  border: var(--border-width) solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: var(--radius-control);
+}
+
+.warn > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+
+.warnText {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 160px;
+}
+
+.warn code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+/* A finger's height on a phone. */
+@media (max-width: 600px) {
+  .now button {
+    min-height: 44px;
+  }
+}

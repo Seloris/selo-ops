@@ -1099,7 +1099,7 @@ function seedPermissionWait(folders: DemoFolders, file: SessionFile, command: st
 
 // A live process of the export's session, its status file (the demo's pid, so it counts as alive): a terminal's, idle, or a
 // background job's at work, which the demo's stopper removes.
-function seedProcess(folders: DemoFolders, file: SessionFile, since: number, jobId: string | null) {
+export function seedProcess(folders: DemoFolders, file: SessionFile, since: number, jobId: string | null) {
   const status: RunningStatusFile = {
     pid: process.pid, sessionId: file.sessionId, cwd: file.root, startedAt: since - 600_000, kind: jobId === null ? "interactive" : BACKGROUND_KIND, entrypoint: "cli",
     hostSessionId: null, jobId, name: null, status: jobId === null ? "idle" : "busy", statusUpdatedAt: since, updatedAt: since,

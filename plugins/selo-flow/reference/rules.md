@@ -6,7 +6,7 @@ Every skill reads this file first, then only the topic files its branch or its o
 |---|---|
 | `rules-blueprint.md` | a blueprint is written, built, reviewed or merged |
 | `rules-worktree.md` | the branch is not `baseBranch`, or the prompt has ` --worktree` |
-| `rules-landing.md` | a worktree's work reaches its landing (sync, squash, register), or a session lands a worktree (`pilot land`) |
+| `rules-landing.md` | a worktree's work reaches its landing (sync, squash, register), a session lands a worktree (`pilot land`), or the main checkout is on a branch under test |
 | `rules-single-commit.md` | ` --single-commit` or ` --guided-review`, or the person's `SELO_SINGLE_COMMIT=on` |
 | `rules-run.md` | the app is started, or a browser test runs |
 | `rules-autonomous.md` | the prompt has ` --questions`, or a pilot reads `SELO_QUESTIONS` |

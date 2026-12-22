@@ -25,8 +25,9 @@ export const statusLabel = (status: EntryStatus) => t(`workbench.status.${status
 export const statusColor = (status: EntryStatus) => `var(--land-${status.replace("_", "-")})`;
 
 // `workbench` FR-11: « Lancer le merge » for a « Prêt » or interrupted entry not orphan, whatever the mode and the dev agent; disabled
-// once a landing session was launched for its commit, or while another landing session of the project runs (`session` BR-49).
-export type LaunchAvailability = "hidden" | "launched" | "running" | "ready";
+// once a landing session was launched for its commit, while another landing session of the project runs (`session` BR-49),
+// or while a branch is under test in the checkout (FR-83).
+export type LaunchAvailability = "hidden" | "launched" | "running" | "testing" | "ready";
 
 // FR-75: the session whose review « Relire » opens: the entry's own, else (an entry registered again after a conflict, by
 // the landing session) the newest session whose landing entry is this worktree's; `isCorrecting` while that session works
@@ -56,13 +57,20 @@ export function heldTextOf(e: Pick<LandingEntry, "review" | "isReviewUnreadable"
   return t("workbench.queue.held", { reason });
 }
 
-// `project` BR-20: a held entry is never landed from here (its review validates it, sessions-live FR-216).
-export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "isHeld" | "isInGuidedReview">, isLandingRunning = false): LaunchAvailability =>
-  !isLandable(e) || isRetained(e) ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : "ready";
+export type ReviewSession = ReturnType<typeof reviewSessionOf>;
 
-// `workbench` FR-25: the « Prêt » and interrupted entries not orphan whose landing session was not launched, oldest first.
-export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "readyAt">>(entries: E[]): E[] =>
-  entries.filter((e) => isLandable(e) && !e.isLaunched).sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
+// `project` BR-56: an entry waiting for its test, or under it.
+type TestPlace = Partial<Pick<LandingEntry, "test">>;
+export const isInTestQueue = ({ test }: TestPlace) => test != null && (test.isAwaiting || test.underTest !== null);
+
+// `project` BR-20: a held entry is never landed from here (its review validates it, sessions-live FR-216).
+export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "isHeld" | "isInGuidedReview"> & TestPlace, isLandingRunning = false, isTesting = false): LaunchAvailability =>
+  !isLandable(e) || isRetained(e) || isInTestQueue(e) ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : isTesting ? "testing" : "ready";
+
+// `workbench` FR-25: the « Prêt » and interrupted entries neither orphan nor in « File de test » whose landing session was
+// not launched, oldest first.
+export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "readyAt"> & TestPlace>(entries: E[]): E[] =>
+  entries.filter((e) => isLandable(e) && !e.isLaunched && !isInTestQueue(e)).sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
 
 // `workbench` FR-35: what « Tout merger » or « Merger la sélection » lands: the checked entries still waiting once two are,
 // else every waiting one, in the queue's order; a single one is landed on its own (FR-11); a held one never (`project` BR-20).
@@ -95,6 +103,31 @@ const REFUSALS: Record<string, MessageKey> = {
   launch_failed: "workbench.error.launchFailed",
   launch_timeout: "workbench.error.launchTimeout",
   landing_running: "workbench.error.landingRunning",
+  // `session` BR-113, the branch in the detail; `ticket` BR-31: a choice that is fixed, or that the work has not.
+  checkout_under_test: "workbench.error.checkoutUnderTest",
+  branch_under_test: "workbench.error.branchUnderTest",
+  merge_started: "workbench.error.mergeStarted",
+  no_test_choice: "workbench.error.noTestChoice",
+  // `project` BR-56 to BR-62: « File de test ».
+  landing_awaiting_test: "workbench.error.awaitingTest",
+  test_queue_unreadable: "workbench.error.testQueueUnreadable",
+  test_queue_off: "workbench.error.testQueueOff",
+  test_not_ready: "workbench.error.testNotReady",
+  test_failed: "workbench.error.testFailed",
+  test_action_running: "workbench.error.testActionRunning",
+  merge_pending: "workbench.error.mergePending",
+  checkout_session_working: "workbench.error.checkoutSessionWorking",
+  session_working: "workbench.error.sessionWorking",
+  checkout_other_branch: "workbench.error.checkoutOtherBranch",
+  checkout_dirty: "workbench.error.checkoutDirty",
+  branch_not_waiting: "workbench.error.branchNotWaiting",
+  branch_not_under_test: "workbench.error.branchNotUnderTest",
+  worktree_not_freed: "workbench.error.worktreeNotFreed",
+  worktree_not_restored: "workbench.error.worktreeNotRestored",
+  landing_ended: "workbench.error.landingEnded",
+  landing_failed: "workbench.error.landingFailed",
+  plugin_missing: "workbench.error.pluginMissing",
+  plugin_too_old: "workbench.error.pluginTooOld",
   agent_disabled: "workbench.error.agentOff",
   already_queued: "workbench.error.alreadyQueued",
   bug_not_open: "workbench.error.bugNotOpen",
@@ -137,6 +170,9 @@ const REFUSALS: Record<string, MessageKey> = {
   not_a_candidate: "workbench.error.notACandidate",
 };
 
-export const errorText = (code: string | null) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown");
+// `detail`: the problem's, which names the branch under test, or the session at work.
+export const errorText = (code: string | null, detail = "") => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown", { branch: detail || t("workbench.error.aBranch"), session: detail || t("workbench.error.aSession") });
+// `project` BR-56: a merge or a test refused by another branch's test, which the detail names.
+export const queueErrorText = (code: string | null, detail = "") => (code === "branch_under_test" ? t("workbench.error.otherUnderTest", { branch: detail || t("workbench.error.aBranch") }) : errorText(code, detail));
 // `ticket` BR-29: a move's « not_resumable » is its session's, never a research's (BR-10).
 export const moveErrorText = (code: string | null) => (code === "not_resumable" ? t("workbench.error.sessionNotResumable") : errorText(code));

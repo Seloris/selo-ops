@@ -12,6 +12,7 @@ import {
   remoteText,
   sectionInView,
   sectionsOf,
+  settingsErrorText,
   uncommittedText,
   type SectionId,
 } from "./projectSettings.ts";
@@ -99,13 +100,18 @@ describe("uncommittedText", () => {
   });
 });
 
-const own = (values: Values, value: string | null = null) => ({ values, outputStyle: { value, inherited: "default" } });
+const own = (values: Values, value: string | null = null, isTestQueueOn = false) => ({ values, outputStyle: { value, inherited: "default" }, isTestQueueOn });
 
 describe("localSettingsLine", () => {
   it("names « Verbosité des agents » among what the file sets (settings BR-38)", () => {
     expect(localSettingsLine({ isPresent: true, isIgnored: null }, own({ ...NONE, SELO_MERGE: "ask" }, "Concise"), false).text).toBe("2 réglages posés : Merge, Verbosité des agents");
     expect(changedCount(own(NONE, "Mine"))).toBe(1);
     expect(changedCount(own(NONE, "default"))).toBe(1);
+  });
+
+  it("counts and names « File de test » once it is on (settings BR-41)", () => {
+    expect(changedCount(own(NONE, null, true))).toBe(1);
+    expect(localSettingsLine({ isPresent: true, isIgnored: null }, own({ ...NONE, SELO_MERGE: "ask" }, null, true), false).text).toBe("2 réglages posés : Merge, File de test");
   });
 
   it("says an absent file leaves everything inherited", () => {
@@ -156,10 +162,10 @@ describe("changedCount and flowHeadText", () => {
     expect(changedCount(own({ ...NONE, SELO_COMMITS: "ask", SELO_TARGET: "develop" }))).toBe(2);
   });
 
-  it("heads « Réglages avancés » with its eleven settings, and the changed ones when there are", () => {
-    expect(flowHeadText(0)).toBe("Réglages avancés · 11");
-    expect(flowHeadText(1)).toBe("Réglages avancés · 11 · 1 changé");
-    expect(flowHeadText(2)).toBe("Réglages avancés · 11 · 2 changés");
+  it("heads « Réglages avancés » with its twelve settings, and the changed ones when there are", () => {
+    expect(flowHeadText(0)).toBe("Réglages avancés · 12");
+    expect(flowHeadText(1)).toBe("Réglages avancés · 12 · 1 changé");
+    expect(flowHeadText(2)).toBe("Réglages avancés · 12 · 2 changés");
   });
 });
 
@@ -175,7 +181,21 @@ describe("baseBranchErrorText", () => {
     expect(baseBranchErrorText("landing_running")).toBe("une session de merge du projet tourne, réessaie quand elle a fini");
     expect(baseBranchErrorText("manifest_missing")).toBe("le checkout du projet n’a pas de selo.yaml lisible");
     expect(baseBranchErrorText("git_failed")).toBe("les branches du dépôt sont illisibles");
+    expect(baseBranchErrorText("branch_under_test")).toBe("une branche est en test dans le checkout, réessaie une fois son test fini");
     expect(baseBranchErrorText(null)).toBe("erreur inconnue");
+  });
+});
+
+describe("settingsErrorText (settings BR-41)", () => {
+  it("words why « File de test » is refused, by its code", () => {
+    expect(settingsErrorText("branch_under_test", "worktree-menus")).toBe("la branche worktree-menus est en test : attends son merge, ou abandonne son test");
+    expect(settingsErrorText("plugin_missing", "x")).toBe("selo-flow n’est pas installé pour ce projet");
+    expect(settingsErrorText("plugin_too_old", "x")).toBe("le selo-flow installé est trop ancien pour la file de test : mets-le à jour");
+  });
+
+  it("keeps the API's own words for any other failure", () => {
+    expect(settingsErrorText(null, "The file could not be written")).toBe("The file could not be written");
+    expect(settingsErrorText("settings_unreadable", "Unreadable")).toBe("Unreadable");
   });
 });
 

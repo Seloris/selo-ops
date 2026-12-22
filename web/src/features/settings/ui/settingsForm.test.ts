@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EDITOR } from "../../../shared/lib/codeEditor.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { effortLabel, effortOptions, FLOW, INHERIT, isBranchName, outputStyleLabel, outputStyleOptions, shownOutputStyleOf, QUESTIONS, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, worktreeDefaultOf, type ProjectChoice, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, refusedVault, roleModel, vaultFoldersOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { effortLabel, effortOptions, FLOW, INHERIT, isBranchName, outputStyleLabel, outputStyleOptions, shownOutputStyleOf, QUESTIONS, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, shownTestQueueOf, worktreeDefaultOf, type ProjectChoice, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, refusedVault, roleModel, vaultFoldersOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -422,7 +422,7 @@ describe("a project's flow settings (projects FR-26)", () => {
   const flow = (key: string) => FLOW.find((f) => f.key === key)!;
   const levels = { SELO_QUESTIONS: "all", SELO_COMMITS: "ask", SELO_SINGLE_COMMIT: "off", SELO_COMMIT_MESSAGE: "detailed", SELO_WORKTREE: "never", SELO_REVIEW: "useful", SELO_CODE_REVIEW: "useful", SELO_MERGE: "ask", SELO_TARGET: null, SELO_REFLECTION: "notes" } as const;
   const none = { SELO_QUESTIONS: null, SELO_COMMITS: null, SELO_SINGLE_COMMIT: null, SELO_COMMIT_MESSAGE: null, SELO_WORKTREE: null, SELO_REVIEW: null, SELO_CODE_REVIEW: null, SELO_MERGE: null, SELO_REFLECTION: null, SELO_TARGET: null };
-  const project = (values: Partial<Record<keyof typeof none, string>>, choice: ProjectChoice = "custom") => ({ path: "p", state: "ok" as const, error: null, values: { ...none, ...values }, inherited: levels, effective: levels, outputStyle: { value: null as string | null, inherited: "Concise" }, choice, warning: null });
+  const project = (values: Partial<Record<keyof typeof none, string>>, choice: ProjectChoice = "custom") => ({ path: "p", state: "ok" as const, error: null, values: { ...none, ...values }, inherited: levels, effective: levels, outputStyle: { value: null as string | null, inherited: "Concise" }, isTestQueueOn: false, choice, warning: null });
 
   it("shows « Hérité » for a key the file lacks, its value, and an unknown or empty one as the default (settings BR-08, BR-32)", () => {
     expect(shownFlowOf(flow("SELO_MERGE"), project({}), undefined)).toBe(INHERIT);
@@ -430,6 +430,15 @@ describe("a project's flow settings (projects FR-26)", () => {
     expect(shownFlowOf(flow("SELO_MERGE"), project({ SELO_MERGE: "turbo" }), undefined)).toBe("ask");
     expect(shownFlowOf(flow("SELO_REVIEW"), project({ SELO_REVIEW: "" }), undefined)).toBe("useful");
     expect(shownFlowOf(flow("SELO_REVIEW"), project({ SELO_REVIEW: " always" }), undefined)).toBe("useful");
+  });
+
+  it("shows « File de test » as the file holds it, a save in flight its choice at once (settings BR-41)", () => {
+    const on = { ...project({}), isTestQueueOn: true };
+    expect(shownTestQueueOf(project({}), undefined)).toBe("off");
+    expect(shownTestQueueOf(on, undefined)).toBe("on");
+    expect(shownTestQueueOf(on, { SELO_TEST_QUEUE: null })).toBe("off");
+    expect(shownTestQueueOf(project({}), { SELO_TEST_QUEUE: "on" })).toBe("on");
+    expect(shownTestQueueOf(on, { SELO_MERGE: "auto" })).toBe("on");
   });
 
   it("shows a choice being saved at once, « Hérité » for a key being removed", () => {

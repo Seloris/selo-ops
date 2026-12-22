@@ -37,6 +37,10 @@ const entryFileSchema = z.object({
   // `project` BR-20: the review its work asks and its points, read apart (`reviewOf`): a malformed one holds the entry,
   // never skips it.
   review: z.unknown().optional(),
+  // `project` BR-57: its worktree was freed for a test, its branch kept.
+  freedAt: z.string().nullish(),
+  // The commit the work's own session registered, once a test or a resync rewrote it.
+  workSha: z.string().regex(SHA).nullish(),
 });
 
 export interface LandingEntryFile {
@@ -56,6 +60,8 @@ export interface LandingEntryFile {
   review: EntryReview | null;
   // `project` BR-20: a review present but unreadable or of an unknown kind (« Retenu : review illisible »).
   isReviewUnreadable: boolean;
+  freedAt: string | null;
+  workSha: string | null;
 }
 
 // `project` BR-20: absent or null reads none (a plugin that writes none), present and invalid reads unreadable.
@@ -122,7 +128,7 @@ export function createLandingReader(): LandingReader {
         try {
           const file = join(dirOf(gitDir), f);
           const e = entryFileSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-          entries.push({ ...e, body: e.body ?? "", files: e.files ?? [], changelog: e.changelog ?? fragmentOf(e.path, e.worktree), blueprint: e.blueprint ?? null, reason: e.reason ?? null, ...reviewOf(e.review) });
+          entries.push({ ...e, body: e.body ?? "", files: e.files ?? [], changelog: e.changelog ?? fragmentOf(e.path, e.worktree), blueprint: e.blueprint ?? null, reason: e.reason ?? null, freedAt: e.freedAt ?? null, workSha: e.workSha ?? null, ...reviewOf(e.review) });
         } catch {
           skippedFiles.push(f);
         }
@@ -167,6 +173,11 @@ export const pathKey = (path: string) => {
 const norm = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 // Two shas of one commit, whatever the length git abbreviated either to.
 export const sameCommit = (a: string, b: string) => SHA.test(a) && SHA.test(b) && (a.toLowerCase().startsWith(b.toLowerCase()) || b.toLowerCase().startsWith(a.toLowerCase()));
+
+// `session` BR-47: the session that made an entry's work, through the commit it registered itself once Selo Ops updated the
+// branch, had it fixed or resynced it (`project` BR-59, BR-61).
+export const entrySessionOf = (files: SessionFile[], { path, sha, workSha }: Pick<LandingEntryFile, "path" | "sha" | "workSha">): string | null =>
+  landedSessionOf(files, path, sha) ?? (workSha === null ? null : landedSessionOf(files, path, workSha));
 
 // `session` BR-47: the session of the worktree whose commits, any run's, hold the entry's commit; the newest one wins.
 export function landedSessionOf(files: SessionFile[], path: string, sha: string): string | null {
@@ -230,8 +241,11 @@ export function readLandingBase(mainRoot: string): LandingBase {
       return "";
     }
   };
-  const current = /^(\d+)\.(\d+)$/.exec(read("VERSION").trim());
-  return { lines: read(join(".planning", "changelog.md")).split(/\r?\n/), version: current ? `${current[1]}.${Number(current[2]) + 1}` : null };
+  return landingBaseOf(read(join(".planning", "changelog.md")), read("VERSION"));
+}
+export function landingBaseOf(changelog: string, version: string): LandingBase {
+  const current = /^(\d+)\.(\d+)$/.exec(version.trim());
+  return { lines: changelog.split(/\r?\n/), version: current ? `${current[1]}.${Number(current[2]) + 1}` : null };
 }
 
 export function landingVersionOf(base: LandingBase, changelog: string | null, isLive: boolean): { version: string; isPlanned: boolean } | null {

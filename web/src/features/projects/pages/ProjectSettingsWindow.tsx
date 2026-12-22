@@ -9,14 +9,14 @@ import { logoOf } from "../../sessions/ui/projectLogo.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { developedOf, updateSessionOf, usePluginVersionsQuery } from "../../settings/data/usePluginVersionsQuery.ts";
 import { useProjectSettingsQuery } from "../../settings/data/useProjectSettingsQuery.ts";
-import { useSaveProjectSettingsMutation, type ProjectSettingChanges } from "../../settings/data/useSaveProjectSettingsMutation.ts";
+import { ProjectSettingsFailure, useSaveProjectSettingsMutation, type ProjectSettingChanges } from "../../settings/data/useSaveProjectSettingsMutation.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { useBaseBranchQuery, useSaveBaseBranchMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
 import { projectsKeys } from "../data/projectsKeys.ts";
 import { useSeloUpdate } from "../data/useSeloUpdate.ts";
 import { useSettingsOverviewQuery } from "../data/useSettingsOverviewQuery.ts";
 import { ProjectSettingsDialog } from "../ui/ProjectSettingsDialog.tsx";
-import { baseBranchErrorText } from "../ui/projectSettings.ts";
+import { baseBranchErrorText, settingsErrorText } from "../ui/projectSettings.ts";
 import { ProjectToast, type ToastState } from "../ui/ProjectToast.tsx";
 import { seloUpdateView, updateToastOf } from "../ui/seloUpdate.ts";
 
@@ -67,7 +67,7 @@ export function ProjectSettingsWindow({ project, onClose }: { project: { id: str
         settings: settings.data,
         error: settings.isError ? settings.error.message : null,
         saving: saveSettings.isPending ? saveSettings.variables.changes : undefined,
-        saveError: saveSettings.isError ? { message: saveSettings.error.message, isChoice: saveSettings.variables.changes.choice !== undefined } : null,
+        saveError: saveSettings.isError ? { message: settingsErrorText(saveSettings.error instanceof ProjectSettingsFailure ? saveSettings.error.code : null, saveSettings.error.message), isChoice: saveSettings.variables.changes.choice !== undefined } : null,
         onSave: onSaveSettings,
       }}
       baseBranch={{

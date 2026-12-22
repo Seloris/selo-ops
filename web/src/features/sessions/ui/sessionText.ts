@@ -234,14 +234,14 @@ export function rowContext(s: Session): RowContext {
 }
 
 // sessions-live FR-178: a sub-session's « Job done » under its card, Selo Ops showing it in place of its orchestrator's turn:
-// « en file de merge » once its work waits for its landing and its last commit's short sha first, which a cut line keeps, then
+// « en file de merge » (« en file de test » for its test, `project` BR-56) once its work waits for its landing and its last commit's short sha first, which a cut line keeps, then
 // its recap's first line and that commit's subject; null without a recap.
 // Same parts as the API's `endingOf` (push.service.ts), which stores the notification's text: change both together.
 export function endingText(s: Pick<Session, "state" | "recap" | "commits" | "landingEntry">): string | null {
   const recap = s.recap?.split("\n")[0]?.trim();
   if (s.state !== "job-done" || !recap) return null;
   const commit = s.commits.at(-1);
-  return [...(s.landingEntry?.status === "ready" ? [t("sessions.tree.ending.queued")] : []), ...(commit === undefined ? [recap] : [commit.sha.slice(0, 8), recap, commit.subject])].join(" · ");
+  return [...(s.landingEntry?.status === "ready" ? [t(s.landingEntry.isAwaitingTest ? "sessions.tree.ending.testQueued" : "sessions.tree.ending.queued")] : []), ...(commit === undefined ? [recap] : [commit.sha.slice(0, 8), recap, commit.subject])].join(" · ");
 }
 
 // What a session does when nothing is awaited from the person.

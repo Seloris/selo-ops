@@ -97,8 +97,36 @@
 }
 
 .stateDot,
-.info.narrowOnly {
+.info.narrowOnly,
+.info.testInfo {
   display: none;
+}
+
+/* FR-249: « File de test » closes the third line, or stands among the infos where the line lacks room. */
+.testSwitch {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--text);
+}
+
+.testSwitch > label {
+  height: 22px;
+  font-size: 1em;
+}
+
+.infoValue .testSwitch {
+  margin-left: 0;
+}
+
+@container centre (max-width: 620px) {
+  .meta .testSwitch {
+    display: none;
+  }
+
+  .info.testInfo {
+    display: grid;
+  }
 }
 
 @container centre (max-width: 520px) {

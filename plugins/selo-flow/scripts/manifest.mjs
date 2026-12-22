@@ -290,7 +290,8 @@ export const homeRecord = (top) => {
 
 // A project's home in the vault (`project` BR-37), from a checkout's top: in the base checkout (its `.git` a folder)
 // the vault's own `Artefacts/{folder}`, in a worktree its companion's (`{worktree}/.selo`, a worktree of the vault);
-// `companion` the repository holding it. Null without a record.
+// so in the base checkout while a branch is tested there and `landing.mjs test` put that companion in its `.selo/`
+// (the vault, the person's live folder, never changes branch). `companion` the repository holding it. Null without a record.
 export const vaultOf = (top) => {
   const r = homeRecord(top);
   if (r === null) return null;
@@ -300,7 +301,8 @@ export const vaultOf = (top) => {
   } catch {
     return null;
   }
-  const companion = base ? r.vault : join(top, SELO_HOME);
+  const own = join(top, SELO_HOME);
+  const companion = base && !existsSync(join(own, VAULT_DIR, r.folder, MANIFEST_FILE)) ? r.vault : own;
   return { ...r, companion, home: join(companion, VAULT_DIR, r.folder) };
 };
 

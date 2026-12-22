@@ -14,6 +14,7 @@ type CleanupWorktree = components["schemas"]["CleanupWorktree"];
 // one confirmation; the errors already worded by the page (FR-10).
 export function CleanupDialog({
   worktrees,
+  isTestQueueOn,
   readError,
   isRemoving,
   removeError,
@@ -22,6 +23,7 @@ export function CleanupDialog({
 }: {
   // undefined while read.
   worktrees: CleanupWorktree[] | undefined;
+  isTestQueueOn: boolean;
   readError: string | null;
   isRemoving: boolean;
   removeError: string | null;
@@ -35,7 +37,7 @@ export function CleanupDialog({
       <span className={styles.name}>
         {w.worktree} <span className={styles.branch}>{w.branch}</span>
       </span>
-      <span className={styles.size}>{w.skip === null ? sizeText(w.sizeBytes) : `${reasonText(w.skip)} · ${sizeText(w.sizeBytes)}`}</span>
+      <span className={styles.size}>{w.skip === null ? sizeText(w.sizeBytes) : `${reasonText(w.skip, isTestQueueOn)} · ${sizeText(w.sizeBytes)}`}</span>
     </li>
   );
   return (
