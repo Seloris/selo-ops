@@ -1,0 +1,1 @@
+- Ajouté — Dans Sessions live, chaque session montre sur sa ligne, sa carte et son détail le temps total pendant lequel Claude a travaillé, sans tes temps de réponse ni les pauses ; il avance en direct pendant un tour.

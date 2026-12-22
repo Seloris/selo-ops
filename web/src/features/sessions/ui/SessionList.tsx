@@ -9,7 +9,7 @@ import { AGENT_ORDER, agentKeyOf, agentOf, agentRankOf, isAlwaysPinned, isLaunch
 import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
 import { agentClassOf, agentHint, canOpenAgent, agentKindClass, agentName, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginBadge, StateLabel, GuidedChip } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginBadge, StateLabel, GuidedChip, WorkedTime } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
@@ -189,7 +189,7 @@ export function SessionList({
                 <GuidedChip session={s} />
               </span>
             )}
-            <RowContext session={s} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} />
+            <RowContext session={s} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} tail={<span className={styles.workedCompact}><WorkedTime session={s} now={now} /></span>} />
             <span className={styles.meta}>
               <span className={styles.lane} style={{ color: laneColor(s) }}>
                 {workLabel(s)}
@@ -217,6 +217,9 @@ export function SessionList({
                 <FilesCount session={s} />
               </span>
               <span className={styles.tokens}>{s.usage && <TokenCount count={totalTokens(s.usage.tokens)} />}</span>
+              <span className={styles.worked}>
+                <WorkedTime session={s} now={now} />
+              </span>
             </span>
             <span className={styles.age}>
               {actions.sheetChips(s)}
@@ -362,8 +365,8 @@ function CompactDot({ session: s }: { session: Session }) {
 
 // sessions-live FR-11: what is awaited in its state's colour, else the step at work, else the next action in violet,
 // else nothing (its area kept, so that the row's layout holds);
-// FR-157: `lead`, the merge hint of a work's row, first.
-function RowContext({ session, lead }: { session: Session; lead?: ReactNode }) {
+// FR-157: `lead`, the merge hint of a work's row, first; FR-82: `tail`, the working time of the compact row, last.
+function RowContext({ session, lead, tail }: { session: Session; lead?: ReactNode; tail: ReactNode }) {
   // FR-178: a sub-session's « Job done » in place of its orchestrator's turn.
   const ending = session.parentId === null ? null : endingText(session);
   if (ending !== null) {
@@ -373,6 +376,7 @@ function RowContext({ session, lead }: { session: Session; lead?: ReactNode }) {
         <span className={styles.text} title={ending}>
           {ending}
         </span>
+        {tail}
       </span>
     );
   }
@@ -384,6 +388,7 @@ function RowContext({ session, lead }: { session: Session; lead?: ReactNode }) {
         {lead}
         <AwaitedIcon kind={kind} />
         <span className={styles.text}>{text}</span>
+        {tail}
       </span>
     );
   }
@@ -395,6 +400,7 @@ function RowContext({ session, lead }: { session: Session; lead?: ReactNode }) {
           <PromptIcon />
           <span className={styles.text}>{context.command}</span>
         </span>
+        {tail}
       </span>
     );
   }
@@ -402,6 +408,7 @@ function RowContext({ session, lead }: { session: Session; lead?: ReactNode }) {
     <span className={`${styles.context} ${styles.calm}`}>
       {lead}
       {context.kind === "step" && <span className={styles.text}>{context.text}</span>}
+      {tail}
     </span>
   );
 }

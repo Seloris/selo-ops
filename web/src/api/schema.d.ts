@@ -12184,6 +12184,9 @@ export interface components {
             blockers: components["schemas"]["CloseBlocker"][];
             usage: components["schemas"]["Usage"];
             contextTokens: number | null;
+            workedMs: number | null;
+            /** Format: date-time */
+            workingSince: string | null;
             autoCompactWindow: number | null;
             touchedFiles: string[];
             desktopLink: string | null;
@@ -12480,6 +12483,9 @@ export interface components {
             usage: components["schemas"]["Usage"];
             runUsage: components["schemas"]["RunUsage"];
             contextTokens: number | null;
+            workedMs: number | null;
+            /** Format: date-time */
+            workingSince: string | null;
             autoCompactWindow: number | null;
             runs: {
                 /** Format: date-time */

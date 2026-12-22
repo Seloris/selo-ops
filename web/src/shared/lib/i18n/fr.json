@@ -713,6 +713,8 @@
   "sessions.close.short": "Pas encore — {reasons}",
   "sessions.facts.model": "Modèle",
   "sessions.facts.modelEffort": "{model} · effort {effort}",
+  "sessions.facts.worked": "Travail",
+  "sessions.worked.title": "Temps de travail de Claude : {time}, sans tes réponses ni les pauses",
   "sessions.facts.permissions": "Permissions",
   "sessions.facts.close": "Fermer ?",
   "sessions.facts.unknown": "—",

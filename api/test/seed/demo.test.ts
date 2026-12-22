@@ -57,6 +57,20 @@ async function demoApp() {
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
 describe("demo", { timeout: 30_000 }, () => {
+  // `session` BR-103: the working times the browser test reads.
+  it("seeds a working time that counts live and one that stands still", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
+    const workedOf = (id: string) => sessions.find((s) => s.id.startsWith(id));
+
+    // Assert
+    expect(workedOf("9a4c2e71")).toMatchObject({ workedMs: 150_000, workingSince: expect.any(String) as string });
+    expect(workedOf("e4b7c1d2")).toMatchObject({ workedMs: 590_000, workingSince: null });
+  });
+
   // `session` BR-93, `project` BR-20: the reviews the browser test reads.
   it("seeds a functional review with its points, a code review, a plan, a « Terminé » with its reason, and two held entries", async () => {
     // Arrange

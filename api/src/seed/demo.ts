@@ -9,7 +9,7 @@ import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.
 import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
 import { titleOf } from "../features/sessions/sessions.title.js";
 import { seedBugs } from "./demo.bugs.js";
-import { seedConversation, seedDevAgentExchange, seedFreeExchange, seedMonitorExchange } from "./demo.conversation.js";
+import { seedConversation, seedDevAgentExchange, seedFreeExchange, seedMonitorExchange, seedTurns } from "./demo.conversation.js";
 import { seedDemoLife } from "./demo.life.js";
 import { seedPlanning } from "./demo.planning.js";
 import { QA_MALFORMED, QA_NO_REPORT, QA_REPORTED, QA_RUNNING, seedQaRuns, seedQaTranscript } from "./demo.qa.js";
@@ -937,6 +937,10 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     // `session` BR-45: the context size reads the transcript the export names.
     if (s.id === CONVERSATION_SESSION) file.transcriptPath = join(folders.claudeProjectsDir, file.rootKey, `${s.id}.jsonl`);
     if (QA_SESSIONS.has(s.id) || s.id === HARBOR_BUG_RESEARCH) file.transcriptPath = join(folders.claudeProjectsDir, file.rootKey, `${s.id}.jsonl`);
+    if (TIMED_SESSIONS.has(s.id)) {
+      file.transcriptPath = join(folders.claudeProjectsDir, file.rootKey, `${s.id}.jsonl`);
+      seedTurns(folders.claudeProjectsDir, file);
+    }
     if (usage) file.usage = sumUsage([current, ...subagents, ...earlier].flatMap((r) => (r.usage ? [r.usage] : [])));
     writeJson(join(opsDir, "sessions"), `${s.id}.json`, file);
     if (s.permission !== undefined) seedPermissionWait(folders, file, s.permission, now - s.age * 1000);
@@ -1037,6 +1041,8 @@ function seedMarketplace(root: string) {
   writeJson(join(root, "plugins", "selo-feed", ".claude-plugin"), "plugin.json", { name: "selo-feed", version: DEMO_SELO_FEED_VERSION });
 }
 const QA_SESSIONS = new Set([QA_RUNNING, QA_REPORTED, QA_MALFORMED, QA_NO_REPORT]);
+// `session` BR-103: a working time that counts live, and one that stands still while a question waits.
+const TIMED_SESSIONS = new Set([TRAIN, "e4b7c1d2-8a3f-4e60-b95d-2c1f0a7e6d34"]);
 // The session whose « Conversation » holds over 200 messages (sessions-live FR-68).
 const CONVERSATION_SESSION = "3f9c2a71-5b0e-4d8a-9c1f-a2e7b6d40c13";
 // sessions-live FR-96: a free session with a short exchange to orchestrate from.

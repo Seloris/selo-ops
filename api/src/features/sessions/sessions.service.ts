@@ -11,6 +11,7 @@ import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { ARCHIVED_DAYS_KEY, archivedDaysOf } from "../settings/settings.models.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import { nextTurn, type ExportRun, type ExportUsage, type OpsExportReader, type PendingFile, type ProjectFile, type SessionFile } from "./sessions.export.js";
+import type { WorkedTime } from "./sessions.transcript.js";
 import { bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { isSeloOpsPrompt } from "./sessions.bugmonitor.js";
@@ -389,6 +390,12 @@ const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 // What the export, a status file or a launch gives of a session; the list adds the rest.
 type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "researchQuestion" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "guidedReview" | LandingFields | FollowFields>;
 
+// `session` BR-103: `since` counts only while the session's turn runs, whatever its transcript lacks (a process killed).
+const workedFields = (worked: WorkedTime | null | undefined, isTurnRunning: boolean): Pick<Session, "workedMs" | "workingSince"> => ({
+  workedMs: worked?.ms ?? null,
+  workingSince: isTurnRunning && worked?.since != null ? new Date(worked.since).toISOString() : null,
+});
+
 function toSession(
   file: SessionFile,
   current: ExportRun,
@@ -398,6 +405,7 @@ function toSession(
   projectFiles: ProjectFile[],
   transcriptStart: number | undefined,
   contextTokens: number | undefined,
+  worked: WorkedTime | undefined,
   permissionWait: PermissionWait | undefined,
   isAnswerWait: boolean,
   idleSince: number | undefined,
@@ -534,6 +542,8 @@ function toSession(
     usage: usageOf(file.usage),
     runUsage: current.usage ?? null,
     contextTokens: contextTokens ?? null,
+    // The run's own turn only: a background subagent (BR-02) or a wait never counts.
+    ...workedFields(worked, !isEnded && runPhase === "working" && state === "working"),
     runs: mainRuns.map((r) => {
       const request = cleanRequest(r.request ?? "");
       return {
@@ -625,6 +635,7 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     usage: null,
     runUsage: null,
     contextTokens: transcript?.contextTokens ?? null,
+    ...workedFields(outside.worked, state === "working"),
     runs: [],
     isRunListCut: false,
     touchedFiles: [],
@@ -696,6 +707,7 @@ function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], n
     usage: null,
     runUsage: null,
     contextTokens: null,
+    ...workedFields(null, false),
     runs: [],
     isRunListCut: false,
     touchedFiles: [],
@@ -1104,7 +1116,7 @@ export function createSessionService({
     },
 
     async all(): Promise<SessionsResponse> {
-      const { sessions, projects: presentProjects, goneProjects, deletedSessionIds, transcriptStarts, contextTokens, imageRequestRunIds, pending } = opsExport.read();
+      const { sessions, projects: presentProjects, goneProjects, deletedSessionIds, transcriptStarts, contextTokens, workedTimes, imageRequestRunIds, pending } = opsExport.read();
       const filesOf = await sessionFiles(sessions);
       // `project` BR-10: a session in a removed folder keeps the project, branch and repository its project file names.
       const projects = [...presentProjects, ...goneProjects];
@@ -1409,6 +1421,7 @@ export function createSessionService({
             projects,
             transcriptStarts.get(file.sessionId),
             contextTokens.get(file.sessionId),
+            workedTimes.get(file.sessionId),
             permissionWaits.get(file.sessionId),
             answerWaits.has(file.sessionId),
             idleSince.get(file.sessionId),

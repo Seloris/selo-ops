@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
-import { createContextReader, createImagePromptReader, createRelayedPromptReader, createTranscriptStartReader } from "./sessions.transcript.js";
+import { createContextReader, createImagePromptReader, createRelayedPromptReader, createTranscriptStartReader, createWorkedTimeReader, type WorkedTime } from "./sessions.transcript.js";
 
 // The files the selo plugin's hooks write (its scripts/ops.mjs, schema version 1). Only the fields this
 // application reads are declared; a file that does not match is skipped, never fatal.
@@ -257,6 +257,8 @@ export interface OpsExport {
   transcriptStarts: Map<string, number>;
   // `session` BR-45: the tokens each session's context holds, by session id: only the sessions whose transcript gives it.
   contextTokens: Map<string, number>;
+  // `session` BR-103: the time Claude worked, by session id: only the sessions whose transcript gives it.
+  workedTimes: Map<string, WorkedTime>;
   // The main runs whose request is empty because their prompt is an image with no text, by run id (`session` BR-10).
   imageRequestRunIds: Set<string>;
   // `session` BR-30: every wait the hook wrote, whatever its session.
@@ -432,6 +434,7 @@ export function createOpsExportReader(opsDir: string, folderGone: (path: string)
   const isImagePrompt = createImagePromptReader();
   const relayedOf = createRelayedPromptReader();
   const contextOf = createContextReader();
+  const workedOf = createWorkedTimeReader();
   // Per parsed file: the path found, or the one recorded, checked on each read. A live session's miss is looked for again
   // on each read (its transcript may be moving between its folders, #286); an ended one's stays a miss until its file changes.
   const transcripts = new WeakMap<SessionFile, string | null>();
@@ -479,6 +482,11 @@ export function createOpsExportReader(opsDir: string, folderGone: (path: string)
         const tokens = file.transcriptPath == null ? null : contextOf(file.transcriptPath);
         if (tokens !== null) contextTokens.set(file.sessionId, tokens);
       }
+      const workedTimes = new Map<string, WorkedTime>();
+      for (const file of sessions) {
+        const worked = file.transcriptPath == null ? null : workedOf(file.transcriptPath);
+        if (worked !== null) workedTimes.set(file.sessionId, worked);
+      }
       const projects: ProjectFile[] = [];
       const goneProjects: ProjectFile[] = [];
       for (const file of readProjects()) (folderGone(file.root) ? goneProjects : projects).push(file);
@@ -497,6 +505,7 @@ export function createOpsExportReader(opsDir: string, folderGone: (path: string)
         deletedSessionIds: new Set(deleted.map((file) => file.sessionId)),
         transcriptStarts,
         contextTokens,
+        workedTimes,
         imageRequestRunIds,
         pending: readPending(),
       };

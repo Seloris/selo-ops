@@ -21,6 +21,7 @@ import { fileTotals } from "./fileTotals.ts";
 import { FileTree, LineCounts } from "./FileTree.tsx";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
 import { formatTokens, runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
+import { workedText } from "./workedTime.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
 import { VersionCompare } from "../../../shared/ui/VersionCompare.tsx";
 import { versionCompareOf } from "../../../shared/lib/versions.ts";
@@ -837,6 +838,7 @@ export function SessionDetail({
     </span>
   );
   const mergeHint = actions.mergeHintOf(s);
+  const worked = workedText(s, now);
   const modelText = [s.model, s.effort].filter(Boolean).join(" · ");
   // FR-86: the request when it differs from the title; `session` BR-21: a note written before stays shown.
   const requestLine = requestLineOf(s);
@@ -924,6 +926,13 @@ export function SessionDetail({
       <Info label={t("sessions.detail.infos.dates")}>
         {createdText(s.createdAt, now)} · {t("sessions.detail.updated", { age: age(ageMs({ ...s, isArchived: false }, now)) })}
       </Info>
+      {worked !== null && (
+        <Info label={t("sessions.facts.worked")}>
+          <span className={styles.worked} title={t("sessions.worked.title", { time: worked })}>
+            {worked}
+          </span>
+        </Info>
+      )}
       {(parent || follower) && (
         <Info label={t("sessions.detail.infos.related")}>
           {parent && (

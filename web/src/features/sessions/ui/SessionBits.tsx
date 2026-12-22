@@ -1,6 +1,6 @@
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { BranchIcon, BugIcon, CheckIcon, CommitIcon, FileIcon, FlaskIcon, NoteIcon, QuestionIcon, RobotIcon, SearchIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, BugIcon, CheckIcon, CommitIcon, FileIcon, FlaskIcon, HourglassIcon, NoteIcon, QuestionIcon, RobotIcon, SearchIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
@@ -8,6 +8,7 @@ import { baseCheckoutBranchOf, landedVersionOf, worktreeOf, type Session } from 
 import { ageDisplay, originLabel, pluginMarkText, stateLabel, guidedChipOf, toneOf, type AwaitedKind, type PluginMark } from "./sessionText.ts";
 import { modelFamilyOf } from "../../settings/ui/launchModels.ts";
 import { contextGauge, exactTokens } from "./usage.ts";
+import { workedText } from "./workedTime.ts";
 import styles from "./SessionBits.module.css";
 
 // The pieces a row, a card and the detail share.
@@ -153,6 +154,19 @@ export function ContextGauge({ session, label }: { session: Session; label?: str
       <span className={styles[`text-${gauge.level}`]} aria-hidden="true">
         {gauge.percent}
       </span>
+    </span>
+  );
+}
+
+// sessions-live FR-237: the time Claude worked in the session, the hourglass telling it from the age.
+export function WorkedTime({ session, now }: { session: Session; now: number }) {
+  const time = workedText(session, now);
+  if (time === null) return null;
+  const title = t("sessions.worked.title", { time });
+  return (
+    <span className={styles.worked} title={title} role="img" aria-label={title}>
+      <HourglassIcon />
+      {time}
     </span>
   );
 }

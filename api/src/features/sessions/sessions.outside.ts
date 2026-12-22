@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { ExportRun } from "./sessions.export.js";
 import { BACKGROUND_KIND } from "./sessions.links.js";
 import { cleanRequest } from "./sessions.service.js";
-import { createContextReader, createTranscriptStartReader, readTail, type ContextReader, type TranscriptStartReader } from "./sessions.transcript.js";
+import { createContextReader, createTranscriptStartReader, createWorkedTimeReader, readTail, type ContextReader, type TranscriptStartReader, type WorkedTime } from "./sessions.transcript.js";
 
 // The sessions outside selo (`session` BR-12): a running Claude Code process whose session has no file in the ops export.
 // Only what Claude Code itself writes is read: its status file of the process (`{config dir}/sessions/*.json`) and the
@@ -69,6 +69,8 @@ export interface OutsideSession {
   transcript: Transcript | null;
   // The transcript its process writes, null when none is found (`session` BR-27).
   transcriptPath: string | null;
+  // `session` BR-103, from that transcript.
+  worked: WorkedTime | null;
 }
 
 // An open session of the export, whose running process may wait on a permission dialog.
@@ -379,6 +381,7 @@ function exportTranscriptOf(projectsDir: string, session: OpenExportSession): st
 export function createOutsideSessionReader(statusDir: string, projectsDir: string): OutsideSessionReader {
   const transcriptStartOf = createTranscriptStartReader();
   const contextOf = createContextReader();
+  const workedOf = createWorkedTimeReader();
   return {
     read: ({ exported, open = [], closedAt = new Map<string, number>(), now }) => {
       // A crash leaves its file behind: only a live process counts. Two live files of one session (a resumed process):
@@ -416,7 +419,7 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
             // gone or locked between the lookup and the read: the session shows without it until the next read
           }
           const permissionWait = permissionWaitOf(status, now, () => path);
-          return { status, folder: normRoot(status.cwd), state: stateOf(status), permissionWait, git: gitPlaceOf(status.cwd), transcript, transcriptPath: path };
+          return { status, folder: normRoot(status.cwd), state: stateOf(status), permissionWait, git: gitPlaceOf(status.cwd), transcript, transcriptPath: path, worked: path === null ? null : workedOf(path) };
         });
       // `session` BR-16, BR-17, BR-23: the export's open sessions, by the same status files; a closed one is never asked for.
       const permissionWaits = new Map<string, PermissionWait>();

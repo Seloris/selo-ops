@@ -1473,6 +1473,20 @@
             ],
             "minimum": 0
           },
+          "workedMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "workingSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "autoCompactWindow": {
             "type": [
               "number",
@@ -1615,6 +1629,8 @@
           "blockers",
           "usage",
           "contextTokens",
+          "workedMs",
+          "workingSince",
           "autoCompactWindow",
           "touchedFiles",
           "desktopLink",
@@ -2920,6 +2936,20 @@
             ],
             "minimum": 0
           },
+          "workedMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "workingSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "autoCompactWindow": {
             "type": [
               "number",
@@ -3100,6 +3130,8 @@
           "usage",
           "runUsage",
           "contextTokens",
+          "workedMs",
+          "workingSince",
           "autoCompactWindow",
           "runs",
           "isRunListCut",

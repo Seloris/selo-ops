@@ -330,6 +330,10 @@ export const sessionSchema = z
     runUsage: runUsageSchema.nullable(),
     // `session` BR-45: the tokens the session's context holds, from its transcript's last main call; null when unknown.
     contextTokens: z.number().int().nonnegative().nullable(),
+    // `session` BR-103: the time Claude worked over the turns written to its transcript, in milliseconds, null when unknown;
+    // `workingSince`: its turn under way adds the time since then, null while none counts.
+    workedMs: z.number().int().nonnegative().nullable(),
+    workingSince: z.iso.datetime().nullable(),
     // `session` BR-52: the auto-compact threshold of its model in Claude Code's user settings; null when it has none.
     autoCompactWindow: z.number().positive().nullable(),
     // Every main run the export keeps, oldest first: its request, cleaned (`session` BR-10), "" when unreadable, and its

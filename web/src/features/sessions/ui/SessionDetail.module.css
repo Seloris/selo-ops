@@ -131,6 +131,10 @@
   color: var(--text-muted);
 }
 
+.worked {
+  font-variant-numeric: tabular-nums;
+}
+
 .phoneHead .meta {
   gap: 8px;
   padding-left: 4px;

@@ -104,6 +104,8 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     blockers: [],
     usage: null,
     contextTokens: null,
+    workedMs: null,
+    workingSince: null,
     autoCompactWindow: null,
     touchedFiles: [],
     desktopLink: null,
