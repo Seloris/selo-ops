@@ -1,5 +1,5 @@
 import type { components } from "../../../api/schema.d.ts";
-import { isHeld, isOrchestrated, isStalled, type Card, type Ticket, type TicketStatus } from "./board.ts";
+import { isHeld, isOrchestrated, isQueued, isStalled, type Card, type Ticket, type TicketStatus } from "./board.ts";
 
 // `workbench` FR-44, FR-48, FR-74, `sessions-live` FR-214, `ticket` BR-29, BR-30, `session` BR-92: what a move does to a ticket's session,
 // and a ticket's status as a session shows it. Pure: no React. The api decides; this mirrors it to ask first.
@@ -48,10 +48,11 @@ export const actionOf = (option: MoveOption): MoveAction | null => (option === "
 // FR-42: « Livré sans merge », marked delivered with no landing commit.
 export const isDeliveredWithoutMerge = (ticket: Pick<Ticket, "status" | "landed" | "deliveredAt">) => ticket.status === "done" && ticket.landed === null && (ticket.deliveredAt ?? null) !== null;
 
-// FR-214: the board's status of a session's ticket, « Bloqué » while it stalls, a dev agent's hold in amber.
-export type TicketChip = { label: TicketStatus | "stalled" | "deliveredWithoutMerge"; tone: "neutral" | "failed" | "warn" };
+// FR-214: the board's status of a session's ticket, « Bloqué » while it stalls, « En attente » while its launch is held, a dev agent's hold in amber.
+export type TicketChip = { label: TicketStatus | "queued" | "stalled" | "deliveredWithoutMerge"; tone: "neutral" | "failed" | "warn" };
 export function ticketChipOf(ticket: Ticket): TicketChip {
   const card = { status: ticket.status, ticket };
+  if (isQueued(card)) return { label: "queued", tone: "neutral" };
   if (isHeld(card)) return { label: ticket.status, tone: "warn" };
   if (isStalled(card)) return { label: "stalled", tone: "failed" };
   return { label: isDeliveredWithoutMerge(ticket) ? "deliveredWithoutMerge" : ticket.status, tone: "neutral" };

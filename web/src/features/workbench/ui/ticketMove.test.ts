@@ -86,10 +86,11 @@ describe("isDeliveredWithoutMerge (workbench FR-42)", () => {
 });
 
 describe("ticketChipOf (sessions-live FR-214)", () => {
-  it("reads the board's status, « Bloqué » while it stalls, the hold of a dev agent in amber", () => {
+  it("reads the board's status, « Bloqué » while it stalls, « En attente » while its launch is held, the hold of a dev agent in amber", () => {
     expect(ticketChipOf(ticket(running))).toEqual({ label: "building", tone: "neutral" });
     expect(ticketChipOf(ticket({ ...running, stall: "session_ended" }))).toEqual({ label: "stalled", tone: "failed" });
     expect(ticketChipOf(ticket({ ...running, stall: "agent_question" }))).toEqual({ label: "building", tone: "warn" });
+    expect(ticketChipOf(ticket({ ...running, stall: "queued" }))).toEqual({ label: "queued", tone: "neutral" });
     expect(ticketChipOf(ticket({ status: "done", deliveredAt: "2026-12-17T08:00:00.000Z" }))).toEqual({ label: "deliveredWithoutMerge", tone: "neutral" });
   });
 });

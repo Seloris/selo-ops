@@ -8,7 +8,7 @@ import type { ProjectService } from "../projects/projects.service.js";
 import type { QuestionService } from "../questions/questions.service.js";
 import { devAgentAfterOf, devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import type { DevAgents } from "../sessions/sessions.devagents.js";
-import { heldIdOf, type HeldWork, type OrchestratorEvents } from "../sessions/sessions.orchestrators.js";
+import { heldArgsOf, heldIdOf, type HeldWork, type OrchestratorEvents } from "../sessions/sessions.orchestrators.js";
 import type { ReplyQueue } from "../sessions/sessions.queue.js";
 import type { SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Session } from "../sessions/sessions.schema.js";
@@ -71,12 +71,8 @@ export function mergedSessionsOf(sessions: readonly Session[], pinnedIds: Readon
 
 // `session` BR-81: a held launch's name, read from the `launch_child {arguments}` the launches hold; null when unreadable.
 const launchNameOf = (work: string): string | null => {
-  try {
-    const args = JSON.parse(work.replace(/^launch_child /, "")) as { name?: unknown; title?: unknown };
-    return typeof args.name === "string" && args.name !== "" ? args.name : typeof args.title === "string" ? args.title : null;
-  } catch {
-    return null;
-  }
+  const args = heldArgsOf(work);
+  return typeof args?.name === "string" && args.name !== "" ? args.name : typeof args?.title === "string" ? args.title : null;
 };
 
 export function createAgentToolService({

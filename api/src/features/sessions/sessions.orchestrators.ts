@@ -66,6 +66,39 @@ export type HeldWork = z.infer<typeof chainSchema>;
 // BR-81: a held work's id, read from what it holds, so that an entry stored before ids still has one, the same on each read.
 export const heldIdOf = (c: HeldWork) => createHash("sha256").update(`${c.afterSessionId}\n${c.work}\n${c.at ?? ""}`).digest("hex").slice(0, 16);
 const CHAINS_MAX = 20;
+// BR-78: a held launch's arguments, as `launch_child` takes them; null for a chained work in the orchestrator's own words.
+export function heldArgsOf(work: string): Record<string, unknown> | null {
+  try {
+    return JSON.parse(work.replace(/^launch_child /, "")) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+// `ticket` BR-15: the ticket a held launch works on, in the project holding it; null for one naming no ticket, or a launch
+// chained after a child (BR-71), which declares no sheet of its own.
+function heldTicketOf(work: string): { projectId: string; ticketId: number } | null {
+  const args = heldArgsOf(work);
+  const projectId = args?.ticketProjectId ?? args?.projectId;
+  return typeof args?.ticketId === "number" && typeof projectId === "string" && Array.isArray(args.touches) && args.touches.length > 0 ? { projectId, ticketId: args.ticketId } : null;
+}
+const isOfTicket = (work: string, projectId: string, ticketIds: number[]) => {
+  const ticket = heldTicketOf(work);
+  return ticket !== null && ticket.projectId === projectId && ticketIds.includes(ticket.ticketId);
+};
+// `ticket` BR-15: the works given back and sent to their orchestrator, with when, until it launches them again; each kept
+// RELEASED_MS (a ticket's STALL_MS), past which its ticket stalls.
+const RELEASED = "orchestratorReleased";
+const releasedSchema = z.array(z.object({ work: z.string(), at: z.string() }));
+const RELEASED_MS = 10 * 60_000;
+// A ticket's held launch: `behind`, the session it waits on, null once given back; `orchestratorId`, the one it is held for,
+// null once sent to it; `at`, when it was held or sent, null when unknown.
+export interface HeldLaunch {
+  projectId: string;
+  ticketId: number;
+  behind: string | null;
+  orchestratorId: string | null;
+  at: string | null;
+}
 // `session` BR-78: the spec sheets each session launched with `touches` declared, by session id.
 const TOUCHES = "sessionTouches";
 const touchesSchema = z.record(z.string(), z.object({ projectId: z.string(), touches: z.array(z.string()) }));
@@ -377,6 +410,7 @@ export function createOrchestratorEvents({
   const apiUrls = storeOf(appSettings, API_URLS, apiUrlsSchema, {});
   const chains = storeOf(appSettings, CHAINS, chainsSchema, {});
   const touchStore = storeOf(appSettings, TOUCHES, touchesSchema, {});
+  const released = storeOf(appSettings, RELEASED, releasedSchema, []);
   const delivered = storeOf(appSettings, DELIVERED, deliveredSchema, []);
   // `dev-agent` BR-15: the dev agent handing over now, at most one; the reply path holds its replies meanwhile.
   const rotatingIds = new Set<string>();
@@ -469,12 +503,54 @@ export function createOrchestratorEvents({
     recordTouches: (sessionId: string, projectId: string, touches: string[]) => touchStore((all) => ({ ...all, [sessionId]: { projectId, touches } })),
     // BR-78: a launch held behind `afterSessionId`, whoever's that session is, given back to the orchestrator once it holds
     // no sheet; at most 20 chained works per orchestrator, as BR-71's.
-    hold: (orchestratorId: string, afterSessionId: string, work: string, touches: string[]) =>
-      updateChains((all) => {
+    async hold(orchestratorId: string, afterSessionId: string, work: string, touches: string[]): Promise<void> {
+      await updateChains((all) => {
         const list = all[orchestratorId] ?? [];
         if (list.length >= CHAINS_MAX) throw new ConflictError("chain_full", "The orchestrator already holds 20 chained works");
         return { ...all, [orchestratorId]: [...list, { afterSessionId, work, touches, at: clock.now().toISOString() }] };
-      }),
+      });
+      // `ticket` BR-15: its ticket's launch given back before is this one, held again.
+      const ticket = heldTicketOf(work);
+      if (ticket !== null) await released((all) => all.filter((r) => !isOfTicket(r.work, ticket.projectId, [ticket.ticketId])));
+    },
+
+    // `ticket` BR-15: the tickets' held launches (BR-78), those sent first, then those given back but unsent, then those still
+    // behind a session, so that a ticket's last one is the one that starts last. The stores are read the other way round, in
+    // the order a launch moves through them, so that one moving meanwhile is seen at least once.
+    async heldLaunches(): Promise<HeldLaunch[]> {
+      const launchOf = (work: string, behind: string | null, orchestratorId: string | null, at: string | null): HeldLaunch[] => {
+        const ticket = heldTicketOf(work);
+        return ticket === null ? [] : [{ ...ticket, behind, orchestratorId, at }];
+      };
+      const waiting = Object.entries(await chains((all) => all)).flatMap(([id, list]) => list.flatMap((c) => (c.touches === undefined ? [] : launchOf(c.work, c.afterSessionId, id, c.at ?? null))));
+      const unsent = Object.entries(await update((queue) => queue)).flatMap(([id, events]) => events.flatMap((e) => ("sessionId" in e ? (e.chained ?? []) : []).flatMap((work) => launchOf(work, null, id, null))));
+      const since = clock.now().getTime() - RELEASED_MS;
+      const sent = (await released((all) => all)).flatMap((r) => (Date.parse(r.at) > since ? launchOf(r.work, null, null, r.at) : []));
+      return [...sent, ...unsent, ...waiting];
+    },
+
+    // `ticket` BR-29: the held launches of these tickets forgotten, whichever orchestrator holds them; those on their way to
+    // it now are as sent.
+    async forgetLaunches(projectId: string, ticketIds: number[]): Promise<void> {
+      const isKept = (work: string) => !isOfTicket(work, projectId, ticketIds);
+      await updateChains((all) => Object.fromEntries(Object.entries(all).map(([id, list]) => [id, list.filter((c) => c.touches === undefined || isKept(c.work))])));
+      await update((queue) =>
+        Object.fromEntries(
+          Object.entries(queue).map(([id, events]) => [
+            id,
+            inFlight.has(id)
+              ? events
+              : events.map((e) => {
+                  if (!("sessionId" in e) || e.chained === undefined) return e;
+                  const { chained, ...rest } = e;
+                  const kept = chained.filter(isKept);
+                  return kept.length === 0 ? rest : { ...rest, chained: kept };
+                }),
+          ]),
+        ),
+      );
+      await released((all) => all.filter((r) => isKept(r.work)));
+    },
 
     // `dev-agent` BR-15: the works an orchestrator chained, for its successor's hand-over.
     chainsOf: async (orchestratorId: string) => (await chains((all) => all))[orchestratorId] ?? [],
@@ -621,7 +697,10 @@ export function createOrchestratorEvents({
               if (orchestrator === undefined || disabledIds.has(id) || rotatingIds.has(id) || !isReady(orchestrator, events)) continue;
               const { prompt, sent } = eventsPromptOf(events, apiUrl, isDevAgent ? devAgents.footer : ANSWER_IN_FRENCH);
               const sentEvents = events.slice(0, sent);
-              void sender.send(orchestrator, prompt, () => Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: [...new Set([...relayedOf(sentEvents), ...waitingDescendantsOf(id, list.sessions, descendantParentOf)])] })), ...(isDevAgent ? [apiUrlGiven(id)] : [])]));
+              const sentWorks = sentEvents.flatMap((e) => ("sessionId" in e ? (e.chained ?? []) : []));
+              const sentAt = clock.now();
+              const release = () => released((all) => [...all.filter((r) => Date.parse(r.at) > sentAt.getTime() - RELEASED_MS), ...sentWorks.map((work) => ({ work, at: sentAt.toISOString() }))]);
+              void sender.send(orchestrator, prompt, () => Promise.all([...(sentWorks.length === 0 ? [] : [release()]), update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: [...new Set([...relayedOf(sentEvents), ...waitingDescendantsOf(id, list.sessions, descendantParentOf)])] })), ...(isDevAgent ? [apiUrlGiven(id)] : [])]));
             }
             // `session` BR-60: a dev agent with no event pending whose last given address is not the current one (none
             // recorded: unknown) is woken with it alone.

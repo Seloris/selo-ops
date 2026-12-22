@@ -139,17 +139,29 @@ export function selectedKeyOf(params: { ticket: string | null; entry: string | n
 }
 
 // `ticket` BR-15: a handed ticket in « Cadrage » or « Construction », or set back by hand to « À trier » or « À lancer », whose session runs
-// nowhere, shown stalled and launched again; held, its work waits unsent behind its dev agent's question or pause, which
+// nowhere, shown stalled and launched again; held, its work waits unsent behind its dev agent's question or pause, or its launch behind another session, which
 // the person opens instead, a relaunch waiting there the same.
 const STALL_COLUMNS: ReadonlySet<TicketStatus> = new Set(["new", "accepted", "framing", "building"]);
 export const isStalled = (card: Pick<Card, "status" | "ticket">) => STALL_COLUMNS.has(card.status) && card.ticket !== null && card.ticket.stall !== null;
 // BR-25: an orchestrator waiting on the person holds its ticket the same.
-const HOLDS: ReadonlySet<Ticket["stall"]> = new Set(["agent_question", "agent_paused", "orchestrator_waiting"]);
+const HOLDS: ReadonlySet<Ticket["stall"]> = new Set(["agent_question", "agent_paused", "orchestrator_waiting", "queued"]);
 export const isHeld = (card: Pick<Card, "status" | "ticket">) => isStalled(card) && HOLDS.has(card.ticket?.stall ?? null);
+// BR-15: its launch held behind another work's session, which asks nothing of the person.
+export const isQueued = (card: Pick<Card, "status" | "ticket">) => isStalled(card) && card.ticket?.stall === "queued";
+export type QueuedReason = { kind: "ticket"; id: number } | { kind: "session"; name: string } | { kind: "unnamed" } | { kind: "released" };
+export function queuedReasonOf({ queuedBehind: behind }: Pick<Ticket, "queuedBehind">): QueuedReason {
+  if (behind == null) return { kind: "released" };
+  if (behind.ticketId != null) return { kind: "ticket", id: behind.ticketId };
+  return behind.name ? { kind: "session", name: behind.name } : { kind: "unnamed" };
+}
 // `session` BR-91: a launched ticket whose work is framed or built.
 export const isAtWork = (status: TicketStatus) => status === "framing" || status === "building";
 // BR-24: a ticket an orchestrator carries.
 export const isOrchestrated = (ticket: Pick<Ticket, "launchMode"> | null) => ticket?.launchMode === "orchestrator";
+
+// FR-44: its card's launch button, an accepted dev or bug not handed yet, or a stalled ticket again; never a held one's.
+export const isLaunchedFromCard = (card: Pick<Card, "type" | "status" | "ticket">) =>
+  card.ticket !== null && !isOrchestrated(card.ticket) && !isHeld(card) && (isStalled(card) || (card.ticket.handedAt === null && card.status === "accepted" && card.type !== "idea"));
 
 // FR-48: the actions of a ticket by its type and status.
 export type TicketAction = "accept" | "acceptDev" | "launchDev" | "launchFix" | "openAgent" | "openOrchestrator" | "relaunchOrchestrator" | "research" | "archive" | "restore";

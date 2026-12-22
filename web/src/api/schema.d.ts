@@ -10243,7 +10243,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review). */
+        /** Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null; queued: its launch waits behind a session holding its spec sheets, or was just given back to you to launch), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review). */
         post: {
             parameters: {
                 query?: never;
@@ -10276,7 +10276,7 @@ export interface paths {
                                 title: string;
                                 fields: components["schemas"]["TicketFields"];
                                 /** @enum {string|null} */
-                                stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | null;
+                                stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | null;
                                 handedAt: string | null;
                                 sessionId: string | null;
                                 /** @enum {string|null} */
@@ -10754,7 +10754,8 @@ export interface paths {
                             passage: number;
                             isEstimating: boolean;
                             /** @enum {string|null} */
-                            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | null;
+                            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | null;
+                            queuedBehind: components["schemas"]["QueuedBehind"];
                             landingWorktree: string | null;
                             landingProjectId: string | null;
                             review: components["schemas"]["TicketReview"];
@@ -13651,7 +13652,8 @@ export interface components {
             passage: number;
             isEstimating: boolean;
             /** @enum {string|null} */
-            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | null;
+            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | null;
+            queuedBehind: components["schemas"]["QueuedBehind"];
             landingWorktree: string | null;
             landingProjectId: string | null;
             review: components["schemas"]["TicketReview"];
@@ -13701,6 +13703,11 @@ export interface components {
             /** @enum {string} */
             mode?: "orchestrator";
         };
+        QueuedBehind: {
+            sessionId: string;
+            name: string | null;
+            ticketId: number | null;
+        } | null;
         TicketReview: {
             /** @enum {string} */
             kind: "none" | "functional" | "code" | "functional+code" | "plan";
@@ -13711,7 +13718,7 @@ export interface components {
             /** @enum {string} */
             kind: "stalled" | "attach" | "undelivered";
             /** @enum {string|null} */
-            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | null;
+            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | null;
             sessionId: string | null;
             fixes: ("resume" | "relaunch" | "deliver" | "attach" | "refuse" | "reopen")[];
         };

@@ -667,6 +667,19 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(sessions.filter((s) => s.parentId === ticket?.sessionId).map((s) => s.state).sort()).toEqual(["awaiting-answer", "job-done", "working"]);
   });
 
+  it("seeds two harbor-mobile tickets whose launch waits behind another ticket's session, one never handed from the board (`ticket` BR-15)", async () => {
+    // Arrange
+    const app = await demoApp();
+    const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "harbor-mobile");
+
+    // Act
+    const { tickets } = ticketsResponseSchema.parse((await request(app).get(`/v1/projects/${harbor?.id ?? ""}/tickets`).expect(200)).body);
+
+    // Assert
+    expect(tickets.find((t) => t.id === 14)).toMatchObject({ status: "framing", stall: "queued", queuedBehind: { ticketId: 8 } });
+    expect(tickets.find((t) => t.id === 15)).toMatchObject({ status: "accepted", handedAt: null, stall: "queued", queuedBehind: { ticketId: 8 } });
+  });
+
   it("seeds a harbor-mobile ticket at each step of its session, one in its 2e passage (`session` BR-91, BR-92)", async () => {
     // Arrange
     const app = await demoApp();

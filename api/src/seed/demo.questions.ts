@@ -8,6 +8,7 @@ import type { Proposal } from "../features/questions/questions.schema.js";
 import type { Question } from "../features/questions/questions.table.js";
 import type { SessionFile } from "../features/sessions/sessions.export.js";
 import type { StoredTicket } from "../features/tickets/tickets.schema.js";
+import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
 import { TICKETS_FILE } from "../features/tickets/tickets.service.js";
 
 // The demo never starts Claude Code: its questions are seeded, answered by a research session of ledger-api, which the
@@ -124,7 +125,7 @@ export async function seedBugReports(
   seloOpsId: string,
   sessions: { reported: string; done: string; running: string },
   orchestrated: { orchestrator: string; children: readonly string[]; title: string; waiting: { orchestrator: string; title: string } },
-  launched: { running: string; done: string },
+  launched: { running: string; done: string; devAgent: string },
   steps: { framing: string; review: string; second: string },
 ): Promise<void> {
   const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000);
@@ -225,8 +226,23 @@ export async function seedBugReports(
   const framing = handedStep(10, "Choisir un créneau de livraison", "À la commande, le client choisit un créneau parmi ceux des tournées du jour.", steps.framing, 300);
   const review = handedStep(11, "Zoomer sur une photo de preuve", "Un toucher sur la photo l'agrandit en plein écran.", steps.review, 1500);
   const second = handedStep(12, "Filtrer les arrêts de la tournée", "Un filtre « avec colis » sur la liste des arrêts.", steps.second, 2 * 3600);
+  // `ticket` BR-15: #14 handed 30 minutes ago, its launch held behind #8's session, which holds the same spec sheet.
+  const handedQueued = at(30 * 60).toISOString();
+  const queued: StoredTicket = {
+    ...stalled,
+    id: 14, title: "Compresser les photos avant l'envoi", fields: { description: "Au-delà de 2 Mo, avant de quitter l'arrêt." }, createdAt: handedQueued, handedAt: handedQueued,
+    history: [{ at: handedQueued, kind: "created", from: null, to: "new" }, { at: handedQueued, kind: "launched", from: "new", to: "in_progress" }],
+  };
+  // #15 never handed from the board, its launch made by the dev agent and held the same.
+  const unhanded: StoredTicket = {
+    ...queued,
+    id: 15, title: "Recadrer une photo avant l'envoi", status: "accepted", isStatusManual: true, fields: { description: "Un cadre à ajuster au doigt." }, handedAt: null,
+    history: [{ at: handedQueued, kind: "created", from: null, to: "accepted" }],
+  };
+  const workOf = (t: StoredTicket) => `launch_child ${JSON.stringify({ projectId: project.id, folder: project.root, command: `/selo-flow:pilot #${String(t.id)} ${t.title} --worktree --questions none`, title: t.title, name: `#${String(t.id)} ${t.title}`, isAutoMode: true, ticketId: t.id, touches: ["photos"] })}`;
+  await createAppSettingsRepository(db).write("orchestratorChains", { [launched.devAgent]: [queued, unhanded].map((t) => ({ afterSessionId: launched.running, work: workOf(t), touches: ["photos"], at: handedQueued })) });
   const mergedAt = at(2 * 86_400).toISOString();
   const merged: StoredTicket = { ...handedStep(13, "Rappel la veille de la livraison", "Une notification au client la veille.", SYNC_DONE_MERGED, 3 * 86_400), landed: { sha: "e1f3a5c", at: mergedAt } };
   mkdirSync(join(project.root, ".planning"), { recursive: true });
-  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 14, tickets: [ticket, stalled, setBack, withOrchestrator, waiting, delivered, put, running, ended, framing, review, second, merged] }, null, 2)}\n`);
+  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 16, tickets: [ticket, stalled, setBack, withOrchestrator, waiting, delivered, put, running, ended, framing, review, second, merged, queued, unhanded] }, null, 2)}\n`);
 }

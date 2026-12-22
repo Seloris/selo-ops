@@ -14,7 +14,7 @@ import { messageOf, storeOf, type OrchestratorEvents } from "./sessions.orchestr
 import type { SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "./sessions.repository.js";
 import type { DevAgentWork, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
-import type { TicketHold } from "../tickets/tickets.service.js";
+import type { HeldTicket } from "../tickets/tickets.service.js";
 
 // `dev-agent` BR-01 to BR-05: one « dev » orchestrator per project, started on the person's « Agent dev », kept for good.
 
@@ -67,7 +67,7 @@ export function createDevAgents({
   parents: Pick<SessionParentRepository, "moveChildren">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   nextLaunches: Pick<SessionNextLaunchRepository, "save">;
-  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "queuedWorks" | "apiUrlGiven" | "moveApiUrl" | "chainsOf" | "queueHandover">;
+  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "queuedWorks" | "heldLaunches" | "forgetLaunches" | "apiUrlGiven" | "moveApiUrl" | "chainsOf" | "queueHandover">;
   bugs: Pick<BugService, "assertFixable">;
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
   notify: Pick<PushService, "moveNotify">;
@@ -154,18 +154,36 @@ export function createDevAgents({
 
     // `ticket` BR-15: the project's tickets whose work waits unsent behind what holds its dev agent's events (`session`
     // BR-42): its question waiting on the person, or the agent switched off or « En pause » (BR-06, BR-09); only its own
-    // dev agent's, a ticket handed on to another project's (BR-14) showing none.
-    async heldTickets(projectId: string): Promise<Map<number, TicketHold>> {
-      const own = (await devAgentsByProjectOf(appSettings))[projectId];
+    // dev agent's, a ticket handed on to another project's (BR-14) showing none. A launch held behind a session (`session`
+    // BR-78), whatever the orchestrator, waits until it starts; given back but unsent, the same holds of the orchestrator it
+    // goes to keep it. One held for an orchestrator archived, « Arrêtée » or gone never starts: no hold; a dev agent keeps its own.
+    async heldTickets(projectId: string): Promise<Map<number, HeldTicket>> {
+      const launches = (await orchestratorEvents.heldLaunches()).filter((l) => l.projectId === projectId);
+      const byProject = await devAgentsByProjectOf(appSettings);
+      const own = byProject[projectId];
       const ticketIds = (await orchestratorEvents.queuedWorks()).flatMap(([id, w]) => (id === own && w.originProjectId === undefined && w.ticketId != null ? [w.ticketId] : []));
-      const held = new Map<number, TicketHold>();
-      if (own === undefined || ticketIds.length === 0) return held;
-      // shortcut: the whole sessions list for one agent's state, only while a ticket's work waits; upgrade if the board slows.
-      const agent = (await sessions.list()).sessions.find((s) => s.id === own);
-      const hold = (await disabledDevAgentIdsOf(appSettings)).has(own) || agent?.isStopped === true ? "agent_paused" : agent?.state === "awaiting-answer" ? "agent_question" : null;
-      if (hold !== null) for (const ticketId of ticketIds) held.set(ticketId, hold);
+      const held = new Map<number, HeldTicket>();
+      if (launches.length === 0 && ticketIds.length === 0) return held;
+      // shortcut: the whole sessions list for the agents' state, only while a ticket's work waits; upgrade if the board slows.
+      const byId = new Map((await sessions.list()).sessions.map((s) => [s.id, s]));
+      const disabledIds = await disabledDevAgentIdsOf(appSettings);
+      const devAgentIds = new Set(Object.values(byProject));
+      const holdOf = (id: string) => (disabledIds.has(id) || byId.get(id)?.isStopped === true ? "agent_paused" : byId.get(id)?.state === "awaiting-answer" ? "agent_question" : null);
+      const ownHold = own === undefined ? null : holdOf(own);
+      if (ownHold !== null) for (const ticketId of ticketIds) held.set(ticketId, { stall: ownHold, isLaunch: false, behind: null, at: null });
+      for (const { ticketId, behind, orchestratorId, at } of launches) {
+        if (orchestratorId !== null && !devAgentIds.has(orchestratorId)) {
+          const orchestrator = byId.get(orchestratorId);
+          if (orchestrator === undefined || orchestrator.isArchived || orchestrator.isStopped) continue;
+        }
+        const hold = behind === null && orchestratorId !== null ? holdOf(orchestratorId) : null;
+        held.set(ticketId, { stall: hold ?? "queued", isLaunch: true, behind: behind === null ? null : { sessionId: behind, name: byId.get(behind)?.name ?? null }, at });
+      }
       return held;
     },
+
+    // `ticket` BR-29: the held launches of these tickets forgotten.
+    forgetLaunches: (projectId: string, ticketIds: number[]): Promise<void> => orchestratorEvents.forgetLaunches(projectId, ticketIds),
 
     // sessions-live FR-103: each project's recorded dev agent.
     recorded: async (): Promise<Record<string, string>> => Object.fromEntries(Object.entries(await update((state) => state)).map(([projectId, a]) => [projectId, a.sessionId])),

@@ -22,9 +22,12 @@ import {
   FOLDED_COLUMNS_KEY,
   isAtWork,
   isHeld,
+  isLaunchedFromCard,
   isOrchestrated,
+  isQueued,
   isStalled,
   parseFoldedColumns,
+  queuedReasonOf,
   TICKET_TYPES,
   toggleColumn,
   typeCounts,
@@ -50,6 +53,10 @@ export const columnLabel = (status: TicketStatus) => t(`workbench.ticket.status.
 export function stallText(c: Card, sessions?: readonly Session[]): string | null {
   const ticket = c.ticket;
   if (ticket === null || ticket.stall === null || !isStalled(c)) return null;
+  if (ticket.stall === "queued") {
+    const reason = queuedReasonOf(ticket);
+    return t(`workbench.ticket.queued.${reason.kind}`, reason.kind === "ticket" ? { id: reason.id } : reason.kind === "session" ? { name: reason.name } : {});
+  }
   const question = ticket.stall === "orchestrator_waiting" ? sessions?.find((s) => s.id === ticket.sessionId)?.question : null;
   return question ?? t(`workbench.ticket.stall.${ticket.stall}`);
 }
@@ -211,7 +218,7 @@ export function TicketBoard({
     const orchestrated = isOrchestrated(c.ticket);
     const actions = orchestrated ? actionsOf(c) : [];
     const children = orchestrated && c.ticket !== null && sessions !== undefined ? childSessionsOf(c.ticket, sessions) : [];
-    const launch = !orchestrated && ((isCardStalled && !isCardHeld) || (c.ticket !== null && c.ticket.handedAt === null && c.status === "accepted" && c.type !== "idea"));
+    const launch = isLaunchedFromCard(c);
     const openAgent = !orchestrated && isCardStalled ? onOpenAgent : undefined;
     return (
       <div key={c.key} className={styles.cardBox}>
@@ -235,7 +242,7 @@ export function TicketBoard({
           <span className={styles.cardTitle}>{c.title}</span>
           <span className={styles.cardMeta}>
             {isCardStalled && c.ticket?.stall && (
-              <span className={styles.tag} style={{ "--c": isCardHeld ? "var(--warn)" : statusColor("failed") } as CSSProperties}>
+              <span className={styles.tag} style={{ "--c": isQueued(c) ? "var(--text-muted)" : isCardHeld ? "var(--warn)" : statusColor("failed") } as CSSProperties}>
                 {isCardHeld ? t(`workbench.ticket.held.${c.ticket.stall}` as MessageKey) : t("workbench.ticket.stalled")}
               </span>
             )}

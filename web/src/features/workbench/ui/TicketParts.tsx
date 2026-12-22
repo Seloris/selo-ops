@@ -84,11 +84,11 @@ export function SessionTicket({ ticket, onOpen }: { ticket: Pick<Ticket, "id" | 
 }
 
 // `sessions-live` FR-214: « #{n} · {statut} » in a session's meta line, its ticket's status as the board computes it,
-// « Bloqué » while it stalls, in the board's colours; a click opens the ticket as FR-145's « Ticket #{n} » does.
+// « Bloqué » while it stalls, « En attente » while its launch is held, in the board's colours; a click opens the ticket as FR-145's « Ticket #{n} » does.
 const CHIP_COLOR = { neutral: undefined, failed: statusColor("failed"), warn: "var(--warn)" } as const;
 export function TicketStatusChip({ ticket, onOpen }: { ticket: Ticket; onOpen(): void }) {
   const chip = ticketChipOf(ticket);
-  const status = chip.label === "stalled" ? t("workbench.ticket.stalled") : chip.label === "deliveredWithoutMerge" ? t("workbench.ticket.deliveredWithoutMerge") : t(`workbench.ticket.status.${chip.label}` as MessageKey);
+  const status = chip.label === "stalled" ? t("workbench.ticket.stalled") : chip.label === "queued" ? t("workbench.ticket.held.queued") : chip.label === "deliveredWithoutMerge" ? t("workbench.ticket.deliveredWithoutMerge") : t(`workbench.ticket.status.${chip.label}` as MessageKey);
   return (
     <button type="button" className={styles.ticketChip} style={{ "--c": CHIP_COLOR[chip.tone] } as CSSProperties} title={t("workbench.ticket.sessionChipHint", { id: ticket.id, title: ticket.title })} onClick={onOpen}>
       {t("workbench.ticket.sessionChip", { id: ticket.id, status })}

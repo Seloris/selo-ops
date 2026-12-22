@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, boardTemplate, cardsOf, columnOf, deliveredCount, dueOf, filterCards, parseFoldedColumns, selectedKeyOf, toggleColumn, typeCounts, type Ticket } from "./board.ts";
+import { actionsOf, boardTemplate, cardsOf, columnOf, isLaunchedFromCard, deliveredCount, dueOf, filterCards, parseFoldedColumns, queuedReasonOf, selectedKeyOf, toggleColumn, typeCounts, type Ticket } from "./board.ts";
 import type { LandingEntry } from "./workbenchView.ts";
 import type { components } from "../../../api/schema.d.ts";
 
@@ -25,6 +25,7 @@ const ticket = (overrides: Partial<Ticket> = {}): Ticket => ({
   history: [],
   isEstimating: false,
   stall: null,
+  queuedBehind: null,
   landingWorktree: null,
   landingProjectId: null,
   review: null,
@@ -194,6 +195,8 @@ describe("actionsOf (workbench FR-48)", () => {
     const held = { handedAt: "2026-11-22T00:00:00.000Z", stall: "agent_question" as const };
     expect(of({ type: "dev", status: "building", ...held })).toEqual(["openAgent", "archive"]);
     expect(of({ type: "bug", status: "accepted", ...held, stall: "agent_paused" })).toEqual(["openAgent", "archive"]);
+    expect(of({ type: "dev", status: "framing", ...held, stall: "queued" })).toEqual(["openAgent", "archive"]);
+    expect(of({ type: "dev", status: "accepted", handedAt: null, stall: "queued" })).toEqual(["openAgent", "archive"]);
   });
 
   it("follows an orchestrator's ticket: opened while at work or waiting, relaunched while it stalls (workbench FR-68, ticket BR-25)", () => {
@@ -203,6 +206,35 @@ describe("actionsOf (workbench FR-48)", () => {
     expect(of({ type: "dev", ...orchestrated, stall: "orchestrator_waiting" })).toEqual(["openOrchestrator", "archive"]);
     expect(of({ type: "bug", ...orchestrated, stall: "session_ended" })).toEqual(["relaunchOrchestrator", "openOrchestrator", "archive"]);
     expect(of({ type: "dev", ...orchestrated, status: "review" })).toEqual([]);
+  });
+});
+
+describe("isLaunchedFromCard (FR-44)", () => {
+  const of = (t: Partial<Ticket>) => isLaunchedFromCard({ type: t.type ?? "dev", status: t.status ?? "new", ticket: ticket(t) });
+
+  it("launches an accepted dev or bug not handed yet, and a stalled ticket again", () => {
+    expect(of({ type: "dev", status: "accepted" })).toBe(true);
+    expect(of({ type: "bug", status: "accepted" })).toBe(true);
+    expect(of({ type: "idea", status: "accepted" })).toBe(false);
+    expect(of({ type: "dev", status: "new" })).toBe(false);
+    expect(of({ type: "dev", status: "building", handedAt: "2026-11-22T00:00:00.000Z", stall: "session_ended" })).toBe(true);
+  });
+
+  it("never launches a held ticket, handed from the board or not (ticket BR-15), nor an orchestrator's", () => {
+    expect(of({ type: "dev", status: "framing", handedAt: "2026-11-22T00:00:00.000Z", stall: "queued" })).toBe(false);
+    expect(of({ type: "dev", status: "accepted", handedAt: null, stall: "queued" })).toBe(false);
+    expect(of({ type: "dev", status: "accepted", handedAt: null, stall: "agent_question" })).toBe(false);
+    expect(of({ type: "dev", status: "building", handedAt: "2026-11-22T00:00:00.000Z", launchMode: "orchestrator", stall: "session_ended" })).toBe(false);
+  });
+});
+
+describe("queuedReasonOf (FR-42, ticket BR-15)", () => {
+  it("names the ticket the launch waits behind, else its session, else that it goes next", () => {
+    const behind = { sessionId: "s-1", name: "Verbosité", ticketId: 296 };
+    expect(queuedReasonOf({ queuedBehind: behind })).toEqual({ kind: "ticket", id: 296 });
+    expect(queuedReasonOf({ queuedBehind: { ...behind, ticketId: null } })).toEqual({ kind: "session", name: "Verbosité" });
+    expect(queuedReasonOf({ queuedBehind: { ...behind, ticketId: null, name: null } })).toEqual({ kind: "unnamed" });
+    expect(queuedReasonOf({ queuedBehind: null })).toEqual({ kind: "released" });
   });
 });
 

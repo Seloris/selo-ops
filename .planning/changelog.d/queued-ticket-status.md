@@ -1,0 +1,1 @@
+- Modifié — Un ticket lancé qui attend qu'une autre session libère les mêmes specs affiche « En attente », avec le ticket ou la session derrière lequel il attend, au lieu de « Bloqué » ; il n'apparaît plus dans « Écarts à régler » et sa relance n'est plus proposée. Remis en arrière, archivé ou marqué livré, il ne démarre plus ensuite tout seul.

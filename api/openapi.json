@@ -10025,8 +10025,12 @@
               "agent_question",
               "agent_paused",
               "orchestrator_waiting",
+              "queued",
               null
             ]
+          },
+          "queuedBehind": {
+            "$ref": "#/components/schemas/QueuedBehind"
           },
           "landingWorktree": {
             "type": [
@@ -10068,6 +10072,7 @@
           "passage",
           "isEstimating",
           "stall",
+          "queuedBehind",
           "landingWorktree",
           "landingProjectId",
           "review",
@@ -10286,6 +10291,34 @@
           "to"
         ]
       },
+      "QueuedBehind": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ticketId": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sessionId",
+          "name",
+          "ticketId"
+        ]
+      },
       "TicketReview": {
         "type": [
           "object",
@@ -10340,6 +10373,7 @@
               "agent_question",
               "agent_paused",
               "orchestrator_waiting",
+              "queued",
               null
             ]
           },
@@ -22074,7 +22108,7 @@
     },
     "/v1/agent-tools/list_tickets": {
       "post": {
-        "summary": "Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review).",
+        "summary": "Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null; queued: its launch waits behind a session holding its spec sheets, or was just given back to you to launch), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review).",
         "parameters": [
           {
             "schema": {
@@ -22159,6 +22193,7 @@
                               "agent_question",
                               "agent_paused",
                               "orchestrator_waiting",
+                              "queued",
                               null
                             ]
                           },
@@ -22920,8 +22955,12 @@
                         "agent_question",
                         "agent_paused",
                         "orchestrator_waiting",
+                        "queued",
                         null
                       ]
+                    },
+                    "queuedBehind": {
+                      "$ref": "#/components/schemas/QueuedBehind"
                     },
                     "landingWorktree": {
                       "type": [
@@ -22969,6 +23008,7 @@
                     "passage",
                     "isEstimating",
                     "stall",
+                    "queuedBehind",
                     "landingWorktree",
                     "landingProjectId",
                     "review",

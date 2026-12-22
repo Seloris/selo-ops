@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { CALLER_HEADER } from "../../src/features/agent-tools/agent-tools.schema.js";
 import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
-import { sessionNames, sessionStops } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionNames, sessionOrchestrators, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { INTAKE_JSON_SCHEMA } from "../../src/features/tickets/tickets.intake.js";
 import { ticketsResponseSchema, ticketViewSchema } from "../../src/features/tickets/tickets.schema.js";
@@ -582,6 +583,387 @@ describe("tickets", () => {
 
       // Assert
       expect([kept, sent]).toEqual(["agent_paused", null]);
+    });
+
+    describe("a launch held behind another work's session (`session` BR-78)", () => {
+      const HOLDER_ID = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
+      const holderFile = (phase: "working" | "job-done", extra: object = {}) => buildSessionFile({ sessionId: HOLDER_ID, root, current: buildRun({ phase, ...extra }) });
+      const setting = async (key: string) => (await ctx.db.select().from(appSettings).where(eq(appSettings.key, key)))[0]?.value;
+      const child = (ticketId: number) =>
+        request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: `/selo-flow:pilot #${String(ticketId)} --worktree --questions none`, title: `#${String(ticketId)}`, isAutoMode: true, ticketId, parentSessionId: DEV_ID, touches: ["settings"] });
+      // #1 handed to the dev agent, #2 launched and holding the sheet, #1's launch held behind it.
+      const holdOne = async () => {
+        await handOne();
+        await create({ type: "dev", title: "Réglages", status: "accepted" }).expect(201);
+        await request(ctx.app).post(`/v1/projects/${id}/tickets/2/launch`).expect(200);
+        await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+        await ctx.db.insert(sessionOrchestrators).values({ sessionId: DEV_ID, request: null, launchedAt: ctx.clock.now() });
+        ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ phase: "turn-ended" }) }));
+        ctx.answerLaunch(() => Promise.resolve({ id: "bg-5e1b", sessionId: HOLDER_ID }));
+        await child(2).expect(201);
+        ctx.seed.session(holderFile("working"));
+        // The hand-offs were sent to the dev agent, which made the launches above.
+        await ctx.db.delete(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
+        await child(1).expect(202);
+      };
+      const read = async () => {
+        const res = ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets`).expect(200)).body);
+        return { ticket: res.tickets.find((t) => t.id === 1), gaps: res.gaps.filter((g) => g.ticketId === 1) };
+      };
+      const release = async () => {
+        const watch = ctx.watch();
+        await watch.tick();
+        ctx.seed.session(holderFile("job-done"));
+        await watch.tick();
+        return watch;
+      };
+
+      it("reads it waiting at once and past 10 minutes, behind the other ticket, neither stalled nor out of sync", async () => {
+        // Arrange
+        await holdOne();
+
+        // Act
+        const atOnce = await read();
+        ctx.clock.set("2026-11-23T12:00:00.000Z");
+        const later = await read();
+
+        // Assert
+        for (const { ticket, gaps } of [atOnce, later]) {
+          expect(ticket).toMatchObject({ status: "framing", stall: "queued", queuedBehind: { sessionId: HOLDER_ID, ticketId: 2 } });
+          expect(gaps).toEqual([]);
+        }
+      });
+
+      it("names the holder's session alone when no ticket of the project recorded it", async () => {
+        // Arrange
+        await holdOne();
+        await request(ctx.app).delete(`/v1/projects/${id}/tickets/2`).expect(204);
+        await ctx.db.insert(sessionNames).values({ sessionId: HOLDER_ID, name: "Verbosité", updatedAt: ctx.clock.now() });
+
+        // Act
+        const { ticket } = await read();
+
+        // Assert
+        expect(ticket?.queuedBehind).toEqual({ sessionId: HOLDER_ID, name: "Verbosité", ticketId: null });
+      });
+
+      it("refuses its launch and its relaunch, so that it never starts twice", async () => {
+        // Arrange
+        await holdOne();
+        ctx.clock.set("2026-11-23T12:00:00.000Z");
+
+        // Act
+        const again = await launch();
+        const moved = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/move`).send({ status: "framing", action: "relaunch" });
+
+        // Assert
+        expect([again.status, again.body.code]).toEqual([409, "already_launched"]);
+        expect([moved.status, moved.body.code]).toEqual([409, "move_refused"]);
+        expect(await queued()).toEqual({});
+      });
+
+      it("still waits, behind nothing, once released, then 10 minutes after the dev agent got it, and only then stalls", async () => {
+        // Arrange
+        await holdOne();
+        ctx.clock.set("2026-11-23T11:00:00.000Z");
+        const watch = await release();
+
+        // Act
+        const unsent = (await read()).ticket;
+        ctx.clock.set("2026-11-23T11:05:00.000Z");
+        await watch.tick();
+        await vi.waitFor(async () => expect(await queued()).toEqual({}));
+        const sent = (await read()).ticket;
+        ctx.clock.set("2026-11-23T11:15:00.000Z");
+        const forgotten = (await read()).ticket;
+
+        // Assert
+        expect(await setting("orchestratorChains")).toEqual({});
+        for (const t of [unsent, sent]) expect(t).toMatchObject({ stall: "queued", queuedBehind: null });
+        expect(forgotten).toMatchObject({ stall: "no_session", queuedBehind: null });
+      });
+
+      it("says the dev agent's question once released behind it", async () => {
+        // Arrange
+        await holdOne();
+        ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ phase: "awaiting-answer" }) }));
+        ctx.seed.pending(buildPendingFile({ sessionId: DEV_ID }));
+        await release();
+
+        // Act
+        const { ticket } = await read();
+
+        // Assert
+        expect(ticket).toMatchObject({ stall: "agent_question", queuedBehind: null });
+      });
+
+      it("waits no more once the dev agent launched it again, even when its session ended at once", async () => {
+        // Arrange
+        await holdOne();
+        ctx.clock.set("2026-11-23T11:00:00.000Z");
+        const watch = await release();
+        ctx.clock.set("2026-11-23T11:05:00.000Z");
+        await watch.tick();
+        await vi.waitFor(async () => expect(await queued()).toEqual({}));
+        ctx.clock.set("2026-11-23T11:06:00.000Z");
+        ctx.answerLaunch(() => Promise.resolve({ id: "bg-s1", sessionId: "s-1" }));
+        await child(1).expect(201);
+
+        // Act
+        const launched = (await read()).ticket;
+        ctx.seed.session(buildSessionFile({ sessionId: "s-1", root, status: "ended" }));
+        const ended = (await read()).ticket;
+
+        // Assert
+        expect(launched).toMatchObject({ sessionId: "s-1", stall: null, queuedBehind: null });
+        expect(ended).toMatchObject({ stall: "session_ended", queuedBehind: null });
+      });
+
+      it("waits for a ticket launched again whose earlier session ended", async () => {
+        // Arrange
+        await holdOne();
+        ctx.seed.session(buildSessionFile({ sessionId: "s-ended", root, status: "ended" }));
+        recordSession("s-ended");
+
+        // Act
+        const { ticket } = await read();
+
+        // Assert
+        expect(ticket).toMatchObject({ sessionId: "s-ended", stall: "queued", queuedBehind: { ticketId: 2 } });
+      });
+
+      const ORCHESTRATOR_ID = "9a7c2f10-6b3d-4e58-9c21-d4f0a8b7e635";
+      const work = (args: object = {}) => `launch_child ${JSON.stringify({ projectId: id, ticketId: 1, touches: ["settings"], ...args })}`;
+      const write = async (key: string, value: unknown) => {
+        await ctx.db.delete(appSettings).where(eq(appSettings.key, key));
+        await ctx.db.insert(appSettings).values({ key, value });
+      };
+      // #1's launch given back to `orchestratorId`, not sent yet.
+      const giveBackTo = async (orchestratorId: string) => {
+        await write("orchestratorChains", {});
+        await write("orchestratorEvents", { [orchestratorId]: [{ sessionId: HOLDER_ID, state: "job-done", request: null, question: null, recap: null, chained: [work()] }] });
+      };
+      const move = (body: object, ticketId = 1) => request(ctx.app).post(`/v1/projects/${id}/tickets/${String(ticketId)}/move`).send(body);
+      const askingAgent = () => {
+        ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ phase: "awaiting-answer" }) }));
+        ctx.seed.pending(buildPendingFile({ sessionId: DEV_ID }));
+      };
+      const heldAnywhere = async () => JSON.stringify([await setting("orchestratorChains"), await setting("orchestratorEvents"), await setting("orchestratorReleased")]).includes("ticketId");
+
+      it("says the dev agent's question for a ticket whose earlier session ended, and a relaunch replaces the launch given back", async () => {
+        // Arrange
+        await holdOne();
+        ctx.seed.session(buildSessionFile({ sessionId: "s-ended", root, status: "ended" }));
+        recordSession("s-ended");
+        askingAgent();
+        await release();
+
+        // Act
+        const { ticket, gaps } = await read();
+        const resumed = await move({ status: "framing", action: "resume" });
+        await launch().expect(200);
+
+        // Assert
+        expect(ticket).toMatchObject({ sessionId: "s-ended", stall: "agent_question", queuedBehind: null });
+        expect(gaps).toEqual([]);
+        expect([resumed.status, resumed.body.code]).toEqual([409, "move_refused"]);
+        expect(await heldAnywhere()).toBe(true);
+        expect((await queued())[DEV_ID]?.filter((e) => "chained" in e)).toEqual([]);
+        expect((await queued())[DEV_ID]?.filter((e) => "work" in e)).toHaveLength(1);
+      });
+
+      it.each([
+        ["set back", { status: "accepted", action: "stop" }],
+        ["archived", { status: "archived", action: "stop" }],
+        ["marked delivered", { status: "done", action: "deliver" }],
+      ])("forgets the launch of a ticket %s, never given back once its holder landed (BR-29)", async (_name, body) => {
+        // Arrange
+        await holdOne();
+
+        // Act
+        await move(body).expect(200);
+        const { ticket } = await read();
+        await release();
+
+        // Assert
+        expect(ticket?.stall ?? null).toBeNull();
+        expect(await heldAnywhere()).toBe(false);
+      });
+
+      it("launches again a ticket set back, once", async () => {
+        // Arrange
+        await holdOne();
+        await move({ status: "accepted", action: "stop" }).expect(200);
+
+        // Act
+        await launch().expect(200);
+        await release();
+
+        // Assert
+        await vi.waitFor(async () => expect(await queued()).toEqual({}));
+        expect((await read()).ticket).toMatchObject({ status: "framing", stall: null });
+        expect(await heldAnywhere()).toBe(false);
+        const prompts = ctx.resumes.map((r) => JSON.stringify(r)).join("\n");
+        expect(prompts.split("#1 Export")).toHaveLength(2);
+        expect(prompts).not.toContain("launch_child {");
+      });
+
+      it.each(["unsent", "sent"])("forgets a launch given back, %s, once its ticket is archived", async (stage) => {
+        // Arrange
+        await holdOne();
+        if (stage === "unsent") await giveBackTo(DEV_ID);
+        else {
+          await write("orchestratorChains", {});
+          await write("orchestratorReleased", [{ work: work(), at: ctx.clock.now().toISOString() }]);
+        }
+        const before = (await read()).ticket?.stall;
+
+        // Act
+        await move({ status: "archived", action: "stop" }).expect(200);
+
+        // Assert
+        expect(before).toBe("queued");
+        expect(await heldAnywhere()).toBe(false);
+      });
+
+      it.each(["archived", "stopped", "gone"])("ignores a launch held for an orchestrator %s, the ticket launched again in its place", async (how) => {
+        // Arrange
+        await holdOne();
+        const orchestrator = buildSessionFile({ sessionId: ORCHESTRATOR_ID, root, current: buildRun({ phase: "working" }) });
+        ctx.seed.session(orchestrator);
+        await write("orchestratorChains", { [ORCHESTRATOR_ID]: [{ afterSessionId: HOLDER_ID, work: work(), touches: ["settings"], at: ctx.clock.now().toISOString() }] });
+        ctx.clock.set("2026-11-23T10:30:00.000Z");
+        const before = (await read()).ticket?.stall;
+
+        // Act
+        if (how === "gone") await write("orchestratorChains", { "no-such-session": [{ afterSessionId: HOLDER_ID, work: work(), touches: ["settings"] }] });
+        else if (how === "archived") await ctx.db.insert(sessionArchives).values({ sessionId: ORCHESTRATOR_ID, runId: orchestrator.current!.id, archivedAt: ctx.clock.now() });
+        else await ctx.db.insert(sessionStops).values({ sessionId: ORCHESTRATOR_ID, runId: orchestrator.current!.id, stoppedAt: ctx.clock.now(), isBeforeReply: false, reason: null });
+        const after = (await read()).ticket?.stall;
+        const again = await launch();
+
+        // Assert
+        expect([before, after]).toEqual(["queued", "no_session"]);
+        expect(again.status).toBe(200);
+        expect(await setting("orchestratorChains")).toEqual({});
+      });
+
+      it.each([
+        ["off", "agent_paused"],
+        ["paused", "agent_paused"],
+        ["asking", "agent_question"],
+      ])("says the hold of another project's dev agent %s, once the launch is given back to it", async (how, stall) => {
+        // Arrange
+        await holdOne();
+        const agent = buildSessionFile({ sessionId: ORCHESTRATOR_ID, root, current: buildRun({ phase: how === "asking" ? "awaiting-answer" : "working" }) });
+        ctx.seed.session(agent);
+        if (how === "asking") ctx.seed.pending(buildPendingFile({ sessionId: ORCHESTRATOR_ID }));
+        await write("devAgents", { [id]: { sessionId: DEV_ID, predecessors: [] }, "other-project": { sessionId: ORCHESTRATOR_ID, predecessors: [] } });
+        await giveBackTo(ORCHESTRATOR_ID);
+        if (how === "off") await write("disabledAgents", { "other-project": ["devAgent"] });
+        if (how === "paused") await ctx.db.insert(sessionStops).values({ sessionId: ORCHESTRATOR_ID, runId: agent.current!.id, stoppedAt: ctx.clock.now(), isBeforeReply: false, reason: null });
+
+        // Act
+        const { ticket } = await read();
+
+        // Assert
+        expect(ticket).toMatchObject({ stall, queuedBehind: null });
+      });
+
+      it("reads waiting too a ticket never handed from the board, its launch refused, and forgets that launch once archived", async () => {
+        // Arrange
+        await holdOne();
+        await create({ type: "dev", title: "Tri", status: "accepted" }).expect(201);
+        await child(3).expect(202);
+        const read3 = async () => (await list()).find((t) => t.id === 3);
+
+        // Act
+        const waiting = await read3();
+        const launched = await request(ctx.app).post(`/v1/projects/${id}/tickets/3/launch`);
+        const moved = await move({ status: "framing", action: "launch" }, 3);
+        await request(ctx.app).patch(`/v1/projects/${id}/tickets/3`).send({ status: "archived" }).expect(200);
+
+        // Assert
+        expect(waiting).toMatchObject({ status: "accepted", handedAt: null, stall: "queued", queuedBehind: { ticketId: 2 } });
+        for (const res of [launched, moved]) expect([res.status, res.body.code]).toEqual([409, "already_launched"]);
+        expect((await setting("orchestratorChains") as Record<string, unknown[]>)[DEV_ID]).toHaveLength(1);
+      });
+
+      it("keeps the held launch of a ticket accepted out of triage, and forgets it once put back there", async () => {
+        // Arrange
+        await holdOne();
+        await create({ type: "dev", title: "Tri" }).expect(201);
+        await child(3).expect(202);
+        const patch = (status: string) => request(ctx.app).patch(`/v1/projects/${id}/tickets/3`).send({ status }).expect(200);
+
+        // Act
+        const accepted = (await patch("accepted")).body as { stall: string | null };
+        const back = (await patch("new")).body as { stall: string | null };
+
+        // Assert
+        expect([accepted.stall, back.stall]).toEqual(["queued", null]);
+      });
+
+      it("holds several launches behind one session, one held again behind the next, and falls back to its real state once dropped", async () => {
+        // Arrange
+        const NEXT_ID = "c3d9e8f7-1a2b-4c5d-8e6f-0a1b2c3d4e5f";
+        await holdOne();
+        await create({ type: "dev", title: "Tri", status: "accepted" }).expect(201);
+        await child(3).expect(202);
+        const both = await list();
+        ctx.clock.set("2026-11-23T11:00:00.000Z");
+        const watch = await release();
+        ctx.clock.set("2026-11-23T11:05:00.000Z");
+        await watch.tick();
+        await vi.waitFor(async () => expect(await queued()).toEqual({}));
+        // The dev agent launches #3 first, #1 held again behind it.
+        ctx.answerLaunch(() => Promise.resolve({ id: "bg-c3d9", sessionId: NEXT_ID }));
+        await child(3).expect(201);
+        ctx.seed.session(buildSessionFile({ sessionId: NEXT_ID, root, current: buildRun({ phase: "working" }) }));
+        await child(1).expect(202);
+
+        // Act
+        const again = (await read()).ticket;
+        const tools = (path: string) => `/v1/agent-tools/${path}`;
+        const { held } = (await request(ctx.app).get(tools("list_children")).set(CALLER_HEADER, DEV_ID).expect(200)).body as { held: { heldId: string }[] };
+        await request(ctx.app).post(tools("drop_held")).set(CALLER_HEADER, DEV_ID).send({ heldId: held[0]?.heldId }).expect(200);
+        const dropped = (await read()).ticket;
+
+        // Assert
+        for (const n of [1, 3]) expect(both.find((t) => t.id === n)).toMatchObject({ stall: "queued", queuedBehind: { ticketId: 2 } });
+        expect(again).toMatchObject({ stall: "queued", queuedBehind: { sessionId: NEXT_ID, ticketId: 3 } });
+        expect(dropped).toMatchObject({ stall: "no_session", queuedBehind: null });
+      });
+
+      it("ignores a launch chained after a child, which waits on no sheet (`session` BR-71)", async () => {
+        // Arrange
+        await holdOne();
+        await write("orchestratorChains", { [DEV_ID]: [{ afterSessionId: HOLDER_ID, work: work({ touches: undefined }) }] });
+
+        // Act
+        const waiting = (await read()).ticket;
+        await release();
+        const unsent = (await read()).ticket;
+
+        // Assert
+        for (const t of [waiting, unsent]) expect(t).toMatchObject({ stall: null, queuedBehind: null });
+      });
+
+      it("ignores a held work that names no ticket, or another project's", async () => {
+        // Arrange
+        await holdOne();
+        const launchOf = (args: object) => ({ afterSessionId: HOLDER_ID, touches: ["settings"], work: `launch_child ${JSON.stringify(args)}` });
+        await ctx.db
+          .update(appSettings)
+          .set({ value: { [DEV_ID]: [{ afterSessionId: HOLDER_ID, work: "Lance la suite de #1" }, launchOf({ projectId: id }), launchOf({ projectId: id, ticketId: 1, ticketProjectId: "other-project" })] } })
+          .where(eq(appSettings.key, "orchestratorChains"));
+
+        // Act
+        const { ticket } = await read();
+
+        // Assert
+        expect(ticket).toMatchObject({ stall: null, queuedBehind: null });
+      });
     });
 
     it("moves a ticket set back by hand to « En cours » once the session it was handed for starts", async () => {

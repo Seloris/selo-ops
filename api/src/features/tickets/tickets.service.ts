@@ -99,6 +99,14 @@ export const ideaKeyOf = (idea: Idea) => createHash("sha1").update([idea.scope ?
 export const STALL_MS = 10 * 60 * 1000;
 type Stall = (typeof TICKET_STALLS)[number];
 export type TicketHold = (typeof TICKET_HOLDS)[number];
+// BR-15: why a ticket's work waits; `isLaunch`, its launch held (`session` BR-78), given back or not, with its holder
+// (`behind`, null once given back) and when it was held or given back (`at`, null when unknown).
+export interface HeldTicket {
+  stall: TicketHold;
+  isLaunch: boolean;
+  behind: { sessionId: string; name: string | null } | null;
+  at: string | null;
+}
 
 // `ticket` BR-02: the fiche each type shows.
 export const FICHE_OF: Record<StoredTicket["type"], readonly string[]> = { dev: ["description"], idea: ["text", "scope"], bug: ["steps", "expected", "observed", "where", "evidence"] };
@@ -292,8 +300,13 @@ export function createTicketService({
   // `project` BR-20: the entries' commits validated (`entryKeyOf`); BR-29: a correction sent as `session` BR-94's, the text
   // alone, while its session's review waits.
   reviews?: { validated(): readonly string[]; correct(sessionId: string, text: string): Promise<void> };
-  // BR-15: `heldTickets`, the tickets of the project whose work waits unsent behind its dev agent's question or pause.
-  devAgents: { handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }>; heldTickets(projectId: string): Promise<ReadonlyMap<number, TicketHold>> };
+  // BR-15: `heldTickets`, the tickets of the project whose work waits unsent behind its dev agent's question or pause, or
+  // whose launch is held behind another work's session; BR-29: `forgetLaunches`, those launches forgotten.
+  devAgents: {
+    handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }>;
+    heldTickets(projectId: string): Promise<ReadonlyMap<number, HeldTicket>>;
+    forgetLaunches(projectId: string, ticketIds: number[]): Promise<void>;
+  };
   // `subject`: what the research's name says it is about (`researcher` BR-10).
   research: (projectId: string, text: string, followsSessionId: string | null, subject: string) => Promise<{ agentSessionId: string | null }>;
   // BR-10: the deepening sent to the earlier research as a reply, the session it went on in; null when that session is gone.
@@ -375,20 +388,27 @@ export function createTicketService({
     return t.status === "in_progress" ? "building" : t.status === "ready" ? "accepted" : t.status;
   };
   // BR-15: a launched ticket (a `launched` or `session` event), not landed, whose session runs nowhere: its work held
-  // unsent (`held`, at once), none started STALL_MS after the hand-off, one ended, « Job done » or « Arrêtée » with no
+  // unsent or its launch held (`held`, at once), none started STALL_MS after the hand-off, one ended, « Job done » or « Arrêtée » with no
   // landing entry waiting, or one the export no longer has (a session not listed yet gets STALL_MS from its record).
   // `session` BR-91: a session whose job is done on the base branch is « Mergé », never stalled.
-  const stallsOf = (tickets: StoredTicket[], waiting: ReadonlyMap<number, unknown>, held: ReadonlyMap<number, TicketHold> = new Map(), steps: Steps = new Map()): Map<number, Stall> => {
+  // BR-15: its held launch still waits: no session of it at work, nor recorded since the launch was held or given back; an
+  // orchestrator's ticket follows its orchestrator (BR-25).
+  const isQueued = (t: StoredTicket, { at }: HeldTicket, sessions: ReadonlyMap<string, SessionFacts>) =>
+    t.launchMode !== "orchestrator" && !isWorking(sessions, t.sessionId) && !(at !== null && t.history.some((h) => h.kind === "session" && h.at >= at));
+  const stallsOf = (tickets: StoredTicket[], waiting: ReadonlyMap<number, unknown>, held: ReadonlyMap<number, HeldTicket> = new Map(), steps: Steps = new Map()): Map<number, Stall> => {
     const stalls = new Map<number, Stall>();
     const sessions = sessionsById();
-    const handed = tickets.filter((t) => isLaunched(t, sessions) && t.landed === null && t.history.some((h) => h.kind === "launched" || h.kind === "session"));
-    for (const t of handed) {
-      if (waiting.has(t.id) || steps.get(t.id)?.step === "merged") continue;
-      const hold = t.sessionId === null ? held.get(t.id) : undefined;
-      if (hold !== undefined) {
-        stalls.set(t.id, hold);
+    for (const t of tickets) {
+      if (t.landed !== null || waiting.has(t.id) || steps.get(t.id)?.step === "merged") continue;
+      const isHanded = isLaunched(t, sessions) && t.history.some((h) => h.kind === "launched" || h.kind === "session");
+      const hold = held.get(t.id);
+      // A held launch holds a ticket never handed from the board too, its dev agent having launched it by itself.
+      const isOpen = t.status !== "archived" && t.status !== "done" && !isDelivered(t);
+      if (hold !== undefined && (hold.isLaunch ? isOpen && isQueued(t, hold, sessions) : isHanded && t.sessionId === null)) {
+        stalls.set(t.id, hold.stall);
         continue;
       }
+      if (!isHanded) continue;
       // BR-25: an orchestrator waiting on the person holds its ticket; one whose turn ended never stalls while a child runs.
       if (isOrchestratorWaiting(t, sessions)) {
         stalls.set(t.id, "orchestrator_waiting");
@@ -486,7 +506,7 @@ export function createTicketService({
     }
     return settled;
   };
-  type Facts = Pick<TicketView, "status" | "passage" | "stall" | "landingWorktree" | "landingProjectId" | "review" | "isHeld">;
+  type Facts = Pick<TicketView, "status" | "passage" | "stall" | "queuedBehind" | "landingWorktree" | "landingProjectId" | "review" | "isHeld">;
   // `workbench` FR-76: the review waiting on the person: its session's current run's, else its held entry's.
   const reviewOf = (t: StoredTicket | undefined, w: Waiting | undefined, sessions: ReadonlyMap<string, SessionFacts>): Pick<TicketView, "review" | "isHeld"> => {
     const own = t?.sessionId == null ? undefined : sessions.get(t.sessionId)?.run?.review;
@@ -494,7 +514,13 @@ export function createTicketService({
     const review = own != null ? { kind: own.kind, reason: own.reason } : isHeld ? (w?.review ?? null) : null;
     return { review, isHeld };
   };
-  const heldOf = (projectId: string) => devAgents.heldTickets(projectId).catch(() => new Map<number, TicketHold>());
+  const heldOf = (projectId: string) => devAgents.heldTickets(projectId).catch(() => new Map<number, HeldTicket>());
+  // BR-15: a ticket's stall, a queued one with the session it waits behind and that session's ticket.
+  const stallOf = (id: number, stalls: ReadonlyMap<number, Stall>, held: ReadonlyMap<number, HeldTicket>, tickets: StoredTicket[]): Pick<TicketView, "stall" | "queuedBehind"> => {
+    const stall = stalls.get(id) ?? null;
+    const behind = stall === "queued" ? (held.get(id)?.behind ?? null) : null;
+    return { stall, queuedBehind: behind && { ...behind, ticketId: tickets.find((t) => t.sessionId === behind.sessionId || childrenOf(t).includes(behind.sessionId))?.id ?? null } };
+  };
   const factsOf = async (projectId: string, root: string, id: number): Promise<Facts> => {
     const held = await heldOf(projectId);
     const tickets = ticketsOf(readDoc(root));
@@ -505,7 +531,7 @@ export function createTicketService({
     return {
       status: ticket === undefined ? "new" : statusOf(ticket, waiting, sessions, steps),
       passage: steps.get(id)?.passage ?? 1,
-      stall: stallsOf(tickets, waiting, held, steps).get(id) ?? null,
+      ...stallOf(id, stallsOf(tickets, waiting, held, steps), held, tickets),
       landingWorktree: waiting.get(id)?.worktree ?? null,
       landingProjectId: waiting.get(id)?.projectId ?? null,
       ...reviewOf(ticket, waiting.get(id), sessions),
@@ -514,7 +540,7 @@ export function createTicketService({
   const view = (root: string, t: StoredTicket, facts?: Facts): TicketView => ({
     ...t,
     isEstimating: estimating.has(keyOf(root, t.id)),
-    ...(facts ?? { status: statusOf(t, new Map(), sessionsById()), passage: 1, stall: null, landingWorktree: null, landingProjectId: null, ...reviewOf(t, undefined, sessionsById()) }),
+    ...(facts ?? { status: statusOf(t, new Map(), sessionsById()), passage: 1, stall: null, queuedBehind: null, landingWorktree: null, landingProjectId: null, ...reviewOf(t, undefined, sessionsById()) }),
   });
   type TicketEvent = StoredTicket["history"][number];
   const event = (kind: TicketEvent["kind"], from: string | null = null, to: string | null = null, reason?: TicketEvent["reason"]) => ({ at: now(), kind, from, to, ...(reason === undefined ? {} : { reason }) });
@@ -794,10 +820,11 @@ export function createTicketService({
       const waiting = waitingOf(projectId, all);
       const sessions = sessionsById();
       const steps = await stepsOf(all, waiting, sessions);
-      const stalls = needsLinks && sources.links === null ? new Map<number, Stall>() : stallsOf(all, waiting, await heldOf(projectId), steps);
+      const held = await heldOf(projectId);
+      const stalls = needsLinks && sources.links === null ? new Map<number, Stall>() : stallsOf(all, waiting, held, steps);
       return {
         tickets: tickets.map((t) =>
-          view(root, t, { status: statusOf(t, waiting, sessions, steps), passage: steps.get(t.id)?.passage ?? 1, stall: stalls.get(t.id) ?? null, landingWorktree: waiting.get(t.id)?.worktree ?? null, landingProjectId: waiting.get(t.id)?.projectId ?? null, ...reviewOf(t, waiting.get(t.id), sessions) }),
+          view(root, t, { status: statusOf(t, waiting, sessions, steps), passage: steps.get(t.id)?.passage ?? 1, ...stallOf(t.id, stalls, held, all), landingWorktree: waiting.get(t.id)?.worktree ?? null, landingProjectId: waiting.get(t.id)?.projectId ?? null, ...reviewOf(t, waiting.get(t.id), sessions) }),
         ),
         gaps: seen === null ? [] : gapsOf(all, stalls, seen, steps),
         skippedCount: doc.entries.length - all.length,
@@ -813,14 +840,15 @@ export function createTicketService({
       const root = projects.rootOf(projectId);
       const before = ticketsOf(readDoc(root));
       const steps = await stepsOf(before, waitingOf(projectId, before), sessionsById());
-      let archivedCount = 0;
+      let archivedIds: number[] = [];
       update(root, (doc) => {
         const delivered = ticketsOf(doc).filter((t) => t.status !== "archived" && isMergedRead(t, steps));
-        archivedCount = delivered.length;
+        archivedIds = delivered.map((t) => t.id);
         if (delivered.length === 0) return null;
         return delivered.reduce((d, t) => replace(d, { ...t, status: "archived", isStatusManual: true, history: [...t.history, event("status", "done", "archived")] }), doc);
       });
-      return { archivedCount };
+      if (archivedIds.length > 0) await devAgents.forgetLaunches(projectId, archivedIds);
+      return { archivedCount: archivedIds.length };
     },
 
     // `workbench` FR-46: the project's next number; `size` (`ticket` BR-22, the dev agent's), chosen, so never estimated.
@@ -899,6 +927,7 @@ export function createTicketService({
           return statusOf(current, new Map(), sessions);
         }
       };
+      let isPutBack = false;
       const changed = change(root, id, (current) => {
         guard?.(current);
         // BR-29: by hand, only between « À trier », « Accepté » and « Archivé » for a ticket no session is attached to, a
@@ -913,6 +942,8 @@ export function createTicketService({
           if (isLaunched(current, sessions) || !["new", "accepted", "archived"].includes(patch.status)) throw new ConflictError("move_needs_choice", "This move acts on the ticket's session: it asks first");
           if (current.landed !== null && patch.status !== "archived") throw new ConflictError("move_refused", "A landed ticket only goes to « Archivé »");
           t = patch.status === "archived" ? current : { ...unhanded(current), deliveredAt: null };
+          // BR-29: accepted out of triage, its held launch goes on.
+          isPutBack = patch.status !== "accepted";
         }
         // BR-16: a research changes only the texts its ticket's type shows.
         if (researchSessionId !== undefined && Object.keys(patch.fields ?? {}).some((k) => !FICHE_OF[t.type].includes(k))) throw new BusinessRuleError("field_outside_fiche", `A ${t.type} ticket has no such field`);
@@ -940,7 +971,7 @@ export function createTicketService({
         return isAccepted ? { ...edited, ...asDev(edited) } : edited;
       });
       if (changed.type === "dev" && changed.estimate === null && !estimating.has(keyOf(root, id))) void estimate(root, changed);
-      return factsOf(projectId, root, id).then((facts) => view(root, changed, facts));
+      return (isPutBack ? devAgents.forgetLaunches(projectId, [id]) : Promise.resolve()).then(() => factsOf(projectId, root, id)).then((facts) => view(root, changed, facts));
     },
 
     // `ticket` BR-06: a dev, idea or bug ticket handed to the dev agent once, with its number; BR-17: an idea not handed
@@ -957,9 +988,10 @@ export function createTicketService({
       // dev agent holds (BR-15), which would later record its session over the orchestrator's.
       // BR-07: a ticket set back by hand before BR-29, nothing of it at work, launches as a new one.
       const isHanded = isLaunched(ticket, sessionsById());
-      const stall = isHanded ? (await factsOf(projectId, root, id)).stall : null;
-      const isHold = stall === "orchestrator_waiting" || (mode === "orchestrator" && (TICKET_HOLDS as readonly string[]).includes(stall ?? ""));
-      if ((isHanded && (stall === null || isHold)) || launching.has(key)) throw new ConflictError("already_launched", `Ticket ${String(id)} was already handed to the dev agent`);
+      const stall = (await factsOf(projectId, root, id)).stall;
+      // BR-15: nor a launch held, or just given back, which would then start twice, the ticket never handed included.
+      const isHold = stall === "orchestrator_waiting" || stall === "queued" || (mode === "orchestrator" && (TICKET_HOLDS as readonly string[]).includes(stall ?? ""));
+      if ((isHanded && stall === null) || isHold || launching.has(key)) throw new ConflictError("already_launched", `Ticket ${String(id)} was already handed to the dev agent`);
       launching.add(key);
       try {
         // BR-15: a relaunch leaves the bug list's bug as its first launch set it (« lancé »), its fix no longer refused.
@@ -1002,6 +1034,8 @@ export function createTicketService({
             ...(target === projectId ? {} : { originProjectId: projectId }),
           });
         }
+        // BR-15: a launch given back but unsent, or held for an orchestrator that never takes it, is replaced by this one.
+        await devAgents.forgetLaunches(projectId, [id]).catch((error: unknown) => console.error(`ticket ${String(id)}'s held launch not forgotten:`, error instanceof Error ? error.message : error));
         // Handed before this launch, as read before it: an orchestrator's launch has recorded its session already.
         const becomesDev = (t: StoredTicket) => t.type === "idea" && ticket.handedAt === null;
         // An « Agent dev » launch clears the orchestrator's mode.
@@ -1054,7 +1088,8 @@ export function createTicketService({
       if (implied && target === facts.status && !(isStart && isStalled)) return view(root, ticket, facts);
       // BR-30: « Reprendre la session » and « Relancer » keep it at its step.
       if (action === "resume" || action === "relaunch") {
-        if (!isStart || !isAttached || facts.stall === null) throw refused("move_refused", "Only a ticket that stalls is resumed or launched again");
+        // BR-15: nor one whose work or launch is held resumed: it would start beside its session.
+        if (!isStart || !isAttached || facts.stall === null || facts.stall === "queued" || (action === "resume" && (TICKET_HOLDS as readonly string[]).includes(facts.stall))) throw refused("move_refused", "Only a ticket that stalls is resumed or launched again");
         if (action === "relaunch") return (await service.launch(projectId, id, undefined, ticket.launchMode)).ticket;
         const own = (await listed()).find((s) => s.id === ticket.sessionId);
         if (own === undefined || own.replyBlock !== null) throw refused("not_resumable", own?.replyBlock ?? "Its session is gone");
@@ -1082,17 +1117,22 @@ export function createTicketService({
       if (!isAttached) {
         if (isBack) return service.update(projectId, id, { status: target });
         if (isStart && action === "launch") return (await service.launch(projectId, id)).ticket;
-        if (target === "done" && action === "deliver") return after(change(root, id, (t) => ({ ...t, status: "done", deliveredAt: now(), history: [...t.history, event("status", facts.status, "done", "delivered")] })));
+        if (target === "done" && action === "deliver") {
+          await devAgents.forgetLaunches(projectId, [id]);
+          return after(change(root, id, (t) => ({ ...t, status: "done", deliveredAt: now(), history: [...t.history, event("status", facts.status, "done", "delivered")] })));
+        }
         throw refused(isStart || target === "done" ? "move_needs_choice" : "move_refused", `Moving ticket ${String(id)} there asks first`);
       }
       if (isBack && action === "stop") {
         // Its hand-off cleared, the work queued would land with no ticket to follow it: the queue's entry goes first.
         if (facts.landingWorktree !== null) throw refused("ready_follows_queue", `Ticket ${String(id)}'s work waits in the merge queue: remove its entry first`);
         await stopAll(ticket);
+        await devAgents.forgetLaunches(projectId, [id]);
         return after(change(root, id, (t) => ({ ...unhanded(t), status: target, isStatusManual: true, history: [...t.history, event("status", facts.status, target, "stopped")] })));
       }
       if (target === "done" && action === "deliver") {
         await stopAll(ticket);
+        await devAgents.forgetLaunches(projectId, [id]);
         return after(change(root, id, (t) => ({ ...t, status: "done", deliveredAt: now(), history: [...t.history, event("status", facts.status, "done", "delivered")] })));
       }
       // From « Review » to « Construction », a correction asks for its text first.

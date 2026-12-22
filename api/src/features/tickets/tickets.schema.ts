@@ -123,9 +123,12 @@ export type StoredTicket = z.infer<typeof ticketSchema>;
 
 // `ticket` BR-15: why a ticket handed to the dev agent stalls, null while it does not; `agent_question` and `agent_paused`:
 // its work still waits unsent, held by its dev agent's question or by the agent switched off or « En pause »; BR-25:
-// `orchestrator_waiting`, its orchestrator waiting on the person.
-export const TICKET_STALLS = ["no_session", "session_ended", "session_gone", "agent_question", "agent_paused", "orchestrator_waiting"] as const;
-export const TICKET_HOLDS = ["agent_question", "agent_paused"] as const;
+// `orchestrator_waiting`, its orchestrator waiting on the person; `queued`: its launch held behind a session holding its
+// spec sheets (`session` BR-78), or just given back to be launched.
+export const TICKET_STALLS = ["no_session", "session_ended", "session_gone", "agent_question", "agent_paused", "orchestrator_waiting", "queued"] as const;
+export const TICKET_HOLDS = ["agent_question", "agent_paused", "queued"] as const;
+// `ticket` BR-15: the session a queued ticket waits behind, and the project's ticket it works on, when one recorded it.
+export const queuedBehindSchema = z.object({ sessionId: z.string(), name: z.string().nullable(), ticketId: z.number().int().nullable() }).meta({ id: "QueuedBehind" });
 // `ticket` BR-18: `landingWorktree`, the worktree of the landing entry that holds its work, null without one.
 // `ticket` BR-19: `landingProjectId`, that entry's project when it is another one the ticket was handed on to, else null.
 // `ticket` BR-07: `status`, computed on each read from its session and its work; `session` BR-92: `passage`, 1 plus its
@@ -134,7 +137,7 @@ export const TICKET_HOLDS = ["agent_question", "agent_paused"] as const;
 // waits; `isHeld`, its landing entry « Retenu » (`project` BR-20), its review null when it cannot be read (« review illisible »).
 export const ticketReviewSchema = z.object({ kind: z.enum(REVIEW_KINDS), reason: z.string().nullable() }).meta({ id: "TicketReview" });
 export const ticketViewSchema = ticketSchema
-  .extend({ status: ticketStatusSchema, passage: z.number().int().positive(), isEstimating: z.boolean(), stall: z.enum(TICKET_STALLS).nullable(), landingWorktree: z.string().nullable(), landingProjectId: z.string().nullable(), review: ticketReviewSchema.nullable(), isHeld: z.boolean() })
+  .extend({ status: ticketStatusSchema, passage: z.number().int().positive(), isEstimating: z.boolean(), stall: z.enum(TICKET_STALLS).nullable(), queuedBehind: queuedBehindSchema.nullable(), landingWorktree: z.string().nullable(), landingProjectId: z.string().nullable(), review: ticketReviewSchema.nullable(), isHeld: z.boolean() })
   .meta({ id: "Ticket" });
 export type TicketView = z.infer<typeof ticketViewSchema>;
 
