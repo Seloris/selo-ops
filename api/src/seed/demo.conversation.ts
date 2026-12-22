@@ -1,6 +1,7 @@
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionFile } from "../features/sessions/sessions.export.js";
+import { devAgentInstructionsOf, orchestratorInstructionsOf } from "../features/launches/launches.prompt.js";
 import { apiUrlPromptOf, eventsPromptOf } from "../features/sessions/sessions.orchestrators.js";
 
 // sessions-live FR-67 to FR-70: one export session's transcript, over 200 messages so « Plus anciens » shows: a slash
@@ -186,6 +187,11 @@ export function seedDevAgentExchange(projectsDir: string, file: SessionFile, now
   const claude = (i: number, blocks: unknown[], stop: string) => ({ type: "assistant", ...message(i, blocks, { id: `msg_dev_${String(i)}`, model: file.model, role: "assistant", stop_reason: stop }) });
   const done = (id: string) => ({ type: "tool_result", tool_use_id: id, content: "{}" });
   const lines = [
+    // sessions-live FR-239: its launch, in place of a predecessor.
+    person(-4, `Agent dev\n\n${devAgentInstructionsOf({ projectId: file.rootKey, folder: file.root, baseBranch: "main" })}`),
+    claude(-3, [{ type: "text", text: "Prêt." }], "end_turn"),
+    person(-2, eventsPromptOf([{ handover: { from: "c41f7a90-2d6e-4b58-93a1-7e0c5d8b2f64", children: [{ sessionId: childId, name: null, state: "job-done", request: "Badge des notifications" }], chained: [] } }], "http://127.0.0.1:3101").prompt),
+    claude(-1, [{ type: "text", text: "Je prends la suite de l’agent précédent." }], "end_turn"),
     person(0, "Où en est la file de merge ? Merge ce qui est prêt, passe le ticket 5 en livré et confie l'arrondi de la TVA à ledger-api."),
     claude(1, [{ type: "text", text: "Je lis la file de merge et mes enfants." }, tool("d1", "list_landings", {}), tool("d2", "list_children", {})], "tool_use"),
     person(2, [done("d1"), done("d2")]),
@@ -197,6 +203,22 @@ export function seedDevAgentExchange(projectsDir: string, file: SessionFile, now
     ], "tool_use"),
     person(4, [done("d3"), done("d4"), done("d5"), done("d6")]),
     claude(5, [{ type: "text", text: "Le train `offline-sync` + `push-badges` est lancé ; le ticket #5 est livré. J'ai relayé ta consigne sur le badge et confié l'arrondi de la TVA à ledger-api." }], "end_turn"),
+  ];
+  const dir = join(projectsDir, file.rootKey);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${file.sessionId}.jsonl`);
+  writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  const modifiedAt = new Date(now - newestAge * 1000);
+  utimesSync(path, modifiedAt, modifiedAt);
+}
+
+// sessions-live FR-239: an orchestrator's launch, the person's request before Selo Ops' instructions.
+export function seedOrchestratorExchange(projectsDir: string, file: SessionFile, now: number, newestAge: number, request: string): void {
+  const at = (ago: number) => new Date(now - (newestAge + ago) * 1000).toISOString();
+  const instructions = orchestratorInstructionsOf({ projectId: file.rootKey, folder: file.root, baseBranch: "main" });
+  const lines = [
+    { type: "user", timestamp: at(60), sessionId: file.sessionId, message: { role: "user", content: `${request}\n\n${instructions}` } },
+    { type: "assistant", timestamp: at(0), sessionId: file.sessionId, message: { id: "msg_orchestrator", model: file.model, role: "assistant", stop_reason: "end_turn", content: [{ type: "text", text: "Je découpe ta demande, puis je lance une session par sujet." }] } },
   ];
   const dir = join(projectsDir, file.rootKey);
   mkdirSync(dir, { recursive: true });

@@ -37,6 +37,44 @@ export function rowsOf(messages: readonly ConversationMessage[]): ThreadRow[] {
   return rows;
 }
 
+// The openings of `orchestratorInstructionsOf`, of `devAgentInstructionsOf` and of a handover's event, as the API writes them.
+const INSTRUCTIONS = "Selo Ops' orchestrator instructions: you are an orchestrator session.";
+const DEV_AGENT_RULES = "You are this project's dev agent (";
+const HANDED_OVER = /^\d+\. Handed over from your predecessor /m;
+// What Selo Ops writes in place of a request when it starts a dev agent.
+const DEV_AGENT_REQUEST = "Agent dev";
+
+export interface Launch {
+  offset: number;
+  kind: "devAgent" | "devAgentAgain" | "orchestrator";
+  // The person's own request.
+  parts: ConversationPart[];
+  // What folds.
+  prompt: string;
+}
+
+// sessions-live FR-239: the launch of a dev agent or an orchestrator, read in the transcript's first message, null in a
+// session of another kind, which may quote them, or when that message holds no instructions of Selo Ops.
+// They end the prompt, so their last opening is theirs.
+export function launchOf(messages: readonly ConversationMessage[], isOrchestrator: boolean): Launch | null {
+  const first = messages[0];
+  if (!isOrchestrator || first === undefined || first.role !== "person" || first.received !== null) return null;
+  const last = first.parts[first.parts.length - 1];
+  if (last?.kind !== "text") return null;
+  const start = last.text.lastIndexOf(INSTRUCTIONS);
+  if (start < 0 || (start > 0 && !last.text.slice(0, start).endsWith("\n\n"))) return null;
+  const request = last.text.slice(0, start).trim();
+  const instructions = last.text.slice(start);
+  const isDevAgent = instructions.includes(DEV_AGENT_RULES);
+  const isBare = isDevAgent && request === DEV_AGENT_REQUEST;
+  return {
+    offset: first.offset,
+    kind: !isDevAgent ? "orchestrator" : messages.some((m) => m.received?.kind === "selo-ops" && HANDED_OVER.test(m.received.frame)) ? "devAgentAgain" : "devAgent",
+    parts: [...first.parts.slice(0, -1), ...(request === "" || isBare ? [] : [{ kind: "text" as const, text: request }])],
+    prompt: isBare ? last.text : instructions,
+  };
+}
+
 const PREVIEW_MAX = 300;
 
 // sessions-live FR-162: the start of the useful text on one line, its Markdown marks left out.

@@ -138,6 +138,7 @@ export function handoverPartOf({ apiUrl, sessionId, handover, budget }: { apiUrl
 export const SELO_OPS_TOOLS = "mcp__plugin_selo-flow_selo-ops__";
 
 // `session` BR-39, BR-76, BR-77: added after the person's request, so that the session's title still reads the request.
+// Its first sentence, like the opening of the dev agent's step 6, is how web finds them (sessions-live FR-239).
 export function orchestratorInstructionsOf({ projectId, folder, baseBranch }: { projectId: string; folder: string; baseBranch: string }): string {
   return `Selo Ops' orchestrator instructions: you are an orchestrator session. The person talks to you alone; you do no project work yourself: no file edited, no command run on the code, no commit.
 You drive your children through Selo Ops' tools, ${SELO_OPS_TOOLS}{tool}, named below by their short name: list_children, list_projects, launch_child, reply_child, answer_wait, chain_after, drop_held, read_conversation, hand_off, ask_research. Selo Ops knows you by your session: you never give your own session id, and every child you launch is yours. Without these tools (your selo plugin not updated yet), tell the person in one line that Selo Ops' tools are missing and the selo plugin needs updating, and launch and relay nothing.

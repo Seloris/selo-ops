@@ -1206,7 +1206,7 @@ export function SessionDetail({
       {guidedPanel && !isThreadShown ? (
         <div className={styles.thread}>{guidedPanel}</div>
       ) : (
-        <div className={styles.thread}>{!isLaunch(s) && <ConversationThread thread={conversation} now={now} bugFixes={bugFixes} bugTickets={bugTickets} queued={queued} />}</div>
+        <div className={styles.thread}>{!isLaunch(s) && <ConversationThread thread={conversation} now={now} bugFixes={bugFixes} bugTickets={bugTickets} queued={queued} isOrchestrator={s.isOrchestrator} />}</div>
       )}
       {/* FR-229: below 640 px, a guided review waiting gives the editor the room; its own buttons answer it, « Fil » shows the dock. */}
       {!(isSmall && guidedPanel && !isThreadShown && s.guidedReview?.isWaiting === true) && dock}

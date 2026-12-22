@@ -221,6 +221,7 @@ const extraLines = (e: ChildEvent) => [
   // BR-78: a held launch's arguments must reach the orchestrator whole.
   ...(e.chained ?? []).map((w) => `   Chained after this child, launch it now as your first rule says: ${cut(w.replace(/\s+/g, " ").trim(), WORK_MAX)}`),
 ];
+// Its opening is how web tells a dev agent started in place of another (sessions-live FR-239).
 const handoverLines = (h: Handover, index: number) =>
   [
     `${String(index + 1)}. Handed over from your predecessor ${cut(h.from, ID_MAX)}: Selo Ops started you in its place as this project's dev agent (its context grown too large, or the person's reset); its children, its pending works (their own events) and its chained works are now yours. Tell the person in one line that you took over.`,

@@ -142,6 +142,16 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("« dev »");
   });
 
+  // sessions-live FR-239: web finds the instructions of a launch message on these words (`launchOf`).
+  it("opens its instructions and its own rules with the words web folds them on", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text.startsWith("Selo Ops' orchestrator instructions: you are an orchestrator session.")).toBe(true);
+    expect(text).toContain("\n6. You are this project's dev agent (");
+  });
+
   // `dev-agent` BR-03, ticket #233: pilot picks the lane; a lane option only from the person's words or the work's own call.
   it("gives the child command with its options in selo's order, no lane option unless the person's words or the work call for one", () => {
     // Act

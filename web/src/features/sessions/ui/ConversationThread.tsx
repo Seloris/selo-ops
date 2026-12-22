@@ -11,7 +11,7 @@ import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
 import type { ConversationMessage, ConversationPart } from "../data/conversation.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
 import { AttachmentPreview } from "./Attachments.tsx";
-import { bugTicketsUnder, condenseMessages, groupTools, pasteLineCount, rowsOf, type ToolPart } from "./conversationText.ts";
+import { bugTicketsUnder, condenseMessages, groupTools, launchOf, pasteLineCount, rowsOf, type Launch, type ToolPart } from "./conversationText.ts";
 import { MessageMarkdown } from "./MessageMarkdown.tsx";
 import { ReceivedRow, type OpenReceived } from "./ReceivedMessages.tsx";
 import { SessionRefsContext, SessionRefText } from "./SessionRefText.tsx";
@@ -105,6 +105,7 @@ export function ConversationThread({
   bugTickets,
   queued,
   extras,
+  isOrchestrator = false,
 }: {
   thread: Thread;
   now: number;
@@ -112,13 +113,15 @@ export function ConversationThread({
   bugTickets?: BugTickets;
   queued?: QueuedReplies;
   extras?: MessageExtras;
+  // FR-239: a dev agent too, a replaced one included; any other session's first message shows as it is.
+  isOrchestrator?: boolean;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   // FR-68: whether the person reads the bottom, and the newest message they saw there, for the chip of new messages.
   const [isReadingBottom, setReadingBottom] = useState(true);
   const [seenOffset, setSeenOffset] = useState(-1);
   const shown = useRef<{ first: number; height: number } | null>(null);
-  // FR-162, FR-163: what is unfolded, by message, so that a group growing at either end stays as it was.
+  // FR-162, FR-163, FR-239: what is unfolded, by message, so that a group growing at either end stays as it was.
   const [open, setOpen] = useState<OpenReceived>({ lines: new Set(), groups: new Set() });
   // Unfolding never scrolls the thread: the height it adds is not a new message to follow.
   const isUnfolding = useRef(false);
@@ -164,6 +167,8 @@ export function ConversationThread({
     );
   // FR-70: a run of tool calls reads as one message.
   const shownMessages = condenseMessages(messages);
+  // FR-239: only the transcript's own first message is a launch.
+  const launch = thread.hasOlder ? null : launchOf(shownMessages, isOrchestrator);
   const noted = bugFixes === undefined ? null : bugsNotedIn(shownMessages, bugFixes.bugs);
   const reported = bugTickets === undefined ? null : bugTicketsUnder(shownMessages, bugTickets.tickets);
   const changeOpen = (next: OpenReceived) => {
@@ -176,6 +181,11 @@ export function ConversationThread({
     const isBottom = isAtBottom(box);
     if (isReadingBottom || isBottom) setSeenOffset(messages[messages.length - 1]?.offset ?? -1);
     setReadingBottom(isBottom);
+  };
+  const toggleLaunch = (offset: number) => {
+    const lines = new Set(open.lines);
+    if (!lines.delete(offset)) lines.add(offset);
+    changeOpen({ ...open, lines });
   };
   const unseen = isReadingBottom ? 0 : shownMessages.filter((m) => m.offset > seenOffset).length;
   return (
@@ -204,7 +214,13 @@ export function ConversationThread({
           if ("received" in row) return <ReceivedRow key={`received-${row.received[0]?.offset}`} messages={row.received} now={now} open={open} onOpenChange={changeOpen} />;
           const m = row.message;
           return (
-            <Message key={m.offset} message={m} now={now} head={extras?.head(m.offset)}>
+            <Message
+              key={m.offset}
+              message={launch?.offset === m.offset ? { ...m, parts: launch.parts } : m}
+              now={now}
+              head={extras?.head(m.offset)}
+            >
+              {launch?.offset === m.offset && <LaunchLine launch={launch} isOpen={open.lines.has(m.offset)} onToggle={() => toggleLaunch(m.offset)} />}
               {extras?.below(m.offset)}
               {bugFixes && noted?.get(m.offset)?.map((bug) => <BugFix key={bug.id} bug={bug} fixes={bugFixes} />)}
               {bugTickets &&
@@ -243,6 +259,19 @@ function Message({ message, now, head, children }: { message: ConversationMessag
       {isPerson ? message.parts.map((part, i) => <Part key={i} part={part} />) : <ClaudeParts parts={message.parts} />}
       {children}
     </li>
+  );
+}
+
+// FR-239: a launch's line in place of Selo Ops' instructions, folded as a paste.
+function LaunchLine({ launch, isOpen, onToggle }: { launch: Launch; isOpen: boolean; onToggle: () => void }) {
+  return (
+    <div>
+      <button type="button" className={styles.toggle} aria-expanded={isOpen} onClick={onToggle}>
+        {isOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}
+        {t(`sessions.conversation.launch.${launch.kind}`)}
+      </button>
+      {isOpen && <pre className={styles.pastedText}>{launch.prompt}</pre>}
+    </div>
   );
 }
 

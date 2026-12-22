@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bugTicketsUnder, condenseMessages, groupTools, markdownOf, pasteLineCount, previewOf, rowsOf, type ToolPart } from "./conversationText.ts";
+import { bugTicketsUnder, condenseMessages, groupTools, launchOf, markdownOf, pasteLineCount, previewOf, rowsOf, type ToolPart } from "./conversationText.ts";
 import type { ConversationMessage, ReceivedMessage } from "../data/conversation.ts";
 
 describe("pasteLineCount", () => {
@@ -27,6 +27,49 @@ describe("rowsOf", () => {
   it("shows what the person typed in a received message as theirs, after it, ending the run", () => {
     const [one, two] = [from(1, { typed: [typed] }), from(2)];
     expect(rowsOf([one, two])).toEqual([{ received: [one] }, { message: { ...one, parts: [typed], received: null } }, { received: [two] }]);
+  });
+});
+
+describe("launchOf", () => {
+  const rules = "Selo Ops' orchestrator instructions: you are an orchestrator session. The person talks to you alone.\n1. Split the request above.";
+  const devRules = `${rules}\n6. You are this project's dev agent (« dev »): the person's one interlocutor.`;
+  const text = (value: string) => ({ kind: "text", text: value }) as const;
+  const launched = (value: string) => message(0, "person", [text(value)]);
+  const events = (frame: string): ConversationMessage => ({ ...message(9, "person", []), received: received({ kind: "selo-ops", sender: null, text: "Du nouveau dans tes sessions enfants", frame }) });
+
+  it("reads a dev agent's launch, its whole prompt folded and no request left", () => {
+    const prompt = `Agent dev\n\n${devRules}`;
+    expect(launchOf([launched(prompt), message(1, "claude", [text("Prêt.")])], true)).toEqual({ offset: 0, kind: "devAgent", parts: [], prompt });
+  });
+
+  it("reads a dev agent that took over from a predecessor as restarted", () => {
+    const handover = events("Selo Ops : du nouveau dans tes sessions enfants\n\n1. Handed over from your predecessor 91d0b7e3: Selo Ops started you in its place.");
+    expect(launchOf([launched(`Agent dev\n\n${devRules}`), handover], true)?.kind).toBe("devAgentAgain");
+    expect(launchOf([launched(`Agent dev\n\n${devRules}`), events("1. Child 91d0b7e3 · state job-done")], true)?.kind).toBe("devAgent");
+  });
+
+  it("keeps the person's request, its files and its paragraphs, before the instructions", () => {
+    const file = { kind: "attachment", id: "a", name: "a.png", isImage: true } as const;
+    expect(launchOf([launched(`Export CSV\n\nPar mois.\n\n${rules}`)], true)).toEqual({ offset: 0, kind: "orchestrator", parts: [text("Export CSV\n\nPar mois.")], prompt: rules });
+    expect(launchOf([message(0, "person", [text("Export CSV"), file, text(rules)])], true)).toEqual({ offset: 0, kind: "orchestrator", parts: [text("Export CSV"), file], prompt: rules });
+    expect(launchOf([launched(`Trie les tickets\n\n${devRules}`)], true)).toMatchObject({ kind: "devAgent", parts: [text("Trie les tickets")], prompt: devRules });
+  });
+
+  it("folds the instructions Selo Ops added, never a copy of them in the person's request", () => {
+    expect(launchOf([launched(`Relis ce texte :\n\n${rules}\n\n${devRules}`)], true)).toMatchObject({ kind: "devAgent", parts: [text(`Relis ce texte :\n\n${rules}`)], prompt: devRules });
+  });
+
+  it("reads none in a session of another kind, its question after a quote of the instructions kept", () => {
+    expect(launchOf([launched(`Relis ce texte :\n\n${rules}\n\nEst-il clair ?`)], false)).toBeNull();
+  });
+
+  it("reads none in any other message", () => {
+    expect(launchOf([], true)).toBeNull();
+    expect(launchOf([launched("Agent dev")], true)).toBeNull();
+    expect(launchOf([launched(`Que veut dire « ${rules} » ?`)], true)).toBeNull();
+    expect(launchOf([launched("Bonjour"), { ...launched(`Agent dev\n\n${devRules}`), offset: 5 }], true)).toBeNull();
+    expect(launchOf([message(0, "claude", [text(devRules)])], true)).toBeNull();
+    expect(launchOf([{ ...launched(devRules), received: received() }], true)).toBeNull();
   });
 });
 

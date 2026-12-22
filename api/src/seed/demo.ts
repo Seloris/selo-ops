@@ -9,7 +9,7 @@ import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.
 import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
 import { titleOf } from "../features/sessions/sessions.title.js";
 import { seedBugs } from "./demo.bugs.js";
-import { seedConversation, seedDevAgentExchange, seedFreeExchange, seedMonitorExchange, seedTurns } from "./demo.conversation.js";
+import { seedConversation, seedDevAgentExchange, seedFreeExchange, seedMonitorExchange, seedOrchestratorExchange, seedTurns } from "./demo.conversation.js";
 import { seedDemoLife } from "./demo.life.js";
 import { seedPlanning } from "./demo.planning.js";
 import { QA_MALFORMED, QA_NO_REPORT, QA_REPORTED, QA_RUNNING, seedQaRuns, seedQaTranscript } from "./demo.qa.js";
@@ -950,6 +950,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (s.id === FREE_EXCHANGE_SESSION) seedFreeExchange(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === BUG_MONITOR) seedMonitorExchange(folders.claudeProjectsDir, file, now, s.age, bugIds);
     if (s.id === ORCHESTRATOR) seedDevAgentExchange(folders.claudeProjectsDir, file, now, s.age, ORCHESTRATOR_CHILDREN, keyOf(`${ROOT}/ledger-api`));
+    if (s.id === LEDGER_ORCHESTRATOR) seedOrchestratorExchange(folders.claudeProjectsDir, file, now, s.age, "Export CSV des factures, un fichier par mois.");
     if (QA_SESSIONS.has(s.id)) seedQaTranscript(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === HARBOR_BUG_RESEARCH) seedBugResearchTranscript(folders.claudeProjectsDir, file, now, s.age);
     if (s.archivedAge !== undefined) await archives.save({ sessionId: s.id, runId: current.id, archivedAt: new Date(now - s.archivedAge * 1000) });
