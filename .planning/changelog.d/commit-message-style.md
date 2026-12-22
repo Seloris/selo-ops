@@ -1,1 +1,0 @@
-- Ajouté — « Message de commit » dans « Réglages du projet » et dans Réglages : les agents écrivent le sujet seul, une ou deux lignes (« Court ») ou tout le détail comme aujourd'hui (« Détaillé », par défaut). La ligne `Spec:` reste là où le projet la porte, et les décisions laissées hors du commit restent dans le rapport de la session.

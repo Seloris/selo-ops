@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.172 — 2026-12-22
+
+- Ajouté — « Message de commit » dans « Réglages du projet » et dans Réglages : les agents écrivent le sujet seul, une ou deux lignes (« Court ») ou tout le détail comme aujourd'hui (« Détaillé », par défaut). La ligne `Spec:` reste là où le projet la porte, et les décisions laissées hors du commit restent dans le rapport de la session.
+
 ## 0.171 — 2026-12-22
 
 - Ajouté — Dans Réglages, « Modèles des agents » a un second menu par rôle, l'effort, de « Faible » à « Maximal » (« Selon Claude Code » par défaut) : tu fais réfléchir davantage l'agent qui planifie, par exemple, et moins celui qui exécute. Pour les relectures d'un seul travail, `--effort {niveau}` demande un autre effort, comme `--model` un autre modèle. ([blueprint](blueprints/2026-12-22-effort-per-task.md))
