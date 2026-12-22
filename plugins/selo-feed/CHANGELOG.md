@@ -2,6 +2,12 @@
 
 Why each change to the ops export exists. Newest first. The export's history before this plugin is in `plugins/selo-flow/CHANGELOG.md` (2.0.0 to 2.0.3).
 
+## 2026-12-22 — selo-feed 3.15.1: selo-flow's manifest parser, a companion tested in the main checkout (Selo Ops #306)
+
+`scripts/manifest.mjs` follows selo-flow's: a home in the vault is read in the main checkout's `.selo/` while a branch is tested there. The export's shape is unchanged.
+
+Version 3.15.1.
+
 ## 2026-12-22 — selo-feed 3.15.0: selo-flow's manifest parser, with an effort per role (Selo Ops #300)
 
 `scripts/manifest.mjs` follows selo-flow's: the resolved manifest adds `efforts` (`SELO_EFFORT_{ROLE}`), an unknown level a warning. The export is unchanged.
