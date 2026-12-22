@@ -1,1 +1,0 @@
-- Modifié — Dans la conversation d'un agent dev ou d'un orchestrateur, le message de lancement tient sur une ligne (« Agent dev lancé », « Agent dev relancé » ou « Orchestrateur lancé ») au lieu des longues instructions de Selo Ops, qu'un clic déplie. Ta demande reste affichée en entier.
