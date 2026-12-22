@@ -33,3 +33,19 @@ export function hiddenProjectsOf(stored: unknown): string[] {
   const hidden = typeof stored === "object" && stored !== null ? (stored as { hiddenProjectIds?: unknown }).hiddenProjectIds : undefined;
   return Array.isArray(hidden) ? hidden.filter((id): id is string => typeof id === "string") : [];
 }
+
+// sessions-live FR-238: the project whose tab the browser stored; null: « Tous ».
+export function projectTabOf(stored: unknown): string | null {
+  const tab = typeof stored === "object" && stored !== null ? (stored as { projectTab?: unknown }).projectTab : undefined;
+  return typeof tab === "string" ? tab : null;
+}
+
+// sessions-live FR-238, `servers` FR-16: the settings a change of the unchecked projects writes; the tab of a project
+// unchecked goes with it, so that checking it again does not take Live back to it.
+export const hidingOf = (hiddenProjectIds: string[], projectTab: string | null) => ({
+  hiddenProjectIds,
+  projectTab: projectTab !== null && hiddenProjectIds.includes(projectTab) ? null : projectTab,
+});
+
+// sessions-live FR-238: the tab that shows, « Tous » when its project has none (unchecked, or no longer listed).
+export const shownTabOf = (tab: string | null, tabIds: readonly string[]) => (tab !== null && tabIds.includes(tab) ? tab : null);

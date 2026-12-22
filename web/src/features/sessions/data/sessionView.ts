@@ -208,11 +208,15 @@ export function countsOf(sessions: Session[]): Counts {
   return { open: open.length, projects: new Set(open.map((s) => s.projectId)).size, todo: sessions.filter(isTodo).length };
 }
 
-export function openCountByProject(sessions: Session[]): Map<string, number> {
+function countByProject(sessions: Session[]): Map<string, number> {
   const counts = new Map<string, number>();
-  for (const s of sessions.filter(isOpen)) counts.set(s.projectId, (counts.get(s.projectId) ?? 0) + 1);
+  for (const s of sessions) counts.set(s.projectId, (counts.get(s.projectId) ?? 0) + 1);
   return counts;
 }
+
+export const openCountByProject = (sessions: Session[]) => countByProject(sessions.filter(isOpen));
+// sessions-live FR-238: each project's sessions « à traiter », the badge of its tab.
+export const todoCountByProject = (sessions: Session[]) => countByProject(sessions.filter(isTodo));
 
 // sessions-live FR-91: a session's place in its list: its depth under the root, how many children it has there, and how
 // many archived children it has, shown or not.

@@ -28,6 +28,7 @@ import {
   worktreeOf,
   baseCheckoutBranchOf,
   openCountByProject,
+  todoCountByProject,
   sortSessions,
   nestSessions,
   unfoldedSessions,
@@ -214,6 +215,26 @@ describe("openCountByProject", () => {
 
     // Assert
     expect(Object.fromEntries(counts)).toEqual({ "p-ledger": 2 });
+  });
+});
+
+describe("todoCountByProject", () => {
+  it("counts each project's sessions « à traiter » (`session` BR-04), a project with none left out", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ state: "awaiting-answer" }),
+      buildSession({ state: "stopped" }),
+      buildSession({ state: "working" }),
+      buildSession({ state: "awaiting-answer", isArchived: true }),
+      buildSession({ state: "awaiting-commit", projectId: "p-harbor" }),
+      buildSession({ state: "job-done", projectId: "p-quiet" }),
+    ];
+
+    // Act
+    const counts = todoCountByProject(sessions);
+
+    // Assert
+    expect(Object.fromEntries(counts)).toEqual({ "p-ledger": 2, "p-harbor": 1 });
   });
 });
 

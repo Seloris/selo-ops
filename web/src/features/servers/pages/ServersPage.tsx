@@ -15,7 +15,7 @@ import { parseFolded, toggleFolded } from "../../sessions/ui/agentsStrip.ts";
 import { ProjectChecklist } from "../../sessions/ui/ProjectChecklist.tsx";
 import { LogoTile } from "../../sessions/ui/ProjectLogo.tsx";
 import { logoOf } from "../../sessions/ui/projectLogo.ts";
-import { hiddenProjectsOf, projectOrderOf, SESSIONS_SETTINGS_KEY } from "../../sessions/ui/projectOrder.ts";
+import { hiddenProjectsOf, hidingOf, projectOrderOf, projectTabOf, SESSIONS_SETTINGS_KEY } from "../../sessions/ui/projectOrder.ts";
 import { useServersQuery } from "../data/useServers.ts";
 import { ServerProject } from "../ui/ServerProject.tsx";
 import { Note } from "../ui/ServerRows.tsx";
@@ -62,10 +62,10 @@ export function ServersPage() {
       handlers={controls.handlersOf(p)}
     />
   );
-  // Sessions live's other settings kept: only the unchecked projects change.
+  // Sessions live's other settings kept: only the unchecked projects change, and the tab of one of them (sessions-live FR-238).
   const writeHidden = (next: string[]) => {
     const current = readStored(SESSIONS_SETTINGS_KEY);
-    writeStored(SESSIONS_SETTINGS_KEY, { ...(typeof current === "object" && current !== null ? current : {}), hiddenProjectIds: next });
+    writeStored(SESSIONS_SETTINGS_KEY, { ...(typeof current === "object" && current !== null ? current : {}), ...hidingOf(next, projectTabOf(current)) });
     setHidden(next);
   };
   const toggleProject = (id: string) => {

@@ -53,6 +53,7 @@ import {
   matches,
   mergedSessionsOf,
   openCountByProject,
+  todoCountByProject,
   PROJECTS_FOLDED_KEY,
   SUB_SESSIONS_FOLDED_KEY,
   unfoldedSessions,
@@ -144,6 +145,7 @@ import { SheetChips } from "../../question-sheets/ui/SheetEntry.tsx";
 import { NoteText } from "../ui/SessionBits.tsx";
 import { LogoEditor, LogoTile } from "../ui/ProjectLogo.tsx";
 import { logoOf } from "../ui/projectLogo.ts";
+import { ProjectTabs } from "../ui/ProjectTabs.tsx";
 import { ArchivedToggle, ClosedHeader, ProjectHeader, SessionGroup, StatusHeader } from "../ui/SessionGroup.tsx";
 import { SessionList, type SessionActions } from "../ui/SessionList.tsx";
 import { SessionMenu } from "../ui/SessionMenu.tsx";
@@ -153,7 +155,7 @@ import { SelectionBar } from "../ui/SelectionBar.tsx";
 import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
-import { SESSIONS_SETTINGS_KEY, hiddenProjectsOf, movedTo, orderedBy, projectOrderOf } from "../ui/projectOrder.ts";
+import { SESSIONS_SETTINGS_KEY, hiddenProjectsOf, hidingOf, movedTo, orderedBy, projectOrderOf, projectTabOf, shownTabOf } from "../ui/projectOrder.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
 import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, pluginLinesOf, pluginMarksOf, pluginsText, requestText, resumeCommand, stopConfirmOf, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { DetailSwitch } from "../ui/DetailSwitch.tsx";
@@ -182,6 +184,8 @@ interface Settings {
   hiddenProjectIds: string[];
   // sessions-live FR-05: the projects' order the person set, empty until they move one.
   projectOrder: string[];
+  // sessions-live FR-238: the project whose tab shows it alone; null: « Tous ».
+  projectTab: string | null;
   isZen: boolean;
   // sessions-live FR-140: « Ranger recherches et recettes », on by default.
   areCategoriesShown: boolean;
@@ -203,6 +207,7 @@ function readSettings(): Settings {
     foldedSections: parseFoldedSections(o.foldedSections),
     hiddenProjectIds: hiddenProjectsOf(o),
     projectOrder: projectOrderOf(o),
+    projectTab: projectTabOf(o),
     isZen: o.isZen === true,
     areCategoriesShown: o.areCategoriesShown !== false,
   };
@@ -1424,10 +1429,14 @@ export function SessionsLivePage() {
   const toggleProject = (id: string) => {
     const next = new Set(settings.hiddenProjectIds);
     if (!next.delete(id)) next.add(id);
-    updateSettings({ hiddenProjectIds: [...next] });
+    updateSettings(hidingOf([...next], settings.projectTab));
   };
 
-  const filters: Filters = { projectIds, search };
+  // sessions-live FR-238: a tab narrows the checked projects to one, their selection kept as it is.
+  const tabProjects = orderedProjects.filter((p) => !hidden.has(p.id));
+  const tabId = shownTabOf(settings.projectTab, tabProjects.map((p) => p.id));
+  const todoByProject = todoCountByProject(sessions);
+  const filters: Filters = { projectIds: tabId === null ? projectIds : new Set([tabId]), search };
   const counts = query.data ? countsOf(sessions) : null;
   const openByProject = openCountByProject(sessions);
   const developedPlugins = pluginVersions.data?.plugins ?? [];
@@ -1855,6 +1864,11 @@ export function SessionsLivePage() {
           </IconButton>,
           slots.end,
         )}
+      {tabProjects.length > 0 && (
+        <div className={styles.projectTabs}>
+          <ProjectTabs projects={tabProjects.map((p) => ({ id: p.id, name: p.name, todoCount: todoByProject.get(p.id) ?? 0 }))} value={tabId} onChange={(projectTab) => updateSettings({ projectTab })} />
+        </div>
+      )}
       <div ref={workRef} className={styles.work}>
         <section className={styles.list} aria-label={t("sessions.page.title")}>
           <div className={styles.listHead}>

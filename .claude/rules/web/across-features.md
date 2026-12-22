@@ -104,7 +104,7 @@ The only imports from another feature, by the page or feature that reads, then b
 
 ## Servers page
 
-- **sessions:** `useSessionsQuery` (its `projects` matched by name), `useProjectLogosQuery`, `LogoTile` of `ProjectLogo.tsx` and `logoOf` of `projectLogo.ts`, for a project's logo (servers FR-02); `ProjectChecklist`, and `orderedBy`, `SESSIONS_SETTINGS_KEY`, `projectOrderOf` and `hiddenProjectsOf` of `projectOrder.ts`, for Sessions live's « Projets » selection and order (servers FR-16); `parseFolded` and `toggleFolded` of `agentsStrip.ts`, for its folds (servers FR-17).
+- **sessions:** `useSessionsQuery` (its `projects` matched by name), `useProjectLogosQuery`, `LogoTile` of `ProjectLogo.tsx` and `logoOf` of `projectLogo.ts`, for a project's logo (servers FR-02); `ProjectChecklist`, and `orderedBy`, `SESSIONS_SETTINGS_KEY`, `projectOrderOf`, `hiddenProjectsOf`, `hidingOf` and `projectTabOf` of `projectOrder.ts`, for Sessions live's « Projets » selection and order (servers FR-16); `parseFolded` and `toggleFolded` of `agentsStrip.ts`, for its folds (servers FR-17).
 
 ## Apps page
 

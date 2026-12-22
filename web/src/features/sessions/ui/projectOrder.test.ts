@@ -1,11 +1,51 @@
 import { describe, expect, it } from "vitest";
-import { movedTo, orderedBy, projectOrderOf } from "./projectOrder.ts";
+import { hidingOf, movedTo, orderedBy, projectOrderOf, projectTabOf, shownTabOf } from "./projectOrder.ts";
 
 describe("projectOrderOf", () => {
   it("reads the stored order of Sessions live, empty when absent or malformed", () => {
     expect(projectOrderOf({ projectOrder: ["b", 3, "a"] })).toEqual(["b", "a"]);
     expect(projectOrderOf(null)).toEqual([]);
     expect(projectOrderOf({ projectOrder: "b" })).toEqual([]);
+  });
+});
+
+describe("projectTabOf", () => {
+  it("reads the stored tab, « Tous » when absent or malformed", () => {
+    expect(projectTabOf({ projectTab: "a" })).toBe("a");
+    expect(projectTabOf({})).toBeNull();
+    expect(projectTabOf(null)).toBeNull();
+    expect(projectTabOf({ projectTab: 3 })).toBeNull();
+  });
+});
+
+describe("hidingOf", () => {
+  it("drops the tab of a project unchecked", () => {
+    expect(hidingOf(["a"], "a")).toEqual({ hiddenProjectIds: ["a"], projectTab: null });
+  });
+
+  it("keeps the tab when another project is unchecked, and « Tous »", () => {
+    expect(hidingOf(["b"], "a")).toEqual({ hiddenProjectIds: ["b"], projectTab: "a" });
+    expect(hidingOf(["b"], null)).toEqual({ hiddenProjectIds: ["b"], projectTab: null });
+  });
+
+  it("stays on « Tous » once the project is checked again", () => {
+    const unchecked = hidingOf(["a"], "a");
+    expect(hidingOf([], unchecked.projectTab)).toEqual({ hiddenProjectIds: [], projectTab: null });
+  });
+});
+
+describe("shownTabOf", () => {
+  it("keeps the tab of a project that has one", () => {
+    expect(shownTabOf("a", ["b", "a"])).toBe("a");
+  });
+
+  it("falls back to « Tous » when the project is unchecked or gone, and when no project is read yet", () => {
+    expect(shownTabOf("a", ["b"])).toBeNull();
+    expect(shownTabOf("a", [])).toBeNull();
+  });
+
+  it("stays on « Tous »", () => {
+    expect(shownTabOf(null, ["a"])).toBeNull();
   });
 });
 
