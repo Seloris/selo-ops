@@ -1,1 +1,0 @@
-- Ajouté — En haut de Live, une barre d'onglets montre un projet à la fois : « Tous », puis un onglet par projet coché dans « Projets », avec le nombre de ses sessions à traiter.
