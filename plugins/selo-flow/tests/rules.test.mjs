@@ -69,6 +69,25 @@ test("commit message style: the rules say the three styles, and the files that d
   for (const file of ["reference/rules-landing.md", "reference/rules-single-commit.md", "reference/rules-orchestrator.md", "skills/pilot/SKILL.md", "skills/fastlane/SKILL.md", "skills/build/SKILL.md", "skills/blueprint/SKILL.md"]) assert.match(read(file), /message style/, file);
 });
 
+// Selo Ops #309: a train's session ran a worktree's suites after a bare `cd` into it, was moved there by Claude Code, and
+// left its second name unlanded although it was ready.
+test("landing: the landing session never moves into a worktree, and each place that sends it to run something there says so", () => {
+  const rules = read("reference/rules-landing.md");
+  const session = /^- \*\*The landing session\*\*.*$/m.exec(rules)?.[0] ?? "";
+  assert.match(session, /\*\*It never moves into a worktree\*\*/);
+  assert.ok(session.includes("`(cd {worktree path}/{component path} && {command})`"));
+  assert.match(session, /no `cd` nor `Set-Location` into a worktree, chained or alone/);
+  assert.match(session, /with the Bash tool only/);
+  assert.match(session, /\*\*A session that moved anyway\*\*[^\n]*which names are left and why[^\n]*`\/selo-flow:pilot land \{names left\}`/);
+  const conflicts = rules.slice(rules.indexOf("## Conflicts"), rules.indexOf("## The landing"));
+  assert.match(conflicts, /touched suites again[^\n]*never moving into it/);
+  const pilot = read("skills/pilot/SKILL.md");
+  const land = pilot.slice(pilot.indexOf("## Land"), pilot.indexOf("## Mockup step"));
+  assert.match(land, /a conflict's resolution or a suite, runs there without the session ever moving into it/);
+  assert.match(land, /moved anyway reports the names left and their next prompt/);
+  assert.match(read("reference/rules.md"), /lone `cd \{path\}` call \(a landing session never: `rules-landing\.md`/);
+});
+
 const OPEN_MARK = 'ops.mjs guided-review {open|done} "{list file}"';
 
 test("guided review: pilot, fastlane and build take --guided-review, before --worktree and --questions, and read its rules", () => {
