@@ -2,6 +2,15 @@
 
 Why each change to the ops export exists. Newest first. The export's history before this plugin is in `plugins/selo-flow/CHANGELOG.md` (2.0.0 to 2.0.3).
 
+## 2026-12-22 — selo-feed 3.15.2: a session records the selo-flow version it loaded, not its installation's (Selo Ops #312)
+
+A session was recorded with the version of `installed_plugins.json`, its project's installation first, while Claude Code reads a plugin of a folder marketplace in that folder (`claude plugin list --json`: `readFromFolder`, `folderVersion`). A project installation left behind marked every new session « En retard ».
+
+- **`plugins` of the session file** (`pluginsOf` in `ops.mjs`): when the « selo » marketplace is a folder of the machine, the version in that folder's `plugin.json`; else, or when it cannot be read, the installed one as before.
+- **The pane's header** (`register.tsx`) names the versions the session file gives, the installed ones until it has them.
+
+Version 3.15.2.
+
 ## 2026-12-22 — selo-feed 3.15.1: selo-flow's manifest parser, a companion tested in the main checkout (Selo Ops #306)
 
 `scripts/manifest.mjs` follows selo-flow's: a home in the vault is read in the main checkout's `.selo/` while a branch is tested there. The export's shape is unchanged.
