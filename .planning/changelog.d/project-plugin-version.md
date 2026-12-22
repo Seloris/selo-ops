@@ -1,1 +1,0 @@
-- Corrigé — Une session ouverte après une mise à jour des plugins selo affiche la version qu’elle a vraiment chargée et n’est plus marquée « En retard » à tort. Après un merge, les plugins installés pour un projet sont mis à jour comme les tiens.
