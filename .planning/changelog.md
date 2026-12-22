@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.179 — 2026-12-22
+
+- Ajouté — L’agent dev retrouve et lit toutes les sessions de son projet, même celles qu’il n’a pas lancées, sans que tu lui donnes leur identifiant ; celui de Selo Ops consulte aussi les sessions de tous les autres projets, en lecture seule.
+- Corrigé — Pendant un merge groupé (« Tout merger »), la session a pour consigne de rester dans le dossier principal, pour ne plus s'arrêter après le premier travail ; si elle en sort quand même, elle dit quels travaux restent, pourquoi, et donne le prompt pour les merger.
+
 ## 0.178 — 2026-12-22
 
 - Modifié — Dans la conversation d'un agent dev ou d'un orchestrateur, le message de lancement tient sur une ligne (« Agent dev lancé », « Agent dev relancé » ou « Orchestrateur lancé ») au lieu des longues instructions de Selo Ops, qu'un clic déplie. Ta demande reste affichée en entier.

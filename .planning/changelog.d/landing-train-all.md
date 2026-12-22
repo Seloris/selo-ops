@@ -1,1 +1,0 @@
-- Corrigé — Pendant un merge groupé (« Tout merger »), la session a pour consigne de rester dans le dossier principal, pour ne plus s'arrêter après le premier travail ; si elle en sort quand même, elle dit quels travaux restent, pourquoi, et donne le prompt pour les merger.

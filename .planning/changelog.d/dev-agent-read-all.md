@@ -1,1 +1,0 @@
-- Ajouté — L’agent dev retrouve et lit toutes les sessions de son projet, même celles qu’il n’a pas lancées, sans que tu lui donnes leur identifiant ; celui de Selo Ops consulte aussi les sessions de tous les autres projets, en lecture seule.
