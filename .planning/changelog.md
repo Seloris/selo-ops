@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.173 — 2026-12-22
+
+- Modifié — L’en-tête d’une session tient sur trois lignes : l’état, le titre et les actions utiles maintenant, puis le projet, la branche et le contexte, puis le type de travail, le modèle et l’étape du ticket, un clic dessus ouvrant le ticket ; le reste se déplie avec « Plus d’infos » ou passe dans « ⋯ ».
+
 ## 0.172 — 2026-12-22
 
 - Ajouté — « Message de commit » dans « Réglages du projet » et dans Réglages : les agents écrivent le sujet seul, une ou deux lignes (« Court ») ou tout le détail comme aujourd'hui (« Détaillé », par défaut). La ligne `Spec:` reste là où le projet la porte, et les décisions laissées hors du commit restent dans le rapport de la session.

@@ -1,1 +1,0 @@
-- Modifié — L’en-tête d’une session tient sur trois lignes : l’état, le titre et les actions utiles maintenant, puis le projet, la branche et le contexte, puis le type de travail, le modèle et l’étape du ticket, un clic dessus ouvrant le ticket ; le reste se déplie avec « Plus d’infos » ou passe dans « ⋯ ».
