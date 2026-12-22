@@ -3,9 +3,7 @@
 Dashboard of selo sessions and projects, read from the ops export.
 
 <!-- selo:begin workflow -->
-The manifest is `selo.yaml`, beside this file: name, base branch, languages, components in implementation order. Each component has its own `CLAUDE.md` under its path: stack, layers, commands, conventions. The workflow comes from the selo plugin (`.claude/settings.json` enables it): `/selo-flow:fastlane {request}` for a fix or a change on one page (its api and its front together, its rules new or changed), `/selo-flow:blueprint {request}` then `/selo-flow:build {blueprint}` for a new page or entity, several pages, or beyond about 300 lines of code, `/selo-flow:pilot {request}` to let selo pick the lane (with ` --questions none`, from Selo Ops or the person's `SELO_QUESTIONS`, when the person leaves); `/selo-flow:review`, `/selo-flow:grill`, `/selo-flow:try` around them, and `/selo-flow:run` to start the app (`node selo-run.mjs` outside a session). `docs/CONTRIBUTING.md` holds the commit conventions, `.claude/rules/planning.md` the planning conventions, `.claude/rules/memory.md` the team memory.
-
-`plugins/` holds the selo plugins (selo-flow, selo-feed) and `.claude-plugin/marketplace.json` the « selo » marketplace; not a component.
+The manifest is `selo.yaml`, beside this file: name, base branch, languages, components in implementation order. Each component has its own `CLAUDE.md` under its path: stack, layers, commands, conventions. The workflow comes from the selo plugin (`.claude/settings.json` enables it): `/selo-flow:fastlane {request}` for a fix or a change on one page (its api and its front together, its rules new or changed), `/selo-flow:blueprint {request}` then `/selo-flow:build {blueprint}` for a new page or entity, several pages, or beyond about 300 lines of code, `/selo-flow:pilot {request}` to let selo pick the lane (with ` --questions none`, from Selo Ops or the person's `SELO_QUESTIONS`, when the person leaves; ` --single-commit`, or the person's `SELO_SINGLE_COMMIT`, commits the work once at its end); `/selo-flow:review`, `/selo-flow:grill`, `/selo-flow:try` around them, and `/selo-flow:run` to start the app (`node selo-run.mjs` outside a session). `docs/CONTRIBUTING.md` holds the commit conventions, `.claude/rules/planning.md` the planning conventions, `.claude/rules/memory.md` the team memory.
 
 **Ideas.** When the person asks to note an idea, append it to `.planning/ideas.md` in the format its header gives, in the repository's language; never act on it.
 
@@ -13,6 +11,8 @@ The manifest is `selo.yaml`, beside this file: name, base branch, languages, com
 
 **Language.** Agents talk to the person in French. Everything written to the repository is in English: code, identifiers, comments, contracts, tests, commit messages, blueprints, specs and instruction files. User-facing strings of the application: French.
 <!-- selo:end workflow -->
+
+`plugins/` holds the selo plugins (selo-flow, selo-feed) and `.claude-plugin/marketplace.json` the « selo » marketplace; not a component.
 
 <!-- selo:begin commits -->
 ## Commits
@@ -24,17 +24,17 @@ The current branch decides. On the base branch, several sessions share this chec
 - A dirty tree is not a blocker: other sessions' files stay out of your commit.
 - A test suite that fails outside this work's files: list the files other sessions changed (`git status` minus this work's files), say `foreign uncommitted changes in {files}`, do not investigate, commit.
 
-On another branch (a worktree), commits go on that branch without a question, files still named on `git add`, never `--amend`; at the end the worktree session squashes its branch into one commit and registers its landing (`landing.mjs add`); a session in this base checkout, given the worktree's name, lands it on the base branch, on the person's yes, resolving a conflict in the worktree through `landing.mjs resync` and `spec-check --renumber`, never here (selo's rules, "Where commits go", "Who lands", step 4).
+On another branch (a worktree), commits go on that branch without a question, files still named on `git add`, never `--amend`; the worktree's work reaches the base branch through a landing run from this checkout (`/selo-flow:pilot land {worktree}`; selo's `rules-landing.md`).
 <!-- selo:end commits -->
 
 <!-- selo:begin specs -->
 ## Specs
 
-`.planning/pages/{page}.md` says what one route of the front does, its FRs grouped by zone of the page; `.planning/domain/{name}.md` what holds whatever the page (an entity's glossary and BRs, a rule with no page); `domain/app.md` the shell. Every change of behaviour, with a skill or without, updates its page or domain spec in the same commit as the code, or goes through a blueprint's `## Spec delta`, which `/selo-flow:build` merges at the end. Present tense, each fact once, ids append-only (a dropped one goes on the file's `Retired:` line). A refactor, a look, a fix restoring the specified behaviour: no spec change. A page spec with the line `Status: to bootstrap` is a stub: the page's code exists, its spec does not yet. The first change to it writes the spec of what the page does today first (observed behaviour only, a doubt as a `Q-NN`, never an FR), committed alone (`docs({page}): bootstrap spec`), then its own delta; `/selo-flow:setup specs {page}` does it on its own.
+`.planning/pages/{page}.md` says what one route of the front does, its FRs grouped by zone of the page; `.planning/domain/{name}.md` what holds whatever the page (an entity's glossary and BRs, a rule with no page); `domain/app.md` the shell. Every change of behaviour, with a skill or without, updates its page or domain spec in the same commit as the code, or goes through a blueprint's `## Spec delta`, which `/selo-flow:build` merges at the end. Present tense, each fact once, ids append-only (a dropped one goes on the file's `Retired:` line). A refactor, a look, a fix restoring the specified behaviour: no spec change. A page spec with the line `Status: to bootstrap` is a stub: the first change to it writes the spec of what the page does today first (observed behaviour only), committed alone (`docs({page}): bootstrap spec`); `/selo-flow:setup specs {page}` does it on its own. The full conventions: `.claude/rules/planning.md` and selo's `rules.md`.
 
 Every commit that touches code carries a `Spec:` line in its body, as a second `-m`: `Spec: home +FR-18 ~FR-03 · todo ~BR-06`, `Spec: pending (.planning/blueprints/{file})` for a blueprint's stage, or `Spec: none ({reason})`. The plugin's commit hook checks the ids and warns when the line is missing.
 
-A work the user sees (a feature, a fix, a visible change), with a skill or without, adds one entry to `.planning/changelog.md` in its last commit: `- {Added|Changed|Fixed} — {one or two sentences from the user's side}`, under the version heading « Versioning » below says (not a date heading), newest first. One entry per work, never per commit; a refactor, tests, tooling or docs get none.
+A work the user sees (a feature, a fix, a visible change), with a skill or without, adds one entry to `.planning/changelog.md` in its last commit: `- {Added|Changed|Fixed} — {one or two sentences from the user's side}`, under today's `## {YYYY-MM-DD}` heading, newest first. One entry per work, never per commit; a refactor, tests, tooling or docs get none.
 <!-- selo:end specs -->
 
 <!-- selo:begin hard-rules -->
@@ -51,13 +51,13 @@ The done footer's recap line aims at 80 characters, 120 at most: the outcome, no
 
 ## Versioning
 
-This section overrides the date heading of selo's rules (« The changelog », « Where in the file ») and the Specs block above (its heading and, for a worktree's work, its file): `.planning/changelog.md` has one heading per version, `## {MAJOR.MINOR} — {YYYY-MM-DD}`, newest first, and one landing is one version, holding that work's entries. It also overrides the language of the Specs block and of selo's rules for the changelog: every entry, in `changelog.md` and in a fragment, is written in French, its kind « Ajouté », « Modifié » or « Corrigé » (`- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side}`), and the footer's `Changelog:` line gives it as written; entries written before with `Added`, `Changed` or `Fixed` still read (`project` BR-12).
+This section overrides the date heading of selo's rules (« The changelog », « Where in the file »), the Specs block above and `.claude/rules/planning.md` (their heading and, for a worktree's work, their file): `.planning/changelog.md` has one heading per version, `## {MAJOR.MINOR} — {YYYY-MM-DD}`, newest first, and one landing is one version, holding that work's entries. It also overrides the language of the Specs block, of `planning.md` and of selo's rules for the changelog: every entry, in `changelog.md` and in a fragment, is written in French, its kind « Ajouté », « Modifié » or « Corrigé » (`- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side}`), and the footer's `Changelog:` line gives it as written; entries written before with `Added`, `Changed` or `Fixed` still read (`project` BR-12).
 
 Read `.claude/rules/versioning.md` (the `VERSION` file, a worktree's fragment `.planning/changelog.d/{worktree}.md`, the bump of a commit on `main`, a landing's own steps) before writing a changelog entry, changing `VERSION` or landing.
 
 ## Landing
 
-The Commits block's « on the person's yes », for a landing, has three standing yeses: ` --yes` on the landing request Selo Ops sends (the person's click); « Merge automatique » on, the project's dev agent landing its « Prêt » entries by itself (`settings` BR-21, `dev-agent` BR-17); the person's `SELO_MODE=auto`. Anything else asks.
+The person's yes a landing needs (selo's `rules-landing.md`, « Who lands ») has three standing yeses: ` --yes` on the landing request Selo Ops sends (the person's click); « Merge automatique » on, the project's dev agent landing its « Prêt » entries by itself (`settings` BR-21, `dev-agent` BR-17); the person's `SELO_MODE=auto`. Anything else asks.
 
 ## Domain glossary
 

@@ -19,8 +19,6 @@ paths:
   mockups/
     {YYYY-MM-DD}-{name}.html  a static mockup on the front's skin (`/selo-flow:mockup`), committed by the lane that builds it
   changelog.md              what changed in the app, one entry per work landed
-  changelog.d/
-    {worktree}.md           a worktree's changelog entry until its landing folds it into changelog.md
   ideas.md
   technical-debt.md
 ```
@@ -38,20 +36,18 @@ The selo plugin's rules (`reference/rules.md`) hold the full conventions; the sk
 
 ## Blueprints
 
-One screen, written by `/selo-flow:blueprint`, approved once: the `## Spec delta` (`{slug} + FR-NN — …`, `{slug} ~ FR-NN — « before » → « after »`, `{slug} - FR-NN — « before »`), the Business decisions and Technical defaults, the Stages with their commit subjects, the Tests, the Progress. No pseudo-code, no file-level detail. `/selo-flow:build` runs it and merges the delta into the specs at the end; the specs are untouched until then. A blueprint is never edited after `Spec merged`; a new iteration is a new blueprint.
-
-A blueprint whose first lines say `Legacy:` is a 1.0 plan moved by `/selo-flow:setup update`: history, never built.
+One screen, written by `/selo-flow:blueprint` (its format: selo's `rules-blueprint.md`), approved once; `/selo-flow:build` runs it and merges its `## Spec delta` into the specs at the end; the specs are untouched until then. Never edited after `Spec merged`: a new iteration is a new blueprint. One with a `Legacy:` line is history, never built.
 
 ## Changelog: `.planning/changelog.md`
 
-What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch (a blueprint's, a fastlane's `feat` or `fix`, a change the user sees), carried by the work's last commit (a build's `spec merged`, a fastlane's last commit), never a commit of its own; a refactor, tests, tooling or docs get none. One heading per version, newest first, newest entry first under it. A work in a worktree writes its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), never in `changelog.md`; the landing's `scripts/bump-version.mjs` folds it under the new version's heading and deletes it (root `CLAUDE.md`, « Versioning »). A work committed straight on the base branch writes `changelog.md` itself:
+What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch (a blueprint's, a fastlane's `feat` or `fix`, a change the user sees), carried by the work's last commit (a build's `spec merged`, a fastlane's last commit), never a commit of its own; a refactor, tests, tooling or docs get none. Newest day first, newest entry first:
 
 ```
-## {MAJOR.MINOR} — {YYYY-MM-DD}
-- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}. ([blueprint](blueprints/{file}))
+## {YYYY-MM-DD}
+- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}. ([blueprint](blueprints/{file}))
 ```
 
-Entries are written in French, kinds included (root `CLAUDE.md`, « Versioning »); older entries with `Added`, `Changed` or `Fixed` still read. The blueprint link only for a blueprint's work. Never an endpoint, a table or a component. An entry is never rewritten: a later fix is a new entry. A conflict on this file at a landing (a work branched before fragments) keeps both entries, this work's first.
+The blueprint link only for a blueprint's work. Never an endpoint, a table or a component. An entry is never rewritten: a later fix is a new entry. A conflict on this file at a landing keeps both entries, this work's first.
 
 ## Images
 
