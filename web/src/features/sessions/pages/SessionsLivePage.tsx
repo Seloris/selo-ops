@@ -1382,6 +1382,11 @@ export function SessionsLivePage() {
       />
   );
 
+  const openNewSessionDialog = (folder: string | null, preset?: Partial<NewSessionForm>) => {
+    launch.reset();
+    setNewSession({ folder, ...(preset === undefined ? {} : { preset }) });
+  };
+
   // sessions-live FR-165: the context menu open, on a session's row or card, or an agent's; none on a launch not seen yet, on
   // a session gone, nor on an agent whose switch or reset runs when no session's id is left to copy.
   const menuTargetOf = ({ row }: RowMenu) => {
@@ -1389,9 +1394,11 @@ export function SessionsLivePage() {
     const session = sessions.find((s) => s.id === id);
     const agent = agentList.find((a) => agentKeyOf(a) === id || (session !== undefined && a.sessionId === session.id));
     const isAgentBusy = agent !== undefined && isSameAgent(agent, busyAgent);
-    const agentSessionId = agent?.sessionId != null && !sessions.some((s) => s.id === agent.sessionId && isLaunch(s)) ? agent.sessionId : null;
+    const agentSession = agent && sessions.find((s) => s.id === agent.sessionId);
+    const agentSessionId = agent && !(agentSession && isLaunch(agentSession)) ? agent.sessionId : null;
+    const parent = agentSession && !isLaunch(agentSession) && canAddSubSession(agentSession) ? agentSession : undefined;
     const hasItems = agent ? !isAgentBusy || agentSessionId !== null : session !== undefined && sessionMenuOf(session).length > 0;
-    return hasItems ? { session, agent, isAgentBusy, agentSessionId } : null;
+    return hasItems ? { session, agent, isAgentBusy, agentSessionId, onAddSubSession: parent && (() => openNewSessionDialog(parent.folder, subSessionPresetOf(parent))) } : null;
   };
   const menuTarget = rowMenu && menuTargetOf(rowMenu);
   // Its session gone from the list: closed for good, never back by itself.
@@ -1708,10 +1715,6 @@ export function SessionsLivePage() {
   };
   // Why the last start failed, for the « Nouvelle session » recap.
   const launchError = launch.error === null ? null : { code: launch.error instanceof LaunchFailure ? launch.error.code : null, message: launch.error.message };
-  const openNewSessionDialog = (folder: string | null, preset?: Partial<NewSessionForm>) => {
-    launch.reset();
-    setNewSession({ folder, ...(preset === undefined ? {} : { preset }) });
-  };
 
   // sessions-live FR-43: the header's button opens on the project of the most recently updated open session; one
   // outside selo has no project the export holds.

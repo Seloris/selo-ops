@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { ContextMenu, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
-import { ArchiveIcon, ChatIcon, CodeIcon, CopyIcon, OpenIcon, PinIcon, PromptIcon, RefreshIcon, RenameIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, ChatIcon, CodeIcon, CopyIcon, OpenIcon, PinIcon, PlusIcon, PromptIcon, RefreshIcon, RenameIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import type { Agent, Session } from "../data/sessionView.ts";
 import { AgentMenuItems, AgentResetConfirm } from "./AgentControls.tsx";
 import { replyKeyOf, type ReplyPlace } from "./InlineReply.tsx";
@@ -22,6 +22,7 @@ export function SessionMenu({
   agentSessionId,
   isOutdated,
   actions,
+  onAddSubSession,
   onClose,
 }: {
   menu: RowMenu;
@@ -32,6 +33,8 @@ export function SessionMenu({
   // FR-39: using a selo plugin « En retard ».
   isOutdated: boolean;
   actions: SessionActions;
+  // FR-102: « Ajouter une sous-session » of the dev agent's session, undefined when it is not offered.
+  onAddSubSession: (() => void) | undefined;
   onClose: () => void;
 }) {
   const [moreRef] = useState(() => ({ current: menu.row.querySelector<HTMLElement>("[data-agent-more]") ?? menu.row }));
@@ -98,6 +101,12 @@ export function SessionMenu({
     <ContextMenu x={menu.x} y={menu.y} closeLabel={t("sessions.more.close")} panelLabel={t("sessions.actions.more")} onClose={close}>
       {agent ? (
         <>
+          {!isAgentBusy && onAddSubSession && (
+            <>
+              <DropdownItem icon={<PlusIcon />} label={t("sessions.actions.addSubSession")} hint={actions.agents.off} disabled={actions.agents.off !== null} onSelect={pick(onAddSubSession)} />
+              <DropdownSeparator />
+            </>
+          )}
           {!isAgentBusy && <AgentMenuItems agent={agent} actions={actions.agents} onDone={close} onAskReset={() => setAskingReset(true)} />}
           {!isAgentBusy && agentSessionId !== null && <DropdownSeparator />}
           {agentSessionId !== null && <DropdownItem icon={<CopyIcon />} label={t("sessions.actions.copyId")} onSelect={pick(() => actions.onCopyId({ id: agentSessionId }))} />}
