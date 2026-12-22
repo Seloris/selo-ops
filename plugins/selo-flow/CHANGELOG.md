@@ -2,6 +2,17 @@
 
 Why each rule of the process exists. A rule changes with the case that motivated it; the entry says which. Newest first.
 
+## 2026-12-22 — selo-flow 3.26.0: what a commit says under its subject, the person's choice per project (Selo Ops #297)
+
+Every commit selo makes carried the stages, the decisions and the choices in its body: a good trace for some projects, noise in the history of others. The length is now a setting, for all the person's projects or for one.
+
+- **`SELO_COMMIT_MESSAGE`** (`settings.mjs`: `commitMessage`): `detailed` (default, nothing changes), `short` (one or two lines) or `subject` (nothing under the subject); an unknown value is `detailed`.
+- **The `Spec:` line stays** at every level where the project's commits carry one, and so do a companion's `Code:` line and the trailers, none counted: the commit hook, `spec-check` and the landing read them as before.
+- **Rules**: `rules.md` **Commits**, **The message style**, over every body a rule or a skill describes; the decisions and the conflicts resolved that a shorter message leaves out go in the report, and `resync` takes no ` --note`. A shorter style only shortens: a body the team's convention requires stays.
+- **Every agent hears it** (`instructions.mjs`, on `SessionStart` and `SubagentStart`): `short` or `subject` adds one paragraph in any selo project, attached or detached, so that a commit made without a skill follows it too.
+
+Version 3.26.0.
+
 ## 2026-12-22 — selo-flow 3.25.0: an effort per role, and one for a review (Selo Ops #300)
 
 The person sets which model each role runs on, never how hard it thinks: a planner worth a high effort and a runner that needs none ran on the same level, the session's. The effort is now a setting per role, as the model is.
