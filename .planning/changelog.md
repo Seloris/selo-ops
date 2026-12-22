@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.171 — 2026-12-22
+
+- Ajouté — Dans Réglages, « Modèles des agents » a un second menu par rôle, l'effort, de « Faible » à « Maximal » (« Selon Claude Code » par défaut) : tu fais réfléchir davantage l'agent qui planifie, par exemple, et moins celui qui exécute. Pour les relectures d'un seul travail, `--effort {niveau}` demande un autre effort, comme `--model` un autre modèle. ([blueprint](blueprints/2026-12-22-effort-per-task.md))
+- Ajouté — « Mettre à jour » lance la mise à jour selo d'un projet « En retard » depuis sa carte ou ses réglages, et « Tout mettre à jour » celle de tous dans Réglages ; chaque session attend ton oui avant son commit. Les plugins selo installés se mettent à jour tout seuls après chaque merge, et un échec s'affiche sous l'en-tête. ([blueprint](blueprints/2026-12-22-plugin-publication.md))
+
 ## 0.170 — 2026-12-22
 
 - Ajouté — « Verbosité des agents » dans Réglages : tu choisis des réponses concises, normales ou avec explications pour toutes tes sessions, et chaque projet peut garder ce choix (« Hérité ») ou prendre le sien.
