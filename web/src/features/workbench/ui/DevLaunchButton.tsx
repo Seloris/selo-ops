@@ -2,19 +2,20 @@ import { useState, type ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
-import { BranchIcon, CheckIcon, CommitIcon, LaneIcon, MockupIcon, ModelIcon, NoBrowserIcon, QuestionMarkIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, CheckIcon, CommitIcon, GaugeIcon, LaneIcon, MockupIcon, ModelIcon, NoBrowserIcon, QuestionMarkIcon } from "../../../shared/ui/icons.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
 import { launchModelOf, modelLabel, optionOf, presetModelOptions } from "../../settings/ui/launchModels.ts";
-import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, GRILL_FLAG, heldModelReason, initialModeOf, isModeShut, orchestratorLaunchOf, type DevLane, type LaunchMode, type DevLaunch, type DevLaunchDefaults, type DevLaunchForm, type DevPlace } from "./devLaunch.ts";
+import { effortLabel } from "../../settings/ui/settingsForm.ts";
+import { devLaunchFlags, devLaunchOf, effortSummaryOf, EMPTY_DEV_LAUNCH, GRILL_FLAG, heldEffortReason, heldModelReason, initialModeOf, isModeShut, orchestratorLaunchOf, type DevLane, type LaunchMode, type DevLaunch, type DevLaunchDefaults, type DevLaunchForm, type DevPlace } from "./devLaunch.ts";
 import styles from "./DevLaunchButton.module.css";
 
 // `workbench` FR-53: a dev launch button made double: its main part launches with the defaults (`launch` undefined), its
-// chevron opens the launch settings of this launch only, reset at each opening. `isDetailsOnly`: Modèle, single commit,
+// chevron opens the launch settings of this launch only, reset at each opening. `isDetailsOnly`: Modèle, Effort, single commit,
 // no browser and the grill alone (an « Action suivante », sessions-live FR-149, whose command holds the lane). `isBlocked`: focusable, its reason
 // read (`sessions-live` FR-107), the menu shut; `disabled`: both parts disabled. `place`: an « Action suivante » (sessions-live
-// FR-149), launched where FR-66 says, « Modèle » held in this session.
+// FR-149), launched where FR-66 says, « Modèle » and « Effort » held in this session.
 export function DevLaunchButton({
   label,
   icon,
@@ -81,10 +82,13 @@ export function DevLaunchButton({
   const isOrchestrator = orchestrator !== undefined && mode === "orchestrator";
   const launch = defaults && (isOrchestrator ? orchestratorLaunchOf(form, defaults) : devLaunchOf(form, defaults, picked));
   const modelHeld = heldModelReason(picked);
-  // The options as pilot reads them, then the model.
+  const effortHeld = heldEffortReason(picked);
+  const effortSummary = defaults ? effortSummaryOf(launch, defaults) : null;
+  // The options as pilot reads them, then the model and the effort.
   const tail = [
     devLaunchFlags(launch).join(" "),
     ...(launch?.model === undefined || defaults === undefined ? [] : [modelLabel(launch.model, defaults.claudeCodeModel)]),
+    ...(effortSummary === null ? [] : [effortSummary]),
     ...(launch?.checkout ? [t("workbench.devLaunch.checkoutSummary")] : []),
   ].filter((part) => part !== "");
   const lanes: { value: DevLane; label: string; disabled?: boolean; title?: string }[] = [
@@ -216,6 +220,26 @@ export function DevLaunchButton({
               </Select>
             </label>
             {modelHeld !== null && <p className={styles.held}>{modelHeld}</p>}
+            <label className={styles.model}>
+              <span className={styles.name}>
+                <GaugeIcon />
+                {t("workbench.devLaunch.effort")}
+              </span>
+              <Select
+                value={effortHeld !== null ? "" : (form.effort ?? "")}
+                disabled={effortHeld !== null}
+                title={effortHeld ?? undefined}
+                onChange={(event) => set({ effort: defaults.efforts.find((e) => e === event.target.value) })}
+              >
+                <option value="">{t("settings.model.preset", { model: t("settings.effort.claudeCode") })}</option>
+                {defaults.efforts.map((effort) => (
+                  <option key={effort} value={effort}>
+                    {effortLabel(effort, defaults)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            {effortHeld !== null && <p className={styles.held}>{effortHeld}</p>}
             {!isOrchestrator && (
               <>
                 <div className={styles.row}>
@@ -252,9 +276,10 @@ export function DevLaunchButton({
               {isOrchestrator ? (
                 <p className={styles.summary}>
                   {t("workbench.devLaunch.orchestratorSummary", { project: orchestrator.project, subject: orchestrator.subject })} <b>{t("workbench.devLaunch.orchestratorRules")}</b>
+                  {effortSummary !== null && ` · ${effortSummary}`}
                 </p>
               ) : typeof summary === "function" ? (
-                <p className={styles.summary}>{summary(launch, picked)}</p>
+                <p className={styles.summary}>{[summary(launch, picked), effortSummary].filter((part) => part !== null).join(" · ")}</p>
               ) : (
                 <p className={styles.summary}>
                   {summary}

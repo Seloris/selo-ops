@@ -4,7 +4,7 @@ import { registry } from "../../shared/openapi.js";
 import { attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
 import { sheetSummarySchema } from "../question-sheets/question-sheets.schema.js";
-import { agentModelSchema, launchModelSchema } from "../settings/settings.models.js";
+import { agentModelSchema, launchEffortSchema, launchModelSchema } from "../settings/settings.models.js";
 import { TODO_ID } from "../todos/todos.file.js";
 import { REVIEW_KINDS, type ExportRun } from "./sessions.export.js";
 
@@ -472,6 +472,7 @@ export const devLaunchSchema = z
     lane: z.enum(["fastlane", "blueprint"]).optional(),
     mockup: z.literal(true).optional(),
     model: launchModelSchema.optional(),
+    effort: launchEffortSchema.optional(),
     singleCommit: z.literal(true).optional(),
     noBrowser: z.literal(true).optional(),
     checkout: z.literal(true).optional(),

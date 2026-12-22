@@ -205,6 +205,7 @@ function launchLineOf(launch: DevLaunch | undefined): string | null {
         ]
       : []),
     ...(launch.model === undefined ? [] : [`"model":${JSON.stringify(launch.model)} added to launch_child's arguments`]),
+    ...(launch.effort === undefined ? [] : [`"effort":${JSON.stringify(launch.effort)} added to launch_child's arguments`]),
   ];
   return parts.length === 0 ? null : `Launch choices the person made, in place of your own: ${parts.join("; ")}. Choose the rest as your first rule says.`;
 }

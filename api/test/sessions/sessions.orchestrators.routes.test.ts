@@ -792,14 +792,14 @@ describe("orchestrator events", () => {
       await holding();
 
       // Act
-      const res = await second().expect(202);
+      const res = await second({ effort: "high" }).expect(202);
 
       // Assert
       expect(res.body).toMatchObject({ id: null, sessionId: null, queuedAfter: CHILD_ID });
       expect(ctx.launches).toHaveLength(2);
       const [held] = (await chains())[ORCHESTRATOR_ID] ?? [];
       expect(held).toMatchObject({ afterSessionId: CHILD_ID, touches: ["todo"] });
-      expect(JSON.parse(held!.work.replace(/^launch_child /, ""))).toEqual({ projectId: rootKeyOf(root), folder: root, command: "/selo-flow:pilot Trie les tags --worktree --questions none", title: "Trie les tags", isAutoMode: true, touches: ["todo"] });
+      expect(JSON.parse(held!.work.replace(/^launch_child /, ""))).toEqual({ projectId: rootKeyOf(root), folder: root, command: "/selo-flow:pilot Trie les tags --worktree --questions none", title: "Trie les tags", isAutoMode: true, effort: "high", touches: ["todo"] });
     });
 
     it.each([

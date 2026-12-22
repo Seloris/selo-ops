@@ -249,11 +249,11 @@ describe("tickets", () => {
       await create({ type: "dev", title: "Export", fields: { description: "En Markdown" } });
 
       // Act
-      const launched = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`).send({ launch: { lane: "blueprint", model: "haiku" } });
+      const launched = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`).send({ launch: { lane: "blueprint", model: "haiku", effort: "high" } });
 
       // Assert
       expect(launched.status).toBe(200);
-      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "#1 Export: En Markdown", bugId: null, ticketId: 1, launch: { lane: "blueprint", model: "haiku" } } }] });
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "#1 Export: En Markdown", bugId: null, ticketId: 1, launch: { lane: "blueprint", model: "haiku", effort: "high" } } }] });
     });
 
     it("hands an idea as it is, its text and scope with its number and choices, once, the ticket becoming a dev (BR-17)", async () => {

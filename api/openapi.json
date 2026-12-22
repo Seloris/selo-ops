@@ -3504,6 +3504,9 @@
           "model": {
             "$ref": "#/components/schemas/LaunchModel"
           },
+          "effort": {
+            "$ref": "#/components/schemas/LaunchEffort"
+          },
           "singleCommit": {
             "type": "boolean",
             "enum": [
@@ -3542,6 +3545,16 @@
           "haiku",
           "fable",
           null
+        ]
+      },
+      "LaunchEffort": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
         ]
       },
       "FileSummary": {
@@ -4307,6 +4320,9 @@
           },
           "model": {
             "$ref": "#/components/schemas/LaunchModel"
+          },
+          "effort": {
+            "$ref": "#/components/schemas/LaunchEffort"
           },
           "attachments": {
             "type": "array",
@@ -15317,7 +15333,7 @@
     },
     "/v1/sessions/{id}/recreate": {
       "post": {
-        "summary": "Archive a session (a CLI one stopped first), then start its first prompt again in its folder, with its name, auto mode, model family and parent; with mode continue, the session first asked for its handover, which the new first prompt carries (the answer waits for it, 5 minutes at most)",
+        "summary": "Archive a session (a CLI one stopped first), then start its first prompt again in its folder, with its name, auto mode, model family, effort and parent; with mode continue, the session first asked for its handover, which the new first prompt carries (the answer waits for it, 5 minutes at most)",
         "parameters": [
           {
             "schema": {
@@ -21539,6 +21555,9 @@
                   },
                   "model": {
                     "$ref": "#/components/schemas/LaunchModel"
+                  },
+                  "effort": {
+                    "$ref": "#/components/schemas/LaunchEffort"
                   },
                   "attachments": {
                     "type": "array",

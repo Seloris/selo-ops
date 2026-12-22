@@ -45,14 +45,16 @@ describe("nextTargetOf", () => {
   const request = { folder: "C:/repo/.claude/worktrees/w", command: "/selo-flow:review --single-commit", title: "Relire", isAutoMode: true };
   const source = { sessionId: "s1", runId: "r1" };
 
-  it("hands the command to the dev agent with its run and folder, the model only when one is chosen", () => {
+  it("hands the command to the dev agent with its run and folder, the model and the effort only when chosen", () => {
     expect(nextTargetOf("devAgent", request, source, undefined)).toEqual({ kind: "devAgent", work: { request: request.command, source, folder: request.folder } });
-    expect(nextTargetOf("devAgent", request, source, "opus")).toEqual({ kind: "devAgent", work: { request: request.command, source, folder: request.folder, launch: { model: "opus" } } });
+    expect(nextTargetOf("devAgent", request, source, { model: "opus", noBrowser: true })).toEqual({ kind: "devAgent", work: { request: request.command, source, folder: request.folder, launch: { model: "opus" } } });
+    expect(nextTargetOf("devAgent", request, source, { effort: "high" })).toEqual({ kind: "devAgent", work: { request: request.command, source, folder: request.folder, launch: { effort: "high" } } });
+    expect(nextTargetOf("devAgent", request, source, { noBrowser: true })).toEqual({ kind: "devAgent", work: { request: request.command, source, folder: request.folder } });
   });
 
   it("starts an orchestrator for « Dans un orchestrateur », a plain new session otherwise", () => {
     expect(nextTargetOf("orchestrator", request, source, undefined)).toEqual({ kind: "session", body: { ...request, source, isOrchestrator: true } });
-    expect(nextTargetOf("new", request, source, null)).toEqual({ kind: "session", body: { ...request, source, model: null } });
+    expect(nextTargetOf("new", request, source, { model: null, effort: "low" })).toEqual({ kind: "session", body: { ...request, source, model: null, effort: "low" } });
   });
 });
 

@@ -253,7 +253,7 @@ export const ticketAttachSchema = z.strictObject({ sessionId: z.string().min(1).
 
 export const ticketParamsSchema = projectParamsSchema.extend({ ticketId: z.string().regex(/^\d{1,6}$/).transform(Number) });
 // `dev-agent` BR-12: the launch choices of the button's menu (`workbench` FR-53); no body launches with the dev agent's own.
-// `ticket` BR-24: `mode: "orchestrator"` starts an orchestrator instead, `launch.model` alone read.
+// `ticket` BR-24: `mode: "orchestrator"` starts an orchestrator instead, `launch.model` and `launch.effort` alone read.
 export const ticketLaunchSchema = z.strictObject({ launch: devLaunchSchema.optional(), mode: z.literal("orchestrator").optional() }).optional();
 
 const problem = (description: string) => ({ description, content: { "application/problem+json": { schema: problemDetailsSchema } } });

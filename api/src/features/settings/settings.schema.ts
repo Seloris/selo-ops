@@ -3,16 +3,15 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
-import { agentModelSchema, archivedDaysSchema, editorSchema, launchModelSchema, MODELS, quotaThresholdSchema, soundsSchema, ticketModelSchema } from "./settings.models.js";
+import { agentModelSchema, archivedDaysSchema, editorSchema, EFFORTS, launchModelSchema, MODELS, quotaThresholdSchema, soundsSchema, ticketModelSchema } from "./settings.models.js";
 
-// Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES, EFFORTS): keep in step with it (`settings` BR-02).
+// Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES): keep in step with it (`settings` BR-02).
 export const PRESETS = {
   standard: { planner: "opus", implementer: "opus", reviewer: "opus", runner: "haiku", explorer: "haiku" },
   lean: { planner: "opus", implementer: "sonnet", reviewer: "opus", runner: "haiku", explorer: "haiku" },
 } as const;
 export const DEFAULT_PRESET = "standard";
 export const ROLES = ["planner", "implementer", "reviewer", "runner", "explorer"] as const;
-export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 // The `SELO_` keys of the `env` block Selo Ops shows and writes, in the order the window lists them.
 export const SETTING_KEYS = [

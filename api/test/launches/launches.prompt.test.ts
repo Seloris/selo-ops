@@ -282,7 +282,7 @@ describe("devAgentInstructionsOf", () => {
     const text = devAgentInstructionsOf(place);
 
     // Assert
-    expect(text).toContain('a request of the person to develop, fix or change something first becomes a ticket, this rule coming before the first one: create_ticket, its `type` dev or bug, its `title` the work in one line, its `fields` the fiche from the person\'s words (a dev\'s `description`, a bug\'s `steps`, `expected`, `observed`), then launch_ticket with its id and, as "launch", the launch choices the person\'s words name (lane, mockup, model, singleCommit, noBrowser)');
+    expect(text).toContain('a request of the person to develop, fix or change something first becomes a ticket, this rule coming before the first one: create_ticket, its `type` dev or bug, its `title` the work in one line, its `fields` the fiche from the person\'s words (a dev\'s `description`, a bug\'s `steps`, `expected`, `observed`), then launch_ticket with its id and, as "launch", the launch choices the person\'s words name (lane, mockup, model, effort, singleCommit, noBrowser)');
     expect(text).toContain("a review, an analysis, a question or a research, a request about a subject one of your children already carries (it goes back to that child, as step 1 says), and a handed work (it already carries its ticket), create none");
   });
 

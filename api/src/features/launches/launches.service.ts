@@ -17,7 +17,7 @@ import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, handoverOf, handoverPartOf, handoverRequestOf, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { SessionParent } from "../sessions/sessions.table.js";
 import { launchSessionSchema, WORK_COMMAND, type LaunchedSession, type LaunchSession, type RecreateSession } from "./launches.schema.js";
-import { MODELS } from "../settings/settings.models.js";
+import { launchEffortSchema, MODELS } from "../settings/settings.models.js";
 import type { UsageService } from "../usage/usage.service.js";
 
 // `session` BR-78: the worktree a follow-up goes on in (its folder, or `--worktree {name}` in its command) is that of the
@@ -227,7 +227,7 @@ export function createLaunchService({
     try {
       const { request, options } = exchange === null ? { request: launchCommand, options: null } : optionsApart(launchCommand);
       const command = [request, exchange, options, instructions].filter((part) => part !== null).join("\n\n");
-      ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, ...(input.isRaw === true ? { isRaw: true } : {}), model, ...(disallowedTools === undefined ? {} : { disallowedTools }) }));
+      ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, ...(input.isRaw === true ? { isRaw: true } : {}), model, ...(input.effort === undefined ? {} : { effort: input.effort }), ...(disallowedTools === undefined ? {} : { disallowedTools }) }));
     } catch (error) {
       throw launchFailureOf(error);
     }
@@ -404,6 +404,7 @@ export function createLaunchService({
     const handover = mode === "continue" ? await askHandover(old) : null;
     await sessions.archive(id);
     const model = MODELS.find((m) => old.model?.includes(m) === true);
+    const effort = launchEffortSchema.safeParse(old.effort).data;
     const { request, options } = optionsApart(command.data);
     const input: LaunchSession = {
       folder: old.folder,
@@ -411,6 +412,7 @@ export function createLaunchService({
       title: old.request === "" ? command.data.slice(0, 2_000) : old.request,
       isAutoMode: old.permissionMode === "auto",
       ...(model === undefined ? {} : { model }),
+      ...(effort === undefined ? {} : { effort }),
       ...(old.name === null ? {} : { name: old.name }),
       ...(old.parentId === null ? {} : { parentSessionId: old.parentId }),
       // Checked above: the old session is archived already.

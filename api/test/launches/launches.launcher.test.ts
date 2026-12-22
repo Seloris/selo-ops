@@ -84,6 +84,17 @@ describe("launchArgsOf with a model", () => {
   });
 });
 
+describe("launchArgsOf with an effort", () => {
+  it("names the effort before the command, and none by default (`session` BR-50)", () => {
+    // Act
+    const args = launchArgsOf({ ...input, model: "sonnet", effort: "xhigh" });
+
+    // Assert
+    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--settings", NO_ISOLATION, "--model", "sonnet", "--effort", "xhigh", "/selo-flow:pilot Ajoute un tag"]);
+    expect(launchArgsOf(input)).not.toContain("--effort");
+  });
+});
+
 describe("launchArgsOf with disallowed tools", () => {
   it("refuses the tools in one argument, so that the variadic option never swallows the command, and names none by default", () => {
     // Act

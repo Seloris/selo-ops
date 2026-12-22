@@ -118,16 +118,18 @@ describe("eventsPromptOf", () => {
     expect(prompt).toContain('"attachments":["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] added to launch_child\'s arguments and each [attached: …] reference of the work kept whole right after the request in its command, before any flag');
   });
 
-  it("gives a work's launch choices as the options and the model of its child, in pilot's order (`dev-agent` BR-12)", () => {
+  it("gives a work's launch choices as the options, the model and the effort of its child, in pilot's order (`dev-agent` BR-12)", () => {
     // Act
     const { prompt } = eventsPromptOf([
-      { work: { request: "Exporte", bugId: null, launch: { lane: "blueprint", mockup: true, singleCommit: true, noBrowser: true, model: "sonnet" } } },
+      { work: { request: "Exporte", bugId: null, launch: { lane: "blueprint", mockup: true, singleCommit: true, noBrowser: true, model: "sonnet", effort: "high" } } },
       { work: { request: "Corrige", bugId: null, launch: { model: null } } },
+      { work: { request: "Range", bugId: null, launch: { effort: "max" } } },
     ], API);
 
     // Assert
-    expect(prompt).toContain("   Launch choices the person made, in place of your own: the options --mockup --blueprint --single-commit --no-browser, in that order before --worktree; \"model\":\"sonnet\" added to launch_child's arguments. Choose the rest as your first rule says.");
+    expect(prompt).toContain("   Launch choices the person made, in place of your own: the options --mockup --blueprint --single-commit --no-browser, in that order before --worktree; \"model\":\"sonnet\" added to launch_child's arguments; \"effort\":\"high\" added to launch_child's arguments. Choose the rest as your first rule says.");
     expect(prompt).toContain('   Launch choices the person made, in place of your own: "model":null added to launch_child\'s arguments. Choose the rest as your first rule says.');
+    expect(prompt).toContain('   Launch choices the person made, in place of your own: "effort":"max" added to launch_child\'s arguments. Choose the rest as your first rule says.');
   });
 
   it("tells the dev agent to drop --worktree and start in the project's checkout when the person chose it (`dev-agent` BR-12)", () => {

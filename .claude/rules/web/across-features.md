@@ -52,7 +52,7 @@ The only imports from another feature, by the page or feature that reads, then b
 - **projects:** `useProjectsQuery` for its project; the journal, `ChangelogTimeline`, `useProjectChangelogQuery`, `useChangelogLinksQuery` and `localDay` of `changelog.ts` (workbench FR-12); `projectsKeys`, whose queries its mutations read again.
 - **settings:**
   - `useProjectSettingsQuery` and `useShownProjectQuestions`: its project's selo settings, its « Revue » in the header (workbench FR-01). `newSessionBlock` (workbench FR-30, FR-39).
-  - `useCliLaunchQuery` and `launchModelsOf` of `launchModels.ts`: the recap's « Modèle » (sessions-live FR-61), and `seloOps.ticketModel` for « Analyse en cours avec {modèle}… » (workbench FR-47). `effectiveModel` of `launchModels.ts`: the « Nouveau ticket » entry.
+  - `useCliLaunchQuery` and `launchModelsOf` of `launchModels.ts`: the recap's « Modèle » (sessions-live FR-61), and `seloOps.ticketModel` for « Analyse en cours avec {modèle}… » (workbench FR-47). `effectiveModel` of `launchModels.ts`: the « Nouveau ticket » entry. `effortLabel` and the `Catalog` type of `settingsForm.ts`: a dev launch's « Effort » (workbench FR-53).
 - **sessions:**
   - `useSessionsQuery` (its `agents`): the dev agent, also for « Lancer un dev » (workbench FR-48).
   - `useOlderArchivedQuery` and `withOlderArchived` of `sessionView.ts`: the older archived sessions, for a ticket's sessions and a PR's developer (`session` BR-64).

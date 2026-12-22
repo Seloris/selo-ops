@@ -127,7 +127,7 @@ export const roleKey = (role: Role) => `SELO_MODEL_${role.toUpperCase()}` as Set
 const effortKey = (role: Role) => `SELO_EFFORT_${role.toUpperCase()}` as SettingKey;
 
 // `settings` BR-02: an effort's name; a level the menu does not offer goes by its own.
-export const effortLabel = (effort: string, catalog: Catalog) => ((catalog.efforts as string[]).includes(effort) ? t(`settings.effort.${effort}` as MessageKey) : effort);
+export const effortLabel = (effort: string, catalog: Pick<Catalog, "efforts">) => ((catalog.efforts as string[]).includes(effort) ? t(`settings.effort.${effort}` as MessageKey) : effort);
 // app FR-09: the levels offered, then the one the file holds when it is another, so that it shows and can be chosen back.
 export const effortOptions = (held: string, catalog: Catalog): string[] => (held === "" || (catalog.efforts as string[]).includes(held) ? catalog.efforts : [...catalog.efforts, held]);
 

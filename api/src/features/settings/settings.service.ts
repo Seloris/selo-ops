@@ -5,11 +5,10 @@ import type { VaultService } from "../life/life.vault.js";
 import type { RemoteService } from "../remote/remote.service.js";
 import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
-import { ARCHIVED_DAYS_KEY, archivedDaysOf, AUTO_CLEANUP_KEY, EDITOR_KEY, editorOf, isAutoCleanupOf, MODELS, QUOTA_THRESHOLD_KEY, quotaThresholdOf, SOUNDS_KEY, soundsOf, TICKET_MODEL_KEY, ticketModelOf } from "./settings.models.js";
+import { ARCHIVED_DAYS_KEY, archivedDaysOf, AUTO_CLEANUP_KEY, EDITOR_KEY, editorOf, EFFORTS, isAutoCleanupOf, MODELS, QUOTA_THRESHOLD_KEY, quotaThresholdOf, SOUNDS_KEY, soundsOf, TICKET_MODEL_KEY, ticketModelOf } from "./settings.models.js";
 import {
   CHOICE_IDS,
   DEFAULT_PRESET,
-  EFFORTS,
   FLOW_KEYS,
   FLOW_LEVELS,
   type FlowLevels,

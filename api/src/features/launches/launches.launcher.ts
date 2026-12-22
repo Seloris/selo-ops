@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { ClaudeProcessError, runClaude, type Spawn } from "../../shared/claude.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
+import type { LaunchEffort } from "../settings/settings.models.js";
 
 // `session` BR-24: a Claude Code session started in the background with Remote Control on, in the folder it starts in,
 // under the session id Claude Code gives it; the selo plugins' hooks export it like any other session.
@@ -32,6 +33,8 @@ export interface LaunchInput {
   isRaw?: boolean;
   // `session` BR-50: the model alias `--model` takes, null for none (Claude Code's own `model` setting, else its default).
   model: string | null;
+  // `session` BR-50: the level `--effort` takes for the whole session, absent for none (Claude Code's own settings).
+  effort?: LaunchEffort;
   // `researcher` BR-03: Claude Code's tools refused to the session (`--disallowedTools`), none by default.
   disallowedTools?: string[];
 }
@@ -79,13 +82,14 @@ const NO_ISOLATION = JSON.stringify(ISOLATION);
 const RAW = JSON.stringify({ ...ISOLATION, enabledPlugins: { "selo-flow@selo": false }, skipDangerousModePermissionPrompt: true });
 
 // `--bg` picks the session id itself and ignores `--session-id`.
-export function launchArgsOf({ name, command, isAutoMode, isRaw = false, model, disallowedTools = [] }: Omit<LaunchInput, "cwd">): string[] {
+export function launchArgsOf({ name, command, isAutoMode, isRaw = false, model, effort, disallowedTools = [] }: Omit<LaunchInput, "cwd">): string[] {
   return [
     "--bg",
     ...["--remote-control", name],
     ...["--settings", isRaw ? RAW : NO_ISOLATION],
     ...(isRaw ? ["--permission-mode", "bypassPermissions"] : isAutoMode ? ["--permission-mode", "auto"] : []),
     ...(model === null ? [] : ["--model", model]),
+    ...(effort === undefined ? [] : ["--effort", effort]),
     // `--disallowedTools` is variadic: as a separate argument it would take the command as one more tool, the session
     // then starting idle with no prompt (« Bloquée au démarrage », a research never answered).
     ...(disallowedTools.length === 0 ? [] : [`--disallowedTools=${disallowedTools.join(",")}`]),

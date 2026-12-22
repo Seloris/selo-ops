@@ -3790,7 +3790,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Archive a session (a CLI one stopped first), then start its first prompt again in its folder, with its name, auto mode, model family and parent; with mode continue, the session first asked for its handover, which the new first prompt carries (the answer waits for it, 5 minutes at most) */
+        /** Archive a session (a CLI one stopped first), then start its first prompt again in its folder, with its name, auto mode, model family, effort and parent; with mode continue, the session first asked for its handover, which the new first prompt carries (the answer waits for it, 5 minutes at most) */
         post: {
             parameters: {
                 query?: never;
@@ -9821,6 +9821,7 @@ export interface paths {
                         ticketId?: number;
                         ticketProjectId?: string;
                         model?: components["schemas"]["LaunchModel"];
+                        effort?: components["schemas"]["LaunchEffort"];
                         attachments?: string[];
                         isQuotaOverride?: boolean;
                         touches?: string[];
@@ -12597,6 +12598,7 @@ export interface components {
             /** @enum {boolean} */
             mockup?: true;
             model?: components["schemas"]["LaunchModel"];
+            effort?: components["schemas"]["LaunchEffort"];
             /** @enum {boolean} */
             singleCommit?: true;
             /** @enum {boolean} */
@@ -12608,6 +12610,8 @@ export interface components {
         };
         /** @enum {string|null} */
         LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
+        /** @enum {string} */
+        LaunchEffort: "low" | "medium" | "high" | "xhigh" | "max";
         FileSummary: {
             isAvailable: boolean;
             files: {
@@ -12773,6 +12777,7 @@ export interface components {
             ticketId?: number;
             ticketProjectId?: string;
             model?: components["schemas"]["LaunchModel"];
+            effort?: components["schemas"]["LaunchEffort"];
             attachments?: string[];
             isQuotaOverride?: boolean;
             touches?: string[];

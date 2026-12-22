@@ -9,6 +9,11 @@ export const launchModelSchema = z.enum(MODELS).nullable().meta({ id: "LaunchMod
 export const agentModelSchema = z.enum([...MODELS, "default"]).nullable().meta({ id: "AgentModel" });
 export type LaunchModel = z.infer<typeof launchModelSchema>;
 export type AgentModel = z.infer<typeof agentModelSchema>;
+// `settings` BR-02: the efforts Claude Code takes, copied from the selo plugin's scripts/manifest.mjs (EFFORTS): keep in
+// step with it. `session` BR-50: the one a launch names, as `--effort` takes it.
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export const launchEffortSchema = z.enum(EFFORTS).meta({ id: "LaunchEffort" });
+export type LaunchEffort = z.infer<typeof launchEffortSchema>;
 
 // `settings` BR-14: the model of a ticket's intake (`ticket` BR-03).
 export const TICKET_MODELS = ["haiku", "sonnet"] as const;

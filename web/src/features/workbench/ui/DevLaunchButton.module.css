@@ -105,15 +105,24 @@
   padding-left: 18px;
 }
 
+/* « Modèle » and « Effort »: the menus aligned, whatever the label's width. */
 .model {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   padding: 4px 10px 6px;
 }
 
-/* sessions-live FR-149: why « Modèle » is held. */
+/* A phone: the label above its menu, whose « par défaut » choice would be cut beside it. */
+@media (max-width: 480px) {
+  .model {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+/* sessions-live FR-149: why « Modèle » or « Effort » is held. */
 .held {
   margin: -4px 0 4px;
   padding: 0 10px;

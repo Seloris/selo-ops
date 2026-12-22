@@ -978,8 +978,8 @@ export function createTicketService({
     // before becomes a dev.
     // BR-15: once more while it stalls, its new session recorded in place of the old one, which its history keeps.
     // `handedToProjectId`: the other project whose dev agent got the work (a bug's fix, `bug-monitor` BR-17), else null.
-    // BR-24: `mode` "orchestrator" hands it to an orchestrator Selo Ops starts, with or without a dev agent, on the model of
-    // `launch` alone; BR-25: once more while it stalls, through a reply to the same orchestrator while it is not gone.
+    // BR-24: `mode` "orchestrator" hands it to an orchestrator Selo Ops starts, with or without a dev agent, on the model and
+    // the effort of `launch` alone; BR-25: once more while it stalls, through a reply to the same orchestrator while it is not gone.
     async launch(projectId: string, id: number, launch?: DevLaunch, mode?: "orchestrator"): Promise<{ ticket: TicketView; handedToProjectId: string | null }> {
       const root = projects.rootOf(projectId);
       const ticket = find(root, id);
@@ -1021,6 +1021,7 @@ export function createTicketService({
                 ...("origin" in origin ? { bugId: origin.origin.key } : {}),
                 ...(files.length === 0 ? {} : { attachments: files }),
                 ...(launch?.model === undefined ? {} : { model: launch.model }),
+                ...(launch?.effort === undefined ? {} : { effort: launch.effort }),
               });
           handed = { sessionId, workProjectId: handedToProjectId, launchMode: "orchestrator" };
         } else {

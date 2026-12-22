@@ -87,13 +87,13 @@ describe("a ticket launched as an orchestrator", () => {
         (await request(ctx.app).post("/v1/attachments?anyType=true").set("Content-Type", "application/octet-stream").set("X-File-Name", encodeURIComponent(name)).send(Buffer.from(content)).expect(201)).body,
       );
 
-    it("starts one orchestrator in a project with no dev agent, named and asked with the ticket's fiche and files, on the model chosen alone, then refuses a second launch", async () => {
+    it("starts one orchestrator in a project with no dev agent, named and asked with the ticket's fiche and files, on the model and effort chosen alone, then refuses a second launch", async () => {
       // Arrange
       const log = await uploadAny("trace", "trace.log");
       await request(ctx.app).post(`/v1/projects/${id}/tickets`).send({ type: "dev", title: "Export", fields: { description: "En Markdown" }, attachments: [log.id] }).expect(201);
 
       // Act
-      const launched = await launch({ mode: "orchestrator", launch: { model: "haiku", lane: "blueprint" } });
+      const launched = await launch({ mode: "orchestrator", launch: { model: "haiku", effort: "high", lane: "blueprint" } });
       const again = await launch();
 
       // Assert
@@ -101,7 +101,7 @@ describe("a ticket launched as an orchestrator", () => {
       expect(launched.body).toMatchObject({ status: "framing", sessionId: LAUNCHED_SESSION_ID, launchMode: "orchestrator", handedAt: "2026-11-23T10:00:00.000Z", stall: null });
       expect((launched.body.history as { kind: string; mode?: string }[]).filter((h) => h.kind === "launched")).toEqual([expect.objectContaining({ mode: "orchestrator" })]);
       expect(ctx.launches).toHaveLength(1);
-      expect(ctx.launches[0]).toMatchObject({ cwd: root, model: "haiku" });
+      expect(ctx.launches[0]).toMatchObject({ cwd: root, model: "haiku", effort: "high" });
       expect(ctx.launches[0]?.command).toContain(`Ticket #1 Export\n\nEn Markdown\n\n[attached: ${log.path}]`);
       expect(ctx.launches[0]?.command).not.toContain("blueprint");
       expect(await ctx.db.select({ sessionId: sessionOrchestrators.sessionId }).from(sessionOrchestrators)).toEqual([{ sessionId: LAUNCHED_SESSION_ID }]);

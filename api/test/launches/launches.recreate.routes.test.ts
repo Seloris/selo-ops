@@ -100,6 +100,19 @@ describe("POST /v1/sessions/:id/recreate", () => {
     expect(await ctx.db.select().from(sessionParents)).toEqual([]);
   });
 
+  // sessions-live FR-182: the old one's effort, none when Selo Ops does not offer its level or the export gives none.
+  it.each([
+    ["xhigh", "xhigh"],
+    ["turbo", undefined],
+    [null, undefined],
+  ])("starts from an effort of %s on %s", async (old, effort) => {
+    // Act
+    await recreate(oldSession({ effort: old })).expect(201);
+
+    // Assert
+    expect(ctx.launches.map((l) => l.effort)).toEqual([effort]);
+  });
+
   it("gives no model when the old one's family is unknown", async () => {
     // Arrange
     const id = oldSession({ model: "some-other-model", permissionMode: "default" });

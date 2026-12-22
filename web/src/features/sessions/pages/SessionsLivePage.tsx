@@ -936,7 +936,7 @@ export function SessionsLivePage() {
 
   // sessions-live FR-66: « Dans cette session » sends the command as the session's reply (`session` BR-28), « Dans une
   // nouvelle session » starts one in the checkout holding its folder, in the « Mode auto » FR-61 last remembered. FR-149:
-  // a dev command's launch choices added to it, its model given to the new session; recorded as listed.
+  // a dev command's launch choices added to it, its model and its effort given to the new session; recorded as listed.
   // sessions-live FR-183: a session's parent, when the list holds it.
   const parentOf = (s: Session) => (s.parentId === null ? undefined : sessions.find((p) => p.id === s.parentId));
   const launchNext = (s: Session, step: NextCommand, place: LaunchPlace, launch?: DevLaunch) => {
@@ -967,7 +967,7 @@ export function SessionsLivePage() {
         const request = nextLaunchOf(s.folder, { ...step, command }, data.projects, parsePrefs(readStored(PREFS_KEY)));
         if (!request) return fail(t("sessions.launch.noProject"));
         const { project } = request;
-        const target = nextTargetOf(place, request, { sessionId: s.id, runId: s.runId }, launch?.model);
+        const target = nextTargetOf(place, request, { sessionId: s.id, runId: s.runId }, launch);
         // sessions-live FR-183: handed to the project's dev agent (`dev-agent` BR-10).
         if (target.kind === "devAgent") {
           nextHandOff.mutate(

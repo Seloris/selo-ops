@@ -127,6 +127,25 @@ describe("the model of a launched session", () => {
     });
   });
 
+  describe("the effort of a launched session", () => {
+    it("starts on the effort the launch names, an orchestrator's included, and on none otherwise", async () => {
+      // Act
+      await launch({ effort: "xhigh" }).expect(201);
+      await launch({ isOrchestrator: true, effort: "low" }).expect(201);
+      await launch().expect(201);
+
+      // Assert
+      expect(ctx.launches.map((l) => l.effort)).toEqual(["xhigh", "low", undefined]);
+    });
+
+    it("refuses an effort Selo Ops does not offer", async () => {
+      // Act / Assert
+      await launch({ effort: "turbo" }).expect(400);
+      await launch({ effort: null }).expect(400);
+      expect(ctx.launches).toEqual([]);
+    });
+  });
+
   describe("the agents' own model", () => {
     it("starts the dev agent on its project's model, « default » following « Modèle des sessions »", async () => {
       // Arrange

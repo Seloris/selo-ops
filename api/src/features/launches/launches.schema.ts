@@ -5,7 +5,7 @@ import { attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
 import { trainWorktreesSchema, WORKTREE_NAME } from "../projects/projects.landings.js";
 import { NAME_MAX } from "../sessions/sessions.schema.js";
-import { launchModelSchema } from "../settings/settings.models.js";
+import { launchEffortSchema, launchModelSchema } from "../settings/settings.models.js";
 
 // `dev-agent` BR-08, `ticket` BR-27, BR-28: a selo skill that does project work.
 // The command opens with the skill, or with a grill handing off to it (`sessions-live` FR-134):
@@ -53,6 +53,8 @@ export const launchSessionSchema = z
     landing: z.union([z.string().regex(WORKTREE_NAME), trainWorktreesSchema]).optional(),
     // `session` BR-50: the session's model, null for « Selon Claude Code »; absent, « Modèle des sessions » (`settings` BR-11).
     model: launchModelSchema.optional(),
+    // `session` BR-50: the session's effort; absent, Claude Code's own settings apply.
+    effort: launchEffortSchema.optional(),
     // `session` BR-55: the files attached to the request, each one's reference already in the command.
     attachments: attachmentIdsSchema.optional(),
     // `session` BR-68: the person's « lancer quand même » to a launch held by the quota; nothing else sets it.
@@ -95,7 +97,7 @@ const problem = (description: string) => ({
 registry.registerPath({
   method: "post",
   path: "/v1/sessions/{id}/recreate",
-  summary: "Archive a session (a CLI one stopped first), then start its first prompt again in its folder, with its name, auto mode, model family and parent; with mode continue, the session first asked for its handover, which the new first prompt carries (the answer waits for it, 5 minutes at most)",
+  summary: "Archive a session (a CLI one stopped first), then start its first prompt again in its folder, with its name, auto mode, model family, effort and parent; with mode continue, the session first asked for its handover, which the new first prompt carries (the answer waits for it, 5 minutes at most)",
   request: { params: launchParamsSchema, body: { content: { "application/json": { schema: recreateSessionSchema } } } },
   responses: {
     201: { description: "The old session archived, the new one started", content: { "application/json": { schema: launchedSessionSchema } } },

@@ -1,6 +1,6 @@
 import type { components } from "../../../api/schema.d.ts";
 import type { Session } from "../data/sessionView.ts";
-import type { LaunchModel } from "../../settings/ui/launchModels.ts";
+import type { DevLaunch } from "../../workbench/ui/devLaunch.ts";
 import type { LaunchRequest } from "./newSession.ts";
 import { replyBlockText } from "./reply.ts";
 
@@ -29,16 +29,16 @@ export const launchedPlaceOf = (place: LaunchPlace): "here" | "new" => (place ==
 export type NextTarget = { kind: "devAgent"; work: components["schemas"]["DevAgentWork"] } | { kind: "session"; body: components["schemas"]["LaunchSession"] };
 
 // sessions-live FR-66, FR-183: what an « Action suivante » sends outside its own session: the command as it goes, the
-// source's run (FR-89), the model chosen; to the dev agent as a work going on in the source's checkout (`dev-agent` BR-10),
+// source's run (FR-89), the model and the effort chosen; to the dev agent as a work going on in the source's checkout (`dev-agent` BR-10),
 // else a new session, an orchestrator for « Dans un orchestrateur » (`session` BR-39).
 export function nextTargetOf(
   place: Exclude<LaunchPlace, "here">,
   request: Pick<LaunchRequest, "folder" | "command" | "title" | "isAutoMode">,
   source: { sessionId: string; runId: string },
-  model: LaunchModel | undefined,
+  launch: DevLaunch | undefined,
 ): NextTarget {
-  const chosen = model === undefined ? {} : { model };
-  if (place === "devAgent") return { kind: "devAgent", work: { request: request.command, source, folder: request.folder, ...(model === undefined ? {} : { launch: chosen }) } };
+  const chosen = { ...(launch?.model === undefined ? {} : { model: launch.model }), ...(launch?.effort === undefined ? {} : { effort: launch.effort }) };
+  if (place === "devAgent") return { kind: "devAgent", work: { request: request.command, source, folder: request.folder, ...(Object.keys(chosen).length === 0 ? {} : { launch: chosen }) } };
   const { folder, command, title, isAutoMode } = request;
   return { kind: "session", body: { folder, command, title, isAutoMode, source, ...chosen, ...(place === "orchestrator" ? { isOrchestrator: true } : {}) } };
 }

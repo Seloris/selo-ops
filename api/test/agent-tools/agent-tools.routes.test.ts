@@ -228,11 +228,11 @@ describe("agent tools", () => {
 
     it("starts the child with the caller recorded as its parent", async () => {
       // Act
-      const res = await tool("launch_child", body());
+      const res = await tool("launch_child", { ...body(), effort: "high" });
 
       // Assert
       expect(res.status).toBe(201);
-      expect(ctx.launches).toEqual([expect.objectContaining({ cwd: root, command: "/selo-flow:pilot Ajoute un tag --worktree --questions none" })]);
+      expect(ctx.launches).toEqual([expect.objectContaining({ cwd: root, effort: "high", command: "/selo-flow:pilot Ajoute un tag --worktree --questions none" })]);
       expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, LAUNCHED_SESSION_ID))).toEqual([expect.objectContaining({ parentId: ORCHESTRATOR_ID, how: "named" })]);
     });
 
