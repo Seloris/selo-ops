@@ -8,8 +8,8 @@
 // SELO_SINGLE_COMMIT=on: build and fastlane commit the work once, at its end (the default of --single-commit); else off.
 // Migration for one version, when the new key is absent or empty: SELO_LAND=auto → auto, else SELO_COMMIT=auto →
 // supervised, else manual; SELO_PILOT=auto → none, else all. An unknown value takes the default.
-// The models (SELO_MODELS, SELO_MODEL_{ROLE}) are the person's too: manifest.mjs resolves them into the manifest's
-// `models`, which the skills already read. Prints { routing, mode, questions, singleCommit, commit, land } as JSON.
+// The models (SELO_MODELS, SELO_MODEL_{ROLE}) and the efforts (SELO_EFFORT_{ROLE}) are the person's too: manifest.mjs
+// resolves them into the manifest's `models` and `efforts`, which the skills already read. Prints { routing, mode, questions, singleCommit, commit, land } as JSON.
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 

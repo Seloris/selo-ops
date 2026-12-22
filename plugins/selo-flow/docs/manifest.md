@@ -89,19 +89,28 @@ Not in `selo.yaml`: the models are the person's setting, not the project's (two 
 
 An unknown preset reads as `standard` and is reported in the resolved manifest's `warnings`. A `models` key left in `selo.yaml` (before 2.8.0) is an unknown key: `setup update` removes it and gives its roles as these lines.
 
-The plugin's agents carry no `model` in their frontmatter: the skill that spawns one passes the role's model. The plugin's `PreToolUse` hook on `Agent|Task` (`scripts/agent-model.mjs`) is the guard, not the source: it denies a call whose `model` differs from its role's (unless its prompt opens with the override line, below), the reason giving the expected model (never a rewrite: auto mode refuses a call a hook changed), and prints nothing when the model is already right, outside a selo project, or on a manifest that fails to parse:
+The plugin's agents carry no `model` in their frontmatter: the skill that spawns one passes the role's model. The plugin's `PreToolUse` hook on `Agent|Task` (`scripts/agent-model.mjs`) is the guard, not the source: it denies a call whose `model` differs from its role's (unless its prompt opens with the override line, below), and an `effort` that differs from its role's when one is set (**Efforts**), one denial giving all that is expected (never a rewrite: auto mode refuses a call a hook changed), and prints nothing when the call is already right, outside a selo project, or on a manifest that fails to parse:
 
 | `subagent_type` | Role | When |
 |---|---|---|
-| `selo-flow:reviewer`, `reviewer` | `reviewer` | always, unless the override line names the call's model |
-| `selo-flow:runner`, `runner` | `runner` | always, unless the override line names the call's model |
-| `Explore` | `explorer` | only when the call names no `model` |
-| `Plan` | `planner` | only when the call names no `model` |
+| `selo-flow:reviewer`, `reviewer` | `reviewer` | always, unless the override line names the call's own |
+| `selo-flow:runner`, `runner` | `runner` | always, unless the override line names the call's own |
+| `Explore` | `explorer` | each only when the call does not name it |
+| `Plan` | `planner` | each only when the call does not name it |
 | any other | — | untouched: its frontmatter, or `CLAUDE_CODE_SUBAGENT_MODEL` |
 
 The override line: a model the person asks for a review (` --model {model}` on `review`, `fastlane`, `build`, `pilot`; « en fable » reads as it) is passed to each `reviewer` as its `model`, with `Model override: {model} (asked by the person)` as its prompt's first line. A call whose prompt opens with that line, its model the call's own, passes on it; for this work only, the person's setting is never written. A reviewer's denial names that option: `pass --model {model} to the skill`.
 
 The lead's transcript keeps the call as written; the subagent's own transcript shows the model it ran on. A session's own model is picked by the person when creating the session.
+
+### Efforts
+
+How hard each role's agents think, the person's setting too, read from the same `env` block: `SELO_EFFORT_{ROLE}` (`SELO_EFFORT_PLANNER=high`), one of `low`, `medium`, `high`, `xhigh`, `max`. The resolved manifest's `efforts` holds one entry per role, `null` when unset, whatever the preset; an unknown level is `null` too, reported in `warnings`. A role's effort goes to every subagent selo starts for it as the Agent tool's `effort`, on whatever model it runs (Claude Code lowers a level the model does not support); `null` passes none, and Claude Code's own rules apply. The session's own effort never changes, and work the session does itself keeps it.
+
+- **The guard** is the model hook, with the table above: no effort set for the role, no check.
+- **For one review:** ` --effort {level}`, right after ` --model {model}`, on the same four commands (« en effort max » reads as it). Each `reviewer` gets it as its `effort`, with the line `Effort override: {level} (asked by the person)`, first or right after `Model override:`; the hook passes it when the level is the call's own. The role's setting is never written; a level outside the five stops the skill before any work.
+- **Claude Code 2.1.292 or later:** the Agent tool has no `effort` before. On an older one, a role with an effort set has its `reviewer` and `runner` calls denied, whatever they pass: update Claude Code, or remove the setting.
+- **`CLAUDE_CODE_EFFORT_LEVEL`**, Claude Code's own variable, wins over every level here.
 
 ## Component block: ` ```component `
 
@@ -154,7 +163,7 @@ A project with one component has one stage; nothing in the plugin's skills knows
 ```js
 import { readManifest } from "<plugin root>/scripts/manifest.mjs";
 const m = readManifest(process.cwd());   // walks up to the nearest selo.yaml, stopping at a .git folder
-m.selo; m.name; m.baseBranch; m.models.planner; m.components[0].commands.build; m.warnings;
+m.selo; m.name; m.baseBranch; m.models.planner; m.efforts.planner; m.components[0].commands.build; m.warnings;
 readManifest(process.cwd(), { slot: 1 }).components[0].serveUrl;   // the urls of slot 1 (base port + 10)
 ```
 

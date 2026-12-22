@@ -59,6 +59,7 @@ describe("session title", () => {
       expect(fromRequest("/selo-flow:pilot Ajoute un filtre --questions none --single-commit")).toBe("Ajoute un filtre");
       expect(fromRequest("/selo-flow:pilot Ajoute un filtre --worktree filter --mockup .planning/mockups/a.html --model opus --yes")).toBe("Ajoute un filtre");
       expect(fromRequest("/selo-flow:fastlane Corrige le tri --worktree")).toBe("Corrige le tri");
+      expect(fromRequest("/selo-flow:fastlane Corrige le tri --model opus --effort high --worktree")).toBe("Corrige le tri");
       // `session` BR-96: « Relecture guidée », and the option it replaced in an old request.
       expect(fromRequest("/selo-flow:pilot Ajoute un filtre --guided-review --worktree --questions none")).toBe("Ajoute un filtre");
       expect(fromRequest("/selo-flow:pilot Ajoute un filtre --step-by-step --worktree --questions none")).toBe("Ajoute un filtre");

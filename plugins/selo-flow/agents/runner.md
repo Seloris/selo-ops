@@ -1,6 +1,6 @@
 ---
 name: runner
-description: "Cheap, fast helper for high-volume, mechanical work delegated by a lead agent: run the components' build, test, lint, prepare and handoff commands and report only the errors, search the code, read and summarise files or logs, run read-only database queries, collect facts. Never decides, never edits files, never commits. Use whenever the lead needs facts or command results, not judgment. Spawn it with the manifest's `runner` model."
+description: "Cheap, fast helper for high-volume, mechanical work delegated by a lead agent: run the components' build, test, lint, prepare and handoff commands and report only the errors, search the code, read and summarise files or logs, run read-only database queries, collect facts. Never decides, never edits files, never commits. Use whenever the lead needs facts or command results, not judgment. Spawn it with the manifest's `runner` model, and effort when set."
 tools: Read, Grep, Glob, Bash, PowerShell
 ---
 

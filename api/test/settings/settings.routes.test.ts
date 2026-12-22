@@ -55,6 +55,18 @@ describe("settings routes", () => {
       expect(settings.values).not.toHaveProperty("OTHER");
     });
 
+    // `settings` BR-39: absent reads as « Selon Claude Code ».
+    it("returns each role's effort as the file holds it, an absent one null and an unknown one kept", async () => {
+      // Arrange
+      ctx.settings.write(JSON.stringify({ env: { SELO_MODELS: "lean", SELO_EFFORT_PLANNER: "high", SELO_EFFORT_RUNNER: "turbo" } }));
+
+      // Act
+      const settings = await read();
+
+      // Assert
+      expect(settings.values).toMatchObject({ SELO_EFFORT_PLANNER: "high", SELO_EFFORT_IMPLEMENTER: null, SELO_EFFORT_REVIEWER: null, SELO_EFFORT_RUNNER: "turbo", SELO_EFFORT_EXPLORER: null });
+    });
+
     it("returns the flow settings as the file holds them, an unknown one included", async () => {
       // Arrange
       const shown = { SELO_QUESTIONS: "business", SELO_COMMITS: "auto", SELO_WORKTREE: "always", SELO_REVIEW: "always", SELO_CODE_REVIEW: "no", SELO_MERGE: "auto", SELO_REFLECTION: "maybe" };
@@ -94,7 +106,7 @@ describe("settings routes", () => {
       expect(settings.values).not.toHaveProperty("SELO_MODE");
     });
 
-    it("serves the presets, roles and models", async () => {
+    it("serves the presets, roles, models and efforts", async () => {
       // Act
       const { catalog } = await read();
 
@@ -103,6 +115,7 @@ describe("settings routes", () => {
       expect(catalog.presets.find((p) => p.id === "lean")?.models.implementer).toBe("sonnet");
       expect(catalog.roles).toEqual(["planner", "implementer", "reviewer", "runner", "explorer"]);
       expect(catalog.models).toEqual(["opus", "sonnet", "haiku", "fable"]);
+      expect(catalog.efforts).toEqual(["low", "medium", "high", "xhigh", "max"]);
     });
 
     it("reads a file with a BOM", async () => {
@@ -299,6 +312,36 @@ describe("settings routes", () => {
       expect(fileJson()).toEqual({ env: { SELO_MODEL_PLANNER: "opus" } });
     });
 
+    it.each(["PLANNER", "IMPLEMENTER", "REVIEWER", "RUNNER", "EXPLORER"])("writes the effort of the role %s, then removes its key back to « Selon Claude Code »", async (role) => {
+      // Arrange
+      const key = `SELO_EFFORT_${role}`;
+      const env = { A: "1", [`SELO_MODEL_${role}`]: "fable" };
+      ctx.settings.write(JSON.stringify({ env }));
+
+      // Act
+      const saved = await save({ [key]: "xhigh" });
+      const written = fileJson();
+      const cleared = await save({ [key]: null });
+
+      // Assert
+      expect(saved.status).toBe(200);
+      expect(settingsSchema.parse(saved.body).values).toMatchObject({ [key]: "xhigh" });
+      expect(written).toEqual({ env: { ...env, [key]: "xhigh" } });
+      expect(cleared.status).toBe(200);
+      expect(fileJson()).toEqual({ env });
+    });
+
+    it("leaves an unknown effort when another role's is changed", async () => {
+      // Arrange
+      ctx.settings.write(JSON.stringify({ env: { SELO_EFFORT_RUNNER: "turbo" } }));
+
+      // Act
+      await save({ SELO_EFFORT_PLANNER: "max" });
+
+      // Assert
+      expect(fileJson()).toEqual({ env: { SELO_EFFORT_RUNNER: "turbo", SELO_EFFORT_PLANNER: "max" } });
+    });
+
     it("leaves an unknown value when its setting is not changed", async () => {
       // Arrange
       ctx.settings.write(JSON.stringify({ env: { SELO_MODELS: "turbo", SELO_MODEL_EXPLORER: "gpt" } }));
@@ -391,6 +434,7 @@ describe("settings routes", () => {
     it.each([
       ["an unknown key", { SELO_OTHER: "x" }],
       ["a model not offered", { SELO_MODEL_RUNNER: "gpt" }],
+      ["an effort outside the five levels", { SELO_EFFORT_PLANNER: "turbo" }],
       ["an unknown preset", { SELO_MODELS: "turbo" }],
       ["a default value", { SELO_MODELS: "standard" }],
       ["routing set to off", { SELO_ROUTING: "off" }],

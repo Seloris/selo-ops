@@ -25,7 +25,7 @@ Sessions open at the project's root (or at a worktree of it) with the plugin loa
 | Bring a worktree's branch up to the base branch and squash it again (a landing's conflict, exit 3) | `node {selo-flow}/scripts/landing.mjs resync {worktree} [--note "…"]` from the base checkout; a conflict: resolved in the worktree, `git -C {worktree} add`, then `resync` again; duplicate spec ids first: `node {selo-flow}/scripts/spec-check.mjs --renumber {worktree path}/{file of duplicates}` |
 | Drop the landing entries nothing will land (branch gone, work already landed) | `node {selo-flow}/scripts/landing.mjs prune` (`land` runs it first) |
 | Run a command in a worktree, new or existing | ` --worktree` (a new one) or ` --worktree {name}` at the end of the prompt, before ` --questions` (below, "Worktrees") |
-| Review recent work, a range, files | `/selo-flow:review` (or `/selo-flow:review {range or files}`); on another model than your reviewer role's, for this review only: ` --model {model}` (« en fable »), also on `fastlane`, `build` and `pilot` for their review |
+| Review recent work, a range, files | `/selo-flow:review` (or `/selo-flow:review {range or files}`); on another model than your reviewer role's, for this review only: ` --model {model}` (« en fable »); with another effort: ` --effort {low|medium|high|xhigh|max}` (« en effort max »); both also on `fastlane`, `build` and `pilot` for their review |
 | Review a blueprint before building it, or a built one | `/selo-flow:review blueprint {blueprint}`, `/selo-flow:review {blueprint}` |
 | Check a page or domain sheet against the code | `/selo-flow:review {slug}` (lists its open blueprints too) |
 | Settle open decisions first | `/selo-flow:grill {request}` |
@@ -107,7 +107,8 @@ Yours, not the project's, in the `env` block of `~/.claude/settings.json`; a new
     "SELO_QUESTIONS": "business",
     "SELO_SINGLE_COMMIT": "on",
     "SELO_MODELS": "lean",
-    "SELO_MODEL_REVIEWER": "fable"
+    "SELO_MODEL_REVIEWER": "fable",
+    "SELO_EFFORT_PLANNER": "high"
   }
 }
 ```
@@ -120,6 +121,7 @@ Yours, not the project's, in the `env` block of `~/.claude/settings.json`; a new
 - The old keys, read for one version when the new one is absent: `SELO_LAND=auto` is `SELO_MODE=auto`, `SELO_COMMIT=auto` is `supervised`, `SELO_PILOT=auto` is `SELO_QUESTIONS=none`.
 - **Per project:** the same `env` block in `{project}/.claude/settings.local.json` (never committed) wins over your `~/.claude/settings.json`, per variable: Claude Code's order is managed > `--settings` > the project's local file > the project's shared `.claude/settings.json` > yours. A shared project's `env` waits for the workspace to be trusted. A worktree session reads the main checkout's local file, except on Windows, where it reads the worktree's own `.claude/settings.local.json`; a landing runs in the base checkout and sees the main one.
 - `SELO_MODELS`: the models' preset, `standard` (default: opus to plan, code and review, haiku to run and search) or `lean` (sonnet codes). `SELO_MODEL_{PLANNER|IMPLEMENTER|REVIEWER|RUNNER|EXPLORER}`: one role's model, the others keep the preset (`docs/manifest.md`, "Models").
+- `SELO_EFFORT_{PLANNER|IMPLEMENTER|REVIEWER|RUNNER|EXPLORER}`: the effort of one role's agents, `low`, `medium`, `high`, `xhigh` or `max`; absent (default): Claude Code's own rules (`docs/manifest.md`, "Efforts").
 
 ## Running the app
 
@@ -149,4 +151,4 @@ git add {new files} && git commit --only -m "feat(due-date): api — optional du
 - `✅ JOB DONE` footer = the job is done: its commits, on the branch named, the `Changelog:` entry it wrote, then one `Next:` line per next step (what it does · `the prompt`); a free request answered without a commit shows the recap alone.
 - No footer (a question, a commit to approve, a failure, a side question answered while a work waits on the person): a `Status:` line says where the job stands, right before the question or the commit. Selo Ops gathers these lines and the footers' recaps into the session's recap.
 - Selo Ops: the `selo-feed` plugin, enabled once at user scope (`claude plugin install selo-feed@selo --scope user`), writes one JSON per session and per project under `~/.claude/selo/` (`SELO_OPS_DIR` overrides it), silently, in a selo project or not. `node {selo-feed}/scripts/ops.mjs scan {root}` rescans a project with no session open.
-- The session's model is yours to pick: your `SELO_MODELS` and `SELO_MODEL_{ROLE}` say which one each role is meant for. Its subagents follow them: the model hook puts `reviewer`, `runner`, and an `Explore` or `Plan` spawned with no model, on their role's model; a review you ask on another model (` --model {model}`) runs on it, your setting unchanged.
+- The session's model is yours to pick: your `SELO_MODELS` and `SELO_MODEL_{ROLE}` say which one each role is meant for. Its subagents follow them: the model hook puts `reviewer`, `runner`, and an `Explore` or `Plan` spawned with no model, on their role's model, and on its effort when you set one (`SELO_EFFORT_{ROLE}`); a review you ask on another model or effort (` --model {model}`, ` --effort {level}`) runs on it, your settings unchanged. The session's own effort stays the one you picked in Claude Code.

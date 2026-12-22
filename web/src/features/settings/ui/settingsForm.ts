@@ -1,5 +1,5 @@
 import type { components } from "../../../api/schema.d.ts";
-import { t } from "../../../shared/lib/i18n/index.ts";
+import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { AgentModel, LaunchModel } from "./launchModels.ts";
 import { DEFAULT_DASHBOARD_SHORTCUT, DEFAULT_SHORTCUT, shortcutOf } from "./shortcut.ts";
 
@@ -49,10 +49,11 @@ export const outputStyleLabel = (style: string) => (isOutputStyle(style) ? t(`se
 // The styles offered, then the one the file holds when it is another, so that it shows and can be chosen back.
 export const outputStyleOptions = (held: string): string[] => (held === INHERIT || isOutputStyle(held) ? [...OUTPUT_STYLES] : [...OUTPUT_STYLES, held]);
 
-// The window's choices: the preset, each role's model ("" follows the preset), routing, one commit per work, the flow settings, then Selo Ops' own.
+// The window's choices: the preset, each role's model ("" follows the preset) and effort ("" follows Claude Code), routing, one commit per work, the flow settings, then Selo Ops' own.
 export interface SettingsChoices {
   preset: string;
   roles: Record<Role, string>;
+  efforts: Record<Role, string>;
   isRouting: boolean;
   isSingleCommit: boolean;
   flow: Record<UserFlowKey, string>;
@@ -122,7 +123,14 @@ export function vaultFoldersOf(path: string): { lifeOS: string; artefacts: strin
 
 export const roleKey = (role: Role) => `SELO_MODEL_${role.toUpperCase()}` as SettingKey;
 
-// As the selo plugin's manifest reads a model: trimmed, empty as absent.
+const effortKey = (role: Role) => `SELO_EFFORT_${role.toUpperCase()}` as SettingKey;
+
+// `settings` BR-02: an effort's name; a level the menu does not offer goes by its own.
+export const effortLabel = (effort: string, catalog: Catalog) => ((catalog.efforts as string[]).includes(effort) ? t(`settings.effort.${effort}` as MessageKey) : effort);
+// app FR-09: the levels offered, then the one the file holds when it is another, so that it shows and can be chosen back.
+export const effortOptions = (held: string, catalog: Catalog): string[] => (held === "" || (catalog.efforts as string[]).includes(held) ? catalog.efforts : [...catalog.efforts, held]);
+
+// As the selo plugin's manifest reads a model or an effort: trimmed, empty as absent.
 const set = (v: string | null) => (v !== null && v.trim() !== "" ? v.trim() : null);
 
 // `settings` BR-32: an unknown or absent value reads as the setting's default; the raw value compared, as the plugin's
@@ -139,6 +147,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
   return {
     preset: presetOf(values.SELO_MODELS, catalog),
     roles: Object.fromEntries(catalog.roles.map((role) => [role, set(values[roleKey(role)]) ?? ""])) as Record<Role, string>,
+    efforts: Object.fromEntries(catalog.roles.map((role) => [role, set(values[effortKey(role)]) ?? ""])) as Record<Role, string>,
     isRouting: values.SELO_ROUTING === "on",
     isSingleCommit: values.SELO_SINGLE_COMMIT === "on",
     flow: Object.fromEntries(USER_FLOW.map((f) => [f.key, flowOf(f, values[f.key])])) as Record<UserFlowKey, string>,
@@ -241,6 +250,7 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   if (current.preset !== initial.preset) changes.SELO_MODELS = current.preset === catalog.defaultPreset ? null : current.preset;
   for (const role of catalog.roles) {
     if (current.roles[role] !== initial.roles[role]) changes[roleKey(role)] = current.roles[role] === "" ? null : current.roles[role];
+    if (current.efforts[role] !== initial.efforts[role]) changes[effortKey(role)] = current.efforts[role] === "" ? null : current.efforts[role];
   }
   if (current.isRouting !== initial.isRouting) changes.SELO_ROUTING = current.isRouting ? "on" : null;
   if (current.isSingleCommit !== initial.isSingleCommit) changes.SELO_SINGLE_COMMIT = current.isSingleCommit ? "on" : null;

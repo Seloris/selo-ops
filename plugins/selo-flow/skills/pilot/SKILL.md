@@ -1,12 +1,12 @@
 ---
 name: pilot
 description: "selo picks the lane of a free request (fastlane or blueprint) and runs it, interactive or autonomous (--questions); resumes a committed blueprint; lands registered worktrees from the base checkout (land). Use for a request to change the app when the person does not name a lane, or to leave a work to run alone."
-argument-hint: "[request | blueprint | land {worktree…} [--yes]] [--mockup [{file}]] [--fastlane | --blueprint] [--until-blueprint] [--single-commit] [--no-browser] [--model {model}] [--guided-review] [--worktree [{name}]] [--questions {none|unforeseen|business|all}]"
+argument-hint: "[request | blueprint | land {worktree…} [--yes]] [--mockup [{file}]] [--fastlane | --blueprint] [--until-blueprint] [--single-commit] [--no-browser] [--model {model}] [--effort {level}] [--guided-review] [--worktree [{name}]] [--questions {none|unforeseen|business|all}]"
 ---
 
 # Pilot
 
-For `land` alone, read only `${CLAUDE_PLUGIN_ROOT}/reference/rules-landing.md` (**Who lands**, **Conflicts**, **The landing** step 4), and `rules-ops.md` before the turn's last message; never `rules.md` whole: **Land** below is enough. Otherwise read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` and `rules-autonomous.md` first, `rules-orchestrator.md` in autonomous mode, `rules-ops.md` before a turn's last message, then as needed: `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-landing.md` when its landing comes; `rules-blueprint.md` for the blueprint lane; `rules-single-commit.md` with ` --single-commit` or ` --guided-review` (or the setting); `rules-run.md` for the browser test; `rules-guided-review.md` with ` --guided-review`. Then the manifest: `models` (one per role), `stages`, `baseBranch`, each component's `url` and `commands.demo`.
+For `land` alone, read only `${CLAUDE_PLUGIN_ROOT}/reference/rules-landing.md` (**Who lands**, **Conflicts**, **The landing** step 4), and `rules-ops.md` before the turn's last message; never `rules.md` whole: **Land** below is enough. Otherwise read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` and `rules-autonomous.md` first, `rules-orchestrator.md` in autonomous mode, `rules-ops.md` before a turn's last message, then as needed: `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-landing.md` when its landing comes; `rules-blueprint.md` for the blueprint lane; `rules-single-commit.md` with ` --single-commit` or ` --guided-review` (or the setting); `rules-run.md` for the browser test; `rules-guided-review.md` with ` --guided-review`. Then the manifest: `models` and `efforts` (one per role), `stages`, `baseBranch`, each component's `url` and `commands.demo`.
 
 selo picks the lane; the person validates, or leaves. Two modes:
 
@@ -23,7 +23,7 @@ selo picks the lane; the person validates, or leaves. Two modes:
 - **A blueprint** `.planning/blueprints/{file}`: the blueprint lane from its build, resumed at Progress. A file absent from this checkout: say so and stop, naming the worktrees that hold it (`rules-worktree.md`, **The worktree follows the work**). `Spec merged` ticked: done, say so and stop. A `Legacy:` line: never built, say so and stop.
 - **`land {worktree…} [--yes]`**: lands registered worktrees, **Land** below; ` --yes` (a landing request from Selo Ops carries it) is the person's yes.
 
-Options, at the end of the prompt, in this order when combined: ` --mockup {file}`, ` --fastlane` | ` --blueprint`, ` --until-blueprint`, ` --single-commit`, ` --no-browser`, ` --model {model}`, ` --guided-review`, ` --worktree [{name}]`, ` --questions {none|unforeseen|business|all}` (`/selo-flow:pilot {request} --mockup {file} --guided-review --worktree {name} --questions none`). A ` --step-by-step` prompt: the option is gone, `rules.md` **Arguments**.
+Options, at the end of the prompt, in this order when combined: ` --mockup {file}`, ` --fastlane` | ` --blueprint`, ` --until-blueprint`, ` --single-commit`, ` --no-browser`, ` --model {model}`, ` --effort {level}`, ` --guided-review`, ` --worktree [{name}]`, ` --questions {none|unforeseen|business|all}` (`/selo-flow:pilot {request} --mockup {file} --guided-review --worktree {name} --questions none`). A ` --step-by-step` prompt: the option is gone, `rules.md` **Arguments**.
 
 - ` --worktree [{name}]`, read first (`rules-worktree.md`, **Choosing the checkout**): entered before anything else is checked, the uncommitted mockup of ` --mockup` copied there first. Passed on to the lane as given.
 - ` --mockup` alone (no file after it): the mockup is drawn first, **Mockup step** below; the run then goes on as with ` --mockup {file}`, the file it validated.
@@ -32,7 +32,7 @@ Options, at the end of the prompt, in this order when combined: ` --mockup {file
 - ` --fastlane` / ` --blueprint`: force the lane of a free request. On an interactive run it is the same as typing that lane's command.
 - ` --until-blueprint`: stop once the blueprint is committed. Implies the blueprint lane.
 - ` --single-commit` (`rules-single-commit.md`), or the person's `singleCommit` (said in the mode's line when `on`): passed on to every `fastlane` and `build` step, before ` --no-browser`.
-- ` --model {model}`: the review's model (`rules.md`, **A model the person asks for a review**): passed on to a fastlane or build lane run here (not to `blueprint`), and every `reviewer` this skill spawns runs on it, with its override line.
+- ` --model {model}`, ` --effort {level}`: the review's model and its effort (`rules.md`, **A model or an effort the person asks for a review**): passed on to a fastlane or build lane run here (not to `blueprint`), and every `reviewer` this skill spawns runs on them, with their override lines.
 - ` --no-browser`: passed on to every `fastlane` and `build` step.
 - ` --guided-review`: **Guided review** below; never with `land` (ignored, said in one line).
 
@@ -66,7 +66,7 @@ A behaviour question the drawing raised is passed on with the request to the lan
 
 1. **Place the request**, as `rules.md` **Three lanes** says, from what this session reads itself (no `Explore` subagent: the lane reads the same files right after): the manifest, the page specs and domain sheets the request touches, any new page or entity it needs, its size.
 2. **Say the lane** in one line: the lane, its exact prompt (`/selo-flow:fastlane {request}`, `/selo-flow:blueprint {request}`, `/selo-flow:build {blueprint}`), and why. Having typed `/selo-flow:pilot` is the yes on the lane, and on the fastlane's five-line approach too: no question, no wait.
-3. **Run the lane**: call its skill with the Skill tool (`selo-flow:fastlane`, `selo-flow:blueprint` or `selo-flow:build`, the prompt of step 2 as its args, plus ` --mockup {file}`, ` --single-commit`, ` --no-browser`, ` --model {model}` and ` --guided-review` (neither to `blueprint`) and ` --worktree {name}` when given), never by reading its `SKILL.md` alone: Selo Ops sees the lane through that call. Then follow it as if the person had typed that prompt: its questions, its yeses (the blueprint's one yes, the fastlane's commit yes on `baseBranch`), its registered landing in a worktree, its done footer and `Next:` lines.
+3. **Run the lane**: call its skill with the Skill tool (`selo-flow:fastlane`, `selo-flow:blueprint` or `selo-flow:build`, the prompt of step 2 as its args, plus ` --mockup {file}`, ` --single-commit`, ` --no-browser`, ` --model {model}`, ` --effort {level}` and ` --guided-review` (none of the three to `blueprint`) and ` --worktree {name}` when given), never by reading its `SKILL.md` alone: Selo Ops sees the lane through that call. Then follow it as if the person had typed that prompt: its questions, its yeses (the blueprint's one yes, the fastlane's commit yes on `baseBranch`), its registered landing in a worktree, its done footer and `Next:` lines.
 
 The blueprint lane stops at the blueprint's commit, as `/selo-flow:blueprint` does: its footer gives `/selo-flow:pilot {file}` as the next step (with ` --guided-review` when given); pilot does not chain the build. A fastlane that stops because the change needs a blueprint: say so in one line, then call `selo-flow:blueprint` on the same request (with its ` --mockup {file}` and ` --worktree {name}`).
 

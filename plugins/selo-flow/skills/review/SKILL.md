@@ -1,14 +1,14 @@
 ---
 name: review
 description: "Run the read-only reviewer and relay its ranked findings: on the current work, a range or files, a blueprint's work, a blueprint before it is built, or a page or domain sheet against its code. Use when the person asks to review recent work, a blueprint, or how far a page's code matches its spec."
-argument-hint: "[range | files | {blueprint} | blueprint {blueprint} | {slug}] [--model {model}] [--worktree {name}]"
+argument-hint: "[range | files | {blueprint} | blueprint {blueprint} | {slug}] [--model {model}] [--effort {level}] [--worktree {name}]"
 ---
 
 # Review
 
 Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` and `rules-ops.md` first, plus `rules-blueprint.md` for a blueprint's work or a blueprint, `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-single-commit.md` for a work built with ` --single-commit`.
 
-The prompt gives the scope, and may end with ` --model {model}` (`rules.md`, **A model the person asks for a review**) and ` --worktree {name}` (`rules-worktree.md`, **Choosing the checkout**; the work of a blueprint committed on its branch is reviewed there, `{baseBranch}..HEAD`):
+The prompt gives the scope, and may end with ` --model {model}`, ` --effort {level}` (`rules.md`, **A model or an effort the person asks for a review**) and ` --worktree {name}` (`rules-worktree.md`, **Choosing the checkout**; the work of a blueprint committed on its branch is reviewed there, `{baseBranch}..HEAD`):
 
 - `/selo-flow:review`: the uncommitted changes and the last commits of this work.
 - `/selo-flow:review {range or files}`.
@@ -19,7 +19,7 @@ The prompt gives the scope, and may end with ` --model {model}` (`rules.md`, **A
 ## Steps
 
 1. **Open blueprints**, for a page or domain scope: the files of `.planning/blueprints/` whose header (`Pages:`, `Domain:`) or Spec delta names the slug, with `- [ ] Spec merged` and no `Legacy:` line. Note each one's name, its delta lines on the slug and its Progress.
-2. **Spawn the `reviewer`** agent with the Agent tool, `model:` the manifest's `models.reviewer` (with ` --model {model}`: that model, the prompt's first line `Model override: {model} (asked by the person)` when it differs; the role setting is never written), and a caveman-voice task naming the scope: the uncommitted changes plus the commits the person names by default (ask which when it is not clear: the base branch holds every session's work); the range, files or blueprint the person gave; `blueprint {file}` for a review before the build; for a page or domain sheet, `page {slug}` with the open blueprints of step 1.
+2. **Spawn the `reviewer`** agent with the Agent tool, `model:` the manifest's `models.reviewer`, `effort:` its `efforts.reviewer` when set (with ` --model {model}`: that model, the prompt's first line `Model override: {model} (asked by the person)` when it differs; with ` --effort {level}`: that level, the line `Effort override: {level} (asked by the person)` first or right after the model's when it differs; the role settings are never written), and a caveman-voice task naming the scope: the uncommitted changes plus the commits the person names by default (ask which when it is not clear: the base branch holds every session's work); the range, files or blueprint the person gave; `blueprint {file}` for a review before the build; for a page or domain sheet, `page {slug}` with the open blueprints of step 1.
 3. **Wait** for its report. Never edit code in this skill: the only file it touches is the blueprint's Progress (step 5).
 4. **Relay** the findings to the person in `language.chat`, rewritten in normal prose, in the reviewer's order and with its tags and `file:line`, then its verdict line. For a page or domain sheet: the FRs and BRs that do not hold, then those in flight, then the open blueprints (name, delta lines, Progress).
 5. **Record the review** when the scope was a blueprint's work (`/selo-flow:review {blueprint}`) and no finding is left, fixed or left open with the person's agreement: tick `Review` in the blueprint's Progress and propose its commit, `chore({name}): review`, the message in a code block, on the person's yes (a work built with ` --single-commit` before its one commit: `Review` ticked uncommitted, no commit). A review with findings leaves `Review` as it is: the fixes' commit ticks it. A blueprint whose `Spec merged` is ticked is never edited: say the review is clean, tick nothing.

@@ -367,6 +367,8 @@ describe("optionsApart", () => {
     ["/selo-flow:pilot Fix it --worktree --questions unforeseen", "/selo-flow:pilot Fix it", "--worktree --questions unforeseen"],
     // The model a launch's choices give stays with the options.
     ["/selo-flow:fastlane Fix it --single-commit --model opus --worktree --questions none", "/selo-flow:fastlane Fix it", "--single-commit --model opus --worktree --questions none"],
+    ["/selo-flow:fastlane Fix it --effort high", "/selo-flow:fastlane Fix it", "--effort high"],
+    ["/selo-flow:pilot Fix it --model opus --effort max --worktree --questions none", "/selo-flow:pilot Fix it", "--model opus --effort max --worktree --questions none"],
     // `session` BR-96: « Relecture guidée » before ` --worktree` and ` --questions`.
     ["/selo-flow:pilot Fix it --guided-review --worktree --questions none", "/selo-flow:pilot Fix it", "--guided-review --worktree --questions none"],
     // Forms the plugin no longer reads are the request's words.

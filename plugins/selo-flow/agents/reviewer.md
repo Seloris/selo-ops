@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: "Read-only code reviewer: checks a work's changes against its blueprint, the page and domain specs and each component's conventions, for bugs and unneeded code; also reviews a blueprint before it is built, a page against its code, or a migrated spec. Never edits files. Spawn it with the manifest's `reviewer` model."
+description: "Read-only code reviewer: checks a work's changes against its blueprint, the page and domain specs and each component's conventions, for bugs and unneeded code; also reviews a blueprint before it is built, a page against its code, or a migrated spec. Never edits files. Spawn it with the manifest's `reviewer` model, and effort when set."
 tools: Read, Grep, Glob, Bash
 ---
 

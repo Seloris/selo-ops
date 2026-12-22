@@ -32,6 +32,33 @@ test("rules: the skills that pause a work point to the paused-work rule", () => 
 
 // Selo Ops #298: the person reads the code file by file before the commit (it replaced the step-by-step mode, #273).
 const argumentHint = (file) => /^argument-hint: "(.*)"$/m.exec(read(file))?.[1] ?? "";
+
+// Selo Ops #300: an effort per role, and one asked for a review.
+test("effort: the skills that take --model take --effort right after it, and no other", () => {
+  for (const skill of ["review", "fastlane", "build", "pilot"]) {
+    assert.ok(argumentHint(`skills/${skill}/SKILL.md`).includes("[--model {model}] [--effort {level}]"), `${skill} argument-hint`);
+  }
+  for (const skill of ["blueprint", "mockup", "grill", "try", "run"]) {
+    assert.ok(!argumentHint(`skills/${skill}/SKILL.md`).includes("--effort"), `${skill} never takes it`);
+  }
+  const rules = read("reference/rules.md");
+  assert.ok(rules.includes("`Effort override: {level} (asked by the person)`"));
+  assert.match(rules, /--effort \{level\}[^\n]*`low`, `medium`, `high`, `xhigh`, `max`[^\n]*stops the skill before any work/);
+});
+
+test("effort: a rule or skill that passes a role's model passes its effort", () => {
+  const files = ["reference", "skills"].flatMap((dir) =>
+    readdirSync(join(root, dir), { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".md")).map((e) => join(e.parentPath, e.name)));
+  for (const file of files) {
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      // The lean preset's test in the blueprint skill reads the model, it passes none.
+      for (const [, role] of line.replace("When `models.implementer` is", "").matchAll(/`models\.(\w+)`/g)) {
+        assert.ok(line.includes(`\`efforts.${role}\``), `${file}: models.${role} without efforts.${role}`);
+      }
+    }
+  }
+});
+
 const OPEN_MARK = 'ops.mjs guided-review {open|done} "{list file}"';
 
 test("guided review: pilot, fastlane and build take --guided-review, before --worktree and --questions, and read its rules", () => {

@@ -5,13 +5,14 @@ import { registry } from "../../shared/openapi.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
 import { agentModelSchema, archivedDaysSchema, editorSchema, launchModelSchema, MODELS, quotaThresholdSchema, soundsSchema, ticketModelSchema } from "./settings.models.js";
 
-// Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES): keep in step with it (`settings` BR-02).
+// Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES, EFFORTS): keep in step with it (`settings` BR-02).
 export const PRESETS = {
   standard: { planner: "opus", implementer: "opus", reviewer: "opus", runner: "haiku", explorer: "haiku" },
   lean: { planner: "opus", implementer: "sonnet", reviewer: "opus", runner: "haiku", explorer: "haiku" },
 } as const;
 export const DEFAULT_PRESET = "standard";
 export const ROLES = ["planner", "implementer", "reviewer", "runner", "explorer"] as const;
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 // The `SELO_` keys of the `env` block Selo Ops shows and writes, in the order the window lists them.
 export const SETTING_KEYS = [
@@ -21,6 +22,11 @@ export const SETTING_KEYS = [
   "SELO_MODEL_REVIEWER",
   "SELO_MODEL_RUNNER",
   "SELO_MODEL_EXPLORER",
+  "SELO_EFFORT_PLANNER",
+  "SELO_EFFORT_IMPLEMENTER",
+  "SELO_EFFORT_REVIEWER",
+  "SELO_EFFORT_RUNNER",
+  "SELO_EFFORT_EXPLORER",
   "SELO_ROUTING",
   "SELO_SINGLE_COMMIT",
   "SELO_QUESTIONS",
@@ -61,6 +67,7 @@ export const OUTPUT_STYLES = ["default", "Concise", "Explanatory"] as const;
 export const isBranchName = (name: string) => /^[\w][\w./-]*$/u.test(name) && !name.includes("..") && !name.endsWith(".lock") && !name.endsWith("/");
 const roleSchema = z.enum(ROLES);
 const modelSchema = z.enum(MODELS);
+const effortSchema = z.enum(EFFORTS);
 
 // As the file holds them: null when absent, a value Selo Ops does not know kept as is.
 const valueSchema = z.string().nullable();
@@ -72,6 +79,12 @@ export const settingValuesSchema = z
     SELO_MODEL_REVIEWER: valueSchema,
     SELO_MODEL_RUNNER: valueSchema,
     SELO_MODEL_EXPLORER: valueSchema,
+    // `settings` BR-39: null is « Selon Claude Code ».
+    SELO_EFFORT_PLANNER: valueSchema,
+    SELO_EFFORT_IMPLEMENTER: valueSchema,
+    SELO_EFFORT_REVIEWER: valueSchema,
+    SELO_EFFORT_RUNNER: valueSchema,
+    SELO_EFFORT_EXPLORER: valueSchema,
     SELO_ROUTING: valueSchema,
     SELO_SINGLE_COMMIT: valueSchema,
     // `settings` BR-09, BR-33: derived from SELO_MODE and the old keys while the file holds none.
@@ -133,6 +146,7 @@ export const settingsSchema = z
       presets: z.array(z.object({ id: z.string(), models: z.record(roleSchema, modelSchema) })),
       roles: z.array(roleSchema),
       models: z.array(modelSchema),
+      efforts: z.array(effortSchema),
     }),
     seloOps: seloOpsSettingsSchema,
     // `settings` BR-11: the top-level `model` of the user file, for « Selon Claude Code ({model}) »; null when it holds none.
@@ -167,6 +181,11 @@ export const settingChangesSchema = z
     SELO_MODEL_REVIEWER: change(modelSchema),
     SELO_MODEL_RUNNER: change(modelSchema),
     SELO_MODEL_EXPLORER: change(modelSchema),
+    SELO_EFFORT_PLANNER: change(effortSchema),
+    SELO_EFFORT_IMPLEMENTER: change(effortSchema),
+    SELO_EFFORT_REVIEWER: change(effortSchema),
+    SELO_EFFORT_RUNNER: change(effortSchema),
+    SELO_EFFORT_EXPLORER: change(effortSchema),
     SELO_ROUTING: change(z.literal("on")),
     SELO_SINGLE_COMMIT: change(z.literal("on")),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),

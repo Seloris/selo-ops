@@ -9,6 +9,7 @@ import { ARCHIVED_DAYS_KEY, archivedDaysOf, AUTO_CLEANUP_KEY, EDITOR_KEY, editor
 import {
   CHOICE_IDS,
   DEFAULT_PRESET,
+  EFFORTS,
   FLOW_KEYS,
   FLOW_LEVELS,
   type FlowLevels,
@@ -31,6 +32,7 @@ const CATALOG: SeloSettings["catalog"] = {
   presets: Object.entries(PRESETS).map(([id, models]) => ({ id, models })),
   roles: [...ROLES],
   models: [...MODELS],
+  efforts: [...EFFORTS],
 };
 
 export interface SettingsService {

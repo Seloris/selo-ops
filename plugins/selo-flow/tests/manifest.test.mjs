@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { companionBranchOf, fencedBlock, findHome, findPlanning, findRoot, headBranch, homeRecord, missingCompanion, parseYaml, readManifest, resolveModels, seloHome, stages, vaultHomeAt } from "../scripts/manifest.mjs";
+import { companionBranchOf, fencedBlock, findHome, findPlanning, findRoot, headBranch, homeRecord, missingCompanion, parseYaml, readManifest, resolveEfforts, resolveModels, seloHome, stages, vaultHomeAt } from "../scripts/manifest.mjs";
 import { detachedProject, detachedWorktree, git, partialProject, sharedProject, sharedWorktree, vaultProject, vaultWorktree } from "./fixtures/detached.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -70,6 +70,25 @@ test("resolveModels: the person's preset and overrides, from the environment", (
   const typo = resolveModels({ SELO_MODELS: "gold", SELO_MODEL_REVIEWER: "fable" }, warnings);
   assert.deepEqual([typo.preset, typo.implementer, typo.reviewer], ["standard", "opus", "fable"]);
   assert.deepEqual(warnings, ['SELO_MODELS: unknown preset "gold" (known: standard, lean; standard used)']);
+});
+
+const NO_EFFORT = { planner: null, implementer: null, reviewer: null, runner: null, explorer: null };
+
+test("resolveEfforts: the person's effort per role, null when unset, blank or unknown, whatever the preset", () => {
+  assert.deepEqual(resolveEfforts({}), NO_EFFORT);
+  assert.deepEqual(resolveEfforts({ SELO_MODELS: "lean" }), NO_EFFORT, "a preset sets none");
+  for (const level of ["low", "medium", "high", "xhigh", "max"]) assert.equal(resolveEfforts({ SELO_EFFORT_PLANNER: level }).planner, level);
+  assert.deepEqual(resolveEfforts({ SELO_EFFORT_PLANNER: " high ", SELO_EFFORT_RUNNER: "low", SELO_EFFORT_EXPLORER: "  " }), { ...NO_EFFORT, planner: "high", runner: "low" });
+  const warnings = [];
+  assert.deepEqual(resolveEfforts({ SELO_EFFORT_REVIEWER: "huge", SELO_EFFORT_PLANNER: "max" }, warnings), { ...NO_EFFORT, planner: "max" });
+  assert.deepEqual(warnings, ['SELO_EFFORT_REVIEWER: unknown effort "huge" (known: low, medium, high, xhigh, max; none passed)']);
+});
+
+test("readManifest: `efforts` beside `models`, an unknown one a warning", () => {
+  assert.deepEqual(readManifest(example, { env: {} }).efforts, NO_EFFORT);
+  const m = readManifest(example, { env: { SELO_EFFORT_REVIEWER: "xhigh", SELO_EFFORT_RUNNER: "huge" } });
+  assert.deepEqual(m.efforts, { ...NO_EFFORT, reviewer: "xhigh" });
+  assert.ok(m.warnings.some((w) => w.startsWith('SELO_EFFORT_RUNNER: unknown effort "huge"')));
 });
 
 test("readManifest: the example project", () => {

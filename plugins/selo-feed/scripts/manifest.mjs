@@ -25,6 +25,8 @@ export const PRESETS = {
   lean: { planner: "opus", implementer: "sonnet", reviewer: "opus", runner: "haiku", explorer: "haiku" },
 };
 export const ROLES = Object.keys(PRESETS.standard);
+// The levels Claude Code's Agent tool takes as a subagent's `effort`.
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 export const COMMAND_KEYS = ["build", "test", "lint", "handoff", "prepare", "integration_tests", "serve", "demo", "land"];
 // The keys the parser reads; any other is reported in `warnings`, never an error.
 export const MANIFEST_KEYS = ["selo", "name", "base_branch", "language", "fixed_ports", "changelog", "planning", "services", "components"];
@@ -442,11 +444,13 @@ export const hasBranch = (top, name) => {
   }
 };
 
+// A setting of the environment, trimmed; null when absent or blank.
+const set = (v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
+
 // The roles' models are the person's setting, not the project's (since 2.8.0): the `env` block of
 // ~/.claude/settings.json. SELO_MODELS: the preset (`standard` by default); SELO_MODEL_{ROLE}: one role's model.
 // An unknown preset reads as `standard`, with a warning: a typo in the person's file never breaks a project.
 export const resolveModels = (env = process.env, warnings = []) => {
-  const set = (v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
   let preset = set(env.SELO_MODELS) ?? "standard";
   if (!PRESETS[preset]) {
     warnings.push(`SELO_MODELS: unknown preset "${preset}" (known: ${Object.keys(PRESETS).join(", ")}; standard used)`);
@@ -456,6 +460,17 @@ export const resolveModels = (env = process.env, warnings = []) => {
   for (const role of ROLES) out[role] = set(env[`SELO_MODEL_${role.toUpperCase()}`]) ?? out[role];
   return out;
 };
+
+// The roles' efforts, the person's too: SELO_EFFORT_{ROLE}, null when unset (Claude Code's own rules apply), whatever
+// the preset. An unknown level is null, with a warning.
+export const resolveEfforts = (env = process.env, warnings = []) =>
+  Object.fromEntries(ROLES.map((role) => {
+    const key = `SELO_EFFORT_${role.toUpperCase()}`;
+    const level = set(env[key]);
+    if (level === null || EFFORTS.includes(level)) return [role, level];
+    warnings.push(`${key}: unknown effort "${level}" (known: ${EFFORTS.join(", ")}; none passed)`);
+    return [role, null];
+  }));
 
 // A component's instructions: its CLAUDE.md, or in a detached project `components/{name}.md` under its home (the team's own
 // CLAUDE.md files are never selo's). `file` is relative to the checkout root.
@@ -509,7 +524,7 @@ const services = (spec, names, warnings) => {
 
 // `slot`: the run's slot (scripts/run.mjs), which shifts every url; the base ports stay as written.
 // `fixed_ports: true` (the project's commands ignore PORT): slot 0, whatever the caller asks.
-// `env`: where the person's models are read (resolveModels).
+// `env`: where the person's models and efforts are read (resolveModels, resolveEfforts).
 export const readManifest = (dir = process.cwd(), { slot = 0, env = process.env } = {}) => {
   const root = findRoot(dir);
   if (!root) throw new Error(`No ${MANIFEST_FILE} found from ${resolve(dir)} upwards`);
@@ -567,6 +582,7 @@ export const readManifest = (dir = process.cwd(), { slot = 0, env = process.env 
     baseBranch,
     language: { chat: spec.language?.chat ?? "en", repo: spec.language?.repo ?? "en" },
     models: resolveModels(env, warnings),
+    efforts: resolveEfforts(env, warnings),
     services: declared,
     components,
     warnings,

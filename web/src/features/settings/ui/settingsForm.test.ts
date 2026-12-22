@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EDITOR } from "../../../shared/lib/codeEditor.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { FLOW, INHERIT, isBranchName, outputStyleLabel, outputStyleOptions, shownOutputStyleOf, QUESTIONS, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, worktreeDefaultOf, type ProjectChoice, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, refusedVault, roleModel, vaultFoldersOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { effortLabel, effortOptions, FLOW, INHERIT, isBranchName, outputStyleLabel, outputStyleOptions, shownOutputStyleOf, QUESTIONS, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, worktreeDefaultOf, type ProjectChoice, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, refusedVault, roleModel, vaultFoldersOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -11,6 +11,7 @@ const catalog: Catalog = {
   ],
   roles: ["planner", "implementer", "reviewer", "runner", "explorer"],
   models: ["opus", "sonnet", "haiku", "fable"],
+  efforts: ["low", "medium", "high", "xhigh", "max"],
 };
 
 const empty: SettingValues = {
@@ -20,6 +21,11 @@ const empty: SettingValues = {
   SELO_MODEL_REVIEWER: null,
   SELO_MODEL_RUNNER: null,
   SELO_MODEL_EXPLORER: null,
+  SELO_EFFORT_PLANNER: null,
+  SELO_EFFORT_IMPLEMENTER: null,
+  SELO_EFFORT_REVIEWER: null,
+  SELO_EFFORT_RUNNER: null,
+  SELO_EFFORT_EXPLORER: null,
   SELO_ROUTING: null,
   SELO_SINGLE_COMMIT: null,
   SELO_QUESTIONS: null,
@@ -59,6 +65,42 @@ describe("roleModel", () => {
   it("reads an empty value as not set", () => {
     const choices = choicesOf({ ...empty, SELO_MODEL_RUNNER: " " }, catalog, off, null);
     expect(roleModel(choices, "runner", catalog)).toEqual({ model: "haiku", isCustom: false });
+  });
+});
+
+describe("a role's effort (settings BR-02, BR-39)", () => {
+  const efforts = (values: Partial<SettingValues>) => choicesOf({ ...empty, ...values }, catalog, off, null);
+
+  it("reads each role's effort, absent or blank as « Selon Claude Code » whatever the preset, an unknown one as is", () => {
+    const none = { planner: "", implementer: "", reviewer: "", runner: "", explorer: "" };
+    expect(efforts({}).efforts).toEqual(none);
+    expect(efforts({ SELO_MODELS: "lean" }).efforts).toEqual(none);
+    expect(efforts({ SELO_EFFORT_PLANNER: " high ", SELO_EFFORT_REVIEWER: " ", SELO_EFFORT_RUNNER: "turbo" }).efforts).toEqual({ ...none, planner: "high", runner: "turbo" });
+  });
+
+  it("writes an effort that moved, and removes its key back on « Selon Claude Code »", () => {
+    const initial = efforts({ SELO_EFFORT_RUNNER: "low" });
+    expect(changesOf(initial, { ...initial, efforts: { ...initial.efforts, planner: "high", runner: "" } }, catalog)).toEqual({ SELO_EFFORT_PLANNER: "high", SELO_EFFORT_RUNNER: null });
+    expect(changesOf(initial, { ...initial, efforts: { ...initial.efforts } }, catalog)).toEqual({});
+  });
+
+  it("leaves an unknown effort untouched while another setting moves", () => {
+    const initial = efforts({ SELO_EFFORT_RUNNER: "turbo" });
+    expect(changesOf(initial, { ...initial, efforts: { ...initial.efforts, planner: "max" } }, catalog)).toEqual({ SELO_EFFORT_PLANNER: "max" });
+  });
+
+  it("keeps the effort when the role's model goes back to the preset, and marks no role as custom (app FR-09)", () => {
+    const initial = efforts({ SELO_MODEL_PLANNER: "fable", SELO_EFFORT_PLANNER: "high" });
+    const reset = { ...initial, roles: { ...initial.roles, planner: "" } };
+    expect(changesOf(initial, reset, catalog)).toEqual({ SELO_MODEL_PLANNER: null });
+    expect(roleModel(reset, "planner", catalog)).toEqual({ model: "opus", isCustom: false });
+  });
+
+  it("offers the five levels in French, and the file's own when it is another, under its name", () => {
+    expect(effortOptions("", catalog)).toEqual(["low", "medium", "high", "xhigh", "max"]);
+    expect(effortOptions("high", catalog)).toEqual(["low", "medium", "high", "xhigh", "max"]);
+    expect(effortOptions("turbo", catalog)).toEqual(["low", "medium", "high", "xhigh", "max", "turbo"]);
+    expect(["low", "medium", "high", "xhigh", "max", "turbo"].map((e) => effortLabel(e, catalog))).toEqual(["Faible", "Moyen", "Élevé", "Très élevé", "Maximal", "turbo"]);
   });
 });
 
@@ -322,6 +364,16 @@ describe("previewOf", () => {
       { key: "SELO_SINGLE_COMMIT", value: "on", mark: "add" },
       { key: "SELO_QUESTIONS", value: "none", mark: "add" },
       { key: "SELO_COMMITS", value: "auto", mark: "same" },
+    ]);
+  });
+
+  it("lists the roles' efforts after their models (settings BR-39)", () => {
+    const values = { ...empty, SELO_EFFORT_PLANNER: "low", SELO_EFFORT_RUNNER: "turbo", SELO_EFFORT_EXPLORER: "max" };
+    expect(previewOf(values, { SELO_MODEL_PLANNER: "fable", SELO_EFFORT_PLANNER: "high", SELO_EFFORT_REVIEWER: "xhigh", SELO_EFFORT_EXPLORER: null })).toEqual([
+      { key: "SELO_MODEL_PLANNER", value: "fable", mark: "add" },
+      { key: "SELO_EFFORT_PLANNER", value: "high", mark: "change" },
+      { key: "SELO_EFFORT_REVIEWER", value: "xhigh", mark: "add" },
+      { key: "SELO_EFFORT_RUNNER", value: "turbo", mark: "same" },
     ]);
   });
 

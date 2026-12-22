@@ -13418,6 +13418,7 @@ export interface components {
                 }[];
                 roles: ("planner" | "implementer" | "reviewer" | "runner" | "explorer")[];
                 models: ("opus" | "sonnet" | "haiku" | "fable")[];
+                efforts: ("low" | "medium" | "high" | "xhigh" | "max")[];
             };
             seloOps: components["schemas"]["SeloOpsSettings"];
             claudeCodeModel: string | null;
@@ -13430,6 +13431,11 @@ export interface components {
             SELO_MODEL_REVIEWER: string | null;
             SELO_MODEL_RUNNER: string | null;
             SELO_MODEL_EXPLORER: string | null;
+            SELO_EFFORT_PLANNER: string | null;
+            SELO_EFFORT_IMPLEMENTER: string | null;
+            SELO_EFFORT_REVIEWER: string | null;
+            SELO_EFFORT_RUNNER: string | null;
+            SELO_EFFORT_EXPLORER: string | null;
             SELO_ROUTING: string | null;
             SELO_SINGLE_COMMIT: string | null;
             SELO_QUESTIONS: string | null;
@@ -13579,6 +13585,16 @@ export interface components {
             SELO_MODEL_RUNNER?: "opus" | "sonnet" | "haiku" | "fable" | null;
             /** @enum {string|null} */
             SELO_MODEL_EXPLORER?: "opus" | "sonnet" | "haiku" | "fable" | null;
+            /** @enum {string|null} */
+            SELO_EFFORT_PLANNER?: "low" | "medium" | "high" | "xhigh" | "max" | null;
+            /** @enum {string|null} */
+            SELO_EFFORT_IMPLEMENTER?: "low" | "medium" | "high" | "xhigh" | "max" | null;
+            /** @enum {string|null} */
+            SELO_EFFORT_REVIEWER?: "low" | "medium" | "high" | "xhigh" | "max" | null;
+            /** @enum {string|null} */
+            SELO_EFFORT_RUNNER?: "low" | "medium" | "high" | "xhigh" | "max" | null;
+            /** @enum {string|null} */
+            SELO_EFFORT_EXPLORER?: "low" | "medium" | "high" | "xhigh" | "max" | null;
             /** @enum {string|null} */
             SELO_ROUTING?: "on" | null;
             /** @enum {string|null} */

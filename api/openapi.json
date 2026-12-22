@@ -8340,13 +8340,27 @@
                     "fable"
                   ]
                 }
+              },
+              "efforts": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high",
+                    "xhigh",
+                    "max"
+                  ]
+                }
               }
             },
             "required": [
               "defaultPreset",
               "presets",
               "roles",
-              "models"
+              "models",
+              "efforts"
             ]
           },
           "seloOps": {
@@ -8415,6 +8429,36 @@
               "null"
             ]
           },
+          "SELO_EFFORT_PLANNER": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_EFFORT_IMPLEMENTER": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_EFFORT_REVIEWER": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_EFFORT_RUNNER": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_EFFORT_EXPLORER": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "SELO_ROUTING": {
             "type": [
               "string",
@@ -8477,6 +8521,11 @@
           "SELO_MODEL_REVIEWER",
           "SELO_MODEL_RUNNER",
           "SELO_MODEL_EXPLORER",
+          "SELO_EFFORT_PLANNER",
+          "SELO_EFFORT_IMPLEMENTER",
+          "SELO_EFFORT_REVIEWER",
+          "SELO_EFFORT_RUNNER",
+          "SELO_EFFORT_EXPLORER",
           "SELO_ROUTING",
           "SELO_SINGLE_COMMIT",
           "SELO_QUESTIONS",
@@ -9210,6 +9259,76 @@
               "sonnet",
               "haiku",
               "fable",
+              null
+            ]
+          },
+          "SELO_EFFORT_PLANNER": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              null
+            ]
+          },
+          "SELO_EFFORT_IMPLEMENTER": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              null
+            ]
+          },
+          "SELO_EFFORT_REVIEWER": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              null
+            ]
+          },
+          "SELO_EFFORT_RUNNER": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              null
+            ]
+          },
+          "SELO_EFFORT_EXPLORER": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
               null
             ]
           },

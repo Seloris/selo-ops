@@ -1,7 +1,7 @@
 ---
 name: fastlane
 description: "Implement a development request directly (feature, change, bug fix) on one page and every component behind it, no blueprint: test-first, spec delta in the same commit, one review, the suites and the browser test at the end. Use for a fix or a change of one page, about 300 lines or less; a new page or entity, or several pages, goes to the blueprint."
-argument-hint: "{request} [--iterate] [--mockup {file}] [--single-commit] [--no-browser] [--model {model}] [--guided-review] [--worktree [{name}]] [--questions {none|unforeseen|business|all}] [--review {findings | none}] [--browser {gaps | none}]"
+argument-hint: "{request} [--iterate] [--mockup {file}] [--single-commit] [--no-browser] [--model {model}] [--effort {level}] [--guided-review] [--worktree [{name}]] [--questions {none|unforeseen|business|all}] [--review {findings | none}] [--browser {gaps | none}]"
 ---
 
 # Fastlane
@@ -10,7 +10,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` first, and `rules-ops.md` when y
 
 ## Input
 
-`/selo-flow:fastlane {request}`, of any size, optionally ending with ` --iterate` (**Iterate mode**), ` --mockup .planning/mockups/{file}`, ` --single-commit`, ` --no-browser`, ` --model {model}`, ` --guided-review` (**Guided review**), ` --worktree [{name}]`, ` --review {findings | none}` and ` --browser {gaps | none}` (from `pilot`, `rules-orchestrator.md`, **Pipeline**) or ` --questions {none|unforeseen|business|all}` (**Autonomous mode**), combined in that order (`pilot` sends ` --mockup {file} --single-commit --worktree {name} --questions none`; ` --questions all` is no option). A ` --step-by-step` prompt: the option is gone, `rules.md` **Arguments**.
+`/selo-flow:fastlane {request}`, of any size, optionally ending with ` --iterate` (**Iterate mode**), ` --mockup .planning/mockups/{file}`, ` --single-commit`, ` --no-browser`, ` --model {model}`, ` --effort {level}`, ` --guided-review` (**Guided review**), ` --worktree [{name}]`, ` --review {findings | none}` and ` --browser {gaps | none}` (from `pilot`, `rules-orchestrator.md`, **Pipeline**) or ` --questions {none|unforeseen|business|all}` (**Autonomous mode**), combined in that order (`pilot` sends ` --mockup {file} --single-commit --worktree {name} --questions none`; ` --questions all` is no option). A ` --step-by-step` prompt: the option is gone, `rules.md` **Arguments**.
 
 - **One commit** (` --single-commit`, implied by ` --guided-review`, or the person's `singleCommit: on`, `node ${CLAUDE_PLUGIN_ROOT}/scripts/settings.mjs`, never guessed): `rules-single-commit.md`; steps 3, 11 and 12 change as it says.
 - **A blueprint** `.planning/blueprints/{file}`: this skill does not build it; give `/selo-flow:pilot {file}` instead.
@@ -39,7 +39,7 @@ Marks (`rules-ops.md`, **Marks**): step 3 `bootstrap`, step 5 `tests` then `code
    - `lint` on the files this stage wrote or modified only (generated files excluded, `{files}` placeholder), never the whole component; fix those files only.
 
    Fix and re-run until green; a failure outside this work's files follows `rules.md` **Where commits go**. Before investigating a failure, check **Known failing tests** in `.claude/rules/memory.md`: a test listed there is not yours, mention it in the report. A failure you prove pre-existing goes on that list.
-7. **Review, on the last stage.** Run the `reviewer` on the whole work (` --model {model}`: `rules.md`, **A model the person asks for a review**): its uncommitted files (and, in a worktree, `{baseBranch}..HEAD`). Fix the findings you agree with, then re-run step 6 for each component the fixes changed. List the others with the reason. Without the Agent tool (a subagent of an autonomous `pilot`): skip it and steps 8 and 9, say so, and stop as **Autonomous mode** says.
+7. **Review, on the last stage.** Run the `reviewer` on the whole work (` --model {model}`, ` --effort {level}`: `rules.md`, **A model or an effort the person asks for a review**): its uncommitted files (and, in a worktree, `{baseBranch}..HEAD`). Fix the findings you agree with, then re-run step 6 for each component the fixes changed. List the others with the reason. Without the Agent tool (a subagent of an autonomous `pilot`): skip it and steps 8 and 9, say so, and stop as **Autonomous mode** says.
 8. **Full suites, on the last stage.** The full `test` of every component touched, through `runner`; after the review's fixes, only those the fixes changed.
 9. **Browser test, on the last stage**, when a front the work changed has a `url`: `rules-run.md` **The browser test** (proportionate, a fresh `… try` subagent, at most 3 screenshots, the gaps only; with a mockup, compared with it). Fix the gaps, then re-run step 6, at most two rounds; what still fails is reported. ` --no-browser` skips it: `not run (no browser)` in the report.
 10. **Integration tests are never run** unless the person asks, naming them, in this session: give the `integration_tests` command filtered on the page (`{filter}`).

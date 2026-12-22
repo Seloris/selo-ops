@@ -35,7 +35,7 @@ scripts/                manifest.mjs (the manifest parser, the selo home), spec-
                         run.mjs + slots.mjs (the app on a slot per worktree, its services, the registry of runs), ops.mjs (the marks' stub),
                         landing.mjs (the landing queue of the worktrees), worktree-unlock.mjs (a stale lock lifted before a landing),
                         selo-ops-mcp.mjs (the selo-ops MCP server of .mcp.json: Selo Ops' agent tools relayed to the sessions it starts)
-hooks/hooks.json        the commit hook (warns, never blocks), the model hook (selo's subagents on their role's model), the lane hook (a free request routed to `pilot`, `SELO_ROUTING`; the person's other settings, `SELO_MODE` (the approvals), `SELO_QUESTIONS` (the questions) and `SELO_SINGLE_COMMIT` (one commit at the end), are read by the skills through `settings.mjs`); the ops export is the selo-feed plugin's
+hooks/hooks.json        the commit hook (warns, never blocks), the model hook (selo's subagents on their role's model and effort), the lane hook (a free request routed to `pilot`, `SELO_ROUTING`; the person's other settings, `SELO_MODE` (the approvals), `SELO_QUESTIONS` (the questions) and `SELO_SINGLE_COMMIT` (one commit at the end), are read by the skills through `settings.mjs`); the ops export is the selo-feed plugin's
 .mcp.json               the selo-ops MCP server (scripts/selo-ops-mcp.mjs): Selo Ops' agent tools, mcp__plugin_selo-flow_selo-ops__{tool}
 reference/              rules.md (the core, read first by every skill), rules-{blueprint,worktree,landing,single-commit,run,guided-review,autonomous,orchestrator,ops}.md (read when needed), reviewer-modes.md (the reviewer's other modes), caveman.md (agent-to-agent voice), ui-design.md
 skins/                  the looks of a front: the token contract, recipes.css, one folder per skin
@@ -47,4 +47,4 @@ tests/                  node --test
 CHANGELOG.md            why each rule of the process exists
 ```
 
-Agents carry no `model` in their frontmatter: the skill that spawns one passes the role's model from the resolved manifest (the person's `SELO_MODELS` and `SELO_MODEL_{ROLE}`), and the model hook (`scripts/agent-model.mjs`) denies a call that names another, telling the model to pass, unless its prompt carries the skill's `Model override: {model}` line (a review model the person asked for, `--model`).
+Agents carry no `model` nor `effort` in their frontmatter: the skill that spawns one passes the role's from the resolved manifest (the person's `SELO_MODELS`, `SELO_MODEL_{ROLE}` and `SELO_EFFORT_{ROLE}`), and the model hook (`scripts/agent-model.mjs`) denies a call that names another, telling what to pass, unless its prompt opens with the skill's `Model override: {model}` or `Effort override: {level}` line (what the person asked for a review, `--model`, `--effort`).

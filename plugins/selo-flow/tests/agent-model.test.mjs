@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { enforceModel, hookOutput } from "../scripts/agent-model.mjs";
-import { resolveModels } from "../scripts/manifest.mjs";
+import { enforceEffort, enforceModel, hookOutput } from "../scripts/agent-model.mjs";
+import { resolveEfforts, resolveModels } from "../scripts/manifest.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const script = join(here, "..", "scripts", "agent-model.mjs");
@@ -28,9 +28,9 @@ const expected = (out) => {
 
 const event = (cwd, tool_input) => ({ hook_event_name: "PreToolUse", tool_name: "Agent", cwd, tool_input });
 
-// The person's own SELO_MODEL* never reach the script: only the `models` given.
+// The person's own SELO_MODEL* and SELO_EFFORT* never reach the script: only the settings given.
 const run = (stdin, models = {}) => {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("SELO_MODEL")));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^SELO_(MODEL|EFFORT)/.test(k)));
   return spawnSync(process.execPath, [script], { input: stdin, encoding: "utf8", env: { ...env, ...models } });
 };
 
@@ -105,6 +105,76 @@ test("hookOutput: a reviewer asked on fable passes with the override, is denied 
     assert.match(denied.hookSpecificOutput.permissionDecisionReason, /--model fable/);
     const runner = hookOutput(event(dir, { subagent_type: "selo-flow:runner", prompt: "run", model: "fable" }), {});
     assert.doesNotMatch(runner.hookSpecificOutput.permissionDecisionReason, /--model/, "no skill passes --model to a runner");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// #300: an effort per role, guarded as the model is.
+const efforts = resolveEfforts({ SELO_EFFORT_REVIEWER: "high", SELO_EFFORT_RUNNER: "low", SELO_EFFORT_EXPLORER: "medium", SELO_EFFORT_PLANNER: "xhigh" });
+
+test("enforceEffort: reviewer and runner always take their role's effort", () => {
+  for (const [type, effort] of [["selo-flow:reviewer", "high"], ["reviewer", "high"], ["selo-flow:runner", "low"], ["runner", "low"]]) {
+    assert.equal(enforceEffort({ subagent_type: type, prompt: "p" }, efforts)?.effort, effort, `${type} with no effort`);
+    assert.equal(enforceEffort({ subagent_type: type, prompt: "p", effort: "max" }, efforts)?.effort, effort, `${type} on another effort`);
+    assert.equal(enforceEffort({ subagent_type: type, prompt: "p", effort }, efforts), null, `${type} already right`);
+  }
+});
+
+test("enforceEffort: Explore and Plan take theirs only when the call names none, any other agent is untouched", () => {
+  assert.equal(enforceEffort({ subagent_type: "Explore", prompt: "p" }, efforts)?.effort, "medium");
+  assert.equal(enforceEffort({ subagent_type: "Plan", prompt: "p" }, efforts)?.effort, "xhigh");
+  assert.equal(enforceEffort({ subagent_type: "Explore", prompt: "p", effort: "max" }, efforts), null);
+  assert.equal(enforceEffort({ subagent_type: "Plan", prompt: "p", effort: "low" }, efforts), null);
+  for (const type of ["general-purpose", "my-agent", undefined]) assert.equal(enforceEffort({ subagent_type: type, prompt: "p" }, efforts), null, String(type));
+});
+
+test("enforceEffort: no effort set, no check", () => {
+  for (const type of ["selo-flow:reviewer", "runner", "Explore", "Plan"]) {
+    assert.equal(enforceEffort({ subagent_type: type, prompt: "p" }, resolveEfforts({})), null, type);
+    assert.equal(enforceEffort({ subagent_type: type, prompt: "p", effort: "max" }, resolveEfforts({})), null, `${type} with an effort`);
+  }
+});
+
+test("enforceEffort: the override line, first or right after the model's, passes the call's own level only", () => {
+  const call = (prompt, effort = "max") => enforceEffort({ subagent_type: "selo-flow:reviewer", prompt, effort }, efforts);
+  const line = "Effort override: max (asked by the person)";
+  const model = "Model override: fable (asked by the person)";
+  assert.equal(call(`${line}\nreview`), null, "first");
+  assert.equal(call(`${model}\n${line}\nreview`), null, "second, after the model's");
+  assert.equal(call(`${model}\r\n${line}\r\nreview`), null, "CRLF");
+  assert.equal(call(`review\n${line}`)?.effort, "high", "second, after another line");
+  assert.equal(call(`${model}\nreview\n${line}`)?.effort, "high", "third");
+  assert.equal(call(`${line}\nreview`, "low")?.effort, "high", "not the call's level");
+  assert.equal(call(`${line}\nreview`, null)?.effort, "high", "a line but no effort on the call");
+});
+
+test("hookOutput: a wrong effort is denied with the expected one, the model named only when it is wrong too", () => {
+  const dir = project();
+  const env = { SELO_EFFORT_REVIEWER: "high" };
+  const reason = (input, e = env) => hookOutput(event(dir, { subagent_type: "selo-flow:reviewer", prompt: "review", ...input }), e)?.hookSpecificOutput.permissionDecisionReason ?? null;
+  try {
+    const missing = reason({ model: "opus" });
+    assert.match(missing, /effort: "high"/);
+    assert.match(missing, /SELO_EFFORT_REVIEWER/, "the person's setting asks for it");
+    assert.doesNotMatch(missing, /model: "/);
+    assert.doesNotMatch(missing, /--effort/, "nothing asked on the call");
+    assert.match(reason({ model: "opus", effort: "max" }), /--effort max/);
+    const both = reason({ model: "fable", effort: "max" });
+    assert.match(both, /model: "opus", effort: "high"/, "one denial names both");
+    assert.match(both, /--model fable --effort max/);
+    assert.equal(reason({ model: "opus", effort: "high" }), null, "both right");
+    assert.equal(reason({ model: "opus" }, {}), null, "no effort set");
+    assert.equal(reason({ model: "opus", effort: "max" }, {}), null, "no effort set, one on the call");
+    assert.equal(reason({ model: "opus" }, { SELO_EFFORT_REVIEWER: "huge" }), null, "an unknown effort is no check");
+    const asked = "Model override: fable (asked by the person)\nEffort override: max (asked by the person)\nreview";
+    assert.equal(reason({ model: "fable", effort: "max", prompt: asked }), null, "both asked by the person");
+    const modelLine = reason({ model: "fable", effort: "max", prompt: "Model override: fable (asked by the person)\nreview" });
+    assert.match(modelLine, /Effort override: max, first, or right after the Model override line/, "where the missing line goes");
+    assert.doesNotMatch(modelLine, /model: "/, "the model is already let through");
+    assert.doesNotMatch(both, /right after/, "both lines given in order");
+    const runner = hookOutput(event(dir, { subagent_type: "selo-flow:runner", model: "haiku", effort: "max" }), { SELO_EFFORT_RUNNER: "low" });
+    assert.doesNotMatch(runner.hookSpecificOutput.permissionDecisionReason, /--effort/, "no skill passes --effort to a runner");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -22,6 +22,8 @@ import {
   presetSummary,
   previewOf,
   quotaThresholdOf,
+  effortLabel,
+  effortOptions,
   roleModel,
   type Catalog,
   type Role,
@@ -143,6 +145,7 @@ export function SettingsDialog({
   const hasEnvChanges = Object.keys(changes).some((key) => key !== "seloOps" && key !== "outputStyle");
   const pending = Object.keys(changes).filter((key) => key !== "seloOps").length + Object.keys(changes.seloOps ?? {}).length;
   const setRole = (role: Role, model: string) => setChoices((c) => ({ ...c, roles: { ...c.roles, [role]: model } }));
+  const setEffort = (role: Role, effort: string) => setChoices((c) => ({ ...c, efforts: { ...c.efforts, [role]: effort } }));
 
   const footer = (
     <div className={styles.foot}>
@@ -410,15 +413,25 @@ export function SettingsDialog({
                   <span className={styles.agent}>
                     <code className={styles.code}>{AGENTS[role]}</code> · {roleText(role, "Use")}
                   </span>
-                  <Select aria-label={t("settings.role.menu", { role: roleText(role, "") })} value={isCustom ? model : ""} onChange={(event) => setRole(role, event.target.value)}>
-                    <option value="">{t("settings.role.followPreset", { model: presetOne })}</option>
-                    {catalog.models.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                    {unknown !== null && <option value={unknown}>{unknown}</option>}
-                  </Select>
+                  <div className={styles.menus}>
+                    <Select aria-label={t("settings.role.menu", { role: roleText(role, "") })} value={isCustom ? model : ""} onChange={(event) => setRole(role, event.target.value)}>
+                      <option value="">{t("settings.role.followPreset", { model: presetOne })}</option>
+                      {catalog.models.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                      {unknown !== null && <option value={unknown}>{unknown}</option>}
+                    </Select>
+                    <Select aria-label={t("settings.role.effortMenu", { role: roleText(role, "") })} value={choices.efforts[role]} onChange={(event) => setEffort(role, event.target.value)}>
+                      <option value="">{t("settings.effort.claudeCode")}</option>
+                      {effortOptions(initial.efforts[role], catalog).map((effort) => (
+                        <option key={effort} value={effort}>
+                          {effortLabel(effort, catalog)}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
                   <span className={styles.slot}>
                     {isCustom && (
                       <IconButton label={t("settings.role.reset")} onClick={() => setRole(role, "")}>
