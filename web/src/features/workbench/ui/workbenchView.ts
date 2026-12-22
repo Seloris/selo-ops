@@ -80,7 +80,7 @@ export function trainOf<E extends Pick<LandingEntry, "worktree" | "isHeld" | "is
   return picked.length >= 2 ? picked : free.map((e) => e.worktree);
 }
 
-// `workbench` FR-25: the indicator's count, the worktrees landing now and the entries waiting.
+// `workbench` FR-25: « File de merge »'s count, the worktrees landing now and the entries waiting.
 export const queueCount = (running: RunningLanding, waiting: readonly unknown[]) => (running?.worktrees.length ?? 0) + waiting.length;
 
 // `workbench` FR-10: every failure in the page's own words, by the problem's code.

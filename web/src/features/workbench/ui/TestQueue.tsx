@@ -3,16 +3,16 @@ import { Link } from "react-router";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { Dropdown } from "../../../shared/ui/Dropdown.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { Field } from "../../../shared/ui/Field.tsx";
 import { CheckIcon, FolderIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
+import { QueueCard, QueueList, QueueNote, QueueRank, QueueRow, type QueueFold } from "./QueueCard.tsx";
 import { actionsOfTest, agentAtWork, blockToneOf, dotOf, failureText, freeBlockText, stateText, testCount, testWaitingOf, TONE_COLOR, updateText, type Queue, type TestAction, type UnderTest } from "./testQueue.ts";
 import { heldTextOf, isRetained, type LandingEntry, type ReviewSession } from "./workbenchView.ts";
-import { MigrationTag, sessionLink, TicketNumber } from "./WorkbenchParts.tsx";
+import { MigrationTag, RereadButton, sessionLink, TicketNumber } from "./WorkbenchParts.tsx";
 import parts from "./WorkbenchParts.module.css";
 import styles from "./TestQueue.module.css";
 
@@ -52,9 +52,10 @@ function BusyButton({ isBusy, isBlocked, title, onClick, variant, children }: { 
 
 const VARIANT: Record<TestAction, "primary" | "quiet" | "ghost"> = { validate: "primary", problem: "quiet", abandon: "ghost", relaunch: "primary", retest: "quiet", resume: "quiet" };
 
-// `workbench` FR-77 to FR-82: « File de test », its indicator at the left of « File de merge », shown even empty; its pop-up:
+// `workbench` FR-77 to FR-82: « File de test », at the left of « File de merge », shown even empty:
 // the main checkout's branch, what an abandoned branch left in the database, the branch taken, then those waiting.
 export function TestQueue({
+  fold,
   queue,
   entries,
   baseBranch,
@@ -71,6 +72,7 @@ export function TestQueue({
   onProblem,
   onMigrationsDone,
 }: {
+  fold: QueueFold;
   queue: Queue;
   entries: LandingEntry[];
   // The project's, where no entry says it.
@@ -92,13 +94,11 @@ export function TestQueue({
   onProblem(entry: LandingEntry, text: string): Promise<string | null>;
   onMigrationsDone(branch: string): void;
 }) {
-  const [isOpen, setOpen] = useState(false);
-  // FR-81: kept while the pop-up is closed, and with its refusal; for the branch it was written on alone.
+  // FR-81: kept while the queue is folded, and with its refusal; for the branch it was written on alone.
   const [problem, setProblem] = useState<{ branch: string; text: string; error: string | null } | null>(null);
   const { underTest, abandoned, checkoutBranch } = queue;
   const waiting = testWaitingOf(entries);
   const count = testCount(queue, entries);
-  const dot = dotOf(underTest, now);
   const taken = underTest === null ? undefined : entries.find((e) => e.branch === underTest.branch);
   const takenName = taken?.worktree ?? underTest?.branch ?? "";
   const [first, ...others] = waiting;
@@ -124,75 +124,62 @@ export function TestQueue({
         ? [...(leavingNext.length === 0 ? [] : [tn("workbench.testQueue.footUntested", leavingNext.length, { names: leavingNext.join(", ") })]), t("workbench.testQueue.footMerging", { next: first?.worktree ?? "" })].join(" ")
         : t(underTest.state === "merge-failed" ? "workbench.testQueue.footFailed" : "workbench.testQueue.footTesting");
   return (
-    <Dropdown
-      trigger={
-        <>
-          {dot !== null && <StatusDot tone={dot} />}
-          {count === 0 ? t("workbench.testQueue.title") : t("workbench.testQueue.indicator", { count })}
-        </>
-      }
-      size="sm"
-      tone="accent"
-      isWideOnPhone
-      isOpen={isOpen}
-      onToggle={() => setOpen((open) => !open)}
-      onClose={() => setOpen(false)}
-      closeLabel={t("workbench.testQueue.close")}
-      panelLabel={t("workbench.testQueue.title")}
-    >
-      <div className={parts.queue}>
-        <div className={parts.queueHead}>
-          <h3 className={parts.heading}>{t("workbench.testQueue.title")}</h3>
-          <span className={styles.checkout} title={t("workbench.testQueue.checkoutHint")}>
-            <FolderIcon />
-            <span>
-              {t("workbench.testQueue.checkout")} <b>{checkoutBranch ?? t("workbench.testQueue.checkoutNone")}</b>
-            </span>
+    <QueueCard
+      title={t("workbench.testQueue.title")}
+      count={count}
+      dot={dotOf(underTest, now)}
+      fold={fold}
+      actions={
+        <span className={styles.checkout} title={t("workbench.testQueue.checkoutHint")}>
+          <FolderIcon />
+          <span>
+            {t("workbench.testQueue.checkout")} <b>{checkoutBranch ?? t("workbench.testQueue.checkoutNone")}</b>
           </span>
-        </div>
-        {abandoned.map((a) => (
-          <MigrationNotice key={a.branch} title={t("workbench.testQueue.abandoned.title")} text={tn("workbench.testQueue.abandoned.text", a.migrations.length, { branch: a.worktree })} migrations={a.migrations}>
-            <Button size="sm" disabled={donePending !== null} aria-busy={donePending === a.branch} onClick={() => onMigrationsDone(a.branch)}>
-              {t("workbench.testQueue.abandoned.done")}
-            </Button>
-          </MigrationNotice>
-        ))}
-        {underTest !== null && (
-          <TakenBlock
-            underTest={underTest}
-            entry={taken}
-            name={takenName}
-            baseBranch={taken?.baseBranch ?? baseBranch}
-            isBack={checkoutBranch !== underTest.branch}
-            number={taken === undefined ? null : numberOf(taken)}
-            recap={taken === undefined ? null : recapOf(taken)}
-            reviewer={taken !== undefined && isRetained(taken) ? reviewSessionOf(taken) : null}
-            now={now}
-            busy={busy}
-            problem={problem?.branch === underTest.branch ? problem : null}
-            onProblemEdit={(text) => setProblem(text === null ? null : { branch: underTest.branch, text, error: null })}
-            onProblemSend={(entry, text) =>
-              void onProblem(entry, text).then((error) => setProblem((current) => (error === null ? null : current && { ...current, error })))
-            }
-            onAction={onAction}
-          />
-        )}
-        {count === 0 && <EmptyState>{t("workbench.testQueue.empty")}</EmptyState>}
-        {underTest === null && first !== undefined && (
-          <>
-            <h4 className={styles.sub}>{t("workbench.testQueue.next")}</h4>
-            <ol className={parts.queueList}>{row(first, true)}</ol>
-          </>
-        )}
-        {(underTest === null ? others : waiting).length > 0 && (
-          <>
-            <h4 className={styles.sub}>{t("workbench.testQueue.then", { count: (underTest === null ? others : waiting).length })}</h4>
-            <ol className={parts.queueList}>{(underTest === null ? others : waiting).map((e) => row(e, false))}</ol>
-          </>
-        )}
-        {foot !== null && <p className={styles.foot}>{foot}</p>}
-      </div>
-    </Dropdown>
+        </span>
+      }
+    >
+      {abandoned.map((a) => (
+        <MigrationNotice key={a.branch} title={t("workbench.testQueue.abandoned.title")} text={tn("workbench.testQueue.abandoned.text", a.migrations.length, { branch: a.worktree })} migrations={a.migrations}>
+          <Button size="sm" disabled={donePending !== null} aria-busy={donePending === a.branch} onClick={() => onMigrationsDone(a.branch)}>
+            {t("workbench.testQueue.abandoned.done")}
+          </Button>
+        </MigrationNotice>
+      ))}
+      {underTest !== null && (
+        <TakenBlock
+          underTest={underTest}
+          entry={taken}
+          name={takenName}
+          baseBranch={taken?.baseBranch ?? baseBranch}
+          isBack={checkoutBranch !== underTest.branch}
+          number={taken === undefined ? null : numberOf(taken)}
+          recap={taken === undefined ? null : recapOf(taken)}
+          reviewer={taken !== undefined && isRetained(taken) ? reviewSessionOf(taken) : null}
+          now={now}
+          busy={busy}
+          problem={problem?.branch === underTest.branch ? problem : null}
+          onProblemEdit={(text) => setProblem(text === null ? null : { branch: underTest.branch, text, error: null })}
+          onProblemSend={(entry, text) =>
+            void onProblem(entry, text).then((error) => setProblem((current) => (error === null ? null : current && { ...current, error })))
+          }
+          onAction={onAction}
+        />
+      )}
+      {count === 0 && <EmptyState>{t("workbench.testQueue.empty")}</EmptyState>}
+      {underTest === null && first !== undefined && (
+        <>
+          <h4 className={styles.sub}>{t("workbench.testQueue.next")}</h4>
+          <QueueList>{row(first, true)}</QueueList>
+        </>
+      )}
+      {(underTest === null ? others : waiting).length > 0 && (
+        <>
+          <h4 className={styles.sub}>{t("workbench.testQueue.then", { count: (underTest === null ? others : waiting).length })}</h4>
+          <QueueList>{(underTest === null ? others : waiting).map((e) => row(e, false))}</QueueList>
+        </>
+      )}
+      {foot !== null && <p className={styles.foot}>{foot}</p>}
+    </QueueCard>
   );
 }
 
@@ -228,16 +215,21 @@ function WaitingRow({
   const isBusy = (action: "test" | "merge-untested") => busy?.action === action && busy.worktree === e.worktree;
   const busyTitle = busy === null ? undefined : t("workbench.testQueue.blocked.busy");
   return (
-    <li className={parts.queueItem}>
-      <span className={styles.rank}>{e.test?.rank}</span>
-      <span className={isNext ? styles.name : parts.project}>{e.worktree}</span>
-      {e.migrations.length > 0 && <MigrationTag />}
-      <TicketNumber number={number} />
-      {isRetained(e) ? <span className={`${parts.queueSubject} ${parts.held}`}>{heldTextOf(e, reviewer?.isCorrecting === true)}</span> : <span className={parts.queueSubject}>{e.subject}</span>}
-      {!isRetained(e) && block !== null && <span className={`${styles.note} ${styles.rowNote}`}>{freeBlockText(block)}</span>}
-      <span className={`${parts.actions} ${parts.queueItemActions}`}>
-        {isRetained(e) ? (
-          <Reread reviewer={reviewer} />
+    <QueueRow
+      lead={<QueueRank rank={e.test?.rank} />}
+      name={e.worktree}
+      tags={
+        <>
+          {e.migrations.length > 0 && <MigrationTag />}
+          <TicketNumber number={number} />
+        </>
+      }
+      subject={isRetained(e) ? heldTextOf(e, reviewer?.isCorrecting === true) : e.subject}
+      isHeld={isRetained(e)}
+      notes={!isRetained(e) && block !== null && <QueueNote>{freeBlockText(block)}</QueueNote>}
+      actions={
+        isRetained(e) ? (
+          <RereadButton reviewer={reviewer} />
         ) : (
           <>
             {test !== null && block === null && (
@@ -255,9 +247,9 @@ function WaitingRow({
               {t("workbench.testQueue.mergeUntested")}
             </BusyButton>
           </>
-        )}
-      </span>
-    </li>
+        )
+      }
+    />
   );
 }
 

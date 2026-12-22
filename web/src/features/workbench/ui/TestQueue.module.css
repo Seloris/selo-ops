@@ -1,4 +1,4 @@
-/* `workbench` FR-77 to FR-82: « File de test », its panel laid out as « File de merge »'s (WorkbenchParts.module.css). */
+/* `workbench` FR-77 to FR-82: « File de test », in the queues' card (QueueCard.module.css). */
 .checkout {
   display: inline-flex;
   align-items: center;
@@ -73,12 +73,6 @@
   overflow-wrap: anywhere;
 }
 
-/* In a queue's row: a line of its own under the subject. */
-.rowNote {
-  flex: 1 1 100%;
-  order: 2;
-}
-
 .amber {
   color: var(--warn);
 }
@@ -94,16 +88,9 @@
 }
 
 .sub {
-  margin: 6px 0 0;
+  margin: 4px 0 -4px;
   font-size: 0.87em;
   font-weight: 600;
-  color: var(--text-muted);
-}
-
-.rank {
-  min-width: 14px;
-  font-size: 0.86em;
-  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -194,9 +181,17 @@
   overflow-wrap: anywhere;
 }
 
+/* « Abandonner » on a line of its own: its text in line with the block's. */
+@container (max-width: 420px) {
+  .grow + [data-variant="ghost"] {
+    margin-left: -12px;
+  }
+}
+
 /* A finger's height on a phone. */
 @media (max-width: 600px) {
-  .now button {
+  .now button,
+  .warn button {
     min-height: 44px;
   }
 }

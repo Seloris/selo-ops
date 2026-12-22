@@ -53,7 +53,7 @@ export function blockToneOf(u: UnderTest, now: number): BlockTone {
   return agent === "working" || (u.state === "updating" && agent === null && !isUpdateStopped(u)) ? "working" : "warn";
 }
 export const TONE_COLOR: Record<BlockTone, string> = { warn: "var(--warn)", working: "var(--working)", landing: "var(--land-landing)", failed: "var(--land-failed)" };
-// FR-77: the indicator's dot: blue while something works, amber while the person's word is awaited.
+// FR-77: the queue's dot: blue while something works, amber while the person's word is awaited.
 export function dotOf(u: UnderTest | null, now: number): DotTone | null {
   if (u === null) return null;
   const tone = blockToneOf(u, now);

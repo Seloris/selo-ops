@@ -81,9 +81,10 @@ import type { TicketDraft } from "../ui/TicketForm.tsx";
 import { TestDialogs } from "../ui/TestDialogs.tsx";
 import { TestQueue } from "../ui/TestQueue.tsx";
 import { checkoutHoldOf, goesAlone, landedTestOf, testWaitingOf } from "../ui/testQueue.ts";
-import { EntryDetail, Gone, LandedDetail, LandingQueue, LaunchButton, QueueBar } from "../ui/WorkbenchParts.tsx";
+import { QueueBar } from "../ui/QueueCard.tsx";
+import { EntryDetail, Gone, LandedDetail, LandingQueue, LaunchButton } from "../ui/WorkbenchParts.tsx";
 import { useTestQueueActions } from "./useTestQueueActions.ts";
-import { errorText, launchAvailability, moveErrorText, queueErrorText, reviewSessionOf, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
+import { errorText, launchAvailability, moveErrorText, queueCount, queueErrorText, reviewSessionOf, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
 import { CleanupDialog } from "../ui/CleanupDialog.tsx";
 import { autoCleanupText, cleanupToastOf } from "../ui/cleanup.ts";
 import styles from "./WorkbenchModal.module.css";
@@ -360,6 +361,14 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         );
   // `workbench` FR-51: the project's merged sessions (`session` BR-58), archived at once, no confirmation.
   const merged = mergedSessionsOf(sessions.data?.sessions.filter((s) => s.projectId === projectId) ?? [], flags.isPinned);
+  // FR-25, FR-77: each queue's fold, kept over a change of segment, never stored; « File de merge » folds again once it is
+  // no longer shown.
+  const waiting = waitingOf(entries);
+  const runningLanding = landings.data?.runningLanding ?? null;
+  const isMergeQueueShown = queueCount(runningLanding, waiting) > 0 || merged.length > 0;
+  const [isTestQueueOpen, setTestQueueOpen] = useState(false);
+  const [isMergeQueueOpen, setMergeQueueOpen] = useState(false);
+  if (isMergeQueueOpen && !isMergeQueueShown) setMergeQueueOpen(false);
   const archiveMerged = () =>
     archiveMany.mutate(
       mergeArchiveBatchesOf(merged),
@@ -544,7 +553,6 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const board = () => {
     if (tickets.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
     if (!tickets.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(tickets.error)) })}</ErrorMessage>;
-    const waiting = waitingOf(entries);
     const isMergeAuto = settings.data?.effective.SELO_MERGE === "auto";
     const numberOf = (e: LandingEntry) => cards.find((c) => c.entry?.worktree === e.worktree)?.number ?? null;
     const reviewOf = (e: LandingEntry) => reviewSessionOf(e, knownSessions);
@@ -573,6 +581,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           <QueueBar>
             {testQueue !== null && (
               <TestQueue
+                fold={{ isOpen: isTestQueueOpen, onToggle: () => setTestQueueOpen((open) => !open) }}
                 queue={testQueue}
                 entries={entries}
                 baseBranch={project?.baseBranch ?? t("workbench.testChoice.aBase")}
@@ -590,26 +599,29 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
                 onMigrationsDone={testActions.migrationsDone}
               />
             )}
-            <LandingQueue
-              running={landings.data.runningLanding}
-              waiting={waiting}
-              isLandingRunning={isLandingBusy}
-              isTrainPending={launchTrain.isPending || launchLanding.isPending}
-              onTrain={startTrain}
-              archive={{ count: merged.length, isPending: archiveMany.isPending, onArchive: archiveMerged }}
-              reviewSessionOf={reviewOf}
-              actionsOf={(e) => <LaunchButton launch={launchAvailability(e, isLandingBusy, testedBranch !== null)} testedBranch={testedBranch} isPending={launchLanding.isPending} onLaunch={() => startLanding(e.worktree)} />}
-              untested={
-                testQueue && {
-                  tested: testedBranch === null ? null : { branch: testedBranch, name: takenName },
-                  isMergeAuto,
-                  numberOf,
-                  movingWorktree: testActions.busy?.action === "to-queue" ? testActions.busy.worktree : null,
-                  isBusy: testActions.busy !== null,
-                  onToTest: testActions.toQueue,
+            {isMergeQueueShown && (
+              <LandingQueue
+                fold={{ isOpen: isMergeQueueOpen, onToggle: () => setMergeQueueOpen((open) => !open) }}
+                running={runningLanding}
+                waiting={waiting}
+                isLandingRunning={isLandingBusy}
+                isTrainPending={launchTrain.isPending || launchLanding.isPending}
+                onTrain={startTrain}
+                archive={{ count: merged.length, isPending: archiveMany.isPending, onArchive: archiveMerged }}
+                reviewSessionOf={reviewOf}
+                actionsOf={(e) => <LaunchButton launch={launchAvailability(e, isLandingBusy, testedBranch !== null)} testedBranch={testedBranch} isPending={launchLanding.isPending} onLaunch={() => startLanding(e.worktree)} />}
+                untested={
+                  testQueue && {
+                    tested: testedBranch === null ? null : { branch: testedBranch, name: takenName },
+                    isMergeAuto,
+                    numberOf,
+                    movingWorktree: testActions.busy?.action === "to-queue" ? testActions.busy.worktree : null,
+                    isBusy: testActions.busy !== null,
+                    onToTest: testActions.toQueue,
+                  }
                 }
-              }
-            />
+              />
+            )}
           </QueueBar>
         )}
         {cards.length === 0 && <EmptyState>{t("workbench.ticket.empty")}</EmptyState>}

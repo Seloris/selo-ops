@@ -1,0 +1,1 @@
+- Modifié — Dashboard Projet : la « File de merge » et la « File de test » se déplient dans la page, au-dessus du tableau qui descend, au lieu de s’ouvrir par-dessus ; repliées, elles tiennent sur une ligne avec leur compte, et chaque branche a ses boutons alignés, « Relire » compris.

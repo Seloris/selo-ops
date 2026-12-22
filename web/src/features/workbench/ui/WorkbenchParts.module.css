@@ -57,10 +57,6 @@
   color: var(--text-muted);
 }
 
-.project {
-  font-family: var(--font-mono);
-}
-
 .age {
   font-variant-numeric: tabular-nums;
 }
@@ -225,113 +221,10 @@
   white-space: nowrap;
 }
 
-/* `workbench` FR-25, FR-77: « File de test » then « File de merge », their indicators above the board, each queue in its
-   pop-up, laid out from the bar's left edge whichever opened. */
-.queueBar {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-  container-type: inline-size;
-}
-
-.queueBar > div {
-  position: static;
-}
-
-.queueBar:empty {
-  display: none;
-}
-
-/* As wide as the board allows, the panel's own padding and border counted, never past it (the inline Dashboard Projet, a
-   ticket pane open). */
-.queue {
-  --queue-bar: calc(100cqi - 12px - 2 * var(--border-width));
-  display: grid;
-  gap: 8px;
-  width: min(520px, var(--queue-bar));
-}
-
-/* FR-77: the bar's whole width. */
-@media (max-width: 640px) {
-  .queue {
-    width: var(--queue-bar);
-  }
-}
-
-/* The panel spans the phone's screen (Dropdown's `isWideOnPhone`): the queue fills it. */
-@media (max-width: 600px) {
-  .queue {
-    width: auto;
-  }
-}
-
-/* `workbench` FR-35: the title, then « Tout merger » at the end of the line. */
-.queueHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 12px;
-}
-
-.queueActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.queueList {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.queueItem {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  padding-top: 6px;
-  border-top: var(--border-width) solid var(--border);
-  font-size: 0.93em;
-}
-
-/* « Lancer le merge » at the end of the row, whatever the worktree's length. */
-.queueItemActions {
-  margin-left: auto;
-}
-
-/* Own line below the worktree and its tag, so a narrow column never splits them unevenly. */
-.queueSubject {
-  flex: 1 1 100%;
-  order: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* FR-83: what the row waits for, under its subject. */
-.queueNote {
-  flex: 1 1 100%;
-  order: 2;
-  font-size: 0.93em;
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-
 .queueId {
   font-family: var(--font-mono);
   font-size: 0.85em;
   color: var(--text-muted);
-}
-
-/* FR-75: a held entry waits on the person's review (`project` BR-20). */
-.held {
-  color: var(--warn);
 }
 
 /* workbench FR-29: a recette's dot neutral, as a to-do item's. */

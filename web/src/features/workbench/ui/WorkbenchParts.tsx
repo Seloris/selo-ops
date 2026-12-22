@@ -1,12 +1,11 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useHref, useLinkClickHandler } from "react-router";
 import type { components } from "../../../api/schema.d.ts";
 import { diffRows } from "../../../shared/lib/diffRows.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
-import { Button } from "../../../shared/ui/Button.tsx";
+import { Button, ButtonLink } from "../../../shared/ui/Button.tsx";
 import { Checkbox } from "../../../shared/ui/Checkbox.tsx";
 import { DiffTable } from "../../../shared/ui/DiffTable.tsx";
-import { Dropdown } from "../../../shared/ui/Dropdown.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { ChevronDownIcon, ChevronRightIcon, DatabaseIcon } from "../../../shared/ui/icons.tsx";
@@ -15,11 +14,23 @@ import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
 import { startsFolded, type PrFile } from "./prFiles.ts";
+import { QueueCard, QueueList, QueueNote, QueueRow, QueueRunning, type QueueFold } from "./QueueCard.tsx";
 import { goesAlone, testTagOf } from "./testQueue.ts";
 import { heldTextOf, isRetained, queueCount, statusColor, statusLabel, statusOf, trainOf, type LandingEntry, type LaunchAvailability, type ReviewSession, type RunningLanding } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 
 export const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
+
+// FR-25, FR-75: a session opened from a queue, drawn as a button.
+export function SessionButton({ sessionId, children }: { sessionId: string; children: ReactNode }) {
+  const to = sessionLink(sessionId);
+  const onClick = useLinkClickHandler<HTMLAnchorElement>(to);
+  return (
+    <ButtonLink size="sm" href={useHref(to)} onClick={onClick}>
+      {children}
+    </ButtonLink>
+  );
+}
 
 // `project` BR-63: a branch with a migration; its ticket's number, in both queues.
 export const MigrationTag = () => (
@@ -271,15 +282,13 @@ export function LaunchButton({ launch, testedBranch, isPending, onLaunch }: { la
   );
 }
 
-// FR-25, FR-77: the two queues' indicators, side by side above the board.
-export const QueueBar = ({ children }: { children: ReactNode }) => <div className={styles.queueBar}>{children}</div>;
-
-// `workbench` FR-25: « File de merge », an indicator while a landing runs or an entry waits, its count; a click opens its
-// pop-up: the landing running now (a release train's worktrees, `session` BR-56), then the entries waiting, oldest first, each
-// with its state and its « Lancer le merge », whatever the mode. FR-35: each waiting entry's checkbox and, while one or more
-// wait, « Tout merger » or « Merger la sélection », whatever the mode. FR-83: `untested`, while the project has a « File de
-// test »: its waiting entries all skip their test.
+// `workbench` FR-25: « File de merge », shown while a landing runs, an entry waits or a session can be archived: the landing
+// running now (a release train's worktrees, `session` BR-56), then the entries waiting, oldest first, each with its state and
+// its « Lancer le merge », whatever the mode. FR-35: each waiting entry's checkbox and, while one or more wait, « Tout merger »
+// or « Merger la sélection », whatever the mode. FR-83: `untested`, while the project has a « File de test »: its waiting
+// entries all skip their test.
 export function LandingQueue({
+  fold,
   running,
   waiting,
   actionsOf,
@@ -290,6 +299,7 @@ export function LandingQueue({
   archive,
   untested,
 }: {
+  fold: QueueFold;
   running: RunningLanding;
   waiting: LandingEntry[];
   actionsOf(entry: LandingEntry): ReactNode;
@@ -312,13 +322,6 @@ export function LandingQueue({
   } | null;
 }) {
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
-  const [isOpen, setOpen] = useState(false);
-  const count = queueCount(running, waiting);
-  if (count === 0 && archive.count === 0) {
-    // An emptied queue never reopens its pop-up on the next entry.
-    if (isOpen) setOpen(false);
-    return null;
-  }
   const train = trainOf(waiting, checked);
   // « Merger la sélection » while two checked entries still wait, even every waiting one; a held one never counts (FR-75).
   const isSelection = waiting.filter((e) => checked.has(e.worktree) && !isRetained(e)).length >= 2;
@@ -331,104 +334,106 @@ export function LandingQueue({
     });
   const tested = untested?.tested ?? null;
   return (
-    <Dropdown
-      trigger={
+    <QueueCard
+      title={t("workbench.queue.title")}
+      count={queueCount(running, waiting)}
+      dot={running === null ? null : "pulse"}
+      fold={fold}
+      actions={
         <>
-          {running !== null && <StatusDot tone="pulse" />}
-          {count === 0 ? t("workbench.queue.title") : t("workbench.queue.indicator", { count })}
+          {archive.count > 0 && (
+            <Button size="sm" disabled={archive.isPending} onClick={archive.onArchive}>
+              {t("workbench.queue.archive", { count: archive.count })}
+            </Button>
+          )}
+          {train.length > 0 && (
+            <Button variant="primary" size="sm" disabled={isLandingRunning || isTrainPending || tested !== null} title={isLandingRunning ? t("workbench.launch.running") : tested !== null ? t("workbench.launch.testing", { branch: tested.branch }) : undefined} onClick={() => onTrain(train)}>
+              {t(isSelection ? "workbench.train.selection" : "workbench.train.all", { count: train.length })}
+            </Button>
+          )}
         </>
       }
-      size="sm"
-      tone="accent"
-      isWideOnPhone
-      isOpen={isOpen}
-      onToggle={() => setOpen((open) => !open)}
-      onClose={() => setOpen(false)}
-      closeLabel={t("workbench.queue.close")}
-      panelLabel={t("workbench.queue.title")}
     >
-      <div className={styles.queue}>
-        <div className={styles.queueHead}>
-          <h3 className={styles.heading}>
-            {t("workbench.queue.title")}
-          </h3>
-          <span className={styles.queueActions}>
-            {archive.count > 0 && (
-              <Button size="sm" disabled={archive.isPending} onClick={archive.onArchive}>
-                {t("workbench.queue.archive", { count: archive.count })}
-              </Button>
-            )}
-            {train.length > 0 && (
-              <Button variant="primary" size="sm" disabled={isLandingRunning || isTrainPending || tested !== null} title={isLandingRunning ? t("workbench.launch.running") : tested !== null ? t("workbench.launch.testing", { branch: tested.branch }) : undefined} onClick={() => onTrain(train)}>
-                {t(isSelection ? "workbench.train.selection" : "workbench.train.all", { count: train.length })}
-              </Button>
-            )}
-          </span>
-        </div>
-        <ol className={styles.queueList}>
-          {running !== null && (
-            <li className={styles.queueItem}>
-              <Tag size="sm" color={statusColor("landing")}>
-                {t("workbench.queue.running")}
-              </Tag>
-              <span className={styles.project}>{running.worktrees.join(", ")}</span>
-              <Link className={styles.link} to={sessionLink(running.sessionId)}>
-                {t("workbench.detail.session")}
-              </Link>
-            </li>
-          )}
+      {running !== null && (
+        <QueueRunning
+          label={t("workbench.queue.running")}
+          tag={
+            <Tag size="sm" color={statusColor("landing")}>
+              {t("workbench.queue.running")}
+            </Tag>
+          }
+          names={running.worktrees.join(", ")}
+          action={<SessionButton sessionId={running.sessionId}>{t("workbench.detail.session")}</SessionButton>}
+        />
+      )}
+      {waiting.length > 0 && (
+        <QueueList>
           {waiting.map((e) => {
             const isHeld = isRetained(e);
             const reviewer = isHeld ? reviewSessionOf(e) : null;
+            const isMoving = untested?.movingWorktree === e.worktree;
             return (
-              <li key={e.worktree} className={styles.queueItem}>
-                <Checkbox
-                  checked={!isHeld && checked.has(e.worktree)}
-                  disabled={isHeld}
-                  aria-label={t("workbench.train.check", { worktree: e.worktree })}
-                  onChange={(event) => toggle(e.worktree, event.target.checked)}
-                />
-                <span className={styles.project}>{e.worktree}</span>
-                <Tag size="sm" color={statusColor(statusOf(e))}>
-                  {statusLabel(statusOf(e))}
-                </Tag>
-                {untested !== null && (
+              <QueueRow
+                key={e.worktree}
+                lead={
+                  <Checkbox
+                    checked={!isHeld && checked.has(e.worktree)}
+                    disabled={isHeld}
+                    aria-label={t("workbench.train.check", { worktree: e.worktree })}
+                    onChange={(event) => toggle(e.worktree, event.target.checked)}
+                  />
+                }
+                name={e.worktree}
+                tags={
                   <>
-                    <Tag size="sm">{t("workbench.testQueue.untested")}</Tag>
-                    {e.migrations.length > 0 && <MigrationTag />}
-                    <TicketNumber number={untested.numberOf(e)} />
+                    <Tag size="sm" color={statusColor(statusOf(e))}>
+                      {statusLabel(statusOf(e))}
+                    </Tag>
+                    {untested !== null && (
+                      <>
+                        <Tag size="sm">{t("workbench.testQueue.untested")}</Tag>
+                        {e.migrations.length > 0 && <MigrationTag />}
+                        <TicketNumber number={untested.numberOf(e)} />
+                      </>
+                    )}
                   </>
-                )}
-                {/* FR-75: a held entry says why, and « Relire » opens its session's review (`project` BR-20). */}
-                {isHeld ? <span className={`${styles.queueSubject} ${styles.held}`}>{heldTextOf(e, reviewer?.isCorrecting === true)}</span> : <span className={styles.queueSubject}>{e.subject}</span>}
-                {untested !== null && !isHeld && (
+                }
+                // FR-75: a held entry says why, and « Relire » opens its session's review (`project` BR-20).
+                subject={isHeld ? heldTextOf(e, reviewer?.isCorrecting === true) : e.subject}
+                isHeld={isHeld}
+                notes={
+                  untested !== null &&
+                  !isHeld && (
+                    <>
+                      {tested !== null && <QueueNote>{t(goesAlone(e, untested.isMergeAuto) ? "workbench.testQueue.waitsForTestThenMerges" : "workbench.testQueue.waitsForTest", { branch: tested.name })}</QueueNote>}
+                      {e.migrations.length > 0 && !goesAlone(e, untested.isMergeAuto) && <QueueNote isWarning>{t("workbench.testQueue.untestedMigration")}</QueueNote>}
+                    </>
+                  )
+                }
+                actions={
                   <>
-                    {tested !== null && <span className={styles.queueNote}>{t(goesAlone(e, untested.isMergeAuto) ? "workbench.testQueue.waitsForTestThenMerges" : "workbench.testQueue.waitsForTest", { branch: tested.name })}</span>}
-                    {e.migrations.length > 0 && !goesAlone(e, untested.isMergeAuto) && <span className={`${styles.queueNote} ${styles.held}`}>{t("workbench.testQueue.untestedMigration")}</span>}
+                    <RereadButton reviewer={reviewer} />
+                    {actionsOf(e)}
+                    {untested !== null && (
+                      <Button size="sm" variant="ghost" disabled={untested.isBusy} aria-busy={isMoving} onClick={() => untested.onToTest(e)}>
+                        {isMoving && <StatusDot tone="pulse" />}
+                        {t("workbench.testQueue.toQueue")}
+                      </Button>
+                    )}
                   </>
-                )}
-                <span className={`${styles.actions} ${styles.queueItemActions}`}>
-                  {/* While its corrections pass works there is nothing to review: no « Relire » until its next footer. */}
-                  {reviewer !== null && !reviewer.isCorrecting && (
-                    <Link className={styles.link} to={sessionLink(reviewer.id)}>
-                      {t("workbench.queue.reread")}
-                    </Link>
-                  )}
-                  {actionsOf(e)}
-                  {untested !== null && (
-                    <Button size="sm" variant="ghost" disabled={untested.isBusy} aria-busy={untested.movingWorktree === e.worktree} onClick={() => untested.onToTest(e)}>
-                      {t("workbench.testQueue.toQueue")}
-                    </Button>
-                  )}
-                </span>
-              </li>
+                }
+              />
             );
           })}
-        </ol>
-      </div>
-    </Dropdown>
+        </QueueList>
+      )}
+    </QueueCard>
   );
 }
+
+// FR-75: « Relire » on a held entry's row; while its corrections pass works there is nothing to review: none until its next
+// footer.
+export const RereadButton = ({ reviewer }: { reviewer: ReviewSession }) => (reviewer === null || reviewer.isCorrecting ? null : <SessionButton sessionId={reviewer.id}>{t("workbench.queue.reread")}</SessionButton>);
 
 // `workbench` FR-03, FR-21: below 1100 px the detail takes the list's place, « Tout le Dashboard Projet » (or `label`) going back to it.
 export function BackButton({ label = t("workbench.detail.back"), onBack }: { label?: string; onBack(): void }) {
