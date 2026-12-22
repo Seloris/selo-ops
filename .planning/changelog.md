@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.185 — 2026-12-23
+
+- Ajouté — Sessions live : un clic droit sur une session (ou son menu « ⋯ ») propose « Ajouter une note », un rappel pour toi de 280 caractères au plus, bien visible sur sa ligne et sa carte dans la liste, et en entier dans la session ouverte. Tu peux la modifier ou la supprimer ; l’agent ne la voit pas et elle ne bloque aucun merge.
+
 ## 0.184 — 2026-12-22
 
 - Modifié — Dashboard Projet : la « File de merge » et la « File de test » se déplient dans la page, au-dessus du tableau qui descend, au lieu de s’ouvrir par-dessus ; repliées, elles tiennent sur une ligne avec leur compte, et chaque branche a ses boutons alignés, « Relire » compris.
