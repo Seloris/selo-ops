@@ -57,16 +57,12 @@ export const isAllDone = (sheet: Pick<QuestionSheet, "points" | "discussions">) 
   return left.unsent === 0 && left.open === 0;
 };
 
-// sessions-live FR-166: the entry's button, as the sheet stands: « Questions à plat » asks for one (and shows it); a sheet
-// asked for or unreadable shows under that name; « Fiche {traités}/{points} » while open (`long`: in a menu); « Fiche close ».
-export function entryOf(summary: Pick<SheetSummary, "state" | "treatedCount" | "pointCount"> | undefined): { action: "ask" | "show"; label: string; long: string } {
-  if (summary === undefined) return { action: "ask", label: t("questionSheets.entry.ask"), long: t("questionSheets.entry.ask") };
-  if (summary.state === "open") {
-    const counts = { done: summary.treatedCount, total: summary.pointCount };
-    return { action: "show", label: t("questionSheets.entry.open", counts), long: t("questionSheets.entry.openLong", counts) };
-  }
-  const label = t(summary.state === "closed" ? "questionSheets.entry.closed" : "questionSheets.entry.ask");
-  return { action: "show", label, long: label };
+// sessions-live FR-166: the entry of « Plus d'actions », as the sheet stands: « Questions à plat » asks for one (and shows it); a sheet
+// asked for or unreadable shows under that name; « Fiche de questions {traités}/{points} » while open; « Fiche close ».
+export function entryOf(summary: Pick<SheetSummary, "state" | "treatedCount" | "pointCount"> | undefined): { action: "ask" | "show"; label: string } {
+  if (summary === undefined) return { action: "ask", label: t("questionSheets.entry.ask") };
+  if (summary.state === "open") return { action: "show", label: t("questionSheets.entry.open", { done: summary.treatedCount, total: summary.pointCount }) };
+  return { action: "show", label: t(summary.state === "closed" ? "questionSheets.entry.closed" : "questionSheets.entry.ask") };
 }
 
 // sessions-live FR-170: the state of the discussion a point is in, null outside one or once it ended.

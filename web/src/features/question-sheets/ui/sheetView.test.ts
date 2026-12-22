@@ -80,9 +80,9 @@ describe("leftOf and isAllDone (sessions-live FR-174)", () => {
 
 describe("entryOf (sessions-live FR-166)", () => {
   it("asks with no sheet, shows one asked for, open with its counts, or closed", () => {
-    expect(entryOf(undefined)).toEqual({ action: "ask", label: "Questions à plat", long: "Questions à plat" });
-    expect(entryOf({ state: "requested", treatedCount: 0, pointCount: 0 })).toEqual({ action: "show", label: "Questions à plat", long: "Questions à plat" });
-    expect(entryOf({ state: "open", treatedCount: 4, pointCount: 8 })).toEqual({ action: "show", label: "Fiche 4/8", long: "Fiche de questions 4/8" });
+    expect(entryOf(undefined)).toEqual({ action: "ask", label: "Questions à plat" });
+    expect(entryOf({ state: "requested", treatedCount: 0, pointCount: 0 })).toEqual({ action: "show", label: "Questions à plat" });
+    expect(entryOf({ state: "open", treatedCount: 4, pointCount: 8 })).toEqual({ action: "show", label: "Fiche de questions 4/8" });
     expect(entryOf({ state: "closed", treatedCount: 8, pointCount: 8 }).label).toBe("Fiche close");
   });
 });

@@ -137,7 +137,7 @@ describe("waitKeyOf", () => {
 });
 
 describe("detailActionsOf", () => {
-  const can = { resume: false, review: true, feedback: true, orchestrate: false, addSubSession: false, isPhone: false };
+  const can = { resume: false, review: true, feedback: true, orchestrate: false, addSubSession: false, pin: true, isPhone: false };
   const base = { state: "working", canStop: true, canArchive: true, isArchived: false, isClosed: false, isStopped: false, origin: "cli", note: null, hasScreen: false, isLaunch: false, researchQuestion: null } as const;
 
   it("leads the menu with « Lancer un dev » on a research answered and not sent yet (FR-231)", () => {
@@ -148,28 +148,45 @@ describe("detailActionsOf", () => {
     expect(detailActionsOf({ ...research, researchQuestion: { id: "q1", developedAt: "2026-01-01T00:00:00.000Z" } }, can).more.flat()).not.toContain("develop");
   });
 
-  it("keeps the usual actions in the line, « Arrêter » while it runs, the rest in the menu", () => {
+  it("keeps « Arrêter » and « Archiver » in the line while it runs, the rest in the menu, « Ouvrir dans Claude Code » first", () => {
     expect(detailActionsOf(base, can)).toEqual({
-      line: ["open", "rename", "pin", "stop", "archive"],
-      more: [["reportBug", "feedback", "codeReview"], ["copyId", "copyResume"], ["stopArchive"]],
+      line: ["stop", "archive"],
+      more: [["open", "rename", "pin"], ["reportBug", "feedback", "codeReview"], ["copyId", "copyResume"], ["stopArchive"]],
     });
   });
 
   it("moves « Arrêter » to the menu once the turn ended, and « Effacer la note » shows only with a note", () => {
     const { line, more } = detailActionsOf({ ...base, state: "turn-ended", note: "à revoir", hasScreen: true }, can);
-    expect(line).toEqual(["open", "rename", "pin", "archive"]);
-    expect(more).toEqual([["reportBug", "feedback", "codeReview"], ["copyId", "copyResume", "showScreen", "stop"], ["clearNote", "stopArchive"]]);
+    expect(line).toEqual(["archive"]);
+    expect(more).toEqual([["open", "rename", "pin"], ["reportBug", "feedback", "codeReview"], ["copyId", "copyResume", "showScreen", "stop"], ["clearNote", "stopArchive"]]);
   });
 
   it("offers « Reprendre » in the line and « Désarchiver » on an archived session", () => {
-    expect(detailActionsOf({ ...base, state: "stopped", isStopped: true, canStop: false }, { ...can, resume: true }).line).toEqual(["open", "rename", "pin", "resume", "archive"]);
-    expect(detailActionsOf({ ...base, state: "job-done", canStop: false, canArchive: false, isArchived: true }, can).line).toEqual(["open", "rename", "pin", "unarchive"]);
+    expect(detailActionsOf({ ...base, state: "stopped", isStopped: true, canStop: false }, { ...can, resume: true }).line).toEqual(["resume", "archive"]);
+    expect(detailActionsOf({ ...base, state: "job-done", canStop: false, canArchive: false, isArchived: true }, can).line).toEqual(["unarchive"]);
   });
 
-  it("puts « Renommer » and « Archiver » at the head of the menu on a phone, out of the line", () => {
+  it("gives « Reprendre » the place of « Arrêter », kept in the menu, on a stopped session that can still be stopped", () => {
+    const stopped = { ...base, state: "stopped", isStopped: true } as const;
+    for (const isPhone of [false, true]) {
+      const { line, more } = detailActionsOf(stopped, { ...can, resume: true, isPhone });
+      expect(line).toEqual(isPhone ? ["resume"] : ["resume", "archive"]);
+      expect(more).toContainEqual(["copyId", "copyResume", "stop"]);
+    }
+    const { line, more } = detailActionsOf(stopped, can);
+    expect(line).toEqual(["stop", "archive"]);
+    expect(more.flat()).not.toContain("stop");
+  });
+
+  it("puts « Archiver » or « Désarchiver » in the menu's first group on a phone, out of the line", () => {
     const { line, more } = detailActionsOf(base, { ...can, isPhone: true });
-    expect(line).toEqual(["open", "rename", "pin", "stop"]);
-    expect(more[0]).toEqual(["rename", "archive"]);
+    expect(line).toEqual(["stop"]);
+    expect(more[0]).toEqual(["open", "rename", "pin", "archive"]);
+    expect(detailActionsOf({ ...base, state: "job-done", canStop: false, canArchive: false, isArchived: true }, { ...can, isPhone: true })).toMatchObject({ line: [], more: [["open", "rename", "pin", "unarchive"], ["reportBug", "feedback", "codeReview"], ["copyId", "copyResume"]] });
+  });
+
+  it("leaves the pin out for a session always pinned", () => {
+    expect(detailActionsOf(base, { ...can, pin: false }).more[0]).toEqual(["open", "rename"]);
   });
 
   it("gives a launch not seen yet « Arrêter » alone", () => {

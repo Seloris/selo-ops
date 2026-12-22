@@ -5,10 +5,10 @@ import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, PinIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
+import { ageMs, baseCheckoutBranchOf, isAlwaysPinned, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
 import { detailActionsOf, dockKindOf, isEndOfThread, panelTabsOf, shownPanelTab, waitKeyOf, wholeQuestion, type DetailSection, type LineAction, type MoreAction, type NarrowTab, type PanelTab } from "./detailSections.ts";
 import { LandingProgress, LandingProgressBody, LandingTimeline, MergeHint } from "./LandingWorks.tsx";
 import { isLandingEnded, landingTimelineOf, mergedCount, type WorkView } from "./landingWorks.ts";
@@ -24,9 +24,9 @@ import { formatTokens, runRequestText, runTimeText, totalTokens, usageSummary } 
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
 import { VersionCompare } from "../../../shared/ui/VersionCompare.tsx";
 import { versionCompareOf } from "../../../shared/lib/versions.ts";
-import { AwaitedIcon, BaseCheckoutTag, BugCountChip, ContextGauge, NoteText, OriginTag, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
+import { AwaitedIcon, BaseCheckoutTag, BugCountChip, ContextGauge, ModelTag, NoteText, OriginTag, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
-import { PinButton, NotifySwitch } from "./PinControls.tsx";
+import { NotifySwitch } from "./PinControls.tsx";
 import { DevNextButton, LaunchButton, LaunchedMark } from "./NextAction.tsx";
 import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
 import { SubSessionList } from "./SubSessions.tsx";
@@ -40,6 +40,7 @@ import { Dock } from "./Dock.tsx";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { answerSetOf, answersByWaitOf, composerAnswersOf, isAnswerComplete, type AnswerDraft } from "./waits.ts";
 import { noReviewReasonOf } from "./reviewView.ts";
+import { GuidedFinishDialog } from "./GuidedReviewPanel.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, fullTitleOf, laneColor, nextCommands, requestLineOf, resumeCommand, stageText, toneOf, workLabel, shownBlockers, stateLabel, type PluginLine } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -114,6 +115,7 @@ export function SessionDetail({
   guidedFinish = null,
   ticket,
   ticketChip,
+  ticketStep,
   ticketSteps,
   notedBugs,
   newSessionOff,
@@ -122,7 +124,6 @@ export function SessionDetail({
   bugReportOff,
   onReportBug,
   onFeedback,
-  sheetLine,
   sheetMore = [],
 }: {
   layout: "columns" | "tabs";
@@ -197,13 +198,15 @@ export function SessionDetail({
   reviewPanel?: ReactNode;
   // sessions-live FR-224 to FR-229: its guided review, in the thread's place (« Fil » a click away); null when none.
   guidedPanel?: ReactNode;
-  // FR-228: « Finir sans moi » in the header while its guided review waits; null otherwise.
-  guidedFinish?: ReactNode;
+  // FR-228: « Finir sans moi » in « Plus d'actions » while its guided review waits; null otherwise.
+  guidedFinish?: { isPending: boolean; block: string | null; onFinish: () => void } | null;
   // sessions-live FR-145: « Ticket #{n} » of the ticket it is linked to, under the « Récap » card; null when none.
   ticket: ReactNode;
-  // sessions-live FR-214: « #{n} · {statut} » of its ticket in the meta line; null when none.
+  // sessions-live FR-214: « #{n} · {statut} » among its infos, for a ticket whose step the head does not show; null when none.
   ticketChip: ReactNode;
-  // sessions-live FR-215: the steps of its work under its head, a development session's alone; null when none.
+  // sessions-live FR-215: its work's current step in the head and its four steps among its infos, a development session's
+  // alone; null when none.
+  ticketStep: ReactNode;
   ticketSteps: ReactNode;
   // sessions-live FR-150: the bugs a research noted, under its ticket; null when none.
   notedBugs: ReactNode;
@@ -218,12 +221,17 @@ export function SessionDetail({
   onReportBug: (session: Session) => void;
   // sessions-live FR-147: « Faire un autre retour »'s dialog, disabled as « Nouvelle session » is (`newSessionOff`).
   onFeedback: (session: Session) => void;
-  // sessions-live FR-166: the question sheet's button before « Archiver », and its lines atop « Plus d'actions ».
-  sheetLine?: ReactNode;
+  // sessions-live FR-166: the question sheet's lines in « Plus d'actions ».
   sheetMore?: { label: string; hint: string | null; disabled: boolean; onSelect: () => void }[];
 }) {
   // sessions-live FR-88: « Plus d'actions » open.
   const [isMoreOpen, setMoreOpen] = useState(false);
+  // sessions-live FR-235: folded at each opening of a session.
+  const [areInfosOpen, setInfosOpen] = useState(false);
+  const infosId = useId();
+  // FR-228: « Finir sans moi » asks first; a review gone takes its question away for good.
+  const [isFinishAsked, setFinishAsked] = useState(false);
+  if (isFinishAsked && guidedFinish === null) setFinishAsked(false);
   // sessions-live FR-41: the chapters the person folded or unfolded, by their start; a chapter not chosen is open
   // while it is the last one of its prompt, so a new chapter folds the one before it.
   const [chapterChoices, setChapterChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -677,10 +685,10 @@ export function SessionDetail({
   );
   const isColumns = layout === "columns";
   const isPhone = !isColumns;
-  // sessions-live FR-19, FR-88: the action line and « Plus d'actions », as the session allows them.
+  // sessions-live FR-19, FR-88: the first line's actions and « Plus d'actions », as the session allows them.
   const { line, more: moreGroups } = detailActionsOf(
     { ...s, isLaunch: isLaunch(s) },
-    { resume: canResume, review: canReview, feedback: hasFeedback(s), orchestrate: onOrchestrateFrom !== undefined, addSubSession: onAddSubSession !== undefined, isPhone },
+    { resume: canResume, review: canReview, feedback: hasFeedback(s), orchestrate: onOrchestrateFrom !== undefined, addSubSession: onAddSubSession !== undefined, pin: !isAlwaysPinned(s), isPhone },
   );
   const busy = actions.isBusy(s.id);
   // sessions-live FR-231: « Lancer un dev » on a research answered, and once sent, since when.
@@ -703,35 +711,11 @@ export function SessionDetail({
       )}
     </div>
   );
-  // FR-19: « Renommer », « Arrêter » and « Reprendre » keep their name on hover and for assistive tech when a narrow
+  // FR-19: « Arrêter », « Reprendre » and « Archiver » keep their name on hover and for assistive tech when a narrow
   // centre shows their icon alone.
   const labelled = (label: string) => ({ title: label, "aria-label": label });
   const lineButton = (action: LineAction): ReactNode => {
     switch (action) {
-      case "open":
-        return isPhone ? (
-          <IconButton key={action} label={t("sessions.actions.open")} tone="accent" onClick={() => actions.onResume(s)}>
-            <OpenIcon />
-          </IconButton>
-        ) : (
-          <Button key={action} variant="primary" size="sm" onClick={() => actions.onResume(s)}>
-            <OpenIcon />
-            {t("sessions.actions.open")}
-          </Button>
-        );
-      case "rename":
-        return isPhone ? (
-          <IconButton key={action} label={t("sessions.actions.rename")} onClick={() => actions.onRename(s)}>
-            <RenameIcon />
-          </IconButton>
-        ) : (
-          <Button key={action} size="sm" {...labelled(t("sessions.actions.rename"))} onClick={() => actions.onRename(s)}>
-            <RenameIcon />
-            <span className={styles.label}>{t("sessions.actions.rename")}</span>
-          </Button>
-        );
-      case "pin":
-        return isPhone ? null : <PinButton key={action} session={s} flags={actions.flags} />;
       case "stop":
         return isPhone ? (
           <IconButton key={action} label={t("sessions.actions.stop")} disabled={busy} onClick={() => actions.onStop(s)}>
@@ -757,28 +741,33 @@ export function SessionDetail({
       case "archive":
         return (
           <span key={action} className={extras.archive}>
-            <Button size="sm" disabled={busy} onClick={() => actions.onArchive(s)}>
+            <Button size="sm" disabled={busy} {...labelled(t("sessions.actions.archive"))} onClick={() => actions.onArchive(s)}>
               <ArchiveIcon />
-              {t("sessions.actions.archive")}
+              <span className={styles.label}>{t("sessions.actions.archive")}</span>
             </Button>
           </span>
         );
       case "unarchive":
         return (
           <span key={action} className={extras.archive}>
-            <Button size="sm" onClick={() => actions.onUnarchive(s.id)}>
+            <Button size="sm" {...labelled(t("sessions.actions.unarchive"))} onClick={() => actions.onUnarchive(s.id)}>
               <UnarchiveIcon />
-              {t("sessions.actions.unarchive")}
+              <span className={styles.label}>{t("sessions.actions.unarchive")}</span>
             </Button>
           </span>
         );
     }
   };
+  const isPinned = actions.flags.isFlagged(s.id);
   const moreItem = (action: MoreAction): ReactNode => {
     switch (action) {
       case "develop":
         // FR-231: the dev agent's own launch choices, as the button's main part.
         return <DropdownItem key={action} icon={<CodeIcon />} label={t("projects.questions.develop")} disabled={isDeveloping} onSelect={more(() => actions.onDevelop(s))} />;
+      case "open":
+        return <DropdownItem key={action} icon={<OpenIcon />} label={t("sessions.actions.open")} onSelect={more(() => actions.onResume(s))} />;
+      case "pin":
+        return <DropdownItem key={action} icon={<PinIcon isFilled={isPinned} />} label={t(isPinned ? "sessions.actions.unpin" : "sessions.actions.pin")} onSelect={more(() => actions.flags.toggleFlag(s.id))} />;
       case "rename":
         return <DropdownItem key={action} icon={<RenameIcon />} label={t("sessions.actions.rename")} onSelect={more(() => actions.onRename(s))} />;
       case "archive":
@@ -810,7 +799,7 @@ export function SessionDetail({
     }
   };
   const [developGroup, otherGroups] = moreGroups[0]?.[0] === "develop" ? [moreGroups[0], moreGroups.slice(1)] : [[], moreGroups];
-  const moreMenu = (moreGroups.length > 0 || sheetMore.length > 0) && (
+  const moreMenu = moreGroups.length > 0 && (
     <Dropdown
       trigger={<MoreIcon />}
       triggerLabel={t("sessions.actions.more")}
@@ -824,16 +813,15 @@ export function SessionDetail({
       closeLabel={t("sessions.more.close")}
       panelLabel={t("sessions.actions.more")}
     >
-      {/* FR-231: « Lancer un dev » first, before the question sheet's entry. */}
+      {/* FR-231: « Lancer un dev » first, alone. */}
       {developGroup.map(moreItem)}
-      {developGroup.length > 0 && sheetMore.length > 0 && <DropdownSeparator />}
-      {sheetMore.map((item) => (
-        <DropdownItem key={item.label} icon={<SheetIcon />} label={item.label} hint={item.hint} disabled={item.disabled} onSelect={more(item.onSelect)} />
-      ))}
       {otherGroups.map((group, i) => (
         <Fragment key={group[0]}>
-          {(i > 0 || sheetMore.length > 0 || developGroup.length > 0) && <DropdownSeparator />}
+          {(i > 0 || developGroup.length > 0) && <DropdownSeparator />}
           {group.map(moreItem)}
+          {/* FR-166, FR-228: the question sheet, then « Finir sans moi », close the first group. */}
+          {i === 0 && sheetMore.map((item) => <DropdownItem key={item.label} icon={<SheetIcon />} label={item.label} hint={item.hint} disabled={item.disabled} onSelect={more(item.onSelect)} />)}
+          {i === 0 && guidedFinish && <DropdownItem icon={<PlayIcon />} label={t("sessions.guided.alone")} hint={guidedFinish.block} disabled={guidedFinish.isPending || guidedFinish.block !== null} onSelect={more(() => setFinishAsked(true))} />}
         </Fragment>
       ))}
     </Dropdown>
@@ -848,129 +836,191 @@ export function SessionDetail({
       </IconButton>
     </span>
   );
-  const stateTags = (
-    <>
-      <StateLabel session={s} />
-      <span className={styles.lane} style={{ color: laneColor(s) }}>
-        {workLabel(s)}
-      </span>
-      <OriginTag session={s} />
-      {/* FR-224: a guided review's step, when no ticket's steps say it. */}
-      {s.guidedReview !== null && !ticketSteps && <span className={styles.muted}>{t("sessions.guided.phase")}</span>}
-      {tag.isTag && <Tag>{tag.text}</Tag>}
-      <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
-    </>
-  );
   const mergeHint = actions.mergeHintOf(s);
-  // FR-19: one meta line, wrapping when it lacks room.
-  const meta = (
-    <div className={styles.meta}>
-      <span>{projectName}</span>
-      {ticketChip}
-      {/* sessions-live FR-155: a session in the project's checkout works straight on its branch: said in its own colour. */}
-      {baseCheckoutBranchOf(s) !== null ? (
-        <BaseCheckoutTag session={s} />
-      ) : (
-        s.branch && (
-          <span className={styles.branch}>
-            <BranchIcon />
-            <span className={styles.mono}>{s.branch}</span>
-          </span>
-        )
-      )}
-      {worktree !== null && (
-        <span className={styles.branch} title={t("sessions.worktree.name", { name: worktree })}>
-          <TreeIcon />
-          {/* sessions-live FR-159: its name with whether it is still there. */}
-          {s.worktreeState === null ? worktree : <WorktreeStateTag session={s} />}
-        </span>
-      )}
-      {/* sessions-live FR-157: a session being landed keeps its « merge n/N ». */}
-      {mergeHint && <MergeHint hint={mergeHint} onOpen={actions.onOpen} />}
-      {landing.line !== null && landing.line.kind !== "entry" && (
-        <button type="button" className={styles.launchedBy} onClick={() => landingSession && actions.onOpen(landingSession.id)}>
-          {t(`sessions.detail.landing.${landing.line.kind}`, { title: landing.line.session.title })}
-        </button>
-      )}
-      {s.landingVersion !== null && (
-        <span className={styles.mono}>{t(s.landingVersion.isPlanned ? "sessions.detail.landing.versionPlanned" : "sessions.detail.landing.version", { version: s.landingVersion.version })}</span>
-      )}
-      {landing.line?.kind === "entry" && landing.entryTo !== null && (
-        <button type="button" className={styles.launchedBy} onClick={landing.entryTo}>
-          {t(landing.line.status === "ready" ? "sessions.detail.landing.ready" : "sessions.detail.landing.failed")}
-        </button>
-      )}
-      {(s.model || s.effort) && <span className={styles.mono}>{[s.model, s.effort].filter(Boolean).join(" · ")}</span>}
-      {s.contextTokens !== null && <ContextGauge session={s} label={t("sessions.context.short", { tokens: formatTokens(s.contextTokens) })} />}
-      <span>
-        {createdText(s.createdAt, now)} · {t("sessions.detail.updated", { age: age(ageMs({ ...s, isArchived: false }, now)) })}
-      </span>
-      {parent && (
-        <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(parent.id)}>
-          {t(s.researchFollows === parent.id ? "sessions.detail.follows" : "sessions.detail.launchedBy", { title: parent.title })}
-        </button>
-      )}
-      {follower && (
-        <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(follower.id)}>
-          {t("sessions.detail.followedBy", { title: follower.title })}
-        </button>
-      )}
-    </div>
-  );
-  // FR-86: the request under the title when the two differ; `session` BR-21: a note written before stays shown.
+  const modelText = [s.model, s.effort].filter(Boolean).join(" · ");
+  // FR-86: the request when it differs from the title; `session` BR-21: a note written before stays shown.
   const requestLine = requestLineOf(s);
   // FR-219: a « Terminé » says why it asked no review.
   const noReview = noReviewReasonOf(s);
-  const underTitle = (requestLine !== null || noReview !== null || s.note) && (
-    <div className={styles.under}>
-      {requestLine !== null && <p className={styles.muted}>{t("sessions.rename.request", { request: requestLine })}</p>}
-      {noReview !== null && <p className={styles.muted}>{t("sessions.review.whyNone", { reason: noReview })}</p>}
-      {s.note && <NoteText note={s.note} />}
+  const landingLine = landing.line;
+  const landingEntry = landingLine?.kind === "entry" && landing.entryTo !== null ? { isFailed: landingLine.status === "failed", onOpen: landing.entryTo } : null;
+  // FR-235: a failed merge folded away leaves its dot on « Plus d'infos ».
+  const isAlertShown = !areInfosOpen && landingEntry?.isFailed === true;
+  const infosText = t(areInfosOpen ? "sessions.detail.infos.less" : "sessions.detail.infos.more");
+  const infosLabel = isAlertShown ? `${infosText} · ${t("sessions.detail.landing.failed")}` : infosText;
+  // FR-235: what the three lines leave out, « État », « Branche » and « Modèle » where a phone cuts them.
+  const infos = areInfosOpen && (
+    <div id={infosId} className={styles.infos} role="group" aria-label={t("sessions.detail.infos.label")}>
+      <Info label={t("sessions.detail.infos.state")} isWide isNarrowOnly={!isSmall}>
+        {stateLabel(s)}
+      </Info>
+      {requestLine !== null && (
+        <Info label={t("sessions.detail.infos.request")} isWide>
+          {requestLine}
+        </Info>
+      )}
+      {noReview !== null && (
+        <Info label={t("sessions.detail.infos.review")} isWide>
+          {t("sessions.review.whyNone", { reason: noReview })}
+        </Info>
+      )}
+      {s.note && (
+        <Info label={t("sessions.detail.infos.note")} isWide>
+          <NoteText note={s.note} />
+        </Info>
+      )}
+      {ticketSteps && (
+        <Info label={t("sessions.detail.infos.steps")} isWide>
+          {ticketSteps}
+        </Info>
+      )}
+      {ticketChip && <Info label={t("sessions.detail.infos.ticket")}>{ticketChip}</Info>}
+      {isSmall && s.branch && (
+        <Info label={t("sessions.worktree.branch")}>
+          <span className={styles.mono}>{s.branch}</span>
+        </Info>
+      )}
+      {isSmall && modelText !== "" && (
+        <Info label={t("sessions.detail.model")}>
+          <span className={styles.mono}>{modelText}</span>
+        </Info>
+      )}
+      {(s.origin !== null || (s.guidedReview !== null && !ticketSteps) || s.isBugMonitor) && (
+        <Info label={t("sessions.detail.infos.origin")}>
+          <OriginTag session={s} />
+          {/* FR-224: a guided review's step, when no ticket's steps say it. */}
+          {s.guidedReview !== null && !ticketSteps && t("sessions.guided.phase")}
+          <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
+        </Info>
+      )}
+      {worktree !== null && (
+        <Info label={t("sessions.detail.infos.worktree")}>
+          <span className={styles.branch} title={t("sessions.worktree.name", { name: worktree })}>
+            <TreeIcon />
+            {/* sessions-live FR-159: its name with whether it is still there. */}
+            {s.worktreeState === null ? worktree : <WorktreeStateTag session={s} />}
+          </span>
+        </Info>
+      )}
+      {(mergeHint || landingSession || landingEntry || s.landingVersion) && (
+        <Info label={t("sessions.detail.infos.merge")}>
+          {/* sessions-live FR-157: a session being landed keeps its « merge n/N ». */}
+          {mergeHint && <MergeHint hint={mergeHint} onOpen={actions.onOpen} />}
+          {landingLine !== null && landingLine.kind !== "entry" && (
+            <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(landingLine.session.id)}>
+              {t(`sessions.detail.landing.${landingLine.kind}`, { title: landingLine.session.title })}
+            </button>
+          )}
+          {landingEntry && (
+            <button type="button" className={`${styles.launchedBy} ${landingEntry.isFailed ? styles.mergeFailed : ""}`} onClick={landingEntry.onOpen}>
+              {t(landingEntry.isFailed ? "sessions.detail.landing.failed" : "sessions.detail.landing.ready")}
+            </button>
+          )}
+          {s.landingVersion !== null && (
+            <span className={styles.mono}>{t(s.landingVersion.isPlanned ? "sessions.detail.landing.versionPlanned" : "sessions.detail.landing.version", { version: s.landingVersion.version })}</span>
+          )}
+        </Info>
+      )}
+      <Info label={t("sessions.detail.infos.dates")}>
+        {createdText(s.createdAt, now)} · {t("sessions.detail.updated", { age: age(ageMs({ ...s, isArchived: false }, now)) })}
+      </Info>
+      {(parent || follower) && (
+        <Info label={t("sessions.detail.infos.related")}>
+          {parent && (
+            <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(parent.id)}>
+              {t(s.researchFollows === parent.id ? "sessions.detail.follows" : "sessions.detail.launchedBy", { title: parent.title })}
+            </button>
+          )}
+          {follower && (
+            <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(follower.id)}>
+              {t("sessions.detail.followedBy", { title: follower.title })}
+            </button>
+          )}
+        </Info>
+      )}
     </div>
   );
-  // FR-19: the title line, one meta line, one action line.
-  const head = isColumns ? (
-    <div className={styles.head}>
+  // FR-19, FR-84: three lines, the state, the title and the actions useful now; the project, the branch and the context;
+  // the type of work, the model and the ticket's step. A phone's says the state by its dot and the model by its family.
+  const head = (
+    <div className={`${styles.head} ${isPhone ? styles.phoneHead : ""}`}>
       <div className={styles.row}>
-        <span className={styles.state}>{stateTags}</span>
+        {isPhone && (
+          <IconButton label={t("sessions.detail.back")} onClick={onClose}>
+            <BackIcon />
+          </IconButton>
+        )}
+        <span className={styles.state}>
+          {!isSmall && (
+            <span className={styles.stateWords}>
+              <StateLabel session={s} />
+            </span>
+          )}
+          <span className={isSmall ? undefined : styles.stateDot}>
+            <StateLabel session={s} isDotOnly />
+          </span>
+          {tag.isTag && <Tag>{tag.text}</Tag>}
+        </span>
         <h2 className={styles.title} title={fullTitleOf(s) ?? s.title}>
           {s.title}
         </h2>
+        <span className={styles.actions}>
+          {line.map(lineButton)}
+          {moreMenu}
+        </span>
         {headButtons}
       </div>
-      {underTitle}
-      {meta}
-      {ticketSteps}
-      <div className={styles.actions}>
-        {line.filter((a) => a !== "archive" && a !== "unarchive").map(lineButton)}
-        {sheetLine}
-        {guidedFinish}
-        <span className={styles.spacer} />
-        {line.filter((a) => a === "archive" || a === "unarchive").map(lineButton)}
-        {moreMenu}
+      <div className={styles.meta}>
+        <span className={styles.project} title={projectName}>
+          {projectName}
+        </span>
+        {(baseCheckoutBranchOf(s) !== null || s.branch) && (
+          <span className={styles.where}>
+            {/* sessions-live FR-155: a session in the project's checkout works straight on its branch: said in its own colour. */}
+            {baseCheckoutBranchOf(s) !== null ? (
+              <BaseCheckoutTag session={s} />
+            ) : (
+              <span className={styles.branch} title={s.branch ?? undefined}>
+                <BranchIcon />
+                <span className={`${styles.mono} ${styles.oneLine}`}>{s.branch}</span>
+              </span>
+            )}
+          </span>
+        )}
+        {s.contextTokens !== null && <ContextGauge session={s} label={isSmall ? undefined : t("sessions.context.short", { tokens: formatTokens(s.contextTokens) })} />}
+        <button type="button" className={styles.infosToggle} title={infosLabel} aria-label={infosLabel} aria-expanded={areInfosOpen} aria-controls={areInfosOpen ? infosId : undefined} onClick={() => setInfosOpen((open) => !open)}>
+          {isAlertShown && <span className={styles.alert} />}
+          {!isSmall && <span className={styles.label}>{infosText}</span>}
+          <ChevronDownIcon />
+        </button>
       </div>
-    </div>
-  ) : (
-    // FR-84: on a phone, back, title, pin and « … », then the state and the line's icons.
-    <div className={`${styles.head} ${styles.phoneHead}`}>
-      <div className={styles.row}>
-        <IconButton label={t("sessions.detail.back")} onClick={onClose}>
-          <BackIcon />
-        </IconButton>
-        <h2 className={styles.title} title={fullTitleOf(s) ?? s.title}>
-          {s.title}
-        </h2>
-        {!isLaunch(s) && <PinButton session={s} flags={actions.flags} />}
-        {moreMenu}
+      <div className={styles.meta}>
+        <span className={`${styles.lane} ${styles.oneLine}`} style={{ color: laneColor(s) }} title={workLabel(s)}>
+          {workLabel(s)}
+        </span>
+        {isSmall ? (
+          <ModelTag session={s} />
+        ) : (
+          modelText !== "" && (
+            <span className={`${styles.mono} ${styles.model}`} title={modelText}>
+              {modelText}
+            </span>
+          )
+        )}
+        {ticketStep}
       </div>
-      <div className={styles.row}>
-        <span className={styles.state}>{stateTags}</span>
-        {line.map(lineButton)}
-        {guidedFinish}
-      </div>
-      {underTitle}
-      {meta}
-      {ticketSteps}
+      {infos}
+      {guidedFinish && (
+        <GuidedFinishDialog
+          isOpen={isFinishAsked}
+          isPending={guidedFinish.isPending}
+          onConfirm={() => {
+            setFinishAsked(false);
+            guidedFinish.onFinish();
+          }}
+          onCancel={() => setFinishAsked(false)}
+        />
+      )}
     </div>
   );
   // sessions-live FR-158: a landing's merge strip, under the head: its segments, its version, the worktree it is on.
@@ -1249,6 +1299,17 @@ export function SessionDetail({
         {narrowShown === "thread" ? threadBody : panelOf(narrowShown)}
       </div>
     </section>
+  );
+}
+
+// sessions-live FR-235: one line of the infos, its name then what it holds; `isWide`: over both columns;
+// `isNarrowOnly`: only while a narrow centre shows the state as its dot.
+function Info({ label, isWide = false, isNarrowOnly = false, children }: { label: string; isWide?: boolean; isNarrowOnly?: boolean; children: ReactNode }) {
+  return (
+    <div className={`${styles.info} ${isWide ? styles.wide : ""} ${isNarrowOnly ? styles.narrowOnly : ""}`}>
+      <span className={styles.key}>{label}</span>
+      <div className={styles.infoValue}>{children}</div>
+    </div>
   );
 }
 

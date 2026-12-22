@@ -50,6 +50,12 @@
   border-radius: var(--radius-pill);
 }
 
+.dotOnly {
+  justify-content: center;
+  width: 22px;
+  padding: 0;
+}
+
 .tone-warn { --tone: var(--warn); }
 .tone-danger { --tone: var(--danger); }
 .tone-pulse { --tone: var(--working); }

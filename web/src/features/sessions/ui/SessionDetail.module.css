@@ -1,10 +1,10 @@
-/* sessions-live FR-19: the compact head: the title line, one meta line, one action line. */
+/* sessions-live FR-19: the compact head, on three lines that never wrap, its infos unfolded under them (FR-235). */
 .head {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 18px 10px;
+  gap: 4px;
+  padding: 10px 18px;
   border-bottom: var(--border-width) solid var(--border);
 }
 
@@ -38,8 +38,10 @@
 .headButtons {
   display: flex;
   flex: none;
-  gap: 6px;
-  margin-left: auto;
+  gap: 2px;
+  margin-right: -6px;
+  padding-left: 8px;
+  border-left: var(--border-width) solid var(--border);
 }
 
 .state {
@@ -50,7 +52,11 @@
   min-height: calc(var(--control-h) - 10px);
 }
 
+/* Never shrunk, since a fraction of a pixel lost would show « … »: cut only when too long itself, the model's family and
+   the step's dot keeping their room. */
 .lane {
+  flex: none;
+  max-width: calc(100% - 90px);
   font-family: var(--font-mono);
   font-size: 0.93em;
   white-space: nowrap;
@@ -68,21 +74,11 @@
   text-overflow: ellipsis;
 }
 
-.under {
-  display: grid;
-  gap: 4px;
-  font-size: 0.88em;
-}
-
-.under p {
-  margin: 0;
-}
-
 .spacer {
   flex: 1;
 }
 
-/* FR-19: a narrow centre shows « Renommer », « Arrêter » and « Reprendre » as their icon alone, named on hover. */
+/* FR-19: a narrow centre shows « Arrêter », « Reprendre », « Archiver » and « Plus d'infos » as their icon alone, named on hover. */
 .centre {
   container: centre / inline-size;
 }
@@ -93,33 +89,83 @@
   }
 }
 
-/* FR-84: on a phone, back, title, pin and « … », then the state and the line's icons. */
-.phoneHead {
-  padding: 8px 12px;
+/* FR-19: narrower still, the state as its dot, its words among the infos (FR-235), so that the title keeps its room. */
+.stateWords,
+.stateDot {
+  display: flex;
+  min-width: 0;
 }
 
-.phoneHead .state {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
+.stateDot,
+.info.narrowOnly {
+  display: none;
+}
+
+@container centre (max-width: 520px) {
+  .stateWords {
+    display: none;
+  }
+
+  .stateDot {
+    display: flex;
+  }
+
+  .info.narrowOnly {
+    display: grid;
+  }
+}
+
+/* FR-84: below 1024 px. */
+.phoneHead {
+  gap: 2px;
+  padding: 8px 12px;
 }
 
 .meta {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 12px;
+  min-width: 0;
+  min-height: 22px;
   font-size: 0.85em;
   color: var(--text-muted);
+}
+
+.phoneHead .meta {
+  gap: 8px;
+  padding-left: 4px;
+}
+
+.oneLine,
+.project,
+.model {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* When the room lacks, the branch is cut before the project, the model before the type of work. */
+.where {
+  display: flex;
+  flex: 0 9999 auto;
+  min-width: 13px;
+  overflow: hidden;
+}
+
+.model {
+  flex: 0 9999 auto;
 }
 
 .branch {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .branch svg {
+  flex: none;
   width: 13px;
   height: 13px;
 }
@@ -132,10 +178,124 @@
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: 6px;
-  margin-top: 2px;
+}
+
+/* FR-235: « Plus d'infos », at the end of the second line, and what it unfolds. */
+.infosToggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  margin: 0 -6px 0 auto;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--text-muted);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 4px);
+  cursor: pointer;
+}
+
+.infosToggle:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.infosToggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.infosToggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.infosToggle[aria-expanded="true"] {
+  color: var(--text);
+}
+
+.infosToggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.alert {
+  width: 8px;
+  height: 8px;
+  background: var(--land-failed);
+  border-radius: var(--radius-pill);
+}
+
+.infos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 24px;
+  max-height: 30dvh;
+  margin-top: 6px;
+  padding-top: 10px;
+  overflow: auto;
+  font-size: 0.87em;
+  border-top: var(--border-width) solid var(--border);
+  scrollbar-width: thin;
+}
+
+.info {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.wide {
+  grid-column: 1 / -1;
+  align-items: baseline;
+}
+
+.infoValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.infoValue > span {
+  margin: 0;
+}
+
+@container centre (max-width: 620px) {
+  .infos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 639px) {
+  .infos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A small or short screen keeps its room for the thread and the dock. */
+@media (max-width: 639px), (max-height: 639px) {
+  .infos {
+    max-height: 15dvh;
+  }
+
+  /* Where that is not enough, the column scrolls under the unfolded infos: the tab's body keeps the height it has folded. */
+  .single:has(.infos) {
+    overflow: auto;
+  }
+
+  .single:not([data-guided]):has(.infos) .tabBody {
+    flex: 1 0 320px;
+  }
 }
 
 /* FR-158: a landing's merge strip under the head. */
@@ -1252,12 +1412,11 @@ button.promptRow:hover .foldc {
   color: var(--text-muted);
 }
 
-/* sessions-live FR-92: « Sous-session de {titre du parent} », under the project, opening the parent. */
+/* sessions-live FR-92, FR-105: a link among the infos, to the parent, the follower or the landing. */
 .launchedBy {
   justify-self: start;
   padding: 0;
   font: inherit;
-  font-size: 0.85em;
   text-align: left;
   color: var(--text-muted);
   background: transparent;
@@ -1269,6 +1428,10 @@ button.promptRow:hover .foldc {
 
 .launchedBy:hover {
   color: var(--text);
+}
+
+.mergeFailed {
+  color: var(--land-failed);
 }
 
 .launchedBy:focus-visible {

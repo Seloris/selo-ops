@@ -13,7 +13,8 @@ import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
 import { RecapCard } from "../../workbench/ui/RecapCard.tsx";
 import { useArchivedTicketsQueries, useTicketsQueries, useTicketsQuery } from "../../workbench/data/useTickets.ts";
 import { hiddenWorksOf, mergeHintOf, withoutHidden, workViewsOf } from "../ui/landingWorks.ts";
-import { SessionBug, SessionTicket, TicketStatusChip, TicketSteps } from "../../workbench/ui/TicketParts.tsx";
+import { SessionBug, SessionTicket, TicketStatusChip, TicketStep, TicketSteps } from "../../workbench/ui/TicketParts.tsx";
+import { sessionStepOf } from "../../workbench/ui/ticketMove.ts";
 import { ticketOfSession } from "../../workbench/ui/ticketSessions.ts";
 import { freePresetOf } from "../../workbench/ui/launcher.ts";
 import { ProjectTicketDialog } from "../../workbench/pages/ProjectTicketDialog.tsx";
@@ -67,7 +68,7 @@ import {
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
 import { useReview } from "../data/useReview.ts";
 import { useGuidedReview } from "../data/useGuidedReview.ts";
-import { GuidedFinishAloneButton, GuidedReviewPanel } from "../ui/GuidedReviewPanel.tsx";
+import { GuidedReviewPanel } from "../ui/GuidedReviewPanel.tsx";
 import { guidedErrorText } from "../ui/guidedView.ts";
 import { DEFAULT_EDITOR } from "../../../shared/lib/codeEditor.ts";
 import { ReviewPanel } from "../ui/ReviewPanel.tsx";
@@ -826,7 +827,6 @@ export function SessionsLivePage() {
     summary: selected === null ? undefined : sheetSummaries.get(selected.id),
     subSessionCount: isSheetAgent ? sessions.filter((c) => c.parentId === selected.id && !c.isArchived).length : 0,
     reason: sheetBlock,
-    isPhone: isNarrow,
     onShow: (id) => showSheet(id),
     onFailed: (title, hint) => showToast({ title, hint, tone: "danger" }),
   });
@@ -1273,9 +1273,21 @@ export function SessionsLivePage() {
       onFinish={() => guided.finish.mutate(false, { onSuccess: () => showToast({ title: t("sessions.guided.toast.finished"), hint: t("sessions.guided.toast.finishedHint") }), onError: guidedFailed })}
     />
   );
-  const guidedFinish = selected?.guidedReview?.isWaiting === true && (
-    <GuidedFinishAloneButton isPending={guided.isPending} block={replyBlockText(selected.replyBlock)} onFinish={() => guided.finish.mutate(true, { onSuccess: () => showToast({ title: t("sessions.guided.toast.alone") }), onError: guidedFailed })} />
-  );
+  const guidedFinish =
+    selected?.guidedReview?.isWaiting === true
+      ? { isPending: guided.isPending, block: replyBlockText(selected.replyBlock), onFinish: () => guided.finish.mutate(true, { onSuccess: () => showToast({ title: t("sessions.guided.toast.alone") }), onError: guidedFailed }) }
+      : null;
+  // sessions-live FR-214, FR-215: its own ticket's current step and four steps, else the ticket it is only linked to.
+  const openSelectedTicket = () => {
+    if (selectedTicket !== null && recapProjectId !== null) openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id);
+  };
+  const buildingLabel = selected === null || selected.guidedReview === null ? undefined : t("sessions.guided.phase");
+  const ticketHead =
+    selectedTicket === null
+      ? { ticketChip: null, ticketStep: null, ticketSteps: null }
+      : selectedTicket.sessionId === selected?.id && sessionStepOf(selectedTicket) !== null
+        ? { ticketChip: null, ticketStep: <TicketStep ticket={selectedTicket} buildingLabel={buildingLabel} onOpen={openSelectedTicket} />, ticketSteps: <TicketSteps ticket={selectedTicket} buildingLabel={buildingLabel} /> }
+        : { ticketChip: <TicketStatusChip ticket={selectedTicket} onOpen={openSelectedTicket} />, ticketStep: null, ticketSteps: null };
   // sessions-live FR-216 to FR-218, `session` BR-94: the review panel of a session « Review attendue »; null otherwise.
   const reviewFailed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: reviewErrorText(error instanceof ActionFailure ? error.code : null, error.message), tone: "danger" });
   const shownReview = selected === null ? null : shownReviewOf(selected);
@@ -2059,15 +2071,12 @@ export function SessionsLivePage() {
                 />
               )
             }
-            ticketChip={selectedTicket !== null && recapProjectId !== null && <TicketStatusChip ticket={selectedTicket} onOpen={() => openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id)} />}
             // sessions-live FR-215: the ticket's own session alone reads its steps (a research's or a landing's never does).
-            ticketSteps={selectedTicket !== null && selected !== null && selectedTicket.sessionId === selected.id && <TicketSteps ticket={selectedTicket} buildingLabel={selected.guidedReview === null ? undefined : t("sessions.guided.phase")} />}
+            {...ticketHead}
             ticket={
-              selectedTicket !== null &&
-              recapProjectId !== null && <SessionTicket ticket={selectedTicket} onOpen={() => openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id)} />
+              selectedTicket !== null && <SessionTicket ticket={selectedTicket} onOpen={openSelectedTicket} />
             }
             notedBugs={notedBugs.length > 0 ? notedBugs.map((b) => <SessionBug key={b.id} bug={b} />) : null}
-            sheetLine={sheetEntry.line}
             sheetMore={sheetEntry.more}
             onClose={closeDetail}
             onToggleFullscreen={toggleFullscreen}

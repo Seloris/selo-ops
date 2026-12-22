@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Card, Ticket } from "./board.ts";
-import { gapKey, isDeliveredWithoutMerge, movePlanOf, ticketChipOf } from "./ticketMove.ts";
+import { gapKey, isDeliveredWithoutMerge, movePlanOf, sessionStepOf, ticketChipOf } from "./ticketMove.ts";
 
 const ticket = (overrides: Partial<Ticket> = {}): Ticket =>
   ({ id: 42, type: "dev", status: "accepted", isStatusManual: false, handedAt: null, sessionId: null, landed: null, stall: null, launchMode: undefined, deliveredAt: null, ...overrides }) as Ticket;
@@ -92,6 +92,44 @@ describe("ticketChipOf (sessions-live FR-214)", () => {
     expect(ticketChipOf(ticket({ ...running, stall: "agent_question" }))).toEqual({ label: "building", tone: "warn" });
     expect(ticketChipOf(ticket({ ...running, stall: "queued" }))).toEqual({ label: "queued", tone: "neutral" });
     expect(ticketChipOf(ticket({ status: "done", deliveredAt: "2026-12-17T08:00:00.000Z" }))).toEqual({ label: "deliveredWithoutMerge", tone: "neutral" });
+  });
+});
+
+describe("sessionStepOf (sessions-live FR-215)", () => {
+  const step = (overrides: Partial<Ticket>) => sessionStepOf(ticket({ ...running, passage: 1, review: null, isHeld: false, ...overrides }));
+
+  it("reads the current step alone, green once merged", () => {
+    expect(step({ status: "framing" })).toEqual({ label: "framing", passage: null, tone: "working" });
+    expect(step({})).toEqual({ label: "building", passage: null, tone: "working" });
+    expect(step({ status: "done" })).toEqual({ label: "done", passage: null, tone: "done" });
+  });
+
+  it("gives the passage in « Construction » as in « Review »", () => {
+    expect(step({ passage: 2 })?.passage).toBe(2);
+    expect(step({ status: "review", passage: 2 })).toEqual({ label: "review", passage: 2, tone: "working" });
+  });
+
+  it("turns amber while a review or a hold waits on the person", () => {
+    expect(step({ status: "review", isHeld: true })?.tone).toBe("warn");
+    expect(step({ stall: "agent_question" })).toEqual({ label: "building", passage: null, tone: "warn" });
+  });
+
+  it("reads « Bloqué » in place of the step of a stalled ticket, whatever its passage", () => {
+    expect(step({ stall: "session_ended", passage: 2 })).toEqual({ label: "stalled", passage: null, tone: "failed" });
+  });
+
+  it("keeps « Livré sans merge » apart from « Mergé »", () => {
+    expect(step({ status: "done", deliveredAt: "2026-12-17T08:00:00.000Z" })?.label).toBe("deliveredWithoutMerge");
+  });
+
+  it("gives none while the launch is held, « En attente » showing as the ticket's status (FR-214)", () => {
+    expect(step({ stall: "queued" })).toBeNull();
+  });
+
+  it("gives none to an idea, an archived ticket or one never launched", () => {
+    expect(step({ type: "idea" })).toBeNull();
+    expect(step({ status: "archived" })).toBeNull();
+    expect(step({ status: "accepted" })).toBeNull();
   });
 });
 

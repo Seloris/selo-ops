@@ -102,28 +102,28 @@ export function waitKeyOf(s: Session): string {
   return isTodo(s) ? [s.runId, s.state, s.attention?.kind ?? "", ...s.waits.map((w) => w.stamp)].join("|") : "";
 }
 
-// sessions-live FR-19, FR-88: the actions of an open session's action line, the others in « Plus d'actions », in groups
-// a separator splits; on a phone « Renommer » and « Archiver » (or « Désarchiver ») head the menu, the line keeping
-// its icons.
-export type LineAction = "open" | "rename" | "pin" | "stop" | "resume" | "archive" | "unarchive";
-export type MoreAction = "develop" | "rename" | "archive" | "unarchive" | "reportBug" | "feedback" | "orchestrate" | "codeReview" | "addSubSession" | "copyId" | "copyResume" | "showScreen" | "stop" | "clearNote" | "stopArchive";
+// sessions-live FR-19, FR-88: the actions of an open session's first line, the others in « Plus d'actions », in groups a
+// separator splits; on a phone « Archiver » (or « Désarchiver ») goes into the menu's first group.
+export type LineAction = "stop" | "resume" | "archive" | "unarchive";
+export type MoreAction = "develop" | "open" | "rename" | "pin" | "archive" | "unarchive" | "reportBug" | "feedback" | "orchestrate" | "codeReview" | "addSubSession" | "copyId" | "copyResume" | "showScreen" | "stop" | "clearNote" | "stopArchive";
 
 export function detailActionsOf(
   s: Pick<Session, "state" | "canStop" | "canArchive" | "isArchived" | "isClosed" | "isStopped" | "origin" | "note" | "hasScreen" | "researchQuestion"> & { isLaunch: boolean },
-  can: { resume: boolean; review: boolean; feedback: boolean; orchestrate: boolean; addSubSession: boolean; isPhone: boolean },
+  can: { resume: boolean; review: boolean; feedback: boolean; orchestrate: boolean; addSubSession: boolean; pin: boolean; isPhone: boolean },
 ): { line: LineAction[]; more: MoreAction[][] } {
   // sessions-live FR-80: a launch the export has not seen yet is only stopped.
   if (s.isLaunch) return { line: s.canStop ? ["stop"] : [], more: [] };
-  // FR-64: « Arrêter » in the line while the session runs; once its turn or its job ended, in the menu.
-  const isRunning = s.state !== "turn-ended" && s.state !== "job-done";
+  // FR-64: « Arrêter » in the line while the session runs; once its turn or its job ended, or beside « Reprendre », in
+  // the menu.
+  const isStopInLine = !can.resume && s.state !== "turn-ended" && s.state !== "job-done";
   const shelf: ("archive" | "unarchive")[] = s.canArchive ? ["archive"] : s.isArchived ? ["unarchive"] : [];
-  const line: LineAction[] = ["open", "rename", "pin", ...(s.canStop && isRunning ? ["stop" as const] : []), ...(can.resume ? ["resume" as const] : []), ...(can.isPhone ? [] : shelf)];
+  const line: LineAction[] = [...(s.canStop && isStopInLine ? ["stop" as const] : []), ...(can.resume ? ["resume" as const] : []), ...(can.isPhone ? [] : shelf)];
   const more: MoreAction[][] = [
     // FR-231: « Lancer un dev » first, on a research answered and not sent yet.
     isDevelopable(s) ? ["develop"] : [],
-    can.isPhone ? ["rename", ...shelf] : [],
+    ["open", "rename", ...(can.pin ? ["pin" as const] : []), ...(can.isPhone ? shelf : [])],
     [...(can.feedback ? ["reportBug" as const, "feedback" as const] : []), ...(can.orchestrate ? ["orchestrate" as const] : []), ...(can.review ? ["codeReview" as const] : []), ...(can.addSubSession ? ["addSubSession" as const] : [])],
-    ["copyId", "copyResume", ...(s.hasScreen ? ["showScreen" as const] : []), ...(s.canStop && !isRunning ? ["stop" as const] : [])],
+    ["copyId", "copyResume", ...(s.hasScreen ? ["showScreen" as const] : []), ...(s.canStop && !isStopInLine ? ["stop" as const] : [])],
     [...(s.note ? ["clearNote" as const] : []), ...(s.origin === "cli" && !s.isClosed && !s.isStopped && s.canArchive ? ["stopArchive" as const] : [])],
   ];
   return { line, more: more.filter((group) => group.length > 0) };

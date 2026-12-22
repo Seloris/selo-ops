@@ -1,5 +1,6 @@
 import type { components } from "../../../api/schema.d.ts";
 import { isHeld, isOrchestrated, isQueued, isStalled, type Card, type Ticket, type TicketStatus } from "./board.ts";
+import { passageOf, stepsOf, type Step } from "./ticketSteps.ts";
 
 // `workbench` FR-44, FR-48, FR-74, `sessions-live` FR-214, `ticket` BR-29, BR-30, `session` BR-92: what a move does to a ticket's session,
 // and a ticket's status as a session shows it. Pure: no React. The api decides; this mirrors it to ask first.
@@ -56,6 +57,23 @@ export function ticketChipOf(ticket: Ticket): TicketChip {
   if (isHeld(card)) return { label: ticket.status, tone: "warn" };
   if (isStalled(card)) return { label: "stalled", tone: "failed" };
   return { label: isDeliveredWithoutMerge(ticket) ? "deliveredWithoutMerge" : ticket.status, tone: "neutral" };
+}
+
+// `sessions-live` FR-215: the step a session's own ticket reads in its header, « Bloqué » or « Livré sans merge » in its
+// place, amber while a review (FR-76) or a hold waits on the person; null for a ticket with no steps (FR-48) or « En attente » (FR-214).
+export interface SessionStep {
+  label: Step | "stalled" | "deliveredWithoutMerge";
+  passage: number | null;
+  tone: "working" | "warn" | "failed" | "done";
+}
+export function sessionStepOf(ticket: Ticket): SessionStep | null {
+  const now = stepsOf(ticket)?.find((s) => s.state === "now");
+  if (now === undefined) return null;
+  const chip = ticketChipOf(ticket);
+  if (chip.label === "queued") return null;
+  if (chip.label === "stalled") return { label: "stalled", passage: null, tone: "failed" };
+  if (chip.label === "deliveredWithoutMerge") return { label: "deliveredWithoutMerge", passage: null, tone: "done" };
+  return { label: now.step, passage: passageOf(ticket), tone: now.isAwaited || chip.tone === "warn" ? "warn" : now.step === "done" ? "done" : "working" };
 }
 
 // FR-74: one line per gap, a ticket having several (a session waiting, another one).

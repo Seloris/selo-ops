@@ -395,29 +395,20 @@ function Foot(p: GuidedReviewPanelProps) {
   );
 }
 
-// FR-228: « Finir sans moi » in the header while the review waits, asked first.
-export function GuidedFinishAloneButton({ isPending, block, onFinish }: { isPending: boolean; block: string | null; onFinish(): void }) {
-  const [isAsking, setAsking] = useState(false);
+// FR-228: the question « Finir sans moi » of « Plus d'actions » asks first.
+export function GuidedFinishDialog({ isOpen, isPending, onConfirm, onCancel }: { isOpen: boolean; isPending: boolean; onConfirm(): void; onCancel(): void }) {
   return (
-    <>
-      <Button size="sm" variant="ghost" disabled={isPending || block !== null} title={block ?? undefined} onClick={() => setAsking(true)}>
-        {t("sessions.guided.alone")}
-      </Button>
-      <ConfirmDialog
-        isOpen={isAsking}
-        title={t("sessions.guided.aloneTitle")}
-        message={t("sessions.guided.aloneMessage")}
-        confirmLabel={t("sessions.guided.alone")}
-        confirmVariant="primary"
-        cancelLabel={t("sessions.guided.aloneCancel")}
-        isPending={isPending}
-        error={null}
-        onConfirm={() => {
-          setAsking(false);
-          onFinish();
-        }}
-        onCancel={() => setAsking(false)}
-      />
-    </>
+    <ConfirmDialog
+      isOpen={isOpen}
+      title={t("sessions.guided.aloneTitle")}
+      message={t("sessions.guided.aloneMessage")}
+      confirmLabel={t("sessions.guided.alone")}
+      confirmVariant="primary"
+      cancelLabel={t("sessions.guided.aloneCancel")}
+      isPending={isPending}
+      error={null}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }

@@ -67,11 +67,9 @@
   }
 }
 
-/* The detail: « Archiver » or « Désarchiver » at the end of the actions' line, in amber. */
+/* The detail: « Archiver » or « Désarchiver » among the first line's actions, in amber. */
 .archive {
   display: flex;
-  gap: 6px;
-  margin-left: auto;
 }
 
 .archive > button {

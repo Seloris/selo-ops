@@ -13,12 +13,21 @@ import styles from "./SessionBits.module.css";
 // The pieces a row, a card and the detail share.
 
 // sessions-live FR-10: the state's badge, its dot and a tint of the state's colour.
-export function StateLabel({ session }: { session: Session }) {
+// `isDotOnly` (FR-84): its dot alone on a phone's head, the words on hover and for assistive tech.
+export function StateLabel({ session, isDotOnly = false }: { session: Session; isDotOnly?: boolean }) {
   const tone = toneOf(session);
+  const text = stateLabel(session);
+  if (isDotOnly) {
+    return (
+      <span className={`${styles.state} ${styles.dotOnly} ${styles[`tone-${tone}`]}`} role="img" title={text} aria-label={text}>
+        <StatusDot tone={tone} />
+      </span>
+    );
+  }
   return (
     <span className={`${styles.state} ${styles[`tone-${tone}`]}`}>
       <StatusDot tone={tone} />
-      <span className={styles.stateText}>{stateLabel(session)}</span>
+      <span className={styles.stateText}>{text}</span>
     </span>
   );
 }
