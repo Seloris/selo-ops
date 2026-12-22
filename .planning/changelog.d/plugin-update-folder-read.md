@@ -1,1 +1,0 @@
-- Corrigé — Le bandeau « Mise à jour des plugins selo en échec » ne s’affiche plus à tort après un merge quand un worktree lit les plugins directement dans le dossier de Selo Ops ; une vraie mise à jour en échec s’affiche toujours.
