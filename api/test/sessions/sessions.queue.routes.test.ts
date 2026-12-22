@@ -545,7 +545,7 @@ describe("/v1/sessions/:id/queue", () => {
       const current = { ...file.current!, phase: "stopped" as const, trail: [...file.current!.trail, { at: ctx.clock.now().toISOString(), skill: null, step: null, substep: null, phase: "stopped" as const }] };
       ctx.seed.session({ ...file, status: "ended", close: { ok: true, blockers: [] }, root: ctx.code.folder("cut"), current, runs: [current] });
     };
-    const idle = { state: "turn-ended", isStopped: false, isClosed: false, canReply: true, replyBlock: null, canStop: false, hasScreen: false };
+    const idle = { state: "turn-ended", isStopped: false, isClosed: false, canReply: true, replyBlock: null, canStop: false, isInBackground: false };
 
     it("cuts the turn: the session waits for the next message, never « Arrêtée », before and after the export says so", async () => {
       // Arrange
@@ -751,7 +751,7 @@ describe("/v1/sessions/:id/queue", () => {
       // Assert
       expect(res.status).toBe(502);
       expect(codeOf(res)).toBe("stop_failed");
-      expect(await only()).toMatchObject({ state: "working", hasScreen: true });
+      expect(await only()).toMatchObject({ state: "working", isInBackground: true });
     });
   });
 });

@@ -152,7 +152,7 @@ export function createQuestionSheetService({
     if (session.isArchived) throw new ConflictError("session_archived", "The session is archived");
     return { session, list, all };
   };
-  const isQueueing = (session: Session) => session.replyBlock === "working" && session.hasScreen;
+  const isQueueing = (session: Session) => session.replyBlock === "working" && session.isInBackground;
   // `session` BR-28, BR-59: refused as any reply is.
   const deliver = async (session: Session, prompt: string, queueItem: { id: string; sheet: "request" | "answers" } | null): Promise<void> => {
     if (queueItem === null) await sessions.reply(session.id, { prompt, runId: session.runId });

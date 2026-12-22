@@ -204,7 +204,7 @@ export function SessionCards({
               </div>
             )}
             <div className={styles.foot}>
-              {/* sessions-live FR-77: a launch the export has not seen yet offers only « Arrêter » and « Écran ». */}
+              {/* sessions-live FR-80: a launch the export has not seen yet offers only « Arrêter ». */}
               {!isLaunch(s) && (
                 <>
                   <CommitYesButton session={s} onYes={actions.onYesCommit} busyId={actions.replyingId} />

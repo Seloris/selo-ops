@@ -13,7 +13,7 @@ import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/q
 import { sheetThreadSchema } from "../../src/features/question-sheets/question-sheets.discussions.schema.js";
 import { questionSheetSchema } from "../../src/features/question-sheets/question-sheets.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
-import { conversationSchema, fileDiffSchema, olderArchivedSchema, sessionSchema, sessionScreenSchema, sessionsListSchema, guidedReviewFileSchema } from "../../src/features/sessions/sessions.schema.js";
+import { conversationSchema, fileDiffSchema, olderArchivedSchema, sessionSchema, sessionsListSchema, guidedReviewFileSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
@@ -23,7 +23,7 @@ import { notificationsSchema } from "../../src/features/push/push.schema.js";
 import { usageQuotasSchema } from "../../src/features/usage/usage.schema.js";
 import { seedDemo } from "../../src/seed/demo.js";
 import { createDemoEstimator } from "../../src/seed/demo.todos.js";
-import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper, createDemoTranscriber, createDemoUsageReader, DEMO_TRANSCRIPTION, demoFolderOpener } from "../../src/seed/demo.launcher.js";
+import { createDemoLauncher, createDemoPusher, createDemoStopper, createDemoTranscriber, createDemoUsageReader, DEMO_TRANSCRIPTION, demoFolderOpener } from "../../src/seed/demo.launcher.js";
 import { createTestClock } from "../setup.js";
 import { seedDemoServers } from "../../src/seed/demo.servers.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
@@ -52,7 +52,7 @@ async function demoApp() {
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
   const servers = await seedDemoServers(normRoot(folders.codeDir), clock.now().getTime(), createAppSettingsRepository(db));
-  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
+  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
@@ -793,27 +793,18 @@ describe("demo", { timeout: 30_000 }, () => {
     const sent = await request(app).post(`/v1/sessions/${id}/queue/send`).send({ prompt: "Reprends par les tests" });
 
     // Assert
-    expect(before).toMatchObject({ state: "working", replyBlock: "working", hasScreen: true });
+    expect(before).toMatchObject({ state: "working", replyBlock: "working", isInBackground: true });
     expect(cut).toMatchObject({ state: "turn-ended", isStopped: false, isClosed: false, canReply: true });
     expect(sent.status).toBe(204);
   });
-  it("gives the CLI sessions b81e0c44 and 5c8a2e47 and the stuck launch a screen, the frame laid out as plain text, and an App session none", async () => {
+  it("gives the CLI sessions b81e0c44 and 5c8a2e47 and the stuck launch a background process, and an App session none", async () => {
     // Arrange
     const app = await demoApp();
     const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
 
-    // Act
-    const res = await request(app).get("/v1/sessions/b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611/screen");
-
     // Assert
-    expect(sessions.filter((s) => s.hasScreen).map((s) => s.id).sort()).toEqual(["3c9e1f7a-5b2d-4e80-9f16-a7d4c2b8e053", "5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611"]);
-    expect(sessions.some((s) => s.origin === "app" && !s.hasScreen)).toBe(true);
-    expect(res.status).toBe(200);
-    const { text } = sessionScreenSchema.parse(res.body);
-    expect(text).toContain("Bash(npx vitest run checkout)");
-    expect(text).toContain(" >");
-    expect(text).not.toContain("\u001b");
-    expect(text.split("\n").length).toBeGreaterThan(10);
+    expect(sessions.filter((s) => s.isInBackground).map((s) => s.id).sort()).toEqual(["3c9e1f7a-5b2d-4e80-9f16-a7d4c2b8e053", "5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611"]);
+    expect(sessions.some((s) => s.origin === "app" && !s.isInBackground)).toBe(true);
   });
 
   it("seeds a conversation of over 200 messages with each kind of part, and one for a session outside selo", async () => {

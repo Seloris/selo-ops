@@ -697,7 +697,7 @@ and the bar saying so. */
   padding: 0 20px 16px;
 }
 
-/* FR-83, FR-84: the tabs, the shown one underlined, each with its count. */
+/* FR-83, FR-84: the tabs, the shown one underlined, each with its count. No negative margin on a tab: it would scroll the bar vertically. */
 .tabs {
   display: flex;
   flex: none;
@@ -712,7 +712,6 @@ and the bar saying so. */
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  margin-bottom: calc(-1 * var(--border-width));
   padding: 8px 12px 10px;
   font: inherit;
   font-size: 0.9em;
@@ -786,15 +785,6 @@ and the bar saying so. */
   flex-direction: column;
 }
 
-/* FR-76: the « Écran » tab, its screen filling it. */
-.screenTab {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 12px 20px 16px;
-}
-
 /* FR-84: below 1024 px, the session covers the screen: its head, then the tabs. */
 .single {
   height: 100%;
@@ -830,7 +820,6 @@ and the bar saying so. */
   }
 
   .sections,
-  .screenTab,
   .head,
   .mergeStrip {
     padding-left: 12px;
@@ -986,23 +975,6 @@ and the bar saying so. */
 
 .neutral {
   background: var(--surface-2);
-}
-
-/* sessions-live FR-76: the terminal's lines as they are, filling the « Écran » tab, scrolling sideways rather than wrapping. */
-.screen {
-  flex: 1;
-  min-height: 0;
-  margin: 0;
-  padding: 8px 12px;
-  overflow: auto;
-  overscroll-behavior: contain;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  font-family: var(--font-mono);
-  font-size: 0.82em;
-  line-height: 1.35;
-  white-space: pre;
 }
 
 .verdict {

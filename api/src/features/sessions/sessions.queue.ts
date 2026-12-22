@@ -86,13 +86,13 @@ export function createReplyQueue({
       return (await store((queue) => queue))[id] ?? [];
     },
 
-    // Only a CLI session at work in the background (« Écran » shows): one held by the desktop app or a terminal would
+    // Only a CLI session at work in the background: one held by the desktop app or a terminal would
     // never take the reply.
     // `sheetItem`: a question sheet's own message, its id known before it is queued.
     async queue(id: string, { prompt, attachments: attached = [] }: QueuedReplyBody, sheetItem?: { id: string; sheet: "request" | "answers" | "discussion" }): Promise<QueuedReply> {
       const session = (await sessions.list()).sessions.find((s) => s.id === id);
       if (session === undefined) throw new NotFoundError("Session", id);
-      if (session.replyBlock !== "working" || !session.hasScreen) throw new ConflictError("not_queueable", "The session is not at work in the background");
+      if (session.replyBlock !== "working" || !session.isInBackground) throw new ConflictError("not_queueable", "The session is not at work in the background");
       attachments.referencesOf(attached);
       const item: QueuedReply = { id: randomUUID(), prompt, attachments: attached, queuedAt: clock.now().toISOString(), ...sheetItem };
       await update((queue) => {
@@ -126,7 +126,7 @@ export function createReplyQueue({
       if (inFlight.has(id)) throw new ConflictError("queue_sending", "The queued messages are being sent");
       const session = (await sessions.list()).sessions.find((s) => s.id === id);
       if (session === undefined) throw new NotFoundError("Session", id);
-      const isInterrupt = session.replyBlock === "working" && session.hasScreen;
+      const isInterrupt = session.replyBlock === "working" && session.isInBackground;
       if (session.replyBlock !== null && !isInterrupt) throw new ConflictError("not_queueable", "The session takes no reply and is not at work in the background");
       if (inFlight.has(id)) throw new ConflictError("queue_sending", "The queued messages are being sent");
       // Claimed before the store is read, so that a tick meanwhile leaves them to this send.

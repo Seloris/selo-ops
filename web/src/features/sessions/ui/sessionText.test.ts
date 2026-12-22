@@ -115,7 +115,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     remoteControlLink: null,
     isStopped: false,
     canStop: false,
-    hasScreen: false,
+    isInBackground: false,
     runId: "run-1",
     canReply: false,
     replyBlock: "working",
@@ -935,7 +935,7 @@ describe("nextCommands (sessions-live FR-48)", () => {
 });
 
 describe("launched sessions not yet seen by the export (sessions-live FR-77)", () => {
-  const launch = (overrides: Partial<Session> = {}) => buildSession({ flow: "launch", state: "starting", origin: "cli", canStop: true, hasScreen: true, ...overrides });
+  const launch = (overrides: Partial<Session> = {}) => buildSession({ flow: "launch", state: "starting", origin: "cli", canStop: true, isInBackground: true, ...overrides });
 
   it("reads « lancement » as type of work, in no lane colour", () => {
     // Act / Assert
@@ -956,7 +956,7 @@ describe("launched sessions not yet seen by the export (sessions-live FR-77)", (
     // Assert
     expect(awaitedOf(launch())).toBeNull();
     expect(calmText(launch())).toBe("Rien : Claude Code démarre la session.");
-    expect(awaited).toMatchObject({ kind: "start", label: "Démarrage bloqué", text: "Regarde l’Écran, réponds au PC ou arrête-la", isCode: false });
+    expect(awaited).toMatchObject({ kind: "start", label: "Démarrage bloqué", text: "Réponds au PC ou arrête-la", isCode: false });
     expect(rowContext(launch({ state: "start-blocked" }))).toMatchObject({ kind: "awaited" });
   });
 

@@ -91,7 +91,6 @@ import { useSessionsQuery } from "../data/useSessionsQuery.ts";
 import { useFileDiffQuery } from "../data/useFileDiffQuery.ts";
 import { useConversationQuery } from "../data/useConversationQuery.ts";
 import { useFileSummaryQuery } from "../data/useFileSummaryQuery.ts";
-import { useScreenQuery } from "../data/useScreenQuery.ts";
 import { useSessionTrailsQuery } from "../data/useSessionTrailsQuery.ts";
 import { FilesWindow } from "../ui/FilesWindow.tsx";
 import { useSaveNoteMutation } from "../data/useSaveNoteMutation.ts";
@@ -511,7 +510,7 @@ export function SessionsLivePage() {
   const notedBugs = selected?.isResearch ? (bugs.data?.bugs ?? []).filter((b) => b.sessionId === selected.id) : [];
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
   // sessions-live FR-83, FR-84: the panel's tab that shows, if any; the queries below read only what shows.
-  const tabs = selected ? panelTabsOf({ isOutsideSelo: selected.isOutsideSelo, isLaunch: isLaunch(selected), hasScreen: selected.hasScreen }) : [];
+  const tabs = selected ? panelTabsOf({ isOutsideSelo: selected.isOutsideSelo, isLaunch: isLaunch(selected) }) : [];
   const shownTab: PanelTab | null = !selected ? null : isNarrow ? (narrowTab !== "thread" && tabs.includes(narrowTab) ? narrowTab : null) : settings.isSideOpen ? shownPanelTab(tabs, settings.panelTab) : null;
   const folded = settings.foldedSections[isFullscreen ? "fullscreen" : "panel"];
   // sessions-live FR-54, FR-55: git is read for the files once their tab shows or their window opens (`session` BR-01);
@@ -572,8 +571,6 @@ export function SessionsLivePage() {
   }, [sessions, wholeSelected.data, lookedUp, projectTickets.data, projectsQuery.data]);
   // sessions-live FR-151: the messages queued for the open session.
   const replyQueue = useReplyQueue(selected?.id ?? "");
-  // sessions-live FR-76: the screen is read while its tab shows (`session` BR-34); the tab exists only with a screen.
-  const screen = useScreenQuery(selected?.id ?? "", shownTab === "screen");
   const openFiles = (file: string | null) => {
     if (!selected) return;
     setFilesOpen({ sessionId: selected.id, file: file ?? orderedFiles(buildFileTree(selected.touchedFiles))[0] ?? null, isFromExplorer: file === null });
@@ -1037,12 +1034,6 @@ export function SessionsLivePage() {
       },
       (error: Error) => fail(error.message || t("sessions.toast.failedUnknown")),
     );
-  };
-
-  // sessions-live FR-88: « Voir l'écran » shows the « Écran » tab.
-  const showScreen = () => {
-    updateSettings({ panelTab: "screen", isSideOpen: true });
-    setNarrowTab("screen");
   };
 
   const openSession = (sessionId: string) =>
@@ -2117,13 +2108,11 @@ export function SessionsLivePage() {
             bugFixes={selected.isBugMonitor ? bugFixes : undefined}
             bugTickets={bugTickets}
             queued={queuedOf}
-            screen={{ text: screen.data?.text, isFailed: screen.isError }}
             reply={replyOf(selected)}
             waitAnswers={waitAnswersOf(selected)}
             onOpenFiles={openFiles}
             // A failure stays until a new run shows.
             nextRun={nextRun?.sessionId === selected.id && (nextRun.isPending || nextRun.runId === selected.runId) ? nextRun : null}
-            onShowScreen={showScreen}
             newSessionOff={newSessionOffText}
             onOrchestrateFrom={canOrchestrateSelected ? (s) => openNewSessionDialog(s.folder, orchestratePresetOf(s)) : undefined}
             onAddSubSession={canAddSubSession(selected) ? (s) => openNewSessionDialog(s.folder, subSessionPresetOf(s)) : undefined}

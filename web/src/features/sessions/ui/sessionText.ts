@@ -193,7 +193,7 @@ export function awaitedOf(s: Session): Awaited | null {
     const text = tool === null ? t("sessions.awaited.permissionUnknown") : t("sessions.awaited.permissionTool", { tool });
     return { kind: "permission", label: t("sessions.awaited.permission"), text, full: text, isCode: tool !== null };
   }
-  // sessions-live FR-77: a launch stuck on a dialog of Claude Code's start, which only its screen shows.
+  // sessions-live FR-80: a launch stuck on a dialog of Claude Code's start, which only its terminal shows.
   if (s.state === "start-blocked") {
     const text = t("sessions.awaited.startBlockedHint");
     return { kind: "start", label: t("sessions.awaited.startBlocked"), text, full: text, isCode: false };
@@ -316,7 +316,7 @@ export interface Confirm {
 // sessions-live FR-64: a session that works or waits on the person is stopped after a confirmation naming its state;
 // a finished one at once (null).
 export function stopConfirmOf(s: Session): Confirm | null {
-  // sessions-live FR-77: a launch the export has not seen yet has done nothing to lose.
+  // sessions-live FR-80: a launch the export has not seen yet has done nothing to lose.
   if (isFinished(s) || isLaunch(s)) return null;
   return {
     title: t("sessions.stopConfirm.title"),

@@ -49,29 +49,24 @@ describe("toggleSection", () => {
 });
 
 describe("panel tabs", () => {
-  it("reads a stored tab, « Session » the first time and for the former « Conversation »", () => {
+  it("reads a stored tab, « Session » the first time and for the former « Conversation » and « Écran »", () => {
     expect(parsePanelTab("files")).toBe("files");
     expect(parsePanelTab("details")).toBe("details");
-    expect(parsePanelTab("screen")).toBe("screen");
+    expect(parsePanelTab("screen")).toBe("session");
     expect(parsePanelTab(undefined)).toBe("session");
     expect(parsePanelTab("conversation")).toBe("session");
   });
 
   it("leaves « Fichiers » out outside selo, and keeps « Détails » alone for a launch", () => {
-    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: false, hasScreen: false })).toEqual(["session", "details", "files"]);
-    expect(panelTabsOf({ isOutsideSelo: true, isLaunch: false, hasScreen: false })).toEqual(["session", "details"]);
-    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: true, hasScreen: false })).toEqual(["details"]);
-  });
-
-  it("adds « Écran » last for a session that has a screen, a launch too", () => {
-    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: false, hasScreen: true })).toEqual(["session", "details", "files", "screen"]);
-    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: true, hasScreen: true })).toEqual(["details", "screen"]);
+    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: false })).toEqual(["session", "details", "files"]);
+    expect(panelTabsOf({ isOutsideSelo: true, isLaunch: false })).toEqual(["session", "details"]);
+    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: true })).toEqual(["details"]);
   });
 
   it("shows the chosen tab when the session has it, else its first", () => {
     expect(shownPanelTab(["session", "details", "files"], "files")).toBe("files");
     expect(shownPanelTab(["session", "details"], "files")).toBe("session");
-    expect(shownPanelTab(["details", "screen"], "session")).toBe("details");
+    expect(shownPanelTab(["details"], "session")).toBe("details");
   });
 });
 
@@ -138,7 +133,7 @@ describe("waitKeyOf", () => {
 
 describe("detailActionsOf", () => {
   const can = { resume: false, review: true, feedback: true, orchestrate: false, addSubSession: false, pin: true, isPhone: false };
-  const base = { state: "working", canStop: true, canArchive: true, isArchived: false, isClosed: false, isStopped: false, origin: "cli", note: null, hasScreen: false, isLaunch: false, researchQuestion: null, guidedLaunch: null } as const;
+  const base = { state: "working", canStop: true, canArchive: true, isArchived: false, isClosed: false, isStopped: false, origin: "cli", note: null, isLaunch: false, researchQuestion: null, guidedLaunch: null } as const;
 
   it("leads the menu with « Lancer un dev » on a research answered and not sent yet (FR-231)", () => {
     const research = { ...base, state: "job-done", researchQuestion: { id: "q1", developedAt: null } } as const;
@@ -165,9 +160,9 @@ describe("detailActionsOf", () => {
   });
 
   it("moves « Arrêter » to the menu once the turn ended, and « Effacer la note » shows only with a note", () => {
-    const { line, more } = detailActionsOf({ ...base, state: "turn-ended", note: "à revoir", hasScreen: true }, can);
+    const { line, more } = detailActionsOf({ ...base, state: "turn-ended", note: "à revoir" }, can);
     expect(line).toEqual(["archive"]);
-    expect(more).toEqual([["open", "rename", "pin"], ["reportBug", "feedback", "codeReview"], ["copyId", "copyResume", "showScreen", "stop"], ["clearNote", "stopArchive"]]);
+    expect(more).toEqual([["open", "rename", "pin"], ["reportBug", "feedback", "codeReview"], ["copyId", "copyResume", "stop"], ["clearNote", "stopArchive"]]);
   });
 
   it("offers « Reprendre » in the line and « Désarchiver » on an archived session", () => {

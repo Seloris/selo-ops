@@ -3,15 +3,15 @@ import { canSendReply, isInterruptible, isNearLimit, isQueueable, replyBlockText
 
 describe("isQueueable (sessions-live FR-151)", () => {
   it("queues a message only for a session at work in the background", () => {
-    expect(isQueueable({ replyBlock: "working", hasScreen: true })).toBe(true);
-    expect(isQueueable({ replyBlock: "working", hasScreen: false })).toBe(false);
-    expect(isQueueable({ replyBlock: null, hasScreen: true })).toBe(false);
-    expect(isQueueable({ replyBlock: "waiting", hasScreen: true })).toBe(false);
+    expect(isQueueable({ replyBlock: "working", isInBackground: true })).toBe(true);
+    expect(isQueueable({ replyBlock: "working", isInBackground: false })).toBe(false);
+    expect(isQueueable({ replyBlock: null, isInBackground: true })).toBe(false);
+    expect(isQueueable({ replyBlock: "waiting", isInBackground: true })).toBe(false);
   });
 });
 
 describe("isInterruptible (sessions-live FR-236)", () => {
-  const working = { replyBlock: "working", hasScreen: true, flow: "free", isOutsideSelo: false } as const;
+  const working = { replyBlock: "working", isInBackground: true, flow: "free", isOutsideSelo: false } as const;
 
   it("cuts the turn of a session of the export at work in the background only", () => {
     expect(isInterruptible(working)).toBe(true);

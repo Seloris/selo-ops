@@ -96,7 +96,6 @@ import { createRemoteService } from "./features/remote/remote.service.js";
 import { createReferenceReader } from "./features/plugin-versions/plugin-versions.reference.js";
 import { pluginVersionsRoutes } from "./features/plugin-versions/plugin-versions.routes.js";
 import { createPluginVersionService } from "./features/plugin-versions/plugin-versions.service.js";
-import type { SessionScreenReader } from "./features/sessions/sessions.screen.js";
 import type { SessionStopper } from "./features/sessions/sessions.stopper.js";
 import { createSettingsFile, isIgnoredByGit } from "./features/settings/settings.file.js";
 import { createAppSettingsRepository } from "./features/settings/settings.repository.js";
@@ -137,8 +136,6 @@ export interface AppContext {
   sessionLauncher: SessionLauncher;
   // Stops a CLI session (`session` BR-26): Claude Code in the server, a fake in the tests and the demo.
   sessionStopper: SessionStopper;
-  // Reads a CLI session's screen through its job's log (`session` BR-34): Claude Code in the server, a fake in the tests and the demo.
-  sessionScreenReader: SessionScreenReader;
   // Sends the web pushes (app FR-15): web-push in the server, a fake in the tests and the demo.
   pusher: Pusher;
   // Transcribes a dictation (app FR-19): whisper.cpp in the server, a fake in the tests and the demo.
@@ -192,7 +189,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), settingsOverview, diskFolders = {} }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), settingsOverview, diskFolders = {} }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -244,7 +241,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     names: sessionNames,
     stops: sessionStops,
     stopper: sessionStopper,
-    screenReader: sessionScreenReader,
     linkReader: createSessionLinkReader(claudeSessionsDir),
     links: sessionLinks,
     launches: sessionLaunches,

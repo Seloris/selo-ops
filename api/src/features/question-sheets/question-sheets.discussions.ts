@@ -189,7 +189,7 @@ export function createSheetDiscussions({
       const isFirst = target === undefined || session === undefined;
       const discussionId = target?.id ?? randomUUID();
       const moved = points.filter((p) => numbers.includes(p.number) && p.discussionId !== discussionId).map((p) => ({ number: p.number, from: p.discussionId }));
-      const message: SheetMessage = { id: randomUUID(), text: body.text, numbers, at: now(), isQueued: session?.replyBlock === "working" && session.hasScreen, isSeen: false, moved };
+      const message: SheetMessage = { id: randomUUID(), text: body.text, numbers, at: now(), isQueued: session?.replyBlock === "working" && session.isInBackground, isSeen: false, moved };
 
       const carried = new Set([...numbers, ...(target === undefined ? [] : numbersOf(target))]);
       const told = isFirst ? {} : target.told;

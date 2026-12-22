@@ -12,7 +12,6 @@ import type { BackgroundJob, LaunchInput, ResumeInput, SessionLauncher } from ".
 import type { Pusher } from "../src/features/push/push.pusher.js";
 import type { QuestionRunner, RunInput, RunResult } from "../src/features/questions/questions.runner.js";
 import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.js";
-import type { SessionScreenReader } from "../src/features/sessions/sessions.screen.js";
 import type { SessionStopper } from "../src/features/sessions/sessions.stopper.js";
 import type { PendingFile, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
 import type { RunningStatusFile } from "../src/features/sessions/sessions.outside.js";
@@ -338,26 +337,6 @@ function createFakeStopper() {
   return { stopper, stops, answer, clear };
 }
 
-// Never the real `claude logs`: each read is recorded and answers what the test set, an empty screen by default.
-function createFakeScreenReader() {
-  const screens: string[] = [];
-  let outcome: () => Promise<string> = () => Promise.resolve("");
-  const reader: SessionScreenReader = {
-    read: (jobId) => {
-      screens.push(jobId);
-      return outcome();
-    },
-  };
-  const answer = (next: () => Promise<string>) => {
-    outcome = next;
-  };
-  const clear = () => {
-    screens.length = 0;
-    outcome = () => Promise.resolve("");
-  };
-  return { reader, screens, answer, clear };
-}
-
 export interface FakePush {
   endpoint: string;
   publicKey: string;
@@ -526,7 +505,6 @@ export async function createTestContext({ replyStopPoll, guidedListTimeoutMs, we
   const estimates = createFakeRunner();
   const launcher = createFakeLauncher();
   const stopper = createFakeStopper();
-  const screen = createFakeScreenReader();
   const pusher = createFakePusher();
   const transcriber = createFakeTranscriber();
   const usage = createFakeUsageReader();
@@ -544,7 +522,6 @@ export async function createTestContext({ replyStopPoll, guidedListTimeoutMs, we
     todoEstimator: estimates.runner,
     sessionLauncher: launcher.launcher,
     sessionStopper: stopper.stopper,
-    sessionScreenReader: screen.reader,
     pusher: pusher.pusher,
     transcriber: transcriber.transcriber,
     usageReader: usage.reader,
@@ -589,7 +566,6 @@ export async function createTestContext({ replyStopPoll, guidedListTimeoutMs, we
     await estimates.clear();
     launcher.clear();
     stopper.clear();
-    screen.clear();
     pusher.clear();
     transcriber.clear();
     usage.clear();
@@ -614,5 +590,5 @@ export async function createTestContext({ replyStopPoll, guidedListTimeoutMs, we
     rmSync(attachmentsDir, { recursive: true, force: true });
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => inOwnTurn(app.pushWatch()), restartedWatch: () => inOwnTurn(create().pushWatch()), servers: servers.api, serverKeeper: app.serverKeeper, lifeReminders: app.lifeReminders, vaultSync: app.vaultSync, reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => inOwnTurn(app.pushWatch()), restartedWatch: () => inOwnTurn(create().pushWatch()), servers: servers.api, serverKeeper: app.serverKeeper, lifeReminders: app.lifeReminders, vaultSync: app.vaultSync, reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

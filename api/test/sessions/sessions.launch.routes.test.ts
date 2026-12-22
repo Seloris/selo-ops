@@ -1,7 +1,7 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sessionLaunches, sessionStops } from "../../src/features/sessions/sessions.table.js";
-import { sessionScreenSchema, sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRunningStatusFile, buildSessionFile, rootKeyOf, transcriptFolderOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -84,7 +84,7 @@ describe("a launched session not yet seen by the export", () => {
         flow: "launch",
         origin: "cli",
         canStop: true,
-        hasScreen: true,
+        isInBackground: true,
         canArchive: false,
         canReply: false,
         isOutsideSelo: false,
@@ -164,31 +164,6 @@ describe("a launched session not yet seen by the export", () => {
       expect(await list()).toEqual([]);
       expect(await ctx.db.select().from(sessionLaunches)).toEqual([]);
       expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: `launch:${after(0)}`, stoppedAt: new Date(EPOCH_MS + 45_000), isBeforeReply: false, reason: null }]);
-    });
-  });
-
-  describe("GET /v1/sessions/:id/screen", () => {
-    it("reads its job's log with no status file naming its process", async () => {
-      // Arrange
-      await launchOne();
-      ctx.answerScreen(() => Promise.resolve("Trust the MCP servers of this project?\r\n"));
-
-      // Act
-      const res = await request(ctx.app).get(`/v1/sessions/${LAUNCHED_SESSION_ID}/screen`);
-
-      // Assert
-      expect(res.status).toBe(200);
-      expect(sessionScreenSchema.parse(res.body)).toEqual({ text: "Trust the MCP servers of this project?" });
-      expect(ctx.screens).toEqual(["bg-1234"]);
-    });
-
-    it("returns 404 once it left the list", async () => {
-      // Arrange
-      await launchOne();
-      ctx.clock.set(after(3600));
-
-      // Act / Assert
-      expect((await request(ctx.app).get(`/v1/sessions/${LAUNCHED_SESSION_ID}/screen`)).status).toBe(404);
     });
   });
 

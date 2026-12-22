@@ -54,8 +54,8 @@ export const SETUP_TITLE = "setup selo";
 const lastSegment = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() ?? path;
 
 // `session` BR-49, `project` BR-44: a session open, not archived, neither « Job done » nor « Arrêtée »; one launched and not
-// yet seen by the export counts (BR-35), one at « Tour terminé » only while a live process runs it (`hasScreen`; BR-23's crash).
-export const isRunningSession = (s: Session) => !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped" && (s.state !== "turn-ended" || s.hasScreen);
+// yet seen by the export counts (BR-35), one at « Tour terminé » only while a live process runs it (`isInBackground`; BR-23's crash).
+export const isRunningSession = (s: Session) => !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped" && (s.state !== "turn-ended" || s.isInBackground);
 
 // A session that takes over from another one starts with its mode, model family and effort.
 export const sessionOptionsOf = (old: Pick<Session, "permissionMode" | "model" | "effort">): Pick<LaunchSession, "isAutoMode" | "model" | "effort"> => {

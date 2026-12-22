@@ -1,0 +1,1 @@
+- Modifié — L’onglet « Écran » du panneau d’une session et « Voir l’écran » de son menu disparaissent, et la barre d’onglets du panneau n’affiche plus de barre de défilement verticale.

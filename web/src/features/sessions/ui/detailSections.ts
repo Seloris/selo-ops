@@ -18,8 +18,7 @@ export type DetailLayout = "panel" | "fullscreen";
 const VERSION = 6;
 export type FoldedSections = Record<DetailLayout, DetailSection[]> & { version: typeof VERSION };
 
-// The usual view folds how the session ran, and a landing's close. « Écran » is a tab now (FR-76): a stored "screen"
-// fold is dropped as unknown.
+// The usual view folds how the session ran, and a landing's close.
 export const DEFAULT_FOLDED: Readonly<Record<DetailLayout, readonly DetailSection[]>> = {
   panel: ["trail", "mergeClose"],
   fullscreen: [],
@@ -47,17 +46,15 @@ export function toggleSection(folded: FoldedSections, layout: DetailLayout, sect
 }
 
 // sessions-live FR-83, FR-84: the panel's tabs; below 1024 px « Fil » (the centre's thread and its dock) before them.
-export type PanelTab = "session" | "details" | "files" | "screen";
+export type PanelTab = "session" | "details" | "files";
 export type NarrowTab = "thread" | PanelTab;
 
-// A tab stored before the thread moved to the centre ("conversation") reads « Session ».
-export const parsePanelTab = (raw: unknown): PanelTab => (raw === "details" || raw === "files" || raw === "screen" ? raw : "session");
+// A tab stored before it went ("conversation", "screen") reads « Session ».
+export const parsePanelTab = (raw: unknown): PanelTab => (raw === "details" || raw === "files" ? raw : "session");
 
-// A launch the export has not seen yet has « Détails » alone (FR-80); « Fichiers » is left out outside selo (FR-30);
-// « Écran » comes last, only for a session that has a screen (FR-76).
-export function panelTabsOf(session: { isOutsideSelo: boolean; isLaunch: boolean; hasScreen: boolean }): PanelTab[] {
-  const tabs: PanelTab[] = session.isLaunch ? ["details"] : session.isOutsideSelo ? ["session", "details"] : ["session", "details", "files"];
-  return session.hasScreen ? [...tabs, "screen"] : tabs;
+// A launch the export has not seen yet has « Détails » alone (FR-80); « Fichiers » is left out outside selo (FR-30).
+export function panelTabsOf(session: { isOutsideSelo: boolean; isLaunch: boolean }): PanelTab[] {
+  return session.isLaunch ? ["details"] : session.isOutsideSelo ? ["session", "details"] : ["session", "details", "files"];
 }
 
 // The tab that shows: the one chosen when the session has it, else its first.
@@ -105,10 +102,10 @@ export function waitKeyOf(s: Session): string {
 // sessions-live FR-19, FR-88: the actions of an open session's first line, the others in « Plus d'actions », in groups a
 // separator splits; on a phone « Archiver » (or « Désarchiver ») goes into the menu's first group.
 export type LineAction = "stop" | "resume" | "archive" | "unarchive";
-export type MoreAction = "develop" | "open" | "rename" | "pin" | "archive" | "unarchive" | "reportBug" | "feedback" | "orchestrate" | "codeReview" | "guidedReview" | "addSubSession" | "copyId" | "copyResume" | "showScreen" | "stop" | "clearNote" | "stopArchive";
+export type MoreAction = "develop" | "open" | "rename" | "pin" | "archive" | "unarchive" | "reportBug" | "feedback" | "orchestrate" | "codeReview" | "guidedReview" | "addSubSession" | "copyId" | "copyResume" | "stop" | "clearNote" | "stopArchive";
 
 export function detailActionsOf(
-  s: Pick<Session, "state" | "canStop" | "canArchive" | "isArchived" | "isClosed" | "isStopped" | "origin" | "note" | "hasScreen" | "researchQuestion" | "guidedLaunch"> & { isLaunch: boolean },
+  s: Pick<Session, "state" | "canStop" | "canArchive" | "isArchived" | "isClosed" | "isStopped" | "origin" | "note" | "researchQuestion" | "guidedLaunch"> & { isLaunch: boolean },
   can: { resume: boolean; review: boolean; feedback: boolean; orchestrate: boolean; addSubSession: boolean; pin: boolean; isPhone: boolean },
 ): { line: LineAction[]; more: MoreAction[][] } {
   // sessions-live FR-80: a launch the export has not seen yet is only stopped.
@@ -123,7 +120,7 @@ export function detailActionsOf(
     isDevelopable(s) ? ["develop"] : [],
     ["open", "rename", ...(can.pin ? ["pin" as const] : []), ...(can.isPhone ? shelf : [])],
     [...(can.feedback ? ["reportBug" as const, "feedback" as const] : []), ...(can.orchestrate ? ["orchestrate" as const] : []), ...(can.review ? ["codeReview" as const] : []), ...(s.guidedLaunch !== null ? ["guidedReview" as const] : []), ...(can.addSubSession ? ["addSubSession" as const] : [])],
-    ["copyId", "copyResume", ...(s.hasScreen ? ["showScreen" as const] : []), ...(s.canStop && !isStopInLine ? ["stop" as const] : [])],
+    ["copyId", "copyResume", ...(s.canStop && !isStopInLine ? ["stop" as const] : [])],
     [...(s.note ? ["clearNote" as const] : []), ...(s.origin === "cli" && !s.isClosed && !s.isStopped && s.canArchive ? ["stopArchive" as const] : [])],
   ];
   return { line, more: more.filter((group) => group.length > 0) };

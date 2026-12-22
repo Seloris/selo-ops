@@ -55,7 +55,6 @@ export function runClaude({
   env = process.env,
   spawn = nodeSpawn,
   timeoutMs,
-  outputTail = OUTPUT_TAIL,
 }: {
   bin: string;
   args: string[];
@@ -63,8 +62,6 @@ export function runClaude({
   env?: NodeJS.ProcessEnv | undefined;
   spawn?: Spawn | undefined;
   timeoutMs: number;
-  // How much of each output's end is kept, in characters.
-  outputTail?: number | undefined;
 }): Promise<ClaudeRun> {
   return new Promise((resolve, reject) => {
     let child: ChildProcessWithoutNullStreams;
@@ -91,10 +88,10 @@ export function runClaude({
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
-      stdout = (stdout + chunk).slice(-outputTail);
+      stdout = (stdout + chunk).slice(-OUTPUT_TAIL);
     });
     child.stderr.on("data", (chunk: string) => {
-      stderr = (stderr + chunk).slice(-outputTail);
+      stderr = (stderr + chunk).slice(-OUTPUT_TAIL);
     });
     child.on("error", (error: NodeJS.ErrnoException) => {
       const code = error.code === "ENOENT" || error.code === "EINVAL" || error.code === "EACCES" ? "missing-binary" : "spawn-failed";

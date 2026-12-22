@@ -5,7 +5,7 @@ import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, PinIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, EyeIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, PinIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, EyeIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, baseCheckoutBranchOf, isAlwaysPinned, isGuidedStep, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
@@ -96,7 +96,6 @@ export function SessionDetail({
   bugFixes,
   bugTickets,
   queued,
-  screen,
   reply,
   waitAnswers,
   onClose,
@@ -104,7 +103,6 @@ export function SessionDetail({
   onToggleSection,
   onOpenFiles,
   nextRun,
-  onShowScreen,
   subSessions,
   follower,
   parent,
@@ -167,8 +165,6 @@ export function SessionDetail({
   bugTickets?: BugTickets;
   // sessions-live FR-151: the messages queued until its turn ends, under the thread.
   queued?: QueuedReplies;
-  // sessions-live FR-76: the session's screen, undefined until its first read while its « Écran » tab shows.
-  screen: { text: string | undefined; isFailed: boolean };
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
   // `canAnswerWait`: FR-177's answer to a hook-held question set may take it (no switched-off dev agent).
   reply: (Omit<ComponentProps<typeof ReplyForm>, "onUse" | "onIdle"> & { canAnswerWait?: boolean }) | null;
@@ -181,8 +177,6 @@ export function SessionDetail({
   onOpenFiles: (file: string | null) => void;
   // sessions-live FR-66: the « Action suivante » launched from this session, while it runs or once it failed.
   nextRun: { command: string; isPending: boolean; error: string | null } | null;
-  // sessions-live FR-88: « Voir l'écran », the « Écran » tab shown.
-  onShowScreen: () => void;
   // sessions-live FR-92: the session's children, oldest first, and its parent, null when it is not listed.
   subSessions: Session[];
   parent: Session | null;
@@ -382,20 +376,6 @@ export function SessionDetail({
         </ul>
       )}
     </Section>
-  );
-  // sessions-live FR-76: the « Écran » tab, only for a session that has a screen; its text as on the terminal, scrolling sideways.
-  const screenTab = (
-    <div className={styles.screenTab}>
-      {screen.isFailed ? (
-        <p className={styles.muted}>{t("sessions.screen.failed")}</p>
-      ) : screen.text === undefined ? (
-        <p className={styles.muted}>{t("sessions.screen.loading")}</p>
-      ) : screen.text === "" ? (
-        <p className={styles.muted}>{t("sessions.screen.empty")}</p>
-      ) : (
-        <pre className={styles.screen}>{screen.text}</pre>
-      )}
-    </div>
   );
   // sessions-live FR-41: absent outside selo and when the current run has no history. A past wait reads as open; past work is
   // muted; the last line keeps the session's closed or archived state, so it never pulses then.
@@ -810,8 +790,6 @@ export function SessionDetail({
         return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.actions.copyId")} onSelect={more(() => actions.onCopyId(s))} />;
       case "copyResume":
         return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={more(() => actions.onCopyResume(s))} />;
-      case "showScreen":
-        return <DropdownItem key={action} icon={<TerminalIcon />} label={t("sessions.more.showScreen")} onSelect={more(onShowScreen)} />;
       case "stop":
         return <DropdownItem key={action} icon={<StopIcon />} label={t("sessions.actions.stop")} disabled={busy} onSelect={more(() => actions.onStop(s))} />;
       case "clearNote":
@@ -1264,15 +1242,13 @@ export function SessionDetail({
       </div>
     </div>
   );
-  const tabs = panelTabsOf({ isOutsideSelo: s.isOutsideSelo, isLaunch: isLaunch(s), hasScreen: s.hasScreen });
+  const tabs = panelTabsOf({ isOutsideSelo: s.isOutsideSelo, isLaunch: isLaunch(s) });
   const tab = shownPanelTab(tabs, panelTab);
   // Below 1024 px, a panel tab the session lacks shows « Fil ».
   const narrowShown: NarrowTab = narrowTab !== "thread" && tabs.includes(narrowTab) ? narrowTab : "thread";
   const panelOf = (shown: PanelTab) =>
     shown === "session" ? (
       sessionTab
-    ) : shown === "screen" ? (
-      screenTab
     ) : (
       <div className={styles.scroll}>
         <div className={styles.sections}>
@@ -1352,7 +1328,7 @@ function Info({ label, isWide = false, isNarrowOnly = false, children }: { label
   );
 }
 
-const TAB_ICONS: Record<NarrowTab, ReactNode> = { thread: <ChatIcon />, session: <DoorIcon />, details: <SlidersIcon />, files: <FolderIcon />, screen: <TerminalIcon /> };
+const TAB_ICONS: Record<NarrowTab, ReactNode> = { thread: <ChatIcon />, session: <DoorIcon />, details: <SlidersIcon />, files: <FolderIcon /> };
 
 // sessions-live FR-83, FR-84: the tabs, each with its count; ← and → move between them once one is focused.
 function PanelTabs({

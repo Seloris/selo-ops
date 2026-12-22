@@ -31,7 +31,6 @@ import { entryKeyOf, isEntryHeld, landedSessionOf, landingVersionOf, pathKey, re
 import { runKeyOf, type ReviewStore } from "./sessions.review.js";
 import { TURN_STOP } from "./sessions.repository.js";
 import type { SessionArchiveRepository, SessionConsultationRepository, SessionFileReadingRepository, FileReadingState, SessionLandingRepository, LaunchedReviewState, SessionLaunchedReviewRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
-import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { landingTitleOf, titleOf } from "./sessions.title.js";
 import type { TicketLinkReader } from "../tickets/tickets.service.js";
 import { isFramingSkill } from "../tickets/tickets.steps.js";
@@ -42,7 +41,7 @@ import { attentionKeysOf, attentionOf, type AttentionReads, type AttentionStore 
 import { createGuidedReviewReader, isGuidedPrompt } from "./sessions.guided.js";
 import { isCorrected, isGuidedPlugin, isSameWork } from "./sessions.launched.js";
 import { createReviewablePaths } from "./sessions.reviewfiles.js";
-import { ANSWER_MAX, closeBlockerSchema, isReviewPending, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type GuidedLaunchBlock, type LandingWork, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
+import { ANSWER_MAX, closeBlockerSchema, isReviewPending, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type GuidedLaunchBlock, type LandingWork, type Project, type ReplyBody, type Session, type SessionRow, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
 const REQUEST_LIMIT = 200;
@@ -613,7 +612,7 @@ function toSession(
     remoteControlLink: toRemoteControlLink(link?.bridgeSessionId),
     isStopped,
     canStop,
-    hasScreen: canStop && isInBackground,
+    isInBackground: canStop && isInBackground,
     runId: current.id,
     canReply: replyBlock === null,
     replyBlock,
@@ -697,7 +696,7 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     isStopped,
     canStop,
     // Its process runs, and a CLI one is a background one (`session` BR-34).
-    hasScreen: canStop,
+    isInBackground: canStop,
     runId: runIdOf(outside),
     canReply: replyBlock === null,
     replyBlock,
@@ -715,8 +714,8 @@ const LAUNCH_TTL_MS = 60 * 60_000;
 const launchRunIdOf = (launch: SessionLaunch) => `launch:${launch.launchedAt.toISOString()}`;
 const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launchedAt.getTime() < LAUNCH_TTL_MS;
 
-// `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
-// through its launch's job id.
+// `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; it runs in
+// the background and is stopped through its launch's job id.
 function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): ListedSession {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
@@ -768,7 +767,7 @@ function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], n
     remoteControlLink: null,
     isStopped: false,
     canStop: true,
-    hasScreen: true,
+    isInBackground: true,
     runId: launchRunIdOf(launch),
     canReply: false,
     replyBlock: "working",
@@ -826,7 +825,6 @@ export function createSessionService({
   names,
   stops,
   stopper,
-  screenReader,
   linkReader,
   links,
   launches,
@@ -867,8 +865,6 @@ export function createSessionService({
   names: SessionNameRepository;
   stops: SessionStopRepository;
   stopper: SessionStopper;
-  // Reads a CLI session's screen (`session` BR-34).
-  screenReader: SessionScreenReader;
   linkReader: SessionLinkReader;
   links: SessionLinkRepository;
   // `session` BR-35: the sessions Selo Ops launched, kept until the export sees them.
@@ -1915,7 +1911,7 @@ export function createSessionService({
         if (replying.has(id)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
       };
       refuseReplying();
-      if (listed.flow === "launch" || listed.isOutsideSelo || listed.replyBlock !== "working" || !listed.hasScreen) throw new ConflictError("no_turn", STOP_REFUSALS.no_turn);
+      if (listed.flow === "launch" || listed.isOutsideSelo || listed.replyBlock !== "working" || !listed.isInBackground) throw new ConflictError("no_turn", STOP_REFUSALS.no_turn);
       const jobId = (await findSession(id)).link?.jobId;
       if (jobId == null) throw new ConflictError("no_job_id", STOP_REFUSALS.no_job_id);
       refuseReplying();
@@ -1938,24 +1934,6 @@ export function createSessionService({
         if (root === undefined || !roots.has(pathKey(root)) || !s.canStop || (s.state !== "job-done" && s.state !== "turn-ended")) continue;
         await service.stop(s.id, LANDING_STOP).catch((error: unknown) => console.error(`session ${s.id} not stopped for its landing:`, error instanceof AppError ? `${error.code} ${error.message}` : error));
       }
-    },
-
-    // sessions-live FR-76, `session` BR-34: what « Arrêter » accepts, its background process running; the job id of its
-    // live status file, else the one kept, as a reply's stop.
-    async screen(id: string): Promise<SessionScreen> {
-      const session = await findSession(id);
-      const running = outsideSessions.liveStatusesOf(id).find((status) => status.kind === BACKGROUND_KIND);
-      // `session` BR-36: a launch's process names itself in no status file before it starts.
-      const jobId = running !== undefined ? (jobIdOf(running.jobId) ?? session.link?.jobId ?? null) : session.isLaunch === true ? (session.link?.jobId ?? null) : null;
-      if (stopRefusalOf(session, await stops.find(id)) !== null || jobId === null) throw new ConflictError("no_screen", "The session has no screen");
-      let raw;
-      try {
-        raw = await screenReader.read(jobId);
-      } catch (error) {
-        if (error instanceof ScreenError) throw new AppError(502, "screen_failed", error.message);
-        throw error;
-      }
-      return { text: renderScreen(raw) };
     },
 
     // sessions-live FR-41: the earlier main runs' history, each with the subagents started before the next main run.
