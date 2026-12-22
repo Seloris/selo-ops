@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.181 — 2026-12-22
+
+- Modifié — L’onglet « Écran » du panneau d’une session et « Voir l’écran » de son menu disparaissent, et la barre d’onglets du panneau n’affiche plus de barre de défilement verticale.
+
 ## 0.180 — 2026-12-22
 
 - Ajouté — « Lancer une relecture guidée », dans l’onglet « Fichiers » et les menus d’une session, ouvre la relecture fichier par fichier de tout travail terminé, mergé ou non. Tes retours partent à la session, ou à une nouvelle session dans un nouveau worktree quand le travail est déjà mergé, et rien n’est mergé pendant la relecture. ([blueprint](blueprints/2026-12-22-launch-guided-review.md))
