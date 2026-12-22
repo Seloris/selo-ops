@@ -52,7 +52,7 @@ async function demoApp() {
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
   const servers = await seedDemoServers(normRoot(folders.codeDir), clock.now().getTime(), createAppSettingsRepository(db));
-  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
+  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
@@ -739,7 +739,25 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(sessions.find((s) => s.id === "6e2c9a14-3b7d-4f05-a8c1-d5e0b9f72a36")).toMatchObject({ isClosed: true, canReply: true, replyBlock: "cli_off" });
     expect(sessions.find((s) => s.id === "a3f8d061-9c2e-4b74-8d15-e7b0c4a92f58")).toMatchObject({ canReply: false, replyBlock: "cli_off" });
   });
-  it("gives the CLI session b81e0c44 and the stuck launch a screen, the frame laid out as plain text, and an App session none", async () => {
+  it("cuts the turn of the working background session, or sends it a message now (sessions-live FR-151, FR-236)", async () => {
+    // Arrange
+    const id = "5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82";
+    const app = await demoApp();
+    await request(app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+    const read = async () => sessionsListSchema.parse((await request(app).get("/v1/sessions")).body).sessions.find((s) => s.id === id);
+    const before = await read();
+
+    // Act
+    await request(app).post(`/v1/sessions/${id}/turn/stop`).expect(204);
+    const cut = await read();
+    const sent = await request(app).post(`/v1/sessions/${id}/queue/send`).send({ prompt: "Reprends par les tests" });
+
+    // Assert
+    expect(before).toMatchObject({ state: "working", replyBlock: "working", hasScreen: true });
+    expect(cut).toMatchObject({ state: "turn-ended", isStopped: false, isClosed: false, canReply: true });
+    expect(sent.status).toBe(204);
+  });
+  it("gives the CLI sessions b81e0c44 and 5c8a2e47 and the stuck launch a screen, the frame laid out as plain text, and an App session none", async () => {
     // Arrange
     const app = await demoApp();
     const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
@@ -748,7 +766,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const res = await request(app).get("/v1/sessions/b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611/screen");
 
     // Assert
-    expect(sessions.filter((s) => s.hasScreen).map((s) => s.id)).toEqual(["b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611", "3c9e1f7a-5b2d-4e80-9f16-a7d4c2b8e053"]);
+    expect(sessions.filter((s) => s.hasScreen).map((s) => s.id).sort()).toEqual(["3c9e1f7a-5b2d-4e80-9f16-a7d4c2b8e053", "5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611"]);
     expect(sessions.some((s) => s.origin === "app" && !s.hasScreen)).toBe(true);
     expect(res.status).toBe(200);
     const { text } = sessionScreenSchema.parse(res.body);

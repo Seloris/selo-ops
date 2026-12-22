@@ -1,6 +1,8 @@
 import { useId, useState } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { IconButton } from "../../../shared/ui/IconButton.tsx";
+import { StopIcon } from "../../../shared/ui/icons.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import { AttachButton, AttachmentDrop } from "./Attachments.tsx";
 import { canSendReply, isNearLimit, REPLY_MAX } from "./reply.ts";
@@ -16,6 +18,9 @@ export function ReplyForm({
   reason,
   isQueue,
   isAnswer = false,
+  sendNow = null,
+  isSendingNow = false,
+  interrupt = null,
   error,
   onSend,
   onUse,
@@ -30,6 +35,12 @@ export function ReplyForm({
   isQueue: boolean;
   // sessions-live FR-177: « Envoyer » answers the question set the session waits on: the usual replies wait, no file goes.
   isAnswer?: boolean;
+  // sessions-live FR-151: « Envoyer maintenant », the text sent at once, the turn in progress interrupted; null when not offered.
+  sendNow?: { isPending: boolean; onSend: (prompt: string, attachments: string[], onSent: () => void) => void } | null;
+  // An « Envoyer maintenant » is under way, this one or a queued message's: only the button clicked reads « Envoi… ».
+  isSendingNow?: boolean;
+  // sessions-live FR-236: « Interrompre le tour », the session left waiting for the next message; null when not offered.
+  interrupt?: { isPending: boolean; onInterrupt: () => void } | null;
   // Why the last reply was refused or failed, in the page's words; the text stays.
   error: string | null;
   // `attachments`: the ids of the files stored; `onSent`: called once the reply is sent, to clear the text and the files.
@@ -43,10 +54,11 @@ export function ReplyForm({
   const errorId = useId();
   const attachments = useAttachments(onUpload);
   const isAttachRefused = isAnswer && attachments.files.length > 0;
-  const isSendable = canSendReply(text) && !isPending && reason === null && !attachments.isStoring && !isAttachRefused;
-  const send = () => {
+  // FR-236: while the turn is being cut, nothing goes nor is queued; the text stays editable.
+  const isSendable = canSendReply(text) && !isPending && !interrupt?.isPending && reason === null && !attachments.isStoring && !isAttachRefused;
+  const send = (onSendText = onSend) => {
     if (isSendable)
-      onSend(text.trim(), attachments.ids, () => {
+      onSendText(text.trim(), attachments.ids, () => {
         setText("");
         attachments.clear();
         onIdle(true);
@@ -113,10 +125,24 @@ export function ReplyForm({
             />
           </div>
           {isNearLimit(text) && <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max: REPLY_MAX })}</span>}
-          <AttachButton attachments={attachments} disabled={isPending} />
-          <Button type="submit" size="sm" variant="primary" disabled={!isSendable} title={t("sessions.reply.shortcut")}>
-            {isPending ? t("sessions.reply.sending") : isQueue ? t("sessions.reply.queue") : t("sessions.reply.send")}
-          </Button>
+          <div className={styles.tools}>
+            <AttachButton attachments={attachments} disabled={isPending} />
+            {interrupt && (
+              <IconButton label={t("sessions.reply.interrupt")} disabled={isPending || interrupt.isPending} onClick={interrupt.onInterrupt}>
+                <StopIcon />
+              </IconButton>
+            )}
+          </div>
+          <div className={styles.actions}>
+            {sendNow && (
+              <Button size="sm" disabled={!isSendable} title={t("sessions.reply.sendNowTitle")} onClick={() => send(sendNow.onSend)}>
+                {sendNow.isPending ? t("sessions.reply.sending") : t("sessions.queue.sendNow")}
+              </Button>
+            )}
+            <Button type="submit" size="sm" variant="primary" disabled={!isSendable} title={t("sessions.reply.shortcut")}>
+              {isPending && !isSendingNow ? t("sessions.reply.sending") : isQueue ? t("sessions.reply.queue") : t("sessions.reply.send")}
+            </Button>
+          </div>
         </div>
       </AttachmentDrop>
       {isQueue && <p className={styles.reason}>{t("sessions.reply.queueHint")}</p>}

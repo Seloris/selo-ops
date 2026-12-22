@@ -1,0 +1,1 @@
+- Ajouté — Dans « Sessions live », un bouton « Interrompre le tour » à côté du champ de réponse coupe le tour en cours sans arrêter la session, qui attend ton prochain message ; « Envoyer maintenant » est proposé dès que tu écris, à côté de « Mettre en attente », et part en un clic.

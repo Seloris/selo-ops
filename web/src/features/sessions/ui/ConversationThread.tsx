@@ -54,6 +54,8 @@ export interface QueuedReplies {
   onCancel: (id: string) => void;
   // « Envoyer maintenant »: every queued message goes at once, the turn interrupted; the buttons wait meanwhile.
   isSending: boolean;
+  // sessions-live FR-236: the turn is being cut: « Envoyer maintenant » waits.
+  isInterrupting?: boolean;
   onSendNow: () => void;
 }
 
@@ -76,7 +78,7 @@ export function QueuedList({ queued }: { queued: QueuedReplies }) {
                 <Button size="sm" variant="quiet" disabled={queued.isSending || queued.cancellingId === item.id} onClick={() => queued.onCancel(item.id)}>
                   {t("sessions.queue.cancel")}
                 </Button>
-                <Button size="sm" variant="quiet" disabled={queued.isSending} title={t("sessions.queue.sendNowTitle")} onClick={queued.onSendNow}>
+                <Button size="sm" variant="quiet" disabled={queued.isSending || queued.isInterrupting} title={t("sessions.queue.sendNowTitle")} onClick={queued.onSendNow}>
                   {queued.isSending ? t("sessions.reply.sending") : t("sessions.queue.sendNow")}
                 </Button>
               </div>

@@ -119,7 +119,9 @@ export function createReplyQueue({
 
     // sessions-live FR-151: « Envoyer maintenant » sends them all at once, a turn in progress interrupted (the reply stops
     // its background job first). Never twice: messages on their way, by the tick or a first click, refuse it.
-    async sendNow(id: string): Promise<void> {
+    // `typed`: the message being typed, sent after them, in no queue unless the one reply cannot hold it.
+    async sendNow(id: string, typed?: QueuedReplyBody): Promise<void> {
+      attachments.referencesOf(typed?.attachments ?? []);
       // First, so that a click after the tick's send started says so, whatever the session reads now.
       if (inFlight.has(id)) throw new ConflictError("queue_sending", "The queued messages are being sent");
       const session = (await sessions.list()).sessions.find((s) => s.id === id);
@@ -129,14 +131,17 @@ export function createReplyQueue({
       if (inFlight.has(id)) throw new ConflictError("queue_sending", "The queued messages are being sent");
       // Claimed before the store is read, so that a tick meanwhile leaves them to this send.
       inFlight.add(id);
-      let items: QueuedReply[] = [];
+      let items: QueuedReply[];
+      const extra: QueuedReply[] = typed === undefined ? [] : [{ id: randomUUID(), prompt: typed.prompt, attachments: typed.attachments ?? [], queuedAt: clock.now().toISOString() }];
       try {
-        items = (await store((queue) => queue))[id] ?? [];
-      } finally {
-        if (items.length === 0) inFlight.delete(id);
+        items = [...((await store((queue) => queue))[id] ?? []), ...extra];
+        if (items.length === 0) throw new NotFoundError("Queued messages of session", id);
+        if (items.flatMap((i) => i.attachments).length > MAX_ATTACHMENTS) throw new ConflictError("queue_full", "One reply takes 5 files at most, the queued ones included");
+      } catch (error) {
+        inFlight.delete(id);
+        throw error;
       }
-      if (items.length === 0) throw new NotFoundError("Queued messages of session", id);
-      await send(id, session.runId, items, isInterrupt);
+      await send(id, session.runId, items, isInterrupt, extra);
     },
 
     // On the watch's tick: a session archived, or that no reply will ever take (its folder gone), loses its messages; one
@@ -165,7 +170,7 @@ export function createReplyQueue({
   };
 
   // A failure keeps the messages, tried again by the tick a minute later, and goes to the caller.
-  async function send(id: string, runId: string, queued: QueuedReply[], isInterrupt = false): Promise<void> {
+  async function send(id: string, runId: string, queued: QueuedReply[], isInterrupt = false, extra: QueuedReply[] = []): Promise<void> {
     const items = batchOf(queued);
     inFlight.add(id);
     try {
@@ -179,7 +184,7 @@ export function createReplyQueue({
     const sent = new Set(items.map((i) => i.id));
     await onSettled(id, sent, true).catch((error: unknown) => console.error(`session ${id}'s queued messages sent, its sheet not told:`, messageOf(error)));
     try {
-      await update((queue) => ({ ...queue, [id]: (queue[id] ?? []).filter((i) => !sent.has(i.id)) }));
+      await update((queue) => ({ ...queue, [id]: [...(queue[id] ?? []), ...extra].filter((i) => !sent.has(i.id)) }));
     } catch (error) {
       console.error(`session ${id}'s queued messages sent, not removed:`, messageOf(error));
     } finally {

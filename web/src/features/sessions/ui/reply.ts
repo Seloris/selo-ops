@@ -1,5 +1,5 @@
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
-import type { Session } from "../data/sessionView.ts";
+import { isLaunch, type Session } from "../data/sessionView.ts";
 
 // sessions-live FR-71: what a reply holds at most (`session` BR-29).
 export const REPLY_MAX = 2000;
@@ -15,6 +15,9 @@ export const isNearLimit = (text: string) => text.length >= REPLY_MAX * 0.9;
 
 // sessions-live FR-151, `session` BR-59: a CLI session at work in the background takes a message, queued until its turn ends.
 export const isQueueable = (s: Pick<Session, "replyBlock" | "hasScreen">) => s.replyBlock === "working" && s.hasScreen;
+
+// sessions-live FR-236, `session` BR-102: a turn is cut only where the session stays listed once its process is gone.
+export const isInterruptible = (s: Pick<Session, "replyBlock" | "hasScreen" | "flow" | "isOutsideSelo">) => isQueueable(s) && !isLaunch(s) && !s.isOutsideSelo;
 
 // sessions-live FR-127: why a session takes no reply (`session` BR-54), null while it takes one.
 const REPLY_BLOCKS: Record<NonNullable<Session["replyBlock"]>, MessageKey> = {

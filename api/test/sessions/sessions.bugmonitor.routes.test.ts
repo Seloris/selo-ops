@@ -9,7 +9,7 @@ import { BUG_EVENTS_TITLE, BUG_MONITOR_NAME } from "../../src/features/sessions/
 import { API_URL_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
-import { sessionArchives, sessionLinks, sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionLinks, sessionNames, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { API_URL, BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -616,6 +616,24 @@ describe("bug monitor", () => {
       nextDay();
       await watch.tick();
       await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+      expect(ctx.launches).toHaveLength(1);
+      expect((await state()).sessionId).toBe(MONITOR_ID);
+    });
+
+    it("keeps a monitor whose turn the person cut as it is (`session` BR-102)", async () => {
+      // Arrange
+      const { monitor, watch } = await start("turn-ended");
+      await ctx.db.insert(sessionStops).values({ sessionId: MONITOR_ID, runId: monitor.current!.id, stoppedAt: ctx.clock.now(), isBeforeReply: false, reason: "turn" });
+
+      // Act
+      nextDay();
+      await watch.tick();
+      await watch.tick();
+      // A fresh start runs on its own after the tick: left the time to archive the monitor.
+      await new Promise((resolve) => setTimeout(resolve, 300));
 
       // Assert
       expect(await ctx.db.select().from(sessionArchives)).toEqual([]);

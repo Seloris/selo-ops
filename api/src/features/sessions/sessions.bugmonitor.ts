@@ -8,7 +8,7 @@ import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
 import { isAgentDisabled, NOT_LISTENING } from "./sessions.agents.js";
 import { afterSent, AGENT_RESUME_TITLE, ANSWER_IN_FRENCH, API_URL_TITLE, apiUrlLineOf, apiUrlPromptOf, cut, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, field, messageOf, NO_RUN_YET, storeOf, type EventDebounce, type Recipient } from "./sessions.orchestrators.js";
-import type { SessionLinkRepository, SessionNameRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
+import { turnCutsOf, type SessionLinkRepository, type SessionNameRepository, type SessionParentRepository, type SessionStopRepository } from "./sessions.repository.js";
 import type { Session, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
@@ -400,9 +400,9 @@ export function createBugMonitor({
               return;
             }
             // BR-14: listening, idle, nothing pending nor on its way, past its context or its day: started fresh through
-            // BR-12's reset.
+            // BR-12's reset; never one whose turn the person cut (`session` BR-102).
             const listed = list.sessions.find((s) => s.id === state.sessionId);
-            if (isListening && fresh !== undefined && listed !== undefined && state.events.length === 0 && !inFlight.has(listed.id) && isFreshStartDue(listed, state.startedAt === null ? null : new Date(state.startedAt), clock.now())) {
+            if (isListening && fresh !== undefined && listed !== undefined && state.events.length === 0 && !inFlight.has(listed.id) && isFreshStartDue(listed, state.startedAt === null ? null : new Date(state.startedAt), clock.now()) && (await turnCutsOf(stops)).get(listed.id) !== listed.runId) {
               void freshStart(fresh);
               return;
             }

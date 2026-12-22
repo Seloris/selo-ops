@@ -736,6 +736,23 @@ describe("dev agent", () => {
       expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
     });
 
+    it("leaves a dev agent past 120k whose turn the person cut as it is (`session` BR-102)", async () => {
+      // Arrange
+      const watch = await arrange(130_000);
+      const { runId } = (await list()).find((s) => s.id === DEV_ID)!;
+      await ctx.db.insert(sessionStops).values({ sessionId: DEV_ID, runId, stoppedAt: ctx.clock.now(), isBeforeReply: false, reason: "turn" });
+      const launched = ctx.launches.length;
+
+      // Act
+      await watch.tick();
+      await watch.tick();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      // Assert
+      expect(ctx.launches).toHaveLength(launched);
+      expect((await recorded())[projectId]?.sessionId).toBe(DEV_ID);
+    });
+
     it("hands the successor the works its predecessor chained, held by Selo Ops for it", async () => {
       // Arrange
       const watch = await arrange(130_000);

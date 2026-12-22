@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import type { SessionLauncher } from "../features/launches/launches.launcher.js";
 import type { FolderOpener } from "../features/bugs/bugs.opener.js";
 import type { Transcriber } from "../features/dictation/dictation.transcriber.js";
@@ -54,9 +56,16 @@ export function createDemoTranscriber(): Transcriber {
 // `workbench` FR-06: the demo never opens a window on the machine.
 export const demoFolderOpener: FolderOpener = () => Promise.resolve();
 
-export function createDemoStopper(delayMs = DEMO_STOP_DELAY_MS): SessionStopper {
+// The status file of the stopped job goes, as Claude Code removes it.
+export function createDemoStopper(claudeSessionsDir: string, delayMs = DEMO_STOP_DELAY_MS): SessionStopper {
   return {
-    stop: () => new Promise((resolve) => setTimeout(resolve, delayMs)),
+    stop: async (jobId) => {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      for (const name of readdirSync(claudeSessionsDir)) {
+        const path = join(claudeSessionsDir, name);
+        if ((JSON.parse(readFileSync(path, "utf8")) as { jobId?: string | null }).jobId === jobId) rmSync(path);
+      }
+    },
   };
 }
 

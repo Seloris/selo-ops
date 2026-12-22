@@ -475,6 +475,24 @@ describe("orchestrator events", () => {
       expect(ctx.resumes[0]!.prompt).toContain(`1. Child ${CHILD_ID} · state awaiting-answer`);
     });
 
+    it("keeps the events of an orchestrator whose turn the person cut (`session` BR-102)", async () => {
+      // Arrange
+      const { child, watch } = await start("working");
+      ctx.seed.running(buildRunningStatusFile({ sessionId: ORCHESTRATOR_ID, kind: "bg", jobId: "8a34d51d", status: "busy" }));
+      ctx.answerStop(() => Promise.resolve(ctx.clearStatus()));
+      await request(ctx.app).post(`/v1/sessions/${ORCHESTRATOR_ID}/turn/stop`).expect(204);
+
+      // Act
+      move(child, "awaiting-answer");
+      await watch.tick();
+      await watch.tick();
+
+      // Assert
+      expect((await list()).find((s) => s.id === ORCHESTRATOR_ID)).toMatchObject({ isStopped: false, canReply: true });
+      expect(ctx.resumes).toEqual([]);
+      expect((await queued())[ORCHESTRATOR_ID]).toHaveLength(1);
+    });
+
     it("tries again a minute later a send whose resume failed after the reply's own stop", async () => {
       // Arrange
       const { child, watch } = await start("turn-ended");

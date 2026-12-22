@@ -96,13 +96,14 @@ import { useBugReportMutation } from "../data/useBugReportMutation.ts";
 import { FeedbackDialog, type FeedbackKind } from "../ui/FeedbackDialog.tsx";
 import { bugReportBlock, bugReportErrorText, bugReportToast, feedbackCommand } from "../ui/feedback.ts";
 import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
+import { useStopTurnMutation } from "../data/useStopTurnMutation.ts";
 import { useReplyQueue } from "../data/useReplyQueue.ts";
 import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
 import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
 import { useReadAttentionMutation } from "../data/useReadAttentionMutation.ts";
 import { isResolvedCode, sentOutcomeOf, type WaitOutcome } from "../ui/waits.ts";
 import type { WaitAnswers } from "../ui/WaitList.tsx";
-import { isQueueable, replyBlockText, replyErrorText, replyOptions } from "../ui/reply.ts";
+import { isInterruptible, isQueueable, replyBlockText, replyErrorText, replyOptions } from "../ui/reply.ts";
 import { uploadAttachment } from "../data/uploadAttachment.ts";
 import type { InlineReply } from "../ui/InlineReply.tsx";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
@@ -260,6 +261,7 @@ export function SessionsLivePage() {
   const archive = useArchiveSessionMutation();
   const archiveMany = useArchiveSessionsMutation();
   const stop = useStopSessionMutation();
+  const stopTurn = useStopTurnMutation();
   const reply = useReplySessionMutation();
   // sessions-live FR-126: the one « Répondre » field unfolded on the page, folded once its reply is sent.
   const [inlineReplyKey, setInlineReplyKey] = useState<string | null>(null);
@@ -739,20 +741,51 @@ export function SessionsLivePage() {
         onError: (error) => showToast({ title: t("sessions.toast.replyFailed"), hint: error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error), tone: "danger" }),
       },
     );
+  // sessions-live FR-151: the message typed sent now; its failure stays under « Répondre » whatever the session reads since.
+  const { queue, sendNow } = replyQueue;
+  const isSendingTyped = (s: Session) => sendNow.isPending && sendNow.variables?.sessionId === s.id;
+  const sendNowErrorOf = (s: Session) =>
+    sendNow.isError && sendNow.variables?.sessionId === s.id ? (sendNow.error instanceof ActionFailure ? replyErrorText(sendNow.error.code, sendNow.error.message) : errorText(sendNow.error)) : null;
+  // sessions-live FR-236: the turn cut, the messages queued kept for the person.
+  const interruptTurn = (s: Session) =>
+    stopTurn.mutate(s.id, {
+      onSuccess: () => showToast({ title: t("sessions.toast.interrupted"), hint: t(replyQueue.items.length > 0 ? "sessions.toast.interruptedQueuedHint" : "sessions.toast.interruptedHint") }),
+      onError: (error) => showToast({ title: t("sessions.toast.interruptFailed"), hint: errorText(error), tone: "danger" }),
+    });
   const replyOf = (s: Session) => {
     if (s.isArchived) return null;
     // sessions-live FR-71, `dev-agent` BR-06: a dev agent switched off takes no reply, so that a reply never resumes it.
     const agentOff = s.isDevAgent && selectedDevAgent?.isEnabled === false ? t("sessions.reply.agentOff", { project: projectName(s.projectId) }) : null;
     // sessions-live FR-151: a session at work in the background queues the text until its turn ends.
     if (agentOff === null && isQueueable(s)) {
-      const { queue } = replyQueue;
       return {
         options: replyOptions(s),
-        isPending: queue.isPending,
+        isPending: queue.isPending || sendNow.isPending,
+        isSendingNow: sendNow.isPending,
         reason: null,
         isQueue: true,
-        error: queue.isError && queue.variables.sessionId === s.id ? (queue.error instanceof ActionFailure ? replyErrorText(queue.error.code, queue.error.message) : errorText(queue.error)) : null,
-        onSend: (prompt: string, attachments: string[], onSent: () => void) =>
+        error: queue.isError && queue.variables.sessionId === s.id ? (queue.error instanceof ActionFailure ? replyErrorText(queue.error.code, queue.error.message) : errorText(queue.error)) : sendNowErrorOf(s),
+        interrupt: isInterruptible(s) ? { isPending: stopTurn.isPending, onInterrupt: () => interruptTurn(s) } : null,
+        sendNow: isLaunch(s)
+          ? null
+          : {
+              isPending: isSendingTyped(s),
+              onSend: (prompt: string, attachments: string[], onSent: () => void) => {
+                queue.reset();
+                if (!reply.isPending) reply.reset();
+                sendNow.mutate(
+                  { sessionId: s.id, prompt, attachments },
+                  {
+                    onSuccess: () => {
+                      onSent();
+                      showToast({ title: t("sessions.toast.sentNow"), hint: t("sessions.toast.sentNowHint") });
+                    },
+                  },
+                );
+              },
+            },
+        onSend: (prompt: string, attachments: string[], onSent: () => void) => {
+          sendNow.reset();
           queue.mutate(
             { sessionId: s.id, prompt, attachments },
             {
@@ -761,19 +794,23 @@ export function SessionsLivePage() {
                 showToast({ title: t("sessions.toast.queued"), hint: t("sessions.toast.queuedHint") });
               },
             },
-          ),
+          );
+        },
         onUpload: uploadAttachment,
       };
     }
     return {
       options: replyOptions(s),
-      isPending: reply.isPending,
+      isPending: reply.isPending || isSendingTyped(s),
       reason: agentOff ?? replyBlockText(s.replyBlock),
       isQueue: false,
       // sessions-live FR-177: a question set held by the hook may take « Répondre » as its answer, a switched-off dev agent aside.
       canAnswerWait: agentOff === null,
-      error: replyErrorOf(s.id),
-      onSend: (prompt: string, attachments: string[], onSent: () => void) => sendReply(s, prompt, attachments, onSent),
+      error: replyErrorOf(s.id) ?? sendNowErrorOf(s),
+      onSend: (prompt: string, attachments: string[], onSent: () => void) => {
+        if (!sendNow.isPending) sendNow.reset();
+        sendReply(s, prompt, attachments, onSent);
+      },
       onUpload: uploadAttachment,
     };
   };
@@ -788,6 +825,7 @@ export function SessionsLivePage() {
         onError: (error) => showToast({ title: t("sessions.queue.cancelFailed"), hint: error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error), tone: "danger" }),
       }),
     isSending: replyQueue.sendNow.isPending,
+    isInterrupting: stopTurn.isPending,
     onSendNow: () =>
       replyQueue.sendNow.mutate(undefined, {
         onSuccess: () => {

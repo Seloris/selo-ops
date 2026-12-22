@@ -377,7 +377,7 @@ export function mergeArchiveToastOf({ done, failed }: BulkArchiveResult): { titl
 }
 
 // The codes a stop, or an archive that stops, answers with (`session` BR-26); any other code keeps the problem's detail.
-const ACTION_ERRORS: ReadonlySet<string> = new Set(["stop_timeout", "claude_not_found", "stop_failed", "not_cli_session", "already_stopped", "no_job_id", "session_closed"]);
+const ACTION_ERRORS: ReadonlySet<string> = new Set(["stop_timeout", "claude_not_found", "stop_failed", "not_cli_session", "already_stopped", "no_job_id", "session_closed", "no_turn", "reply_in_progress", "stop_not_landed"]);
 
 // sessions-live FR-64, FR-65: why a stop failed, in the page's words, Claude Code's own as the detail.
 export function actionErrorText(code: string | null, detail: string): string {

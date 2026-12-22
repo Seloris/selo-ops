@@ -24,52 +24,77 @@
   margin-bottom: 5px;
 }
 
+/* The areas name the places of the grid below; the one line above ignores them. */
 .options {
   display: flex;
   flex: none;
   flex-wrap: wrap;
+  grid-area: options;
   gap: 8px;
 }
 
 .field {
   flex: 1 1 0;
+  grid-area: field;
   align-self: stretch;
   min-width: 0;
+}
+
+.tools,
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.tools {
+  grid-area: tools;
+}
+
+.actions {
+  flex-wrap: wrap;
+  grid-area: actions;
+  justify-content: flex-end;
 }
 
 /* The dock too narrow for all: the field alone on its line, the usual replies, « Joindre » and « Envoyer » under it. */
 @container (max-width: 560px) {
   .line {
     display: grid;
-    grid-template-rows: minmax(var(--control-h), 1fr) auto;
-    grid-template-columns: minmax(0, auto) 1fr auto auto;
+    grid-template:
+      "field field field field" minmax(var(--control-h), 1fr)
+      "options count tools actions" auto / minmax(0, auto) 1fr auto auto;
     align-items: center;
-  }
-
-  .line > * {
-    grid-row: 2;
   }
 
   .line > :not(.field) {
     margin-bottom: 1px;
   }
+}
 
-  .line > .field {
-    grid-row: 1;
-    grid-column: 1 / -1;
+/* sessions-live FR-151, FR-236: a session at work has more buttons, so its field leaves their line sooner. */
+@container (max-width: 800px) {
+  .line:has(> .actions > :nth-child(2)) {
+    display: grid;
+    grid-template:
+      "field field field field" minmax(var(--control-h), 1fr)
+      "options count tools actions" auto / minmax(0, auto) 1fr auto auto;
+    align-items: center;
+  }
+}
+
+/* On a phone, its two sends share a line of their own. */
+@container (max-width: 540px) {
+  .line:has(> .actions > :nth-child(2)) {
+    grid-template:
+      "field field field" minmax(var(--control-h), 1fr)
+      "options count tools" auto
+      "actions actions actions" auto / minmax(0, auto) 1fr auto;
   }
 
-  .line > .count {
-    grid-column: 2;
-    justify-self: end;
-  }
-
-  .line > button {
-    grid-column: 3;
-  }
-
-  .line > [type="submit"] {
-    grid-column: 4;
+  .actions:has(> :nth-child(2)) > * {
+    flex: 1 1 auto;
   }
 }
 
@@ -85,6 +110,8 @@
 }
 
 .count {
+  grid-area: count;
+  justify-self: end;
   font-size: 0.8em;
   font-variant-numeric: tabular-nums;
   line-height: calc(var(--control-h) - 10px);

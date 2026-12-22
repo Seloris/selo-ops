@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import type { SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
+import { turnCutsOf, type SessionOrchestratorRepository, type SessionParentRepository, type SessionStopRepository } from "./sessions.repository.js";
 import { devLaunchSchema, sessionStateSchema, type DevLaunch, type Session, type SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
@@ -445,6 +445,9 @@ export function createOrchestratorEvents({
     // `ticket` BR-15: the works each dev agent has waiting unsent.
     queuedWorks: async (): Promise<[string, WorkEvent["work"]][]> => Object.entries(await update((queue) => queue)).flatMap(([id, events]) => events.flatMap((e) => ("work" in e ? [[id, e.work] as [string, WorkEvent["work"]]] : []))),
 
+    // `session` BR-102: the run each session's turn was cut on, its events held until the person's next message.
+    turnCuts: () => turnCutsOf(stops),
+
     // `ticket` BR-25: an orchestrator holding events not sent yet.
     hasQueued: async (orchestratorId: string) => ((await update((queue) => queue))[orchestratorId]?.length ?? 0) > 0,
 
@@ -713,9 +716,10 @@ export function createOrchestratorEvents({
             }
             // `dev-agent` BR-15: an idle dev agent past its context, nothing pending nor on its way, hands over to a successor.
             if (!(await isHeld?.())) {
+              const cuts = await turnCutsOf(stops);
               for (const id of devAgentIds) {
                 const agent = byId.get(id);
-                if (agent === undefined || disabledIds.has(id) || (queue[id]?.length ?? 0) > 0 || inFlight.has(id)) continue;
+                if (agent === undefined || cuts.get(id) === agent.runId || disabledIds.has(id) || (queue[id]?.length ?? 0) > 0 || inFlight.has(id)) continue;
                 if (agent.canReply && agent.state !== "awaiting-answer" && agent.contextTokens !== null && agent.contextTokens > ROTATION_TOKENS && !(await hasQueuedReplies(id))) void rotateOnce(id);
               }
             }

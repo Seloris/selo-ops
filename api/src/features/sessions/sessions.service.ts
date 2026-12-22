@@ -28,6 +28,7 @@ import { landedCommitsOf, landingWorksOf } from "./sessions.landings.js";
 import { BRANCH } from "../projects/projects.journal.js";
 import { entryKeyOf, isEntryHeld, landedSessionOf, landingVersionOf, pathKey, readLandingBase, sameCommit, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
 import { runKeyOf, type ReviewStore } from "./sessions.review.js";
+import { TURN_STOP } from "./sessions.repository.js";
 import type { SessionArchiveRepository, SessionConsultationRepository, SessionFileReadingRepository, FileReadingState, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { landingTitleOf, titleOf } from "./sessions.title.js";
@@ -239,7 +240,9 @@ const toSubagent = (r: ExportRun) => ({
 const isStoppedOn = (stop: SessionStop | undefined, runId: string) => stop !== undefined && stop.runId === runId;
 // `session` BR-26: a stop its landing made leaves the session in the state it had, never « Arrêtée ».
 const LANDING_STOP = "landing";
-const isShownStoppedOn = (stop: SessionStop | undefined, runId: string) => isStoppedOn(stop, runId) && stop?.reason !== LANDING_STOP;
+// `session` BR-102: a stop that only cut the turn leaves the session « Tour terminé », waiting for the person's message.
+type StopReason = typeof LANDING_STOP | typeof TURN_STOP | null;
+const isShownStoppedOn = (stop: SessionStop | undefined, runId: string) => isStoppedOn(stop, runId) && stop?.reason !== LANDING_STOP && stop?.reason !== TURN_STOP;
 // `session` BR-26: a stop stored with no reason (a build from before migration 0040) on a session since landed, made after
 // its landing started and once its run had ended, was its landing's.
 const landedStopOf = (stop: SessionStop | undefined, landedAt: Date | undefined, phase: ExportRun["phase"]): SessionStop | undefined =>
@@ -426,14 +429,19 @@ function toSession(
   const isEnded = file.status === "ended";
   // `session` BR-03: an end whose close the export refused (blockers left) is a process gone mid-work, still open, for a
   // CLI session whose job Selo Ops recorded, active within the last 7 days only.
-  const isRefusedOpen = isEnded && file.close?.ok === false && file.close.blockers.length > 0 && link?.origin === "cli" && !!link.jobId && now - Date.parse(file.writtenAt) <= REFUSED_CLOSE_OPEN_MS;
+  // `session` BR-102: a turn the person cut leaves its session open the same way, whatever its close says.
+  const isTurnCut = isStoppedOn(stop, current.id) && stop?.reason === TURN_STOP;
+  const isCloseRefused = file.close?.ok === false && file.close.blockers.length > 0;
+  const isRefusedOpen = isEnded && (isTurnCut || isCloseRefused) && link?.origin === "cli" && !!link.jobId && now - Date.parse(file.writtenAt) <= REFUSED_CLOSE_OPEN_MS;
   // A stop hook that timed out never wrote the turn's end: a process idle since after the run's last update tells it
   // (`session` BR-23).
   const isMissedEnd = !isEnded && current.phase === "working" && idleSince !== undefined && idleSince > Date.parse(current.updatedAt);
   // A process that died without its end hook leaves no live status file and its export file still: neither its run nor its
   // subagents work any more. A session BR-03 keeps open is an open one here too (BR-23).
   const isProcessGone = (!isEnded || isRefusedOpen) && !isInBackground && !hold.isHeld && now - Date.parse(file.writtenAt) >= DEAD_RUN_MS;
-  const endedAt = isMissedEnd ? idleSince : isProcessGone && current.phase === "working" ? Date.parse(file.writtenAt) : undefined;
+  // A turn that ended by itself just before its cut keeps its own end.
+  const cutAt = isTurnCut && (current.phase === "working" || current.phase === "stopped") ? stop?.stoppedAt.getTime() : undefined;
+  const endedAt = cutAt !== undefined ? cutAt : isMissedEnd ? idleSince : isProcessGone && current.phase === "working" ? Date.parse(file.writtenAt) : undefined;
   // `session` BR-48: the relayed question is the run's own, or one the export missed (BR-17).
   const isDialogWait = !permissionWait && isAnswerWait;
   const isRelayAsking = current.phase === "awaiting-answer" || (isDialogWait && current.phase === "working");
@@ -442,7 +450,7 @@ function toSession(
   // The trail ends where the turn did, so the detail stops its clock there.
   const lastEntry = current.trail[current.trail.length - 1];
   const trail = endedAt !== undefined
-    ? [...current.trail, { at: new Date(endedAt).toISOString(), skill: lastEntry?.skill ?? null, step: lastEntry?.step ?? null, substep: lastEntry?.substep ?? null, phase: runPhase }]
+    ? [...(cutAt !== undefined && lastEntry?.phase === "stopped" ? current.trail.slice(0, -1) : current.trail), { at: new Date(endedAt).toISOString(), skill: lastEntry?.skill ?? null, step: lastEntry?.step ?? null, substep: lastEntry?.substep ?? null, phase: runPhase }]
     : current.trail;
   // A turn that ends with subagents in the background has not finished its work (`session` BR-02), even one an
   // earlier turn launched: the person's messages to it open short turns of their own. The task list is a snapshot of
@@ -450,7 +458,7 @@ function toSession(
   const isCalm = runPhase === "turn-ended" || runPhase === "job-done";
   const runningTaskIds = new Set((file.backgroundTasks ?? []).filter((t) => t.type === "subagent" && t.status === "running").map((t) => t.id));
   const isSubagentWorking = file.runs.some((r) => r.phase === "working" && r.agentId && (Date.parse(r.since) >= since || runningTaskIds.has(r.agentId)));
-  const phase = !isEnded && isCalm && isSubagentWorking && !isProcessGone ? "working" : runPhase;
+  const phase = !isEnded && isCalm && isSubagentWorking && !isProcessGone && !isTurnCut ? "working" : runPhase;
   // A permission dialog holds the run whatever its phase (`session` BR-16); a question the export missed holds a
   // working one (`session` BR-17).
   const isMissedQuestion = !isRelayDone && isDialogWait && phase === "working";
@@ -715,6 +723,7 @@ const STOP_REFUSALS = {
   not_cli_session: "Not a CLI session",
   already_stopped: "The session is already stopped",
   no_job_id: "The session's job id is unknown",
+  no_turn: "The session has no turn in progress in the background",
 };
 
 const REPLY_REFUSALS = {
@@ -982,7 +991,7 @@ export function createSessionService({
   // `session` BR-26: through Claude Code's own stop; the stop is kept only once it succeeded. One stop at a time per
   // session: a second click while Claude Code works never runs `claude stop` twice.
   const stopping = new Set<string>();
-  const stopNow = async (id: string, runId: string, jobId: string, isBeforeReply = false, reason: typeof LANDING_STOP | null = null) => {
+  const stopNow = async (id: string, runId: string, jobId: string, isBeforeReply = false, reason: StopReason = null) => {
     if (stopping.has(id)) throw new ConflictError("already_stopped", STOP_REFUSALS.already_stopped);
     stopping.add(id);
     try {
@@ -995,6 +1004,21 @@ export function createSessionService({
     } finally {
       stopping.delete(id);
     }
+  };
+
+  // `session` BR-29, BR-102: a stop and its process's end. Claude Code removes the status file before its process ends, and
+  // its daemon holds the session a moment after the process: a resume sent meanwhile starts a copy. Both awaited, then one
+  // more interval.
+  const stopAndWait = async (id: string, runId: string, jobId: string, isBeforeReply: boolean, reason: StopReason = null) => {
+    const pids = outsideSessions.liveStatusesOf(id).map((status) => status.pid);
+    await stopNow(id, runId, jobId, isBeforeReply, reason);
+    let attempts = 0;
+    while (outsideSessions.liveStatusesOf(id).length > 0 || pids.some((pid) => isProcessAlive(pid))) {
+      if (attempts === replyStopPoll.attempts) throw new AppError(504, "stop_not_landed", "");
+      attempts += 1;
+      await sleep(replyStopPoll.intervalMs);
+    }
+    await sleep(replyStopPoll.intervalMs);
   };
 
   // `session` BR-28: one reply at a time per session, as one stop, and one per run: a second one would stop the process
@@ -1527,6 +1551,12 @@ export function createSessionService({
       const references = attachments.referencesOf(attached);
       const resumePrompt = references.length === 0 ? prompt : `${prompt}\n\n${references.join(" ")}`;
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", REPLY_REFUSALS.cli_launch_off);
+      // `session` BR-26, BR-102: a stop under way is recorded only once Claude Code answers, while the export may already say
+      // the session ended: a reply sent meanwhile would resume what the person stops.
+      const refuseStopping = () => {
+        if (stopping.has(id)) throw new ConflictError("already_stopped", STOP_REFUSALS.already_stopped);
+      };
+      refuseStopping();
       if (replying.has(id)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
       replying.add(id);
       try {
@@ -1557,23 +1587,14 @@ export function createSessionService({
         if (live.some((status) => status.kind !== BACKGROUND_KIND && status.startedAt > closedAt)) throw new ConflictError("held_elsewhere", REPLY_REFUSALS.held_elsewhere);
         const running = live.find((status) => status.kind === BACKGROUND_KIND);
         if (!session.canReply && !(isWorking && running !== undefined)) throw new ConflictError("not_resumable", REPLY_REFUSALS.not_resumable);
+        refuseStopping();
         resuming.set(id, { runId, at: clock.now().getTime(), isCopy: false });
         // A process still running would make Claude Code start a copy: Claude Code's own stop first, then its end awaited.
         if (running !== undefined) {
           // A monitor with no run yet is no session `findSession` finds: its link, written when it was followed (`bug-monitor` BR-11).
           const jobId = jobIdOf(running.jobId) ?? (listed === undefined ? (await links.list()).find((l) => l.sessionId === id)?.jobId : (await findSession(id)).link?.jobId) ?? null;
           if (jobId === null) throw new ConflictError("no_job_id", REPLY_REFUSALS.no_job_id);
-          await stopNow(id, runId, jobId, true);
-          // Claude Code removes the status file before its process ends, and its daemon holds the session a moment after the
-          // process: a resume sent meanwhile starts a copy. Both awaited, then one more interval.
-          const pids = live.map((status) => status.pid);
-          let attempts = 0;
-          while (outsideSessions.liveStatusesOf(id).length > 0 || pids.some((pid) => isProcessAlive(pid))) {
-            if (attempts === replyStopPoll.attempts) throw new AppError(504, "stop_not_landed", "");
-            attempts += 1;
-            await sleep(replyStopPoll.intervalMs);
-          }
-          await sleep(replyStopPoll.intervalMs);
+          await stopAndWait(id, runId, jobId, true);
         }
         let resumed;
         const repliedAt = clock.now().getTime();
@@ -1595,8 +1616,8 @@ export function createSessionService({
           await stops.removeBeforeReply(id);
           throw new AppError(502, "reply_copy", resumed.sessionId);
         }
-        // `session` BR-26: the resume went, so a reply's stop, this one's or a failed one's, no longer holds the session
-        // « Arrêtée », even when the export goes on with the same run.
+        // `session` BR-26, BR-102: the resume went, so a reply's stop, this one's or a failed one's, or the cut of its turn no
+        // longer holds the session, even when the export goes on with the same run.
         await stops.removeBeforeReply(id);
         if (resumed.sessionId === id) await links.saveMany([{ sessionId: id, origin: "cli", jobId: jobIdOf(resumed.id), bridgeSessionId: null, desktopSessionId: null }]);
         // sessions-live FR-89: the run's « Action suivante » launched here; the reply went whatever the record does.
@@ -1724,6 +1745,29 @@ export function createSessionService({
       await stopNow(id, session.runId, jobId, false, reason);
       // `session` BR-35: a launch stopped leaves the list.
       if (session.isLaunch === true) await launches.removeMany([id]);
+    },
+
+    // sessions-live FR-236, `session` BR-102: the turn of a session of the export at work in the background cut, the
+    // session left waiting for the person's message; a launch or a session outside selo would leave the list with its process.
+    async stopTurn(id: string): Promise<void> {
+      const listed = (await service.all()).sessions.find((s) => s.id === id);
+      if (listed === undefined) throw new NotFoundError("Session", id);
+      // Checked again right before the stop: a reply may start while the list and the job are read.
+      const refuseReplying = () => {
+        if (replying.has(id)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
+      };
+      refuseReplying();
+      if (listed.flow === "launch" || listed.isOutsideSelo || listed.replyBlock !== "working" || !listed.hasScreen) throw new ConflictError("no_turn", STOP_REFUSALS.no_turn);
+      const jobId = (await findSession(id)).link?.jobId;
+      if (jobId == null) throw new ConflictError("no_job_id", STOP_REFUSALS.no_job_id);
+      refuseReplying();
+      // No reply before the process ended: it would start a copy.
+      replying.add(id);
+      try {
+        await stopAndWait(id, listed.runId, jobId, false, TURN_STOP);
+      } finally {
+        replying.delete(id);
+      }
     },
 
     // `session` BR-26: a landing launched (BR-47, BR-56) stops the CLI sessions of its worktrees whose turn ended, so that

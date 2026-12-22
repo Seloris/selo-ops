@@ -34,13 +34,16 @@ export function useReplyQueue(id: string) {
     },
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
-  // FR-151: « Envoyer maintenant », the turn in progress interrupted.
+  // FR-151: « Envoyer maintenant », the turn in progress interrupted; `typed`: the message being typed, sent after them.
   const sendNow = useMutation({
-    mutationFn: async () => {
-      const { error } = await api.POST("/v1/sessions/{id}/queue/send", { params: { path: { id } } });
+    mutationFn: async (typed: { sessionId: string; prompt: string; attachments: string[] } | undefined) => {
+      const { error } = await api.POST("/v1/sessions/{id}/queue/send", {
+        params: { path: { id: typed?.sessionId ?? id } },
+        ...(typed === undefined ? {} : { body: { prompt: typed.prompt, attachments: typed.attachments } }),
+      });
       if (error !== undefined) throw actionFailureOf(error);
     },
-    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: sessionsKeys.list() })]),
+    onSettled: (_data, _error, typed) => Promise.all([client.invalidateQueries({ queryKey: sessionsKeys.queue(typed?.sessionId ?? id) }), client.invalidateQueries({ queryKey: sessionsKeys.list() })]),
   });
   return { items: query.data ?? [], isError: query.isError, queue, cancel, sendNow };
 }

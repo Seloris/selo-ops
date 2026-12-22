@@ -67,7 +67,7 @@ export function createDevAgents({
   parents: Pick<SessionParentRepository, "moveChildren">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   nextLaunches: Pick<SessionNextLaunchRepository, "save">;
-  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "queuedWorks" | "heldLaunches" | "forgetLaunches" | "apiUrlGiven" | "moveApiUrl" | "chainsOf" | "queueHandover">;
+  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "queuedWorks" | "turnCuts" | "heldLaunches" | "forgetLaunches" | "apiUrlGiven" | "moveApiUrl" | "chainsOf" | "queueHandover">;
   bugs: Pick<BugService, "assertFixable">;
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
   notify: Pick<PushService, "moveNotify">;
@@ -153,8 +153,8 @@ export function createDevAgents({
     },
 
     // `ticket` BR-15: the project's tickets whose work waits unsent behind what holds its dev agent's events (`session`
-    // BR-42): its question waiting on the person, or the agent switched off or « En pause » (BR-06, BR-09); only its own
-    // dev agent's, a ticket handed on to another project's (BR-14) showing none. A launch held behind a session (`session`
+    // BR-42): its question waiting on the person, or the agent switched off, « En pause » (BR-06, BR-09) or its
+    // turn cut (`session` BR-102); only its own dev agent's, a ticket handed on to another project's (BR-14) showing none. A launch held behind a session (`session`
     // BR-78), whatever the orchestrator, waits until it starts; given back but unsent, the same holds of the orchestrator it
     // goes to keep it. One held for an orchestrator archived, « Arrêtée » or gone never starts: no hold; a dev agent keeps its own.
     async heldTickets(projectId: string): Promise<Map<number, HeldTicket>> {
@@ -167,8 +167,10 @@ export function createDevAgents({
       // shortcut: the whole sessions list for the agents' state, only while a ticket's work waits; upgrade if the board slows.
       const byId = new Map((await sessions.list()).sessions.map((s) => [s.id, s]));
       const disabledIds = await disabledDevAgentIdsOf(appSettings);
+      const cuts = await orchestratorEvents.turnCuts();
+      const isCut = (id: string) => cuts.has(id) && cuts.get(id) === byId.get(id)?.runId;
       const devAgentIds = new Set(Object.values(byProject));
-      const holdOf = (id: string) => (disabledIds.has(id) || byId.get(id)?.isStopped === true ? "agent_paused" : byId.get(id)?.state === "awaiting-answer" ? "agent_question" : null);
+      const holdOf = (id: string) => (disabledIds.has(id) || byId.get(id)?.isStopped === true || isCut(id) ? "agent_paused" : byId.get(id)?.state === "awaiting-answer" ? "agent_question" : null);
       const ownHold = own === undefined ? null : holdOf(own);
       if (ownHold !== null) for (const ticketId of ticketIds) held.set(ticketId, { stall: ownHold, isLaunch: false, behind: null, at: null });
       for (const { ticketId, behind, orchestratorId, at } of launches) {

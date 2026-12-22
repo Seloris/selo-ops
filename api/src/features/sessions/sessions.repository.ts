@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import { sessionArchives, sessionConsultations, sessionFileReadings, sessionLandings, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionConsultation, type SessionFileReading, type SessionLanding, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
 
@@ -76,9 +76,14 @@ export interface SessionStopRepository {
   list(): Promise<SessionStop[]>;
   find(sessionId: string): Promise<SessionStop | undefined>;
   save(stop: SessionStop): Promise<void>;
-  // A reply's own stop only (`session` BR-26): a person's stays.
+  // A reply's own stop (`session` BR-26) or the cut of a turn (BR-102): the person's stop of the session stays.
   removeBeforeReply(sessionId: string): Promise<void>;
 }
+
+// `session` BR-102: the reason of a stop that only cut the turn, and the run each session was so cut on.
+export const TURN_STOP = "turn";
+export const turnCutsOf = async (stops: Pick<SessionStopRepository, "list">): Promise<Map<string, string>> =>
+  new Map((await stops.list()).filter((s) => s.reason === TURN_STOP).map((s) => [s.sessionId, s.runId]));
 
 export function createSessionStopRepository(db: Database): SessionStopRepository {
   return {
@@ -91,7 +96,7 @@ export function createSessionStopRepository(db: Database): SessionStopRepository
         .onConflictDoUpdate({ target: sessionStops.sessionId, set: { runId: stop.runId, stoppedAt: stop.stoppedAt, isBeforeReply: stop.isBeforeReply, reason: stop.reason } });
     },
     removeBeforeReply: async (sessionId) => {
-      await db.delete(sessionStops).where(and(eq(sessionStops.sessionId, sessionId), eq(sessionStops.isBeforeReply, true)));
+      await db.delete(sessionStops).where(and(eq(sessionStops.sessionId, sessionId), or(eq(sessionStops.isBeforeReply, true), eq(sessionStops.reason, TURN_STOP))));
     },
   };
 }

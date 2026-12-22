@@ -806,14 +806,29 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/sessions/{id}/queue/send",
-  summary: "Send a session's queued messages now, as one reply: a turn in progress is interrupted (its background job stopped first)",
+  summary: "Send a session's queued messages now, then the one given, as one reply: a turn in progress is interrupted (its background job stopped first)",
+  request: { params: sessionParamsSchema, body: { required: false, content: { "application/json": { schema: queuedReplyBodySchema } } } },
+  responses: {
+    204: { description: "The messages went as the session's reply" },
+    400: problem("The message given is blank, longer than 2000 characters or starts with « - », has more than 5 files, or one Selo Ops does not hold (attachment_unknown)"),
+    404: problem("No message is queued for the session nor given, or no such session"),
+    409: problem("The files of the messages are more than 5 (queue_full), the queued messages are being sent already (queue_sending), the session takes no reply nor works in the background (not_queueable), or the reply refused (cli_launch_off, run_changed, not_resumable, no_job_id, reply_in_progress, held_elsewhere)"),
+    502: problem("Claude Code failed to stop or to resume the session (stop_failed, reply_failed, claude_not_found) or started a copy (reply_copy); the queued messages stay queued, the one given is not queued"),
+    504: problem("The session's process did not end after its stop (stop_not_landed), or Claude Code timed out (stop_timeout, reply_timeout); the queued messages stay queued, the one given is not queued"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/turn/stop",
+  summary: "Cut the turn in progress of a session at work in the background (its job stopped); the session waits for the person's next message, never « Arrêtée »",
   request: { params: sessionParamsSchema },
   responses: {
-    204: { description: "The queued messages went as the session's reply" },
-    404: problem("No message is queued for the session, or no such session"),
-    409: problem("The queued messages are being sent already (queue_sending), the session takes no reply nor works in the background (not_queueable), or the reply refused (cli_launch_off, run_changed, not_resumable, no_job_id, reply_in_progress, held_elsewhere)"),
-    502: problem("Claude Code failed to stop or to resume the session (stop_failed, reply_failed, claude_not_found) or started a copy (reply_copy); the messages stay queued"),
-    504: problem("The session's process did not end after its stop (stop_not_landed), or Claude Code timed out (stop_timeout, reply_timeout); the messages stay queued"),
+    204: { description: "The turn is cut" },
+    404: problem("No such session"),
+    409: problem("The session has no turn in progress in the background, or is a launch or a session outside selo (no_turn), a reply to it is under way (reply_in_progress), a stop of it is (already_stopped), or its job id is unknown (no_job_id)"),
+    502: problem("Claude Code was not found, or failed to stop the session: its own words as the detail"),
+    504: problem("Claude Code did not stop the session within 30 s (stop_timeout), or its process did not end within 20 s of the stop, the turn cut all the same (stop_not_landed)"),
   },
 });
 

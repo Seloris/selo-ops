@@ -4,6 +4,7 @@ import { uptime } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { Database } from "../db/client.js";
 import type { ExportReview, ExportRun, ExportRunUsage, ExportUsage, ProjectFileInput, SessionFile } from "../features/sessions/sessions.export.js";
+import { BACKGROUND_KIND } from "../features/sessions/sessions.links.js";
 import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.outside.js";
 import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
 import { titleOf } from "../features/sessions/sessions.title.js";
@@ -75,6 +76,8 @@ interface DemoSession {
   stoppedAge?: number;
   // Its terminal still runs it: a live status file outside the background (`session` BR-28).
   isHeldByTerminal?: boolean;
+  // Its background job still runs it: a live status file (sessions-live FR-151, FR-236).
+  isInBackground?: boolean;
   // The person's note on the session (`session` BR-21).
   note?: string;
   // The name the person gave the session (`session` BR-37).
@@ -404,7 +407,7 @@ const SESSIONS: DemoSession[] = [
   { id: "b4e1a8d6-9f0c-4372-a5b8-3d6e2c9f1a70", project: "harbor-mobile", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 182000, archivedAge: 180000,
     request: "Icône de l’app en mode sombre", model: SONNET, effort: "low", perms: "acceptEdits", blockers: [],
     recap: "Icône sombre ajoutée pour iOS et Android.", commits: [{ sha: "0a9f3e4", subject: "feat(app): dark app icon" }] },
-  { id: PAST_WORKER_SESSIONS[0]!, project: "selo-ops", flow: "free", phase: "working", age: 240, origin: "cli", name: "Worker Vérificateur",
+  { id: PAST_WORKER_SESSIONS[0]!, project: "selo-ops", flow: "free", phase: "working", age: 240, origin: "cli", isInBackground: true, name: "Worker Vérificateur",
     request: "Tu es le « Vérificateur » de Selo Ops : vérifie les sessions de ce lot.",
     model: OPUS, effort: "high", perms: "auto", blockers: ["not-done"] },
   { id: PAST_WORKER_SESSIONS[1]!, project: "selo-ops", flow: "free", phase: "turn-ended", age: 7200, archivedAge: 600, origin: "cli", name: "Worker Vérificateur",
@@ -937,7 +940,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (usage) file.usage = sumUsage([current, ...subagents, ...earlier].flatMap((r) => (r.usage ? [r.usage] : [])));
     writeJson(join(opsDir, "sessions"), `${s.id}.json`, file);
     if (s.permission !== undefined) seedPermissionWait(folders, file, s.permission, now - s.age * 1000);
-    if (s.isHeldByTerminal === true) seedTerminalProcess(folders, file, now - s.age * 1000);
+    if (s.isHeldByTerminal === true) seedProcess(folders, file, now - s.age * 1000, null);
+    if (s.isInBackground === true) seedProcess(folders, file, now - s.age * 1000, linkOf(s).jobId);
     if (s.id === CONVERSATION_SESSION) seedConversation(folders.claudeProjectsDir, file, now, s.age, folders.attachmentsDir);
     if (s.id === FREE_EXCHANGE_SESSION) seedFreeExchange(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === BUG_MONITOR) seedMonitorExchange(folders.claudeProjectsDir, file, now, s.age, bugIds);
@@ -1083,11 +1087,12 @@ function seedPermissionWait(folders: DemoFolders, file: SessionFile, command: st
   utimesSync(transcript, new Date(since), new Date(since));
 }
 
-// A terminal's idle process of the export's session: its status file (the demo's pid, so it counts as alive), no background kind.
-function seedTerminalProcess(folders: DemoFolders, file: SessionFile, since: number) {
+// A live process of the export's session, its status file (the demo's pid, so it counts as alive): a terminal's, idle, or a
+// background job's at work, which the demo's stopper removes.
+function seedProcess(folders: DemoFolders, file: SessionFile, since: number, jobId: string | null) {
   const status: RunningStatusFile = {
-    pid: process.pid, sessionId: file.sessionId, cwd: file.root, startedAt: since - 600_000, kind: "interactive", entrypoint: "cli",
-    hostSessionId: null, name: null, status: "idle", statusUpdatedAt: since, updatedAt: since,
+    pid: process.pid, sessionId: file.sessionId, cwd: file.root, startedAt: since - 600_000, kind: jobId === null ? "interactive" : BACKGROUND_KIND, entrypoint: "cli",
+    hostSessionId: null, jobId, name: null, status: jobId === null ? "idle" : "busy", statusUpdatedAt: since, updatedAt: since,
   };
   writeJson(folders.claudeSessionsDir, `${file.sessionId}.json`, status);
 }

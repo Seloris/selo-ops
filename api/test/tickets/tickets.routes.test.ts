@@ -558,6 +558,19 @@ describe("tickets", () => {
       expect((await list())[0]?.stall).toBe("agent_paused");
     });
 
+    it("says its work is kept for a dev agent whose turn the person cut (`session` BR-102)", async () => {
+      // Arrange
+      const agent = buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ phase: "working" }) });
+      ctx.seed.session(agent);
+      await ctx.db.insert(sessionStops).values({ sessionId: DEV_ID, runId: agent.current!.id, stoppedAt: ctx.clock.now(), isBeforeReply: false, reason: "turn" });
+
+      // Act
+      await handOne();
+
+      // Assert
+      expect((await list())[0]?.stall).toBe("agent_paused");
+    });
+
     it("says no hold for a ticket whose work waits for another project's dev agent", async () => {
       // Arrange: the same agent, switched off, holds a work handed on from another project with the same number.
       await handOne();

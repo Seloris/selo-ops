@@ -21,6 +21,7 @@ const consult = { params: sessionParamsSchema, body: consultBodySchema };
 const attentionRead = { params: sessionParamsSchema, body: attentionReadBodySchema };
 const reply = { params: sessionParamsSchema, body: replyBodySchema };
 const queued = { params: sessionParamsSchema, body: queuedReplyBodySchema };
+const sendNow = { params: sessionParamsSchema, body: queuedReplyBodySchema.optional() };
 const queuedItem = { params: queuedReplyParamsSchema };
 const chained = { params: sessionParamsSchema, body: chainedWorkBodySchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
@@ -114,6 +115,10 @@ export function sessionsRoutes({
     await sessions.stop(inputOf<typeof byId>(res).params.id);
     res.status(204).end();
   });
+  router.post("/v1/sessions/:id/turn/stop", validate(byId), async (_req, res) => {
+    await sessions.stopTurn(inputOf<typeof byId>(res).params.id);
+    res.status(204).end();
+  });
   router.post("/v1/sessions/:id/reply", validate(reply), async (_req, res) => {
     const { params, body } = inputOf<typeof reply>(res);
     await replyQueue.reply(params.id, body);
@@ -132,8 +137,9 @@ export function sessionsRoutes({
     await orchestratorEvents.chain(params.id, body.afterSessionId, body.work);
     res.status(202).end();
   });
-  router.post("/v1/sessions/:id/queue/send", validate(byId), async (_req, res) => {
-    await replyQueue.sendNow(inputOf<typeof byId>(res).params.id);
+  router.post("/v1/sessions/:id/queue/send", validate(sendNow), async (_req, res) => {
+    const { params, body } = inputOf<typeof sendNow>(res);
+    await replyQueue.sendNow(params.id, body);
     res.status(204).end();
   });
   router.delete("/v1/sessions/:id/queue/:itemId", validate(queuedItem), async (_req, res) => {
