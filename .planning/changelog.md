@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.174 — 2026-12-22
+
+- Ajouté — Dans « Sessions live », un bouton « Interrompre le tour » à côté du champ de réponse coupe le tour en cours sans arrêter la session, qui attend ton prochain message ; « Envoyer maintenant » est proposé dès que tu écris, à côté de « Mettre en attente », et part en un clic.
+
 ## 0.173 — 2026-12-22
 
 - Modifié — L’en-tête d’une session tient sur trois lignes : l’état, le titre et les actions utiles maintenant, puis le projet, la branche et le contexte, puis le type de travail, le modèle et l’étape du ticket, un clic dessus ouvrant le ticket ; le reste se déplie avec « Plus d’infos » ou passe dans « ⋯ ».
