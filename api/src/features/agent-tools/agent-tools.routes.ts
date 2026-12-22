@@ -12,6 +12,7 @@ import {
   landSchema,
   launchChildSchema,
   launchTicketSchema,
+  listSessionsSchema,
   listTicketsSchema,
   readConversationSchema,
   removeLandingSchema,
@@ -37,6 +38,7 @@ const launchTicket = { body: launchTicketSchema };
 const land = { body: landSchema };
 const removeLanding = { body: removeLandingSchema };
 const cleanWorktrees = { body: cleanWorktreesSchema };
+const listSessions = { body: listSessionsSchema };
 
 // `session` BR-76: scoped to the calling session, its header not authenticated, like a launch's `parentSessionId`: the API
 // listens on loopback behind the Host guard (`app` FR-14) and these routes grant nothing the others do not.
@@ -111,6 +113,9 @@ export function agentToolsRoutes({ agentTools }: { agentTools: AgentToolService 
   });
   router.post("/v1/agent-tools/clean_worktrees", validate(cleanWorktrees), async (req, res) => {
     res.json(await agentTools.cleanWorktrees(callerOf(req), inputOf<typeof cleanWorktrees>(res).body));
+  });
+  router.post("/v1/agent-tools/list_sessions", validate(listSessions), async (req, res) => {
+    res.json(await agentTools.listSessions(callerOf(req), inputOf<typeof listSessions>(res).body));
   });
   return router;
 }

@@ -26,6 +26,7 @@ describe("toolLabel", () => {
     ["remove_landing", "Retirer de la file"],
     ["archive_merged_sessions", "Archiver les sessions mergées"],
     ["clean_worktrees", "Nettoyer les worktrees"],
+    ["list_sessions", "Sessions"],
   ])("names %s « Selo Ops · %s »", (tool, label) => {
     expect(toolLabel(selo(tool))).toBe(`Selo Ops · ${label}`);
   });

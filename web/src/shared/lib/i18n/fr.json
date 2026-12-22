@@ -922,6 +922,7 @@
   "sessions.seloOps.remove_landing": "Retirer de la file",
   "sessions.seloOps.archive_merged_sessions": "Archiver les sessions mergées",
   "sessions.seloOps.clean_worktrees": "Nettoyer les worktrees",
+  "sessions.seloOps.list_sessions": "Sessions",
   "sessions.seloOps.preview": "aperçu",
   "sessions.seloOps.worktrees_one": "{count} worktree",
   "sessions.seloOps.worktrees_other": "{count} worktrees",

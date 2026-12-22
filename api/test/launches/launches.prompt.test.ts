@@ -62,7 +62,7 @@ describe("exchangeOf", () => {
 
 // `session` BR-37, BR-39, ticket #227: each child launched with a short name of its own, the title still its work.
 describe("orchestratorInstructionsOf", () => {
-  const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api", baseBranch: "feat/user/daniel" };
+  const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api", baseBranch: "feat/user/daniel", isSeloOps: false };
 
   it("names each child in the launch body: short, French, ticket first, no preamble, distinct from its siblings", () => {
     // Act
@@ -123,7 +123,7 @@ describe("orchestratorInstructionsOf", () => {
 
 // `dev-agent` BR-03, BR-04: the orchestrator instructions, then the dev agent's rules, restated in its events prompts.
 describe("devAgentInstructionsOf", () => {
-  const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api", baseBranch: "feat/user/daniel" };
+  const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api", baseBranch: "feat/user/daniel", isSeloOps: false };
 
   it("names each child it launches as step 1 says (`dev-agent` BR-03, ticket #227)", () => {
     // Act
@@ -278,6 +278,7 @@ describe("devAgentInstructionsOf", () => {
     // Assert
     expect(text).toContain("These rules come before steps 1 to 3:");
     expect(text).toContain("read_conversation, its `childId` that id");
+    expect(text).toContain("find its id with list_sessions when they do not give it");
     expect(text).toContain("`research-answer` block, its `answer` and its `proposals`");
     expect(text).toContain("create_ticket then launch_ticket, this rule coming before the tickets' rule that a research creates none");
     expect(text).toContain("First check list_tickets (framing, building, review and done included) and list_children for the same work");
@@ -285,6 +286,13 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("still wait in « Recherches »: « Non » there, never « Oui »");
     expect(text).toContain("never reply to it, answer its waits nor chain a work after it unless it is your child");
     expect(orchestratorInstructionsOf(place)).not.toContain("research-answer");
+  });
+
+  // `dev-agent` BR-19.
+  it("tells Selo Ops' own dev agent alone that it reads every project's sessions, on the person's request", () => {
+    // Assert
+    expect(devAgentInstructionsOf({ ...place, isSeloOps: true })).toContain("on the person's request only, you also list (`projectId` from list_projects) and read every project's sessions");
+    expect(devAgentInstructionsOf(place)).not.toContain("every project's sessions");
   });
 
   it("turns the person's own request to develop, fix or change into a ticket created then launched before any child (`dev-agent` BR-16)", () => {
@@ -339,7 +347,7 @@ describe("devAgentInstructionsOf", () => {
 describe("reply length", () => {
   it("leaves the reply's length to selo-flow, keeping the research answer and the recette summary short", () => {
     // Arrange
-    const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api", baseBranch: "feat/user/daniel" };
+    const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api", baseBranch: "feat/user/daniel", isSeloOps: false };
     const monitor = { apiUrl: API, bugsDir: "C:/code/selo-ops/.claude/local/bugs" };
 
     // Act

@@ -273,7 +273,8 @@ function createFakeRunner() {
 // (a resume continuing the session under its own id).
 // The API's address the orchestrator's instructions give (`session` BR-39).
 export const API_URL = "http://127.0.0.1:3000";
-// `bug-monitor` BR-01: Selo Ops' own checkout is `code.repo(BUG_MONITOR_ROOT)`, seeded by the test that needs it.
+// `bug-monitor` BR-01: Selo Ops' own checkout is `code.repo(BUG_MONITOR_ROOT)`, seeded by the test that needs it
+// (`seloOpsRoot` puts it elsewhere in the code folder).
 export const BUG_MONITOR_ROOT = "selo-ops";
 
 export const LAUNCHED_SESSION_ID = "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13";
@@ -507,7 +508,7 @@ const inOwnTurn = (watch: { tick(): Promise<void> }) => ({
   },
 });
 
-export async function createTestContext({ replyStopPoll, webDir, withoutRestarter = false, allowedHosts, appFrameProxies = createFrameProxies({ recheckMs: 0 }) }: { replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean; allowedHosts?: string[]; appFrameProxies?: FrameProxies } = {}) {
+export async function createTestContext({ replyStopPoll, webDir, withoutRestarter = false, seloOpsRoot = BUG_MONITOR_ROOT, allowedHosts, appFrameProxies = createFrameProxies({ recheckMs: 0 }) }: { replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean; seloOpsRoot?: string; allowedHosts?: string[]; appFrameProxies?: FrameProxies } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
@@ -566,7 +567,7 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     appChangelogFile: buildState.changelogFile,
     ...(withoutRestarter ? {} : { apiRestarter: restarter.restarter }),
     apiUrl: API_URL,
-    bugMonitor: { root: join(code.dir, BUG_MONITOR_ROOT), bugsDir: bugs.dir },
+    bugMonitor: { root: join(code.dir, seloOpsRoot), bugsDir: bugs.dir },
     attachmentsDir,
     serverRunner: servers.runner,
     serverSystem: servers.system,

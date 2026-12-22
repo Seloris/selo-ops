@@ -33,7 +33,7 @@ describe("createLaunchService", () => {
       names: { save: ok },
       apiUrl: "http://127.0.0.1:3000",
       usage: { assertBelow: () => Promise.resolve() },
-      clock: createTestClock(),
+      seloOpsProjectId: () => null, clock: createTestClock(),
     });
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -71,7 +71,7 @@ describe("createLaunchService", () => {
       names: { save: ok },
       apiUrl: "http://127.0.0.1:3000",
       usage: { assertBelow: () => Promise.resolve() },
-      clock: createTestClock(),
+      seloOpsProjectId: () => null, clock: createTestClock(),
     });
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -102,7 +102,7 @@ describe("createLaunchService", () => {
       attachments: { referencesOf: () => [] },
       apiUrl: "http://127.0.0.1:3000",
       usage: { assertBelow: () => Promise.resolve() },
-      clock: createTestClock(),
+      seloOpsProjectId: () => null, clock: createTestClock(),
     });
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -140,7 +140,7 @@ describe("createLaunchService", () => {
         names: { save: ok },
         apiUrl: "http://127.0.0.1:3000",
         usage: { assertBelow: () => Promise.resolve() },
-        clock: createTestClock(),
+        seloOpsProjectId: () => null, clock: createTestClock(),
       });
       await service.launch("C--WS-webapp-factory", { folder: "C:/WS/webapp-factory", command, title: "Travail", isAutoMode: true, ...extra }, flags);
       return parents.save;

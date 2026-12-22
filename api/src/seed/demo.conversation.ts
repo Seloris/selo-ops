@@ -188,7 +188,7 @@ export function seedDevAgentExchange(projectsDir: string, file: SessionFile, now
   const done = (id: string) => ({ type: "tool_result", tool_use_id: id, content: "{}" });
   const lines = [
     // sessions-live FR-239: its launch, in place of a predecessor.
-    person(-4, `Agent dev\n\n${devAgentInstructionsOf({ projectId: file.rootKey, folder: file.root, baseBranch: "main" })}`),
+    person(-4, `Agent dev\n\n${devAgentInstructionsOf({ projectId: file.rootKey, folder: file.root, baseBranch: "main", isSeloOps: false })}`),
     claude(-3, [{ type: "text", text: "Prêt." }], "end_turn"),
     person(-2, eventsPromptOf([{ handover: { from: "c41f7a90-2d6e-4b58-93a1-7e0c5d8b2f64", children: [{ sessionId: childId, name: null, state: "job-done", request: "Badge des notifications" }], chained: [] } }], "http://127.0.0.1:3101").prompt),
     claude(-1, [{ type: "text", text: "Je prends la suite de l’agent précédent." }], "end_turn"),

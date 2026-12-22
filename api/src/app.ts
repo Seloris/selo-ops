@@ -64,7 +64,7 @@ import { createAppService } from "./features/apps/apps.service.js";
 import { createAppSettingsStore } from "./features/apps/apps.settings.js";
 import { createChangedFiles } from "./features/servers/servers.files.js";
 import { serversRoutes } from "./features/servers/servers.routes.js";
-import { pluginOf, type ServerRunner } from "./features/servers/servers.runner.js";
+import { mainOf, pluginOf, type ServerRunner } from "./features/servers/servers.runner.js";
 import { createServerService } from "./features/servers/servers.service.js";
 import { createServerSettingsStore } from "./features/servers/servers.settings.js";
 import type { ServerSystem } from "./features/servers/servers.system.js";
@@ -327,7 +327,10 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `session` BR-68: the quota guard of every start and of the ticks' sends.
   const usage = createUsageService({ reader: usageReader, clock, threshold: async () => quotaThresholdOf(await appSettings.read(QUOTA_THRESHOLD_KEY)) });
   const isQuotaHeld = async () => (await usage.hold()) !== null;
-  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId), childLaunched: (projectId, parentId, sessionId) => tickets.childLaunched(projectId, parentId, sessionId), nextLaunched: (projectId, parentId, sessionId, workProjectId) => tickets.nextLaunched(projectId, parentId, sessionId, workProjectId), createdWithSession: (projectId, sessionId, title, request) => tickets.createdWithSession(projectId, sessionId, title, request) }, usage, specQueue: { holderOf: (...a) => orchestratorEvents.holderOf(...a), hold: (...a) => orchestratorEvents.hold(...a), recordTouches: (...a) => orchestratorEvents.recordTouches(...a) }, clock, ...(handoverPollMs === undefined ? {} : { handoverPollMs }) });
+  // `dev-agent` BR-19: the project of this checkout, or of the base checkout of its worktree when the export does not list it;
+  // never a project whose folder merely holds this one.
+  const seloOpsProjectId = () => projects.projectIdOf(bugMonitor.root) ?? projects.projectIdOf(mainOf(bugMonitor.root));
+  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId), childLaunched: (projectId, parentId, sessionId) => tickets.childLaunched(projectId, parentId, sessionId), nextLaunched: (projectId, parentId, sessionId, workProjectId) => tickets.nextLaunched(projectId, parentId, sessionId, workProjectId), createdWithSession: (projectId, sessionId, title, request) => tickets.createdWithSession(projectId, sessionId, title, request) }, usage, specQueue: { holderOf: (...a) => orchestratorEvents.holderOf(...a), hold: (...a) => orchestratorEvents.hold(...a), recordTouches: (...a) => orchestratorEvents.recordTouches(...a) }, seloOpsProjectId, clock, ...(handoverPollMs === undefined ? {} : { handoverPollMs }) });
 
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), notifications: createNotificationRepository(db), pusher, reminders: reviewStore, clock });
   app.use(pushRoutes({ push }));
@@ -471,7 +474,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(questionSheetsRoutes({ questionSheets }));
   app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews, guidedReviews }));
   // `session` BR-76: the tools of the orchestrators and dev agents, relayed by the selo plugin's proxy.
-  app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions, tickets, land, cleanup, pinnedIds: async () => new Set((await push.readChoice()).flagged) }) }));
+  app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions, tickets, land, cleanup, pinnedIds: async () => new Set((await push.readChoice()).flagged), seloOpsProjectId }) }));
   app.use(todosRoutes({ todos }));
   app.use(bugsRoutes({ bugs }));
   app.use(qaRoutes({ qa }));

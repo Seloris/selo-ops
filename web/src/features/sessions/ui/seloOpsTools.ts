@@ -25,6 +25,7 @@ const LABELS: Record<string, MessageKey> = {
   remove_landing: "sessions.seloOps.remove_landing",
   archive_merged_sessions: "sessions.seloOps.archive_merged_sessions",
   clean_worktrees: "sessions.seloOps.clean_worktrees",
+  list_sessions: "sessions.seloOps.list_sessions",
 };
 
 const bareOf = (name: string): string | null => (name.startsWith(PREFIX) ? name.slice(PREFIX.length) : null);

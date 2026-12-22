@@ -19,6 +19,7 @@ import { FICHE_OF, type TicketService } from "../tickets/tickets.service.js";
 import {
   AGENT_TOOLS,
   DEV_AGENT_TOOLS,
+  SESSIONS_PAGE,
   type AgentTool,
   type AnswerWait,
   type ChainAfter,
@@ -28,6 +29,7 @@ import {
   type Land,
   type LaunchChild,
   type LaunchTicket,
+  type ListSessions,
   type ListTickets,
   type ReadConversation,
   type ReplyChild,
@@ -44,7 +46,7 @@ const CATALOGUE: AgentTool[] = AGENT_TOOLS.map(({ name, description, method, inp
   method,
   path: `/v1/agent-tools/${name}`,
 }));
-// `ticket` BR-22, `dev-agent` BR-17: the ticket and merge tools to a project's dev agent alone.
+// `ticket` BR-22, `dev-agent` BR-17, BR-18: the ticket, merge and sessions tools to a project's dev agent alone.
 const ORCHESTRATOR_CATALOGUE = CATALOGUE.filter((t) => !(DEV_AGENT_TOOLS as readonly string[]).includes(t.name));
 // `ticket` BR-22: what list_tickets gives unless it names the statuses it wants.
 const OPEN_STATUSES = ["new", "accepted", "framing", "building", "review"];
@@ -90,6 +92,7 @@ export function createAgentToolService({
   land,
   cleanup,
   pinnedIds,
+  seloOpsProjectId,
 }: {
   appSettings: Pick<AppSettingsRepository, "read">;
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
@@ -97,7 +100,7 @@ export function createAgentToolService({
   sessions: Pick<SessionService, "list" | "shown" | "answerWait" | "archive" | "conversation">;
   replyQueue: Pick<ReplyQueue, "reply">;
   launches: Pick<LaunchService, "launch" | "settled">;
-  projects: Pick<ProjectService, "list" | "removeLanding" | "projectIdsHolding">;
+  projects: Pick<ProjectService, "list" | "removeLanding" | "projectIdsHolding" | "rootOf">;
   orchestratorEvents: Pick<OrchestratorEvents, "chain" | "chainsOf" | "drop">;
   devAgents: Pick<DevAgents, "handOff">;
   questions: Pick<QuestionService, "research">;
@@ -106,6 +109,8 @@ export function createAgentToolService({
   cleanup: Pick<CleanupService, "preview" | "clean">;
   // sessions-live FR-42: the sessions the person pinned.
   pinnedIds: () => Promise<ReadonlySet<string>>;
+  // `dev-agent` BR-19: the project whose checkout this API runs from, null while the export lists none.
+  seloOpsProjectId: () => string | null;
 }) {
   // BR-76: the recorded orchestrator the caller is, a dev agent's predecessor standing for it (`dev-agent` BR-05), else null.
   // Predecessors first: a predecessor's own record stays after a /clear, and its children moved to the current dev agent.
@@ -127,14 +132,20 @@ export function createAgentToolService({
   };
   const projectOf = async (callerId: string | undefined): Promise<string> => {
     const projectId = await devProjectOf(callerId);
-    if (projectId === null) throw new AppError(403, "not_dev_agent", "Only a project's dev agent gets the ticket and merge tools");
+    if (projectId === null) throw new AppError(403, "not_dev_agent", "Only a project's dev agent gets the ticket, merge and sessions tools");
     return projectId;
   };
   // All the folders in one call: each call reads the whole export, and one per session blocked the API for minutes.
-  const sessionsOf = async (projectId: string): Promise<Session[]> => {
+  const heldSessions = async () => {
     const { sessions: all } = await sessions.list();
     const holders = projects.projectIdsHolding(all.map((s) => s.folder));
-    return all.filter((_, i) => holders[i] === projectId);
+    return all.map((session, i) => ({ session, projectId: holders[i] ?? null }));
+  };
+  const sessionsOf = async (projectId: string): Promise<Session[]> => (await heldSessions()).filter((h) => h.projectId === projectId).map((h) => h.session);
+  // `dev-agent` BR-18, BR-19: its own project's sessions, every listed project's for Selo Ops' own.
+  const canReadSession = async (devProjectId: string, sessionId: string): Promise<boolean> => {
+    const holder = (await heldSessions()).find((h) => h.session.id === sessionId)?.projectId ?? null;
+    return holder !== null && (holder === devProjectId || devProjectId === seloOpsProjectId());
   };
   // BR-38, BR-76: only the caller's own children, not archived.
   const childOf = async (caller: string, childId: string): Promise<Session> => {
@@ -217,14 +228,28 @@ export function createAgentToolService({
     },
 
     // `session` BR-81, `dev-agent` BR-18: the free session attached to the caller (BR-43), and to a dev agent any session of
-    // its project, whoever started it, archived or not; any other refused.
+    // its project, whoever started it, archived or not (BR-19: of every project to Selo Ops' own); any other refused.
     async readConversation(callerId: string | undefined, { childId, before, from }: ReadConversation) {
       const caller = await callerOf(callerId);
       if (!(await parents.list()).some((p) => p.sessionId === childId && p.parentId === caller && p.how === "embedded")) {
         const projectId = await devProjectOf(callerId);
-        if (projectId === null || !(await sessionsOf(projectId)).some((s) => s.id === childId)) throw new AppError(403, "not_your_child", "The session named is neither the free session attached to the caller nor a session of the project whose dev agent it is");
+        if (projectId === null || !(await canReadSession(projectId, childId))) throw new AppError(403, "not_your_child", "The session named is neither the free session attached to the caller nor a session its dev agent may read");
       }
       return sessions.conversation(childId, { ...(before === undefined ? {} : { before }), ...(from === undefined ? {} : { from }) });
+    },
+
+    // `dev-agent` BR-18, BR-19: a page of the sessions read_conversation reads, one project at a time.
+    async listSessions(callerId: string | undefined, { projectId, offset = 0 }: ListSessions) {
+      const own = await projectOf(callerId);
+      if (projectId !== undefined && projectId !== own) {
+        if (own !== seloOpsProjectId()) throw new AppError(403, "not_your_project", "Only the dev agent of Selo Ops' own project lists another project's sessions");
+        projects.rootOf(projectId);
+      }
+      const all = (await sessionsOf(projectId ?? own)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      return {
+        total: all.length,
+        sessions: all.slice(offset, offset + SESSIONS_PAGE).map(({ id, title, state, folder, isArchived, isResearch, parentId, updatedAt }) => ({ id, title, state, folder, isArchived, isResearch, parentId, updatedAt })),
+      };
     },
 
     async handOff(callerId: string | undefined, { projectId, ...work }: HandOff) {

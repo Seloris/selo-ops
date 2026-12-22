@@ -78,6 +78,9 @@ export const landSchema = z.strictObject({
   isQuotaOverride: z.boolean().optional(),
 });
 export const removeLandingSchema = z.strictObject({ worktree });
+// `dev-agent` BR-18, BR-19: without projectId, the caller's own project.
+export const SESSIONS_PAGE = 50;
+export const listSessionsSchema = z.strictObject({ projectId: projectId.optional(), offset: z.number().int().nonnegative().optional() });
 export const cleanWorktreesSchema = z.strictObject({ worktrees: cleanupRequestSchema.shape.worktrees.optional() });
 
 export type LaunchChild = z.infer<typeof launchChildSchema>;
@@ -91,6 +94,7 @@ export type ChainAfter = z.infer<typeof chainAfterSchema>;
 export type ReadConversation = z.infer<typeof readConversationSchema>;
 export type ListTickets = z.infer<typeof listTicketsSchema>;
 export type Land = z.infer<typeof landSchema>;
+export type ListSessions = z.infer<typeof listSessionsSchema>;
 
 export const childSchema = sessionSchema.pick({ id: true, name: true, request: true, folder: true, state: true, runId: true, isArchived: true, question: true, recap: true, waits: true, canReply: true }).meta({ id: "AgentToolChild" });
 // `session` BR-81: a work chained after a child (BR-71), or a launch queued behind a session holding its sheets (BR-78).
@@ -104,6 +108,10 @@ export type Held = z.infer<typeof heldSchema>;
 export const childrenSchema = z.object({ children: z.array(childSchema), held: z.array(heldSchema) });
 export const toolProjectsSchema = z.object({
   projects: z.array(z.object({ id: z.string(), root: z.string(), baseBranch: z.string(), worktrees: z.array(z.object({ root: z.string(), branch: z.string().nullable() })) })),
+});
+export const toolSessionsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  sessions: z.array(sessionSchema.pick({ id: true, title: true, state: true, folder: true, isArchived: true, isResearch: true, parentId: true, updatedAt: true })),
 });
 export const toolTicketsSchema = z.object({
   tickets: z.array(ticketViewSchema.pick({ id: true, type: true, status: true, title: true, fields: true, stall: true, handedAt: true, sessionId: true }).extend({ size: ticketEstimateSchema.shape.size, dueDate: z.string().nullable() })),
@@ -123,7 +131,8 @@ export const toolDoneSchema = z.object({ isDone: z.literal(true) });
 const NO_INPUT = z.strictObject({});
 
 // The catalogue, in the order an orchestrator meets them; `input` gives the tool's JSON Schema; a tool with arguments is
-// POST, its arguments the JSON body. `ticket` BR-22, `dev-agent` BR-17: the ticket and merge tools, a dev agent's alone, last.
+// POST, its arguments the JSON body. `ticket` BR-22, `dev-agent` BR-17, BR-18: the ticket and merge tools and the
+// project's sessions, a dev agent's alone, last.
 export const AGENT_TOOLS = [
   { name: "list_children", method: "GET", input: NO_INPUT, description: "Your child sessions, open ones and those archived lately: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap, waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply; and held, the works Selo Ops holds for you: each chained after a child (kind chained, its childId and work) or each launch queued behind a session holding its spec sheets (kind queued, behindSessionId, behindName, the launch's name and touches), with its heldId and when it was held (at)." },
   { name: "list_projects", method: "GET", input: NO_INPUT, description: "The projects Selo Ops lists: id, root (the project's checkout), baseBranch (its selo.yaml's) and worktrees (root, branch)." },
@@ -132,7 +141,7 @@ export const AGENT_TOOLS = [
   { name: "answer_wait", method: "POST", input: answerWaitSchema, description: "Answer a wait of one of your children, named by the stamp list_children just gave (refused wait_changed once that wait no longer waits): answers for a question wait (each question's text to an option's label or a free text, a list of labels for a multiSelect one), behavior allow or deny (with an optional message) for a permission wait." },
   { name: "chain_after", method: "POST", input: chainAfterSchema, description: "Hold a work until one of your open children ends (childId): Selo Ops gives it back with that child's « Job done » or failure, and you launch it then." },
   { name: "drop_held", method: "POST", input: dropHeldSchema, description: "Drop a work Selo Ops holds for you (its heldId from list_children's held), only on the person's request: Selo Ops forgets it and never gives it back (held_unknown once gone)." },
-  { name: "read_conversation", method: "POST", input: readConversationSchema, description: "Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch, or, when you are a project's dev agent, of any session of your project, a research included, whoever started it: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; any other session is refused not_your_child." },
+  { name: "read_conversation", method: "POST", input: readConversationSchema, description: "Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch, or, when you are a project's dev agent, of any session of your project (of every project when yours is Selo Ops' own), a research included, whoever started it, its id from list_sessions: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; any other session is refused not_your_child." },
   { name: "hand_off", method: "POST", input: handOffSchema, description: "Hand a work to another project's dev agent (projectId from list_projects): request, the work with its decisions; when it has one, title, ticketId (its ticket, originProjectId's when given), origin (the idea, bug or todo it comes from, its kind and its id as key; a bug refused bug_fix_elsewhere outside the project holding its defect), attachments (its files' ids, their references in the request), launch (the person's launch choices), folder (the checkout or worktree it goes on in) and source (the session and run whose next step it is). originProjectId, the project it is handed on from: only with it is a missing dev agent started, and a work refused agent_disabled (its dev agent off) or handoff_same_project; without it, a project with no dev agent is refused no_dev_agent." },
   { name: "ask_research", method: "POST", input: askResearchSchema, description: "Ask Selo Ops' research a question on a project (projectId from list_projects): text, the question with its context, 2000 characters at most; its answer comes in the project's « Recherches », which the project's dev agent also reads with read_conversation, its childId the agentSessionId answered." },
   { name: "list_tickets", method: "POST", input: listTicketsSchema, description: "Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null; queued: its launch waits behind a session holding its spec sheets, or was just given back to you to launch), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review)." },
@@ -146,13 +155,14 @@ export const AGENT_TOOLS = [
   { name: "remove_landing", method: "POST", input: removeLandingSchema, description: "Remove an entry of your project's « File de merge » (its worktree), only on the person's request: its worktree and branch are left as they are." },
   { name: "archive_merged_sessions", method: "POST", input: NO_INPUT, description: "Archive your project's merged sessions (the landing sessions ended and the works they landed, none running, waiting or pinned), only on the person's request; answers the ids archived and those that failed (failed, each with its reason)." },
   { name: "clean_worktrees", method: "POST", input: cleanWorktreesSchema, description: "Without worktrees: the worktrees of your project « Nettoyer » would remove (their work landed), each with its size and its skip reason. With worktrees (names from that list), only on the person's request: removes them, answering what was removed and what was not." },
+  { name: "list_sessions", method: "POST", input: listSessionsSchema, description: `The sessions of your project, whoever started them, archived ones included, the last written first, ${SESSIONS_PAGE} from offset (0 by default): id (read_conversation's childId), title, state, folder, isArchived, isResearch, parentId and updatedAt, with their total. A session written meanwhile moves to the first page: read offset 0 again before saying none matches. projectId (from list_projects) names another project only when yours is Selo Ops' own, else refused not_your_project. Read-only: you still drive your own children alone.` },
 ] as const satisfies readonly { name: string; method: "GET" | "POST"; input: z.ZodType; description: string }[];
 
 export type AgentToolName = (typeof AGENT_TOOLS)[number]["name"];
 export const TICKET_TOOLS: readonly AgentToolName[] = ["list_tickets", "create_ticket", "update_ticket", "delete_ticket", "research_ticket", "launch_ticket"];
 export const MERGE_TOOLS: readonly AgentToolName[] = ["list_landings", "land", "remove_landing", "archive_merged_sessions", "clean_worktrees"];
 // A project's dev agent's own tools, refused not_dev_agent to any other caller.
-export const DEV_AGENT_TOOLS: readonly AgentToolName[] = [...TICKET_TOOLS, ...MERGE_TOOLS];
+export const DEV_AGENT_TOOLS: readonly AgentToolName[] = [...TICKET_TOOLS, ...MERGE_TOOLS, "list_sessions"];
 
 export const agentToolSchema = z.object({
   name: z.string(),
@@ -171,12 +181,12 @@ const json = (description: string, schema: z.ZodType) => ({ description, content
 const like = (route: string, statuses: number[]) => Object.fromEntries(statuses.map((s) => [s, problem(`As ${route}`)]));
 const notDevAgent = problem("The caller is no project's dev agent (not_dev_agent)");
 const refused = problem("The caller is no orchestrator (not_orchestrator), or the child named is not one of its own or is archived (not_your_child)");
-const unreadable = problem("The caller is no orchestrator (not_orchestrator), or the session named is neither the free session attached to it nor a session of the project whose dev agent it is (not_your_child)");
+const unreadable = problem("The caller is no orchestrator (not_orchestrator), or the session named is neither the free session attached to it nor a session its dev agent may read (not_your_child)");
 
 registry.registerPath({
   method: "get",
   path: "/v1/agent-tools",
-  summary: "The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket and merge tools too to a project's dev agent, none to any other session",
+  summary: "The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket, merge and sessions tools too to a project's dev agent, none to any other session",
   request: { headers },
   responses: { 200: json("The catalogue, empty for a caller that gets no tool", agentToolsSchema) },
 });
@@ -227,6 +237,11 @@ const responses: Record<AgentToolName, Record<number, unknown>> = {
   clean_worktrees: {
     200: json("Without worktrees, the cleanup's preview; with them, what was removed and what was not", z.union([cleanupPreviewSchema, cleanupResultSchema])),
     ...like("GET and POST /v1/projects/{id}/worktrees/cleanup", [400, 404, 409, 502]),
+  },
+  list_sessions: {
+    200: json("A page of the project's sessions", toolSessionsSchema),
+    403: problem("The caller is no project's dev agent (not_dev_agent), or names another project while its own is not Selo Ops' (not_your_project)"),
+    404: problem("No such project"),
   },
 };
 

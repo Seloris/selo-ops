@@ -9647,7 +9647,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket and merge tools too to a project's dev agent, none to any other session */
+        /** The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket, merge and sessions tools too to a project's dev agent, none to any other session */
         get: {
             parameters: {
                 query?: never;
@@ -10223,7 +10223,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch, or, when you are a project's dev agent, of any session of your project, a research included, whoever started it: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; any other session is refused not_your_child. */
+        /** Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch, or, when you are a project's dev agent, of any session of your project (of every project when yours is Selo Ops' own), a research included, whoever started it, its id from list_sessions: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; any other session is refused not_your_child. */
         post: {
             parameters: {
                 query?: never;
@@ -10262,7 +10262,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The caller is no orchestrator (not_orchestrator), or the session named is neither the free session attached to it nor a session of the project whose dev agent it is (not_your_child) */
+                /** @description The caller is no orchestrator (not_orchestrator), or the session named is neither the free session attached to it nor a session its dev agent may read (not_your_child) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -11502,6 +11502,83 @@ export interface paths {
                 };
                 /** @description As GET and POST /v1/projects/{id}/worktrees/cleanup */
                 502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent-tools/list_sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The sessions of your project, whoever started them, archived ones included, the last written first, 50 from offset (0 by default): id (read_conversation's childId), title, state, folder, isArchived, isResearch, parentId and updatedAt, with their total. A session written meanwhile moves to the first page: read offset 0 again before saying none matches. projectId (from list_projects) names another project only when yours is Selo Ops' own, else refused not_your_project. Read-only: you still drive your own children alone. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The calling session's Claude Code session id */
+                    "x-selo-session-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        projectId?: string;
+                        offset?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description A page of the project's sessions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            total: number;
+                            sessions: {
+                                id: string;
+                                title: string;
+                                state: components["schemas"]["SessionState"];
+                                folder: string;
+                                isArchived: boolean;
+                                isResearch: boolean;
+                                parentId: string | null;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description The caller is no project's dev agent (not_dev_agent), or names another project while its own is not Selo Ops' (not_your_project) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };

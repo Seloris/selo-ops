@@ -94,6 +94,7 @@ export function createLaunchService({
   tickets,
   usage,
   specQueue,
+  seloOpsProjectId,
   clock,
   handoverPollMs = HANDOVER_POLL_MS,
 }: {
@@ -125,6 +126,8 @@ export function createLaunchService({
   usage: Pick<UsageService, "assertBelow">;
   // `session` BR-78: the queue per spec sheet, reached at call time, the orchestrator events built after.
   specQueue?: Pick<OrchestratorEvents, "holderOf" | "hold" | "recordTouches">;
+  // `dev-agent` BR-19: Selo Ops' own project, null while the export lists none.
+  seloOpsProjectId: () => string | null;
   clock: Clock;
   handoverPollMs?: number;
 }) {
@@ -204,7 +207,8 @@ export function createLaunchService({
       }
     }
     const launchCommand = input.command;
-    const instructionsOf = isDevAgent ? devAgentInstructionsOf : orchestratorInstructionsOf;
+    const instructionsOf = (place: { projectId: string; folder: string; baseBranch: string }) =>
+      isDevAgent ? devAgentInstructionsOf({ ...place, isSeloOps: seloOpsProjectId() === projectId }) : orchestratorInstructionsOf(place);
     const instructions = input.isOrchestrator === true ? instructionsOf({ projectId, folder: target.root, baseBranch: projects.baseOf(projectId).baseBranch ?? DEFAULT_BASE_BRANCH }) : null;
     // `session` BR-43: the free session's exchange after the request (before a selo command's options), then the
     // orchestrator's instructions when there are any, within the first prompt's size; whatever the session started.

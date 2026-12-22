@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { agentToolsSchema, childrenSchema, toolLandingsSchema, toolProjectsSchema, toolTicketsSchema } from "../../src/features/agent-tools/agent-tools.schema.js";
+import { agentToolsSchema, childrenSchema, toolLandingsSchema, toolProjectsSchema, toolSessionsSchema, toolTicketsSchema } from "../../src/features/agent-tools/agent-tools.schema.js";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { landingCommandOf, RESEARCH_ANSWER_FENCE } from "../../src/features/launches/launches.prompt.js";
+import { sheetDiscussions } from "../../src/features/question-sheets/question-sheets.discussions.table.js";
 import type { ExportRun, PendingFile, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { createSessionLandingRepository, createSessionParentRepository } from "../../src/features/sessions/sessions.repository.js";
 import type { Conversation } from "../../src/features/sessions/sessions.schema.js";
@@ -93,7 +94,7 @@ describe("agent tools", () => {
     });
 
     // The first prompts no longer give these tools' arguments: their description names each one.
-    it.each(["chain_after", "drop_held", "read_conversation", "hand_off", "ask_research", "list_tickets", "create_ticket", "research_ticket", "land", "remove_landing", "clean_worktrees"])("describes every argument of %s", async (name) => {
+    it.each(["chain_after", "drop_held", "read_conversation", "hand_off", "ask_research", "list_tickets", "create_ticket", "research_ticket", "land", "remove_landing", "clean_worktrees", "list_sessions"])("describes every argument of %s", async (name) => {
       // Arrange
       await recordDevAgent(ORCHESTRATOR_ID, []);
 
@@ -119,7 +120,7 @@ describe("agent tools", () => {
       const launched = await tool("launch_child", { projectId, folder: root, command: "Ajoute un tag", title: "Ajoute un tag", isAutoMode: true }, PREDECESSOR_ID);
 
       // Assert: a dev agent, so the ticket and merge tools too (`ticket` BR-22, `dev-agent` BR-17).
-      expect(tools.map((t) => t.name)).toEqual([...TOOLS, ...TICKET_TOOLS, ...MERGE_TOOLS]);
+      expect(tools.map((t) => t.name)).toEqual([...TOOLS, ...TICKET_TOOLS, ...MERGE_TOOLS, "list_sessions"]);
       expect(children.map((c) => c.id)).toEqual([CHILD_ID]);
       expect(launched.status).toBe(201);
       expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, LAUNCHED_SESSION_ID))).toEqual([expect.objectContaining({ parentId: ORCHESTRATOR_ID })]);
@@ -641,6 +642,160 @@ describe("agent tools", () => {
         for (const res of responses) expect([res.status, codeOf(res)]).toEqual([403, "not_your_child"]);
         expect(ctx.resumes).toEqual([]);
       });
+
+      // `dev-agent` BR-19: Selo Ops' own project is the one this API's checkout belongs to.
+      describe("Selo Ops' own project's", () => {
+        let seloOps: string;
+        const recordSeloOpsAgent = (id: string) =>
+          createAppSettingsRepository(ctx.db).write("devAgents", { [projectId]: { sessionId: ORCHESTRATOR_ID, predecessors: [] }, [id]: { sessionId: OTHER_ORCHESTRATOR_ID, predecessors: [PREDECESSOR_ID] } });
+
+        beforeEach(async () => {
+          seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+          ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
+          await recordSeloOpsAgent(rootKeyOf(seloOps));
+        });
+
+        it("reads and lists any project's session, its own included, through a predecessor's id too", async () => {
+          // Arrange
+          spoken(FREE_ID, root);
+          spoken(CHILD_ID, seloOps);
+
+          // Act
+          const responses = [];
+          for (const caller of [OTHER_ORCHESTRATOR_ID, PREDECESSOR_ID]) for (const childId of [FREE_ID, CHILD_ID]) responses.push(await tool("read_conversation", { childId }, caller));
+          const other = await tool("list_sessions", { projectId }, OTHER_ORCHESTRATOR_ID);
+          const own = await tool("list_sessions", {}, OTHER_ORCHESTRATOR_ID);
+
+          // Assert
+          expect(responses.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+          expect(toolSessionsSchema.parse(other.body).sessions.map((s) => s.id)).toEqual([FREE_ID]);
+          expect(toolSessionsSchema.parse(own.body).sessions.map((s) => s.id)).toEqual([CHILD_ID]);
+        });
+
+        it("still refuses a session no project holds, one Selo Ops does not know and an unknown project's list", async () => {
+          // Arrange
+          spoken(FREE_ID, `${root}-elsewhere`);
+
+          // Act
+          const unheld = await tool("read_conversation", { childId: FREE_ID }, OTHER_ORCHESTRATOR_ID);
+          const unknown = await tool("read_conversation", { childId: OTHER_CHILD_ID }, OTHER_ORCHESTRATOR_ID);
+          const list = await tool("list_sessions", { projectId: "C--work-gone" }, OTHER_ORCHESTRATOR_ID);
+
+          // Assert
+          for (const res of [unheld, unknown]) expect([res.status, codeOf(res)]).toEqual([403, "not_your_child"]);
+          expect(list.status).toBe(404);
+        });
+
+        it("never lists nor reads a question sheet's discussion", async () => {
+          // Arrange
+          spoken(FREE_ID, seloOps);
+          await ctx.db.insert(sheetDiscussions).values({ id: STAMP, sheetSessionId: CHILD_ID, sessionId: FREE_ID, isMain: true, startedAt: ctx.clock.now(), messages: [], conclusions: [], unreadable: [], told: {} });
+
+          // Act
+          const read = await tool("read_conversation", { childId: FREE_ID }, OTHER_ORCHESTRATOR_ID);
+          const list = await tool("list_sessions", {}, OTHER_ORCHESTRATOR_ID);
+
+          // Assert
+          expect([read.status, codeOf(read)]).toEqual([403, "not_your_child"]);
+          expect(list.body).toEqual({ total: 0, sessions: [] });
+        });
+
+        it("still drives its own children alone", async () => {
+          // Arrange
+          const file = await session(FREE_ID, "turn-ended");
+
+          // Act
+          const responses = [
+            await tool("reply_child", { childId: FREE_ID, runId: runOf(file), prompt: "Continue" }, OTHER_ORCHESTRATOR_ID),
+            await tool("answer_wait", { childId: FREE_ID, stamp: STAMP, behavior: "allow" }, OTHER_ORCHESTRATOR_ID),
+            await tool("chain_after", { childId: FREE_ID, work: "Ajoute un export" }, OTHER_ORCHESTRATOR_ID),
+          ];
+
+          // Assert
+          for (const res of responses) expect([res.status, codeOf(res)]).toEqual([403, "not_your_child"]);
+          expect(ctx.resumes).toEqual([]);
+        });
+
+        it("gives nothing more to another project's dev agent, one whose project is named selo-ops too included", async () => {
+          // Arrange
+          const namesake = slash(ctx.code.repo("fork"));
+          ctx.seed.project(buildProjectFile({ root: namesake, manifest: { name: "selo-ops" } }));
+          await recordSeloOpsAgent(rootKeyOf(namesake));
+          spoken(FREE_ID, seloOps);
+
+          // Act
+          const responses = [];
+          for (const caller of [ORCHESTRATOR_ID, OTHER_ORCHESTRATOR_ID])
+            responses.push([codeOf(await tool("read_conversation", { childId: FREE_ID }, caller)), codeOf(await tool("list_sessions", { projectId: rootKeyOf(seloOps) }, caller))]);
+
+          // Assert
+          expect(responses).toEqual([["not_your_child", "not_your_project"], ["not_your_child", "not_your_project"]]);
+        });
+      });
+    });
+  });
+
+  // `dev-agent` BR-18: how a dev agent finds a session nobody gave it the id of.
+  describe("list_sessions", () => {
+    const written = (sessionId: string, folder: string, writtenAt: string) => {
+      ctx.seed.session(buildSessionFile({ sessionId, root: folder, writtenAt, current: buildRun({ phase: "turn-ended", request: "Ajoute un tag" }) }));
+    };
+    const idsOf = (res: request.Response) => toolSessionsSchema.parse(res.body).sessions.map((s) => s.id);
+
+    beforeEach(async () => {
+      await recordDevAgent(ORCHESTRATOR_ID, []);
+    });
+
+    it("lists its project's sessions alone, whoever started them, archived and in a worktree too, the last written first", async () => {
+      // Arrange
+      const other = slash(ctx.code.repo("billing-web"));
+      ctx.seed.project(buildProjectFile({ root: other }));
+      written(CHILD_ID, root, "2026-10-01T08:00:00.000Z");
+      written(FREE_ID, `${root}/.claude/worktrees/gone`, "2026-10-01T10:00:00.000Z");
+      written(OTHER_CHILD_ID, root, "2026-10-01T09:00:00.000Z");
+      written(PREDECESSOR_ID, other, "2026-10-01T11:00:00.000Z");
+      await createSessionParentRepository(ctx.db).save({ sessionId: OTHER_CHILD_ID, parentId: OTHER_ORCHESTRATOR_ID, how: "named", linkedAt: ctx.clock.now() });
+      await request(ctx.app).put(`/v1/sessions/${CHILD_ID}/archive`).expect(204);
+
+      // Act
+      const res = await tool("list_sessions", {});
+      const named = await tool("list_sessions", { projectId });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(idsOf(res)).toEqual([FREE_ID, OTHER_CHILD_ID, CHILD_ID]);
+      expect(res.body).toMatchObject({ total: 3, sessions: [{ isArchived: false }, { parentId: OTHER_ORCHESTRATOR_ID }, { isArchived: true }] });
+      expect(named.body).toEqual(res.body);
+    });
+
+    it("gives 50 sessions a page from the offset, none past the last", async () => {
+      // Arrange
+      for (let n = 0; n < 51; n += 1) written(`9f000000-0000-4000-8000-${String(n).padStart(12, "0")}`, root, new Date(Date.UTC(2026, 9, 1, 8, n)).toISOString());
+
+      // Act
+      const pages = [await tool("list_sessions", {}), await tool("list_sessions", { offset: 50 }), await tool("list_sessions", { offset: 51 })];
+
+      // Assert
+      expect(pages.map((p) => idsOf(p).length)).toEqual([50, 1, 0]);
+      expect(idsOf(pages[1]!)).toEqual(["9f000000-0000-4000-8000-000000000000"]);
+      expect((pages[2]!.body as { total: number }).total).toBe(51);
+    });
+
+    it("refuses another project, a caller that is no dev agent and a negative offset", async () => {
+      // Arrange
+      const other = slash(ctx.code.repo("billing-web"));
+      ctx.seed.project(buildProjectFile({ root: other }));
+
+      // Act
+      const elsewhere = await tool("list_sessions", { projectId: rootKeyOf(other) });
+      const callers = [];
+      for (const caller of [OTHER_ORCHESTRATOR_ID, CHILD_ID, null]) callers.push(await as(caller).post("/v1/agent-tools/list_sessions", {}));
+      const negative = await tool("list_sessions", { offset: -1 });
+
+      // Assert
+      expect([elsewhere.status, codeOf(elsewhere)]).toEqual([403, "not_your_project"]);
+      for (const res of callers) expect([res.status, codeOf(res)]).toEqual([403, "not_dev_agent"]);
+      expect(negative.status).toBe(400);
     });
   });
 
@@ -704,7 +859,7 @@ describe("agent tools", () => {
 
       // Assert
       expect(tools.map((t) => t.name)).toEqual(TOOLS);
-      expect(devAgentTools.map((t) => t.name)).toEqual([...TOOLS, ...TICKET_TOOLS, ...MERGE_TOOLS]);
+      expect(devAgentTools.map((t) => t.name)).toEqual([...TOOLS, ...TICKET_TOOLS, ...MERGE_TOOLS, "list_sessions"]);
     });
 
     it.each(TICKET_TOOLS)("refuses %s not_dev_agent to a plain orchestrator, a child, a free session and a call with no session, writing nothing", async (name) => {

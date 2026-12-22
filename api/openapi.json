@@ -21355,7 +21355,7 @@
     },
     "/v1/agent-tools": {
       "get": {
-        "summary": "The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket and merge tools too to a project's dev agent, none to any other session",
+        "summary": "The tools Selo Ops gives the calling session: the orchestrator tools to an orchestrator, the ticket, merge and sessions tools too to a project's dev agent, none to any other session",
         "parameters": [
           {
             "schema": {
@@ -22132,7 +22132,7 @@
     },
     "/v1/agent-tools/read_conversation": {
       "post": {
-        "summary": "Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch, or, when you are a project's dev agent, of any session of your project, a research included, whoever started it: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; any other session is refused not_your_child.",
+        "summary": "Read the conversation of the free session attached to you (childId), the person's exchange you were given at your launch, or, when you are a project's dev agent, of any session of your project (of every project when yours is Selo Ops' own), a research included, whoever started it, its id from list_sessions: its newest messages, oldest first, then an older page with before (the page's before), or every message from an offset with from; any other session is refused not_your_child.",
         "parameters": [
           {
             "schema": {
@@ -22195,7 +22195,7 @@
             }
           },
           "403": {
-            "description": "The caller is no orchestrator (not_orchestrator), or the session named is neither the free session attached to it nor a session of the project whose dev agent it is (not_your_child)",
+            "description": "The caller is no orchestrator (not_orchestrator), or the session named is neither the free session attached to it nor a session its dev agent may read (not_your_child)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24138,6 +24138,132 @@
           },
           "502": {
             "description": "As GET and POST /v1/projects/{id}/worktrees/cleanup",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent-tools/list_sessions": {
+      "post": {
+        "summary": "The sessions of your project, whoever started them, archived ones included, the last written first, 50 from offset (0 by default): id (read_conversation's childId), title, state, folder, isArchived, isResearch, parentId and updatedAt, with their total. A session written meanwhile moves to the first page: read offset 0 again before saying none matches. projectId (from list_projects) names another project only when yours is Selo Ops' own, else refused not_your_project. Read-only: you still drive your own children alone.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The calling session's Claude Code session id"
+            },
+            "required": false,
+            "description": "The calling session's Claude Code session id",
+            "name": "x-selo-session-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "projectId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A page of the project's sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "$ref": "#/components/schemas/SessionState"
+                          },
+                          "folder": {
+                            "type": "string"
+                          },
+                          "isArchived": {
+                            "type": "boolean"
+                          },
+                          "isResearch": {
+                            "type": "boolean"
+                          },
+                          "parentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "state",
+                          "folder",
+                          "isArchived",
+                          "isResearch",
+                          "parentId",
+                          "updatedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "sessions"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is no project's dev agent (not_dev_agent), or names another project while its own is not Selo Ops' (not_your_project)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
             "content": {
               "application/problem+json": {
                 "schema": {
