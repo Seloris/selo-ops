@@ -2,6 +2,32 @@
 
 Why each rule of the process exists. A rule changes with the case that motivated it; the entry says which. Newest first.
 
+## 2026-12-22 — selo-flow 3.25.0: an effort per role, and one for a review (Selo Ops #300)
+
+The person sets which model each role runs on, never how hard it thinks: a planner worth a high effort and a runner that needs none ran on the same level, the session's. The effort is now a setting per role, as the model is.
+
+- **`SELO_EFFORT_{ROLE}`** (`low`, `medium`, `high`, `xhigh`, `max`), resolved into the manifest's `efforts` beside `models`: `null` when unset, in both presets, so nothing changes until the person chooses; an unknown level is `null` with a warning. Every rule or skill that passes a role's model passes its effort when set (`rules.md`, **Subagents**).
+- **The model hook** (`agent-model.mjs`) guards the effort as it does the model: `reviewer` and `runner` always, `Explore` and `Plan` when the call names none, no check for a role with none set; one denial names all that is expected.
+- **` --effort {level}`**, right after ` --model {model}`, on `review`, `fastlane`, `build` and `pilot`, for that work's reviews only, passed to the reviewer with the line `Effort override: {level} (asked by the person)`.
+- Needs Claude Code 2.1.292 (the Agent tool's `effort`) once an effort is set; `CLAUDE_CODE_EFFORT_LEVEL` wins over every level (`docs/manifest.md`, "Efforts").
+
+Version 3.25.0.
+
+## 2026-12-22 — selo-flow 3.25.0: the guided review replaces step-by-step development (Selo Ops #298)
+
+Step-by-step development (#273) had the person validate a plan, then wait on the session at each file, tests red first: one wait per file, on code that the review and the suites would still change. What the person wants is to read the final code before it is committed. ` --guided-review` on `pilot`, `fastlane` and `build` (`reference/rules-guided-review.md`): the session develops, tests and is reviewed alone, with no plan to validate and nothing committed (it implies ` --single-commit`), then ends its turn on the work's files, in the order of the components and their layers, tests after code, for the person to validate, edit or comment in Selo Ops. Comments come all at once and bring the review back; « finished » tests again what the person edited, then commits; a test that then fails is never fixed alone.
+
+- **The list** is JSON in `{git-common-dir}/selo/guided-reviews/{name}.json`, outside the repository; the mark is `ops.mjs guided-review {open|done} "{list file}"` (`rules-ops.md`), which replaces `ops.mjs step`.
+- **Autonomous `pilot`**: the subagents run as without the option; the last one stops before the merge and the commit, the orchestrator marks, ends its turn, and passes each reply word for word (`rules-orchestrator.md`, **Guided review**). An interactive `pilot` stops at the blueprint's commit as usual, its `Next:` prompt carrying the option.
+- **` --step-by-step` is gone**, with no alias: a prompt that still carries it stops before any code and gives the same prompt with ` --guided-review`; ignored, it would commit code the person meant to read.
+
+Version 3.25.0.
+
+## 2026-12-22 — selo-flow 3.25.0: the version bump belongs to selo-ops' landing script
+
+The component's `land` command is gone from `CLAUDE.md`: it never ran, the plugins not being components of `selo.yaml`.
+`scripts/land.mjs after` folds the fragments and bumps the version instead.
+
 ## 2026-12-21 — selo-flow 3.24.0: a detached project's selo home in the vault; planning: project keeps its .planning in its repository
 
 Two changes to a detached project, released together. Its selo home needed a private companion repository, when the person already has one, versioned and synced: Selo Ops' vault (`project` BR-37, blueprint `2026-12-21-companion-vault.md`). And detaching took everything out, when a team (Kookiz, Selo Ops #289) versions its own specs, blueprints, mockups and changelog in `.planning/`, with `Spec:` lines: only selo's manifest and instructions had to leave its repository (`project` BR-41, blueprint `2026-12-21-partial-detach.md`). A project already detached in `.selo/` is read and landed as before, no migration; an attached project is unchanged.

@@ -2,6 +2,27 @@
 
 Why each change to the ops export exists. Newest first. The export's history before this plugin is in `plugins/selo-flow/CHANGELOG.md` (2.0.0 to 2.0.3).
 
+## 2026-12-22 — selo-feed 3.15.0: selo-flow's manifest parser, with an effort per role (Selo Ops #300)
+
+`scripts/manifest.mjs` follows selo-flow's: the resolved manifest adds `efforts` (`SELO_EFFORT_{ROLE}`), an unknown level a warning. The export is unchanged.
+
+Version 3.15.0.
+
+## 2026-12-22 — selo-feed 3.15.0: the guided review in the export, step marks dropped (Selo Ops #298)
+
+selo-flow's ` --guided-review` (`reference/rules-guided-review.md`), which replaces ` --step-by-step`, ends its turns on `ops.mjs guided-review {open|done} "{list file}"`, the work's files listed as JSON outside the repository. Selo Ops needs the list and whether the review is open to show the files to read.
+
+- **`run.guidedReview`**, `{ step, file, list, at }`: set at each mark on the run that marks, `step` `open` or `done`, `file` the list file's path as the mark gives it (forward slashes), `list` its JSON as written. A missing file, one past 256 KB, one that is no JSON object with a `files` array, or a mark with no path keeps the last; a run that never marked a guided review has no such field. A plain root ignores the mark.
+- **`ops.mjs step …` marks are ignored** and `run.stepByStep` is no longer written; a session file written before keeps its own. Additive for its readers, no schema bump.
+- **The hook** no longer leaves early on a Bash call that is a guided review's mark; `ops.mjs guided-review …` itself does nothing.
+
+Version 3.15.0.
+
+## 2026-12-22 — selo-feed 3.15.0: the version bump belongs to selo-ops' landing script
+
+The component's `land` command is gone from `CLAUDE.md`: it never ran, the plugins not being components of `selo.yaml`.
+`scripts/land.mjs after` folds the fragments and bumps the version instead.
+
 ## 2026-12-21 — selo-feed 3.14.0: the export reads a selo home in the vault, and a detached project's own .planning
 
 selo-flow 3.24.0 puts a detached project's selo home in the person's vault (`project` BR-37) and, under `planning: project`, leaves its `.planning/` in its own repository (`project` BR-41). The export read the home under `.selo/` only, and `.planning/` always in the home. Plain and attached roots, and a home in `.selo/`, are unchanged.
