@@ -1,4 +1,5 @@
-// The export of a detached project (selo-flow's rules.md, A detached project): its selo files live in `.selo/`, a
+import "./long-temp.mjs";
+// The export of a detached project (selo-flow's rules-detached.md): its selo files live in `.selo/`, a
 // repository of its own nested in the checkout and left out by `.git/info/exclude`. Paths stay relative to the checkout
 // (`.selo/.planning/…`), git about selo's files runs in the companion.
 import { execFileSync } from "node:child_process";

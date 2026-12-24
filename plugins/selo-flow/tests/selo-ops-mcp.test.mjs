@@ -45,14 +45,17 @@ after(() => server.close());
 function proxy(env) {
   const child = spawn(process.execPath, [script], { env: { ...process.env, CLAUDE_CODE_SESSION_ID: "", ...env } });
   const waiting = new Map();
+  const notes = []; // the notifications received, by method
   let next = 1;
   createInterface({ input: child.stdout }).on("line", (l) => {
     const msg = JSON.parse(l);
+    if (msg.method) return notes.push(msg.method);
     waiting.get(msg.id)?.(msg);
   });
   const request = (method, params) => { const id = next++; return [id, JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n"]; };
   return {
     child,
+    notes,
     request,
     expect: (id) => new Promise((ok) => waiting.set(id, ok)),
     raw: (bytes) => new Promise((ok) => { waiting.set(null, ok); child.stdin.write(bytes); }),
@@ -66,7 +69,7 @@ test("initialize echoes the protocol version with the tools capability; ping; un
   const p = proxy({ SELO_OPS_URL: base });
   const init = await p.rpc("initialize", { protocolVersion: "2025-03-26", capabilities: {} });
   assert.equal(init.result.protocolVersion, "2025-03-26");
-  assert.deepEqual(init.result.capabilities, { tools: {} });
+  assert.deepEqual(init.result.capabilities, { tools: { listChanged: true } });
   p.notify("notifications/initialized");
   assert.deepEqual((await p.rpc("ping")).result, {});
   assert.equal((await p.rpc("nope")).error.code, -32601);
@@ -111,7 +114,7 @@ test("no session id: no header", async () => {
 });
 
 test("Selo Ops unreachable: an empty list, a call to an unknown tool -32602", async () => {
-  const p = proxy({ SELO_OPS_URL: "http://127.0.0.1:9" });
+  const p = proxy({ SELO_OPS_URL: "http://127.0.0.1:9", SELO_OPS_RETRY_MS: "50" });
   assert.deepEqual((await p.rpc("tools/list")).result.tools, []);
   assert.equal((await p.rpc("tools/call", { name: "list_projects" })).error.code, -32602);
   p.close();
@@ -137,7 +140,7 @@ test("an entry without a path is not listed", async () => {
 test("a call whose server went away: isError with the network error", async () => {
   const gone = createServer((req, res) => res.writeHead(200).end(JSON.stringify(catalogue)));
   await new Promise((ok) => gone.listen(0, "127.0.0.1", ok));
-  const p = proxy({ SELO_OPS_URL: `http://127.0.0.1:${gone.address().port}` });
+  const p = proxy({ SELO_OPS_URL: `http://127.0.0.1:${gone.address().port}`, SELO_OPS_RETRY_MS: "50" });
   assert.equal((await p.rpc("tools/list")).result.tools.length, 3);
   gone.closeAllConnections();
   await new Promise((ok) => gone.close(ok));
@@ -180,4 +183,167 @@ test("two calls in flight, answered out of order, matched by id", async () => {
   assert.equal(JSON.parse(slow.result.content[0].text).q, "slow");
   assert.equal(JSON.parse(fast.result.content[0].text).q, "fast");
   p.close();
+});
+
+// a Selo Ops that restarts: start() listens (again) on the same port, stop() refuses every connection, as a killed process does
+function restarting(answer = (req, res) => res.writeHead(200).end(JSON.stringify(req.url === "/v1/agent-tools" ? catalogue : { isDone: true }))) {
+  const got = [];
+  let port = 0;
+  let live;
+  const start = async () => {
+    live = createServer((req, res) => {
+      got.push(`${req.method} ${req.url.split("/").pop()}`);
+      req.resume().on("end", () => answer(req, res, got));
+    });
+    await new Promise((ok) => live.listen(port, "127.0.0.1", ok));
+    port = live.address().port;
+  };
+  const stop = async () => {
+    const closed = new Promise((ok) => live.close(ok));
+    live.closeAllConnections();
+    await closed;
+  };
+  return { got, start, stop, url: () => `http://127.0.0.1:${port}` };
+}
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function until(what, ms = 10_000) {
+  for (const end = Date.now() + ms; !what(); await wait(20)) assert.ok(Date.now() < end, "waited too long");
+}
+const LIST_CHANGED = "notifications/tools/list_changed";
+
+test("Selo Ops starts after its session: an empty list at once, then list_changed once and the tools", async () => {
+  const ops = restarting();
+  await ops.start();
+  await ops.stop();
+  const p = proxy({ SELO_OPS_URL: ops.url() });
+  const asked = Date.now();
+  assert.deepEqual((await p.rpc("tools/list")).result.tools, []);
+  assert.deepEqual((await p.rpc("tools/list")).result.tools, []);
+  assert.ok(Date.now() - asked < 5_000, "the session's start does not wait for Selo Ops");
+  await ops.start();
+  await until(() => p.notes.length > 0);
+  assert.equal((await p.rpc("tools/list")).result.tools.length, 3);
+  await wait(1_200);
+  assert.deepEqual(p.notes, [LIST_CHANGED]);
+  p.close();
+  await ops.stop();
+});
+
+test("Selo Ops back with no tool for this session: no list_changed", async () => {
+  const ops = restarting((req, res) => res.writeHead(200).end('{"tools":[]}'));
+  await ops.start();
+  await ops.stop();
+  const p = proxy({ SELO_OPS_URL: ops.url() });
+  await p.rpc("tools/list");
+  await ops.start();
+  await until(() => ops.got.length > 0);
+  await wait(1_200);
+  assert.deepEqual(p.notes, []);
+  assert.equal(ops.got.length, 1);
+  p.close();
+  await ops.stop();
+});
+
+test("a session that ends while Selo Ops is away: the proxy ends with it", async () => {
+  const p = proxy({ SELO_OPS_URL: "http://127.0.0.1:9" });
+  await p.rpc("tools/list");
+  const exited = new Promise((ok) => p.child.on("exit", ok));
+  p.close();
+  assert.equal(await Promise.race([exited, wait(5_000).then(() => "still running")]), 0);
+  p.child.kill();
+});
+
+test("Selo Ops restarts between two calls: both wait for it, a POST received once; its tools still listed meanwhile", async () => {
+  const ops = restarting();
+  await ops.start();
+  const p = proxy({ SELO_OPS_URL: ops.url() });
+  await p.rpc("tools/list");
+  await p.rpc("tools/call", { name: "launch_child", arguments: {} });
+  await ops.stop();
+  ops.got.length = 0;
+  const calls = Promise.all(["list_projects", "launch_child"].map((name) => p.rpc("tools/call", { name, arguments: {} })));
+  assert.equal((await p.rpc("tools/list")).result.tools.length, 3);
+  await wait(700);
+  await ops.start();
+  for (const r of await calls) assert.deepEqual(r.result, { content: [{ type: "text", text: '{"isDone":true}' }] });
+  assert.equal(ops.got.filter((g) => g === "POST launch_child").length, 1);
+  p.close();
+  await ops.stop();
+});
+
+test("a call before any list waits for Selo Ops too", async () => {
+  const ops = restarting();
+  await ops.start();
+  await ops.stop();
+  const p = proxy({ SELO_OPS_URL: ops.url() });
+  const call = p.rpc("tools/call", { name: "launch_child", arguments: {} });
+  await wait(700);
+  await ops.start();
+  assert.equal((await call).result.content[0].text, '{"isDone":true}');
+  p.close();
+  await ops.stop();
+});
+
+test("Selo Ops dies on a call it received: a GET is asked again, a POST never sent twice and said uncertain", async () => {
+  const dying = (req, res, got) => {
+    if (req.url === "/v1/agent-tools") return res.writeHead(200).end(JSON.stringify(catalogue));
+    if (req.method === "POST" || got.filter((g) => g === "GET list_projects").length === 1) return req.socket.destroy();
+    res.writeHead(200).end("[]");
+  };
+  const ops = restarting(dying);
+  await ops.start();
+  const p = proxy({ SELO_OPS_URL: ops.url() });
+  await p.rpc("tools/list");
+  assert.equal((await p.rpc("tools/call", { name: "list_projects" })).result.content[0].text, "[]");
+  const post = await p.rpc("tools/call", { name: "launch_child", arguments: {} });
+  assert.equal(post.result.isError, true);
+  assert.match(post.result.content[0].text, /may have been done/);
+  await wait(1_200);
+  assert.deepEqual(ops.got.slice(1), ["GET list_projects", "GET list_projects", "POST launch_child"]);
+  p.close();
+  await ops.stop();
+});
+
+test("a 503 with Retry-After (the API bound, not started yet) is asked again, a tool's own 503 given as it is", async () => {
+  const opening = (req, res, got) => {
+    if (req.url === "/v1/agent-tools") return res.writeHead(200).end(JSON.stringify(catalogue));
+    if (req.url.endsWith("/refused")) return res.writeHead(503).end('{"title":"busy"}');
+    if (got.filter((g) => g === "POST launch_child").length === 1) return res.writeHead(503, { "Retry-After": "1" }).end();
+    res.writeHead(201).end("{}");
+  };
+  const ops = restarting(opening);
+  await ops.start();
+  const p = proxy({ SELO_OPS_URL: ops.url() });
+  await p.rpc("tools/list");
+  assert.deepEqual((await p.rpc("tools/call", { name: "launch_child" })).result, { content: [{ type: "text", text: "{}" }] });
+  const own = await p.rpc("tools/call", { name: "refused" });
+  assert.deepEqual([own.result.isError, own.result.content[0].text], [true, '{"title":"busy"}']);
+  assert.equal(ops.got.filter((g) => g === "POST refused").length, 1);
+  p.close();
+  await ops.stop();
+});
+
+test("a tool the catalogue marks loads with its session, the others stay deferred", async () => {
+  const marked = { tools: [{ ...catalogue.tools[0], isAlwaysLoaded: true }, { ...catalogue.tools[1], isAlwaysLoaded: false }] };
+  const ops = restarting((req, res) => res.writeHead(200).end(JSON.stringify(marked)));
+  await ops.start();
+  const p = proxy({ SELO_OPS_URL: ops.url() });
+  const { tools } = (await p.rpc("tools/list")).result;
+  assert.deepEqual(tools.map((t) => t._meta), [{ "anthropic/alwaysLoad": true }, undefined]);
+  p.close();
+  await ops.stop();
+});
+
+test("Selo Ops too long to answer: a POST is said uncertain, a GET is not", async () => {
+  const mute = (req, res) => (req.url === "/v1/agent-tools" ? res.writeHead(200).end(JSON.stringify(catalogue)) : undefined);
+  const ops = restarting(mute);
+  await ops.start();
+  const p = proxy({ SELO_OPS_URL: ops.url(), SELO_OPS_CALL_MS: "500" });
+  await p.rpc("tools/list");
+  const text = async (name) => (await p.rpc("tools/call", { name, arguments: {} })).result.content[0].text;
+  assert.match(await text("launch_child"), /may have been done/);
+  assert.doesNotMatch(await text("list_projects"), /may have been done/);
+  assert.equal(ops.got.filter((g) => g === "POST launch_child").length, 1);
+  p.close();
+  await ops.stop();
 });

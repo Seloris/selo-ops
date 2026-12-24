@@ -25,7 +25,7 @@ export function runStepOf(run: RunFacts | null): "framing" | "building" {
 
 export type StepObservation = {
   run: RunFacts | null;
-  // Its work landed (`project` BR-11), or, committed on the base branch, its job done.
+  // Its job done and its work on the base branch, no landing entry of it waiting.
   isMerged: boolean;
   // When the landing entry holding its work became ready; null while none waits.
   waitingSince: string | null;
@@ -35,11 +35,11 @@ export type StepObservation = {
 // `session` BR-91, BR-92: the step a session reached after this observation, never backwards but by a return from
 // « Review »: a new run of the session (a correction, a reply, the dev agent's) takes it back to « Construction », one
 // more return counted; « Review » again only once an entry registered after that return waits; and by a plan's review,
-// back in « Cadrage ».
+// back in « Cadrage »; and by a « Mergé » read while its work's entry still waits, back in « Review ».
 export function nextStep(sessionId: string, prev: SessionStepRow | undefined, o: StepObservation): SessionStepRow {
   const at = new Date(o.now);
   const returns = prev?.returns ?? 0;
-  if (prev?.step === "merged") return prev;
+  if (prev?.step === "merged") return o.waitingSince === null ? prev : { sessionId, step: "review", returns, runId: o.run?.id ?? null, since: at };
   // A framing run (a blueprint, a grill, a mockup) commits on the base branch before any build: never its work merged.
   const isBuilt = (prev?.step === "building" || prev?.step === "review" || runStepOf(o.run) === "building") && !FRAMING_SKILLS.has(o.run?.skill ?? "");
   if (o.isMerged && isBuilt) return { sessionId, step: "merged", returns, runId: prev?.runId ?? null, since: at };

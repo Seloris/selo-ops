@@ -9,7 +9,7 @@ import { createVault } from "../../src/features/life/life.vault.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
-import { createTestContext } from "../setup.js";
+import { createRepoTemplate, createTestContext } from "../setup.js";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
@@ -23,8 +23,7 @@ function configure(dir: string) {
 
 // `life` BR-04, BR-06: a vault cloned from a local bare repository standing for GitHub, never a real remote; its first note
 // in `LifeOS`, or at its root as in a vault of before (`life` BR-10).
-function createVaultRepos({ isAtRoot = false } = {}) {
-  const base = mkdtempSync(join(tmpdir(), "selo-ops-vault-"));
+function makeVaultRepos(base: string, first: string) {
   const origin = join(base, "origin.git");
   git(base, "init", "-q", "--bare", origin);
   git(origin, "symbolic-ref", "HEAD", "refs/heads/main");
@@ -33,12 +32,21 @@ function createVaultRepos({ isAtRoot = false } = {}) {
   git(dir, "symbolic-ref", "HEAD", "refs/heads/main");
   configure(dir);
   // A first commit pushed, so that the remote branch exists.
-  const first = isAtRoot ? "Accueil.md" : "LifeOS/Accueil.md";
   mkdirSync(dirname(join(dir, first)), { recursive: true });
   writeFileSync(join(dir, first), "Bienvenue\n");
   git(dir, "add", first);
   git(dir, "commit", "-q", "-m", "start");
   git(dir, "push", "-q", "origin", "HEAD");
+}
+const copyVault = createRepoTemplate((base) => makeVaultRepos(base, "LifeOS/Accueil.md"));
+const copyVaultOfBefore = createRepoTemplate((base) => makeVaultRepos(base, "Accueil.md"));
+
+function createVaultRepos({ isAtRoot = false } = {}) {
+  const base = mkdtempSync(join(tmpdir(), "selo-ops-vault-"));
+  (isAtRoot ? copyVaultOfBefore : copyVault)(base);
+  const origin = join(base, "origin.git");
+  const dir = join(base, "vault");
+  git(dir, "remote", "set-url", "origin", origin);
   const clone = (name: string) => {
     const other = join(base, name);
     git(base, "clone", "-q", origin, other);

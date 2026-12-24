@@ -8,6 +8,15 @@
 //       keeping its blueprint and changelog when the flag is absent (a re-squash registers again with no flag);
 //       under the manifest's `changelog: fragments | fragments-keep`, the changelog is the entries of the worktree's
 //       fragment (.planning/changelog.d/{worktree}.md) at HEAD when it has one; refused on the checkout of the base branch
+//   finish {worktree path} [--message {file}] [--blueprint {path}] [--changelog {line}]  the end of a work, from its
+//       worktree: the base branch merged when it moved, the blueprint's delta checked, the branch squashed under the
+//       message (the file's first line the subject, the rest the body) and registered as `add` does; never lands. It
+//       squashes only once nothing is left to do; else it prints what is, and is run again after: exit 7 (`todo`), the
+//       `suites` of the work's components the merge changed, the `delta` still to apply (spec-check --merge's report;
+//       `ok` false: a line in conflict or missing), `message: missing`; exit 3, the merge's `conflicts` (the worktree left
+//       mid-merge, to resolve and `git add`) or `duplicates`; exit 5, `files` not committed; exit 1, the main checkout,
+//       a detached project (two commits: by hand), a message whose `Spec:` line is absent, pending or cites an unknown
+//       id, a malformed fragment. It holds no memory: a suite owed is the caller's to run before the second call
 //   companion {worktree path}  a detached project's: the companion's worktree at {worktree}/.selo, on the worktree's
 //       branch, added from the base checkout's .selo/ (from a worktree's session too); already there: said
 //   home {vault} {folder} [--existing]  setup detached's record of a project's home in the person's vault (`project`
@@ -31,7 +40,7 @@
 //       to resolve and `git add`; run it again after), then squashes the branch again onto the base (`reset --soft` +
 //       one commit: the entry's subject and body, the ids `spec-check --renumber` moved renamed in its Spec: line, the
 //       note appended; the files it wrote staged) and registers it again as `add` does
-//   free {worktree}           the test queue (rules-landing.md, A branch under test): its worktree and, detached, its
+//   free {worktree}           the test queue (rules-under-test.md): its worktree and, detached, its
 //       companion's removed, both branches kept, the entry's `freedAt` set, so the main checkout can take the branch.
 //       Never forced: a file not committed (exit 5, `files`), a branch moved since its entry (4), a merge under way, a
 //       live run or session, a lock not provably stale (1, the reason). Already freed: said
@@ -66,7 +75,7 @@
 //       remove is kept, said, not an error.
 //       Prints a JSON array, one result per name tried; exit 3 conflict (duplicate ids included), 4 branch moved,
 //       5 dirty files, 6 missing entry, 1 any other error (a malformed fragment included).
-// A detached project (rules.md, A detached project): the worktree's companion (`{worktree}/.selo`, on the same branch)
+// A detached project (rules-detached.md): the worktree's companion (`{worktree}/.selo`, on the same branch)
 // is squashed too; `add` records its commit as the entry's `companion` ({branch, sha, subject, body, files}, null
 // when its branch adds nothing) and reads the fragment from it; `resync` merges both branches before squashing either;
 // `land` checks both, commits the project's squash, then the companion's in the base checkout's `.selo/` with a last
@@ -87,7 +96,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { companionBranchOf, findRoot, headBranch, HOME_RECORD, homeRecord, MANIFEST_FILE, readManifest, SELO_HOME, VAULT_DIR } from "./manifest.mjs";
 import { isLive, normRoot, readSlots, seloDir, withLock } from "./slots.mjs";
-import { checkSpec, renumberLine } from "./spec-check.mjs";
+import { checkSpec, parseBlueprint, renumberLine, specPath } from "./spec-check.mjs";
 import { liveSession, normalize, worktreeUnlock } from "./worktree-unlock.mjs";
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -126,8 +135,8 @@ export const list = (cwd = process.cwd()) => {
 };
 
 // The project's changelog mode (the manifest of the project holding `cwd`) and its paths from the repository's top,
-// with the components that have a `land` command (`path` from the top, `dir` absolute). A detached project (rules.md,
-// A detached project): the project's repository holds no changelog (mode `file`, no fragment); `companion` is its selo
+// with the components that have a `land` command (`path` from the top, `dir` absolute). A detached project (rules-detached.md):
+// the project's repository holds no changelog (mode `file`, no fragment); `companion` is its selo
 // home's repository (`top` the clone's, `base` its base branch), holding the changelog and the fragments under the
 // project's folder of a shared companion (`project` BR-28), else at its top.
 const changelogOf = (top, cwd) => {
@@ -366,7 +375,7 @@ export const remove = (worktree, cwd = process.cwd()) => {
 };
 
 // land: step 4, from the checkout that holds the base branch. Each failed check is a LandError with its exit code.
-export const EXIT = { conflict: 3, moved: 4, dirty: 5, missing: 6 };
+export const EXIT = { conflict: 3, moved: 4, dirty: 5, missing: 6, todo: 7 };
 class LandError extends Error {
   constructor(code, message, extra = {}) {
     super(message);
@@ -374,7 +383,7 @@ class LandError extends Error {
   }
 }
 
-// ---- The test queue (rules-landing.md, A branch under test): a registered branch tested in the main checkout ----
+// ---- The test queue (rules-under-test.md): a registered branch tested in the main checkout ----
 
 const lines = (out) => out.split(/\r?\n/).filter(Boolean);
 const isMain = (top) => normalize(git(top, "rev-parse", "--absolute-git-dir")) === normalize(git(top, "rev-parse", "--path-format=absolute", "--git-common-dir"));
@@ -825,9 +834,12 @@ const renumberLog = (wt) => {
   return { path, renumbers, written: new Set(renumbers.flatMap((r) => r.files ?? [])) };
 };
 
+// The base branch's commit, read once for the merge and the squash: on its name, a commit landed in between would be reverted.
+const tipOf = (repo, branch) => git(repo, "rev-parse", "--verify", `refs/heads/${branch}^{commit}`);
+
 // One repository of a resync: checks and merge now; the squash it returns runs once every side merged.
 const prepareResync = (wt, entry, note) => {
-  const base = `refs/heads/${entry.baseBranch}`;
+  const base = tipOf(wt, entry.baseBranch);
   const unmerged = () => lines(git(wt, "diff", "--name-only", "--diff-filter=U"));
   const contains = () => tryGit(wt, "merge-base", "--is-ancestor", base, "HEAD").status === 0;
   const rev = (r) => tryGit(wt, "rev-parse", "-q", "--verify", r);
@@ -879,6 +891,108 @@ const squashAgain = (wt, entry, note, base, { path, renumbers, written }) => {
     throw e;
   }
   rmSync(path, { force: true });
+};
+
+// ---- finish: the end of a work in its worktree (rules-landing.md, The landing, steps 1 to 3) ----
+
+const SPEC_CHECK = fileURLToPath(new URL("./spec-check.mjs", import.meta.url));
+
+// The message file: its first line, then the rest; null when none is given.
+const messageOf = (path) => {
+  if (!path) return null;
+  const [subject, ...rest] = readFileSync(resolve(path), "utf8").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").split("\n");
+  if (!subject.trim()) throw new Error(`${path}: its first line, the subject, is empty`);
+  return { subject: subject.trim(), body: rest.join("\n").trim() };
+};
+
+// The base branch merged into the worktree's, or a merge under way concluded; the files it brought.
+const syncBase = (top, base) => {
+  const side = { repo: top, prefix: "" };
+  const state = midState(top);
+  if (state && state !== "mid-merge") throw new Error(`${normRoot(top)} is ${state}`);
+  if (state) {
+    const conflicts = unmergedIn(side);
+    if (conflicts.length) throw new LandError("conflict", `unresolved conflicts: ${conflicts.join(", ")}`, { conflicts });
+  }
+  refuseDirty("the worktree", uncommitted(top).filter((f) => !state || f.unstaged));
+  const before = git(top, "rev-parse", "HEAD");
+  if (state) git(top, "commit", "--no-edit");
+  // The base may have moved since a merge under way began.
+  if (tryGit(top, "merge-base", "--is-ancestor", base, "HEAD").status !== 0) {
+    const merge = tryGit(top, "merge", "--no-ff", "--no-edit", base);
+    if (merge.status !== 0) {
+      const conflicts = unmergedIn(side);
+      if (conflicts.length) throw new LandError("conflict", `conflicts: ${conflicts.join(", ")}`, { conflicts });
+      throw new Error(merge.stderr.trim() || merge.stdout.trim() || "git merge failed");
+    }
+  }
+  return lines(git(top, "diff", "--name-only", "--no-renames", before, "HEAD"));
+};
+
+// What the message's `Spec:` line says, against the sheets as they are.
+const checkSpecLine = (body, root, isCode) => {
+  const line = /^[ \t]*Spec:[ \t]*(.+)$/m.exec(body)?.[1].trim();
+  if (!line) {
+    if (isCode) throw new Error("the message has no `Spec:` line");
+    return;
+  }
+  if (/^pending\b/.test(line)) throw new Error("the message's `Spec:` line is still pending: the final ids are spec-check --merge's specLine");
+  if (/^none\b/.test(line)) return;
+  for (const group of line.split("·")) {
+    const [slug, ...marks] = group.trim().split(/\s+/);
+    const sheet = specPath(slug, root);
+    if (!existsSync(sheet)) throw new Error(`the message's \`Spec:\` line: no spec ${slug}`);
+    const { missing } = checkSpec(readFileSync(sheet, "utf8"), marks.map((m) => m.replace(/^[+~-]/, "")).filter((id) => /^(?:FR|BR|US|Q)-\d+$/.test(id)));
+    if (missing.length) throw new Error(`the message's \`Spec:\` line: ${missing.map((id) => `${slug} ${id}`).join(", ")} not in the sheet`);
+  }
+};
+
+export const finish = async (path, { message: messageFile, blueprint, changelog } = {}) => {
+  const top = git(path, "rev-parse", "--show-toplevel");
+  if (isMain(top)) throw new Error(`${normRoot(top)} is the main checkout: finish ends a work in its worktree`);
+  const root = findRoot(resolve(path));
+  if (!root) throw new Error(`no selo project at ${path}`);
+  const manifest = readManifest(root);
+  if (manifest.detached) throw new Error("a detached project lands two commits: rules-landing.md, The landing, steps 1 to 3 by hand, then `add`");
+  const message = messageOf(messageFile);
+  const plan = blueprint && resolve(root, blueprint);
+  if (plan && !existsSync(plan)) throw new Error(`no blueprint at ${blueprint}`);
+  const base = tipOf(top, manifest.baseBranch);
+
+  const brought = syncBase(top, base);
+  const files = lines(git(top, "diff", "--name-only", "--no-renames", `${base}...HEAD`));
+  if (!files.length) throw new Error(`the branch adds nothing to ${manifest.baseBranch}`);
+  const pre = relative(top, root).replace(/\\/g, "/");
+  const holds = (c, list) => list.some((f) => f.startsWith(`${[pre, c.path].filter(Boolean).join("/")}/`));
+  const touched = manifest.components.filter((c) => holds(c, files));
+  const suites = touched.filter((c) => c.commands.test && holds(c, brought)).map((c) => ({ component: c.name, path: c.path, test: c.commands.test }));
+  let delta = null;
+  try {
+    const duplicates = files
+      .filter((f) => SHEET.test(f) && existsSync(join(top, f)))
+      .map((f) => ({ file: f, ids: checkSpec(readFileSync(join(top, f), "utf8")).duplicates }))
+      .filter((d) => d.ids.length);
+    if (duplicates.length) throw new LandError("conflict", `duplicate ids: ${duplicates.map((d) => `${d.file} ${d.ids.join(" ")}`).join(" · ")}`, { duplicates });
+    if (plan && !parseBlueprint(readFileSync(plan, "utf8")).merged) {
+      const out = spawnSync(process.execPath, [SPEC_CHECK, "--merge", plan], { cwd: root, encoding: "utf8" });
+      if (!out.stdout.trim()) throw new Error(out.stderr.trim() || "spec-check --merge failed");
+      delta = JSON.parse(out.stdout);
+    }
+  } catch (e) {
+    // The merge is made: the next call brings nothing, and would not say them.
+    throw suites.length ? Object.assign(e, { suites }) : e;
+  }
+  const worktree = basename(top);
+  if (suites.length || delta || !message) return { worktree, action: "todo", ...(suites.length && { suites }), ...(delta && { delta }), ...(!message && { message: "missing" }) };
+
+  checkSpecLine(message.body, root, touched.length > 0);
+  // `register` would throw on it once the branch is squashed.
+  const cl = changelogOf(top, root);
+  const fragment = cl.mode === "file" ? null : tryGit(top, "show", `HEAD:${cl.fragment(worktree)}`);
+  if (fragment?.status === 0) fragmentEntries(fragment.stdout, cl.fragment(worktree));
+  // The message is written after any `--renumber`: its ids are final, the log of the renames only goes.
+  squashAgain(top, message, null, base, { ...renumberLog(top), renumbers: [], written: new Set() });
+  return { action: "registered", ...(await register(root, top, { base: manifest.baseBranch, blueprint, changelog })) };
 };
 
 // The worktree and its branch removed after the landing, never forced; kept, with the reason, when a session still
@@ -988,7 +1102,7 @@ export const teamBody = (body) => (/^[ \t]*(?:Spec|Code):/m.test(body ?? "") ? "
 
 // `chain` (a dry run of several names): per base branch, the commit the names checked before would leave.
 // A detached project's entry lands its companion's branch after the project's, in the base checkout's companion, its
-// message ending with `Code: {the project's commit}` (rules.md, A detached project); both sides are checked before
+// message ending with `Code: {the project's commit}` (rules-detached.md); both sides are checked before
 // either commits, so a companion conflict stops the landing as a project conflict does.
 export const landOne = async (name, { yes = false, cwd = process.cwd(), home = claudeHome(), chain = {} } = {}) => {
   const top = git(cwd, "rev-parse", "--show-toplevel");
@@ -1086,18 +1200,18 @@ export const land = async (names, options = {}) => {
 };
 
 const usage = () => {
-  process.stderr.write("usage: node landing.mjs add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}] | companion {worktree path} | home {vault} {folder} [--existing] | folder {companion path} {name} | list | show {worktree} | landing {worktree} | remove {worktree} | fail {worktree} {reason} | prune | resync {worktree} [--note {text}] | free {worktree} | restore {worktree} | test {worktree} | untest {worktree} [--abort] | land {worktree}… [--yes]\n");
+  process.stderr.write("usage: node landing.mjs add {worktree path} --base {baseBranch} [--blueprint {path}] [--changelog {line}] | finish {worktree path} [--message {file}] [--blueprint {path}] [--changelog {line}] | companion {worktree path} | home {vault} {folder} [--existing] | folder {companion path} {name} | list | show {worktree} | landing {worktree} | remove {worktree} | fail {worktree} {reason} | prune | resync {worktree} [--note {text}] | free {worktree} | restore {worktree} | test {worktree} | untest {worktree} [--abort] | land {worktree}… [--yes]\n");
   process.exit(2);
 };
 
-const options = (args) => {
+const options = (args, first = "base") => {
   const o = {};
   for (let i = 0; i < args.length; i += 2) {
-    const key = { "--base": "base", "--blueprint": "blueprint", "--changelog": "changelog" }[args[i]];
+    const key = { [`--${first}`]: first, "--blueprint": "blueprint", "--changelog": "changelog" }[args[i]];
     if (!key || args[i + 1] === undefined) usage();
     o[key] = args[i + 1];
   }
-  if (!o.base) usage();
+  if (first === "base" && !o.base) usage();
   return o;
 };
 
@@ -1139,6 +1253,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   const run = {
     add: () => arg && add(arg, options(rest)),
+    finish: () => arg && !arg.startsWith("-") && finish(arg, options(rest, "message")),
     companion: () => arg && !rest.length && companion(arg),
     home: () => arg && (rest.length === 1 || (rest.length === 2 && rest[1] === "--existing")) && recordHome(process.cwd(), arg, rest[0], { existing: rest[1] === "--existing" }),
     folder: () => arg && rest.length === 1 && folder(arg, rest[0]),
@@ -1157,10 +1272,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const result = await run();
     if (!result) usage();
     process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+    // As `git commit` prints it: selo-feed reads the session's commit from it.
+    if (result.action === "registered") process.stderr.write(`[${result.branch} ${result.sha}] ${result.subject}\n`);
+    if (result.action === "todo") process.exitCode = EXIT.todo;
   } catch (e) {
     const reason = e.stderr?.toString().trim() || e.message;
-    if (["add", "free", "restore", "test", "untest"].includes(command)) process.stdout.write(JSON.stringify({ worktree: arg, action: e.conflicts ? "conflict" : "refused", reason, ...(e.files && { files: e.files }), ...(e.conflicts && { conflicts: e.conflicts }) }, null, 2) + "\n");
-    process.stderr.write(`landing: ${reason}\n`);
+    if (["add", "finish", "free", "restore", "test", "untest"].includes(command)) process.stdout.write(JSON.stringify({ worktree: arg, action: e.conflicts || e.duplicates ? "conflict" : "refused", reason, ...(e.files && { files: e.files }), ...(e.conflicts && { conflicts: e.conflicts }), ...(e.duplicates && { duplicates: e.duplicates }), ...(e.suites && { suites: e.suites }) }, null, 2) + "\n");
+    process.stderr.write(`landing: ${reason}${e.suites ? ` · suites owed: ${e.suites.map((s) => s.component).join(", ")}` : ""}\n`);
     process.exit(e.exitCode ?? 1);
   }
 }

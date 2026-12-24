@@ -1,11 +1,7 @@
-import { GUIDED_BACK, GUIDED_FRESH, GUIDED_RESUMING, LAUNCH_FAILED, LAUNCH_MERGED, LAUNCH_OPEN } from "../../src/seed/demo.guided.js";
-import { mkdtempSync } from "node:fs";
+import { GUIDED_BACK, GUIDED_FRESH, GUIDED_RESUMING } from "../../src/seed/demo.guided.js";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
-import { createApp } from "../../src/app.js";
-import { migrateDatabase, openDatabase } from "../../src/db/client.js";
+import { beforeAll, describe, expect, it } from "vitest";
 import { bugsResponseSchema } from "../../src/features/bugs/bugs.schema.js";
 import { landedPrDetailSchema, landedPrsResponseSchema, prFilesResponseSchema, projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { pluginVersionsSchema } from "../../src/features/plugin-versions/plugin-versions.schema.js";
@@ -21,47 +17,21 @@ import { todosResponseSchema } from "../../src/features/todos/todos.schema.js";
 import { lifeSchema, notesResponseSchema } from "../../src/features/life/life.schema.js";
 import { notificationsSchema } from "../../src/features/push/push.schema.js";
 import { usageQuotasSchema } from "../../src/features/usage/usage.schema.js";
-import { seedDemo } from "../../src/seed/demo.js";
-import { createDemoEstimator } from "../../src/seed/demo.todos.js";
-import { createDemoLauncher, createDemoPusher, createDemoStopper, createDemoTranscriber, createDemoUsageReader, DEMO_TRANSCRIPTION, demoFolderOpener } from "../../src/seed/demo.launcher.js";
-import { createTestClock } from "../setup.js";
-import { seedDemoServers } from "../../src/seed/demo.servers.js";
-import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
-import { normRoot } from "../../src/features/sessions/sessions.outside.js";
-import { serversResponseSchema } from "../../src/features/servers/servers.schema.js";
-import { appsResponseSchema } from "../../src/features/apps/apps.schema.js";
-import { createDemoSettingsOverview } from "../../src/seed/demo.settings.js";
+import { DEMO_TRANSCRIPTION } from "../../src/seed/demo.launcher.js";
 import { settingsOverviewSchema } from "../../src/features/projects/projects.schema.js";
 import { projectSettingsSchema } from "../../src/features/settings/settings.schema.js";
+import { demoApp } from "./demo.fixture.js";
 
-async function demoApp() {
-  const dir = mkdtempSync(join(tmpdir(), "selo-ops-demo-test-"));
-  const folders = {
-    opsDir: join(dir, "selo"),
-    claudeSessionsDir: join(dir, "claude", "sessions"),
-    claudeProjectsDir: join(dir, "claude", "projects"),
-    claudePluginsFile: join(dir, "claude", "plugins", "installed_plugins.json"),
-    claudeSettingsFile: join(dir, "claude", "settings.json"),
-    codeDir: join(dir, "code"),
-    scratchDir: join(dir, "scratch"),
-    bugsDir: join(dir, "scratch", "bugs"),
-    attachmentsDir: join(dir, "attachments"),
-  };
-  const db = openDatabase();
-  await migrateDatabase(db);
-  const clock = createTestClock();
-  await seedDemo(db, clock, folders);
-  const servers = await seedDemoServers(normRoot(folders.codeDir), clock.now().getTime(), createAppSettingsRepository(db));
-  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
-}
-
-// Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
+// What the demo holds, read from one seeded demo: a test that writes goes to `demo.sessions.test.ts` or
+// `demo.projects.test.ts`, which seed one each.
 describe("demo", { timeout: 30_000 }, () => {
+  let app: Awaited<ReturnType<typeof demoApp>>;
+  beforeAll(async () => {
+    app = await demoApp();
+  }, 60_000);
+
   // `session` BR-103: the working times the browser test reads.
   it("seeds a working time that counts live and one that stands still", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
     const workedOf = (id: string) => sessions.find((s) => s.id.startsWith(id));
@@ -73,9 +43,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   // `session` BR-93, `project` BR-20: the reviews the browser test reads.
   it("seeds a functional review with its points, a code review, a plan, a « Terminé » with its reason, and two held entries", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const { sessions, projects } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
     const atelier = projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body).projects.find((p) => p.name === "atelier-web")!;
@@ -101,37 +68,8 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(code.landingEntry?.sha).toBe(code.commits.at(-1)?.sha);
   });
 
-  // `session` BR-109, BR-110, sessions-live FR-245, FR-246: the launched reviews the browser test reads.
-  it("offers a guided review on a work not merged, on a merged one and on a failed one, each prepared without Claude Code", async () => {
-    // Arrange
-    const app = await demoApp();
-    const read = async () => sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body).sessions;
-    const pick = (sessions: Awaited<ReturnType<typeof read>>, id: string) => sessions.find((s) => s.id === id)!;
-    const offered = await read();
-
-    // Act
-    await request(app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
-    const enabled = await read();
-    for (const id of [LAUNCH_OPEN, LAUNCH_MERGED, LAUNCH_FAILED]) await request(app).put(`/v1/sessions/${id}/launched-review`).send({ runId: pick(enabled, id).runId }).expect(202);
-    const ready = async (id: string) => pick(await read(), id);
-
-    // Assert
-    expect([LAUNCH_OPEN, LAUNCH_MERGED, LAUNCH_FAILED].map((id) => pick(offered, id).guidedLaunch)).toEqual([{ block: "cli_off" }, { block: "cli_off" }, { block: "cli_off" }]);
-    expect(pick(offered, LAUNCH_FAILED).launchedReview).toMatchObject({ state: "failed", failure: "timeout", isMerged: true });
-    expect([LAUNCH_OPEN, LAUNCH_MERGED, LAUNCH_FAILED].map((id) => pick(enabled, id).guidedLaunch)).toEqual([{ block: null }, { block: null }, { block: null }]);
-    await vi.waitFor(async () => {
-      expect((await ready(LAUNCH_OPEN)).launchedReview).toMatchObject({ state: "ready", isMerged: false, fileCount: 3 });
-      expect((await ready(LAUNCH_MERGED)).launchedReview).toMatchObject({ state: "ready", isMerged: true, fileCount: 1 });
-      expect((await ready(LAUNCH_FAILED)).launchedReview).toMatchObject({ state: "ready", isMerged: true, fileCount: 1 });
-    }, { timeout: 20_000, interval: 200 });
-    expect((await ready(LAUNCH_MERGED)).guidedReview?.files).toMatchObject([{ path: "web/src/features/catalog/ui/SortMenu.tsx", kind: "changed", line: "Ajoute le tri par nouveauté, choisi par défaut." }]);
-  });
-
   // `session` BR-96 to BR-99, sessions-live FR-224 to FR-228: the guided reviews the browser test reads.
   it("seeds a guided review not read yet, one back after a comment and one at work on two", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
     const statesOf = (id: string) => sessions.find((s) => s.id === id)?.guidedReview?.files.map((f) => f.state);
@@ -154,9 +92,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("seeds an open question sheet, a closed one, an unreadable one and a dev agent's, each on a session it lists", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const { sessions, questionSheets } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
 
@@ -173,58 +108,10 @@ describe("demo", { timeout: 30_000 }, () => {
     }
   });
 
-  // `servers` FR-01 to FR-13: the mockup's states on the demo's projects, its actions on its fakes only.
-  it("seeds servers of every state the servers page shows, and its start rewrites its own records", async () => {
-    // Arrange
-    const app = await demoApp();
-
-    // Act
-    const body = serversResponseSchema.parse((await request(app).get("/v1/servers").expect(200)).body);
-    const byName = new Map(body.projects.map((p) => [p.name, p]));
-    const atelier = byName.get("atelier-web");
-    const sizeGuide = atelier?.checkouts.find((c) => c.worktree === "size-guide");
-    await request(app).post(`/v1/servers/${atelier?.id ?? ""}/start`).send({ checkout: sizeGuide?.root, names: ["api"] }).expect(204);
-    const after = serversResponseSchema.parse((await request(app).get("/v1/servers").expect(200)).body);
-
-    // Assert
-    const servers = body.projects.flatMap((p) => p.checkouts.flatMap((c) => c.servers));
-    expect(new Set(servers.map((s) => s.state))).toEqual(new Set(["running", "starting", "crashed", "stopped"]));
-    expect(servers.some((s) => s.foreign !== null)).toBe(true);
-    expect(servers.some((s) => s.isDemo)).toBe(true);
-    expect(servers.some((s) => s.givenUp !== null)).toBe(true);
-    expect(servers.some((s) => s.startedBy?.kind === "session")).toBe(true);
-    expect(byName.get("selo-ops")?.checkouts[0]?.desktopPorts).toEqual([3900, 3901]);
-    expect(byName.get("harbor-mobile")).toMatchObject({ fixedPorts: true, seenServices: [expect.objectContaining({ isRunning: true })] });
-    expect(byName.get("ledger-api")?.manifest).toBe("missing");
-    expect(atelier?.services[0]).toMatchObject({ name: "mailpit", state: "stopped" });
-    expect(body.crashedCount).toBeGreaterThan(0);
-    const restarted = after.projects.find((p) => p.name === "atelier-web")?.checkouts.find((c) => c.worktree === "size-guide")?.servers.find((s) => s.name === "api");
-    expect(restarted?.state).toBe("running");
-  });
-
-  // `apps` FR-01 to FR-05: the demo's fronts as apps, two of them shown, started on the fake runner.
-  it("seeds the fronts of the base checkouts as apps, two shown, and starts one on its fakes", async () => {
-    // Arrange
-    const app = await demoApp();
-
-    // Act
-    const { apps } = appsResponseSchema.parse((await request(app).get("/v1/apps").expect(200)).body);
-    const front = apps.find((a) => a.projectName === "harbor-mobile" && a.component === "frontoffice");
-    await request(app).post(`/v1/apps/${front?.projectId ?? ""}/frontoffice/start`).expect(204);
-    const after = appsResponseSchema.parse((await request(app).get("/v1/apps").expect(200)).body).apps;
-
-    // Assert
-    expect(apps.map((a) => `${a.projectName}/${a.component}`).sort()).toEqual(["atelier-web/web", "harbor-mobile/backoffice", "harbor-mobile/frontoffice", "selo-ops/web"]);
-    expect(apps.filter((a) => a.isShown).map((a) => [a.component, a.name]).sort()).toEqual([["frontoffice", "Harbor client"], ["web", null]]);
-    expect(apps.find((a) => a.component === "backoffice")?.isLocked).toBe(true);
-    expect(after.find((a) => a.component === "frontoffice")?.state).toBe("running");
-  });
-
   // `projects` FR-38: the places « Réglages du projet » reads, a forced « Ports fixes » on the detached project and a set B,
   // ignored by git, on an attached one.
   it("gives each project's settings overview in the shape the API validates, its local settings file read from disk", async () => {
     // Arrange
-    const app = await demoApp();
     const { projects } = projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body);
     const idOf = (name: string) => projects.find((p) => p.name === name)!.id;
 
@@ -244,27 +131,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(atelierSettings.warning).toBeNull();
   });
 
-  it("suggests a ticket and sizes a to-do without Claude Code, in the shape the API validates", async () => {
-    // Arrange
-    const app = await demoApp();
-    const project = projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body).projects[0];
-    const path = `/v1/projects/${project?.id ?? ""}`;
-
-    // Act
-    const suggestion = await request(app).post(`${path}/tickets/suggest`).send({ text: "le compteur reste à 0" });
-    const added = await request(app).post(`${path}/todos`).send({ title: "Trier la liste" });
-
-    // Assert
-    expect([suggestion.status, (suggestion.body as { type: string }).type]).toEqual([200, "bug"]);
-    expect(added.status).toBe(201);
-    const sizeOf = async () => todosResponseSchema.parse((await request(app).get(`${path}/todos`).expect(200)).body).items.find((i) => i.title === "Trier la liste")?.size;
-    await expect.poll(sizeOf).toBe("M");
-  });
-
   it("lists a bug of each case the bugs page shows, each found in a session it lists", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const { bugs, skippedFiles, isCliLaunchOn, seloOpsProject } = bugsResponseSchema.parse((await request(app).get("/v1/bugs").expect(200)).body);
     const sessions = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body).sessions;
@@ -280,9 +147,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("gives both usage quotas through its fake, never Claude (sessions-live FR-104)", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const quotas = usageQuotasSchema.parse((await request(app).get("/v1/usage")).body);
 
@@ -292,9 +156,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("transcribes a dictation with its seeded program and model, through its fake", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const settings = settingsSchema.parse((await request(app).get("/v1/settings")).body);
     const res = await request(app).post("/v1/transcribe").set("Content-Type", "audio/wav").send(Buffer.from("audio"));
@@ -307,9 +168,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("lists a session waiting on a permission, with the command to allow", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const res = await request(app).get("/v1/sessions");
 
@@ -320,35 +178,8 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(waiting[0]).toMatchObject({ isOutsideSelo: false, flow: "pilot", skill: "fastlane", permissionTool: expect.stringMatching(/\S/) });
   });
 
-  it("holds the phone mode on and every kind of wait the browser test answers, a second answer refused", async () => {
-    // Arrange
-    const app = await demoApp();
-
-    // Act
-    const remote = await request(app).get("/v1/remote");
-    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
-    const waits = sessions.flatMap((s) => s.waits);
-
-    // Assert
-    expect(remote.body).toMatchObject({ phone: true });
-    const held = waits.filter((w) => w.isWaiting);
-    expect(held.map((w) => w.kind).sort()).toEqual(["permission", "permission", "question", "question", "question"]);
-    expect(held.some((w) => w.questions?.some((q) => q.multiSelect))).toBe(true);
-    expect(held.some((w) => w.agentId !== null)).toBe(true);
-    const readOnly = waits.filter((w) => !w.isWaiting);
-    expect(readOnly.map((w) => [w.kind, w.waitUntil === null])).toEqual(expect.arrayContaining([["permission", true], ["question", true], ["question", false]]));
-    const single = held.find((w) => w.questions?.length === 1);
-    const session = sessions.find((s) => s.waits.includes(single!));
-    const body = { answers: { [single!.questions![0]!.question]: single!.questions![0]!.options[0]!.label } };
-    expect((await request(app).post(`/v1/sessions/${session!.id}/waits/${single!.stamp}/answer`).send(body)).status).toBe(204);
-    expect((await request(app).post(`/v1/sessions/${session!.id}/waits/${single!.stamp}/answer`).send(body)).status).toBe(409);
-  });
-
   // `session` BR-64: « Archivées » loads one older archived session on demand.
   it("holds sessions archived more than 3 days ago, out of the list, counted and given apart", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const list = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
     const older = olderArchivedSchema.parse((await request(app).get("/v1/sessions/archived")).body);
@@ -360,9 +191,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("shows every case of usage the browser test needs", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const res = await request(app).get("/v1/sessions");
 
@@ -381,26 +209,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(sessions.find((s) => s.id === "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58")?.model).toBe("claude-sonnet-5-5");
   });
 
-  it("updates ledger-api and refuses harbor-mobile, whose release train runs (`project` BR-44)", async () => {
-    // Arrange
-    const app = await demoApp();
-    await request(app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
-    const { projects } = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body);
-    const update = (name: string) => request(app).post(`/v1/projects/${projects.find((p) => p.name === name)?.id ?? ""}/selo-update`).send({ isAutoMode: false });
-
-    // Act
-    const ledger = await update("ledger-api");
-    const harbor = await update("harbor-mobile");
-
-    // Assert
-    expect(ledger.status).toBe(201);
-    expect([harbor.status, harbor.body.code]).toEqual([409, "landing_running"]);
-  });
-
   it("gives the selo plugins' versions against selo-ops' marketplace, sessions and projects behind (app FR-44)", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const res = await request(app).get("/v1/plugin-versions");
     const { projects } = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body);
@@ -422,9 +231,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("lists every exported session with its writer version, and selo installed at two versions", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const res = await request(app).get("/v1/sessions");
 
@@ -440,9 +246,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("holds an orchestrator with children waiting on the person, at work or done with a « Prêt » landing (`session` BR-38, sessions-live FR-178), and the free session embedded in it (BR-43)", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const res = await request(app).get("/v1/sessions");
 
@@ -460,9 +263,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("holds a release train launched by harbor-mobile's dev agent, under its dev agent, landing three worktrees (`session` BR-56, sessions-live FR-156)", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
 
@@ -475,9 +275,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("holds an orchestrator that is no dev agent, in ledger-api (`session` BR-39)", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const res = await request(app).get("/v1/sessions");
 
@@ -489,9 +286,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("records one bug monitor, named « bug-monitor », on a session of the export", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const res = await request(app).get("/v1/sessions");
 
@@ -503,7 +297,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   it("lists harbor-mobile's recettes, one per state, a report with each verdict and one « KO » handed", async () => {
     // Arrange
-    const app = await demoApp();
     const projects = projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body).projects;
     const harbor = projects.find((p) => p.name === "harbor-mobile");
 
@@ -523,9 +316,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("holds the three « Worker Vérificateur » sessions as ordinary ones, two of them archived", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const res = await request(app).get("/v1/sessions");
 
@@ -537,9 +327,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("shows an interactive pilot, an autonomous pilot on build and a job done with its next steps", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const res = await request(app).get("/v1/sessions");
 
@@ -553,9 +340,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("shows every blueprint state, a worktree's own blueprint and mockup, a project without planning and readable files", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const res = await request(app).get("/v1/projects");
 
@@ -588,7 +372,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   it("reads every demo project's landed PRs, a project with none of its own included (workbench FR-42)", async () => {
     // Arrange
-    const app = await demoApp();
     const { projects } = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body);
 
     // Act
@@ -600,7 +383,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   it("gives selo-ops landed PRs past one page, a folded-at-start file among them, and an open PR with its diff (workbench FR-26 to FR-28)", async () => {
     // Arrange
-    const app = await demoApp();
     const project = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "selo-ops");
     const id = project?.id ?? "";
 
@@ -621,7 +403,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   it("shows a file's committed and uncommitted diff", async () => {
     // Arrange
-    const app = await demoApp();
     const id = "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58";
 
     // Act
@@ -636,9 +417,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("seeds a settings file of its own, its selo settings at their defaults", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const res = await request(app).get("/v1/settings");
 
@@ -651,7 +429,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   it("seeds an answered and a failed question on a blueprint, their proposals two waiting and one settled of each outcome, on a research session, and a recette session", async () => {
     // Arrange
-    const app = await demoApp();
     const projects = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects;
     const project = projects.find((p) => p.name === "ledger-api");
     const harbor = projects.find((p) => p.name === "harbor-mobile");
@@ -678,9 +455,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("seeds a research of harbor-mobile to send to its dev agent and one of ledger-api sent already (sessions-live FR-231)", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
 
@@ -694,7 +468,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   it("seeds a bug reported from a session as a « Bug · Accepté » ticket of harbor-mobile, its links recorded", async () => {
     // Arrange
-    const app = await demoApp();
     const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "harbor-mobile");
 
     // Act
@@ -706,7 +479,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   it("seeds a ticket of harbor-mobile carried by an orchestrator, « Construction », its children done, at work and waiting, and one whose orchestrator waits (`ticket` BR-24, BR-25)", async () => {
     // Arrange
-    const app = await demoApp();
     const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "harbor-mobile");
 
     // Act
@@ -723,7 +495,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   it("seeds two harbor-mobile tickets whose launch waits behind another ticket's session, one never handed from the board (`ticket` BR-15)", async () => {
     // Arrange
-    const app = await demoApp();
     const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "harbor-mobile");
 
     // Act
@@ -736,7 +507,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   it("seeds a harbor-mobile ticket at each step of its session, one in its 2e passage (`session` BR-91, BR-92)", async () => {
     // Arrange
-    const app = await demoApp();
     const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "harbor-mobile");
 
     // Act
@@ -752,9 +522,6 @@ describe("demo", { timeout: 30_000 }, () => {
   });
 
   it("gives the stats every flow, two models, an undated part and weeks under all", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const all = statsResponseSchema.parse((await request(app).get("/v1/stats").query({ period: "all", tz: "Europe/Paris" })).body);
     const week = statsResponseSchema.parse((await request(app).get("/v1/stats").query({ tz: "Europe/Paris" })).body);
@@ -768,10 +535,8 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(week.totals.questions).toBeGreaterThan(0);
     expect(week.topSessions.length).toBeGreaterThan(0);
   });
-  it("offers a reply to its closed terminal session and refuses one to the session a terminal holds (`session` BR-54)", async () => {
-    // Arrange
-    const app = await demoApp();
 
+  it("offers a reply to its closed terminal session and refuses one to the session a terminal holds (`session` BR-54)", async () => {
     // Act
     const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
 
@@ -779,28 +544,10 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(sessions.find((s) => s.id === "6e2c9a14-3b7d-4f05-a8c1-d5e0b9f72a36")).toMatchObject({ isClosed: true, canReply: true, replyBlock: "cli_off" });
     expect(sessions.find((s) => s.id === "a3f8d061-9c2e-4b74-8d15-e7b0c4a92f58")).toMatchObject({ canReply: false, replyBlock: "cli_off" });
   });
-  it("cuts the turn of the working background session, or sends it a message now (sessions-live FR-151, FR-236)", async () => {
-    // Arrange
-    const id = "5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82";
-    const app = await demoApp();
-    await request(app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
-    const read = async () => sessionsListSchema.parse((await request(app).get("/v1/sessions")).body).sessions.find((s) => s.id === id);
-    const before = await read();
 
-    // Act
-    await request(app).post(`/v1/sessions/${id}/turn/stop`).expect(204);
-    const cut = await read();
-    const sent = await request(app).post(`/v1/sessions/${id}/queue/send`).send({ prompt: "Reprends par les tests" });
-
-    // Assert
-    expect(before).toMatchObject({ state: "working", replyBlock: "working", isInBackground: true });
-    expect(cut).toMatchObject({ state: "turn-ended", isStopped: false, isClosed: false, canReply: true });
-    expect(sent.status).toBe(204);
-  });
   // `session` BR-114: what the browser test reads of the references shown as pills.
   it("seeds a thread and a queued message citing known, archived and unknown tickets and sessions, and two open sessions of the same title", async () => {
     // Arrange
-    const app = await demoApp();
     const id = "3b6d9f12-5a8c-4e07-b1d4-7c0e2a5f8b69";
 
     // Act
@@ -828,7 +575,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   it("gives the CLI sessions b81e0c44 and 5c8a2e47 and the stuck launch a background process, and an App session none", async () => {
     // Arrange
-    const app = await demoApp();
     const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
 
     // Assert
@@ -838,7 +584,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   it("seeds a conversation of over 200 messages with each kind of part, and one for a session outside selo", async () => {
     // Arrange
-    const app = await demoApp();
     const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
     const outside = sessions.find((s) => s.isOutsideSelo);
 
@@ -868,9 +613,6 @@ describe("demo", { timeout: 30_000 }, () => {
 
   // `life` BR-02, BR-04, BR-06: LifeOS's Areas, to-dos in every group and a vault in « démo », its notes read.
   it("seeds LifeOS with late, today's and later to-dos, favourites and a demo vault of notes", async () => {
-    // Arrange
-    const app = await demoApp();
-
     // Act
     const life = lifeSchema.parse((await request(app).get("/v1/life").expect(200)).body);
     const { notes } = notesResponseSchema.parse((await request(app).get("/v1/life/notes").expect(200)).body);

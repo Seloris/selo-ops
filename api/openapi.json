@@ -1396,6 +1396,24 @@
               "null"
             ]
           },
+          "quotaWait": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "resetsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "resetsAt"
+            ]
+          },
           "recap": {
             "type": [
               "string",
@@ -1671,6 +1689,7 @@
           "waits",
           "pendingCommit",
           "error",
+          "quotaWait",
           "recap",
           "review",
           "guidedReview",
@@ -2954,6 +2973,24 @@
               "null"
             ]
           },
+          "quotaWait": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "resetsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "resetsAt"
+            ]
+          },
           "recap": {
             "type": [
               "string",
@@ -3314,6 +3351,7 @@
           "waits",
           "pendingCommit",
           "error",
+          "quotaWait",
           "recap",
           "review",
           "guidedReview",
@@ -4563,7 +4601,7 @@
             "items": {
               "type": "string",
               "maxLength": 100,
-              "pattern": "^[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)?$"
+              "pattern": "^[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)?(?:#(?:(?:FR|BR)-\\d+|[a-z0-9][a-z0-9-]*))?$"
             },
             "maxItems": 20
           },
@@ -5242,37 +5280,30 @@
           "state": {
             "$ref": "#/components/schemas/BlueprintState"
           },
-          "delta": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "sheet": {
-                  "type": "string"
-                },
-                "op": {
-                  "type": "string"
-                },
-                "id": {
-                  "type": "string"
-                },
-                "text": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "sheet",
-                "op",
-                "id",
-                "text"
-              ]
-            }
-          },
-          "decisions": {
+          "touchedSheets": {
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "delta": {
+            "type": "object",
+            "properties": {
+              "added": {
+                "type": "integer"
+              },
+              "changed": {
+                "type": "integer"
+              },
+              "removed": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "added",
+              "changed",
+              "removed"
+            ]
           },
           "stages": {
             "type": "array",
@@ -5345,8 +5376,8 @@
           "sheets",
           "components",
           "state",
+          "touchedSheets",
           "delta",
-          "decisions",
           "stages",
           "isReviewDone",
           "isSpecMerged",
@@ -5468,6 +5499,51 @@
           "at",
           "removedCount",
           "freedBytes"
+        ]
+      },
+      "BlueprintDetail": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "delta": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sheet": {
+                  "type": "string"
+                },
+                "op": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sheet",
+                "op",
+                "id",
+                "text"
+              ]
+            }
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "delta",
+          "decisions"
         ]
       },
       "ProjectFile": {
@@ -11769,6 +11845,10 @@
                 },
                 "path": {
                   "type": "string"
+                },
+                "isAlwaysLoaded": {
+                  "type": "boolean",
+                  "description": "Loaded with the session, never searched for: the proxy relays it as _meta anthropic/alwaysLoad"
                 }
               },
               "required": [
@@ -11776,7 +11856,8 @@
                 "description",
                 "inputSchema",
                 "method",
-                "path"
+                "path",
+                "isAlwaysLoaded"
               ]
             }
           }
@@ -13837,6 +13918,47 @@
           },
           "409": {
             "description": "The session's queued messages are being sent (queue_sending)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/quota-wait": {
+      "delete": {
+        "summary": "Give up resuming a session the usage limit stopped: « Arrêtée » from now on",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Selo Ops no longer resumes the session"
+          },
+          "404": {
+            "description": "The session waits for no reset: resumed, cancelled or given up already",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session is being resumed (queue_sending)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16252,7 +16374,7 @@
             }
           },
           "202": {
-            "description": "Nothing started: a spec sheet of `touches` is held by another work of the project, the launch queued behind that session (`queuedAfter`) under its orchestrator, which gets it back once that session's sheets are free",
+            "description": "Nothing started: a spec sheet of `touches` is held by another work of the project, the launch queued behind that session (`queuedAfter`) and started by Selo Ops under its orchestrator once that session holds none of its sheets",
             "content": {
               "application/json": {
                 "schema": {
@@ -16262,7 +16384,7 @@
             }
           },
           "400": {
-            "description": "A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)",
+            "description": "A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), a zone, an FR or a BR of `touches` its sheet has not (sheet_part_unknown), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17664,6 +17786,53 @@
         }
       }
     },
+    "/v1/projects/{id}/blueprints/{name}": {
+      "get": {
+        "summary": "A blueprint's spec delta and Business decisions, which the projects list leaves out",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The blueprint's detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlueprintDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no such blueprint in its checkouts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{id}/file": {
       "get": {
         "summary": "The raw Markdown of a planning file the export lists for the project, or its ideas or technical debt",
@@ -18086,7 +18255,7 @@
             }
           },
           "409": {
-            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test), « File de test » unknown, the project's settings file unreadable (test_queue_unreadable), a branch under test in the checkout (branch_under_test), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
+            "description": "An entry being landed (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test), « File de test » unknown, the project's settings file unreadable (test_queue_unreadable), a branch under test in the checkout (branch_under_test), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22794,8 +22963,20 @@
     },
     "/v1/agent-tools/list_children": {
       "get": {
-        "summary": "Your child sessions, open ones and those archived lately: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap, waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply; and held, the works Selo Ops holds for you: each chained after a child (kind chained, its childId and work) or each launch queued behind a session holding its spec sheets (kind queued, behindSessionId, behindName, the launch's name and touches), with its heldId and when it was held (at).",
+        "summary": "Your open child sessions: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap (request and recap cut short), waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply; archivedCount, your archived ones, given in their place 20 at a time, the last written first, with archivedOffset (0 for the first page); and held, the works Selo Ops holds for you: each chained after a child (kind chained, its childId and work) or each launch queued behind a session holding its spec sheets (kind queued, behindSessionId, behindName, the launch's name and touches), with its heldId and when it was held (at).",
         "parameters": [
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "required": false,
+            "name": "archivedOffset",
+            "in": "query"
+          },
           {
             "schema": {
               "type": "string",
@@ -22821,6 +23002,10 @@
                         "$ref": "#/components/schemas/AgentToolChild"
                       }
                     },
+                    "archivedCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
                     "held": {
                       "type": "array",
                       "items": {
@@ -22830,6 +23015,7 @@
                   },
                   "required": [
                     "children",
+                    "archivedCount",
                     "held"
                   ]
                 }
@@ -22939,7 +23125,7 @@
     },
     "/v1/agent-tools/launch_child": {
       "post": {
-        "summary": "Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options, and touches, the spec sheets the work touches (a launch whose sheet another work holds answers queuedAfter: Selo Ops gives it back in that session's event once free); you are its parent.",
+        "summary": "Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options, and touches, the spec sheets the work touches, each whole ({slug}) or only the part it changes ({slug}#{zone}, {slug}#FR-nn, {slug}#BR-nn; one the sheet has not is refused sheet_part_unknown); a launch whose sheet another work holds answers queuedAfter: Selo Ops holds it and starts it itself once free, never launch it again; you are its parent.",
         "parameters": [
           {
             "schema": {
@@ -23017,7 +23203,7 @@
                     "items": {
                       "type": "string",
                       "maxLength": 100,
-                      "pattern": "^[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)?$"
+                      "pattern": "^[a-z0-9][a-z0-9-]*(?:\\/[a-z0-9][a-z0-9-]*)?(?:#(?:(?:FR|BR)-\\d+|[a-z0-9][a-z0-9-]*))?$"
                     },
                     "maxItems": 20
                   },
@@ -23051,7 +23237,7 @@
             }
           },
           "202": {
-            "description": "Nothing started: a sheet of its touches is held, the launch queued behind that session (queuedAfter) and given back in its event once free",
+            "description": "Nothing started: a sheet of its touches is held, the launch queued behind that session (queuedAfter), which Selo Ops starts itself once free",
             "content": {
               "application/json": {
                 "schema": {
@@ -23972,7 +24158,7 @@
     },
     "/v1/agent-tools/list_tickets": {
       "post": {
-        "summary": "Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null; queued: its launch waits behind a session holding its spec sheets, or was just given back to you to launch), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review).",
+        "summary": "Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null; queued: its launch waits behind a session holding its spec sheets, Selo Ops starting it itself once free, or was given back to you, its start refused), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review).",
         "parameters": [
           {
             "schema": {
@@ -24151,7 +24337,7 @@
     },
     "/v1/agent-tools/create_ticket": {
       "post": {
-        "summary": "Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« À lancer »).",
+        "summary": "Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« À lancer »); answers its id, status, title and stall.",
         "parameters": [
           {
             "schema": {
@@ -24218,7 +24404,42 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ticket"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/TicketStatus"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "stall": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "no_session",
+                        "session_ended",
+                        "session_gone",
+                        "agent_question",
+                        "agent_paused",
+                        "orchestrator_waiting",
+                        "queued",
+                        "test_abandoned",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "title",
+                    "stall"
+                  ]
                 }
               }
             }
@@ -24278,7 +24499,7 @@
     },
     "/v1/agent-tools/update_ticket": {
       "post": {
-        "summary": "Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status as the person's drag: new, accepted or archived set by hand for a ticket not launched (the links no longer move it until it is launched again), framing or building to launch it (or launch it again while it stalls), done to mark it delivered without a merge, new, accepted or archived to stop its session; review and a move its session's step decides are refused (step_follows_session), in_progress and ready too (status_retired), and from review to building a correction asks for its text (move_needs_choice): reply to its session yourself.",
+        "summary": "Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status as the person's drag: new, accepted or archived set by hand for a ticket not launched (the links no longer move it until it is launched again), framing or building to launch it (or launch it again while it stalls), done to mark it delivered without a merge, new, accepted or archived to stop its session; review and a move its session's step decides are refused (step_follows_session), in_progress and ready too (status_retired), and from review to building a correction asks for its text (move_needs_choice): reply to its session yourself; answers its id, status, title and stall.",
         "parameters": [
           {
             "schema": {
@@ -24358,7 +24579,42 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ticket"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/TicketStatus"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "stall": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "no_session",
+                        "session_ended",
+                        "session_gone",
+                        "agent_question",
+                        "agent_paused",
+                        "orchestrator_waiting",
+                        "queued",
+                        "test_abandoned",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "title",
+                    "stall"
+                  ]
                 }
               }
             }
@@ -24605,7 +24861,7 @@
     },
     "/v1/agent-tools/launch_ticket": {
       "post": {
-        "summary": "Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket in « Cadrage » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null.",
+        "summary": "Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket in « Cadrage » (already_launched once handed, unless it stalls), with the launch choices given; answers its id, status, title and stall, and handedToProjectId, the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null.",
         "parameters": [
           {
             "schema": {
@@ -24652,170 +24908,11 @@
                       "type": "integer",
                       "exclusiveMinimum": 0
                     },
-                    "type": {
-                      "$ref": "#/components/schemas/TicketType"
-                    },
                     "status": {
                       "$ref": "#/components/schemas/TicketStatus"
                     },
-                    "isStatusManual": {
-                      "type": "boolean"
-                    },
                     "title": {
                       "type": "string"
-                    },
-                    "fields": {
-                      "$ref": "#/components/schemas/TicketFields"
-                    },
-                    "estimate": {
-                      "$ref": "#/components/schemas/TicketEstimate"
-                    },
-                    "intake": {
-                      "type": "string",
-                      "enum": [
-                        "auto",
-                        "manual",
-                        "import",
-                        "session"
-                      ]
-                    },
-                    "rawText": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "suggestedType": {
-                      "allOf": [
-                        {
-                          "$ref": "#/components/schemas/TicketType"
-                        },
-                        {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      ]
-                    },
-                    "intakeTokens": {
-                      "$ref": "#/components/schemas/Tokens"
-                    },
-                    "source": {
-                      "$ref": "#/components/schemas/TicketSource"
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "handedAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "sessionId": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "launchMode": {
-                      "type": "string",
-                      "enum": [
-                        "orchestrator"
-                      ]
-                    },
-                    "workProjectId": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "landed": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "sha": {
-                          "type": "string"
-                        },
-                        "at": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "sha",
-                        "at"
-                      ]
-                    },
-                    "researchSessionId": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "reportedSessionId": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "reportedProject": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "attachments": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/AttachedFile"
-                      }
-                    },
-                    "dueDate": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "date"
-                    },
-                    "deliveredAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "refusedSessionIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "isTested": {
-                      "type": "boolean"
-                    },
-                    "isOnCheckout": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "history": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/TicketEvent"
-                      }
-                    },
-                    "passage": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0
-                    },
-                    "isEstimating": {
-                      "type": "boolean"
                     },
                     "stall": {
                       "type": [
@@ -24834,53 +24931,6 @@
                         null
                       ]
                     },
-                    "queuedBehind": {
-                      "$ref": "#/components/schemas/QueuedBehind"
-                    },
-                    "landingWorktree": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "landingProjectId": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "review": {
-                      "$ref": "#/components/schemas/TicketReview"
-                    },
-                    "isHeld": {
-                      "type": "boolean"
-                    },
-                    "testChoice": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "isTested": {
-                          "type": "boolean"
-                        },
-                        "lock": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "enum": [
-                            "under_test",
-                            "merging",
-                            null
-                          ]
-                        }
-                      },
-                      "required": [
-                        "isTested",
-                        "lock"
-                      ]
-                    },
                     "handedToProjectId": {
                       "type": [
                         "string",
@@ -24890,31 +24940,9 @@
                   },
                   "required": [
                     "id",
-                    "type",
                     "status",
-                    "isStatusManual",
                     "title",
-                    "fields",
-                    "estimate",
-                    "intake",
-                    "rawText",
-                    "suggestedType",
-                    "source",
-                    "createdAt",
-                    "handedAt",
-                    "sessionId",
-                    "landed",
-                    "researchSessionId",
-                    "history",
-                    "passage",
-                    "isEstimating",
                     "stall",
-                    "queuedBehind",
-                    "landingWorktree",
-                    "landingProjectId",
-                    "review",
-                    "isHeld",
-                    "testChoice",
                     "handedToProjectId"
                   ]
                 }
@@ -25030,15 +25058,6 @@
                           "subject": {
                             "type": "string"
                           },
-                          "body": {
-                            "type": "string"
-                          },
-                          "files": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
                           "changelog": {
                             "type": [
                               "string",
@@ -25132,8 +25151,6 @@
                           "baseBranch",
                           "sha",
                           "subject",
-                          "body",
-                          "files",
                           "changelog",
                           "blueprint",
                           "readyAt",
@@ -25281,7 +25298,7 @@
     },
     "/v1/agent-tools/land": {
       "post": {
-        "summary": "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_guided_review (the person's guided review of it under way), landing_launched, landing_orphan, landing_not_ready, landing_on_base, landing_awaiting_test or branch_under_test (« File de test »: the person's test first), test_queue_unreadable or quota_near (isQuotaOverride only when the person asks).",
+        "summary": "Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, an « Échec » one included, or several « Prêt » or interrupted ones as one release train, oldest first); refused landing_running, landing_guided_review (the person's guided review of it under way), landing_launched, landing_orphan, landing_not_ready, landing_on_base, landing_awaiting_test or branch_under_test (« File de test »: the person's test first), test_queue_unreadable or quota_near (isQuotaOverride only when the person asks).",
         "parameters": [
           {
             "schema": {

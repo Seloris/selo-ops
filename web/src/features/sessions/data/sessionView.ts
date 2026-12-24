@@ -104,6 +104,12 @@ export const isOpen = (s: Pick<Session, "isClosed" | "isArchived">) => !s.isClos
 // back in its state when the resume fails.
 // shortcut: a new run over in the same state within one read raises none here (the API's push does); keep its run id if it bites.
 export const isResuming = (s: Pick<Session, "state" | "replyBlock">) => s.state === "working" && s.replyBlock === "replied";
+// `session` BR-116, sessions-live FR-254: stopped by the usage limit, resumed by Selo Ops after the reset; the state read is
+// the session's own, never its trail's nor a subagent's, which copy it with theirs.
+export const isQuotaWaiting = <S extends Pick<Session, "state" | "quotaWait">>(s: S): s is S & { quotaWait: NonNullable<Session["quotaWait"]> } => s.quotaWait !== null;
+// sessions-live FR-254: the list once « Ne pas reprendre » is done, before it is read again.
+export const withoutQuotaWait = <S extends Pick<Session, "id" | "state" | "quotaWait">>(sessions: S[], id: string): S[] =>
+  sessions.map((s) => (s.id === id && isQuotaWaiting(s) ? { ...s, state: "stopped", quotaWait: null } : s));
 // sessions-live FR-42: a project's agents are always pinned (FR-103).
 export const isAlwaysPinned = (s: Pick<Session, AgentFlags>) => s.isBugMonitor || s.isDevAgent;
 // sessions-live FR-42: a stored pin, or a session always pinned.

@@ -37,7 +37,8 @@ export function rowsOf(messages: readonly ConversationMessage[]): ThreadRow[] {
   return rows;
 }
 
-// The openings of `orchestratorInstructionsOf`, of `devAgentInstructionsOf` and of a handover's event, as the API writes them.
+// The openings of `orchestratorInstructionsOf`, of `devAgentInstructionsOf` and of a handover (in the launch message, or in
+// an event before), as the API writes them.
 const INSTRUCTIONS = "Selo Ops' orchestrator instructions: you are an orchestrator session.";
 const DEV_AGENT_RULES = "You are this project's dev agent (";
 const HANDED_OVER = /^\d+\. Handed over from your predecessor /m;
@@ -69,7 +70,7 @@ export function launchOf(messages: readonly ConversationMessage[], isOrchestrato
   const isBare = isDevAgent && request === DEV_AGENT_REQUEST;
   return {
     offset: first.offset,
-    kind: !isDevAgent ? "orchestrator" : messages.some((m) => m.received?.kind === "selo-ops" && HANDED_OVER.test(m.received.frame)) ? "devAgentAgain" : "devAgent",
+    kind: !isDevAgent ? "orchestrator" : HANDED_OVER.test(instructions) || messages.some((m) => m.received?.kind === "selo-ops" && HANDED_OVER.test(m.received.frame)) ? "devAgentAgain" : "devAgent",
     parts: [...first.parts.slice(0, -1), ...(request === "" || isBare ? [] : [{ kind: "text" as const, text: request }])],
     prompt: isBare ? last.text : instructions,
   };

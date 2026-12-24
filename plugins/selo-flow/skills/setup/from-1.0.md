@@ -4,7 +4,7 @@ Read by `/selo-flow:setup update` only, on a 1.0 project (its **Version and shap
 
 ## From 1.0
 
-The nine steps that move a 1.0 project to the 2.0 layout of the rules (`rules.md` **Specs: pages and domains**, `rules-blueprint.md` **Blueprints**). Files are moved with `git mv`, so their history follows.
+The nine steps that move a 1.0 project to the 2.0 layout of the rules (`rules-specs.md` **Specs: pages and domains**, `rules-blueprint.md` **Blueprints**). Files are moved with `git mv`, so their history follows.
 
 1. **Manifest.** Done by the update's steps 1 and 2.3: `selo.yaml`, `selo: {plugin version}`.
 2. **Areas become pages or domain sheets.** For each `.planning/features/{slug}/00_spec.md`: a page when the area describes what one route of a front shows (`.planning/pages/{slug}.md`, or `pages/{component}/{slug}.md` with two fronts or more), else a domain sheet (`.planning/domain/{slug}.md`). The routes come from the front, as setup's **Route scan** step 1 says. Asked once per area, with the recommendation from the routes found (`home` and the route `/` → page `home`). A page's slug stays the area's; the route goes in its header. A route that no area covers is offered in the same round as a page stub (**Route scan** steps 2 and 3, recommended), written in the migration commit.

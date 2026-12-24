@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -133,6 +134,26 @@ function createCodeDir() {
   };
   return { dir, folder, repo, worktree, clear };
 }
+
+// A repository made once per test file by `make`, then copied into each test's folder: a copy costs a fraction of the
+// git processes that made it.
+export function createRepoTemplate(make: (dir: string) => void): (dir: string) => void {
+  let template: string | null = null;
+  return (dir) => {
+    if (template === null) {
+      template = mkdtempSync(join(tmpdir(), "selo-ops-template-"));
+      make(template);
+    }
+    cpSync(template, dir, { recursive: true });
+  };
+}
+
+// An empty repository on `main`, its identity its own: the person's global git config never reaches the tests.
+export const initRepository = createRepoTemplate((dir) => {
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir });
+  git("init", "-q", "-b", "main");
+  for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as const) git("config", key, value);
+});
 
 // Claude Code's list of installed plugins: a file in another temporary folder, removed by reset().
 function createPluginsFile() {
@@ -411,6 +432,8 @@ function createFakeServers() {
   const starts: { root: string; names: string[] }[] = [];
   const stops: { root: string; names: string[] }[] = [];
   const kills: number[] = [];
+  // The ports each look for their processes was asked about.
+  const lookups: number[][] = [];
   const answering = new Set<number>();
   let processes: ListeningProcess[] = [];
   let startOutcome: (root: string, names: string[]) => Promise<void> = () => Promise.resolve();
@@ -432,7 +455,10 @@ function createFakeServers() {
   };
   const system: ServerSystem = {
     answers: (port) => Promise.resolve(answering.has(port)),
-    listeners: (ports) => Promise.resolve(processes.filter((p) => ports.includes(p.port))),
+    listeners: (ports) => {
+      lookups.push(ports);
+      return Promise.resolve(processes.filter((p) => ports.includes(p.port)));
+    },
     killTree: (pid) => {
       kills.push(pid);
       for (const p of processes.filter((x) => x.pid === pid)) answering.delete(p.port);
@@ -446,6 +472,7 @@ function createFakeServers() {
     starts.length = 0;
     stops.length = 0;
     kills.length = 0;
+    lookups.length = 0;
     answering.clear();
     processes = [];
     startOutcome = () => Promise.resolve();
@@ -461,7 +488,13 @@ function createFakeServers() {
       starts,
       stops,
       kills,
+      lookups,
       answer: (port: number) => answering.add(port),
+      // Every process gone, no port answering.
+      silence: () => {
+        answering.clear();
+        processes = [];
+      },
       listen: (p: ListeningProcess) => {
         processes.push(p);
         answering.add(p.port);
@@ -487,7 +520,7 @@ const inOwnTurn = (watch: { tick(): Promise<void> }) => ({
   },
 });
 
-export async function createTestContext({ replyStopPoll, guidedListTimeoutMs, webDir, withoutRestarter = false, seloOpsRoot = BUG_MONITOR_ROOT, allowedHosts, appFrameProxies = createFrameProxies({ recheckMs: 0 }) }: { replyStopPoll?: { intervalMs: number; attempts: number }; guidedListTimeoutMs?: number; webDir?: string; withoutRestarter?: boolean; seloOpsRoot?: string; allowedHosts?: string[]; appFrameProxies?: FrameProxies } = {}) {
+export async function createTestContext({ sharedReadsMs, processKeptMs, replyStopPoll, guidedListTimeoutMs, webDir, withoutRestarter = false, seloOpsRoot = BUG_MONITOR_ROOT, allowedHosts, appFrameProxies = createFrameProxies({ recheckMs: 0 }) }: { sharedReadsMs?: number; processKeptMs?: number; replyStopPoll?: { intervalMs: number; attempts: number; settleMs?: number }; guidedListTimeoutMs?: number; webDir?: string; withoutRestarter?: boolean; seloOpsRoot?: string; allowedHosts?: string[]; appFrameProxies?: FrameProxies } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
@@ -526,6 +559,8 @@ export async function createTestContext({ replyStopPoll, guidedListTimeoutMs, we
     transcriber: transcriber.transcriber,
     usageReader: usage.reader,
     folderOpener: bugs.folderOpener,
+    ...(sharedReadsMs === undefined ? {} : { sharedReadsMs }),
+    ...(processKeptMs === undefined ? {} : { processKeptMs }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     ...(guidedListTimeoutMs === undefined ? {} : { guidedListTimeoutMs }),
     // `session` BR-80: the handover's turn read at once.
@@ -576,9 +611,8 @@ export async function createTestContext({ replyStopPoll, guidedListTimeoutMs, we
       select table_name from information_schema.tables
       where table_schema = 'public' and table_name <> '__drizzle_migrations'
     `);
-    for (const { table_name } of tables.rows) {
-      await db.execute(sql.raw(`truncate table "${table_name}" cascade`));
-    }
+    // One statement for all: ten times faster than one each, at every test.
+    await db.execute(sql.raw(`truncate table ${tables.rows.map(({ table_name }) => `"${table_name}"`).join(", ")} cascade`));
     ops.clear();
     statuses.clear();
     transcripts.clear();

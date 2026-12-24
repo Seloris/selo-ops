@@ -18,6 +18,7 @@ import { MIN_PANEL_WIDTH, PANEL_WIDTH_STEP, clampPanelWidth, parsePanelWidth } f
 import { blueprintsTouching, pageCounts, sortProjects, type ProjectOverview } from "../data/projectView.ts";
 import { useChangelogLinksQuery } from "../data/useChangelogLinksQuery.ts";
 import { useProjectChangelogQuery } from "../data/useProjectChangelogQuery.ts";
+import { useBlueprintDetails } from "../data/useBlueprintDetails.ts";
 import { useProjectFileQuery } from "../data/useProjectFileQuery.ts";
 import { useProjectsQuery } from "../data/useProjectsQuery.ts";
 import { AskError, SettleError, useQuestions } from "../data/useQuestions.ts";
@@ -94,6 +95,8 @@ export function ProjectsPage() {
   const changelog = useProjectChangelogQuery(project?.id ?? null);
   const changelogLinks = useChangelogLinksQuery(project?.id ?? null, changelog.data);
   const file = useProjectFileQuery(isFilePanel ? (project?.id ?? null) : null, isFilePanel ? path : null);
+  const detailed = subject?.kind === "blueprint" ? [subject.blueprint] : subject?.kind === "sheet" ? subject.touching : [];
+  const details = useBlueprintDetails(project?.id ?? null, detailed.map((b) => b.name));
   // projects FR-19 to FR-22: a blueprint's or a sheet's questions, or the project's; the ideas and the debt have none.
   const hasQuestions = subject !== null && (subject.kind === "ask" || subject.kind === "blueprint" || subject.kind === "sheet");
   const questionsOf = useQuestions(hasQuestions ? (project?.id ?? null) : null, subject?.kind === "ask" ? { kind: subject.scope } : { path: path ?? "" });
@@ -390,6 +393,7 @@ export function ProjectsPage() {
               key={subject.kind === "ask" ? `ask-${subject.scope}` : path}
               subject={subject}
               file={{ isPending: file.isPending, error: file.isError ? file.error.message : null, text: file.data?.text ?? null }}
+              details={details}
               questions={questions}
               now={now}
               age={age}

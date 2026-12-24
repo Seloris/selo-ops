@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SessionStart and SubagentStart hook: in a detached project (rules.md, A detached project) Claude Code loads only the
+// SessionStart and SubagentStart hook: in a detached project (rules-detached.md) Claude Code loads only the
 // team's own CLAUDE.md files, so selo's instructions, its home's `CLAUDE.md` and `rules/*.md` (`.selo/`, or the
 // project's folder `.selo/{folder}/` of a shared companion, or its folder `Artefacts/{folder}` of the person's vault), are given here as the
 // context of the session and of each subagent, under Claude Code's cap on a hook's context (MAX_CONTEXT): the home's

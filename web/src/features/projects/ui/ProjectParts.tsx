@@ -4,7 +4,7 @@ import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { SpecChip, type SpecKind } from "../../../shared/ui/SpecKind.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { deltaSplit, progressSteps, stateCounts, type Blueprint, type BlueprintState, type DeltaLine } from "../data/projectView.ts";
+import { progressSteps, stateCounts, type Blueprint, type BlueprintState, type DeltaCounts } from "../data/projectView.ts";
 import styles from "./ProjectParts.module.css";
 
 // projects FR-14: one colour per state, the same everywhere.
@@ -120,9 +120,9 @@ export function ProgressTrack({ blueprint, isLarge = false }: { blueprint: Bluep
 }
 
 // projects FR-08: the delta's lines added, changed and removed, in figures, the zeros left out.
-export function DeltaFigures({ delta }: { delta: DeltaLine[] }) {
-  const { added, changed, removed } = deltaSplit(delta);
-  if (delta.length === 0) return null;
+export function DeltaFigures({ delta }: { delta: DeltaCounts }) {
+  const { added, changed, removed } = delta;
+  if (added + changed + removed === 0) return null;
   const label = t("projects.delta.label", { added, changed, removed });
   return (
     <span className={styles.figures} role="img" aria-label={label} title={label}>
@@ -134,9 +134,9 @@ export function DeltaFigures({ delta }: { delta: DeltaLine[] }) {
 }
 
 // projects FR-11: the same figures behind a bar of their shares.
-export function DeltaBar({ delta }: { delta: DeltaLine[] }) {
-  const { added, changed, removed } = deltaSplit(delta);
-  if (delta.length === 0) return null;
+export function DeltaBar({ delta }: { delta: DeltaCounts }) {
+  const { added, changed, removed } = delta;
+  if (added + changed + removed === 0) return null;
   return (
     <span className={styles.delta}>
       <span className={styles.deltaBar} aria-hidden="true">

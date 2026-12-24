@@ -4,7 +4,22 @@ export type ProjectOverview = components["schemas"]["ProjectOverview"];
 export type Blueprint = components["schemas"]["Blueprint"];
 export type BlueprintState = components["schemas"]["BlueprintState"];
 export type SpecSheet = components["schemas"]["SpecSheet"];
-export type DeltaLine = Blueprint["delta"][number];
+export type DeltaCounts = Blueprint["delta"];
+export type BlueprintDetail = components["schemas"]["BlueprintDetail"];
+export type DeltaLine = BlueprintDetail["delta"][number];
+
+// A blueprint's detail as its readers show it (projects FR-11, FR-12, sessions-live FR-218).
+export interface BlueprintRead {
+  isPending: boolean;
+  error: string | null;
+  detail: BlueprintDetail | null;
+}
+
+// An answer once read stays shown when a later read fails, as the projects list's does.
+export function blueprintReadOf({ data, error }: { data?: BlueprintDetail; error: Error | null }): BlueprintRead {
+  if (data !== undefined) return { isPending: false, error: null, detail: data };
+  return { isPending: error === null, error: error?.message ?? null, detail: null };
+}
 
 // `project` BR-02: the order the states are shown in, bars and legends included.
 export const STATES: BlueprintState[] = ["draft", "ready", "building", "review", "merging", "done", "legacy"];
@@ -32,7 +47,7 @@ export function sortProjects(projects: ProjectOverview[]): ProjectOverview[] {
   return [...projects].sort((a, b) => hasOpen(a) - hasOpen(b) || a.name.localeCompare(b.name, "fr"));
 }
 
-export function deltaSplit(delta: DeltaLine[]) {
+export function deltaSplit(delta: DeltaLine[]): DeltaCounts {
   return {
     added: delta.filter((d) => d.op === "+").length,
     changed: delta.filter((d) => d.op === "~").length,
@@ -80,13 +95,11 @@ export function sheetLists(sheets: SpecSheet[]) {
 // A sheet as a blueprint names it: `{component}/{slug}` with several fronts, else its slug.
 export const sheetKey = (sheet: SpecSheet) => (sheet.component ? `${sheet.component}/${sheet.slug}` : sheet.slug);
 
-// The open blueprints touching a sheet, each with its delta lines for that sheet (projects FR-12).
-export function blueprintsTouching(blueprints: Blueprint[], sheet: SpecSheet) {
-  const key = sheetKey(sheet);
-  return blueprints
-    .filter((b) => isOpenBlueprint(b) && sheet.openBlueprints.includes(b.name))
-    .map((b) => ({ blueprint: b, lines: b.delta.filter((d) => d.sheet === key) }));
-}
+// The open blueprints touching a sheet (projects FR-12).
+export const blueprintsTouching = (blueprints: Blueprint[], sheet: SpecSheet) => blueprints.filter((b) => isOpenBlueprint(b) && sheet.openBlueprints.includes(b.name));
+
+// A blueprint's delta lines for that sheet.
+export const linesFor = (detail: BlueprintDetail, sheet: SpecSheet) => detail.delta.filter((d) => d.sheet === sheetKey(sheet));
 
 // A blueprint's date, from its name (`2026-10-23-projects-page`).
 export const dateOf = (b: Blueprint) => /^(\d{4}-\d{2}-\d{2})-/.exec(b.name)?.[1] ?? null;

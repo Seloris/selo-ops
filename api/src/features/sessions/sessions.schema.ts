@@ -339,6 +339,9 @@ export const sessionSchema = z
     waits: z.array(sessionWaitSchema),
     pendingCommit: z.object({ subject: z.string(), body: z.string() }).nullable(),
     error: z.string().nullable(),
+    // `session` BR-116: the usage limit stopped it and Selo Ops resumes it by itself after that reset (null: not known yet);
+    // its state reads `working` until then. Null for any other session.
+    quotaWait: z.object({ resetsAt: z.iso.datetime().nullable() }).nullable(),
     recap: z.string().nullable(),
     review: sessionReviewSchema.nullable(),
     // `session` BR-96: null without a guided review, once it is over, or archived.
@@ -855,6 +858,18 @@ registry.registerPath({
     204: { description: "The message is no longer queued" },
     404: problem("No such queued message: sent or cancelled already"),
     409: problem("The session's queued messages are being sent (queue_sending)"),
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/v1/sessions/{id}/quota-wait",
+  summary: "Give up resuming a session the usage limit stopped: « Arrêtée » from now on",
+  request: { params: sessionParamsSchema },
+  responses: {
+    204: { description: "Selo Ops no longer resumes the session" },
+    404: problem("The session waits for no reset: resumed, cancelled or given up already"),
+    409: problem("The session is being resumed (queue_sending)"),
   },
 });
 

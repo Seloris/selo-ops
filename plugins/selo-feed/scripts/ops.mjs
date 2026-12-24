@@ -5,7 +5,7 @@
 // the tree is a plain root (its git top level, else the cwd), exported without the workflow (docs/revamp-2.0.0/ops-plugin.md §3).
 // manifest.mjs, spec-check.mjs, commit-hook.mjs and slots.mjs are byte-identical copies of the selo plugin's (tests/shared.test.mjs).
 // usage.mjs reads what each run consumed from the transcript (since 2.2.0: docs/revamp-2.2.0/proposal.md §3 to §5).
-// A detached root (selo's rules.md, A detached project) keeps its selo files in its home, `.selo/` (a companion of its
+// A detached root (selo's rules-detached.md) keeps its selo files in its home, `.selo/` (a companion of its
 // own) or its folder `.selo/{folder}/` of a shared companion: they are read there and git about them runs in the
 // companion, every path still given from the checkout (`.selo/{folder}/.planning/…`). A home in the person's vault
 // (`project` BR-37), `{vault}/Artefacts/{folder}` from the base checkout, lies outside it: its paths are absolute
@@ -17,7 +17,8 @@
 //        node ops.mjs guided-review {open|done} {list file}   a guided review's mark: the same; the hook copies the list file into the run
 //        node ops.mjs scan {root}                rescans a project with no session
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, openSync, readSync, closeSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, openSync, readSync, closeSync } from "node:fs";
+import { lstat, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -186,6 +187,60 @@ export function pluginsOf(root, { file = pluginsFile(), own = VERSION } = {}) {
   }
   if (own) plugins["selo-feed"] = own;
   return plugins;
+}
+
+// ---------- the export's leftovers ----------
+
+const GONE_KEPT_MS = 7 * 24 * 3600 * 1000;
+// Whether a root's folder is gone for sure: the system says it does not exist, and the folder that held it (a worktree's
+// base checkout) is there with something in it. Anything else may be a drive not there, a network path or a failed read,
+// and counts as present: a network path is never looked at, nor a folder where POSIX systems mount drives.
+export async function isGone(root) {
+  if (/^\/\/|^\/(Volumes|mnt|media|run\/media)\//.test(root)) return false;
+  try {
+    // A link whose target is not there still exists itself.
+    await lstat(root);
+    return false;
+  } catch (e) {
+    if (e.code !== "ENOENT") return false;
+  }
+  const base = root.replace(/\/\.claude\/worktrees\/.*$/, "");
+  const holder = base === root ? dirname(root) : base;
+  if (holder === root) return false;
+  try {
+    return (await readdir(holder)).length > 0;
+  } catch (e) {
+    // A worktree removed with its whole project.
+    return e.code === "ENOENT" && holder === base && isGone(base);
+  }
+}
+
+// Deletes the project files whose folder has been gone for a week. Nothing says when a folder went: `gone.json` keeps when
+// each was first seen gone, from which the week counts; one that came back, or whose file was written since, starts again.
+export async function pruneProjects(dir = opsDir(), at = Date.now()) {
+  const projects = join(dir, "projects");
+  if (!existsSync(projects)) return;
+  const seen = readJson(join(dir, "gone.json")) ?? {};
+  const gone = {};
+  await Promise.all(readdirSync(projects).filter((f) => f.endsWith(".json")).map(async (f) => {
+    try {
+      const file = join(projects, f);
+      // The root is among the first keys: these files weigh up to a megabyte.
+      const root = JSON.parse(/"root":\s*("(?:[^"\\]|\\.)*")/.exec(headOf(file))?.[1] ?? "null");
+      if (typeof root !== "string" || !(await isGone(root))) return;
+      const since = Date.parse(seen[f]);
+      if (!(since <= at) || statSync(file).mtimeMs > since) gone[f] = new Date(at).toISOString();
+      else {
+        gone[f] = seen[f];
+        if (at - since < GONE_KEPT_MS) return;
+        rmSync(file);
+        delete gone[f];
+      }
+    } catch {
+      // unreadable, or held by a reader: kept, looked at again at the next session's end
+    }
+  }));
+  if (JSON.stringify(gone) !== JSON.stringify(seen)) writeJson(join(dir, "gone.json"), gone);
 }
 
 // ---------- the project file (§4) ----------
@@ -545,6 +600,8 @@ const derivedMark = (s, agentId, substep) => {
   if (run && ["fastlane", "build"].includes(laneOf(run))) markRun(s, agentId, substep, [], run);
 };
 const MERGE = /\bspec-check\.mjs\b[^;&|\n]*\s--merge\b/;
+// selo-flow's end of a work in a worktree: its script squashes and prints git's `[branch sha] subject` itself.
+const FINISH = /\blanding\.mjs["']?\s+finish\b/;
 // A guided review's mark (selo-flow's rules-guided-review.md): `ops.mjs guided-review {open|done} "{list file}"`, the path its last argument.
 const GUIDED = /ops\.mjs["']?\s+guided-review\s+(open|done)\b([^;&|\n]*)/;
 const LIST_MAX = 256 * 1024;
@@ -1086,7 +1143,7 @@ function applyEvent(s, e, root, ctx) {
     if (guided && s.selo) guidedRun(runOf(s, agentId), guided[1], guided[2], root);
     if (MERGE.test(command)) derivedMark(s, agentId, "merge");
     // A mark and its commit may share one command (`… mark commit; git commit …`): the commit still counts.
-    if (!isCommit(command)) return false;
+    if (!isCommit(command) && !FINISH.test(command)) return false;
     derivedMark(s, agentId, "commit");
     const run = runOf(s, agentId);
     const found = commitsOf(root, command, e.tool_response, e.cwd ?? root);
@@ -1214,6 +1271,23 @@ const store = (s, dir, root, project) => {
   }
 };
 
+// The session's lock, whose folder goes with the session: a hook that waited for it while SessionEnd removed it takes it
+// again. `fn` answers whether the session is over.
+async function underLock(lock, fn, options) {
+  let isIn = false;
+  const run = () => ((isIn = true), fn());
+  const over = await withLock(lock, run, options).catch((e) => {
+    if (isIn || e.code !== "ENOENT") throw e;
+    return withLock(lock, run, options);
+  });
+  if (!over) return;
+  try {
+    rmdirSync(lock);
+  } catch {
+    // another hook of the session holds it: not empty, it stays
+  }
+}
+
 // `deadline`: when the lock must have been taken; a hook stops itself at 4.5 s. Its git work stops 0.3 s after it.
 // A Stop writes the run's phase first (JSON and the transcript only); the dirty files and the project scan, which
 // run git, come second, so a slow git never leaves the session at `working`.
@@ -1236,21 +1310,23 @@ export async function handle(e, { dir = opsDir(), deadline = Date.now() + 4000 }
     }
     // The read ate the hook's time: nothing is written rather than a write cut by the 4.5 s exit.
     if (Date.now() >= deadline) return;
-    await withLock(
+    await underLock(
       lock,
       () => {
         const s = fresh();
         const rescan = applyHook(s, e, root, { ...ctx, defer });
         store(s, dir, root, rescan ? scanProject(root, { dir, selo }) : null);
+        return s.status === "ended";
       },
       { timeoutMs: Math.min(2000, deadline - Date.now()), staleMs: 10000 },
     );
+    if (e.hook_event_name === "SessionEnd") await pruneProjects(dir);
     if (!defer) return;
     // Second step, outside the lock: git. A git that failed or ran out of budget changes nothing.
     const changed = changedPathsOrNull(root);
     if (!changed) return;
     const project = scanProject(root, { dir, selo, changed });
-    await withLock(
+    await underLock(
       lock,
       () => {
         const s = fresh();
@@ -1258,6 +1334,7 @@ export async function handle(e, { dir = opsDir(), deadline = Date.now() + 4000 }
         s.close = closeOf(s);
         s.recap = sessionRecap(s);
         store(s, dir, root, project);
+        return s.status === "ended";
       },
       { timeoutMs: Math.max(0, Math.min(2000, deadline + 300 - Date.now())), staleMs: 10000 },
     );
@@ -1287,7 +1364,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // Most Bash calls are neither a commit, a merge nor a mark, and any PreToolUse but Skill|Agent|Task (hooks.json
       // registers only those; an older install, any tool): they only read a short command, once per run, checked on the
       // file read without the lock; else they leave before any git or file work.
-      const plainBash = e.hook_event_name === "PostToolUse" && /^(Bash|PowerShell)$/.test(e.tool_name) && !isCommit(cmd) && !MERGE.test(cmd) && !/ops\.mjs["']?\s+mark\b/.test(cmd) && !GUIDED.test(cmd);
+      const plainBash = e.hook_event_name === "PostToolUse" && /^(Bash|PowerShell)$/.test(e.tool_name) && !isCommit(cmd) && !FINISH.test(cmd) && !MERGE.test(cmd) && !/ops\.mjs["']?\s+mark\b/.test(cmd) && !GUIDED.test(cmd);
       if (plainBash || (e.hook_event_name === "PreToolUse" && !/^(Skill|Agent|Task)$/.test(e.tool_name))) {
         const s = readJson(join(opsDir(), "sessions", `${e.session_id}.json`));
         if (e.agent_id || !s?.runs || !commandPending(s, mainRun(s))) process.exit(0);

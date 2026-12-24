@@ -11,7 +11,7 @@ import { createSessionLinkRepository } from "../../src/features/sessions/session
 import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, initRepository } from "../setup.js";
 
 // `project` BR-56, BR-57, BR-63: the branches waiting for their test, held from every merge, and their worktrees freed.
 
@@ -275,8 +275,7 @@ describe("test queue", () => {
     beforeEach(async () => {
       await ctx.reset();
       await begin(slash(realpathSync.native(ctx.code.folder("ledger-git"))));
-      git(root, "init", "-q", "-b", "main");
-      for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as const) git(root, "config", key, value);
+      initRepository(root);
       write(".gitignore", ".claude/\n");
       write("drizzle/0001_start.sql", "select 1;\n");
       git(root, "add", ".gitignore", "drizzle");

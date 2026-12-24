@@ -4,12 +4,12 @@ Read by the `reviewer` agent only in one of these modes; each replaces its usual
 
 ## Blueprint review
 
-When asked to review a blueprint before it is built (`blueprint {file}`), check its gaps, never file-level detail (a blueprint holds none, on purpose):
+When asked to review a blueprint before it is built (`blueprint {file}`), check its gaps, never file-level detail (a blueprint holds none, on purpose, but each stage's `Open:` and `Follow:` paths):
 
 1. **Delta:** each line is one checkable sentence in the right file (a rule of several pages or of none belongs to a domain sheet); a missing edge case (empty, error, permission, limit, concurrent change), a missing FR, an FR that restates a BR; each `~` or `-` "before" matches the spec's current text; `+` ids are the next free ones.
 2. **Decisions:** a business choice the delta implies but no decision states; a decision that contradicts the delta or a current spec.
-3. **Stages and tests:** a component touched with no stage, stages out of the manifest's order, a commit subject outside `{type}({name}): {component} — {summary}`, a component with no tests line, browser scenarios that miss an FR of a touched page.
-4. **Size:** a blueprint longer than a screen that holds file paths, signatures or code.
+3. **Stages and tests:** a component touched with no stage, stages out of the manifest's order, a commit subject outside `{type}({name}): {component} — {summary}`, a component with no tests line, browser scenarios that miss an FR of a touched page; a stage with no `Open:` line, or a path in it that does not exist.
+4. **Size:** a blueprint longer than a screen that holds signatures, code, or file paths beyond its stages' `Open:` and `Follow:`.
 
 Tag findings `spec`, `gap` or `test`, cite `file:line` in the blueprint, and end with **ready to build**, **ready after fixes**, or **not ready**.
 

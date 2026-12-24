@@ -1,3 +1,4 @@
+import "./long-temp.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -120,9 +121,9 @@ test("hookOutput: SELO_COMMIT_MESSAGE short or subject is told to a session and 
       assert.match(text(attached, "short", name), /^selo commit messages \(SELO_COMMIT_MESSAGE=short[^\n]*one or two lines, what changed and why[^\n]*`Spec:` line[^\n]*stays/);
       assert.match(text(attached, "subject", name), /the subject alone/);
     }
-    const rules = readFileSync(join(here, "..", "reference", "rules.md"), "utf8");
+    const rules = readFileSync(join(here, "..", "reference", "rules-commits.md"), "utf8");
     const limit = /It only shortens: [^\n]*/.exec(rules)?.[0];
-    assert.ok(limit && text(attached, "short").includes(limit), "the same limit as rules.md");
+    assert.ok(limit && text(attached, "short").includes(limit), "the same limit as rules-commits.md");
     for (const style of ["detailed", "", "long", undefined]) assert.equal(text(attached, style), null, String(style));
     const both = text(join(dir, "api"), "subject");
     assert.match(both, /^selo, a detached project/, "after the detached project's instructions");

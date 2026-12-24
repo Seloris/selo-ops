@@ -4,7 +4,11 @@ Read with `rules.md` when a blueprint is written, built, reviewed or merged.
 
 ## Blueprints
 
-A blueprint (`templates/planning/blueprint.md`) is one screen: the spec delta, the decisions, the stages and their commit subjects, the tests, the Progress. `/selo-flow:blueprint` writes it and commits it on the person's one yes; the page and domain specs are untouched until the merge. No pseudo-code, no file-level detail: the implementer reads the code it is about to change.
+A blueprint (`templates/planning/blueprint.md`) is one screen: the spec delta, the decisions, the stages (their commit subjects, the files to open), the tests, the Progress. `/selo-flow:blueprint` writes it and commits it on the person's one yes; the page and domain specs are untouched until the merge. No pseudo-code, no signature: the implementer reads the code it is about to change.
+
+**A stage says where to start:** under its subject, one line, `Open: {the files to open first}. Follow: {the file whose pattern it copies}.` The planner has just read them; without that line each stage's agent searches for them again. Paths only, six at most, never what to write in them; a stage whose « Where » moved meanwhile follows the code.
+
+**The handover.** Each stage but the last leaves the next one, in its commit, a `## Handover` section at the end of the blueprint, ten lines at most, replacing the one it found: what it learned that the next stage would search for (a helper to reuse, a pattern, a trap, a command that works), never what git or the blueprint already says. Nothing to say: the section is removed.
 
 **The Spec delta**, one line per change, `{slug}` being the page or domain file:
 
@@ -24,6 +28,6 @@ A blueprint (`templates/planning/blueprint.md`) is one screen: the spec delta, t
 
 1. `node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs --merge {blueprint}` reads the delta against the current specs and prints, for each line, its final id and its status: `ok`, `conflict` (the spec's current text no longer holds the stored "before") or `missing` (the id is gone). It writes nothing.
 2. A `conflict` or a `missing` line stops the merge and asks the person (in autonomous mode: the step stops, the stage commits stay).
-3. Otherwise the session applies each line to its file (an FR placed under its zone; a new page from the page template), rewrites in the blueprint every provisional id that changed (the delta and every mention), applying the printed `renames` in their order, ticks `Spec merged`, and commits the specs and the blueprint alone (with ` --single-commit`, with the whole work instead): `docs({name}): spec merged`, body the `specLine` the script printed (`Spec: todo-detail +FR-01 … · home +FR-18 · todo ~BR-03`), checked first with `spec-check {slug} --cite`.
+3. Otherwise the session applies each line to its file (an FR placed under its zone; a new page from the page template), rewrites in the blueprint every provisional id that changed (the delta and every mention), applying the printed `renames` in their order, removes a `## Handover` left, ticks `Spec merged`, and commits the specs and the blueprint alone (with ` --single-commit`, with the whole work instead): `docs({name}): spec merged`, body the `specLine` the script printed (`Spec: todo-detail +FR-01 … · home +FR-18 · todo ~BR-03`), checked first with `spec-check {slug} --cite`.
 
 A blueprint is never edited after `Spec merged`; a new iteration is a new blueprint. A file of `blueprints/` with a `Legacy:` line under its title is a 1.0 plan moved by `/selo-flow:setup update`: history, never built, revised or listed as open.

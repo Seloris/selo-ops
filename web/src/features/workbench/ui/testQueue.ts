@@ -75,9 +75,9 @@ export function checkoutHoldOf(queue: Queue | null): { testedBranch: string | nu
   return u.state === "merging" ? { testedBranch: null, isMerging: true } : { testedBranch: u.branch, isMerging: false };
 }
 
-// FR-83, `settings` BR-35: it will go to the merge with no other click.
-export const goesAlone = (e: Pick<LandingEntry, "test" | "isHeld" | "isInGuidedReview" | "migrations">, isMergeAuto: boolean): boolean =>
-  e.test !== null && !e.test.isTested && !isRetained(e) && (e.test.isMergeAsked || (isMergeAuto && e.migrations.length === 0));
+// FR-83, `settings` BR-35: it will go to the merge with no other click, never a « Échec » one.
+export const goesAlone = (e: Pick<LandingEntry, "status" | "test" | "isHeld" | "isInGuidedReview" | "migrations">, isMergeAuto: boolean): boolean =>
+  e.status !== "failed" && e.test !== null && !e.test.isTested && !isRetained(e) && (e.test.isMergeAsked || (isMergeAuto && e.migrations.length === 0));
 
 export const nthText = (n: number): string => (n === 1 ? t("workbench.testQueue.first") : t("workbench.testQueue.nth", { n }));
 // FR-42: a finished branch's place in the queues, null where its landing status says it.

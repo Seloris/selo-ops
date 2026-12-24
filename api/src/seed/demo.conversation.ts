@@ -1,7 +1,7 @@
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionFile } from "../features/sessions/sessions.export.js";
-import { devAgentInstructionsOf, orchestratorInstructionsOf } from "../features/launches/launches.prompt.js";
+import { devAgentInstructionsOf, devAgentOpeningOf, orchestratorInstructionsOf } from "../features/launches/launches.prompt.js";
 import { apiUrlPromptOf, eventsPromptOf } from "../features/sessions/sessions.orchestrators.js";
 
 // sessions-live FR-67 to FR-70: one export session's transcript, over 200 messages so « Plus anciens » shows: a slash
@@ -188,9 +188,7 @@ export function seedDevAgentExchange(projectsDir: string, file: SessionFile, now
   const done = (id: string) => ({ type: "tool_result", tool_use_id: id, content: "{}" });
   const lines = [
     // sessions-live FR-239: its launch, in place of a predecessor.
-    person(-4, `Agent dev\n\n${devAgentInstructionsOf({ projectId: file.rootKey, folder: file.root, baseBranch: "main", isSeloOps: false })}`),
-    claude(-3, [{ type: "text", text: "Prêt." }], "end_turn"),
-    person(-2, eventsPromptOf([{ handover: { from: "c41f7a90-2d6e-4b58-93a1-7e0c5d8b2f64", children: [{ sessionId: childId, name: null, state: "job-done", request: "Badge des notifications" }], chained: [] } }], "http://127.0.0.1:3101").prompt),
+    person(-2, `Agent dev\n\n${devAgentInstructionsOf({ projectId: file.rootKey, folder: file.root, baseBranch: "main", isSeloOps: false })}\n${devAgentOpeningOf({ from: "c41f7a90-2d6e-4b58-93a1-7e0c5d8b2f64", children: [{ sessionId: childId, name: null, state: "job-done", request: "Badge des notifications" }], chained: [] }, 10_000)}`),
     claude(-1, [{ type: "text", text: "Je prends la suite de l’agent précédent." }], "end_turn"),
     person(0, "Où en est la file de merge ? Merge ce qui est prêt, passe le ticket 5 en livré et confie l'arrondi de la TVA à ledger-api."),
     claude(1, [{ type: "text", text: "Je lis la file de merge et mes enfants." }, tool("d1", "list_landings", {}), tool("d2", "list_children", {})], "tool_use"),

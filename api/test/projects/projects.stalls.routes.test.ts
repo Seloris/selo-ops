@@ -5,8 +5,9 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { landingsResponseSchema } from "../../src/features/projects/projects.schema.js";
+import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, initRepository } from "../setup.js";
 
 // `project` BR-17: a landing entry « landing » with no landing at work.
 
@@ -141,6 +142,28 @@ describe("stalled landing entries", () => {
     expect(res.status).toBe(201);
   });
 
+  it("is under way while its landing session waits for the quota's reset, no other landing started meanwhile (session BR-116)", async () => {
+    // Arrange
+    for (const name of ["tags", "sizes"]) gitRecord(name);
+    entry("tags", { status: "ready" });
+    entry("sizes", { sha: "e5f6a7b", status: "ready" });
+    answer(LANDING_ID);
+    await launch("tags").expect(201);
+    const at = ctx.clock.now().toISOString();
+    ctx.seed.session(buildSessionFile({ sessionId: LANDING_ID, root, writtenAt: at, status: "ended", close: { ok: false, blockers: ["not-done"] }, current: buildRun({ phase: "stopped", error: "rate_limit", updatedAt: at }) }));
+    await createSessionLinkRepository(ctx.db).saveMany([{ sessionId: LANDING_ID, origin: "cli", jobId: "bg-6d2f", bridgeSessionId: null, desktopSessionId: null }]);
+    entry("tags");
+    await ctx.watch().tick();
+
+    // Act
+    const during = await stalls();
+    const other = await launch("sizes");
+
+    // Assert
+    expect(during).toMatchObject({ tags: null });
+    expect([other.status, other.body.code]).toEqual([409, "landing_running"]);
+  });
+
   it("is under way while its landing session starts, another worktree's entry interrupted meanwhile, its launch refused with 409 landing_running", async () => {
     // Arrange
     for (const name of ["tags", "sizes"]) gitRecord(name);
@@ -183,8 +206,7 @@ describe("stalled landing entries", () => {
       write(join(cwd, file), text);
       git(cwd, "add", "--", file);
     };
-    git(root, "init", "-q", "-b", "main");
-    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as const) git(root, "config", key, value);
+    initRepository(root);
     add(root, ".planning/changelog.md", "# Changelog\n");
     git(root, "commit", "-q", "-m", "chore: start");
     git(root, "worktree", "add", "-q", "-b", "tags", pathOf("tags"), "main");

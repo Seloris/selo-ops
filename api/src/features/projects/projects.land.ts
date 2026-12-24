@@ -3,10 +3,10 @@ import { ConflictError } from "../../shared/errors.js";
 import { landingCommandOf, trainTitleOf } from "../launches/launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "../launches/launches.schema.js";
 import type { SessionsResponse } from "../sessions/sessions.schema.js";
-import { isLanded } from "./projects.cleanup.js";
 import { assertNotInGuidedReview, isEntryHeld, isLandingStalled, pathKey } from "./projects.landings.js";
 import { landingEntrySchema, type LandingEntry, type LandingsResponse } from "./projects.schema.js";
 import type { MigrationReader } from "./projects.migrations.js";
+import type { OnBaseReader } from "./projects.onbase.js";
 import type { ProjectService, ReadEntry } from "./projects.service.js";
 import type { TestQueueService } from "./projects.testqueue.js";
 
@@ -18,6 +18,7 @@ const byReadyAt = (a: { readyAt: string }, b: { readyAt: string }) => a.readyAt.
 // Selo Ops' own landings (`settings` BR-35, `createAutoLanding`) go through too.
 export function createLandService({
   projects,
+  onBase: onBaseReader,
   launch,
   launchedLandings,
   isLandingStarting,
@@ -30,6 +31,7 @@ export function createLandService({
   clock,
 }: {
   projects: Pick<ProjectService, "baseOf" | "landingEntry" | "landings" | "rootOf">;
+  onBase: Pick<OnBaseReader, "isLanded">;
   // `workbench` FR-11: Selo Ops' launch (`session` BR-24), and the landing sessions it launched (`session` BR-47, BR-49).
   launch: (projectId: string, input: LaunchSession, flags?: { isLandingAgain?: boolean }) => Promise<LaunchedSession>;
   // `list`: the sessions as the tick read them, else read again.
@@ -66,15 +68,15 @@ export function createLandService({
     const key = `${root} ${base} ${e.sha}`;
     let known = onBase.get(key);
     if (isLaunch || known === undefined || clock.now().getTime() - known.at >= ON_BASE_CACHE_MS) {
-      known = { at: clock.now().getTime(), isOnBase: await isLanded(root, base, e.sha) };
+      known = { at: clock.now().getTime(), isOnBase: await onBaseReader.isLanded(root, base, e) };
       onBase.set(key, known);
     }
     return known.isOnBase ? "on_base" : "interrupted";
   };
-  // `workbench` FR-11, FR-35: only a « Prêt » entry or an interrupted one (`project` BR-17), not orphan. landing.mjs and the
-  // landing's step 4 take an entry « landing » as it is, so its file is never written here.
-  // `isValidated`: the person's « Validé » (`project` BR-60), which takes a « Échec » entry again: landing.mjs does too.
-  const assertLaunchable = async (projectId: string, entries: ReadEntry[], isValidated = false) => {
+  // `workbench` FR-11, FR-35: only a « Prêt » entry or an interrupted one (`project` BR-17), not orphan; a « Échec » one on
+  // its own, never in a train. landing.mjs and the landing's step 4 take an entry « landing » or « failed » as it is, so its
+  // file is never written here.
+  const assertLaunchable = async (projectId: string, entries: ReadEntry[], { isTrain = false } = {}) => {
     const orphan = entries.find((e) => e.isOrphan);
     if (orphan !== undefined) throw new ConflictError("landing_orphan", `git records no worktree at the folder of ${orphan.worktree}`);
     assertNotInGuidedReview(entries, await guidedHolds());
@@ -83,7 +85,7 @@ export function createLandService({
     const held = entries.find((e) => isEntryHeld(e, validated));
     if (held !== undefined) throw new ConflictError("landing_held", `The work of ${held.worktree} waits for its review`);
     await testQueue.assertLandable(projectId, entries);
-    const others = entries.filter((e) => e.status !== "ready" && !(isValidated && e.status === "failed"));
+    const others = entries.filter((e) => e.status !== "ready" && (isTrain || e.status !== "failed"));
     if (others.length === 0) return;
     const { rows } = await runningOf(projectId);
     for (const e of others) {
@@ -115,7 +117,8 @@ export function createLandService({
       const launched = new Set(launchedList.map((l) => `${l.worktreePath}@${l.sha}`));
       const validated = await validatedReviews();
       const stalls = new Map(await Promise.all(entries.map(async (e) => [e, await stallOf(projectId, e, running)] as const)));
-      const isLanding = (e: ReadEntry) => running.some((l) => l.worktreePath === e.path) || isLandingStarting(projectId, e.worktree) || (e.status === "landing" && stalls.get(e) !== "interrupted");
+      const isHeldByLanding = (e: ReadEntry) => running.some((l) => l.worktreePath === e.path) || isLandingStarting(projectId, e.worktree);
+      const isLanding = (e: ReadEntry) => isHeldByLanding(e) || (e.status === "landing" && stalls.get(e) !== "interrupted");
       const tests = await testQueue.view(projectId, entries, isLanding, skippedFiles.length === 0);
       const { root } = projects.baseOf(projectId);
       const holds = await guidedHolds();
@@ -123,8 +126,10 @@ export function createLandService({
         entries: await Promise.all(
           entries.map(async (e) => {
             const stall = stalls.get(e) ?? null;
-            // `session` BR-49: the landing launched for an interrupted entry's commit ended before landing it.
-            return landingEntrySchema.parse({ ...e, stall, isLaunched: stall === null && launched.has(`${e.path}@${e.sha}`), isHeld: isEntryHeld(e, validated), isInGuidedReview: holds.has(pathKey(e.path)), migrations: await migrationsOf(root, e), test: tests?.testOf(e) ?? null });
+            // `session` BR-49: the landing launched for an interrupted entry's commit ended before landing it, that of a
+            // « Échec » one too unless it still runs.
+            const isLaunched = stall === null && launched.has(`${e.path}@${e.sha}`) && (e.status !== "failed" || isHeldByLanding(e));
+            return landingEntrySchema.parse({ ...e, stall, isLaunched, isHeld: isEntryHeld(e, validated), isInGuidedReview: holds.has(pathKey(e.path)), migrations: await migrationsOf(root, e), test: tests?.testOf(e) ?? null });
           }),
         ),
         skippedFiles,
@@ -134,13 +139,13 @@ export function createLandService({
       };
     },
 
-    // `workbench` FR-11: the landing session of a « Prêt » or interrupted entry, not orphan, started in the project's
+    // `workbench` FR-11: the landing session of a « Prêt », « Échec » or interrupted entry, not orphan, started in the project's
     // checkout in auto mode, whatever the mode and the dev agent; the launch refuses a second one for the same commit (`session` BR-49).
     // `session` BR-68: `isQuotaOverride`, the person's « lancer quand même ».
     // `isValidated`: « Validé », which starts again one that ended without landing the same commit.
     async launchLanding(projectId: string, worktree: string, isQuotaOverride?: boolean, isValidated = false): Promise<LaunchedSession> {
       const entry = projects.landingEntry(projectId, worktree);
-      await assertLaunchable(projectId, [entry], isValidated);
+      await assertLaunchable(projectId, [entry]);
       return launchAndRelease(projectId, { folder: projects.rootOf(projectId), command: landingCommandOf(entry.worktree), title: `Land ${entry.worktree}`, isAutoMode: true, landing: entry.worktree, ...(isQuotaOverride === true ? { isQuotaOverride } : {}) }, [entry.path], isValidated);
     },
 
@@ -148,7 +153,7 @@ export function createLandService({
     // project's checkout in auto mode, whatever the mode and the dev agent; any entry that cannot be landed refuses them all.
     async launchTrain(projectId: string, worktrees: string[], isQuotaOverride?: boolean): Promise<LaunchedSession> {
       const entries = worktrees.map((w) => projects.landingEntry(projectId, w)).sort(byReadyAt);
-      await assertLaunchable(projectId, entries);
+      await assertLaunchable(projectId, entries, { isTrain: true });
       const names = entries.map((e) => e.worktree);
       return launchAndRelease(projectId, { folder: projects.rootOf(projectId), command: landingCommandOf(names), title: trainTitleOf(names), isAutoMode: true, landing: names, ...(isQuotaOverride === true ? { isQuotaOverride } : {}) }, entries.map((e) => e.path));
     },

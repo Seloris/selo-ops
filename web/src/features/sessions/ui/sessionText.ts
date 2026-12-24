@@ -3,7 +3,7 @@ import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { versionStateOf, type VersionState } from "../../../shared/lib/versions.ts";
-import { ageMs, bucketOf, isAttentionRead, isFinished, isLaunch, isOpen, isTodo, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
+import { ageMs, bucketOf, isAttentionRead, isFinished, isLaunch, isOpen, isQuotaWaiting, isTodo, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { progressOf } from "./guidedView.ts";
 import type { SessionRef } from "./sessionRefs.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
@@ -22,7 +22,16 @@ export function createdText(iso: string, now: number): string {
   return t("sessions.detail.created", { day, time });
 }
 
-export const stateLabel = (s: Session): string => t(`sessions.state.${stateOf(s)}` as MessageKey);
+export const stateLabel = (s: Session): string => (isQuotaWaiting(s) ? t("sessions.quotaWait.state") : t(`sessions.state.${stateOf(s)}` as MessageKey));
+
+// sessions-live FR-254: « Quota atteint · reprise vers {heure} », its day first when it is not today; no time while the reset
+// is not known yet. Null for a session that waits for none.
+export function quotaWaitText(s: Pick<Session, "quotaWait" | "state">, now = Date.now()): string | null {
+  if (!isQuotaWaiting(s)) return null;
+  if (s.quotaWait.resetsAt === null) return t("sessions.quotaWait.unknown");
+  const { day, time, isToday } = dayTime(s.quotaWait.resetsAt, now);
+  return t("sessions.quotaWait.until", { until: isToday ? time : `${day} ${time}` });
+}
 
 // sessions-live FR-228: « Relecture · {v}/{N} » in the list, with « reprend tes retours » while the session works on the
 // comments; FR-246: « Relecture en préparation » while a launched one's list is rebuilt; null without a guided review.
@@ -145,6 +154,7 @@ export function toneOf(s: Session): DotTone {
   // A closed research whose proposal waits is « à traiter » too (`researcher` BR-05).
   if (isTodo(s)) return s.state === "stopped" && stateOf(s) === "stopped" ? "danger" : "warn";
   if (!isOpen(s)) return "off";
+  if (isQuotaWaiting(s)) return "idle";
   const state = stateOf(s);
   if (state === "working" || state === "starting") return "pulse";
   if (state === "turn-ended") return "turn";
@@ -208,6 +218,11 @@ export function awaitedOf(s: Session): Awaited | null {
     return { kind: "commit", label: t("sessions.awaited.commit"), text: subject, full: body ? `${subject}\n\n${body}` : subject, isCode: true };
   }
   // `session` BR-26: a stop from Selo Ops, unless the export holds the run's own error.
+  // sessions-live FR-254: Claude Code's own word for the usage limit, its resume cancelled or never planned.
+  if (s.error === "rate_limit") {
+    const text = t("sessions.awaited.usageLimit");
+    return { kind: "error", label: t("sessions.awaited.error"), text, full: text, isCode: false };
+  }
   const text = s.error ?? t(s.isStopped ? "sessions.awaited.stoppedByOps" : "sessions.awaited.interrupted");
   return { kind: "error", label: t("sessions.awaited.error"), text, full: text, isCode: s.error !== null };
 }
@@ -226,10 +241,12 @@ export function stepText(s: Pick<Session, "step" | "substep">): string | null {
 
 export type RowContext = { kind: "awaited"; awaited: Awaited } | { kind: "step"; text: string } | { kind: "next"; command: string } | { kind: "none" };
 
-// sessions-live FR-11: the second line of a row says what is awaited, else the step at work, else the next action.
+// sessions-live FR-11: the second line of a row says what is awaited, else the quota's reset (FR-254) or the step at work, else the next action.
 export function rowContext(s: Session): RowContext {
   const awaited = isTodo(s) ? awaitedOf(s) : null;
   if (awaited) return { kind: "awaited", awaited };
+  const quota = quotaWaitText(s);
+  if (quota !== null) return { kind: "step", text: quota };
   const step = s.state === "working" && isOpen(s) ? stepText(s) : null;
   if (step) return { kind: "step", text: step };
   const next = nextCommand(s);
@@ -251,6 +268,8 @@ export function endingText(s: Pick<Session, "state" | "recap" | "commits" | "lan
 // What a session does when nothing is awaited from the person.
 
 export function calmText(s: Session): string {
+  const quota = quotaWaitText(s);
+  if (quota !== null) return quota;
   if (s.state === "working") {
     const step = stepText(s);
     return step ? t("sessions.calm.workingStep", { step }) : t("sessions.calm.working");

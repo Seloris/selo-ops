@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALLER_HEADER } from "../../src/features/agent-tools/agent-tools.schema.js";
+import { LaunchError } from "../../src/features/launches/launches.launcher.js";
 import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import { sessionArchives, sessionNames, sessionOrchestrators, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
@@ -431,6 +432,41 @@ describe("tickets", () => {
       expect(again.body.history.some((h: { kind: string; to: string | null }) => h.kind === "session" && h.to === LAUNCHED_SESSION_ID)).toBe(true);
     });
 
+    it("stalls no ticket whose session waits for the quota's reset, its process ended, and resumes it no more once launched again (`session` BR-116)", async () => {
+      // Arrange
+      await handOne();
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+      // Not the default answer's id, which a dev agent started again takes.
+      const WAITING = "3b8d5f12-7c4e-4a96-8f01-d5e2a9c6b730";
+      ctx.answerLaunch(() => Promise.resolve({ id: "bg-3b8d", sessionId: WAITING }));
+      await request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot Export", title: "Export", isAutoMode: true, ticketId: 1 }).expect(201);
+      ctx.answerLaunch(() => Promise.resolve({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID }));
+      // Past the quotas read at the launch.
+      const at = "2026-11-23T10:05:00.000Z";
+      ctx.clock.set(at);
+      ctx.seed.session(buildSessionFile({ sessionId: WAITING, root, status: "ended", close: { ok: false, blockers: ["not-done"] }, writtenAt: at, current: buildRun({ phase: "stopped", error: "rate_limit", updatedAt: at }) }));
+      ctx.answerUsage(() => Promise.resolve({ fiveHour: { utilization: 100, resetsAt: "2026-11-23T11:00:00.000Z" }, sevenDay: null }));
+      const watch = ctx.watch();
+      await watch.tick();
+      const sessionNow = async () => (await request(ctx.app).get("/v1/sessions").expect(200)).body.sessions.find((s: { id: string }) => s.id === WAITING);
+      const during = [(await sessionNow()).state, (await list())[0]?.stall];
+
+      // Act
+      recordSession("s-again");
+      await watch.tick();
+      ctx.answerUsage(() => Promise.resolve({ fiveHour: { utilization: 5, resetsAt: "2026-11-23T16:00:00.000Z" }, sevenDay: null }));
+      ctx.clock.set("2026-11-23T11:05:00.000Z");
+      // Read here: the app keeps its last quotas from one test to the next, and the limit would hold the launches after it.
+      await request(ctx.app).get("/v1/usage").expect(200);
+      await watch.tick();
+      const after = await sessionNow();
+
+      // Assert
+      expect(during).toEqual(["working", null]);
+      expect(ctx.resumes.filter((r) => r.sessionId === WAITING)).toEqual([]);
+      expect(after).toMatchObject({ state: "stopped", quotaWait: null });
+    });
+
     it("launches a stalled ticket of the bug list again, its bug left « lancé » and its first work replaced", async () => {
       // Arrange
       const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
@@ -630,6 +666,13 @@ describe("tickets", () => {
         await watch.tick();
         return watch;
       };
+      // Its holder done, its start refused: the launch given back to its orchestrator.
+      const giveBack = async () => {
+        ctx.answerLaunch(() => Promise.reject(new LaunchError("launch-failed", "disk full")));
+        const watch = await release();
+        await vi.waitFor(async () => expect(await setting("orchestratorChains")).toEqual({}));
+        return watch;
+      };
 
       it("reads it waiting at once and past 10 minutes, behind the other ticket, neither stalled nor out of sync", async () => {
         // Arrange
@@ -675,11 +718,11 @@ describe("tickets", () => {
         expect(await queued()).toEqual({});
       });
 
-      it("still waits, behind nothing, once released, then 10 minutes after the dev agent got it, and only then stalls", async () => {
+      it("still waits, behind nothing, once given back, then 10 minutes after the dev agent got it, and only then stalls", async () => {
         // Arrange
         await holdOne();
         ctx.clock.set("2026-11-23T11:00:00.000Z");
-        const watch = await release();
+        const watch = await giveBack();
 
         // Act
         const unsent = (await read()).ticket;
@@ -696,12 +739,12 @@ describe("tickets", () => {
         expect(forgotten).toMatchObject({ stall: "no_session", queuedBehind: null });
       });
 
-      it("says the dev agent's question once released behind it", async () => {
+      it("says the dev agent's question once given back behind it", async () => {
         // Arrange
         await holdOne();
         ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ phase: "awaiting-answer" }) }));
         ctx.seed.pending(buildPendingFile({ sessionId: DEV_ID }));
-        await release();
+        await giveBack();
 
         // Act
         const { ticket } = await read();
@@ -714,7 +757,7 @@ describe("tickets", () => {
         // Arrange
         await holdOne();
         ctx.clock.set("2026-11-23T11:00:00.000Z");
-        const watch = await release();
+        const watch = await giveBack();
         ctx.clock.set("2026-11-23T11:05:00.000Z");
         await watch.tick();
         await vi.waitFor(async () => expect(await queued()).toEqual({}));
@@ -769,7 +812,7 @@ describe("tickets", () => {
         ctx.seed.session(buildSessionFile({ sessionId: "s-ended", root, status: "ended" }));
         recordSession("s-ended");
         askingAgent();
-        await release();
+        await giveBack();
 
         // Act
         const { ticket, gaps } = await read();
@@ -917,35 +960,69 @@ describe("tickets", () => {
         expect([accepted.stall, back.stall]).toEqual(["queued", null]);
       });
 
-      it("holds several launches behind one session, one held again behind the next, and falls back to its real state once dropped", async () => {
+      it("holds several launches behind one session, the oldest started once it is free, the next behind it, back to its real state once dropped", async () => {
         // Arrange
         const NEXT_ID = "c3d9e8f7-1a2b-4c5d-8e6f-0a1b2c3d4e5f";
         await holdOne();
         await create({ type: "dev", title: "Tri", status: "accepted" }).expect(201);
+        ctx.clock.set(new Date(ctx.clock.now().getTime() + 1_000).toISOString());
         await child(3).expect(202);
         const both = await list();
-        ctx.clock.set("2026-11-23T11:00:00.000Z");
-        const watch = await release();
-        ctx.clock.set("2026-11-23T11:05:00.000Z");
-        await watch.tick();
-        await vi.waitFor(async () => expect(await queued()).toEqual({}));
-        // The dev agent launches #3 first, #1 held again behind it.
         ctx.answerLaunch(() => Promise.resolve({ id: "bg-c3d9", sessionId: NEXT_ID }));
-        await child(3).expect(201);
-        ctx.seed.session(buildSessionFile({ sessionId: NEXT_ID, root, current: buildRun({ phase: "working" }) }));
-        await child(1).expect(202);
 
         // Act
-        const again = (await read()).ticket;
+        await release();
+        await vi.waitFor(async () => expect(await setting("orchestratorChains")).toEqual({ [DEV_ID]: [expect.objectContaining({ afterSessionId: NEXT_ID })] }));
+        const [started, next] = [await list(), await queued()];
         const tools = (path: string) => `/v1/agent-tools/${path}`;
         const { held } = (await request(ctx.app).get(tools("list_children")).set(CALLER_HEADER, DEV_ID).expect(200)).body as { held: { heldId: string }[] };
         await request(ctx.app).post(tools("drop_held")).set(CALLER_HEADER, DEV_ID).send({ heldId: held[0]?.heldId }).expect(200);
-        const dropped = (await read()).ticket;
+        const dropped = (await list()).find((t) => t.id === 3);
 
         // Assert
         for (const n of [1, 3]) expect(both.find((t) => t.id === n)).toMatchObject({ stall: "queued", queuedBehind: { ticketId: 2 } });
-        expect(again).toMatchObject({ stall: "queued", queuedBehind: { sessionId: NEXT_ID, ticketId: 3 } });
-        expect(dropped).toMatchObject({ stall: "no_session", queuedBehind: null });
+        expect(started.find((t) => t.id === 1)).toMatchObject({ sessionId: NEXT_ID, stall: null, queuedBehind: null });
+        expect(started.find((t) => t.id === 3)).toMatchObject({ stall: "queued", queuedBehind: { sessionId: NEXT_ID, ticketId: 1 } });
+        expect(next).toEqual({});
+        expect(dropped).toMatchObject({ stall: null, queuedBehind: null });
+      });
+
+      it.each([
+        ["the quota", "queued"],
+        ["its dev agent switched off", "agent_paused"],
+        ["the quota, its dev agent asking", "queued"],
+      ])("says nothing holds a launch any more while %s forbids its start", async (what, stall) => {
+        // Arrange
+        await holdOne();
+        if (what.startsWith("the quota")) ctx.answerUsage(() => Promise.resolve({ fiveHour: { utilization: 95, resetsAt: "2099-01-01T00:00:00.000Z" }, sevenDay: null }));
+        else await ctx.db.insert(appSettings).values({ key: "disabledAgents", value: { [id]: ["devAgent"] } });
+        if (what.endsWith("asking")) askingAgent();
+        // Past the 5 minutes a quota read is kept.
+        ctx.clock.set(new Date(ctx.clock.now().getTime() + 6 * 60_000).toISOString());
+
+        // Act
+        await release();
+        const { ticket } = await read();
+        // The last quota read outlives the test.
+        ctx.answerUsage(() => Promise.resolve({ fiveHour: { utilization: 0, resetsAt: null }, sevenDay: null }));
+        ctx.clock.set(new Date(ctx.clock.now().getTime() + 6 * 60_000).toISOString());
+        await request(ctx.app).get("/v1/usage").expect(200);
+
+        // Assert
+        expect(ticket).toMatchObject({ stall, queuedBehind: null });
+        expect((await setting("orchestratorChains") as Record<string, unknown[]>)[DEV_ID]).toHaveLength(1);
+      });
+
+      it("forgets its held launch once a session is started for it another way, so that it starts once", async () => {
+        // Arrange
+        await holdOne();
+        ctx.answerLaunch(() => Promise.resolve({ id: "bg-s1", sessionId: "s-1" }));
+
+        // Act
+        await request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot #1", title: "#1", isAutoMode: true, ticketId: 1, parentSessionId: DEV_ID }).expect(201);
+
+        // Assert
+        expect(await setting("orchestratorChains")).toEqual({});
       });
 
       it("ignores a launch chained after a child, which waits on no sheet (`session` BR-71)", async () => {

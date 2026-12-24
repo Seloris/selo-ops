@@ -64,6 +64,8 @@ describe("dev agent", () => {
     ctx.seed.session(next);
     return next;
   };
+  // Its turn ended with something to say, which wakes the dev agent (`session` BR-41).
+  const report = (seeded: SessionFile) => move({ ...seeded, current: { ...seeded.current!, recap: { text: "Tag ajouté" } } }, "turn-ended");
   const list = async (): Promise<Session[]> => sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
   const recorded = async () => {
     const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "devAgents"));
@@ -98,6 +100,8 @@ describe("dev agent", () => {
       expect(launched!.command.startsWith(`${DEV_AGENT_REQUEST}\n\n`)).toBe(true);
       expect(launched!.command).toContain("[--mockup] [--fastlane|--blueprint] [--single-commit] [--no-browser] --worktree --questions none");
       expect(launched!.command).toContain("landing question");
+      expect(launched!.command).not.toContain("Handed over from your predecessor");
+      expect(launched!.command).toMatch(/Nothing is asked yet: read nothing, call no tool, answer in one line that you are ready\.$/);
       expect(launched!.command).toContain("Land only on the person's explicit request");
       expect(await recorded()).toEqual({ [projectId]: { sessionId: DEV_ID, predecessors: [] } });
       expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([{ sessionId: DEV_ID, request: DEV_AGENT_REQUEST, launchedAt: ctx.clock.now() }]);
@@ -320,7 +324,7 @@ describe("dev agent", () => {
       await request(ctx.app).put("/v1/notify").send({ states: [], flagged: [], notify: [DEV_ID] }).expect(200);
       clear(NEXT_DEV_ID);
       move(dev, "turn-ended", { status: "ended" });
-      move(child, "awaiting-answer");
+      report(child);
 
       // Act
       await watch.tick();
@@ -347,7 +351,7 @@ describe("dev agent", () => {
     it("records the successor as the dev agent, an orchestrator with its name, children, events not sent yet and API address given", async () => {
       // Arrange
       const { watch, child, dev } = await start("working");
-      move(child, "awaiting-answer");
+      report(child);
       await watch.tick();
       clear();
       move(dev, "turn-ended", { status: "ended" });
@@ -394,7 +398,7 @@ describe("dev agent", () => {
       // Arrange
       const { watch, child } = await start("working");
       ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ phase: "turn-ended", request: DEV_AGENT_REQUEST }), status: "ended" }));
-      move(child, "awaiting-answer");
+      report(child);
 
       // Act
       await watch.tick();
@@ -409,10 +413,53 @@ describe("dev agent", () => {
       await vi.waitFor(async () => expect(await queued()).toEqual({}));
     });
 
+    // `session` BR-41: Selo Ops shows the person what waits on them; repeating it woke the dev agent for nothing.
+    it.each(["awaiting-answer", "awaiting-commit"] as const)("keeps a child's %s without waking the dev agent, sent with the next event that wakes it", async (phase) => {
+      // Arrange
+      const { watch, child } = await start("turn-ended");
+      await launchChild(DEV_ID, ORCHESTRATOR_ID);
+      const other = file(ORCHESTRATOR_ID, "working");
+      await watch.tick();
+      move(child, phase);
+
+      // Act
+      await watch.tick();
+      await watch.tick();
+      const kept = await queued();
+      const wakes = ctx.resumes.length;
+      report(other);
+      await watch.tick();
+
+      // Assert
+      expect(wakes).toBe(0);
+      expect(kept[DEV_ID]).toEqual([expect.objectContaining({ sessionId: CHILD_ID, state: phase })]);
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      expect(ctx.resumes[0]!.prompt).toContain(`1. Child ${CHILD_ID} · state ${phase}`);
+      expect(ctx.resumes[0]!.prompt).toContain(`2. Child ${ORCHESTRATOR_ID} · state turn-ended`);
+      await vi.waitFor(async () => expect(await queued()).toEqual({}));
+    });
+
+    it("forgets a child's wait once that child moved on, the dev agent never told of it", async () => {
+      // Arrange
+      const { watch, child } = await start("turn-ended");
+      const waiting = move(child, "awaiting-answer");
+      await watch.tick();
+      const kept = await queued();
+      move(waiting, "working");
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect(kept[DEV_ID]).toHaveLength(1);
+      expect(await queued()).toEqual({});
+      expect(ctx.resumes).toEqual([]);
+    });
+
     it("survives a queue stored before the landing events, its events sent", async () => {
       // Arrange
       const { watch } = await start("turn-ended");
-      await ctx.db.insert(appSettings).values({ key: "orchestratorEvents", value: { [DEV_ID]: [{ sessionId: CHILD_ID, state: "awaiting-answer", request: "Ajoute un tag", question: null, recap: null }] } });
+      await ctx.db.insert(appSettings).values({ key: "orchestratorEvents", value: { [DEV_ID]: [{ sessionId: CHILD_ID, state: "turn-ended", request: "Ajoute un tag", question: null, recap: "Tag ajouté" }] } });
 
       // Act
       await watch.tick();
@@ -473,7 +520,7 @@ describe("dev agent", () => {
         // Arrange
         const { watch, child } = await start("turn-ended");
         await ctx.db.delete(appSettings).where(eq(appSettings.key, "devAgentApiUrls"));
-        move(child, "awaiting-answer");
+        report(child);
 
         // Act
         await watch.tick();
@@ -484,6 +531,21 @@ describe("dev agent", () => {
         expect(ctx.resumes).toHaveLength(1);
         expect(ctx.resumes[0]!.prompt.startsWith(EVENTS_TITLE)).toBe(true);
         expect(ctx.resumes[0]!.prompt).toContain(`Selo Ops' API is now at ${API_URL}`);
+      });
+
+      it("gives the address to a dev agent whose only event kept is a child's wait, which wakes it not", async () => {
+        // Arrange
+        const { watch, child } = await start("turn-ended");
+        await ctx.db.delete(appSettings).where(eq(appSettings.key, "devAgentApiUrls"));
+        move(child, "awaiting-answer");
+
+        // Act
+        await watch.tick();
+
+        // Assert
+        await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+        expect(ctx.resumes[0]!.prompt.startsWith(`${API_URL_TITLE}\n\n`)).toBe(true);
+        expect((await queued())[DEV_ID]).toHaveLength(1);
       });
 
       it("sends nothing to a dev agent switched off, and tries a failed wake again a minute later", async () => {
@@ -732,8 +794,41 @@ describe("dev agent", () => {
       // Assert
       await vi.waitFor(async () => expect((await recorded())[projectId]?.sessionId).toBe(NEXT_DEV_ID));
       await vi.waitFor(async () => expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toContain(DEV_ID));
-      expect((await queued())[NEXT_DEV_ID]).toEqual([{ handover: { from: DEV_ID, children: [expect.objectContaining({ sessionId: CHILD_ID, state: "working" })], chained: [] } }]);
+      const first = ctx.launches.at(-1)!.command;
+      expect(first).toContain(`7. Handed over from your predecessor ${DEV_ID}: `);
+      expect(first).toContain(`   Open child ${CHILD_ID} · state working · Ajoute un tag`);
+      expect(first).toMatch(/Nothing is asked yet: read nothing, call no tool, answer in one line that you took over\.$/);
+      expect(await queued()).toEqual({});
       expect(await ctx.db.select({ parentId: sessionParents.parentId }).from(sessionParents).where(eq(sessionParents.sessionId, CHILD_ID))).toEqual([{ parentId: NEXT_DEV_ID }]);
+    });
+
+    it("rotates over a child's wait kept, which goes to its successor", async () => {
+      // Arrange
+      const watch = await arrange(130_000);
+      const child = file(CHILD_ID, "awaiting-answer");
+      const wait = { sessionId: CHILD_ID, state: "awaiting-answer", request: "Ajoute un tag", question: null, recap: null, runId: (await list()).find((s) => s.id === child.sessionId)!.runId };
+      await ctx.db.insert(appSettings).values({ key: "orchestratorEvents", value: { [DEV_ID]: [wait] } });
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      await vi.waitFor(async () => expect(await queued()).toEqual({ [NEXT_DEV_ID]: [wait] }));
+      expect((await recorded())[projectId]?.sessionId).toBe(NEXT_DEV_ID);
+      expect(ctx.resumes).toEqual([]);
+    });
+
+    it("hands nothing over from a predecessor with no open child nor chained work", async () => {
+      // Arrange
+      const watch = await arrange(130_000);
+      await request(ctx.app).put(`/v1/sessions/${CHILD_ID}/archive`).expect(204);
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      await vi.waitFor(async () => expect((await recorded())[projectId]?.sessionId).toBe(NEXT_DEV_ID));
+      expect(ctx.launches.at(-1)!.command).not.toContain("Handed over from your predecessor");
     });
 
     it("leaves an idle dev agent past 120k with queued messages as it is on that tick, so that they go to it first", async () => {
@@ -775,9 +870,12 @@ describe("dev agent", () => {
       await watch.tick();
 
       // Assert
-      await vi.waitFor(async () => expect((await queued())[NEXT_DEV_ID]).toEqual([{ handover: expect.objectContaining({ from: DEV_ID, chained: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }] }) }]));
-      const [chains] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorChains"));
-      expect(chains?.value).toEqual({ [NEXT_DEV_ID]: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }] });
+      await vi.waitFor(async () => {
+        const [chains] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorChains"));
+        expect(chains?.value).toEqual({ [NEXT_DEV_ID]: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }] });
+      });
+      expect(ctx.launches.at(-1)!.command).toContain(`   Chained after ${CHILD_ID} (Selo Ops sends it with that child's end): Ajoute le filtre`);
+      expect(await queued()).toEqual({});
     });
 
     it("holds a reply the person sends the old one while its successor starts, and gives it to the successor", async () => {
@@ -964,8 +1062,9 @@ describe("dev agent", () => {
           [DEV_ID]: [
             { land: { ...stale, how: "now" } },
             { train: { entries: [stale], how: "now" } },
+            { handover: { from: DEV_ID, children: [], chained: [] } },
             { work: { request: "Corrige le tri des tags", bugId: null } },
-            { sessionId: CHILD_ID, state: "awaiting-answer", request: "Ajoute un tag", question: null, recap: null },
+            { sessionId: CHILD_ID, state: "turn-ended", request: "Ajoute un tag", question: null, recap: null },
           ],
         },
       });
@@ -978,7 +1077,7 @@ describe("dev agent", () => {
       const { prompt } = ctx.resumes[0]!;
       expect(prompt).toContain("Corrige le tri des tags");
       expect(prompt).toContain(CHILD_ID);
-      expect(prompt).not.toMatch(/Landing entry|Release train of|Land: worktree/);
+      expect(prompt).not.toMatch(/Handed over|Landing entry|Release train of|Land: worktree/);
       await vi.waitFor(async () => expect(await queued()).toEqual({}));
     });
 
@@ -1235,8 +1334,50 @@ describe("dev agent", () => {
           expect(resquashed[0]).toMatchObject({ isLaunched: false });
         });
 
+        it("starts again a « Échec » entry whose landing session ended without landing it, refused while that one runs", async () => {
+          // Arrange
+          seedWorktree();
+          entry();
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+          await launchLanding().expect(201);
+          file(LANDING_ID, "working");
+          entry({ status: "failed", reason: "conflict" });
+
+          // Act
+          const during = (await landings())[0];
+          const refused = await launchLanding();
+          file(LANDING_ID, "job-done");
+          const ended = (await landings())[0];
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-9b3e", sessionId: FREE_ID }));
+          const again = await launchLanding();
+
+          // Assert
+          expect(during).toMatchObject({ status: "failed", isLaunched: true });
+          expect(refused.status).toBe(409);
+          expect(refused.body.code).toBe("landing_running");
+          expect(ended).toMatchObject({ status: "failed", isLaunched: false });
+          expect(again.status).toBe(201);
+          expect(ctx.launches).toHaveLength(2);
+          expect(ctx.launches[1]!.command).toBe(landingCommandOf(WORKTREE));
+        });
+
+        // `session` BR-115.
+        it("starts a command that lands a work in the project's checkout, whatever folder it names, another one in its folder", async () => {
+          // Arrange
+          seedWorktree();
+          const launchIn = (command: string) => request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: worktree(), command, title: "Merge", isAutoMode: true });
+
+          // Act
+          const landing = await launchIn(`/selo-flow:pilot land ${WORKTREE} --yes`).expect(201);
+          await launchIn("/selo-flow:pilot landing page --questions none").expect(201);
+
+          // Assert
+          expect(landing.body).toMatchObject({ folder: root });
+          expect(ctx.launches.map((l) => slash(l.cwd))).toEqual([root, worktree()]);
+        });
+
         it.each([
-          ["an entry not « Prêt »", "landing_not_ready", WORKTREE, (e: typeof entry) => e({ status: "failed" })],
+          ["an entry held by its review", "landing_held", WORKTREE, (e: typeof entry) => e({ status: "failed", review: { kind: "code", reason: "migration", points: [] } })],
           ["an orphan entry", "landing_orphan", "gone", (e: typeof entry) => e({ worktree: "gone", path: `${root}/.claude/worktrees/gone` })],
         ])("answers 409 for %s, starting nothing", async (_label, code, name, given) => {
           // Arrange
@@ -1284,7 +1425,7 @@ describe("dev agent", () => {
         it("stops nothing when the landing is refused", async () => {
           // Arrange
           seedWorktree();
-          entry({ status: "failed" });
+          entry({ review: { kind: "code", reason: "migration", points: [] } });
           ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-9b3e", sessionId: FREE_ID }));
           await request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "/selo-flow:pilot Ajoute un tag --worktree", title: "Ajoute un tag", isAutoMode: true }).expect(201);
           file(FREE_ID, "job-done", { root: worktree() });
@@ -1325,14 +1466,14 @@ describe("dev agent", () => {
         // `workbench` FR-58: the base branch never changes under a landing.
         it("refuses to change the base branch while a landing session of the project runs, the manifest untouched", async () => {
           // Arrange
-          seedWorktree();
-          entry();
           writeFileSync(join(root, "selo.yaml"), "name: ledger\nbase_branch: main\n");
-          // A real repository holding the branch, so that only the running landing refuses it.
+          // A real repository and worktree holding the branch, so that only the running landing refuses it.
           const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
           git("init", "-q", "-b", "main");
           git("-c", "user.email=test@example.com", "-c", "user.name=Test", "commit", "-q", "--allow-empty", "-m", "start");
-          git("branch", WORKTREE);
+          git("worktree", "add", "-q", "-b", WORKTREE, worktree());
+          seedWorktree();
+          entry();
           ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
           await launchLanding().expect(201);
 
@@ -1473,7 +1614,7 @@ describe("dev agent", () => {
         });
 
         it.each([
-          ["an entry not « Prêt »", "landing_not_ready", (e: typeof entry) => e({ worktree: OTHER, path: pathOf(OTHER), branch: OTHER, sha: "e5f6a7b", status: "failed" })],
+          ["an « Échec » entry, which lands alone", "landing_not_ready", (e: typeof entry) => e({ worktree: OTHER, path: pathOf(OTHER), branch: OTHER, sha: "e5f6a7b", status: "failed" })],
           ["an orphan entry", "landing_orphan", (e: typeof entry) => e({ worktree: OTHER, path: `${root}/.claude/worktrees/gone`, branch: OTHER, sha: "e5f6a7b" })],
         ])("refuses the whole train for %s, naming its worktree, starting nothing", async (_label, code, given) => {
           // Arrange

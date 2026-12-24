@@ -3,7 +3,7 @@ import { lastFailureText, pendingTitle, sinceLabel, unblockCommand } from "./pen
 
 describe("unblockCommand", () => {
   it("installs in the target's folder, then rebuilds from the root, for a skipped build", () => {
-    expect(unblockCommand({ target: "web", reason: "install" })).toBe("cd web && npm ci && cd .. && node scripts/rebuild-dist.mjs");
+    expect(unblockCommand({ target: "web", reason: "install" })).toBe("cd web && npm install --no-save && cd .. && node scripts/rebuild-dist.mjs");
   });
 
   it("rebuilds alone for a failed build", () => {

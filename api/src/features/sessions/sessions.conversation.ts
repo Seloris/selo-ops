@@ -1,4 +1,4 @@
-import { closeSync, fstatSync, openSync, readSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readSync, statSync } from "node:fs";
 import { ValidationError } from "../../shared/errors.js";
 import { isImageName } from "../attachments/attachments.service.js";
 import { isSeloOpsPrompt } from "./sessions.bugmonitor.js";
@@ -15,6 +15,8 @@ const CHUNK_BYTES = 64 * 1024;
 // shortcut: a task that ended further reads as not failed; widen it if that shows.
 const TASK_ENDS_BYTES = 1024 * 1024;
 const NEWLINE = 0x0a;
+// The pages kept while their transcript stays as it is: those of the few threads open at once, read again every 5 s.
+const PAGES_KEPT = 8;
 
 export interface ConversationReader {
   // Null when the transcript is missing or unreadable. An offset past the end or not at a line start is a 400.
@@ -330,12 +332,37 @@ function attachmentSplitter(dir: string): (message: ConversationMessage) => Conv
 // `attachmentsDir`: Selo Ops' attachments folder, whose references show as files (`session` BR-55); none, they stay text.
 export function createConversationReader(attachmentsDir?: string): ConversationReader {
   const withAttachments = attachmentsDir === undefined ? null : attachmentSplitter(attachmentsDir);
-  const read = (path: string, query: ConversationQuery): Omit<Conversation, "isAvailable"> | null => {
-    const page = readTranscript(path, query);
-    return page === null || withAttachments === null ? page : { ...page, messages: page.messages.map(withAttachments) };
+  type Page = Omit<Conversation, "isAvailable">;
+  // Oldest used first. A caller never changes a page it was given.
+  const kept = new Map<string, { stamp: string; page: Page }>();
+  const read = (path: string, query: ConversationQuery): Page | null => {
+    const key = JSON.stringify([path, query.before, query.from]);
+    // Taken before the read: a line written during it changes the stamp, so the next read is a real one.
+    const stamp = stampOf(path);
+    const last = kept.get(key);
+    kept.delete(key);
+    if (last !== undefined && last.stamp === stamp) {
+      kept.set(key, last);
+      return last.page;
+    }
+    const whole = readTranscript(path, query);
+    const page = whole === null || withAttachments === null ? whole : { ...whole, messages: whole.messages.map(withAttachments) };
+    if (page !== null && stamp !== null) kept.set(key, { stamp, page });
+    for (const oldest of [...kept.keys()].slice(0, Math.max(0, kept.size - PAGES_KEPT))) kept.delete(oldest);
+    return page;
   };
   return { read, firstPrompt };
 }
+
+// A transcript only grows: its size and time tell whether anything was written. Null when it cannot be looked at.
+const stampOf = (path: string): string | null => {
+  try {
+    const { size, mtimeMs } = statSync(path);
+    return `${String(size)}:${String(mtimeMs)}`;
+  } catch {
+    return null;
+  }
+};
 
 // shortcut: a first prompt past the transcript's first 256 KB reads as none; widen it if that shows.
 const FIRST_PROMPT_BYTES = 256 * 1024;

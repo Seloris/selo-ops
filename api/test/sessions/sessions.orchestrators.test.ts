@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEV_AGENT_EVENTS_REMINDER } from "../../src/features/launches/launches.prompt.js";
-import { apiUrlLineOf, apiUrlPromptOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, isWakeEvent, relayedOf, waitingDescendantsOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
+import { apiUrlLineOf, apiUrlPromptOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, isWakeEvent, relayedOf, waitingDescendantsOf, wakingOf, withoutPastWaits, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { Session } from "../../src/features/sessions/sessions.schema.js";
 import { createTestClock } from "../setup.js";
 
@@ -305,19 +305,62 @@ describe("eventsPromptOf's extras", () => {
     expect(prompt).not.toContain("File de merge");
   });
 
-  it("gives a successor its predecessor's open children and chained works", () => {
+  it("gives a held launch back with why its start was refused", () => {
     // Act
-    const { prompt } = eventsPromptOf([{ handover: { from: "old-dev", children: [{ sessionId: CHILD_ID, name: "#231 Agents moins chers", state: "working", request: "Ajoute un tag" }], chained: [{ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }] } }], API);
+    const { prompt } = eventsPromptOf([event({ state: "job-done", question: null, chained: ["launch_child {}"], refusal: "launch_failed disk full" })], API);
 
     // Assert
-    // `dev-agent` BR-06, BR-15: the person's reset hands over too, not only a rotation.
-    expect(prompt).toContain("1. Handed over from your predecessor old-dev: Selo Ops started you in its place as this project's dev agent (its context grown too large, or the person's reset); its children");
-    expect(prompt).toContain(`   Open child ${CHILD_ID} · state working · #231 Agents moins chers`);
-    expect(prompt).toContain(`   Chained after ${CHILD_ID} (Selo Ops sends it with that child's end): Ajoute le filtre`);
+    expect(prompt).toContain("   Held behind this session, its start refused (launch_failed disk full): correct that, then launch it again: launch_child {}");
+    expect(prompt).not.toContain("Chained after this child");
+  });
+
+  it("gives a held launch that may have started back to be looked for before any other launch", () => {
+    // Act
+    const { prompt } = eventsPromptOf([event({ state: "job-done", question: null, chained: ["launch_child {}"], refusal: "launch_timeout", isMaybeStarted: true })], API);
+
+    // Assert
+    expect(prompt).toContain("   Held behind this session, its start cut short (launch_timeout), so its session may be running: check the project's sessions for this work first, and launch it again only when none does it: launch_child {}");
+    expect(prompt).not.toContain("correct that");
   });
 });
 
 // `session` BR-42: a recipient's events go once none was queued for 30 s, at most 2 min after the first.
+// `session` BR-41: a child waiting on the person wakes a plain orchestrator, never a dev agent.
+describe("wakingOf", () => {
+  const wait = event({ state: "awaiting-commit" });
+  const permission = event({ state: "awaiting-permission" });
+  const end = event({ state: "job-done" });
+  const work: OrchestratorEvent = { work: { request: "Ajoute un filtre", bugId: null } };
+
+  it("leaves a child's wait out for a dev agent alone, unless it gives a work back", () => {
+    // Arrange
+    const givenBack = event({ state: "awaiting-answer", chained: ["launch_child {}"], refusal: "launch_failed" });
+
+    // Assert
+    expect(wakingOf([wait, permission, end, work, givenBack], true)).toEqual([end, work, givenBack]);
+    expect(wakingOf([wait, end, work], false)).toEqual([wait, end, work]);
+  });
+});
+
+describe("withoutPastWaits", () => {
+  const wait = event({ runId: "run-1" });
+  const child = (over: object = {}) => new Map([[CHILD_ID, { state: "awaiting-answer" as const, runId: "run-1", isArchived: false, ...over }]]);
+
+  it("keeps the latest wait of a child still in it, and every other event", () => {
+    // Arrange
+    const later = event({ runId: "run-1", question: "Quelle couleur ?" });
+    const end = event({ state: "job-done", runId: "run-0" });
+
+    // Assert
+    expect(withoutPastWaits([wait, end, later], child())).toEqual([end, later]);
+    expect(withoutPastWaits([event()], child())).toHaveLength(1);
+  });
+
+  it("drops the wait of a child in another state or run, archived or gone", () => {
+    for (const byId of [child({ state: "working" }), child({ runId: "run-2" }), child({ isArchived: true }), new Map()]) expect(withoutPastWaits([wait], byId)).toEqual([]);
+  });
+});
+
 describe("eventSender's debounce", () => {
   const START = Date.parse("2026-11-19T10:00:00.000Z");
   const RECIPIENT = { id: "orchestrator", runId: "run-1", canReply: true };
@@ -338,7 +381,7 @@ describe("eventSender's debounce", () => {
       inFlight: new Set(),
       label: "test",
     });
-    const isDue = async (queued: unknown[], canReply = true) => (await sender.readiness())({ ...RECIPIENT, canReply }, queued);
+    const isDue = async (queued: unknown[], canReply = true, isUrgent = false) => (await sender.readiness())({ ...RECIPIENT, canReply }, queued, isUrgent);
     return { sender, at, isDue, replies };
   };
 
@@ -355,6 +398,19 @@ describe("eventSender's debounce", () => {
 
     // Assert
     expect([first, before, after]).toEqual([false, false, true]);
+  });
+
+  // `dev-agent` BR-10: a work the person handed goes on the first tick.
+  it("sends at once a work the person handed, never to a recipient at work", async () => {
+    // Arrange
+    const { isDue } = setUp();
+
+    // Act
+    const atWork = await isDue(["a"], false, true);
+    const idle = await isDue(["a"], true, true);
+
+    // Assert
+    expect([atWork, idle]).toEqual([false, true]);
   });
 
   it("restarts the 30 s at each new event, a burst sent as one prompt", async () => {

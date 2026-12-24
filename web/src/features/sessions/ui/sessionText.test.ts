@@ -18,6 +18,7 @@ import {
   endingText,
   desktopLinkOf,
   modelText,
+  quotaWaitText,
   pluginLinesOf,
   pluginMarkOf,
   pluginMarksOf,
@@ -110,6 +111,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     workedMs: null,
     workingSince: null,
     autoCompactWindow: null,
+    quotaWait: null,
     touchedFiles: [],
     desktopLink: null,
     origin: null,
@@ -274,6 +276,15 @@ describe("awaitedOf", () => {
     expect(awaited).toMatchObject({ kind: "permission", text: "Claude attend ta permission dans la session", isCode: false });
   });
 
+  it("says in French that the usage limit stopped it, a resume cancelled or never planned (FR-254)", () => {
+    // Arrange
+    const s = buildSession({ state: "stopped", error: "rate_limit" });
+
+    // Act / Assert
+    expect(awaitedOf(s)).toMatchObject({ kind: "error", text: "Limite d’utilisation atteinte", full: "Limite d’utilisation atteinte", isCode: false });
+    expect(rowContext(s)).toMatchObject({ kind: "awaited", awaited: { text: "Limite d’utilisation atteinte" } });
+  });
+
   it("says « Interrompue » for a stopped session with no error", () => {
     // Act
     const awaited = awaitedOf(buildSession({ state: "stopped", error: null }));
@@ -296,6 +307,36 @@ describe("awaitedOf", () => {
     // Act, Assert
     expect(awaitedOf(buildSession({ state: "turn-ended" }))).toBeNull();
     expect(calmText(buildSession({ state: "working", step: "stage:2", substep: "tests" }))).toBe("Rien : Claude travaille (Étape 2 · tests).");
+  });
+});
+
+describe("a session waiting for the quota's reset (FR-254)", () => {
+  const waiting = (resetsAt: string | null) => buildSession({ state: "working", error: "rate_limit", step: "stage:2", quotaWait: { resetsAt } });
+  // Local times, as the person reads them.
+  const now = new Date(2026, 11, 23, 10, 0).getTime();
+  const later = (day: number, hour: number) => new Date(2026, 11, day, hour, 30).toISOString();
+
+  it.each([
+    [later(23, 14), "Quota atteint · reprise vers 14:30"],
+    [later(26, 8), "Quota atteint · reprise vers 26 déc. 08:30"],
+    [null, "Quota atteint · reprise à la réinitialisation"],
+  ])("says when it goes on, the day too when it is not today (%s)", (resetsAt, text) => {
+    expect(quotaWaitText(waiting(resetsAt), now)).toBe(text);
+  });
+
+  it("reads so on its row and in its detail, its state « Quota atteint », calm", () => {
+    // Arrange
+    const s = waiting(null);
+
+    // Act / Assert
+    expect(stateLabel(s)).toBe("Quota atteint");
+    expect(rowContext(s)).toEqual({ kind: "step", text: "Quota atteint · reprise à la réinitialisation" });
+    expect(calmText(s)).toBe("Quota atteint · reprise à la réinitialisation");
+    expect(toneOf(s)).toBe("idle");
+  });
+
+  it("changes nothing for a session that waits for none", () => {
+    expect(quotaWaitText(buildSession({ state: "working" }), now)).toBeNull();
   });
 });
 

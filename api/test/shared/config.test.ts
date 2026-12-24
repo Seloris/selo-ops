@@ -28,6 +28,17 @@ describe("readConfig", () => {
     expect(listed.allowedHosts).toEqual(["machine.tailnet.ts.net", "other.ts.net"]);
   });
 
+  // `desktop` BR-04: the phone's port, the desktop app's « Build » alone.
+  it("has no second port unless PHONE_PORT gives one", () => {
+    // Act
+    const byDefault = readConfig({});
+    const given = readConfig({ PHONE_PORT: "4901" });
+
+    // Assert
+    expect(byDefault.PHONE_PORT).toBeUndefined();
+    expect(given.PHONE_PORT).toBe(4901);
+  });
+
   it("starts `claude` from the PATH unless CLAUDE_BIN names the executable", () => {
     // Act
     const byDefault = readConfig({});

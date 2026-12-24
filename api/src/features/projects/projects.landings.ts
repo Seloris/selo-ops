@@ -175,9 +175,19 @@ const norm = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLo
 export const sameCommit = (a: string, b: string) => SHA.test(a) && SHA.test(b) && (a.toLowerCase().startsWith(b.toLowerCase()) || b.toLowerCase().startsWith(a.toLowerCase()));
 
 // `session` BR-47: the session that made an entry's work, through the commit it registered itself once Selo Ops updated the
-// branch, had it fixed or resynced it (`project` BR-59, BR-61).
+// branch, had it fixed or resynced it (`project` BR-59, BR-61); else the session of the base checkout that committed it, by
+// that first commit, which a landing's resync never made.
 export const entrySessionOf = (files: SessionFile[], { path, sha, workSha }: Pick<LandingEntryFile, "path" | "sha" | "workSha">): string | null =>
-  landedSessionOf(files, path, sha) ?? (workSha === null ? null : landedSessionOf(files, path, workSha));
+  landedSessionOf(files, path, sha) ?? (workSha === null ? null : landedSessionOf(files, path, workSha)) ?? checkoutSessionOf(files, path, workSha ?? sha);
+
+const SELO_WORKTREE = /\/\.claude\/worktrees\//i;
+// The session whose folder is the base checkout of the worktree at `path`, or lies in it outside its worktrees, whose
+// commits hold the commit.
+function checkoutSessionOf(files: SessionFile[], path: string, sha: string): string | null {
+  const [base = "", inside] = norm(path).split(SELO_WORKTREE);
+  if (inside === undefined) return null;
+  return committingSessionOf(files.filter((f) => (norm(f.root) === base || norm(f.root).startsWith(`${base}/`)) && !SELO_WORKTREE.test(norm(f.root))), sha);
+}
 
 // `session` BR-47: the session of the worktree whose commits, any run's, hold the entry's commit; the newest one wins.
 export function landedSessionOf(files: SessionFile[], path: string, sha: string): string | null {

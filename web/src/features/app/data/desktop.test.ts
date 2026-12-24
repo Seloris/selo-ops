@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { EMPTY_CHOICE, type NotifyChoice } from "../../../shared/lib/flags.ts";
 import type { Session, SessionState } from "../../sessions/data/sessionView.ts";
-import { DONE_MS, desktopInvoke, desktopMode, doneEndsAt, isWebPushUsed, lookOf, noticesOf, switchDesktopMode, todoCount } from "./desktop.ts";
+import { DONE_MS, desktopInvoke, desktopMode, doneEndsAt, isWebPushUsed, isWorkUnderWay, lookOf, noticesOf, switchDesktopMode, todoCount } from "./desktop.ts";
 
+const NOW = Date.parse("2026-12-23T10:00:00.000Z");
 // Only what these rules read; the rest of a session does not matter here.
-const session = (id: string, state: SessionState, extra: Partial<Session> = {}) => ({ id, state, isClosed: false, isArchived: false, waits: [], review: null, ...extra }) as Session;
+const session = (id: string, state: SessionState, extra: Partial<Session> = {}) => ({ id, state, isClosed: false, isArchived: false, waits: [], review: null, quotaWait: null, ...extra }) as Session;
 const choice = (over: Partial<NotifyChoice>): NotifyChoice => ({ ...EMPTY_CHOICE, ...over });
 
 describe("desktopInvoke", () => {
@@ -74,6 +75,36 @@ describe("todoCount", () => {
 
     // Act / Assert
     expect(todoCount(sessions)).toBe(2);
+  });
+});
+
+describe("isWorkUnderWay", () => {
+  it("is true while an open session is « En cours » or starting, a project's agent included (`desktop` BR-07)", () => {
+    expect(isWorkUnderWay([session("a", "job-done"), session("b", "working")], NOW)).toBe(true);
+    expect(isWorkUnderWay([session("a", "starting")], NOW)).toBe(true);
+    expect(isWorkUnderWay([session("d", "working", { isDevAgent: true })], NOW)).toBe(true);
+  });
+
+  it("is false when each session waits, is over, or is closed, archived or paused", () => {
+    const over: SessionState[] = ["awaiting-answer", "awaiting-permission", "awaiting-commit", "start-blocked", "stopped", "turn-ended", "job-done"];
+    expect(isWorkUnderWay([], NOW)).toBe(false);
+    expect(isWorkUnderWay(over.map((state) => session(state, state)), NOW)).toBe(false);
+    expect(isWorkUnderWay([session("a", "working", { isClosed: true }), session("b", "working", { isArchived: true }), session("d", "working", { isDevAgent: true, isStopped: true })], NOW)).toBe(false);
+  });
+});
+
+describe("isWorkUnderWay, a session waiting for its quota's reset", () => {
+  const waiting = (resetsAt: string | null) => [session("a", "working", { quotaWait: { resetsAt } })];
+
+  it("counts while the reset is due within 5 hours, or not known yet, never beyond", () => {
+    expect(isWorkUnderWay(waiting(new Date(NOW + 5 * 60 * 60_000).toISOString()), NOW)).toBe(true);
+    expect(isWorkUnderWay(waiting(null), NOW)).toBe(true);
+    expect(isWorkUnderWay(waiting(new Date(NOW + 5 * 60 * 60_000 + 1).toISOString()), NOW)).toBe(false);
+  });
+
+  it("counts no more once its reset is over 15 minutes past, its resume failing since", () => {
+    expect(isWorkUnderWay(waiting(new Date(NOW - 15 * 60_000).toISOString()), NOW)).toBe(true);
+    expect(isWorkUnderWay(waiting(new Date(NOW - 15 * 60_000 - 1).toISOString()), NOW)).toBe(false);
   });
 });
 

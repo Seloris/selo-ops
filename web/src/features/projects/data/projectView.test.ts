@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   blueprintLists,
+  blueprintReadOf,
   blueprintsTouching,
   dateOf,
   deltaBySheet,
   deltaSplit,
+  linesFor,
   pageCounts,
   progressSteps,
   sheetLists,
@@ -22,8 +24,8 @@ const blueprint = (overrides: Partial<Blueprint> = {}): Blueprint => ({
   sheets: ["home"],
   components: ["api", "web"],
   state: "building",
-  delta: [],
-  decisions: [],
+  touchedSheets: ["home"],
+  delta: { added: 0, changed: 0, removed: 0 },
   stages: [
     { number: 1, component: "api", commit: "feat(due-date): api — x", sha: "1111111", isDone: true },
     { number: 2, component: "web", commit: "feat(due-date): web — x", sha: null, isDone: false },
@@ -157,10 +159,35 @@ describe("sheetLists", () => {
 
 describe("blueprintsTouching", () => {
   it("gives the open blueprints touching a sheet with their lines for it", () => {
-    const touching = blueprint({ name: "x", delta: [{ sheet: "home", op: "+", id: "FR-04", text: "a" }, { sheet: "todo", op: "~", id: "BR-01", text: "b" }] });
+    const touching = blueprint({ name: "x" });
     const done = blueprint({ name: "y", state: "done" });
-    const result = blueprintsTouching([touching, done], sheet({ openBlueprints: ["x", "y"] }));
-    expect(result.map((r) => [r.blueprint.name, r.lines.map((l) => l.id)])).toEqual([["x", ["FR-04"]]]);
+    const detail = { name: "x", delta: [{ sheet: "home", op: "+", id: "FR-04", text: "a" }, { sheet: "todo", op: "~", id: "BR-01", text: "b" }], decisions: [] };
+    const home = sheet({ openBlueprints: ["x", "y"] });
+    const result = blueprintsTouching([touching, done], home);
+    expect(result.map((b) => [b.name, linesFor(detail, home).map((l) => l.id)])).toEqual([["x", ["FR-04"]]]);
+  });
+
+  it("names a sheet of one front among several by its front", () => {
+    const detail = { name: "x", delta: [{ sheet: "home", op: "+", id: "FR-01", text: "a" }, { sheet: "web/home", op: "+", id: "FR-02", text: "b" }], decisions: [] };
+    expect(linesFor(detail, sheet({ component: "web" })).map((l) => l.id)).toEqual(["FR-02"]);
+  });
+});
+
+describe("blueprintReadOf", () => {
+  const data = { name: "x", delta: [], decisions: ["Format → day only"] };
+
+  it("loads until the first answer, then gives it", () => {
+    expect(blueprintReadOf({ error: null })).toEqual({ isPending: true, error: null, detail: null });
+    expect(blueprintReadOf({ data, error: null })).toEqual({ isPending: false, error: null, detail: data });
+  });
+
+  it("says why a first read failed, an error without a message included", () => {
+    expect(blueprintReadOf({ error: new Error("No such blueprint") })).toEqual({ isPending: false, error: "No such blueprint", detail: null });
+    expect(blueprintReadOf({ error: new Error("") })).toEqual({ isPending: false, error: "", detail: null });
+  });
+
+  it("keeps the answer already read when a later read fails", () => {
+    expect(blueprintReadOf({ data, error: new Error("The API is restarting") })).toEqual({ isPending: false, error: null, detail: data });
   });
 });
 

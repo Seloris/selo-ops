@@ -7,7 +7,7 @@ import { CloseIcon, CollapseIcon, ExpandIcon } from "../../../shared/ui/icons.ts
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { SpecIcon, specColor } from "../../../shared/ui/SpecKind.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { dateOf, deltaBySheet, type Blueprint, type DeltaLine, type SpecSheet } from "../data/projectView.ts";
+import { dateOf, deltaBySheet, deltaSplit, linesFor, type Blueprint, type BlueprintDetail, type BlueprintRead, type DeltaLine, type SpecSheet } from "../data/projectView.ts";
 import { InlineMarkdown, Markdown } from "./Markdown.tsx";
 import { DeltaBar, LiveSessions, ProgressTrack, StateTag, type LiveItem } from "./ProjectParts.tsx";
 import { QuestionsTab, type QuestionsState } from "./QuestionsTab.tsx";
@@ -18,7 +18,7 @@ const TAB_KEYS = { summary: "projects.panel.summary", text: "projects.panel.text
 
 export type PanelSubject =
   | { kind: "blueprint"; blueprint: Blueprint }
-  | { kind: "sheet"; sheet: SpecSheet; touching: { blueprint: Blueprint; lines: DeltaLine[] }[] }
+  | { kind: "sheet"; sheet: SpecSheet; touching: Blueprint[] }
   | { kind: "debt"; title: string }
   // projects FR-19, FR-25: the questions on the whole project, or on all its specs.
   | { kind: "ask"; scope: "project" | "specs"; title: string };
@@ -45,6 +45,13 @@ function DeltaLines({ lines }: { lines: DeltaLine[] }) {
   );
 }
 
+// What the projects list leaves out of a blueprint, once read; until then, or when it cannot be, the rest of the panel stays.
+function DetailPart({ read, children }: { read: BlueprintRead | undefined; children: (detail: BlueprintDetail) => ReactNode }) {
+  if (read?.detail) return children(read.detail);
+  if (read?.error != null) return <ErrorMessage>{t("projects.panel.detailError", { message: read.error || t("projects.page.errorUnknown") })}</ErrorMessage>;
+  return <LoadingState>{t("projects.panel.detailLoading")}</LoadingState>;
+}
+
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className={styles.block}>
@@ -58,6 +65,7 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 export function ProjectPanel({
   subject,
   file,
+  details,
   questions,
   now,
   age,
@@ -70,6 +78,8 @@ export function ProjectPanel({
 }: {
   subject: PanelSubject;
   file: FileText;
+  // By name: the blueprint's own, or those touching the sheet.
+  details: Map<string, BlueprintRead>;
   // The questions on the panel's file, or on the whole project; null for the debt.
   questions: QuestionsState | null;
   now: number;
@@ -112,30 +122,36 @@ export function ProjectPanel({
             <ProgressTrack blueprint={b} isLarge />
           </Block>
         )}
-        {b.delta.length > 0 && (
-          <Block title={t("projects.panel.delta")}>
-            <p className={styles.legend}>{t("projects.panel.deltaLegend")}</p>
-            {deltaBySheet(b.delta).map((g) => (
-              <div key={g.sheet} className={styles.group}>
-                <h4 className={styles.groupTitle}>
-                  {g.sheet} <DeltaBar delta={g.lines} />
-                </h4>
-                <DeltaLines lines={g.lines} />
-              </div>
-            ))}
-          </Block>
-        )}
-        {b.decisions.length > 0 && (
-          <Block title={t("projects.panel.decisions")}>
-            <ul className={styles.decisions}>
-              {b.decisions.map((d, i) => (
-                <li key={i}>
-                  <InlineMarkdown text={d} />
-                </li>
-              ))}
-            </ul>
-          </Block>
-        )}
+        <DetailPart read={details.get(b.name)}>
+          {({ delta, decisions }) => (
+            <>
+              {delta.length > 0 && (
+                <Block title={t("projects.panel.delta")}>
+                  <p className={styles.legend}>{t("projects.panel.deltaLegend")}</p>
+                  {deltaBySheet(delta).map((g) => (
+                    <div key={g.sheet} className={styles.group}>
+                      <h4 className={styles.groupTitle}>
+                        {g.sheet} <DeltaBar delta={deltaSplit(g.lines)} />
+                      </h4>
+                      <DeltaLines lines={g.lines} />
+                    </div>
+                  ))}
+                </Block>
+              )}
+              {decisions.length > 0 && (
+                <Block title={t("projects.panel.decisions")}>
+                  <ul className={styles.decisions}>
+                    {decisions.map((d, i) => (
+                      <li key={i}>
+                        <InlineMarkdown text={d} />
+                      </li>
+                    ))}
+                  </ul>
+                </Block>
+              )}
+            </>
+          )}
+        </DetailPart>
         {live.length > 0 && (
           <Block title={t("projects.sessions.label")}>
             <LiveSessions items={live} />
@@ -170,12 +186,17 @@ export function ProjectPanel({
           {subject.touching.length === 0 ? (
             <p className={styles.muted}>{none}</p>
           ) : (
-            subject.touching.map(({ blueprint, lines }) => (
+            subject.touching.map((blueprint) => (
               <div key={blueprint.name} className={styles.group}>
                 <h4 className={styles.groupTitle}>
                   {blueprint.title} <StateTag state={blueprint.state} />
                 </h4>
-                {lines.length > 0 && <DeltaLines lines={lines} />}
+                <DetailPart read={details.get(blueprint.name)}>
+                  {(detail) => {
+                    const lines = linesFor(detail, s);
+                    return lines.length > 0 && <DeltaLines lines={lines} />;
+                  }}
+                </DetailPart>
               </div>
             ))
           )}

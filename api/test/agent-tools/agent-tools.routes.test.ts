@@ -10,7 +10,7 @@ import { sheetDiscussions } from "../../src/features/question-sheets/question-sh
 import type { ExportRun, PendingFile, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { createSessionLandingRepository, createSessionParentRepository } from "../../src/features/sessions/sessions.repository.js";
 import type { Conversation } from "../../src/features/sessions/sessions.schema.js";
-import { sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { STALL_MS } from "../../src/features/tickets/tickets.service.js";
@@ -91,6 +91,17 @@ describe("agent tools", () => {
         expect(t.description).not.toBe("");
       }
       expect(tools.find((t) => t.name === "launch_child")?.inputSchema).not.toHaveProperty("properties.parentSessionId");
+    });
+
+    it("marks the six tools every dev agent uses, loaded with its session, no other", async () => {
+      // Arrange
+      await recordDevAgent(ORCHESTRATOR_ID, []);
+
+      // Act
+      const tools = await catalogue(ORCHESTRATOR_ID);
+
+      // Assert
+      expect(tools.filter((t) => t.isAlwaysLoaded).map((t) => t.name)).toEqual(["list_children", "launch_child", "list_tickets", "create_ticket", "launch_ticket", "list_landings"]);
     });
 
     // The first prompts no longer give these tools' arguments: their description names each one.
@@ -201,6 +212,32 @@ describe("agent tools", () => {
       expect(children).toEqual([expect.objectContaining({ id: CHILD_ID, state: "turn-ended", runId: runOf(file), isArchived: false, canReply: true, waits: [] })]);
       expect(held).toEqual([]);
       expect(Object.keys((res.body as { children: object[] }).children[0] ?? {}).sort()).toEqual(["canReply", "folder", "id", "isArchived", "name", "question", "recap", "request", "runId", "state", "waits"]);
+    });
+
+    // `session` BR-76: an archived child is done; most of what a dev agent read of its children was them.
+    it("leaves the archived children out, counted, and gives them a page at a time on request, their request and recap cut short", async () => {
+      // Arrange
+      const archivedIds = Array.from({ length: 21 }, (_, i) => `5e1b9d70-2c4a-4f83-8d6e-0000000000${String(i).padStart(2, "0")}`);
+      const archived = archivedIds.map((sessionId, i) => buildSessionFile({ sessionId, root, writtenAt: new Date(Date.parse("2026-01-01T10:00:00.000Z") + i * 60_000).toISOString(), current: buildRun({ phase: "turn-ended", request: "Ajoute un tag" }) }));
+      for (const file of archived) ctx.seed.session(file);
+      ctx.seed.session(buildSessionFile({ sessionId: CHILD_ID, root, current: buildRun({ phase: "turn-ended", request: "r".repeat(2_000), recap: { text: "c".repeat(2_000) } }) }));
+      await ctx.db.insert(sessionParents).values([CHILD_ID, ...archivedIds].map((sessionId) => ({ sessionId, parentId: ORCHESTRATOR_ID, how: "named" as const, linkedAt: ctx.clock.now() })));
+      await ctx.db.insert(sessionArchives).values(archived.map((file) => ({ sessionId: file.sessionId, runId: runOf(file), archivedAt: ctx.clock.now() })));
+      const read = async (query = "") => childrenSchema.parse((await as(ORCHESTRATOR_ID).get(`/v1/agent-tools/list_children${query}`).expect(200)).body);
+
+      // Act
+      const open = await read();
+      const first = await read("?archivedOffset=0");
+      const second = await read("?archivedOffset=20");
+
+      // Assert
+      expect(open.children.map((c) => c.id)).toEqual([CHILD_ID]);
+      expect([open.children[0]?.request.length, open.children[0]?.recap?.length]).toEqual([300, 300]);
+      expect(open.archivedCount).toBe(21);
+      expect(first.children.map((c) => c.id)).toEqual(archivedIds.slice(1).reverse());
+      expect(first.children.every((c) => c.isArchived)).toBe(true);
+      expect(second.children.map((c) => c.id)).toEqual([archivedIds[0]]);
+      for (const query of ["?archivedOffset=-1", "?archivedOffset=x", "?offset=0"]) await as(ORCHESTRATOR_ID).get(`/v1/agent-tools/list_children${query}`).expect(400);
     });
 
     it("lists the projects with their root, base branch and worktrees, main when the project names none", async () => {
@@ -915,6 +952,11 @@ describe("agent tools", () => {
       const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
       return (row?.value ?? {}) as Record<string, { work: Record<string, unknown> }[]>;
     };
+    // What the tool changed, as the person's board reads it: the tool answers it short.
+    const whole = async (ticketId: number) => {
+      const read = async (query: string) => ((await request(ctx.app).get(`/v1/projects/${projectId}/tickets${query}`).expect(200)).body as { tickets: { id: number }[] }).tickets;
+      return [...(await read("")), ...(await read("?status=archived"))].find((t) => t.id === ticketId);
+    };
     const historyOf = (body: unknown) => (body as { history: { kind: string; from: string | null; to: string | null }[] }).history.map((h) => [h.kind, h.from, h.to]);
     const bodies: Record<string, object> = {
       create_ticket: { type: "dev", title: "Export CSV" },
@@ -1031,8 +1073,10 @@ describe("agent tools", () => {
 
       // Assert
       expect(res.status).toBe(201);
-      expect(res.body).toMatchObject({ id: 2, type: "idea", status: "accepted", intake: "manual", title: "Raccourci" });
-      expect(historyOf(res.body)).toEqual([["created", null, "accepted"]]);
+      expect(res.body).toEqual({ id: 2, status: "accepted", title: "Raccourci", stall: null });
+      const ticket = await whole(2);
+      expect(ticket).toMatchObject({ id: 2, type: "idea", status: "accepted", intake: "manual", title: "Raccourci" });
+      expect(historyOf(ticket)).toEqual([["created", null, "accepted"]]);
       expect(await tool("create_ticket", { type: "dev", title: "X", status: "in_progress" }).then((r) => r.status)).toBe(400);
     });
 
@@ -1042,7 +1086,7 @@ describe("agent tools", () => {
 
       // Assert
       expect(res.status).toBe(201);
-      expect(res.body).toMatchObject({ dueDate: "2026-12-24", estimate: { size: "L", isSizeChosen: true }, isEstimating: false });
+      expect(await whole(1)).toMatchObject({ dueDate: "2026-12-24", estimate: { size: "L", isSizeChosen: true }, isEstimating: false });
       expect(ctx.todoRuns).toHaveLength(0);
     });
 
@@ -1056,7 +1100,7 @@ describe("agent tools", () => {
 
       // Assert
       expect(switched.status).toBe(200);
-      expect(switched.body).toMatchObject({ type: "bug", fields: { description: "Les écritures.", steps: "1. Ouvrir" }, dueDate: null, estimate: { size: "S", isSizeChosen: true } });
+      expect(await whole(1)).toMatchObject({ type: "bug", fields: { description: "Les écritures.", steps: "1. Ouvrir" }, dueDate: null, estimate: { size: "S", isSizeChosen: true } });
       expect([outside.status, codeOf(outside)]).toEqual([400, "field_outside_fiche"]);
     });
 
@@ -1070,8 +1114,10 @@ describe("agent tools", () => {
 
       // Assert
       expect(edited.status).toBe(200);
-      expect(edited.body).toMatchObject({ title: "Export CSV", fields: { description: "Les écritures du mois." }, isStatusManual: false });
-      expect(historyOf(edited.body)).toEqual([["created", null, "new"], ["edited", null, null]]);
+      expect(edited.body).toEqual({ id: 1, status: "new", title: "Export CSV", stall: null });
+      const ticket = await whole(1);
+      expect(ticket).toMatchObject({ title: "Export CSV", fields: { description: "Les écritures du mois." }, isStatusManual: false });
+      expect(historyOf(ticket)).toEqual([["created", null, "new"], ["edited", null, null]]);
       expect([outside.status, codeOf(outside)]).toEqual([400, "field_outside_fiche"]);
     });
 
@@ -1086,9 +1132,11 @@ describe("agent tools", () => {
       const archived = await tool("update_ticket", { ticketId: 2, status: "archived" });
 
       // Assert
-      expect(accepted.body).toMatchObject({ type: "dev", status: "accepted", isStatusManual: true });
-      expect(historyOf(accepted.body).slice(1)).toEqual([["type", "idea", "dev"], ["status", "new", "accepted"]]);
-      expect(archived.body).toMatchObject({ status: "archived", isStatusManual: true });
+      expect([accepted.status, archived.status]).toEqual([200, 200]);
+      const idea = await whole(1);
+      expect(idea).toMatchObject({ type: "dev", status: "accepted", isStatusManual: true });
+      expect(historyOf(idea).slice(1)).toEqual([["type", "idea", "dev"], ["status", "new", "accepted"]]);
+      expect(await whole(2)).toMatchObject({ status: "archived", isStatusManual: true });
     });
 
     it("moves a ticket as the person's drag does, without the question, refusing « Review » and the retired statuses with their reason (`ticket` BR-23, BR-29)", async () => {
@@ -1102,17 +1150,18 @@ describe("agent tools", () => {
       const ready = await tool("update_ticket", { ticketId: 1, status: "ready" });
       const review = await tool("update_ticket", { ticketId: 1, status: "review" });
       const moves = [];
-      for (const status of ["done", "accepted", "framing"]) moves.push(await tool("update_ticket", { ticketId: 1, status }));
+      for (const status of ["done", "accepted", "framing"]) moves.push({ res: await tool("update_ticket", { ticketId: 1, status }), ticket: await whole(1) });
       const landed = await tool("update_ticket", { ticketId: 2, status: "archived" });
 
       // Assert
       expect([ready.status, (ready.body as { code: string }).code]).toEqual([409, "status_retired"]);
       expect([review.status, (review.body as { code: string }).code]).toEqual([409, "step_follows_session"]);
-      for (const [i, status] of ["done", "accepted", "framing"].entries()) expect([moves[i]?.status, (moves[i]?.body as { status: string }).status]).toEqual([200, status]);
-      expect(moves[0]?.body).toMatchObject({ deliveredAt: ctx.clock.now().toISOString() });
-      expect(moves[1]?.body).toMatchObject({ isStatusManual: true, handedAt: null, deliveredAt: null });
-      expect(historyOf(moves[2]?.body).filter(([kind]) => kind === "status" || kind === "launched").slice(-3)).toEqual([["status", "framing", "done"], ["status", "done", "accepted"], ["launched", "accepted", "framing"]]);
-      expect(landed.body).toMatchObject({ status: "archived", isStatusManual: true });
+      for (const [i, status] of ["done", "accepted", "framing"].entries()) expect([moves[i]?.res.status, (moves[i]?.res.body as { status: string }).status]).toEqual([200, status]);
+      expect(moves[0]?.ticket).toMatchObject({ deliveredAt: ctx.clock.now().toISOString() });
+      expect(moves[1]?.ticket).toMatchObject({ isStatusManual: true, handedAt: null, deliveredAt: null });
+      expect(historyOf(moves[2]?.ticket).filter(([kind]) => kind === "status" || kind === "launched").slice(-3)).toEqual([["status", "framing", "done"], ["status", "done", "accepted"], ["launched", "accepted", "framing"]]);
+      expect(landed.status).toBe(200);
+      expect(await whole(2)).toMatchObject({ status: "archived", isStatusManual: true });
     });
 
     it("keeps « Livré » set by hand on a handed ticket through the next reads", async () => {
@@ -1168,7 +1217,7 @@ describe("agent tools", () => {
       // Assert
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ status: "new" });
-      expect(historyOf(res.body)).toEqual([["created", null, "new"]]);
+      expect(historyOf(await whole(1))).toEqual([["created", null, "new"]]);
     });
 
     it("answers « Cadrage » for a launched ticket that does not stall with the ticket as it is, never relaunching it", async () => {
@@ -1181,7 +1230,7 @@ describe("agent tools", () => {
 
       // Assert
       expect([res.status, (res.body as { status: string }).status]).toEqual([200, "framing"]);
-      expect(historyOf(res.body).filter(([kind]) => kind === "launched")).toHaveLength(1);
+      expect(historyOf(await whole(1)).filter(([kind]) => kind === "launched")).toHaveLength(1);
     });
 
     it("records a replayed move once in the history", async () => {
@@ -1194,7 +1243,7 @@ describe("agent tools", () => {
 
       // Assert
       expect(replayed.status).toBe(200);
-      expect(historyOf(replayed.body)).toEqual([["created", null, "new"], ["status", "new", "archived"]]);
+      expect(historyOf(await whole(1))).toEqual([["created", null, "new"], ["status", "new", "archived"]]);
     });
 
     it("moves a never-handed archived ticket back to « Accepté »", async () => {
@@ -1207,7 +1256,7 @@ describe("agent tools", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ status: "accepted", isStatusManual: true });
+      expect(await whole(1)).toMatchObject({ status: "accepted", isStatusManual: true });
     });
 
     it("archives a « Prêt à merger » ticket, landed or not", async () => {
@@ -1224,8 +1273,9 @@ describe("agent tools", () => {
 
       // Assert
       expect(ready.status).toBe(200);
-      expect(ready.body).toMatchObject({ status: "archived", isStatusManual: true });
-      expect(landed.body).toMatchObject({ status: "archived", isStatusManual: true });
+      expect(landed.status).toBe(200);
+      expect(await whole(1)).toMatchObject({ status: "archived", isStatusManual: true });
+      expect(await whole(2)).toMatchObject({ status: "archived", isStatusManual: true });
     });
 
     it("names the other project whose dev agent got a bug's fix launched from the board", async () => {
@@ -1258,7 +1308,8 @@ describe("agent tools", () => {
 
       // Assert
       expect(launched.status).toBe(200);
-      expect(launched.body).toMatchObject({ status: "framing", sessionId: null, handedToProjectId: null });
+      expect(launched.body).toEqual({ id: 1, status: "framing", title: "Export", stall: null, handedToProjectId: null });
+      expect(await whole(1)).toMatchObject({ status: "framing", sessionId: null });
       expect((await queued())[ORCHESTRATOR_ID]).toEqual([{ work: expect.objectContaining({ ticketId: 1, launch: { lane: "fastlane" } }) as unknown }]);
       expect([again.status, codeOf(again)]).toEqual([409, "already_launched"]);
     });
@@ -1369,14 +1420,17 @@ describe("agent tools", () => {
     it("reads the queue as the landing route does, with each entry's ticket and the merged sessions' count", async () => {
       // Arrange
       entry(WORKTREE);
-      const route = (await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body as { entries: object[] };
+      const route = (await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body as { entries: { files: string[]; body: string }[] };
 
       // Act
       const view = await landings(PREDECESSOR_ID);
 
       // Assert
-      expect(view).toEqual({ ...route, entries: route.entries.map((e) => ({ ...e, ticketId: null })), mergedSessionCount: 0 });
+      expect(view).toEqual({ ...route, entries: route.entries.map((e) => ({ ...e, files: undefined, body: undefined, ticketId: null })), mergedSessionCount: 0 });
       expect(view.entries.map((e) => [e.worktree, e.status])).toEqual([[WORKTREE, "ready"]]);
+      const [raw] = ((await as(ORCHESTRATOR_ID).get("/v1/agent-tools/list_landings").expect(200)).body as { entries: object[] }).entries;
+      expect(raw).not.toHaveProperty("files");
+      expect(raw).not.toHaveProperty("body");
     });
 
     // `project` BR-20: the dev agent never lands an entry « Retenu » by its review (nor Selo Ops: below).

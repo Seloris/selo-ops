@@ -3,13 +3,16 @@
     "allow": [
       "Bash(node *scripts/timestamp.mjs)",
       "Bash(node *scripts/manifest.mjs*)",
+      "Bash(node *scripts/context.mjs*)",
       "Bash(node *scripts/spec-check.mjs*)",
       "Bash(node *scripts/run.mjs*)",
       "Bash(node *scripts/settings.mjs)",
       "Bash(node *scripts/ops.mjs* mark*)",
+      "Bash(node *scripts/ops.mjs* guided-review *)",
       "Bash(node *scripts/landing.mjs*)",
       "Bash(node *scripts/quiet.mjs*)",
-      "Bash(node *scripts/worktree-unlock.mjs*)"
+      "Bash(node *scripts/worktree-unlock.mjs*)",
+      "Bash(node *scripts/browser.mjs *)"
     ],
     "deny": [
       "Bash(git push:*)",

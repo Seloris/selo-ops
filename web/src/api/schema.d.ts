@@ -1834,6 +1834,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/quota-wait": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Give up resuming a session the usage limit stopped: « Arrêtée » from now on */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Selo Ops no longer resumes the session */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The session waits for no reset: resumed, cancelled or given up already */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session is being resumed (queue_sending) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/queue/send": {
         parameters: {
             query?: never;
@@ -4058,7 +4112,7 @@ export interface paths {
                         "application/json": components["schemas"]["LaunchedSession"];
                     };
                 };
-                /** @description Nothing started: a spec sheet of `touches` is held by another work of the project, the launch queued behind that session (`queuedAfter`) under its orchestrator, which gets it back once that session's sheets are free */
+                /** @description Nothing started: a spec sheet of `touches` is held by another work of the project, the launch queued behind that session (`queuedAfter`) and started by Selo Ops under its orchestrator once that session holds none of its sheets */
                 202: {
                     headers: {
                         [name: string]: unknown;
@@ -4067,7 +4121,7 @@ export interface paths {
                         "application/json": components["schemas"]["LaunchedSession"];
                     };
                 };
-                /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command) */
+                /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), a zone, an FR or a BR of `touches` its sheet has not (sheet_part_unknown), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -5349,6 +5403,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/blueprints/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A blueprint's spec delta and Business decisions, which the projects list leaves out */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The blueprint's detail */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BlueprintDetail"];
+                    };
+                };
+                /** @description No such project, or no such blueprint in its checkouts */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/file": {
         parameters: {
             query?: never;
@@ -5791,7 +5893,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test), « File de test » unknown, the project's settings file unreadable (test_queue_unreadable), a branch under test in the checkout (branch_under_test), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near) */
+                /** @description An entry being landed (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test), « File de test » unknown, the project's settings file unreadable (test_queue_unreadable), a branch under test in the checkout (branch_under_test), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10436,10 +10538,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your child sessions, open ones and those archived lately: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap, waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply; and held, the works Selo Ops holds for you: each chained after a child (kind chained, its childId and work) or each launch queued behind a session holding its spec sheets (kind queued, behindSessionId, behindName, the launch's name and touches), with its heldId and when it was held (at). */
+        /** Your open child sessions: id, name, request, folder, state, runId (its current run, for reply_child), isArchived, question, recap (request and recap cut short), waits (each with its stamp, for answer_wait, kind, isWaiting, questions or toolName and summary) and canReply; archivedCount, your archived ones, given in their place 20 at a time, the last written first, with archivedOffset (0 for the first page); and held, the works Selo Ops holds for you: each chained after a child (kind chained, its childId and work) or each launch queued behind a session holding its spec sheets (kind queued, behindSessionId, behindName, the launch's name and touches), with its heldId and when it was held (at). */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    archivedOffset?: number | null;
+                };
                 header?: {
                     /** @description The calling session's Claude Code session id */
                     "x-selo-session-id"?: string;
@@ -10457,6 +10561,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             children: components["schemas"]["AgentToolChild"][];
+                            archivedCount: number;
                             held: components["schemas"]["AgentToolHeld"][];
                         };
                     };
@@ -10547,7 +10652,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options, and touches, the spec sheets the work touches (a launch whose sheet another work holds answers queuedAfter: Selo Ops gives it back in that session's event once free); you are its parent. */
+        /** Start a child session of yours in a project's checkout or worktree (projectId and folder from list_projects): its command, title, name and options, and touches, the spec sheets the work touches, each whole ({slug}) or only the part it changes ({slug}#{zone}, {slug}#FR-nn, {slug}#BR-nn; one the sheet has not is refused sheet_part_unknown); a launch whose sheet another work holds answers queuedAfter: Selo Ops holds it and starts it itself once free, never launch it again; you are its parent. */
         post: {
             parameters: {
                 query?: never;
@@ -10589,7 +10694,7 @@ export interface paths {
                         "application/json": components["schemas"]["LaunchedSession"];
                     };
                 };
-                /** @description Nothing started: a sheet of its touches is held, the launch queued behind that session (queuedAfter) and given back in its event once free */
+                /** @description Nothing started: a sheet of its touches is held, the launch queued behind that session (queuedAfter), which Selo Ops starts itself once free */
                 202: {
                     headers: {
                         [name: string]: unknown;
@@ -11270,7 +11375,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null; queued: its launch waits behind a session holding its spec sheets, or was just given back to you to launch), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review). */
+        /** Your project's tickets: id (its number), type, status (new « À trier », accepted « À lancer », framing « Cadrage », building « Construction », review « Review », done « Mergé », archived « Archivé »: a launched ticket's step follows its session), title, fields (its fiche), size, dueDate, stall (why a handed ticket runs nowhere, else null; queued: its launch waits behind a session holding its spec sheets, Selo Ops starting it itself once free, or was given back to you, its start refused), handedAt (null while never launched) and sessionId; those neither done nor archived unless status lists the statuses you want (in_progress reads framing and building, ready review). */
         post: {
             parameters: {
                 query?: never;
@@ -11357,7 +11462,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« À lancer »). */
+        /** Create a ticket in your project, with its next number: its type, title, fiche (fields), size, dueDate and status new (« À trier », the default) or accepted (« À lancer »); answers its id, status, title and stall. */
         post: {
             parameters: {
                 query?: never;
@@ -11390,7 +11495,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Ticket"];
+                        "application/json": {
+                            id: number;
+                            status: components["schemas"]["TicketStatus"];
+                            title: string;
+                            /** @enum {string|null} */
+                            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | "test_abandoned" | null;
+                        };
                     };
                 };
                 /** @description An invalid ticket, or a field outside its type's fiche (field_outside_fiche) */
@@ -11455,7 +11566,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status as the person's drag: new, accepted or archived set by hand for a ticket not launched (the links no longer move it until it is launched again), framing or building to launch it (or launch it again while it stalls), done to mark it delivered without a merge, new, accepted or archived to stop its session; review and a move its session's step decides are refused (step_follows_session), in_progress and ready too (status_retired), and from review to building a correction asks for its text (move_needs_choice): reply to its session yourself. */
+        /** Edit one of your project's tickets: its type (the fiche's other texts kept), title, fiche texts of its type (field_outside_fiche for another type's), size, dueDate (null clears it) and status as the person's drag: new, accepted or archived set by hand for a ticket not launched (the links no longer move it until it is launched again), framing or building to launch it (or launch it again while it stalls), done to mark it delivered without a merge, new, accepted or archived to stop its session; review and a move its session's step decides are refused (step_follows_session), in_progress and ready too (status_retired), and from review to building a correction asks for its text (move_needs_choice): reply to its session yourself; answers its id, status, title and stall. */
         post: {
             parameters: {
                 query?: never;
@@ -11489,7 +11600,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Ticket"];
+                        "application/json": {
+                            id: number;
+                            status: components["schemas"]["TicketStatus"];
+                            title: string;
+                            /** @enum {string|null} */
+                            stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | "test_abandoned" | null;
+                        };
                     };
                 };
                 /** @description An invalid change, or a field outside its type's fiche (field_outside_fiche) */
@@ -11719,7 +11836,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket in « Cadrage » (already_launched once handed, unless it stalls), with the launch choices given; handedToProjectId names the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null. */
+        /** Launch one of your project's tickets: Selo Ops hands its work to you as a handed work event, the ticket in « Cadrage » (already_launched once handed, unless it stalls), with the launch choices given; answers its id, status, title and stall, and handedToProjectId, the other project whose dev agent got it instead (a bug's fix whose defect lives there), else null. */
         post: {
             parameters: {
                 query?: never;
@@ -11747,54 +11864,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             id: number;
-                            type: components["schemas"]["TicketType"];
                             status: components["schemas"]["TicketStatus"];
-                            isStatusManual: boolean;
                             title: string;
-                            fields: components["schemas"]["TicketFields"];
-                            estimate: components["schemas"]["TicketEstimate"];
-                            /** @enum {string} */
-                            intake: "auto" | "manual" | "import" | "session";
-                            rawText: string | null;
-                            suggestedType: components["schemas"]["TicketType"] & (string | null);
-                            intakeTokens?: components["schemas"]["Tokens"];
-                            source: components["schemas"]["TicketSource"];
-                            createdAt: string;
-                            handedAt: string | null;
-                            sessionId: string | null;
-                            /** @enum {string} */
-                            launchMode?: "orchestrator";
-                            workProjectId?: string | null;
-                            landed: {
-                                sha: string;
-                                at: string | null;
-                            } | null;
-                            researchSessionId: string | null;
-                            reportedSessionId?: string | null;
-                            reportedProject?: string | null;
-                            attachments?: components["schemas"]["AttachedFile"][];
-                            /** Format: date */
-                            dueDate?: string | null;
-                            deliveredAt?: string | null;
-                            refusedSessionIds?: string[];
-                            isTested?: boolean;
-                            /** @enum {boolean} */
-                            isOnCheckout?: true;
-                            history: components["schemas"]["TicketEvent"][];
-                            passage: number;
-                            isEstimating: boolean;
                             /** @enum {string|null} */
                             stall: "no_session" | "session_ended" | "session_gone" | "agent_question" | "agent_paused" | "orchestrator_waiting" | "queued" | "test_abandoned" | null;
-                            queuedBehind: components["schemas"]["QueuedBehind"];
-                            landingWorktree: string | null;
-                            landingProjectId: string | null;
-                            review: components["schemas"]["TicketReview"];
-                            isHeld: boolean;
-                            testChoice: {
-                                isTested: boolean;
-                                /** @enum {string|null} */
-                                lock: "under_test" | "merging" | null;
-                            } | null;
                             handedToProjectId: string | null;
                         };
                     };
@@ -11895,8 +11968,6 @@ export interface paths {
                                 baseBranch: string;
                                 sha: string;
                                 subject: string;
-                                body: string;
-                                files: string[];
                                 changelog: string | null;
                                 blueprint: string | null;
                                 readyAt: string;
@@ -11975,7 +12046,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, or several as one release train, oldest first); refused landing_running, landing_guided_review (the person's guided review of it under way), landing_launched, landing_orphan, landing_not_ready, landing_on_base, landing_awaiting_test or branch_under_test (« File de test »: the person's test first), test_queue_unreadable or quota_near (isQuotaOverride only when the person asks). */
+        /** Land entries of your project's « File de merge », only on the person's explicit request (worktrees: one, an « Échec » one included, or several « Prêt » or interrupted ones as one release train, oldest first); refused landing_running, landing_guided_review (the person's guided review of it under way), landing_launched, landing_orphan, landing_not_ready, landing_on_base, landing_awaiting_test or branch_under_test (« File de test »: the person's test first), test_queue_unreadable or quota_near (isQuotaOverride only when the person asks). */
         post: {
             parameters: {
                 query?: never;
@@ -13025,6 +13096,10 @@ export interface components {
                 body: string;
             } | null;
             error: string | null;
+            quotaWait: {
+                /** Format: date-time */
+                resetsAt: string | null;
+            } | null;
             recap: string | null;
             review: components["schemas"]["SessionReview"];
             guidedReview: components["schemas"]["SessionGuidedReview"];
@@ -13339,6 +13414,10 @@ export interface components {
                 body: string;
             } | null;
             error: string | null;
+            quotaWait: {
+                /** Format: date-time */
+                resetsAt: string | null;
+            } | null;
             recap: string | null;
             review: components["schemas"]["SessionReview"];
             guidedReview: components["schemas"]["SessionGuidedReview"];
@@ -13824,13 +13903,12 @@ export interface components {
             sheets: string[];
             components: string[];
             state: components["schemas"]["BlueprintState"];
+            touchedSheets: string[];
             delta: {
-                sheet: string;
-                op: string;
-                id: string;
-                text: string;
-            }[];
-            decisions: string[];
+                added: number;
+                changed: number;
+                removed: number;
+            };
             stages: {
                 number: number;
                 component: string;
@@ -13869,6 +13947,16 @@ export interface components {
             removedCount: number;
             freedBytes: number;
         } | null;
+        BlueprintDetail: {
+            name: string;
+            delta: {
+                sheet: string;
+                op: string;
+                id: string;
+                text: string;
+            }[];
+            decisions: string[];
+        };
         ProjectFile: {
             path: string;
             text: string;
@@ -15129,6 +15217,8 @@ export interface components {
                 /** @enum {string} */
                 method: "GET" | "POST";
                 path: string;
+                /** @description Loaded with the session, never searched for: the proxy relays it as _meta anthropic/alwaysLoad */
+                isAlwaysLoaded: boolean;
             }[];
         };
         AgentToolChild: {

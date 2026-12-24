@@ -103,6 +103,7 @@ import { useBugReportMutation } from "../data/useBugReportMutation.ts";
 import { FeedbackDialog, type FeedbackKind } from "../ui/FeedbackDialog.tsx";
 import { bugReportBlock, bugReportErrorText, bugReportToast, feedbackCommand } from "../ui/feedback.ts";
 import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
+import { useCancelQuotaWaitMutation } from "../data/useCancelQuotaWaitMutation.ts";
 import { useStopTurnMutation } from "../data/useStopTurnMutation.ts";
 import { useReplyQueue } from "../data/useReplyQueue.ts";
 import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
@@ -114,6 +115,7 @@ import { isInterruptible, isQueueable, replyBlockText, replyErrorText, replyOpti
 import { uploadAttachment } from "../data/uploadAttachment.ts";
 import type { InlineReply } from "../ui/InlineReply.tsx";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
+import { useBlueprintDetails } from "../../projects/data/useBlueprintDetails.ts";
 import { useFetchProjects, useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { BlockedCommand } from "../ui/BlockedCommand.tsx";
 import { NewSessionDialog, type AgentPicker } from "../ui/NewSessionDialog.tsx";
@@ -274,6 +276,7 @@ export function SessionsLivePage() {
   const archiveMany = useArchiveSessionsMutation();
   const stop = useStopSessionMutation();
   const stopTurn = useStopTurnMutation();
+  const cancelQuotaWait = useCancelQuotaWaitMutation();
   const reply = useReplySessionMutation();
   // sessions-live FR-126: the one « Répondre » field unfolded on the page, folded once its reply is sent.
   const [inlineReplyKey, setInlineReplyKey] = useState<string | null>(null);
@@ -771,6 +774,18 @@ export function SessionsLivePage() {
       onSuccess: () => showToast({ title: t("sessions.toast.interrupted"), hint: t(replyQueue.items.length > 0 ? "sessions.toast.interruptedQueuedHint" : "sessions.toast.interruptedHint") }),
       onError: (error) => showToast({ title: t("sessions.toast.interruptFailed"), hint: errorText(error), tone: "danger" }),
     });
+  // sessions-live FR-254: « Ne pas reprendre »; its two refusals in their own words, the session's state read again anyway.
+  const quotaCancelOf = (s: Session) => ({
+    isPending: cancelQuotaWait.isPending && cancelQuotaWait.variables === s.id,
+    onCancel: () =>
+      cancelQuotaWait.mutate(s.id, {
+        onError: (error) => {
+          const code = error instanceof ActionFailure ? error.code : null;
+          const hint = code === "not_found" ? t("sessions.quotaWait.gone") : code === "queue_sending" ? t("sessions.quotaWait.sending") : errorText(error);
+          showToast({ title: t("sessions.quotaWait.cancelFailed"), hint, tone: "danger" });
+        },
+      }),
+  });
   const replyOf = (s: Session) => {
     if (s.isArchived) return null;
     const refLists = refListsOf({ self: s, sessions, tickets: projectTickets.data?.tickets, projectName, now });
@@ -1401,6 +1416,7 @@ export function SessionsLivePage() {
   const reviewPosition = reviewing && reviewPositionOf(sessions, reviewing.session.id);
   const reviewBlueprintPath = reviewing?.session.blueprint ?? null;
   const reviewBlueprint = reviewBlueprintPath === null ? undefined : projectsQuery.data?.projects.find((p) => p.id === recapProjectId)?.blueprints.find((b) => isBlueprintOf(b, reviewBlueprintPath));
+  const planDetails = useBlueprintDetails(recapProjectId, reviewBlueprint && reviewing?.review.kind === "plan" ? [reviewBlueprint.name] : []);
   const validateReview = () =>
     reviewing &&
     review.validate.mutate(undefined, {
@@ -1420,7 +1436,7 @@ export function SessionsLivePage() {
         // FR-216: to the next review waiting, the one left still « à traiter »; alone, only its own review folds.
         onLater={() => (reviewPosition ? actions.onOpen(reviewPosition.nextId) : setLaterReviewId(reviewing.session.id))}
         changelog={recap?.changelog ?? []}
-        plan={reviewBlueprint ? { decisions: reviewBlueprint.decisions, stages: reviewBlueprint.stages } : null}
+        plan={reviewBlueprint ? { read: planDetails.get(reviewBlueprint.name), stages: reviewBlueprint.stages } : null}
         code={{
           files: fileSummary.data?.isAvailable ? fileSummary.data.files : [],
           file: review.file,
@@ -2154,6 +2170,7 @@ export function SessionsLivePage() {
             bugFixes={selected.isBugMonitor ? bugFixes : undefined}
             bugTickets={bugTickets}
             queued={queuedOf}
+            quotaCancel={quotaCancelOf(selected)}
             reply={replyOf(selected)}
             waitAnswers={waitAnswersOf(selected)}
             onOpenFiles={openFiles}

@@ -5,6 +5,7 @@ import { baseBranchOf, MANIFEST_FILE } from "../projects/projects.manifest.js";
 import { z } from "zod";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
+import type { SharedReads } from "../../shared/reads.js";
 import type { AttachmentService } from "../attachments/attachments.service.js";
 import { LaunchError, type SessionLauncher } from "../launches/launches.launcher.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
@@ -15,6 +16,7 @@ import type { WorkedTime } from "./sessions.transcript.js";
 import { bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { isSeloOpsPrompt } from "./sessions.bugmonitor.js";
+import type { QuotaWaits } from "./sessions.quotawait.js";
 import { isSheetPrompt } from "../question-sheets/question-sheets.prompt.js";
 import { isHandoverPrompt } from "../launches/launches.prompt.js";
 import { EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, relaysSchema, storeOf } from "./sessions.orchestrators.js";
@@ -440,7 +442,7 @@ export const DEAD_RUN_MS = 10 * 60_000;
 const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 
 // What the export, a status file or a launch gives of a session; the list adds the rest.
-type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "researchQuestion" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "guidedReview" | "guidedLaunch" | "launchedReview" | LandingFields | FollowFields>;
+type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "researchQuestion" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "guidedReview" | "guidedLaunch" | "launchedReview" | "quotaWait" | LandingFields | FollowFields>;
 
 // `session` BR-103: `since` counts only while the session's turn runs, whatever its transcript lacks (a process killed).
 const workedFields = (worked: WorkedTime | null | undefined, isTurnRunning: boolean): Pick<Session, "workedMs" | "workingSince"> => ({
@@ -799,8 +801,14 @@ const REPLY_REFUSALS = {
   held_elsewhere: "A process outside the background holds the session (the desktop app, a terminal)",
 };
 
-// `session` BR-29: after Claude Code's stop, its process takes a moment to end; 40 x 500 ms, 20 s at most.
-const REPLY_STOP_POLL = { intervalMs: 500, attempts: 40 };
+// `session` BR-29: after Claude Code's stop, its process takes a moment to end: checked every 100 ms, 20 s at most.
+// `settleMs`: the wait once it has ended, `intervalMs` when absent; shortened, a resume makes a copy.
+export interface StopPoll {
+  intervalMs: number;
+  attempts: number;
+  settleMs?: number;
+}
+const REPLY_STOP_POLL: StopPoll = { intervalMs: 100, attempts: 200, settleMs: 500 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // The detail is Claude Code's own words alone: the page gives the cause in its own language.
@@ -819,6 +827,7 @@ const toStopAppError = (error: unknown) => {
 
 export function createSessionService({
   opsExport,
+  sharedReads,
   outsideSessions,
   archives,
   consultations,
@@ -853,6 +862,7 @@ export function createSessionService({
   guidedPlugin,
   onArchived,
   assertArchivable,
+  quotaWaits,
   tasks = () => Promise.resolve({ research: new Set<string>(), recette: new Set<string>(), proposals: new Map<string, string[]>() }),
   discussionFilter = () => Promise.resolve(() => false),
   replyStopPoll = REPLY_STOP_POLL,
@@ -860,6 +870,7 @@ export function createSessionService({
   clock,
 }: {
   opsExport: OpsExportReader;
+  sharedReads: Pick<SharedReads, "read">;
   outsideSessions: OutsideSessionReader;
   archives: SessionArchiveRepository;
   // `session` BR-40: the person's consultation of a child's « Job done », read by its archive.
@@ -915,13 +926,15 @@ export function createSessionService({
   onArchived: (id: string) => Promise<void>;
   // `project` BR-55: refuses an archive that would lose what the person did in a launched guided review; nothing stopped then.
   assertArchivable: (id: string) => Promise<void>;
+  // `session` BR-116: the sessions waiting for the quota's reset.
+  quotaWaits: Pick<QuotaWaits, "reader" | "seen" | "isWaiting">;
   // `session` BR-22: the research and recette sessions, and each research's proposals waiting (`researcher` BR-05), keyed
   // `{question id}:{index}`.
   // `ticket` BR-10: each research started as a gone one's successor, mapped to it.
   tasks?: () => Promise<{ research: Set<string>; follows?: Map<string, string>; recette: Set<string>; proposals: Map<string, string[]>; answered?: Map<string, { id: string; developedAt: Date | null }> }>;
   // `question-sheet` BR-13: which sessions are a question sheet's discussion.
   discussionFilter?: () => Promise<(session: Pick<Session, "id" | "request">) => boolean>;
-  replyStopPoll?: { intervalMs: number; attempts: number };
+  replyStopPoll?: StopPoll;
   // Whether a stopped session's process still exists: the system's in the server, a fake in the tests.
   isProcessAlive?: (pid: number) => boolean;
   clock: Clock;
@@ -1093,8 +1106,8 @@ export function createSessionService({
   };
 
   // `session` BR-29, BR-102: a stop and its process's end. Claude Code removes the status file before its process ends, and
-  // its daemon holds the session a moment after the process: a resume sent meanwhile starts a copy. Both awaited, then one
-  // more interval.
+  // its daemon holds the session a moment after the process: a resume sent meanwhile starts a copy. Both awaited, then
+  // `settleMs` more.
   const stopAndWait = async (id: string, runId: string, jobId: string, isBeforeReply: boolean, reason: StopReason = null) => {
     const pids = outsideSessions.liveStatusesOf(id).map((status) => status.pid);
     await stopNow(id, runId, jobId, isBeforeReply, reason);
@@ -1104,7 +1117,7 @@ export function createSessionService({
       attempts += 1;
       await sleep(replyStopPoll.intervalMs);
     }
-    await sleep(replyStopPoll.intervalMs);
+    await sleep(replyStopPoll.settleMs ?? replyStopPoll.intervalMs);
   };
 
   // `session` BR-28: one reply at a time per session, as one stop, and one per run: a second one would stop the process
@@ -1189,7 +1202,10 @@ export function createSessionService({
       return { list: { ...all, sessions: all.sessions.filter((s) => !isDiscussion(s)) }, all };
     },
 
-    async all(): Promise<SessionsResponse> {
+    // One for the polls sent together (`shared/reads.ts`): no caller changes what it gives.
+    all: (): Promise<SessionsResponse> => sharedReads.read("sessions", service.build),
+
+    async build(): Promise<SessionsResponse> {
       const { sessions, projects: presentProjects, goneProjects, deletedSessionIds, transcriptStarts, contextTokens, workedTimes, imageRequestRunIds, pending } = opsExport.read();
       const filesOf = await sessionFiles(sessions);
       // `project` BR-10: a session in a removed folder keeps the project, branch and repository its project file names.
@@ -1271,7 +1287,7 @@ export function createSessionService({
       const isLandingAtWork = (id: string) => {
         const file = fileById.get(id);
         const phase = file === undefined ? undefined : currentOf(file)?.phase;
-        return file !== undefined && file.status !== "ended" && phase !== undefined && !TURN_OVER_PHASES.has(phase);
+        return quotaWaits.isWaiting(id) || (file !== undefined && file.status !== "ended" && phase !== undefined && !TURN_OVER_PHASES.has(phase));
       };
       const carriedKeys: string[] = [];
       const heldOf = (entry: LandingEntryFile) => {
@@ -1440,7 +1456,13 @@ export function createSessionService({
         resumingStates.set(session.id, session.state);
         return { ...session, state: "working", isClosed: false, isStopped: false, question: null, pendingCommit: null, blockers: session.blockers.filter((b) => b !== "question" && b !== "pending-commit") };
       };
-      const withNote = (session: ListedSession): Session => {
+      const quotaWaitOf = await quotaWaits.reader();
+      // `session` BR-54: the CLI mode comes right after the archive; a reply under way keeps its own reason (BR-70).
+      const replyBlockNow = (session: ListedSession) => (isCliOn || session.replyBlock === "archived" || resumingStates.has(session.id) ? session.replyBlock : "cli_off");
+      const withNote = (read: ListedSession, run?: ExportRun): Session => {
+        // `session` BR-116: at work until its reset, for all that follows from its state.
+        const quotaWait = run === undefined ? null : quotaWaitOf({ ...read, isClosed: isClosedOf(read), replyBlock: replyBlockNow(read) }, run.updatedAt);
+        const session: ListedSession = quotaWait === null ? read : { ...read, state: "working" };
         const guidedReview = guidedReviewOf(session);
         return {
           ...session,
@@ -1449,8 +1471,8 @@ export function createSessionService({
           guidedLaunch: null,
           launchedReview: null,
           isClosed: isClosedOf(session),
-          // `session` BR-54: the CLI mode comes right after the archive; a reply under way keeps its own reason (BR-70).
-          replyBlock: isCliOn || session.replyBlock === "archived" || resumingStates.has(session.id) ? session.replyBlock : "cli_off",
+          quotaWait,
+          replyBlock: replyBlockNow(session),
           ...launchRequestOf(session.id),
           slot: slotOf(session.folder, session.projectId, runsOf),
           worktreeState: worktreeStateOf(session.folder, worktreesOf(session.projectId)),
@@ -1538,11 +1560,11 @@ export function createSessionService({
             isRelayAnswered,
             // `project` BR-57: a worktree freed for a test is made again by the reply.
             () => existsSync(file.root) || worktreeEntryOf(file.root, projectIdOf(file, projects))?.freedAt != null,
-          ), current));
+          ), current), current);
       const firstListed: Session[] = [
         ...withRun.map((r) => exportSession(r)),
         ...outside.map((o) => withNote(shownResuming(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId), isRepliedTo(repliedRuns[o.status.sessionId], runIdOf(o)))))),
-        ...launched.map(withNote),
+        ...launched.map((l) => withNote(l)),
       ];
       // `session` BR-48: an orchestrator asking about its children's waits, each of them answered since, ends its turn.
       const relays = relaysSchema.safeParse(await appSettings.read(RELAYS_KEY)).data ?? {};
@@ -1669,6 +1691,7 @@ export function createSessionService({
       };
       const shownSessions: Session[] = [];
       for (const s of followedSessions) shownSessions.push({ ...s, ...(await offered(s)) });
+      quotaWaits.seen(shownSessions);
       if (carriedKeys.length > 0) await reviews.carry(carriedKeys).catch((error: unknown) => console.error("review validation not carried:", error instanceof Error ? error.message : error));
       return {
         sessions: shownSessions,
@@ -1697,7 +1720,7 @@ export function createSessionService({
     },
 
     // `session` BR-64: one session whole, read while its detail shows.
-    // shortcut: builds the whole list for one session (twice per 5 s with a detail open); cache list() if the server strains.
+    // shortcut: read from the whole list, the polls' shared one (`shared/reads.ts`).
     async one(id: string): Promise<Session> {
       const session = (await service.all()).sessions.find((s) => s.id === id);
       if (session === undefined) throw new NotFoundError("Session", id);

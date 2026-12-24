@@ -7,11 +7,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
+import { onStaleChunk } from "./shared/lib/staleChunk.ts";
 import { applyTheme, readTheme } from "./shared/lib/theme.ts";
 import { router } from "./router.tsx";
 
 // Before the first paint: no flash of the other scheme.
 applyTheme(readTheme());
+
+// Vite's event for a lazy page whose chunk does not load.
+window.addEventListener("vite:preloadError", () => onStaleChunk(Date.now()));
 
 // app FR-15: the service worker that shows the pushes, wherever the browser has one (a secure context only).
 if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => undefined);

@@ -32,7 +32,7 @@ The selo plugin's rules (`reference/rules.md`) hold the full conventions; the sk
 - **Which file:** the person sees it on one page → that page; it holds on several pages, or on none → the domain sheet.
 - **A page stub** (`Status: to bootstrap` under its `Route:` line, nothing else) is a page whose code exists and whose spec is not written yet. The first change to it, or `/selo-flow:setup specs {page}`, writes the spec of what it does today first (observed behaviour only, a doubt as a `Q-NN`), committed alone: `docs({page}): bootstrap spec`.
 - Present tense, each fact once, no history, no status (a stub's aside), no date, never how (endpoints, tables, components). `FR`, `BR`, `US`, `Q` ids are per file, append-only, never reused; a dropped one goes on the file's `Retired:` line. A doubt is a `Q-NN` under `## Open questions`.
-- `node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs {slug}` (the selo plugin's script) checks a file's ids and gives the next free ones.
+- `node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs {slug}` (the selo plugin's script) checks a file's ids and gives the next free ones; with `--read "{zone | ids}"` (a zone: a `##` heading in kebab-case), it prints that part of the sheet alone.
 
 ## Blueprints
 

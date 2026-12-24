@@ -1,4 +1,4 @@
-// A throwaway detached project (rules.md, A detached project): the project's repository, with the team's own
+// A throwaway detached project (rules-detached.md): the project's repository, with the team's own
 // CLAUDE.md and no selo file, and its selo home `.selo/`, a repository of its own left out by `.git/info/exclude`.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";

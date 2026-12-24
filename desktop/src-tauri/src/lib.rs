@@ -20,7 +20,8 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .manage(Runner::default())
         .manage(tray::FocusLost::default())
-        .invoke_handler(tauri::generate_handler![bridge::set_badge, bridge::notify, bridge::install_update, bridge::set_mode, bridge::mic_blocked, process::retry])
+        .manage(bridge::Awake::start())
+        .invoke_handler(tauri::generate_handler![bridge::set_badge, bridge::notify, bridge::install_update, bridge::set_mode, bridge::mic_blocked, bridge::keep_awake, process::retry])
         .setup(|app| {
             let handle = app.handle();
             // Built here rather than by the config, which sets no new-window handler: WebView2 then drops every

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Rebuilds what the desktop app runs once commits land on main (the `.githooks` call it): `api/dist`, `web/dist`,
-// and the MSI (copied to `dist/`) when `desktop/` changed. Runs detached; one build at a time, a commit arriving
-// during a build queues one more. First, the selo plugins installed, for the person or a project, in a version lower than
-// this checkout's are updated by Claude Code (`project` BR-43). Log: `.claude/local/rebuild.log`.
+// Rebuilds what the desktop app runs once commits land on main (the `.githooks` call it): `api/dist` and `web/dist` side
+// by side, then the MSI (copied to `dist/`) when `desktop/` changed, each after installing what a changed lockfile asks
+// for. Runs detached; one run at a time, a commit arriving during it queues one more. First, the selo plugins installed,
+// for the person or a project, in a version lower than this checkout's are updated by Claude Code (`project` BR-43).
+// Log: `.claude/local/rebuild.log`.
 // `node scripts/rebuild-dist.mjs --force` rebuilds all three, whatever changed.
 // While `.claude/local/rebuild.hold` exists (a landing, `session` BR-56), a call only records `rebuild.pending`;
 // the landing removes the hold and runs this script once at its end.
@@ -51,26 +52,30 @@ if (!takeLock()) {
   process.exit(0);
 }
 try {
-  if (args.includes("--force")) rmSync(stateFile, { force: true });
+  if (args.includes("--force")) {
+    rmSync(stateFile, { force: true });
+    // Else tsc writes again only what changed, never a file missing from `dist`.
+    rmSync(join(root, "api", "dist", ".tsbuildinfo"), { force: true });
+  }
   do {
     rmSync(pendingFile, { force: true });
-    rebuild();
+    await rebuild();
     // A hold written mid-build leaves the pending file to the train's end: never a half-landed main rebuilt.
   } while (existsSync(pendingFile) && !held());
 } finally {
   rmSync(lockFile, { force: true });
 }
 
-function rebuild() {
+async function rebuild() {
   const head = git("rev-parse", "refs/heads/main");
   const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
   // `app` FR-22: the targets left behind, which Selo Ops shows; `since` kept while the reason stays the same.
   state.pending ??= {};
   // A failure also keeps its own time, exit code (null when no command ran) and last lines, which Selo Ops shows.
-  const block = (name, reason, failure) => {
+  const block = (name, reason, { exitCode, lines }) => {
     const was = state.pending[name];
     const now = new Date().toISOString();
-    state.pending[name] = { reason, since: was?.reason === reason ? was.since : now, commit: head, ...(failure && { failure: { at: now, ...failure } }) };
+    state.pending[name] = { reason, since: was?.reason === reason ? was.since : now, commit: head, failure: { at: now, exitCode, lines } };
     save(state);
   };
   const unblock = (name) => {
@@ -81,43 +86,34 @@ function rebuild() {
   const failure = updatePlugins();
   if (failure) block("plugins", "failed", failure);
   else unblock("plugins");
-  for (const target of targets) {
+  const build = async (target) => {
     const built = state[target.name];
     const dir = join(root, target.name);
-    if (built && !changed(built, head, target.name, ...(target.also ?? []))) {
-      unblock(target.name);
-      continue;
-    }
-    if (!existsSync(join(dir, "node_modules")) || (built && changed(built, head, `${target.name}/package-lock.json`) && !installed(dir))) {
-      log(`${target.name}: skipped, run \`npm ci\` in ${target.name}/ first`);
-      block(target.name, "install");
-      continue;
+    if (built && !changed(built, head, target.name, ...(target.also ?? []))) return unblock(target.name);
+    if (!existsSync(join(dir, "node_modules")) || ((!built || changed(built, head, `${target.name}/package-lock.json`)) && !installed(dir))) {
+      const run = await install(target.name, dir);
+      if (run.exitCode !== 0) {
+        log(`${target.name}: skipped, \`npm install --no-save\` failed in ${target.name}/ (exit ${run.exitCode ?? run.signal})`);
+        return block(target.name, "install", run);
+      }
     }
     // Read once per target: a landing during the build must not split the version it was built and recorded with.
     const version = readFileSync(join(root, "VERSION"), "utf8").trim();
     const refused = target.before?.(version);
     if (refused) {
       log(refused);
-      block(target.name, "failed", { exitCode: null, lines: [refused] });
-      continue;
+      return block(target.name, "failed", { exitCode: null, lines: [refused] });
     }
     log(`${target.name}: building ${head.slice(0, 7)}`);
-    const start = statSync(logFile).size;
-    const fd = openSync(logFile, "a");
-    const run = spawnSync(target.command, { cwd: dir, shell: true, stdio: ["ignore", fd, fd], windowsHide: true });
-    closeSync(fd);
-    if (run.status !== 0) {
-      // A build killed by a signal has no status: its signal ends the lines, its code left out.
-      const lines = [...lastLines(start), ...(run.signal ? [`killed by ${run.signal}`] : [])];
-      log(`${target.name}: FAILED (exit ${run.status ?? run.signal}), previous build kept`);
-      block(target.name, "failed", { exitCode: run.status, lines });
-      continue;
+    const run = await execute(target.name, target.command, dir);
+    if (run.exitCode !== 0) {
+      log(`${target.name}: FAILED (exit ${run.exitCode ?? run.signal}), previous build kept`);
+      return block(target.name, "failed", run);
     }
     const missing = target.after?.(version);
     if (missing) {
       log(missing);
-      block(target.name, "failed", { exitCode: null, lines: [missing] });
-      continue;
+      return block(target.name, "failed", { exitCode: null, lines: [missing] });
     }
     state[target.name] = head;
     // `app` FR-27: the VERSION this target was built with, which Selo Ops' update badge compares with what runs.
@@ -125,7 +121,43 @@ function rebuild() {
     delete state.pending[target.name];
     save(state);
     log(`${target.name}: done`);
-  }
+  };
+  const [api, web, desktop] = targets;
+  // Both ended before an error of one goes up: the lock is never freed over a build still running.
+  const broken = (await Promise.allSettled([build(api), build(web)])).find((r) => r.status === "rejected");
+  if (broken) throw broken.reason;
+  await build(desktop);
+}
+
+// Works while the app runs from this `node_modules`, where `npm ci`, which empties it first, does not. Run again when a
+// landing changed the lockfile meanwhile: `installed` would take the older packages for its own.
+async function install(name, dir) {
+  const lockfile = () => (existsSync(join(dir, "package-lock.json")) ? readFileSync(join(dir, "package-lock.json"), "utf8") : null);
+  let before, run;
+  do {
+    before = lockfile();
+    log(`${name}: installing its packages`);
+    run = await execute(name, "npm install --no-save", dir);
+  } while (run.exitCode === 0 && lockfile() !== before);
+  return run;
+}
+
+// A target's command, its output in a file of its own (never a pipe, which a process it leaves behind would hold open),
+// added whole to the log at its end: two builds run at once. The exit code is null when killed or never started.
+function execute(name, command, cwd) {
+  const file = join(local, `rebuild.${name}.log`);
+  const fd = openSync(file, "w");
+  const run = spawn(command, { cwd, shell: true, stdio: ["ignore", fd, fd], windowsHide: true });
+  closeSync(fd);
+  return new Promise((done) => {
+    const end = (exitCode, signal, why) => {
+      const output = readFileSync(file, "utf8");
+      if (output) writeFileSync(logFile, output.endsWith("\n") ? output : `${output}\n`, { flag: "a" });
+      done({ exitCode, signal, lines: [...lastLines(output), ...(why ? [why] : [])] });
+    };
+    run.once("error", (e) => end(null, "not started", e.message));
+    run.once("exit", (code, signal) => end(code, signal, signal && `killed by ${signal}`));
+  });
 }
 
 // `project` BR-43: every plugin behind updated from the « selo » marketplace; returns the failure, if any. Compared on each
@@ -151,10 +183,10 @@ function updatePlugins() {
       closeSync(fd);
       if (run.error) log(`claude plugin ${args.join(" ")}: ${run.error.message}`);
       if (run.status !== 0) exitCode = run.status;
-      else if (plugin && lastLines(from).some((line) => line.includes(`${plugin.name} is read from its folder`))) folderRead.add(key(plugin));
+      else if (plugin && lastLines(loggedSince(from)).some((line) => line.includes(`${plugin.name} is read from its folder`))) folderRead.add(key(plugin));
     }
     // The versions installed now decide, not the exit codes; the installations read from the folder aside.
-    const lines = lastLines(start);
+    const lines = lastLines(loggedSince(start));
     const still = pluginsBehind().filter((p) => !folderRead.has(key(p))).map((p) => `${p.name}: ${p.installed} still installed${at(p)}, ${p.developed} developed`);
     if (!still.length) {
       log("plugins: done");
@@ -197,14 +229,18 @@ function isLower(a, b) {
   return i >= 0 && x[i] < y[i];
 }
 
-// The build's own output, from its log offset: the last 20 non-blank lines, colour codes stripped.
-function lastLines(start) {
+// The log from an offset on.
+function loggedSince(start) {
   const fd = openSync(logFile, "r");
   const output = Buffer.alloc(Math.max(0, statSync(logFile).size - start));
   readSync(fd, output, 0, output.length, start);
   closeSync(fd);
+  return output.toString("utf8");
+}
+
+// The last 20 non-blank lines, colour codes stripped.
+function lastLines(output) {
   return output
-    .toString("utf8")
     .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "")
     .split(/\r\n|\r|\n/)
     .filter((line) => line.trim() !== "")
@@ -216,9 +252,10 @@ function held() {
   return existsSync(holdFile) && Date.now() - statSync(holdFile).mtimeMs < 2 * 3600_000;
 }
 
-// The built commit never moves while a target is skipped: an install at least as recent as the lockfile counts as current.
+// The built commit never moves while a target waits or fails: an install at least as recent as the lockfile counts as current.
 function installed(dir) {
   const done = join(dir, "node_modules", ".package-lock.json");
+  if (!existsSync(join(dir, "package-lock.json"))) return true;
   return existsSync(done) && statSync(done).mtimeMs >= statSync(join(dir, "package-lock.json")).mtimeMs;
 }
 

@@ -48,6 +48,11 @@ describe("launchOf", () => {
     expect(launchOf([launched(`Agent dev\n\n${devRules}`), events("1. Child 91d0b7e3 · state job-done")], true)?.kind).toBe("devAgent");
   });
 
+  it("reads as restarted a dev agent whose launch message hands it its predecessor's children", () => {
+    const prompt = `Agent dev\n\n${devRules}\n7. Handed over from your predecessor 91d0b7e3: Selo Ops started you in its place.\nNothing is asked yet: read nothing, call no tool, answer in one line that you took over.`;
+    expect(launchOf([launched(prompt)], true)).toEqual({ offset: 0, kind: "devAgentAgain", parts: [], prompt });
+  });
+
   it("keeps the person's request, its files and its paragraphs, before the instructions", () => {
     const file = { kind: "attachment", id: "a", name: "a.png", isImage: true } as const;
     expect(launchOf([launched(`Export CSV\n\nPar mois.\n\n${rules}`)], true)).toEqual({ offset: 0, kind: "orchestrator", parts: [text("Export CSV\n\nPar mois.")], prompt: rules });

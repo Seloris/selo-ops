@@ -11,6 +11,7 @@ import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
+import type { BlueprintRead } from "../../projects/data/projectView.ts";
 import { stateOf, type Session } from "../data/sessionView.ts";
 import type { FileDiff } from "../data/useFileDiffQuery.ts";
 import type { FileStat } from "../data/useFileSummaryQuery.ts";
@@ -28,7 +29,7 @@ export interface ReviewPanelProps {
   // FR-216: « Ce qui change pour l'utilisateur », its changelog entry.
   changelog: string[];
   // FR-218: the blueprint's Business decisions and stages; null while unknown.
-  plan: { decisions: string[]; stages: { number: number; component: string; commit: string }[] } | null;
+  plan: { read: BlueprintRead | undefined; stages: { number: number; component: string; commit: string }[] } | null;
   // FR-216's « Le code »: the files with their lines, the one shown, its diff, the comments, « +a −b depuis ta review ».
   code: {
     files: FileStat[];
@@ -239,11 +240,17 @@ function PlanParts({ plan }: { plan: ReviewPanelProps["plan"] }) {
     <>
       <section className={styles.part}>
         <h5 className={styles.title}>{t("sessions.review.planDecisions")}</h5>
-        <ul className={styles.list}>
-          {plan.decisions.map((d) => (
-            <li key={d}>{d}</li>
-          ))}
-        </ul>
+        {plan.read?.detail ? (
+          <ul className={styles.list}>
+            {plan.read.detail.decisions.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
+        ) : plan.read?.error != null ? (
+          <ErrorMessage>{t("sessions.review.planError", { message: plan.read.error || t("sessions.page.errorUnknown") })}</ErrorMessage>
+        ) : (
+          <LoadingState>{t("sessions.review.planLoading")}</LoadingState>
+        )}
       </section>
       <section className={styles.part}>
         <h5 className={styles.title}>{tn("sessions.review.planStages", plan.stages.length)}</h5>

@@ -13,7 +13,7 @@ import { launchEffortSchema, launchModelSchema } from "../settings/settings.mode
 export const WORK_COMMAND = /^\s*(?:\/selo-flow:grill\b[\s\S]*? — once settled, run with its answers: )?\/selo-flow:(?:pilot|fastlane|blueprint|build)\b/;
 
 export const launchParamsSchema = z.object({ id: z.string().min(1) });
-const SHEET_SLUG = /^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?$/;
+const SHEET_TOUCH = /^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?(?:#(?:(?:FR|BR)-\d+|[a-z0-9][a-z0-9-]*))?$/;
 
 export const launchSessionSchema = z
   .strictObject({
@@ -60,8 +60,9 @@ export const launchSessionSchema = z
     // `session` BR-68: the person's « lancer quand même » to a launch held by the quota; nothing else sets it.
     isQuotaOverride: z.boolean().optional(),
     // `session` BR-78: the spec sheets the work touches, `.planning/pages/` and `.planning/domain/` slugs (`web/home` for a
-    // second front's page), so that a launch whose sheet another work holds waits behind it.
-    touches: z.array(z.string().max(100).regex(SHEET_SLUG)).max(20).optional(),
+    // second front's page), so that a launch whose sheet another work holds waits behind it; a part of one alone,
+    // `{slug}#{zone}` (its heading as a slug) or `{slug}#{FR-nn or BR-nn}`.
+    touches: z.array(z.string().max(100).regex(SHEET_TOUCH)).max(20).optional(),
     // sessions-live FR-248: « Passer par la file de test » (`ticket` BR-31); absent, the project's setting.
     isTested: z.boolean().optional(),
   });
@@ -118,8 +119,8 @@ registry.registerPath({
   request: { params: launchParamsSchema, body: { content: { "application/json": { schema: publicLaunchSessionSchema } } } },
   responses: {
     201: { description: "The session started", content: { "application/json": { schema: launchedSessionSchema } } },
-    202: { description: "Nothing started: a spec sheet of `touches` is held by another work of the project, the launch queued behind that session (`queuedAfter`) under its orchestrator, which gets it back once that session's sheets are free", content: { "application/json": { schema: launchedSessionSchema } } },
-    400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)"),
+    202: { description: "Nothing started: a spec sheet of `touches` is held by another work of the project, the launch queued behind that session (`queuedAfter`) and started by Selo Ops under its orchestrator once that session holds none of its sheets", content: { "application/json": { schema: launchedSessionSchema } } },
+    400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), a zone, an FR or a BR of `touches` its sheet has not (sheet_part_unknown), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)"),
     404: problem("No such project, no such free session, or no such bug"),
     409: problem("« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), the main checkout on a branch under test (checkout_under_test, the branch in the detail), a spec sheet of `touches` is held by another work and no orchestrator would take the launch back or the launch is too long to hold (sheet_held, the holder's session in the detail), the orchestrator already holds 20 chained works (chain_full), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`)"),
     422: problem("A bug's fix launched in another project than the bug's own, Selo Ops' unless the bug names another (bug_fix_elsewhere)"),

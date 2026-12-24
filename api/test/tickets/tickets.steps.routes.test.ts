@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import request from "supertest";
@@ -6,7 +7,7 @@ import { createSessionLinkRepository } from "../../src/features/sessions/session
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
 import { sessionSteps } from "../../src/features/tickets/tickets.table.js";
 import { buildExportBlueprint, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, initRepository } from "../setup.js";
 
 // `session` BR-91, BR-92, `ticket` BR-07, BR-25, BR-29: a work's four steps read from its session, the same on its ticket;
 // a session that works again after « Review » back in « Construction », its passages counted; a correction from « Review ».
@@ -196,6 +197,42 @@ describe("a work's steps from its session", () => {
       expect(waiting.tickets[0]?.status).toBe("review");
       expect(removed.tickets[0]?.status).not.toBe("done");
       expect(await ctx.db.select().from(sessionSteps)).not.toContainEqual(expect.objectContaining({ step: "merged" }));
+    });
+
+    it("reads « Review », never « Mergé », while the work a session of the base checkout committed on a worktree's branch waits, one recorded « Mergé » included, then « Mergé » once landed", async () => {
+      // Arrange
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+      initRepository(root);
+      const commit = (file: string, text: string, subject: string) => {
+        write(file, text);
+        git("add", "--", file);
+        git("commit", "-q", "-m", subject);
+        return git("rev-parse", "--short", "HEAD");
+      };
+      commit("a.txt", "1\n", "chore: start");
+      git("checkout", "-q", "-b", "export");
+      const sha = commit("b.txt", "export\n", "feat(home): export");
+      git("checkout", "-q", "main");
+      ctx.seed.project(buildProjectFile({ root, baseBranch: "main" }));
+      session("s-1", { phase: "job-done", flow: "fastlane", skill: "fastlane", commits: [{ sha, subject: "feat(home): export" }] }, { folder: root });
+      tickets(ticket(1, "s-1"));
+      const status = async () => {
+        ctx.clock.set(new Date(ctx.clock.now().getTime() + 30_000).toISOString());
+        return (await read()).tickets[0]?.status;
+      };
+
+      // Act
+      const unregistered = await status();
+      await ctx.db.update(sessionSteps).set({ step: "merged" });
+      write(".git/selo/landings/export.json", JSON.stringify({ worktree: "export", path: worktree("export"), branch: "export", baseBranch: "main", sha, subject: "feat(home): export", readyAt: "2026-11-23T09:50:00.000Z", status: "ready" }));
+      const waiting = await status();
+      rmSync(join(root, ".git/selo/landings/export.json"));
+      const removed = await status();
+      commit("b.txt", "export\n", "feat(home): export");
+      const landed = await status();
+
+      // Assert
+      expect([unregistered, waiting, removed, landed]).toEqual(["building", "review", "building", "done"]);
     });
 
     it("never reads « Mergé » for a framing session that committed on the base branch, its job done (a blueprint lane)", async () => {

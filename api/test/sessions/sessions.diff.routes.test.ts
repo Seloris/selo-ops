@@ -6,16 +6,12 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fileDiffSchema } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildRun, buildSessionFile } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, initRepository } from "../setup.js";
 
 // A real repository: the diff route runs git in the session's folder.
 function createRepository(root: string) {
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-  git("init", "-q", "-b", "main");
-  git("config", "user.email", "test@example.com");
-  git("config", "user.name", "Test");
-  git("config", "commit.gpgsign", "false");
-  git("config", "core.autocrlf", "false");
+  initRepository(root);
   const write = (file: string, content: string) => {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), content);

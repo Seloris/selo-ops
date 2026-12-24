@@ -97,8 +97,9 @@ export const isDetached = (root: string): boolean => seloHome(root) !== root;
 
 // `project` BR-41: the folder holding a checkout's `.planning/`: the checkout itself when attached, or when its home's
 // `selo.yaml` says `planning: project`; else its selo home. Read on each call, as the manifest is.
-export function planningHome(root: string): string {
-  const home = seloHome(root);
+export const planningHome = (root: string): string => planningHomeOf(root, seloHome(root));
+
+function planningHomeOf(root: string, home: string): string {
   if (home === root) return root;
   try {
     return isProjectPlanning(readFileSync(join(home, MANIFEST_FILE), "utf8")) ? root : home;
@@ -149,12 +150,21 @@ export function homePrefix(root: string): string {
 // A selo file of the checkout as another rule names it at the root (`.planning/…`, `selo.yaml`, `VERSION`), at the same
 // path under its home (`.planning/…` under planningHome, `project` BR-41); a path the export already gives from the
 // checkout (`.selo/{folder}/.planning/…`) is kept as it is, and so is an absolute one (a vault home's file, BR-37).
-export function seloPath(root: string, file: string): string {
-  if (isAbsolute(file)) return resolve(file);
-  const rel = file.replace(/\\/g, "/");
-  if (rel === HOME_DIR || rel.startsWith(`${HOME_DIR}/`)) return join(root, file);
-  if (rel === PLANNING_DIR || rel.startsWith(`${PLANNING_DIR}/`)) return join(planningHome(root), file);
-  return join(seloHome(root), file);
+export const seloPath = (root: string, file: string): string => seloPaths(root).pathOf(file);
+
+// The same for several files of one checkout, its homes looked for once: kept for one request at most.
+export function seloPaths(root: string): { home: () => string; pathOf: (file: string) => string } {
+  let home: string | undefined;
+  let planning: string | undefined;
+  const homeOnce = () => (home ??= seloHome(root));
+  const pathOf = (file: string): string => {
+    if (isAbsolute(file)) return resolve(file);
+    const rel = file.replace(/\\/g, "/");
+    if (rel === HOME_DIR || rel.startsWith(`${HOME_DIR}/`)) return join(root, file);
+    if (rel === PLANNING_DIR || rel.startsWith(`${PLANNING_DIR}/`)) return join((planning ??= planningHomeOf(root, homeOnce())), file);
+    return join(homeOnce(), file);
+  };
+  return { home: homeOnce, pathOf };
 }
 
 // `project` BR-22: the project's commit a companion commit stands for, the last `Code: {hash}` line of its body.

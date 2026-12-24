@@ -12,6 +12,7 @@ import {
   landSchema,
   launchChildSchema,
   launchTicketSchema,
+  listChildrenSchema,
   listSessionsSchema,
   listTicketsSchema,
   readConversationSchema,
@@ -22,6 +23,7 @@ import {
 } from "./agent-tools.schema.js";
 import type { AgentToolService } from "./agent-tools.service.js";
 
+const listChildren = { query: listChildrenSchema };
 const launchChild = { body: launchChildSchema };
 const replyChild = { body: replyChildSchema };
 const answerWait = { body: answerWaitSchema };
@@ -50,8 +52,8 @@ export function agentToolsRoutes({ agentTools }: { agentTools: AgentToolService 
   router.get("/v1/agent-tools", async (req, res) => {
     res.json(await agentTools.catalogue(callerOf(req)));
   });
-  router.get("/v1/agent-tools/list_children", async (req, res) => {
-    res.json(await agentTools.listChildren(callerOf(req)));
+  router.get("/v1/agent-tools/list_children", validate(listChildren), async (req, res) => {
+    res.json(await agentTools.listChildren(callerOf(req), inputOf<typeof listChildren>(res).query));
   });
   router.get("/v1/agent-tools/list_projects", async (req, res) => {
     res.json(await agentTools.listProjects(callerOf(req)));

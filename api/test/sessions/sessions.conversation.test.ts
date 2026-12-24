@@ -1,4 +1,4 @@
-import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -389,6 +389,65 @@ describe("conversation reader", () => {
     expect(() => reader.read(path, { before: 3 })).toThrow(ValidationError);
     expect(() => reader.read(path, { from: 3 })).toThrow(ValidationError);
     expect(() => reader.read(path, { from: 1_000_000 })).toThrow(ValidationError);
+  });
+
+  describe("a transcript read again", () => {
+    it("is not read while nothing was written, each page and offset apart", () => {
+      // Arrange
+      const path = transcript([prompt("one"), prompt("two")]);
+      const second = read(path).messages[1]?.offset ?? 0;
+      const from = read(path, { from: second });
+      const whole = read(path);
+
+      // Act
+      const again = [read(path), read(path, { from: second })];
+
+      // Assert
+      expect(again[0]).toBe(whole);
+      expect(again[1]).toBe(from);
+      expect([whole.messages.length, from.messages.length]).toEqual([2, 1]);
+    });
+
+    it("gives the lines written since, and a rewrite of the same size", () => {
+      // Arrange
+      const path = transcript([prompt("one")]);
+      const texts = () => read(path).messages.flatMap((m) => m.parts.map((p) => (p.kind === "text" ? p.text : "")));
+      const first = texts();
+
+      // Act
+      appendFileSync(path, `${toLine(prompt("two"))}\n`);
+      const grown = texts();
+      const { mtimeMs } = statSync(path);
+      writeFileSync(path, `${toLine(prompt("six"))}\n${toLine(prompt("ten"))}\n`);
+      utimesSync(path, new Date(mtimeMs + 1000), new Date(mtimeMs + 1000));
+      const rewritten = texts();
+
+      // Assert
+      expect([first, grown, rewritten]).toEqual([["one"], ["one", "two"], ["six", "ten"]]);
+    });
+
+    it("is unavailable once its file is gone, whatever was read before", () => {
+      // Arrange
+      const path = transcript([prompt("one")]);
+      read(path);
+
+      // Act
+      rmSync(path);
+
+      // Assert
+      expect(reader.read(path, {})).toBeNull();
+    });
+
+    it("keeps the pages of a few threads only, the one last read among them", () => {
+      // Arrange
+      const paths = Array.from({ length: 9 }, (_, i) => transcript([prompt(`thread ${String(i)}`)]));
+      const pages = paths.map((path) => read(path));
+
+      // Act / Assert
+      expect(read(paths[8]!)).toBe(pages[8]);
+      expect(read(paths[0]!)).not.toBe(pages[0]);
+      expect(read(paths[0]!)).toEqual(pages[0]);
+    });
   });
 
   it("is unavailable when the transcript is missing", () => {

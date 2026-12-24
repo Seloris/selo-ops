@@ -8,16 +8,18 @@ import type { ProjectService } from "../projects/projects.service.js";
 import type { QuestionService } from "../questions/questions.service.js";
 import { devAgentAfterOf, devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import type { DevAgents } from "../sessions/sessions.devagents.js";
-import { heldArgsOf, heldIdOf, type HeldWork, type OrchestratorEvents } from "../sessions/sessions.orchestrators.js";
+import { cut, heldArgsOf, heldIdOf, type HeldWork, type OrchestratorEvents } from "../sessions/sessions.orchestrators.js";
 import type { ReplyQueue } from "../sessions/sessions.queue.js";
 import type { SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Session } from "../sessions/sessions.schema.js";
 import { WORKTREE_ROOT, type SessionService } from "../sessions/sessions.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import type { StoredTicket } from "../tickets/tickets.schema.js";
+import type { StoredTicket, TicketView } from "../tickets/tickets.schema.js";
 import { FICHE_OF, type TicketService } from "../tickets/tickets.service.js";
 import {
   AGENT_TOOLS,
+  ALWAYS_LOADED_TOOLS,
+  CHILDREN_PAGE,
   DEV_AGENT_TOOLS,
   SESSIONS_PAGE,
   type AgentTool,
@@ -29,6 +31,7 @@ import {
   type Land,
   type LaunchChild,
   type LaunchTicket,
+  type ListChildren,
   type ListSessions,
   type ListTickets,
   type ReadConversation,
@@ -45,6 +48,7 @@ const CATALOGUE: AgentTool[] = AGENT_TOOLS.map(({ name, description, method, inp
   inputSchema: z.toJSONSchema(input, { io: "input", unrepresentable: "any" }) as Record<string, unknown>,
   method,
   path: `/v1/agent-tools/${name}`,
+  isAlwaysLoaded: ALWAYS_LOADED_TOOLS.includes(name),
 }));
 // `ticket` BR-22, `dev-agent` BR-17, BR-18: the ticket, merge and sessions tools to a project's dev agent alone.
 const ORCHESTRATOR_CATALOGUE = CATALOGUE.filter((t) => !(DEV_AGENT_TOOLS as readonly string[]).includes(t.name));
@@ -52,6 +56,10 @@ const ORCHESTRATOR_CATALOGUE = CATALOGUE.filter((t) => !(DEV_AGENT_TOOLS as read
 const OPEN_STATUSES = ["new", "accepted", "framing", "building", "review"];
 
 const DONE = { isDone: true } as const;
+// `session` BR-76: a child's request and recap, cut short in the list.
+const CHILD_TEXT_MAX = 300;
+// `ticket` BR-22: what a ticket written answers, the agent having just given the rest.
+const answerOf = ({ id, status, title, stall }: TicketView) => ({ id, status, title, stall });
 
 // `session` BR-58: a session ended in « Job done » or « Tour terminé ».
 const isEnded = (s: Session) => s.state === "job-done" || s.state === "turn-ended";
@@ -100,7 +108,7 @@ export function createAgentToolService({
   appSettings: Pick<AppSettingsRepository, "read">;
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
   parents: Pick<SessionParentRepository, "list">;
-  sessions: Pick<SessionService, "list" | "shown" | "answerWait" | "archive" | "conversation">;
+  sessions: Pick<SessionService, "list" | "answerWait" | "archive" | "conversation">;
   replyQueue: Pick<ReplyQueue, "reply">;
   launches: Pick<LaunchService, "launch" | "settled">;
   projects: Pick<ProjectService, "list" | "projectIdsHolding" | "rootOf">;
@@ -176,16 +184,17 @@ export function createAgentToolService({
       return { tools: (await devProjectOf(callerId)) === null ? ORCHESTRATOR_CATALOGUE : CATALOGUE };
     },
 
-    async listChildren(callerId: string | undefined) {
+    // `session` BR-76: its open children, or a page of its archived ones, however old.
+    async listChildren(callerId: string | undefined, { archivedOffset }: ListChildren = {}) {
       const caller = await callerOf(callerId);
-      // `session` BR-64: as GET /v1/sessions shows them, the older archived ones left out.
-      const all = await sessions.list();
-      const { sessions: shown } = await sessions.shown(all);
+      const { sessions: all } = await sessions.list();
+      const own = all.filter((s) => s.parentId === caller);
+      const archived = own.filter((s) => s.isArchived).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      const listed = archivedOffset === undefined ? own.filter((s) => !s.isArchived) : archived.slice(archivedOffset, archivedOffset + CHILDREN_PAGE);
       return {
-        children: shown
-          .filter((s) => s.parentId === caller)
-          .map(({ id, name, request, folder, state, runId, isArchived, question, recap, waits, canReply }) => ({ id, name, request, folder, state, runId, isArchived, question, recap, waits, canReply })),
-        held: heldOf(await orchestratorEvents.chainsOf(caller), all.sessions),
+        children: listed.map(({ id, name, request, folder, state, runId, isArchived, question, recap, waits, canReply }) => ({ id, name, request: cut(request, CHILD_TEXT_MAX), folder, state, runId, isArchived, question, recap: recap === null ? null : cut(recap, CHILD_TEXT_MAX), waits, canReply })),
+        archivedCount: archived.length,
+        held: heldOf(await orchestratorEvents.chainsOf(caller), all),
       };
     },
 
@@ -280,7 +289,7 @@ export function createAgentToolService({
     async createTicket(callerId: string | undefined, input: CreateTicket) {
       const projectId = await projectOf(callerId);
       if (Object.keys(input.fields ?? {}).some((k) => !FICHE_OF[input.type].includes(k))) throw new AppError(400, "field_outside_fiche", `A ${input.type} ticket has no such field`);
-      return tickets.create(projectId, { ...input, intake: "manual" });
+      return answerOf(await tickets.create(projectId, { ...input, intake: "manual" }));
     },
 
     // `ticket` BR-23: a status moved as the person's drag or menu does (BR-29), without the question, a move it refuses
@@ -292,10 +301,10 @@ export function createAgentToolService({
         const type = patch.type ?? (t.type === "idea" && t.status === "new" && status === "accepted" ? "dev" : t.type);
         if (Object.keys(patch.fields ?? {}).some((k) => !FICHE_OF[type].includes(k))) throw new AppError(400, "field_outside_fiche", `A ${type} ticket has no such field`);
       };
-      if (status === undefined) return tickets.update(projectId, ticketId, patch, undefined, check);
+      if (status === undefined) return answerOf(await tickets.update(projectId, ticketId, patch, undefined, check));
       check(tickets.stored(projectId, ticketId));
       const moved = await tickets.move(projectId, ticketId, { status }, true);
-      return Object.keys(patch).length === 0 ? moved : tickets.update(projectId, ticketId, patch, undefined, check);
+      return answerOf(Object.keys(patch).length === 0 ? moved : await tickets.update(projectId, ticketId, patch, undefined, check));
     },
 
     // `ticket` BR-13, BR-23: as DELETE /v1/projects/{id}/tickets/{ticketId}.
@@ -311,7 +320,7 @@ export function createAgentToolService({
 
     async launchTicket(callerId: string | undefined, { ticketId, launch }: LaunchTicket) {
       const { ticket, handedToProjectId } = await tickets.launch(await projectOf(callerId), ticketId, launch);
-      return { ...ticket, handedToProjectId };
+      return { ...answerOf(ticket), handedToProjectId };
     },
 
     // `dev-agent` BR-17: the Dashboard Projet's « File de merge », each entry with the ticket whose work it holds.
@@ -321,7 +330,7 @@ export function createAgentToolService({
       const held = (await tickets.list(projectId).catch(() => null))?.tickets ?? [];
       return {
         ...view,
-        entries: view.entries.map((e) => ({ ...e, ticketId: held.find((t) => t.landingWorktree === e.worktree && t.landingProjectId === null)?.id ?? null })),
+        entries: view.entries.map((e) => ({ ...e, files: undefined, body: undefined, ticketId: held.find((t) => t.landingWorktree === e.worktree && t.landingProjectId === null)?.id ?? null })),
         mergedSessionCount: mergedSessionsOf(await sessionsOf(projectId), await pinnedIds()).length,
       };
     },

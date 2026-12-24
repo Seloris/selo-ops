@@ -7,11 +7,14 @@ import { MAX_ATTACHMENTS } from "../attachments/attachments.schema.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { messageOf, storeOf } from "./sessions.orchestrators.js";
 import type { SessionStopRepository } from "./sessions.repository.js";
+import { waitsForReset } from "./sessions.attention.js";
+import { QUOTA_RESUME_PROMPT, type QuotaWaits } from "./sessions.quotawait.js";
 import { QUEUED_MAX, queuedReplySchema, type QueuedReply, type QueuedReplyBody, type ReplyBody, type SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 // `session` BR-59: the messages the person typed while a session works, kept across restarts, sent together as its
-// reply on the watch's tick once its turn ends.
+// reply on the watch's tick once its turn ends; and BR-116's one message to a session the usage limit stopped, after its
+// reset, the messages typed before it with it.
 
 const KEY = "queuedReplies";
 const storeSchema = z.record(z.string(), z.array(queuedReplySchema));
@@ -26,8 +29,8 @@ const moveItems = (queue: Record<string, QueuedReply[]>, from: string, to: strin
 };
 
 // The oldest messages that fit one reply, joined; the others wait for the next turn's end.
-function batchOf(items: QueuedReply[]): QueuedReply[] {
-  let length = 0;
+function batchOf(items: QueuedReply[], taken = 0): QueuedReply[] {
+  let length = taken;
   const end = items.findIndex((i, index) => {
     length += i.prompt.length + (index === 0 ? 0 : 2);
     return index > 0 && length > JOINED_MAX;
@@ -40,6 +43,7 @@ export function createReplyQueue({
   sessions,
   stops,
   attachments,
+  quotaWaits,
   clock,
   isHeld = () => Promise.resolve(false),
   onSettled = () => Promise.resolve(),
@@ -49,6 +53,7 @@ export function createReplyQueue({
   sessions: Pick<SessionService, "list" | "reply">;
   stops: Pick<SessionStopRepository, "list">;
   attachments: Pick<AttachmentService, "referencesOf">;
+  quotaWaits: Pick<QuotaWaits, "settle" | "sent" | "cancel">;
   clock: Clock;
   // `session` BR-68: while the quota holds Selo Ops' own starts, the tick sends nothing; the messages stay queued.
   isHeld?: () => Promise<boolean>;
@@ -117,6 +122,9 @@ export function createReplyQueue({
       await onSettled(id, new Set([itemId]), false).catch((error: unknown) => console.error(`session ${id}'s queued message cancelled, its sheet not told:`, messageOf(error)));
     },
 
+    // sessions-live FR-254: « Ne pas reprendre ».
+    cancelQuotaResume: async (id: string): Promise<void> => quotaWaits.cancel((await sessions.list()).sessions.find((s) => s.id === id), id, inFlight.has(id)),
+
     // sessions-live FR-151: « Envoyer maintenant » sends them all at once, a turn in progress interrupted (the reply stops
     // its background job first). Never twice: messages on their way, by the tick or a first click, refuse it.
     // `typed`: the message being typed, sent after them, in no queue unless the one reply cannot hold it.
@@ -155,12 +163,19 @@ export function createReplyQueue({
           const moved = [...movedTo].reduce((q, [from, to]) => (q[from] === undefined ? q : moveItems(q, from, to)), before);
           return Object.fromEntries(Object.entries(moved).filter(([id]) => inFlight.has(id) || !isLost(id)));
         });
-        if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch()) || (await isHeld())) return;
+        // Before what holds the sends: a reset is recorded while the quota does.
+        const due = await quotaWaits.settle(list.sessions);
+        if ((Object.keys(queue).length === 0 && due.size === 0) || !(await appSettings.isCliLaunch()) || (await isHeld())) return;
         const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply && s.reason !== "landing").map((s) => [s.sessionId, s.runId]));
         const now = clock.now().getTime();
-        for (const [id, items] of Object.entries(queue)) {
+        for (const id of new Set([...due, ...Object.keys(queue)])) {
           const session = byId.get(id);
+          const items = queue[id] ?? [];
           if (session === undefined || isRotating(id) || session.replyBlock !== null || personStops.get(id) === session.runId || inFlight.has(id) || now < (retryAt.get(id) ?? 0)) continue;
+          if (waitsForReset(session)) {
+            if (due.has(id)) void send(id, session.runId, items, false, [], QUOTA_RESUME_PROMPT).catch((error: unknown) => console.error(`session ${id} not resumed after its quota's reset:`, messageOf(error)));
+            continue;
+          }
           void send(id, session.runId, items).catch((error: unknown) => console.error(`session ${id} not sent its queued messages:`, messageOf(error)));
         }
       } catch (error) {
@@ -169,17 +184,19 @@ export function createReplyQueue({
     },
   };
 
-  // A failure keeps the messages, tried again by the tick a minute later, and goes to the caller.
-  async function send(id: string, runId: string, queued: QueuedReply[], isInterrupt = false, extra: QueuedReply[] = []): Promise<void> {
-    const items = batchOf(queued);
+  // A failure keeps the messages, tried again by the tick a minute later, and goes to the caller. `opening`: Selo Ops' own
+  // message, before them (`session` BR-116).
+  async function send(id: string, runId: string, queued: QueuedReply[], isInterrupt = false, extra: QueuedReply[] = [], opening?: string): Promise<void> {
+    const items = batchOf(queued, opening === undefined ? 0 : opening.length + 2);
     inFlight.add(id);
     try {
-      await sessions.reply(id, { prompt: items.map((i) => i.prompt).join("\n\n"), runId, attachments: items.flatMap((i) => i.attachments) }, { isInterrupt });
+      await sessions.reply(id, { prompt: [...(opening === undefined ? [] : [opening]), ...items.map((i) => i.prompt)].join("\n\n"), runId, attachments: items.flatMap((i) => i.attachments) }, { isInterrupt });
     } catch (error) {
       retryAt.set(id, clock.now().getTime() + RETRY_MS);
       inFlight.delete(id);
       throw error;
     }
+    if (opening !== undefined) await quotaWaits.sent(id, runId).catch((error: unknown) => console.error(`session ${id} resumed after its quota's reset, not recorded:`, messageOf(error)));
     // Only the messages sent: one queued meanwhile waits for the next turn's end.
     const sent = new Set(items.map((i) => i.id));
     await onSettled(id, sent, true).catch((error: unknown) => console.error(`session ${id}'s queued messages sent, its sheet not told:`, messageOf(error)));

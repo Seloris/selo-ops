@@ -52,7 +52,7 @@ src/
 
 - **TypeScript strict**, function components, hooks; no default exports except where React Router's lazy routes need them; no `any`.
 - **Data:** a page uses its feature's `data/` hooks; the hooks are the only place that calls the API client; the client is the only place that calls `fetch`. Server state lives in TanStack Query (one query-key factory per feature, every mutation invalidates or updates the queries it changes); local UI state in `useState`/`useReducer`; no global store unless several features share client state.
-- **Across features:** a feature imports from another only what `.claude/rules/web/across-features.md` lists: read it before such an import; a new one adds its words there.
+- **Across features:** a feature imports from another only what its `.claude/rules/web/imports-{feature}.md` lists (`imports-pages.md` for a small page): read it before such an import; a new one adds its words there.
 - **Types** of requests and responses come from `src/api/schema.d.ts` (`paths`, `components["schemas"][...]`), never redeclared by hand.
 - **Pages** are routed, thin, and compose UI components; **UI** components receive props and emit callbacks: no data hook, no client call inside them.
 - **Forms:** one `{Name}Form.tsx` per form, holding its fields, validation and the mapping of the API's problem details (`400` field errors) to field messages.
@@ -67,7 +67,7 @@ The skin named in the `component` block above: its fonts in `src/shared/ui/theme
 
 - Variables this application changes: in `src/shared/ui/theme/overrides.css`, never in `skin.css`.
 - Rules this application adds or replaces: here, one line each.
-- State colours and the tokens of each page, zone and agent: `.claude/rules/web/design.md`, part of this section: read it before styling, reviewing or mocking up the UI; a new token's rule goes there.
+- State colours and the tokens of each page, zone and agent: `.claude/rules/web/design.md` and the page's `design-{sessions|workbench|pages}.md`, part of this section: read them before styling, reviewing or mocking up the UI; a new token's rule goes there.
 - Mint (`--accent`) only for the active setting, checked boxes, the « Volume » slider of « Sons » (a native range, `accent-color`, app FR-32), the « Ouvrir » action, a server's URL and its session's link on the servers page (servers FR-03), and the header's « Mise à jour disponible » badge (app FR-27).
 - Theme: Clair / Sombre chosen in the header, Sombre by default; overrides.css restates both palettes under `:root[data-theme]`, so a new token needs its light and dark values there.
 - Commands, branches and commit subjects in `--font-mono` (added in overrides.css).

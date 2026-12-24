@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argLengthOf, DEV_AGENT_EVENTS_REMINDER, DEV_AGENT_REMINDER,devAgentInstructionsOf, exchangeOf, bugResearchInstructionsOf, FIRST_PROMPT_MAX, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { argLengthOf, DEV_AGENT_EVENTS_REMINDER, DEV_AGENT_REMINDER, devAgentInstructionsOf, devAgentOpeningOf, exchangeOf, bugResearchInstructionsOf, FIRST_PROMPT_MAX, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
 import { bugReportPromptOf } from "../../src/features/questions/questions.prompt.js";
 import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
@@ -91,7 +91,7 @@ describe("orchestratorInstructionsOf", () => {
     expect(text).toContain("refused with run_changed");
     expect(text).toContain("read your children with list_children");
     expect(text).toContain("from list_projects (each project's `id`, its `root`, its `baseBranch`");
-    expect(text).toContain("a child list_children no longer lists (archived a while ago): its worktree found among list_projects' `worktrees`");
+    expect(text).toContain('the archived ones: list_children with {"archivedOffset":0}, a page at a time');
     for (const gone of ["curl", "/v1/", "$CLAUDE_CODE_SESSION_ID", "parentSessionId", API]) expect(text).not.toContain(gone);
     // The rules kept: relay only the person's answers, quota, follow-up on a child's worktree, the events prompt.
     expect(text).toContain("never an answer the person did not give");
@@ -109,15 +109,59 @@ describe("orchestratorInstructionsOf", () => {
     expect(text).toContain("Without these tools (your selo plugin not updated yet), tell the person in one line that Selo Ops' tools are missing and the selo plugin needs updating, and launch and relay nothing.");
   });
 
-  // `session` BR-81: the held works read before any launch, dropped on the person's request, the attached session read by tool.
-  it("reads the held works before launching, drops one only on the person's request and reads the free session through read_conversation", () => {
+  // `session` BR-81: a held work dropped on the person's request, the attached session read by tool.
+  it("drops a held work only on the person's request and reads the free session through read_conversation", () => {
     // Act
     const text = orchestratorInstructionsOf(place);
 
     // Assert
-    expect(text).toContain("before you launch or chain anything, read list_children's `held`");
+    // `session` BR-78: Selo Ops starts a held launch itself, a second one for its ticket replacing the first.
+    expect(text).not.toContain("before you launch or chain anything");
+    expect(text).toContain("and the works it gives `held` for you");
     expect(text).toContain("A held work the person asks to drop: drop_held, only on their request");
     expect(text).toContain("read it with read_conversation, never another child's");
+  });
+});
+
+// `dev-agent` BR-15: the end of a dev agent's first request, so that its first turn reads nothing.
+describe("devAgentOpeningOf", () => {
+  const CHILD = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
+  const child = { sessionId: CHILD, name: "#231 Agents moins chers", state: "working" as const, request: "Ajoute un tag" };
+
+  it("asks for one line and nothing else of a dev agent with no predecessor", () => {
+    expect(devAgentOpeningOf(undefined, 10_000)).toBe("Nothing is asked yet: read nothing, call no tool, answer in one line that you are ready.");
+  });
+
+  it("gives a successor its predecessor's open children and the works held", () => {
+    // Act
+    const text = devAgentOpeningOf({ from: "old-dev", children: [child, { ...child, name: null }], chained: [{ afterSessionId: CHILD, work: "Ajoute le filtre" }, { afterSessionId: CHILD, work: "launch_child {}", touches: ["home"] }] }, 10_000);
+
+    // Assert
+    // `dev-agent` BR-06, BR-15: the person's reset hands over too, not only a rotation.
+    expect(text).toContain("7. Handed over from your predecessor old-dev: Selo Ops started you in its place as this project's dev agent (its context grown too large, or the person's reset); its children");
+    expect(text).toContain(`   Open child ${CHILD} · state working · #231 Agents moins chers`);
+    expect(text).toContain(`   Open child ${CHILD} · state working · Ajoute un tag`);
+    expect(text).toContain(`   Chained after ${CHILD} (Selo Ops sends it with that child's end): Ajoute le filtre`);
+    // `session` BR-78: a held launch is Selo Ops' to start, never the successor's.
+    expect(text).toContain(`   Launch held behind ${CHILD} (Selo Ops starts it itself once its sheets are free): launch_child {}`);
+    expect(text).not.toContain("more: read them");
+    expect(text.endsWith("Nothing is asked yet: read nothing, call no tool, answer in one line that you took over.")).toBe(true);
+  });
+
+  it("cuts the hand-over to what the first prompt has left, quotes counted as the command line does, the rest left to list_children", () => {
+    // Arrange
+    const instructions = devAgentInstructionsOf({ projectId: "c--code-ledger-api", folder: "C:/code/ledger-api", baseBranch: "main", isSeloOps: true });
+    const budget = FIRST_PROMPT_MAX - argLengthOf(instructions);
+
+    // Act
+    const text = devAgentOpeningOf({ from: "old-dev", children: Array.from({ length: 100 }, () => ({ ...child, name: '"'.repeat(1_000) })), chained: [] }, budget);
+
+    // Assert
+    const kept = text.split("Open child").length - 1;
+    expect(argLengthOf(text)).toBeLessThanOrEqual(budget);
+    expect(kept).toBeGreaterThan(0);
+    expect(text).toContain(`   … and ${String(100 - kept)} more: read them with list_children once you need them.`);
+    expect(text.endsWith("answer in one line that you took over.")).toBe(true);
   });
 });
 
@@ -222,7 +266,9 @@ describe("devAgentInstructionsOf", () => {
     expect(text).not.toContain("compare the spec sheets");
     expect(text).toContain('"touches":["{sheet}"]');
     expect(text).toContain("{sheet}: each .planning/pages/ or .planning/domain/ slug the work touches");
-    expect(text).toContain("answered with a `queuedAfter`: Selo Ops holds it behind that session and gives it back in its event once its sheets are free; launch it again then, and tell the person in one line");
+    expect(text).toContain("answered with a `queuedAfter`: Selo Ops holds it behind that session and starts it itself once its sheets are free: never launch it again, and tell the person in one line");
+    expect(text).toContain("only by the parts of it the work changes, so that other works on that sheet run beside it: {slug}#{zone}");
+    expect(text).toContain("the whole {slug} only when the work rewrites the sheet or creates it");
     // `session` BR-71: the chain is held by Selo Ops, not in the agent's context.
     expect(text).toContain("with chain_after, its `childId` that child, its `work` the piece with its decisions");
   });

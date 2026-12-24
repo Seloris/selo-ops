@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, BusinessRuleError, ConflictError } from "../../shared/errors.js";
 import type { BugService } from "../bugs/bugs.service.js";
-import { DEV_AGENT_REQUEST, DEV_AGENT_ROLE, devAgentNameOf } from "../launches/launches.prompt.js";
+import { DEV_AGENT_REQUEST, DEV_AGENT_ROLE, devAgentNameOf, type DevAgentHandover } from "../launches/launches.prompt.js";
 import type { SessionLauncher } from "../launches/launches.launcher.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
@@ -71,7 +71,7 @@ export function createDevAgents({
   parents: Pick<SessionParentRepository, "moveChildren">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   nextLaunches: Pick<SessionNextLaunchRepository, "save">;
-  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "queuedWorks" | "turnCuts" | "heldLaunches" | "forgetLaunches" | "apiUrlGiven" | "moveApiUrl" | "chainsOf" | "queueHandover">;
+  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "queuedWorks" | "turnCuts" | "heldLaunches" | "forgetLaunches" | "apiUrlGiven" | "moveApiUrl" | "chainsOf">;
   bugs: Pick<BugService, "assertFixable">;
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
   notify: Pick<PushService, "moveNotify">;
@@ -87,9 +87,9 @@ export function createDevAgents({
   // `dev-agent` BR-01: « {project}/dev », the project named as the project list and the launch name it.
   const nameOf = (projectId: string, root = projects.rootOf(projectId)) => devAgentNameOf(projects.launchTarget(projectId, root).name);
 
-  const start = async (projectId: string): Promise<string> => {
+  const start = async (projectId: string, handover?: DevAgentHandover): Promise<string> => {
     const root = projects.rootOf(projectId);
-    const launched = await launches.launch(projectId, { folder: root, command: DEV_AGENT_REQUEST, title: DEV_AGENT_REQUEST, isAutoMode: true, isOrchestrator: true, name: nameOf(projectId, root) }, { isDevAgent: true });
+    const launched = await launches.launch(projectId, { folder: root, command: DEV_AGENT_REQUEST, title: DEV_AGENT_REQUEST, isAutoMode: true, isOrchestrator: true, name: nameOf(projectId, root) }, { isDevAgent: true, ...(handover === undefined ? {} : { handover }) });
     // shortcut: a dev agent that cannot be kept (`keptSessionIdOf`, as the bug monitor) is not recorded; it runs unrecorded
     // and the next « Agent dev » starts another; upgrade if seen.
     const sessionId = keptSessionIdOf(launched);
@@ -101,10 +101,10 @@ export function createDevAgents({
   };
 
   // One start in flight per project, shared by « Agent dev » and a reset.
-  const startOnce = (projectId: string): Promise<string> => {
+  const startOnce = (projectId: string, handover?: DevAgentHandover): Promise<string> => {
     let pending = starting.get(projectId);
     if (pending === undefined) {
-      pending = start(projectId).finally(() => starting.delete(projectId));
+      pending = start(projectId, handover).finally(() => starting.delete(projectId));
       starting.set(projectId, pending);
     }
     return pending;
@@ -162,8 +162,8 @@ export function createDevAgents({
     // `ticket` BR-15: the project's tickets whose work waits unsent behind what holds its dev agent's events (`session`
     // BR-42): its question waiting on the person, or the agent switched off, « En pause » (BR-06, BR-09) or its
     // turn cut (`session` BR-102); only its own dev agent's, a ticket handed on to another project's (BR-14) showing none. A launch held behind a session (`session`
-    // BR-78), whatever the orchestrator, waits until it starts; given back but unsent, the same holds of the orchestrator it
-    // goes to keep it. One held for an orchestrator archived, « Arrêtée » or gone never starts: no hold; a dev agent keeps its own.
+    // BR-78), whatever the orchestrator, waits until it starts; its sheets free, a pause of that orchestrator keeps it, and
+    // once given back, its question too. One held for an orchestrator archived, « Arrêtée » or gone never starts: no hold; a dev agent keeps its own.
     async heldTickets(projectId: string): Promise<Map<number, HeldTicket>> {
       const launches = (await orchestratorEvents.heldLaunches()).filter((l) => l.projectId === projectId);
       const byProject = await devAgentsByProjectOf(appSettings);
@@ -180,12 +180,13 @@ export function createDevAgents({
       const holdOf = (id: string) => (disabledIds.has(id) || byId.get(id)?.isStopped === true || isCut(id) ? "agent_paused" : byId.get(id)?.state === "awaiting-answer" ? "agent_question" : null);
       const ownHold = own === undefined ? null : holdOf(own);
       if (ownHold !== null) for (const ticketId of ticketIds) held.set(ticketId, { stall: ownHold, isLaunch: false, behind: null, at: null });
-      for (const { ticketId, behind, orchestratorId, at } of launches) {
+      for (const { ticketId, behind, orchestratorId, at, isGivenBack } of launches) {
         if (orchestratorId !== null && !devAgentIds.has(orchestratorId)) {
           const orchestrator = byId.get(orchestratorId);
           if (orchestrator === undefined || orchestrator.isArchived || orchestrator.isStopped) continue;
         }
-        const hold = behind === null && orchestratorId !== null ? holdOf(orchestratorId) : null;
+        const isPaused = orchestratorId !== null && (disabledIds.has(orchestratorId) || byId.get(orchestratorId)?.isStopped === true);
+        const hold = behind !== null || orchestratorId === null ? null : isGivenBack ? holdOf(orchestratorId) : isPaused ? "agent_paused" : null;
         held.set(ticketId, { stall: hold ?? "queued", isLaunch: true, behind: behind === null ? null : { sessionId: behind, name: byId.get(behind)?.name ?? null }, at });
       }
       return held;
@@ -198,18 +199,17 @@ export function createDevAgents({
     recorded: async (): Promise<Record<string, string>> => Object.fromEntries(Object.entries(await update((state) => state)).map(([projectId, a]) => [projectId, a.sessionId])),
 
     // BR-06: a new dev agent recorded in place of `old` (archived by the caller after), with its children, events and
-    // « Me notifier »; BR-15: handed the old one's open children and chained works as an event of its own.
+    // « Me notifier »; BR-15: the old one's open children and chained works in its first request.
     async replace(projectId: string, old: string | null): Promise<string> {
-      const next = await startOnce(projectId);
-      if (old === null) return next;
+      if (old === null) return startOnce(projectId);
       const children = (await sessions.list()).sessions
         .filter((s) => s.parentId === old && !s.isArchived && !s.isClosed)
         .map((s) => ({ sessionId: s.id, name: s.name, state: s.state, request: s.request || null }));
+      const chained = await orchestratorEvents.chainsOf(old);
+      const next = await startOnce(projectId, children.length === 0 && chained.length === 0 ? undefined : { from: old, children, chained });
       await parents.moveChildren(old, next);
       await orchestratorEvents.moveEvents(old, next);
       await notify.moveNotify(old, next);
-      const chained = await orchestratorEvents.chainsOf(next);
-      if (children.length > 0 || chained.length > 0) await orchestratorEvents.queueHandover(next, { from: old, children, chained });
       return next;
     },
 

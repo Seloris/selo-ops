@@ -19,6 +19,19 @@ export async function bindPort(port: number, host: string): Promise<{ server: Se
   return { server, serve: (app) => (handler = app) };
 }
 
+// `desktop` BR-04: a second port on this machine alone, on both of its loopback addresses, since `localhost` reaches either.
+export async function bindLoopback(port: number): Promise<{ servers: Server[]; serve: (app: RequestListener) => void }> {
+  const v4 = await bindPort(port, "127.0.0.1");
+  const v6 = await bindPort(port, "::1").catch((error: unknown) => {
+    // A machine with IPv6 turned off has no other address.
+    if (["EADDRNOTAVAIL", "EAFNOSUPPORT"].includes((error as NodeJS.ErrnoException).code ?? "")) return null;
+    v4.server.close();
+    throw error;
+  });
+  const binds = v6 === null ? [v4] : [v4, v6];
+  return { servers: binds.map((bind) => bind.server), serve: (app) => binds.forEach((bind) => bind.serve(app)) };
+}
+
 // The exit code of an API that finds its data folder held, which the desktop app reads (`desktop` FR-08).
 export const DATA_FOLDER_HELD_EXIT = 75;
 

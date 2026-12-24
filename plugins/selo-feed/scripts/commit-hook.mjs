@@ -3,7 +3,7 @@
 // agent's context, never a refusal. It warns on `-a`, `git add -A` / `git add .`, `--amend`, a commit that
 // touches code without a `Spec:` line, a spec of the commit whose ids do not check (spec-check), and a
 // `Spec: pending (…)` whose blueprint is missing or already merged. It runs on every shell call: manifest.mjs and
-// spec-check.mjs are loaded only once the command is a commit. In a detached project (rules.md, A detached project), a
+// spec-check.mjs are loaded only once the command is a commit. In a detached project (rules-detached.md), a
 // commit in its selo home (`git -C .selo commit …`) is checked as above, from the home; a commit of the project's
 // own repository asks no `Spec:` line, and one that names or stages a selo path (under `.selo/`, or a root-level
 // `.planning/…`, `selo.yaml`, `VERSION`, `selo-run.mjs`) or whose message has a `Spec:` or `Code:` line is refused, the
@@ -15,8 +15,9 @@
 // Under `planning: project` (`project` BR-41), a project commit may name the root's `.planning/…` and carry a `Spec:`
 // line (its spec ids checked as attached; a `Code:` line and the other selo paths still refused), and a companion
 // commit naming or staging a file of the home's `.planning/` (by its folder too; a removal aside) is refused.
+// Its other check, on any command: a landing session never moves into a worktree (rules-landing.md, Who lands).
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -60,7 +61,8 @@ const unquote = (s) => (/^(["']).*\1$/s.test(s) ? s.slice(1, -1) : s);
 const ARG = `("[^"]*"|'[^']*'|[^\\s;&|"']+)`;
 // Quoted strings blanked to their own length: a flag inside a message never counts, and positions still map to the command.
 const mask = (command) => command.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, (q) => q[0] + " ".repeat(q.length - 2) + q[0]);
-const valueOf = (command, m, from) => unquote(command.substr(from + m.index + m[0].length - m[1].length, m[1].length));
+// The value of a match's last group, `ARG`, at the match's end.
+const valueOf = (command, m, from) => unquote(command.substr(from + m.index + m[0].length - m.at(-1).length, m.at(-1).length));
 
 // The folder the commit runs in, relative to the working folder: `git -C {dir}`, else the last `cd {dir}` before the commit, else ".".
 export function commandDir(command) {
@@ -157,6 +159,62 @@ export async function specWarnings(root, command, files) {
   return warnings;
 }
 
+// A move at a command's place: its folder is the last group.
+const MOVE = new RegExp(`(?:^|[;&|({\\n]|\\b(?:then|do|else)\\b)\\s*(?:cd|chdir|pushd|sl|Set-Location|Push-Location)(?:\\s+-[\\w-]+)*\\s+${ARG}`, "gi");
+const ASSIGN = new RegExp(`(?:^|[\\s;&|({])\\$?(\\w+)\\s*=\\s*${ARG}`, "g");
+const IN_WORKTREE = /^.*?\/\.claude\/worktrees\/[^/)]+/i;
+const slashed = (path) => path.replace(/\\/g, "/");
+
+// The folder under a worktree the command moves the session to, null when none. A Bash `( … )` runs apart, its moves with
+// it; PowerShell's parentheses do not. A session already in a worktree is left alone: it has to get out.
+export function worktreeMove(command, cwd, isBash = true) {
+  if (!/worktrees/i.test(command) || IN_WORKTREE.test(slashed(cwd))) return null;
+  // A heredoc's text is no command.
+  const text = command.replace(/(<<-?\s*(["']?)(\w+)\2[^\n]*)\n[\s\S]*?\n[ \t]*\3(?=\s*(?:\n|$))/g, "$1");
+  const masked = mask(text);
+  const values = new Map([...masked.matchAll(ASSIGN)].map((m) => [m[1], valueOf(text, m, 0)]));
+  let at = cwd;
+  for (const m of masked.matchAll(MOVE)) {
+    const before = masked.slice(0, m.index + m[0].length - m.at(-1).length);
+    let depth = 0;
+    for (const c of before) depth = c === "(" ? depth + 1 : c === ")" ? Math.max(0, depth - 1) : depth;
+    if (isBash && depth > 0) continue;
+    const folder = valueOf(text, m, 0).replace(/\$\{?(\w+)\}?/g, (whole, name) => values.get(name) ?? whole);
+    // Git Bash's `/c/…` is `C:/…`.
+    at = resolve(at, process.platform === "win32" ? folder.replace(/^\/([a-z])(?=\/|$)/i, "$1:/") : folder);
+    const worktree = IN_WORKTREE.exec(slashed(at))?.[0];
+    if (worktree !== undefined) return worktree;
+  }
+  return null;
+}
+
+// Whether a session's request is a landing: typed or launched as `/selo-flow:pilot land …`, or Selo Ops' own words around it.
+export const isLandingRequest = (text) =>
+  /^\s*(?:\/selo-flow:pilot\s+land\s|Land the (?:worktree|release train) [\s\S]*?\/selo-flow:pilot land\s)/.test(text) || (/^\s*<command-(?:name|message)>/.test(text) && /<command-name>\/selo-flow:pilot<\/command-name>\s*<command-args>\s*land\s/.test(text));
+
+// The session's first prompt, from its transcript's head: the request it was opened with, whatever came after.
+// shortcut: a landing typed later in a session opened for something else is not seen; read the last command if it matters.
+const HEAD = 256 * 1024;
+export function firstPrompt(transcript) {
+  let fd;
+  try {
+    fd = openSync(transcript, "r");
+    const head = Buffer.alloc(HEAD);
+    for (const line of head.toString("utf8", 0, readSync(fd, head, 0, HEAD, 0)).split("\n")) {
+      if (!line.includes('"user"')) continue;
+      const row = JSON.parse(line);
+      const content = row.message?.content;
+      if (row.type !== "user" || row.isMeta || row.isSidechain || row.toolUseResult !== undefined || content === undefined) continue;
+      return typeof content === "string" ? content : content.map((part) => part.text ?? "").join("");
+    }
+  } catch {
+    // no transcript, or a first line longer than its head: nothing is refused on a guess
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+  return "";
+}
+
 const gitLines = (root, ...args) => {
   try {
     return execFileSync("git", args, { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
@@ -179,10 +237,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(0);
   }
   const command = String(event.tool_input?.command ?? "");
+  const cwd = event.cwd ?? process.cwd();
+  const output = (o) => (process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", ...o } }) + "\n"), process.exit(0));
+  // A subagent's folder is its own: its moves never carry to the session. The transcript is read for a move into a worktree alone.
+  const isBash = event.tool_name !== "PowerShell";
+  const worktree = event.agent_id ? null : worktreeMove(command, cwd, isBash);
+  if (worktree !== null && isLandingRequest(firstPrompt(event.transcript_path)))
+    output({ permissionDecision: "deny", permissionDecisionReason: `selo: a landing session never moves into a worktree: this command would leave it in ${worktree}, which the landing has to remove, and the names left would stay unlanded. Run it from the base checkout: \`git -C ${worktree} …\` for git, \`node \${CLAUDE_PLUGIN_ROOT}/scripts/quiet.mjs "cd ${worktree}/{component path} && {command}"\` for a build, a test or a lint, else a subshell${isBash ? "" : ", with the Bash tool (PowerShell's parentheses do not isolate)"}: \`(cd ${worktree}/{component path} && {command})\`.` });
   if (!isCommit(command)) process.exit(0);
   const { findRoot, planningValue, seloHome, missingCompanion, vaultOf, vaultHomeAt } = await import("./manifest.mjs");
   // The repository the command commits in: a commit in another repository is none of this project's.
-  const cwd = event.cwd ?? process.cwd();
   const dir = resolve(cwd, commandDir(command));
   const at = existsSync(dir) ? dir : cwd;
   // A detached project's worktree without its companion: still the team's repository, its guard kept.
@@ -229,7 +293,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const cached = namedFiles(command) === null ? staged(project ? checkout : companion) : null;
   let files = namedFiles(command) ?? (cached === null ? null : [...new Set([...cached, ...addedFiles(command)])]);
   const message = messageOf(command, cwd);
-  const output = (o) => (process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", ...o } }) + "\n"), process.exit(0));
   if (project) {
     // Named and added paths are from the commit's folder, staged ones from the repository's top.
     const absolute = [...(namedFiles(command) ?? addedFiles(command)).map((f) => resolve(at, f)), ...(cached ?? []).map((f) => resolve(root, f))];

@@ -118,6 +118,14 @@ describe("runEnvOf", () => {
     // Assert
     expect(env).toEqual({ PATH: "x" });
   });
+
+  it("keeps the phone's port to Selo Ops: an API a session starts never takes it", () => {
+    // Act
+    const env = runEnvOf({ PATH: "x", PHONE_PORT: "4901" });
+
+    // Assert
+    expect(env).toEqual({ PATH: "x" });
+  });
 });
 
 describe("createClaudeRunner", () => {

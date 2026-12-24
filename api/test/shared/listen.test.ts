@@ -3,8 +3,10 @@ import type { Server } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
-import { bindPort, lockDataDir } from "../../src/shared/listen.js";
+import { bindLoopback, bindPort, lockDataDir } from "../../src/shared/listen.js";
+import { createTestContext } from "../setup.js";
 
 const HOST = "127.0.0.1";
 const servers: (Server | NetServer)[] = [];
@@ -52,6 +54,68 @@ describe("bindPort", () => {
     expect(before.status).toBe(503);
     expect(after.status).toBe(200);
     expect(await after.text()).toBe("ok");
+  });
+});
+
+// `desktop` BR-04: the phone's port, `localhost` whichever address `tailscale serve` reaches it on.
+describe("bindLoopback", () => {
+  const freePort = async () => {
+    const { server, port } = await bound();
+    await new Promise((resolve) => server.close(resolve));
+    return port;
+  };
+
+  it("answers on both loopback addresses, 503 until the app is served", async () => {
+    // Arrange
+    const port = await freePort();
+    const phone = await bindLoopback(port);
+    servers.push(...phone.servers);
+    const statuses = () => Promise.all([HOST, "[::1]"].map(async (host) => (await fetch(`http://${host}:${String(port)}/`)).status));
+
+    // Act
+    const before = await statuses();
+    phone.serve((_req, res) => res.writeHead(200).end("ok"));
+    const after = await statuses();
+
+    // Assert
+    expect(before).toEqual([503, 503]);
+    expect(after).toEqual([200, 200]);
+    expect(phone.servers.map((server) => (server.address() as AddressInfo).address).sort()).toEqual(["127.0.0.1", "::1"]);
+  });
+
+  it.each(["127.0.0.1", "::1"])("refuses a port another program holds on %s", async (host) => {
+    // Arrange
+    const port = await freePort();
+    servers.push((await bindPort(port, host)).server);
+
+    // Act
+    const phone = bindLoopback(port);
+
+    // Assert
+    await expect(phone).rejects.toMatchObject({ code: "EADDRINUSE" });
+  });
+
+  it("keeps the first port's guards: the same names answered, the same origins refused", async () => {
+    // Arrange
+    const { app } = await createTestContext({ allowedHosts: ["my-pc.tail1234.ts.net"] });
+    const first = await bound();
+    const phone = await bindLoopback(await freePort());
+    servers.push(...phone.servers);
+    first.serve(app);
+    phone.serve(app);
+
+    for (const server of [first.server, ...phone.servers]) {
+      // Act
+      const get = async (host: string) => (await request(server).get("/health").set("Host", host)).status;
+      const write = async (origin: string) => (await request(server).post("/v1/nothing").set("Host", "my-pc.tail1234.ts.net").set("Origin", origin)).status;
+
+      // Assert
+      expect(await get("my-pc.tail1234.ts.net")).toBe(200);
+      expect(await get("localhost:4901")).toBe(200);
+      expect(await get("evil.example")).toBe(403);
+      expect(await write("https://my-pc.tail1234.ts.net")).toBe(404);
+      expect(await write("https://evil.example")).toBe(403);
+    }
   });
 });
 

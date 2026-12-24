@@ -2,10 +2,13 @@ use std::ffi::OsString;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::mpsc::{channel, Receiver, RecvError, RecvTimeoutError, Sender};
+use std::time::{Duration, Instant};
 
 use tauri::webview::{PermissionKind, PermissionResponse};
-use tauri::{AppHandle, Manager, Url, Webview};
+use tauri::{AppHandle, Manager, State, Url, Webview};
 use tauri_winrt_notification::Toast;
+use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
 use windows::Win32::System::Registry::{RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
@@ -96,6 +99,62 @@ pub fn set_badge(app: AppHandle, webview: Webview, count: u32, look: Option<Look
     caller_origin(&webview)?;
     tray::set_state(&app, count, look);
     Ok(())
+}
+
+// `desktop` BR-07: how long one ask of the page keeps Windows awake. The page asks again on each read of the sessions, so
+// a page that dies, or whose window is hidden and slowed down, holds the machine no longer than this.
+const AWAKE_LEASE: Duration = Duration::from_secs(5 * 60);
+
+// What is left of a lease asked at `asked`; none once it ran out, or when nothing was asked.
+fn lease_left(asked: Option<Instant>, now: Instant, lease: Duration) -> Option<Duration> {
+    lease.checked_sub(now.saturating_duration_since(asked?)).filter(|left| !left.is_zero())
+}
+
+// Holds a lease renewed by each ask, `set` told to hold then to let go, until the app drops its side.
+fn hold_while_asked(asks: &Receiver<()>, lease: Duration, set: impl Fn(bool)) {
+    let mut asked = None;
+    loop {
+        let ask = match lease_left(asked, Instant::now(), lease) {
+            Some(left) => asks.recv_timeout(left),
+            None => {
+                if asked.take().is_some() {
+                    set(false);
+                }
+                asks.recv().map_err(|RecvError| RecvTimeoutError::Disconnected)
+            }
+        };
+        match ask {
+            Ok(()) => {
+                asked = Some(Instant::now());
+                set(true);
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+    }
+}
+
+// The system alone: the screen may turn off, and a sleep the person asks for is never prevented.
+fn set_awake(is_awake: bool) {
+    unsafe { SetThreadExecutionState(if is_awake { ES_CONTINUOUS | ES_SYSTEM_REQUIRED } else { ES_CONTINUOUS }) };
+}
+
+// Windows ties the request to the thread that made it: one thread holds it, as long as the app lives.
+pub struct Awake(Sender<()>);
+
+impl Awake {
+    pub fn start() -> Self {
+        let (sender, asks) = channel();
+        std::thread::spawn(move || hold_while_asked(&asks, AWAKE_LEASE, set_awake));
+        Self(sender)
+    }
+}
+
+// `desktop` BR-07: asked by the page while a session's work must go on.
+#[tauri::command]
+pub fn keep_awake(webview: Webview, awake: State<Awake>) -> Result<(), String> {
+    caller_origin(&webview)?;
+    awake.0.send(()).map_err(|error| error.to_string())
 }
 
 // `desktop` FR-06: a Windows notification; a click shows the window on the session's detail.
@@ -440,6 +499,47 @@ mod tests {
             let value = consent_value(root, &format!("{MIC_CONSENT}{tail}"));
             assert!(matches!(value.as_deref(), None | Some("Allow") | Some("Deny")), "{value:?}");
         }
+    }
+
+    #[test]
+    fn a_lease_runs_from_its_last_ask_and_runs_out() {
+        let lease = Duration::from_secs(300);
+        let asked = Instant::now();
+        let at = |seconds| asked + Duration::from_secs(seconds);
+        assert_eq!(lease_left(None, asked, lease), None);
+        assert_eq!(lease_left(Some(asked), asked, lease), Some(lease));
+        assert_eq!(lease_left(Some(asked), at(299), lease), Some(Duration::from_secs(1)));
+        assert_eq!(lease_left(Some(asked), at(300), lease), None);
+        assert_eq!(lease_left(Some(asked), at(9000), lease), None);
+        // Renewed: the later ask counts alone.
+        assert_eq!(lease_left(Some(at(200)), at(300), lease), Some(Duration::from_secs(200)));
+    }
+
+    #[test]
+    fn windows_is_held_on_an_ask_let_go_once_when_it_runs_out_and_held_again_on_the_next() {
+        let (ask, asks) = channel();
+        let (told, tells) = channel();
+        let holder = std::thread::spawn(move || hold_while_asked(&asks, Duration::from_millis(20), |is_awake| told.send(is_awake).expect("the test listens")));
+        let next = || tells.recv_timeout(Duration::from_secs(10));
+        for _ in 0..2 {
+            ask.send(()).expect("the holder runs");
+            assert_eq!(next(), Ok(true));
+            assert_eq!(next(), Ok(false));
+        }
+        drop(ask);
+        holder.join().expect("the holder ends with the app");
+        assert!(tells.try_recv().is_err());
+    }
+
+    #[test]
+    fn windows_is_asked_to_keep_the_system_alone_awake_then_nothing() {
+        // The call gives the thread's request as it was before it; this test's thread takes its own away with it.
+        let previous = || unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+        set_awake(true);
+        assert_eq!(previous(), ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+        set_awake(true);
+        set_awake(false);
+        assert_eq!(previous(), ES_CONTINUOUS);
     }
 
     #[test]

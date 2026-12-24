@@ -9,7 +9,7 @@ import { sessionLandings, sessionNames, sessionOrchestrators } from "../../src/f
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
 import { buildBug, buildPendingFile, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
+import { BUG_MONITOR_ROOT, createTestContext, initRepository, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `ticket` BR-24, BR-25, `workbench` FR-67: a ticket launched as an orchestrator, its children linked, its status and stall.
 
@@ -72,8 +72,7 @@ describe("a ticket launched as an orchestrator", () => {
   // CHILD_A's work landed: its commit in the changelog, its landing recorded.
   const landChildA = async () => {
     const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: "2026-11-23T09:45:00Z" } }).trim();
-    git("init", "-q", "-b", "main");
-    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as const) git("config", key, value);
+    initRepository(root);
     write(".planning/changelog.md", "# Changelog\n\n## 0.2 — 2026-11-23\n\n- Ajouté — Export.\n");
     git("add", "--", ".planning/changelog.md");
     git("commit", "-q", "-m", "feat(home): export");

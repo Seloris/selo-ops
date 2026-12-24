@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { NotifyChoice } from "../../../shared/lib/flags.ts";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { stateLabel } from "../../sessions/ui/sessionText.ts";
-import { desktopInvoke, noticesOf, todoCount, type Look, type SeenStates } from "./desktop.ts";
+import { desktopInvoke, isWorkUnderWay, noticesOf, todoCount, type Look, type SeenStates } from "./desktop.ts";
 
 const invoke = desktopInvoke();
 
@@ -14,12 +14,18 @@ const send = (command: string, args: Record<string, unknown>) => void invoke?.(c
 // and a session entering a state that notifies raises a Windows notification while the window is not in front.
 // In a browser: nothing read, nothing sent.
 export function useDesktopBridge(choice: NotifyChoice, look: Look) {
-  const { data } = useSessionsQuery({ inBackground: true });
+  const { data, dataUpdatedAt } = useSessionsQuery({ inBackground: true });
   const seen = useRef<SeenStates | null>(null);
 
   useEffect(() => {
     if (invoke !== null && data !== undefined) send("set_badge", { count: todoCount(data.sessions), look });
   }, [data, look]);
+
+  // `desktop` BR-07: asked again on each read, a read that changed nothing (the same `data`) included: the app lets Windows
+  // sleep once nothing asks any more, a page that died or an API gone included.
+  useEffect(() => {
+    if (invoke !== null && data !== undefined && isWorkUnderWay(data.sessions, Date.now())) send("keep_awake", {});
+  }, [data, dataUpdatedAt]);
 
   // A new choice on the same list raises nothing: every state is already seen.
   useEffect(() => {

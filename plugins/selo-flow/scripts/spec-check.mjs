@@ -3,12 +3,16 @@
 // Usage: node spec-check.mjs {slug | path to a spec .md} [--cite "FR-13 BR-23"]
 //        node spec-check.mjs --merge {blueprint .md}
 //        node spec-check.mjs --renumber {slug | sheet .md}
+//        node spec-check.mjs {slug} --read "{zone | ids}"   (or {slug}#{zone | id} --read)
 //   {slug}   a page (`home`, `web/home`), a domain sheet (`todo`), or a 1.0 area (`.planning/features/{slug}/00_spec.md`);
 //   --cite   ids that must exist (a commit's Spec: group);
 //   the ids the spec cites in another file (`` `todo` BR-01 ``) must exist there (badCitations);
 //   --merge  each delta line with its final id and its status (ok, conflict, missing, invalid); writes nothing.
 //   --renumber  the ids the branch added that the base branch's sheet defines too, moved to the next free ones,
 //            references included (renumber below); a sheet path may name another worktree's copy.
+//   --read  those zones and rules alone, as text: a zone is a `##` heading of the sheet in kebab-case, the grammar of a
+//            launch's `touches` in Selo Ops (`sessions-live#detail`, api/src/features/sessions/sessions.sheets.ts); never
+//            more than a shell shows (MAX_READ): a longer zone is given as the first words of its rules, to ask by id.
 // `next` also counts the ids of the same sheet in every other worktree of the repository (its working copy) and the
 // `+` ids the open blueprints of every worktree propose for it, so two parallel works never pick the same id.
 // A detached project's sheets and blueprints are read under its selo home (`.selo/`, or its folder `.selo/{folder}/` of a
@@ -71,6 +75,56 @@ export function checkCitations(text, load) {
     for (const id of idsIn(run)) if (!defined.includes(id) && !bad.some((b) => b.slug === slug && b.id === id)) bad.push({ slug, id, reason: target == null ? `no spec ${slug}` : `${id} is not in ${slug}` });
   }
   return bad;
+}
+
+// A `##` heading as a part's slug: sessions.sheets.ts in Selo Ops' api has the same function, keep both in step.
+export const zoneSlug = (heading) => heading.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+// The zones of a sheet, in its order: `{ slug, text }`, the heading included.
+export function zonesOf(text) {
+  const zones = [];
+  for (const line of text.split(/\r?\n/)) {
+    const heading = /^## +(.+)$/.exec(line)?.[1];
+    if (heading !== undefined) zones.push({ slug: zoneSlug(heading), lines: [] });
+    zones.at(-1)?.lines.push(line);
+  }
+  return zones.map(({ slug, lines }) => ({ slug, text: lines.join("\n").trim() }));
+}
+
+// A rule's definition with the indented lines under it, or null.
+const ruleOf = (text, id) => new RegExp(`^[ \\t]*-[ \\t]+\\*\\*${id}\\*\\*.*(?:\\r?\\n[ \\t]+\\S.*)*`, "m").exec(text)?.[0] ?? null;
+
+// Under the 30,000 characters a shell call shows of an output.
+export const MAX_READ = 28_000;
+
+// The parts of a sheet asked by --read: `{ text, missing }`, each missing one with its reason.
+export function readParts(text, parts) {
+  const zones = zonesOf(text);
+  const retired = idsIn(/^Retired:\s*(.*)$/m.exec(text)?.[1] ?? "");
+  const out = [];
+  const missing = [];
+  const later = [];
+  let size = 0;
+  for (const part of parts) {
+    const isId = new RegExp(`^(?:${KINDS.join("|")})-\\d+$`).test(part);
+    let found = isId ? ruleOf(text, part) : zones.filter((z) => z.slug === part).map((z) => z.text).join("\n\n") || null;
+    if (found === null) {
+      missing.push(`${part}: ${retired.includes(part) ? "retired" : isId ? "no such rule" : `no such zone (${zones.map((z) => z.slug).join(", ")})`}`);
+      continue;
+    }
+    if (!isId && found.length > MAX_READ) {
+      const heads = found.split(/\r?\n/).filter((l) => new RegExp(DEF.source).test(l)).map((l) => (l.length > 120 ? `${l.slice(0, 119)}…` : l));
+      found = [`## ${part}: ${found.length} characters, too long for one read. Its rules, to ask by id:`, ...heads].join("\n");
+    }
+    if (size + found.length > MAX_READ) {
+      later.push(part);
+      continue;
+    }
+    size += found.length + 2;
+    out.push(found);
+  }
+  if (later.length) out.push(`Left out, over one read, to ask apart: ${later.join(" ")}`);
+  return { text: out.join("\n\n"), missing };
 }
 
 // The spec file of a slug, from the project's root: a page, else a domain sheet, else a 1.0 area; a path ending in .md as it is.
@@ -356,11 +410,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(JSON.stringify(renumber(file, (inProject ? null : m?.companionBranch) ?? m?.baseBranch ?? "main"), null, 2));
     process.exit(0);
   }
-  const target = argv[0];
-  if (!target || target.startsWith("--")) fail('usage: spec-check.mjs {slug | spec .md} [--cite "FR-13 BR-23"] | --merge {blueprint .md} | --renumber {slug | sheet .md}');
+  const asked = optionOf(argv, "--read");
+  const [target, part = ""] = asked === null ? [argv[0]] : (argv[0] ?? "").split("#");
+  if (!target || target.startsWith("--")) fail('usage: spec-check.mjs {slug | spec .md} [--cite "FR-13 BR-23"] | {slug} --read "{zone | ids}" | --merge {blueprint .md} | --renumber {slug | sheet .md}');
   const file = specPath(target);
   if (!existsSync(file)) fail(`No spec at ${file}`);
   const text = readFileSync(file, "utf8");
+  if (asked !== null) {
+    const parts = `${part} ${asked}`.split(/[\s,]+/).filter(Boolean);
+    if (!parts.length) fail(`--read takes a zone of ${target} (${zonesOf(text).map((z) => z.slug).join(", ")}) or its ids`);
+    const { text: found, missing } = readParts(text, parts);
+    if (found) console.log(found);
+    for (const line of missing) console.error(line);
+    process.exit(missing.length ? 1 : 0);
+  }
   const r = checkSpec(text, idsIn(optionOf(argv, "--cite") ?? ""));
   r.next = nextAcrossWorktrees(file, r.next);
   const root = findRoot(process.cwd()) ?? process.cwd();

@@ -21,7 +21,9 @@ Pages: `{page}`, `{new-page}` (new, `Route: {/path}`) · Domain: `{domain}` · C
 
 ## Stages
 1. {component} — `{type}({name}): {component} — {summary}`
+   - Open: `{file}`, `{file}`. Follow: `{the file whose pattern it copies}`.
 2. {component} — `{type}({name}): {component} — {summary}`
+   - Open: `{file}`. Follow: `{file}`.
 
 ## Tests
 - {component}: {the cases, or "none" with the reason}

@@ -1,3 +1,4 @@
+import "./long-temp.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -52,6 +53,30 @@ test("enforceModel: any other agent is untouched", () => {
   for (const type of ["general-purpose", "my-agent", "selo-flow:other", undefined]) {
     assert.equal(enforceModel({ subagent_type: type, prompt: "p", model: "sonnet" }, standard), null, String(type));
     assert.equal(enforceModel({ subagent_type: type, prompt: "p" }, standard), null, String(type));
+  }
+});
+
+test("enforceModel: the implementer, the planner and the tester pass with no model only when their definition has the right one", () => {
+  const lean = resolveModels({ SELO_MODELS: "lean" });
+  for (const [type, role] of [["selo-flow:implementer", "implementer"], ["selo-flow:planner", "planner"], ["selo-flow:tester", "tester"]]) {
+    assert.equal(enforceModel({ subagent_type: type, prompt: "p" }, standard), null, `${type}: opus in its definition`);
+    assert.equal(enforceModel({ subagent_type: type, prompt: "p", model: "opus" }, standard), null, `${type} on its model`);
+    assert.equal(enforceModel({ subagent_type: type, prompt: "p", model: "sonnet" }, standard)?.model, "opus", `${type} on another model`);
+    assert.equal(enforceModel({ subagent_type: type, prompt: "p" }, { ...standard, [role]: "fable" })?.model, "fable", `${type}: the person's own model`);
+  }
+  assert.equal(enforceModel({ subagent_type: "selo-flow:tester", prompt: "p" }, lean)?.model, "sonnet", "lean");
+  for (const type of ["implementer", "planner", "tester"]) assert.equal(enforceModel({ subagent_type: type, prompt: "p", model: "sonnet" }, standard), null, `a project's own ${type}`);
+});
+
+test("hookOutput: an effort set for the implementer is asked of it and of the tester, whose definition has none", () => {
+  const dir = project();
+  try {
+    const reason = (type, env) => hookOutput(event(dir, { subagent_type: type, prompt: "p" }), env)?.hookSpecificOutput.permissionDecisionReason ?? null;
+    assert.equal(reason("selo-flow:implementer", {}), null);
+    assert.match(reason("selo-flow:implementer", { SELO_EFFORT_IMPLEMENTER: "high" }), /effort "high" \(none given; the person's setting SELO_EFFORT_IMPLEMENTER asks for it\)/);
+    assert.match(reason("selo-flow:tester", { SELO_EFFORT_IMPLEMENTER: "high" }), /SELO_EFFORT_TESTER or, without it, SELO_EFFORT_IMPLEMENTER asks for it/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

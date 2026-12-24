@@ -38,8 +38,18 @@ describe("workbenchView", () => {
     expect(launchAvailability(ready, true)).toBe("running");
     expect(launchAvailability({ ...ready, isLaunched: true }, true)).toBe("launched");
     expect(launchAvailability({ ...ready, status: "landing" })).toBe("hidden");
-    expect(launchAvailability({ ...ready, status: "failed" })).toBe("hidden");
     expect(launchAvailability({ ...ready, isOrphan: true })).toBe("hidden");
+  });
+
+  it("shows it for a « Échec » entry, disabled while a landing runs, but where its work goes through « File de test »", () => {
+    const failed = { status: "failed" as const, isOrphan: false, stall: null, isLaunched: false, isHeld: false, isInGuidedReview: false };
+    const place = { isTested: true, isAwaiting: false, isMergeAsked: false, rank: null, underTest: null, freeBlock: null };
+    expect(launchAvailability(failed)).toBe("ready");
+    expect(launchAvailability(failed, true)).toBe("running");
+    expect(launchAvailability({ ...failed, isOrphan: true })).toBe("hidden");
+    expect(launchAvailability({ ...failed, isHeld: true })).toBe("hidden");
+    expect(launchAvailability({ ...failed, test: { ...place, isTested: false } })).toBe("ready");
+    expect(launchAvailability({ ...failed, test: place })).toBe("hidden");
   });
 
   it("words a failure by its code, any other one as unknown", () => {
@@ -75,7 +85,7 @@ describe("workbenchView", () => {
 });
 
 describe("waitingOf (workbench FR-25)", () => {
-  it("keeps the « Prêt » entries not orphan and not launched, oldest first", () => {
+  it("keeps the « Prêt », « Échec » and interrupted entries not orphan and not launched, oldest first", () => {
     const at = (w: string, readyAt: string, rest: Partial<{ status: "ready" | "landing" | "failed"; isOrphan: boolean; stall: "interrupted" | "on_base"; isLaunched: boolean }> = {}) => ({ worktree: w, readyAt, status: "ready" as const, isOrphan: false, stall: null, isLaunched: false, ...rest });
     const entries = [
       at("newest", "2026-11-19T10:00:00.000Z"),
@@ -87,7 +97,7 @@ describe("waitingOf (workbench FR-25)", () => {
       at("interrupted", "2026-11-18T12:00:00.000Z", { status: "landing", stall: "interrupted" }),
       at("failed", "2026-11-17T10:00:00.000Z", { status: "failed" }),
     ];
-    expect(waitingOf(entries).map((e) => e.worktree)).toEqual(["oldest", "interrupted", "newest"]);
+    expect(waitingOf(entries).map((e) => e.worktree)).toEqual(["failed", "oldest", "interrupted", "newest"]);
     expect(waitingOf([])).toEqual([]);
     // `project` BR-56: it waits for its test, or is under it.
     const place = { isTested: true, isAwaiting: true, isMergeAsked: false, rank: 1, underTest: null, freeBlock: null };
@@ -106,6 +116,13 @@ describe("trainOf (workbench FR-35)", () => {
     expect(trainOf([{ worktree: "held", isHeld: true, isInGuidedReview: false }], new Set())).toEqual([]);
     expect(launchAvailability({ status: "ready", isOrphan: false, stall: null, isLaunched: false, isHeld: true, isInGuidedReview: false })).toBe("hidden");
     expect(errorText("landing_held")).not.toBe(errorText(null));
+  });
+
+  it("leaves a « Échec » entry out, checked or not: it lands alone", () => {
+    const queue = [{ ...waiting[0]!, status: "failed" as const }, { ...waiting[1]!, status: "ready" as const }, { ...waiting[2]!, status: "landing" as const }];
+    expect(trainOf(queue, new Set())).toEqual(["b", "c"]);
+    expect(trainOf(queue, new Set(["a", "b"]))).toEqual(["b", "c"]);
+    expect(trainOf(queue.slice(0, 1), new Set())).toEqual([]);
   });
 
   it("takes every waiting entry while fewer than two are checked", () => {

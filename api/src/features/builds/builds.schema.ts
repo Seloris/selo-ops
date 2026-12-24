@@ -11,8 +11,8 @@ export const buildFailureSchema = z
   .object({ at: z.iso.datetime(), exitCode: z.number().int().nullable(), lines: z.array(z.string()) })
   .meta({ id: "BuildFailure" });
 
-// `app` FR-22: a target whose last rebuild was skipped for an install to run, or failed, since when, and its last failure
-// (absent for a skip, as the script wrote it before it recorded one, or unreadable).
+// `app` FR-22: a target whose last rebuild was skipped because the install of its packages failed, or failed itself, since when,
+// and its last failure (absent when unreadable, or written by an earlier version of the script).
 export const pendingBuildSchema = z
   .object({ target: z.enum(BUILD_TARGETS), reason: z.enum(["install", "failed"]), since: z.iso.datetime(), failure: buildFailureSchema.optional() })
   .meta({ id: "PendingBuild" });

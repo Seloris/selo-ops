@@ -1,6 +1,7 @@
+import "./long-temp.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkCitations, checkSpec, parseBlueprint, planMerge, renumberLine, specPath } from "../scripts/spec-check.mjs";
+import { checkCitations, checkSpec, MAX_READ, parseBlueprint, planMerge, readParts, renumberLine, specPath, zoneSlug, zonesOf } from "../scripts/spec-check.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -63,6 +64,54 @@ test("checkCitations: ids cited in a domain sheet must be defined there", () => 
     { slug: "billing", id: "BR-01", reason: "no spec billing" },
   ]);
   assert.deepEqual(checkCitations("- **FR-01** — Plain (`todo` BR-01 to BR-02).\n", load), []);
+});
+
+test("readParts: a zone, rules with their indented lines, in the order asked; what is not there is said", () => {
+  const sheet = "# Home\n\n## List head\n\nIntro.\n- **FR-01** — A.\n  - a detail\n- **FR-10** — Ten.\n\n## Détail\n\n- **FR-02** — B.\n\nRetired: FR-07\n";
+  assert.deepEqual(readParts(sheet, ["FR-02", "FR-01"]), { text: "- **FR-02** — B.\n\n- **FR-01** — A.\n  - a detail", missing: [] });
+  assert.equal(readParts(sheet, ["list-head"]).text, "## List head\n\nIntro.\n- **FR-01** — A.\n  - a detail\n- **FR-10** — Ten.");
+  assert.match(readParts(sheet, ["detail"]).text, /^## Détail\n/);
+  assert.deepEqual(readParts(sheet, ["FR-07", "FR-1", "BR-01", "nope"]).missing, ["FR-07: retired", "FR-1: no such rule", "BR-01: no such rule", "nope: no such zone (list-head, detail)"]);
+});
+
+test("readParts: never more than a shell shows: a long zone as its rules' first words, what is left named", () => {
+  const rules = Array.from({ length: 60 }, (_, i) => `- **FR-${i + 10}** — ${"word ".repeat(200)}`);
+  const sheet = `## Long\n\n${rules.join("\n")}\n\n## Short\n\n- **BR-01** — S.\n`;
+  const zone = readParts(sheet, ["long", "short"]).text;
+  assert.match(zone, /^## long: \d+ characters, too long for one read\. Its rules, to ask by id:\n- \*\*FR-10\*\* — word/);
+  assert.equal(zone.match(/^- \*\*FR-/gm).length, 60);
+  assert.match(zone, /## Short\n\n- \*\*BR-01\*\* — S\.$/);
+  const many = readParts(sheet, rules.map((_, i) => `FR-${i + 10}`));
+  assert.ok(many.text.length < 30_000);
+  assert.match(many.text, /Left out, over one read, to ask apart: FR-\d+[^\n]* FR-69$/);
+  assert.deepEqual(many.missing, []);
+  assert.ok(MAX_READ < 30_000);
+});
+
+// This repository's own sheets, and Selo Ops' reading of a launch's `touches` (`session` BR-78): one grammar.
+test("--read on this repository: `sessions-live#detail` and ids of `session`; its slugs are those of Selo Ops", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+  const run = (...args) => spawnSync(process.execPath, [join(repo, "plugins", "selo-flow", "scripts", "spec-check.mjs"), ...args], { cwd: repo, encoding: "utf8" });
+  const api = readFileSync(join(repo, "api", "src", "features", "sessions", "sessions.sheets.ts"), "utf8");
+  const theirs = /const slugOf = \(heading: string\) => (.*);/.exec(api)[1];
+  assert.ok(zoneSlug.toString().endsWith(theirs), "the same function in both");
+  assert.equal(zoneSlug("Whole « Dashboard Projet »"), "whole-dashboard-projet");
+  const zones = zonesOf(readFileSync(join(repo, ".planning", "pages", "sessions-live.md"), "utf8")).map((z) => z.slug);
+  assert.ok(zones.includes("detail"));
+  const detail = run("sessions-live#detail", "--read");
+  assert.equal(detail.status, 0);
+  assert.equal(detail.stdout, run("sessions-live", "--read", "detail").stdout);
+  assert.match(detail.stdout, /\*\*FR-18\*\*/);
+  assert.ok(detail.stdout.length < 30_000);
+  const ids = run("session", "--read", "BR-41, BR-78");
+  assert.deepEqual(ids.stdout.match(/^- \*\*BR-\d+\*\*/gm), ["- **BR-41**", "- **BR-78**"]);
+  const wrong = run("session#nope", "--read", "BR-41");
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stdout, /\*\*BR-41\*\*/, "what exists is still given");
+  assert.match(wrong.stderr, /nope: no such zone \(glossary, business-rules/);
+  assert.equal(run("session", "--read").status, 2);
+  assert.equal(run("no-such-sheet", "--read", "BR-01").status, 2);
 });
 
 test("specPath", () => {

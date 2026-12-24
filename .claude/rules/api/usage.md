@@ -1,12 +1,20 @@
 ---
-description: "api — the usage quotas and the quota guard. Use when changing the files it covers."
+description: "api — the usage quotas, the quota guard, a session waiting for its reset. Use when changing the files it covers."
 paths:
   - "api/src/features/usage/**"
-  - "api/src/features/launches/**"
+  - "api/src/features/sessions/sessions.quotawait.ts"
   - "api/test/usage/**"
-  - "api/src/features/sessions/sessions.service.ts"
+  - "api/test/launches/launches.quota.routes.test.ts"
+  - "api/test/sessions/sessions.quotawait.routes.test.ts"
 ---
 
 # api — the usage quotas and the quota guard
 
-- The usage quotas (sessions-live FR-104, `src/features/usage/`): `GET /v1/usage` gives the 5-hour and weekly windows of Claude's undocumented `GET https://api.anthropic.com/api/oauth/usage` (`Authorization: Bearer {claudeAiOauth.accessToken}`, `anthropic-beta: oauth-2025-04-20`), the token read from `{CLAUDE_CONFIG_DIR or ~/.claude}/.credentials.json` on each call to Claude, never kept, refreshed, written, logged nor served; an expired `expiresAt`, a missing or unreadable file, a non-200, a network error or another shape is never an error: the windows last read are given again, one past its reset time null, both null when none was read. The service asks Claude at most once every 5 minutes (`USAGE_CACHE_MS`, an unavailable answer kept as long, concurrent reads sharing the call). The quota guard (`session` BR-68, `settings` BR-19): `usage.hold()` gives the window at or above « Seuil de quota » (`app_settings`' `quotaThreshold`, 90 while never set), its reset time not passed, the one resetting last when both are (`quotaHoldOf`), served as `GET /v1/usage`'s `hold`; `usage.assertBelow()` throws `QuotaNearError` (`409 quota_near`, the hold as the problem's `quota` member), called by `launches.launch` (every start, unless the input's `isQuotaOverride`, which `POST …/sessions`, `…/landings/{worktree}/launch` and `…/landings/train` take from the person's « lancer quand même ») and by a research's ask before it is written; a queued research left « En file » by a held start is started by a later tick; the watch's tick sends no queued reply, no orchestrator or dev agent event (`eventSender`'s `isHeld`) and starts or sends nothing to the bug monitor while held, all kept queued; the person's own reply and `…/queue/send` are not held. Tests use a fake reader (`answerUsage`, `usageReads`), and an injected `fetch` and credentials for the real one; the demo a fake with fixed shares (42 % and 60 %, below the default threshold): never Claude.
+- **`GET /v1/usage`** (sessions-live FR-104) reads Claude's undocumented `GET https://api.anthropic.com/api/oauth/usage`, with the token of `{CLAUDE_CONFIG_DIR or ~/.claude}/.credentials.json` read on each call, never kept, refreshed, written, logged nor served. A failure of any kind is never an error: the windows last read are given again, one past its reset time null. Claude is asked at most once every 5 minutes (`USAGE_CACHE_MS`), a failure kept as long, concurrent reads sharing the call.
+- **The guard** (`session` BR-68, `settings` BR-19): `usage.hold()` is the window at or above « Seuil de quota » (`quotaThreshold`, 90 by default), the one resetting last when both are (`quotaHoldOf`). `usage.assertBelow()` throws `409 quota_near` in `launches.launch` (every start) and before a research is written, unless the person's « lancer quand même » (`isQuotaOverride`).
+- While it holds, the watch sends no queued reply nor event and starts nothing, all kept queued; the person's own reply and `…/queue/send` are not held.
+- **A session stopped by the limit** (`session` BR-116, sessions-live FR-254, `sessions.quotawait.ts`): a run « Arrêtée » on `rate_limit` that Selo Ops can resume is served `state: "working"` with `quotaWait: {resetsAt}` (null while no window is known at its limit, `UNDECIDED_MS` at most).
+  - Whoever reads a `Session`'s state needs nothing more; what reads the export itself asks `quotaWaits.isWaiting(id)`, what writes to a session `waitsForReset`.
+  - The reply queue's tick calls `settle` before what holds its sends: a minute after the reset, one reply opening with `QUOTA_RESUME_TITLE`, the queued messages after it.
+  - `isOver` (`quotaResumes`) closes it for good on that run: sent, cancelled, stopped, archived, closed, or its ticket launched again.
+- Tests: a fake reader (`answerUsage`, `usageReads`), an injected `fetch` and credentials for the real one; the demo fixed shares: never Claude.

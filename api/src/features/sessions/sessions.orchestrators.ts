@@ -5,7 +5,9 @@ import { AppError, ConflictError } from "../../shared/errors.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { turnCutsOf, type SessionOrchestratorRepository, type SessionParentRepository, type SessionStopRepository } from "./sessions.repository.js";
 import { devLaunchSchema, sessionStateSchema, type DevLaunch, type Session, type SessionsResponse } from "./sessions.schema.js";
+import { waitsForReset } from "./sessions.attention.js";
 import type { SessionService } from "./sessions.service.js";
+import { doTouchesMeet, isKnownTouch, type SheetReader } from "./sessions.sheets.js";
 
 // `session` BR-41, BR-42: an orchestrator's children's states, queued on the watch's tick and sent to it as one reply.
 
@@ -28,16 +30,11 @@ const childEventSchema = z.object({
   worktree: z.string().optional(),
   // BR-71: the works it chained after this child, sent with its end.
   chained: z.array(z.string()).optional(),
+  // BR-78: why Selo Ops could not start the held launch it gives back in `chained`.
+  refusal: z.string().optional(),
+  // BR-78: its start timed out, or Selo Ops stopped during it: a session may do that work already.
+  isMaybeStarted: z.boolean().optional(),
 });
-// `dev-agent` BR-15: what a dev agent's successor takes from the one it replaces.
-const handoverEventSchema = z.object({
-  handover: z.object({
-    from: z.string(),
-    children: z.array(z.object({ sessionId: z.string(), name: z.string().nullable(), state: sessionStateSchema, request: z.string().nullable() })),
-    chained: z.array(z.object({ afterSessionId: z.string(), work: z.string() })),
-  }),
-});
-export type Handover = z.infer<typeof handoverEventSchema>["handover"];
 // `dev-agent` BR-10: a work the person handed it (an idea, a bug's fix), to start as a new child.
 const workEventSchema = z.object({
   // `ticket` BR-06: absent in a queue stored before tickets.
@@ -46,22 +43,25 @@ const workEventSchema = z.object({
   work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional(), attachments: z.array(z.string()).optional(), launch: devLaunchSchema.optional(), originProjectId: z.string().optional(), folder: z.string().optional() }),
 });
 // A child event stored with an old `landing` key still parses: that key is dropped.
-const eventSchema = z.union([workEventSchema, handoverEventSchema, childEventSchema]);
+const eventSchema = z.union([workEventSchema, childEventSchema]);
 export type ChildEvent = z.infer<typeof childEventSchema>;
 export type WorkEvent = z.infer<typeof workEventSchema>;
 export type OrchestratorEvent = z.infer<typeof eventSchema>;
-// A land or train event a dev agent was once sent (`dev-agent` BR-03: it never lands now), still in a stored queue.
-const isLandEvent = (e: unknown) => typeof e === "object" && e !== null && ("land" in e || "train" in e);
-// Each orchestrator's events not sent yet, oldest first, kept across restarts; a stored land or train event is dropped,
-// never sent, the others kept.
-const queueSchema = z.record(z.string(), z.preprocess((events) => (Array.isArray(events) ? events.filter((e) => !isLandEvent(e)) : events), z.array(eventSchema)));
+// A land or train event a dev agent was once sent (`dev-agent` BR-03: it never lands now), or a hand-over, now in its first
+// request (BR-15), still in a stored queue.
+const isRetiredEvent = (e: unknown) => typeof e === "object" && e !== null && ("land" in e || "train" in e || "handover" in e);
+// Each orchestrator's events not sent yet, oldest first, kept across restarts; a stored retired event is dropped, never
+// sent, the others kept.
+const queueSchema = z.record(z.string(), z.preprocess((events) => (Array.isArray(events) ? events.filter((e) => !isRetiredEvent(e)) : events), z.array(eventSchema)));
 type Queue = z.infer<typeof queueSchema>;
 
 // `session` BR-71: per orchestrator, the works it chained after a child, oldest first.
 const CHAINS = "orchestratorChains";
-// BR-78: `touches` marks a launch held behind a session holding one of its spec sheets, given back once that one holds none.
+// BR-78: `touches` marks a launch held behind a session holding one of its spec sheets, started by Selo Ops once that one
+// holds none; `isFree`: it holds none any more, the launch waiting for what else forbids its start.
+// `startingAt`: its start is under way; found again once Selo Ops restarted, whether it started is unknown.
 // BR-81: `at`, when it was held; absent in a store written before.
-const chainSchema = z.object({ afterSessionId: z.string(), work: z.string(), touches: z.array(z.string()).optional(), at: z.string().optional() });
+const chainSchema = z.object({ afterSessionId: z.string(), work: z.string(), touches: z.array(z.string()).optional(), at: z.string().optional(), isFree: z.boolean().optional(), startingAt: z.string().optional() });
 const chainsSchema = z.record(z.string(), z.array(chainSchema));
 export type HeldWork = z.infer<typeof chainSchema>;
 // BR-81: a held work's id, read from what it holds, so that an entry stored before ids still has one, the same on each read.
@@ -91,23 +91,34 @@ const isOfTicket = (work: string, projectId: string, ticketIds: number[]) => {
 const RELEASED = "orchestratorReleased";
 const releasedSchema = z.array(z.object({ work: z.string(), at: z.string() }));
 const RELEASED_MS = 10 * 60_000;
-// A ticket's held launch: `behind`, the session it waits on, null once given back; `orchestratorId`, the one it is held for,
-// null once sent to it; `at`, when it was held or sent, null when unknown.
+// A ticket's held launch: `behind`, the session it waits on, null once that one holds its sheets no more; `orchestratorId`,
+// the one it is held for, null once sent to it; `at`, when it was held or sent, null when unknown; `isGivenBack`: its start
+// refused, it waits for that orchestrator, no longer for Selo Ops.
 export interface HeldLaunch {
   projectId: string;
   ticketId: number;
   behind: string | null;
   orchestratorId: string | null;
   at: string | null;
+  isGivenBack: boolean;
 }
-// `session` BR-78: the spec sheets each session launched with `touches` declared, by session id.
+// `session` BR-78: the spec sheets each session launched with `touches` declared, by session id; `registered`, its worktree's
+// last landing entry seen (its commit) and the run it was on then.
 const TOUCHES = "sessionTouches";
-const touchesSchema = z.record(z.string(), z.object({ projectId: z.string(), touches: z.array(z.string()) }));
-// BR-78: a session holds its sheets while open, and while its worktree's work waits in « File de merge » (« Prêt » or
-// « Échec »); landed (its entry gone) or ended with nothing to land, it holds none.
-// shortcut: an entry being landed (« landing ») already frees them, its commit not on the base branch yet; upgrade if a
-// queued work branches too early.
-export const holdsSheets = (s: Pick<Session, "isArchived" | "state" | "landingEntry">) => s.landingEntry !== null || (!s.isArchived && s.state !== "job-done" && s.state !== "stopped");
+const touchesSchema = z.record(z.string(), z.object({ projectId: z.string(), touches: z.array(z.string()), registered: z.object({ sha: z.string(), runId: z.string() }).optional() }));
+type Touched = z.infer<typeof touchesSchema>[string];
+type Holder = Pick<Session, "isArchived" | "state" | "landingEntry" | "runId">;
+// An entry not seen yet (a new commit) was registered by the run it is seen on.
+const registeredOf = (s: Holder, registered: Touched["registered"]) => (s.landingEntry !== null && s.landingEntry.sha !== registered?.sha ? { sha: s.landingEntry.sha, runId: s.runId } : registered);
+// BR-78: a session holds its sheets while open, until its work is registered in « File de merge » (« Prêt » or « Échec »),
+// and again while a later run works on it (BR-92) or waits on the person, until that run's turn ends or it registers again.
+export const holdsSheets = (s: Holder, registered?: Touched["registered"]) => {
+  if (s.isArchived || s.state === "job-done" || s.state === "stopped") return false;
+  const known = registeredOf(s, registered);
+  return known === undefined || (known.runId !== s.runId && s.state !== "turn-ended");
+};
+// BR-78: what forbids any start for now: the launch stays held, never given back for it.
+const START_HOLDS = new Set(["quota_near", "cli_launch_off", "checkout_under_test"]);
 // `session` BR-41: the children's runs and states already queued once (`sessionId runId state`), the latest 500.
 const DELIVERED = "orchestratorEventsDelivered";
 const deliveredSchema = z.array(z.string());
@@ -121,6 +132,18 @@ export const RELAYS_KEY = "orchestratorRelays";
 export const relaysSchema = z.record(z.string(), z.array(z.string()));
 export const RELAYED_STATES = new Set<Session["state"]>(["awaiting-answer", "awaiting-permission", "awaiting-commit"]);
 export const relayedOf = (events: OrchestratorEvent[]) => events.flatMap((e) => (!("sessionId" in e) || !RELAYED_STATES.has(e.state) ? [] : [e.sessionId]));
+// `session` BR-41: a child waiting on the person, which Selo Ops shows them itself: it wakes no dev agent, unless it gives a
+// work back (BR-71, BR-78).
+const isWaitEvent = (e: OrchestratorEvent): e is ChildEvent => "sessionId" in e && RELAYED_STATES.has(e.state) && (e.chained ?? []).length === 0;
+export const wakingOf = (events: OrchestratorEvent[], isDevAgent: boolean) => (isDevAgent ? events.filter((e) => !isWaitEvent(e)) : events);
+// Kept for the next event that wakes it only while the child still waits so, its latest wait alone.
+export const withoutPastWaits = (events: OrchestratorEvent[], byId: ReadonlyMap<string, Pick<Session, "state" | "runId" | "isArchived">>) =>
+  events.filter((e, i) => {
+    if (!isWaitEvent(e)) return true;
+    const child = byId.get(e.sessionId);
+    const isLatest = !events.slice(i + 1).some((later) => "sessionId" in later && later.sessionId === e.sessionId);
+    return isLatest && child !== undefined && !child.isArchived && child.state === e.state && (e.runId === undefined || child.runId === e.runId);
+  });
 // `session` BR-48: the orchestrator's descendants, at any depth, open and waiting on the person, so that a question a child
 // relayed from its own child counts too.
 export function waitingDescendantsOf(id: string, sessions: Pick<Session, "id" | "state" | "isClosed" | "isArchived">[], parentOf: (sessionId: string) => string | null): string[] {
@@ -167,6 +190,8 @@ export const EVENTS_TITLE = "Selo Ops : du nouveau dans tes sessions enfants";
 export const AGENT_RESUME_TITLE = "Selo Ops : agent réactivé";
 // `session` BR-60: the prompt waking a kept agent whose Selo Ops' API address changed, never its request (BR-10).
 export const API_URL_TITLE = "Selo Ops : adresse de l'API changée";
+// `session` BR-116: the prompt resuming a session the usage limit stopped, never its request (BR-10).
+export const QUOTA_RESUME_TITLE = "Selo Ops : quota réinitialisé";
 // `session` BR-60: in every prompt Selo Ops sends a kept agent, since Selo Ops may have moved port since its launch.
 export const apiUrlLineOf = (apiUrl: string) =>
   `Selo Ops' API is now at ${apiUrl}: use this address for every call to Selo Ops' API, in place of any other address your launch prompt or your earlier turns gave for it.`;
@@ -220,19 +245,10 @@ const extraLines = (e: ChildEvent) => [
   ...(e.nextAction ? [field("Next step", e.nextAction, TEXT_MAX)] : []),
   ...(e.landing === "ready" ? [`   Landing: registered in « File de merge »${e.worktree === undefined ? "" : ` as worktree ${cut(e.worktree, ID_MAX)}`}, ${String(e.mergeQueue ?? 1)} work(s) waiting there`] : e.landing === "held" ? [`   Landing: registered in « File de merge »${e.worktree === undefined ? "" : ` as worktree ${cut(e.worktree, ID_MAX)}`}, « Retenu » until the person validates its review in Selo Ops: never land it`] : e.landing === "test" ? [`   Landing: registered in « File de test »${e.worktree === undefined ? "" : ` as worktree ${cut(e.worktree, ID_MAX)}`}, it waits for the person's own test: never land it`] : e.landing === "failed" ? ["   Landing: its landing failed"] : []),
   // BR-78: a held launch's arguments must reach the orchestrator whole.
-  ...(e.chained ?? []).map((w) => `   Chained after this child, launch it now as your first rule says: ${cut(w.replace(/\s+/g, " ").trim(), WORK_MAX)}`),
+  ...(e.chained ?? []).map((w) => `   ${e.refusal === undefined ? "Chained after this child, launch it now as your first rule says" : `Held behind this session, its start ${e.isMaybeStarted === true ? "cut short" : "refused"} (${cut(e.refusal.replace(/\s+/g, " ").trim(), REQUEST_MAX)})${e.isMaybeStarted === true ? ", so its session may be running: check the project's sessions for this work first, and launch it again only when none does it" : ": correct that, then launch it again"}`}: ${cut(w.replace(/\s+/g, " ").trim(), WORK_MAX)}`),
 ];
-// Its opening is how web tells a dev agent started in place of another (sessions-live FR-239).
-const handoverLines = (h: Handover, index: number) =>
-  [
-    `${String(index + 1)}. Handed over from your predecessor ${cut(h.from, ID_MAX)}: Selo Ops started you in its place as this project's dev agent (its context grown too large, or the person's reset); its children, its pending works (their own events) and its chained works are now yours. Tell the person in one line that you took over.`,
-    ...h.children.map((c) => `   Open child ${cut(c.sessionId, ID_MAX)} · state ${c.state} · ${cut((c.name ?? c.request ?? "").replace(/\s+/g, " ").trim(), REQUEST_MAX)}`),
-    ...h.chained.map((c) => `   Chained after ${cut(c.afterSessionId, ID_MAX)} (Selo Ops sends it with that child's end): ${cut(c.work.replace(/\s+/g, " ").trim(), REQUEST_MAX)}`),
-  ].join("\n");
 const eventLines = (e: OrchestratorEvent, index: number) =>
-  "handover" in e
-    ? handoverLines(e.handover, index)
-    : "work" in e
+  "work" in e
     ? [
         `${String(index + 1)}. Work ${e.work.originProjectId === undefined ? "the person handed you through Selo Ops" : `handed on to you from project ${cut(e.work.originProjectId, ID_MAX)}`}${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
         `   Work: ${cut(e.work.request.trim(), WORK_MAX)}`,
@@ -315,7 +331,7 @@ export const afterSent = <E>(kept: E[], sent: E[]): E[] => (JSON.stringify(kept.
 export const NO_RUN_YET = "no-run-yet";
 
 // A listed session, or a kept session's successor with no run yet (`bug-monitor` BR-11, `dev-agent` BR-05).
-export type Recipient = Pick<Session, "id" | "runId" | "canReply"> & Partial<Pick<Session, "state">>;
+export type Recipient = Pick<Session, "id" | "runId" | "canReply"> & Partial<Pick<Session, "state" | "quotaWait">>;
 
 // `session` BR-28, BR-42: a recipient's events sent as one reply, its refusals included; shared with the bug monitor
 // (`bug-monitor` BR-04). One resume in flight per recipient (`inFlight`, whatever the watch); a failed one tried again a
@@ -346,20 +362,22 @@ export function eventSender({
     // Whether a batch of `queued` may go to a recipient now. `session` BR-42: a run the person stopped waits for their own
     // resume; a reply's own stop (BR-29) does not. The debounce runs whatever the recipient does, so that events kept
     // while it works go as soon as its turn ends.
-    async readiness(): Promise<(recipient: Recipient, queued: unknown[]) => boolean> {
+    // `isUrgent` (BR-42): a work the person handed is among them, sent with no debounce.
+    async readiness(): Promise<(recipient: Recipient, queued: unknown[], isUrgent?: boolean) => boolean> {
       if (await isHeld()) return () => false;
       const now = clock.now().getTime();
       const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply && s.reason !== "landing").map((s) => [s.sessionId, s.runId]));
-      return (r, queued) => {
+      return (r, queued, isUrgent = false) => {
         // The batch on its way stays queued until its reply returns: never a wait of its own.
         if (inFlight.has(r.id)) return false;
         const signature = JSON.stringify(queued);
         const before = seen.get(r.id);
         const times = before === undefined ? { signature, firstAt: now, lastAt: now } : before.signature === signature ? before : { signature, firstAt: before.firstAt, lastAt: now };
         seen.set(r.id, times);
-        const isDue = now >= Math.min(times.lastAt + debounce.quietMs, times.firstAt + debounce.maxWaitMs);
+        const isDue = isUrgent || now >= Math.min(times.lastAt + debounce.quietMs, times.firstAt + debounce.maxWaitMs);
         // A question its turn ended on waits for the person's reply, never buried under events (BR-42).
-        return isDue && r.canReply && r.state !== "awaiting-answer" && personStops.get(r.id) !== r.runId && now >= (retryAt.get(r.id) ?? 0);
+        // One the usage limit stopped is resumed first (BR-116).
+        return isDue && r.canReply && r.quotaWait == null && r.state !== "awaiting-answer" && personStops.get(r.id) !== r.runId && now >= (retryAt.get(r.id) ?? 0);
       };
     },
     // Not awaited by the tick, so that no push waits on the recipient's stop; `remove` takes the sent events out of the
@@ -398,6 +416,8 @@ export function createOrchestratorEvents({
   clock,
   debounce,
   isHeld,
+  sheetParts,
+  startLaunch,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
@@ -410,6 +430,10 @@ export function createOrchestratorEvents({
   debounce?: EventDebounce | undefined;
   // `session` BR-68: the quota guard; the events stay queued while it holds.
   isHeld?: () => Promise<boolean>;
+  // `session` BR-78: the parts of a project's spec sheet, null for a sheet it has not.
+  sheetParts: SheetReader;
+  // `session` BR-78: a held launch started under its orchestrator: the session it still waits behind, null once started.
+  startLaunch: (orchestratorId: string, args: Record<string, unknown> | null) => Promise<string | null>;
 }) {
   const store = storeOf(appSettings, QUEUE, queueSchema, {});
   const relays = storeOf(appSettings, RELAYS_KEY, relaysSchema, {});
@@ -428,6 +452,48 @@ export function createOrchestratorEvents({
   // An orchestrator with no event left leaves the queue.
   const update = (change: (queue: Queue) => Queue) => store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, events]) => events.length > 0)));
   const inFlight = new Set<string>();
+
+  // `session` BR-78: one pass at a time over the launches whose sheets are free, whatever the watch.
+  let isStarting = false;
+  // One held launch changed, or removed with null, wherever it is now: its orchestrator may have been replaced meanwhile.
+  const replaceHeld = (held: HeldWork, next: HeldWork | null) =>
+    updateChains((all) => Object.fromEntries(Object.entries(all).map(([id, list]) => [id, list.flatMap((c) => (c.touches === undefined || c.work !== held.work || c.at !== held.at ? [c] : next === null ? [] : [next]))])));
+  // Oldest first, one after the other; `canStart` says the orchestrators under which Selo Ops may start one.
+  async function startFree(list: Session[], canStart: (orchestratorId: string) => boolean): Promise<void> {
+    const free = Object.entries(await chains((all) => all))
+      .flatMap(([id, held]) => (canStart(id) ? held.filter((c) => c.isFree === true).map((c) => ({ id, held: c })) : []))
+      .sort((a, b) => (a.held.at ?? "").localeCompare(b.held.at ?? ""));
+    for (const { id, held } of free) {
+      // Dropped, forgotten or replaced while an earlier one started.
+      const isStillHeld = async () => (await chains((all) => all))[id]?.some((c) => c.work === held.work && c.at === held.at) === true;
+      const giveBack = async (refusal: string, isMaybeStarted: boolean) => {
+        const holder = list.find((s) => s.id === held.afterSessionId);
+        const event = holder === undefined ? { sessionId: held.afterSessionId, state: "stopped" as const, request: null, question: null, recap: null, chained: [held.work] } : eventOf(holder, list, [held.work]);
+        await update((queue) => ({ ...queue, [id]: [...(queue[id] ?? []), { ...event, refusal, ...(isMaybeStarted ? { isMaybeStarted } : {}) }] }));
+        await replaceHeld(held, null);
+      };
+      if (rotatingIds.has(id) || !(await isStillHeld())) continue;
+      // One pass at a time: a start under way before this pass was interrupted, never made again.
+      if (held.startingAt !== undefined) {
+        await giveBack("its start was interrupted, Selo Ops having stopped meanwhile", true);
+        continue;
+      }
+      await replaceHeld(held, { ...held, startingAt: clock.now().toISOString() });
+      try {
+        const behind = await startLaunch(id, heldArgsOf(held.work));
+        await replaceHeld(held, behind === null ? null : { ...held, afterSessionId: behind, isFree: false });
+      } catch (error) {
+        if (error instanceof AppError && START_HOLDS.has(error.code)) {
+          await replaceHeld(held, held);
+          continue;
+        }
+        // Forgotten while it was refused: nothing to give back.
+        if (!(await isStillHeld())) continue;
+        // Any other failure than a refusal comes once Claude Code was called.
+        await giveBack(messageOf(error), !(error instanceof AppError) || error.code === "launch_timeout");
+      }
+    }
+  }
 
   return {
     apiUrlGiven,
@@ -499,27 +565,31 @@ export function createOrchestratorEvents({
       }),
 
     // `session` BR-78: the session of the project holding one of `touches`, else null; `isOwn` spares the session a
-    // follow-up goes on from (its worktree), which would otherwise wait on itself.
+    // follow-up goes on from (its worktree), which would otherwise wait on itself. A part its sheet has not is refused.
     async holderOf(projectId: string, touches: string[], isOwn: (s: Session) => boolean): Promise<string | null> {
-      const records = Object.entries(await touchStore((all) => all)).filter(([, r]) => r.projectId === projectId && r.touches.some((t) => touches.includes(t)));
+      const partsOf = (sheet: string) => sheetParts(projectId, sheet);
+      const unknown = touches.find((t) => !isKnownTouch(t, partsOf));
+      if (unknown !== undefined) throw new AppError(400, "sheet_part_unknown", `No such zone, FR nor BR in the project's sheet: ${unknown}`);
+      const records = Object.entries(await touchStore((all) => all)).filter(([, r]) => r.projectId === projectId && doTouchesMeet(r.touches, touches, partsOf));
       if (records.length === 0) return null;
       const byId = new Map((await sessions.list()).sessions.map((s) => [s.id, s]));
-      return records.find(([id]) => {
+      return records.find(([id, r]) => {
         const s = byId.get(id);
-        return s !== undefined && holdsSheets(s) && !isOwn(s);
+        return s !== undefined && holdsSheets(s, r.registered) && !isOwn(s);
       })?.[0] ?? null;
     },
     recordTouches: (sessionId: string, projectId: string, touches: string[]) => touchStore((all) => ({ ...all, [sessionId]: { projectId, touches } })),
-    // BR-78: a launch held behind `afterSessionId`, whoever's that session is, given back to the orchestrator once it holds
-    // no sheet; at most 20 chained works per orchestrator, as BR-71's.
+    // BR-78: a launch held behind `afterSessionId`, whoever's that session is, until it holds none of its sheets; in place
+    // of the one held for the same ticket; at most 20 chained works per orchestrator, as BR-71's.
     async hold(orchestratorId: string, afterSessionId: string, work: string, touches: string[]): Promise<void> {
-      await updateChains((all) => {
+      const ticket = heldTicketOf(work);
+      await updateChains((before) => {
+        const all = ticket === null ? before : Object.fromEntries(Object.entries(before).map(([id, held]) => [id, held.filter((c) => c.touches === undefined || !isOfTicket(c.work, ticket.projectId, [ticket.ticketId]))]));
         const list = all[orchestratorId] ?? [];
         if (list.length >= CHAINS_MAX) throw new ConflictError("chain_full", "The orchestrator already holds 20 chained works");
         return { ...all, [orchestratorId]: [...list, { afterSessionId, work, touches, at: clock.now().toISOString() }] };
       });
       // `ticket` BR-15: its ticket's launch given back before is this one, held again.
-      const ticket = heldTicketOf(work);
       if (ticket !== null) await released((all) => all.filter((r) => !isOfTicket(r.work, ticket.projectId, [ticket.ticketId])));
     },
 
@@ -527,11 +597,11 @@ export function createOrchestratorEvents({
     // behind a session, so that a ticket's last one is the one that starts last. The stores are read the other way round, in
     // the order a launch moves through them, so that one moving meanwhile is seen at least once.
     async heldLaunches(): Promise<HeldLaunch[]> {
-      const launchOf = (work: string, behind: string | null, orchestratorId: string | null, at: string | null): HeldLaunch[] => {
+      const launchOf = (work: string, behind: string | null, orchestratorId: string | null, at: string | null, isGivenBack = true): HeldLaunch[] => {
         const ticket = heldTicketOf(work);
-        return ticket === null ? [] : [{ ...ticket, behind, orchestratorId, at }];
+        return ticket === null ? [] : [{ ...ticket, behind, orchestratorId, at, isGivenBack }];
       };
-      const waiting = Object.entries(await chains((all) => all)).flatMap(([id, list]) => list.flatMap((c) => (c.touches === undefined ? [] : launchOf(c.work, c.afterSessionId, id, c.at ?? null))));
+      const waiting = Object.entries(await chains((all) => all)).flatMap(([id, list]) => list.flatMap((c) => (c.touches === undefined ? [] : launchOf(c.work, c.isFree === true ? null : c.afterSessionId, id, c.at ?? null, false))));
       const unsent = Object.entries(await update((queue) => queue)).flatMap(([id, events]) => events.flatMap((e) => ("sessionId" in e ? (e.chained ?? []) : []).flatMap((work) => launchOf(work, null, id, null))));
       const since = clock.now().getTime() - RELEASED_MS;
       const sent = (await released((all) => all)).flatMap((r) => (Date.parse(r.at) > since ? launchOf(r.work, null, null, r.at) : []));
@@ -564,11 +634,6 @@ export function createOrchestratorEvents({
     // `dev-agent` BR-15: the works an orchestrator chained, for its successor's hand-over.
     chainsOf: async (orchestratorId: string) => (await chains((all) => all))[orchestratorId] ?? [],
 
-    // `dev-agent` BR-15: the state a successor takes, as an event of its own, sent as its other events.
-    // Once per predecessor: a reset and a rotation at once share the successor's start.
-    queueHandover: (to: string, handover: Handover) =>
-      update((queue) => ((queue[to] ?? []).some((e) => "handover" in e && e.handover.from === handover.from) ? queue : { ...queue, [to]: [{ handover }, ...(queue[to] ?? [])] })),
-
     // On the watch's tick: `changed` are the sessions whose state the watch saw change, none at its baseline, so that a
     // state entered while Selo Ops was not running is no event; the queue is sent from the first tick on.
     // `rotate`: the agents' reset of a dev agent (`dev-agent` BR-15), reached at call time.
@@ -581,7 +646,7 @@ export function createOrchestratorEvents({
       // `dev-agent` BR-15: one rotation at a time; a failed one tried again a minute later, never on every tick.
       let rotateAt = 0;
       const rotateOnce = async (id: string) => {
-        if (rotate === undefined || rotatingIds.size > 0 || clock.now().getTime() < rotateAt) return;
+        if (rotate === undefined || rotatingIds.size > 0 || isStarting || clock.now().getTime() < rotateAt) return;
         rotatingIds.add(id);
         try {
           await rotate(id);
@@ -613,9 +678,9 @@ export function createOrchestratorEvents({
             const keyOf = (sessionId: string, runId: string | undefined, state: string) => `${sessionId} ${runId ?? ""} ${state}`;
             // BR-71: the chained works given back on this tick, removed once their events are queued.
             const taken: { parentId: string; chain: z.infer<typeof chainSchema> }[] = [];
-            // BR-78: a held launch (`touches`) is given back by its own path below, never at its holder's end alone.
-            const take = (parentId: string, sessionId: string, isHeld = false) => {
-              const found = (chained[parentId] ?? []).filter((c) => c.afterSessionId === sessionId && (c.touches !== undefined) === isHeld);
+            // BR-78: a held launch (`touches`) is Selo Ops' to start, below.
+            const take = (parentId: string, sessionId: string) => {
+              const found = (chained[parentId] ?? []).filter((c) => c.afterSessionId === sessionId && c.touches === undefined);
               taken.push(...found.map((chain) => ({ parentId, chain })));
               return found.map((c) => c.work);
             };
@@ -641,32 +706,56 @@ export function createOrchestratorEvents({
                 const works = take(parentId, sessionId);
                 added.push({ parentId, event: child === undefined ? { sessionId, state: "stopped", request: null, question: null, recap: null, chained: works } : eventOf(child, list.sessions, works) });
               }
-              // BR-78: a held launch goes back once its holder holds no sheet: landed, ended with nothing to land, or gone.
-              for (const sessionId of new Set(chainList.filter((c) => c.touches !== undefined).map((c) => c.afterSessionId))) {
-                const holder = byId.get(sessionId);
-                const missingKey = `held ${sessionId}`;
-                childMissing.set(missingKey, holder === undefined ? (childMissing.get(missingKey) ?? 0) + 1 : 0);
-                if (holder === undefined ? childMissing.get(missingKey)! < MISSING_TICKS : holdsSheets(holder)) continue;
-                const works = take(parentId, sessionId, true);
-                // Its own child's end on this tick already wakes the orchestrator: the works ride on that event.
-                const same = added.find((a) => a.parentId === parentId && "sessionId" in a.event && a.event.sessionId === sessionId)?.event;
-                if (same !== undefined && "sessionId" in same) same.chained = [...(same.chained ?? []), ...works];
-                else added.push({ parentId, event: holder === undefined ? { sessionId, state: "stopped", request: null, question: null, recap: null, chained: works } : eventOf(holder, list.sessions, works) });
-              }
             }
-            // BR-78: a session archived or gone that holds no sheet any more forgets the ones it declared.
-            await touchStore((all) => Object.fromEntries(Object.entries(all).filter(([id]) => {
-              const s = byId.get(id);
-              const missingKey = `touches ${id}`;
-              childMissing.set(missingKey, s === undefined ? (childMissing.get(missingKey) ?? 0) + 1 : 0);
-              return s === undefined ? childMissing.get(missingKey)! < MISSING_TICKS : !s.isArchived || holdsSheets(s);
-            })));
+            // BR-78, BR-92: the run each entry was registered on; a session gone, or archived with nothing left to land (a
+            // correction lifts the archive), forgets the sheets it declared.
+            const isGoneTwice = (key: string, isMissing: boolean) => {
+              childMissing.set(key, isMissing ? (childMissing.get(key) ?? 0) + 1 : 0);
+              return childMissing.get(key)! >= MISSING_TICKS;
+            };
+            const touched = await touchStore((all) =>
+              Object.fromEntries(
+                Object.entries(all).flatMap(([id, r]) => {
+                  const s = byId.get(id);
+                  if (isGoneTwice(`touches ${id}`, s === undefined) || (s?.isArchived === true && s.landingEntry === null)) return [];
+                  const registered = s === undefined ? r.registered : registeredOf(s, r.registered);
+                  return [[id, registered === undefined ? r : { ...r, registered }]];
+                }),
+              ),
+            );
+            // BR-78: a held launch goes with its orchestrator archived or gone, and is free once its holder holds no sheet.
+            const holderIds = new Set(Object.values(chained).flatMap((held) => held.flatMap((c) => (c.touches === undefined ? [] : [c.afterSessionId]))));
+            const freeIds = new Set(
+              [...holderIds].filter((id) => {
+                const holder = byId.get(id);
+                const isGone = isGoneTwice(`held ${id}`, holder === undefined);
+                return holder === undefined ? isGone : !holdsSheets(holder, touched[id]?.registered);
+              }),
+            );
+            const lostIds = new Set(Object.keys(chained).filter((id) => isGoneTwice(`orchestrator ${id}`, !byId.has(id)) ? !devAgentIds.has(id) : byId.get(id)?.isArchived === true));
+            if (holderIds.size > 0)
+              await updateChains((all) =>
+                Object.fromEntries(
+                  Object.entries(all).map(([id, held]) => [
+                    id,
+                    held.flatMap((c) => {
+                      // One held since this tick's read waits for the next.
+                      if (c.touches === undefined || !holderIds.has(c.afterSessionId)) return [c];
+                      return lostIds.has(id) ? [] : [{ ...c, isFree: freeIds.has(c.afterSessionId) }];
+                    }),
+                  ]),
+                ),
+              );
             const queue = await update((before) => {
               const next: Queue = { ...before };
               for (const { parentId, event } of added) next[parentId] = [...(next[parentId] ?? []), event];
               for (const id of Object.keys(next)) {
                 // `dev-agent` BR-04: kept while closed, or unlisted between two reads, until Selo Ops forgets it (BR-02).
-                if (devAgentIds.has(id)) continue;
+                if (devAgentIds.has(id)) {
+                  // BR-41: never under a batch on its way, whose events are removed as they were sent.
+                  if (!inFlight.has(id)) next[id] = withoutPastWaits(next[id] ?? [], byId);
+                  continue;
+                }
                 const orchestrator = byId.get(id);
                 missing.set(id, orchestrator === undefined ? (missing.get(id) ?? 0) + 1 : 0);
                 // `session` BR-42: an orchestrator archived or gone loses its events; a closed one keeps them for its resume.
@@ -694,6 +783,13 @@ export function createOrchestratorEvents({
               );
             // The CLI mode off keeps them, quietly: a reply would refuse.
             if (!(await appSettings.isCliLaunch())) return;
+            // BR-78: not awaited, as a reply: a launch may take 30 s. A dev agent switched off or « En pause » starts none.
+            if (freeIds.size > 0 && !isStarting && !(await isHeld?.())) {
+              isStarting = true;
+              void startFree(list.sessions, (id) => !disabledIds.has(id) && byId.get(id)?.isStopped !== true)
+                .catch((error: unknown) => console.error("held launches not started:", messageOf(error)))
+                .finally(() => (isStarting = false));
+            }
             const isReady = await sender.readiness();
             // `dev-agent` BR-05, `bug-monitor` BR-11: a dev agent's successor with no run yet is sent them too.
             const recipientOf = (id: string): Recipient | undefined => byId.get(id) ?? (devAgentIds.has(id) && sessions.runlessRootOf(id) !== null ? { id, runId: NO_RUN_YET, canReply: true } : undefined);
@@ -703,7 +799,9 @@ export function createOrchestratorEvents({
               const isDevAgent = devAgentIds.has(id);
               const orchestrator = recipientOf(id);
               // `dev-agent` BR-15: a dev agent handing over sends nothing; its events go to its successor.
-              if (orchestrator === undefined || disabledIds.has(id) || rotatingIds.has(id) || !isReady(orchestrator, events)) continue;
+              if (orchestrator === undefined || disabledIds.has(id) || rotatingIds.has(id)) continue;
+              const waking = wakingOf(events, isDevAgent);
+              if (waking.length === 0 || !isReady(orchestrator, waking, waking.some((e) => "work" in e))) continue;
               const { prompt, sent } = eventsPromptOf(events, apiUrl, isDevAgent ? devAgents.footer : ANSWER_IN_FRENCH);
               const sentEvents = events.slice(0, sent);
               const sentWorks = sentEvents.flatMap((e) => ("sessionId" in e ? (e.chained ?? []) : []));
@@ -711,22 +809,23 @@ export function createOrchestratorEvents({
               const release = () => released((all) => [...all.filter((r) => Date.parse(r.at) > sentAt.getTime() - RELEASED_MS), ...sentWorks.map((work) => ({ work, at: sentAt.toISOString() }))]);
               void sender.send(orchestrator, prompt, () => Promise.all([...(sentWorks.length === 0 ? [] : [release()]), update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: [...new Set([...relayedOf(sentEvents), ...waitingDescendantsOf(id, list.sessions, descendantParentOf)])] })), ...(isDevAgent ? [apiUrlGiven(id)] : [])]));
             }
-            // `session` BR-60: a dev agent with no event pending whose last given address is not the current one (none
+            const isWakePending = (id: string) => wakingOf(queue[id] ?? [], true).length > 0;
+            // `session` BR-60: a dev agent with no event that would wake it whose last given address is not the current one (none
             // recorded: unknown) is woken with it alone.
             const given = await apiUrls((urls) => urls);
             for (const id of devAgentIds) {
-              if (given[id] === apiUrl || (queue[id]?.length ?? 0) > 0 || disabledIds.has(id)) continue;
+              if (given[id] === apiUrl || isWakePending(id) || disabledIds.has(id)) continue;
               const agent = recipientOf(id);
               if (agent === undefined || !isReady(agent, [{ apiUrl }])) continue;
               void sender.send(agent, apiUrlPromptOf(apiUrl), () => apiUrlGiven(id));
             }
-            // `dev-agent` BR-15: an idle dev agent past its context, nothing pending nor on its way, hands over to a successor.
+            // `dev-agent` BR-15: an idle dev agent past its context, nothing that would wake it pending nor on its way, hands over to a successor.
             if (!(await isHeld?.())) {
               const cuts = await turnCutsOf(stops);
               for (const id of devAgentIds) {
                 const agent = byId.get(id);
-                if (agent === undefined || cuts.get(id) === agent.runId || disabledIds.has(id) || (queue[id]?.length ?? 0) > 0 || inFlight.has(id)) continue;
-                if (agent.canReply && agent.state !== "awaiting-answer" && agent.contextTokens !== null && agent.contextTokens > ROTATION_TOKENS && !(await hasQueuedReplies(id))) void rotateOnce(id);
+                if (agent === undefined || cuts.get(id) === agent.runId || disabledIds.has(id) || isWakePending(id) || inFlight.has(id)) continue;
+                if (agent.canReply && !waitsForReset(agent) && agent.state !== "awaiting-answer" && agent.contextTokens !== null && agent.contextTokens > ROTATION_TOKENS && !(await hasQueuedReplies(id))) void rotateOnce(id);
               }
             }
           } catch (error) {

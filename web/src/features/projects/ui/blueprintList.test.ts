@@ -9,8 +9,8 @@ const blueprint = (name: string, overrides: Partial<Blueprint> = {}): Blueprint 
   sheets: [],
   components: ["web"],
   state: "building",
-  delta: [],
-  decisions: [],
+  touchedSheets: overrides.sheets ?? [],
+  delta: { added: 0, changed: 0, removed: 0 },
   stages: [],
   isReviewDone: false,
   isSpecMerged: false,
@@ -110,7 +110,7 @@ describe("filterBlueprints", () => {
   const list = [
     blueprint("2026-10-27-ask-claude", { title: "Ask Claude — questions on a file", sheets: ["projects", "question"] }),
     blueprint("2026-10-23-projects-page", { title: "Page Projets", sheets: ["projects"] }),
-    blueprint("2026-10-22-sessions-live", { title: "Sessions live", sheets: [], delta: [{ sheet: "sessions-live", op: "+", id: "FR-01", text: "x" }] }),
+    blueprint("2026-10-22-sessions-live", { title: "Sessions live", sheets: [], touchedSheets: ["sessions-live"] }),
     blueprint("2026-10-21-dash", { title: "Écran général", sheets: ["web/home"] }),
   ];
 

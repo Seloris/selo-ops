@@ -6,7 +6,8 @@ import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams, type SpawnOpti
 export type Spawn = (command: string, args: string[], options: SpawnOptionsWithoutStdio) => ChildProcessWithoutNullStreams;
 
 // Claude Code refuses to start inside another session's environment (an API started from a session).
-const SESSION_ENV = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT"];
+// PHONE_PORT is this API's alone (`desktop` BR-04): one that a session runs would find it taken and stop.
+const SESSION_ENV = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "PHONE_PORT"];
 
 export function runEnvOf(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const copy = { ...env };

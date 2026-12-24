@@ -6,13 +6,13 @@ argument-hint: "[range | files | {blueprint} | blueprint {blueprint} | {slug}] [
 
 # Review
 
-Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` and `rules-ops.md` first, plus `rules-blueprint.md` for a blueprint's work or a blueprint, `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-single-commit.md` for a work built with ` --single-commit`.
+Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` and `rules-ops.md` first, plus `rules-blueprint.md` for a blueprint's work or a blueprint, `rules-commits.md` for a blueprint's work, `rules-specs.md` for a page or domain sheet, `rules-lanes.md` with ` --model` or ` --effort`, `rules-worktree.md` on a branch other than `baseBranch` or with ` --worktree`, `rules-single-commit.md` for a work built with ` --single-commit`.
 
-The prompt gives the scope, and may end with ` --model {model}`, ` --effort {level}` (`rules.md`, **A model or an effort the person asks for a review**) and ` --worktree {name}` (`rules-worktree.md`, **Choosing the checkout**; the work of a blueprint committed on its branch is reviewed there, `{baseBranch}..HEAD`):
+The prompt gives the scope, and may end with ` --model {model}`, ` --effort {level}` (`rules-lanes.md`, **A model or an effort the person asks for a review**) and ` --worktree {name}` (`rules-worktree.md`, **Choosing the checkout**; the work of a blueprint committed on its branch is reviewed there, `{baseBranch}..HEAD`):
 
 - `/selo-flow:review`: the uncommitted changes and the last commits of this work.
 - `/selo-flow:review {range or files}`.
-- `/selo-flow:review {blueprint}`: a blueprint's work, as `rules.md` **Where commits go** defines it, plus this work's uncommitted files (built with ` --single-commit`: the files of its Progress `· files:` lines, in a worktree its uncommitted files, `rules-single-commit.md`).
+- `/selo-flow:review {blueprint}`: a blueprint's work, as `rules-commits.md` **Where commits go** defines it, plus this work's uncommitted files (built with ` --single-commit`: the files of its Progress `· files:` lines, in a worktree its uncommitted files, `rules-single-commit.md`).
 - `/selo-flow:review blueprint {blueprint}`: the blueprint itself, before it is built.
 - `/selo-flow:review {slug}`: a page or a domain sheet (`home`, `web/home`, `todo`; a slug is unique across `pages/` and `domain/`): its spec against the code, and the open blueprints that touch it. A page stub (`Status: to bootstrap`) has no spec to check: say so and give `/selo-flow:setup specs {slug}`.
 

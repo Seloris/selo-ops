@@ -1,31 +1,16 @@
-import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import { folderSize } from "../../shared/files.js";
 import { isPidAlive } from "../sessions/sessions.outside.js";
 import { companionBranchOf, companionOf, HOME_DIR } from "./projects.home.js";
 import { pathKey } from "./projects.landings.js";
+import { git, isLanded, type OnBaseReader } from "./projects.onbase.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AutoCleanup, CleanupResult, CleanupWorktree } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 type Skip = NonNullable<CleanupWorktree["skip"]>;
-
-interface GitResult {
-  isOk: boolean;
-  out: string;
-  err: string;
-}
-
-// No shell; no fsmonitor hook. Removing a worktree writes the repository: never on the refresh, only on demand or on the
-// server's own pass (`project` BR-18), at most every 10 minutes per project.
-const git = (cwd: string, args: string[]): Promise<GitResult> =>
-  new Promise((resolve) => {
-    execFile("git", ["-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "--no-pager", ...args], { cwd, timeout: 120_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true, encoding: "utf8" }, (error, stdout, stderr) =>
-      resolve({ isOk: error === null, out: stdout, err: (stderr.trim() || error?.message) ?? "" }),
-    );
-  });
 
 interface ListedWorktree {
   path: string;
@@ -64,42 +49,6 @@ const inside = (folder: string, root: string) => {
   return f === root || f.startsWith(`${root}/`);
 };
 
-// `project` BR-16, BR-17, on the commit read (a later commit keeps its branch): merged, or its subject on a commit the base
-// branch received since their common ancestor whose files the work changed hold the same content as the commit's.
-// `folder`: a project's folder of a shared companion (`project` BR-28), where its changelog and fragments sit.
-export async function isLanded(root: string, base: string, head: string, folder: string | null = null): Promise<boolean> {
-  const ahead = await git(root, ["rev-list", "--count", `refs/heads/${base}..${head}`]);
-  if (!ahead.isOk) return false;
-  if (ahead.out.trim() === "0") return true;
-  const [mergeBase, tip] = await Promise.all([git(root, ["merge-base", `refs/heads/${base}`, head]), git(root, ["log", "-1", "--format=%s", head])]);
-  if (!mergeBase.isOk || !tip.isOk) return false;
-  const from = mergeBase.out.trim();
-  const [log, changed] = await Promise.all([git(root, ["log", "--first-parent", "--format=%H%x09%s", `${from}..refs/heads/${base}`]), git(root, ["diff", "--name-only", "-z", from, head])]);
-  if (!log.isOk || !changed.isOk) return false;
-  const files = changed.out.split("\0").filter((f) => f !== "");
-  const subject = tip.out.trim();
-  for (const line of log.out.split(/\r?\n/)) {
-    const tab = line.indexOf("\t");
-    if (tab < 0 || line.slice(tab + 1) !== subject) continue;
-    const landing = line.slice(0, tab);
-    const differing = await git(root, ["diff", "--name-only", "--no-renames", "-z", landing, head, "--", ...files]);
-    if (!differing.isOk) continue;
-    const folded = await Promise.all(differing.out.split("\0").filter((f) => f !== "").map((f) => isFolded(root, landing, head, f, folder)));
-    if (folded.every(Boolean)) return true;
-  }
-  return false;
-}
-
-// A changelog fragment a landing folds: gone from its commit, each of its lines in that commit's changelog.
-async function isFolded(root: string, landing: string, head: string, file: string, folder: string | null): Promise<boolean> {
-  const prefix = folder === null ? "" : `${folder}/`;
-  if (!file.startsWith(`${prefix}.planning/changelog.d/`)) return false;
-  const [kept, fragment, changelog] = await Promise.all([git(root, ["cat-file", "-e", `${landing}:${file}`]), git(root, ["show", `${head}:${file}`]), git(root, ["show", `${landing}:${prefix}.planning/changelog.md`])]);
-  if (kept.isOk || !fragment.isOk || !changelog.isOk) return false;
-  const lines = new Set(changelog.out.split(/\r?\n/).map((l) => l.trim()));
-  return fragment.out.split(/\r?\n/).every((l) => l.trim() === "" || lines.has(l.trim()));
-}
-
 // `project` BR-16, BR-21: a worktree's companion side: its worktree at `{worktree}/.selo` (null when it has none) and its
 // branch's commit (null when the companion has no branch of that name), or "unlanded" when that commit is not on the
 // companion's base branch (`{folder}/{baseBranch}` in a shared one, BR-28; the vault's checked-out branch, BR-37, none
@@ -114,30 +63,36 @@ async function companionSide(home: string, worktree: string, branch: string, bas
   const own = parseWorktrees(listed.out).find((w) => pathKey(w.path) === wanted);
   const ref = await git(home, ["rev-parse", "-q", "--verify", `refs/heads/${branch}^{commit}`]);
   const head = ref.isOk ? ref.out.trim() : null;
-  if (head !== null && !(await isLanded(home, base, head, folder))) return "unlanded";
+  if (head !== null && !(await isLanded(home, base, head, { folder }))) return "unlanded";
   // Checked out on another branch, or detached: a commit there no branch holds is not checked; its uncommitted files are.
   return { path: own === undefined ? null : own.path, branch, head, lock: own?.lock ?? null };
 }
 
 // shortcut: removals run 4 at a time so that 40 worktrees fit in the HTTP request's 300 s; a job with its own progress if they do not.
 const REMOVE_CONCURRENCY = 4;
+// `project` BR-18: an empty folder younger than this may be a worktree being made.
+const EMPTY_FOLDER_MS = 60 * 60 * 1000;
 
 // `workbench` FR-59, `project` BR-16: the worktrees whose work is on the base branch, removed with their branches on the
 // person's one confirmation, never one that would lose a commit or a change.
 export function createCleanupService({
   projects,
+  onBase,
   liveFolders,
   isLandingRunning,
   guidedHolds,
+  clock,
   alive = isPidAlive,
 }: {
   projects: Pick<ProjectService, "baseOf" | "landings" | "list">;
+  onBase: Pick<OnBaseReader, "isLanded">;
   // The folders of the sessions neither archived nor ended.
   liveFolders: () => Promise<string[]>;
   // `session` BR-49: a landing session of the project running or starting writes the same repository.
   isLandingRunning: (projectId: string) => Promise<boolean>;
   // `project` BR-55: the worktrees (`pathKey`) held by a launched guided review.
   guidedHolds: () => Promise<ReadonlySet<string>>;
+  clock: Clock;
   alive?: (pid: number) => boolean;
 }) {
   const read = async (projectId: string, withSizes: boolean) => {
@@ -157,7 +112,8 @@ export function createCleanupService({
     const running = (projects.list().projects.find((p) => p.id === projectId)?.slots ?? []).filter((s) => s.isRunning).map((s) => pathKey(s.root));
     const live = await liveFolders();
     const holds = await guidedHolds();
-    const candidates = parseWorktrees(listed.out)
+    const all = parseWorktrees(listed.out);
+    const candidates = all
       .slice(1)
       .filter((w): w is ListedWorktree & { branch: string; head: string } => {
         const key = pathKey(w.path);
@@ -165,7 +121,7 @@ export function createCleanupService({
       });
     const found = await Promise.all(
       candidates.map(async (w) => {
-        if (!(await isLanded(root, base, w.head))) return null;
+        if (!(await onBase.isLanded(root, base, { path: w.path, sha: w.head }))) return null;
         const side = companionRepo === null ? null : await companionSide(companionRepo.top, w.path, companionBranchOf(companionRepo, w.branch), companionRepo.branch, companionRepo.folder);
         if (side === "unlanded") return null;
         const key = pathKey(w.path);
@@ -186,7 +142,27 @@ export function createCleanupService({
         return { worktree: w.path.replace(/\\/g, "/").split("/").pop() ?? w.path, path: w.path, branch: w.branch, head: w.head, sizeBytes, skip, lock: w.lock, companion: side === null ? null : { home: companion ?? "", ...side } };
       }),
     );
-    return { root, worktrees: found.filter((w) => w !== null).sort((a, b) => a.worktree.localeCompare(b.worktree)) };
+    return { root, live, registered: new Set(all.map((w) => pathKey(w.path))), worktrees: found.filter((w) => w !== null).sort((a, b) => a.worktree.localeCompare(b.worktree)) };
+  };
+
+  const refuseWhileLanding = async (projectId: string) => {
+    if (await isLandingRunning(projectId)) throw new ConflictError("landing_running", "A landing session of this project is running");
+  };
+
+  // `project` BR-18: the empty folders git lists as no worktree, left behind by a removal; `rmdir` refuses one not empty.
+  const removeEmptyFolders = (root: string, live: string[], registered: ReadonlySet<string>) => {
+    const dir = join(root, ".claude", "worktrees");
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      const key = pathKey(path);
+      if (!entry.isDirectory() || registered.has(key) || live.some((f) => inside(f, key))) continue;
+      try {
+        if (readdirSync(path).length === 0 && clock.now().getTime() - lstatSync(path).mtimeMs >= EMPTY_FOLDER_MS) rmdirSync(path);
+      } catch (error) {
+        console.warn(`worktree cleanup: empty folder ${entry.name} kept:`, error instanceof Error ? error.message : error);
+      }
+    }
   };
 
   const service = {
@@ -197,10 +173,7 @@ export function createCleanupService({
 
     // Only the worktrees the person was shown and still removable now, read again here: never a path of the request.
     async clean(projectId: string, names: string[]): Promise<CleanupResult> {
-      const refuseWhileLanding = async () => {
-        if (await isLandingRunning(projectId)) throw new ConflictError("landing_running", "A landing session of this project is running");
-      };
-      await refuseWhileLanding();
+      await refuseWhileLanding(projectId);
       const { root, worktrees } = await read(projectId, false);
       const failed: CleanupResult["failed"] = [];
       const todo: typeof worktrees = [];
@@ -211,7 +184,7 @@ export function createCleanupService({
         else todo.push(w);
       }
       // The read takes a while: a landing started meanwhile writes the same repository.
-      await refuseWhileLanding();
+      await refuseWhileLanding(projectId);
       const sized = await Promise.all(todo.map(async (w) => ({ ...w, sizeBytes: await folderSize(w.path) })));
       const removed: typeof sized = [];
       for (let i = 0; i < sized.length; i += REMOVE_CONCURRENCY) {
@@ -254,9 +227,13 @@ export function createCleanupService({
       };
     },
 
-    // `project` BR-18: every worktree « Nettoyer » would offer to remove, removed through the same checks; null when none.
+    // `project` BR-18: every worktree « Nettoyer » would offer to remove, removed through the same checks, null when none,
+    // and the empty folders beside them.
     async sweep(projectId: string): Promise<CleanupResult | null> {
-      const names = (await read(projectId, false)).worktrees.filter((w) => w.skip === null).map((w) => w.worktree);
+      const { root, live, registered, worktrees } = await read(projectId, false);
+      await refuseWhileLanding(projectId);
+      removeEmptyFolders(root, live, registered);
+      const names = worktrees.filter((w) => w.skip === null).map((w) => w.worktree);
       return names.length === 0 ? null : service.clean(projectId, names);
     },
   };

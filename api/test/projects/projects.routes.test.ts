@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { dirname, join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
+import { blueprintDetailSchema, projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { buildExportBlueprint, buildExportMockup, buildExportSheet, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -120,7 +120,6 @@ describe("projects", () => {
         isReviewDone: false,
         isSpecMerged: false,
         nextPrompt: "/selo-flow:build .planning/blueprints/2026-01-01-due-date.md",
-        decisions: ["Format → day only (no time)"],
       });
     });
 
@@ -550,6 +549,108 @@ describe("projects", () => {
 
       // Assert
       expect(res.body).toEqual({ ideas: [{ scope: "app", date: "2026-10-20", title: "Dark theme", text: "a dark theme." }] });
+    });
+  });
+
+  describe("GET /v1/projects, polled every 5 s", () => {
+    const stubOf = async () => (await list())[0]?.sheets[0]?.isStub;
+    const home = ".planning/pages/home.md";
+
+    it("shows a file edited, removed and written again between two reads", async () => {
+      // Arrange
+      const { root } = seedRepoWithWorktree();
+
+      // Act: the same size the second time, the text alone changed.
+      const seen: unknown[] = [await stubOf()];
+      for (const text of ["# Home\n\nStatus: to bootstrap\n", "# Home\n\nStatus: to_bootstrap\n", null, "# Home\n\nStatus: to bootstrap\n"]) {
+        if (text === null) rmSync(join(root, home));
+        else writeFile(root, home, text);
+        seen.push(await stubOf());
+      }
+
+      // Assert
+      expect(seen).toEqual([false, true, false, false, true]);
+    });
+
+    it("follows the selo home a project moves to between two reads", async () => {
+      // Arrange
+      const { root } = seedRepoWithWorktree();
+      writeFile(root, "selo.yaml", "name: ledger-api\n");
+      writeFile(root, home, "# Home\n");
+      writeFile(root, `.selo/${home}`, "# Home\n\nStatus: to bootstrap\n");
+      writeFile(root, ".selo/selo.yaml", "name: ledger-api\n");
+
+      // Act
+      const attached = await stubOf();
+      rmSync(join(root, "selo.yaml"));
+      const detached = await stubOf();
+
+      // Assert
+      expect([attached, detached]).toEqual([false, true]);
+    });
+
+    it("gives a blueprint's delta in figures and every sheet it touches, never its text", async () => {
+      // Arrange
+      const line = (sheet: string, op: string, id: string) => ({ sheet, op, id, text: `Text of ${id}` });
+      const delta = [line("home", "+", "FR-04"), line("todo", "+", "BR-02"), line("todo", "~", "BR-01"), line("todo", "-", "BR-03")];
+      ctx.seed.project(buildProjectFile({ root: slash(ctx.code.repo("ledger-api")), blueprints: [buildExportBlueprint({ sheets: ["home", "app"], delta }), buildExportBlueprint({ name: "2026-01-02-look", sheets: [], delta: [] })] }));
+
+      // Act
+      const res = await request(ctx.app).get("/v1/projects");
+
+      // Assert
+      const { blueprints = [] } = projectsResponseSchema.parse(res.body).projects[0] ?? {};
+      expect(blueprints.map((b) => [b.name, b.touchedSheets, b.delta])).toEqual([
+        ["2026-01-02-look", [], { added: 0, changed: 0, removed: 0 }],
+        ["2026-01-01-due-date", ["home", "app", "todo"], { added: 2, changed: 1, removed: 1 }],
+      ]);
+      expect(res.text).not.toMatch(/Text of|day only/);
+    });
+  });
+
+  describe("GET /v1/projects/{id}/blueprints/{name}", () => {
+    const readBlueprint = (id: string, name: string) => request(ctx.app).get(`/v1/projects/${id}/blueprints/${name}`);
+
+    it("returns the delta and the decisions the list leaves out, the base checkout's copy first", async () => {
+      // Arrange
+      const { root } = seedRepoWithWorktree();
+      const second = slash(ctx.code.folder("ledger-api-wt2"));
+      ctx.seed.project(buildProjectFile({ root: second, repo: `${root}/.git`, branch: "claude/other", blueprints: [buildExportBlueprint({ delta: [], decisions: ["The worktree's"] })] }));
+
+      // Act
+      const res = await readBlueprint(rootKeyOf(root), "2026-01-01-due-date");
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(blueprintDetailSchema.parse(res.body)).toEqual({
+        name: "2026-01-01-due-date",
+        delta: [{ sheet: "home", op: "+", id: "FR-04", text: "A due date." }],
+        decisions: ["Format → day only (no time)"],
+      });
+    });
+
+    it("returns a blueprint only a worktree holds, an older export naming no decision", async () => {
+      // Arrange
+      const root = slash(ctx.code.repo("ledger-api"));
+      ctx.seed.project(buildProjectFile({ root, sheets: [buildExportSheet()] }));
+      ctx.seed.project(buildProjectFile({ root: slash(ctx.code.worktree(root, "ledger-api-wt", "claude/tags")), repo: `${root}/.git`, branch: "claude/tags", blueprints: [buildExportBlueprint({ name: "2026-01-02-tags", decisions: null })] }));
+
+      // Act
+      const res = await readBlueprint(rootKeyOf(root), "2026-01-02-tags");
+
+      // Assert
+      expect(blueprintDetailSchema.parse(res.body)).toMatchObject({ name: "2026-01-02-tags", decisions: [] });
+    });
+
+    it("returns 404 for a blueprint no checkout holds, and for an unknown project", async () => {
+      // Arrange
+      const { root } = seedRepoWithWorktree();
+
+      // Act
+      const answers = [await readBlueprint(rootKeyOf(root), "2026-01-09-none"), await readBlueprint("C--nowhere", "2026-01-01-due-date")];
+
+      // Assert
+      expect(answers.map((r) => [r.status, r.type])).toEqual([[404, "application/problem+json"], [404, "application/problem+json"]]);
     });
   });
 

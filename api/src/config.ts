@@ -9,6 +9,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   // The loopback address by default: the API serves the person's sessions and file diffs, never the local network.
   API_HOST: z.string().min(1).default("127.0.0.1"),
+  // `desktop` BR-04: the phone's port, on the loopback addresses alone; the desktop app's « Build » alone gives it.
+  PHONE_PORT: z.coerce.number().int().positive().optional(),
   PGLITE_DIR: z.string().default(".data/pglite"),
   SELO_OPS_DIR: z.string().optional(),
   CLAUDE_CONFIG_DIR: z.string().optional(),

@@ -1,6 +1,6 @@
 import { statesOf, type NotifyChoice } from "../../../shared/lib/flags.ts";
 import { isPushSupported } from "../../../shared/lib/notifications.ts";
-import { isAlwaysPinned, isOpen, isResuming, isTodo, stateOf, type Session, type ShownState } from "../../sessions/data/sessionView.ts";
+import { bucketOf, isAlwaysPinned, isOpen, isQuotaWaiting, isResuming, isTodo, stateOf, type Session, type ShownState } from "../../sessions/data/sessionView.ts";
 
 import { desktopInvoke } from "../../../shared/lib/desktopInvoke.ts";
 
@@ -22,6 +22,18 @@ export const isWebPushUsed = () => desktopInvoke() === null && isPushSupported()
 
 // `desktop` FR-05: the badge's count, the sessions « à traiter » (`session` BR-04).
 export const todoCount = (sessions: Session[]) => sessions.filter(isTodo).length;
+
+// `desktop` BR-07: whether some session's work keeps Windows awake; the one place that says so. One waiting for its quota's
+// reset counts only for a reset due within 5 hours, or not known yet, which lasts a few minutes at most; no longer 15 minutes
+// after it, its resume failing or held since.
+const RESET_AWAKE_MS = 5 * 60 * 60_000;
+const RESET_PAST_MS = 15 * 60_000;
+const isResetNear = (s: Session, now: number) => {
+  if (!isQuotaWaiting(s) || s.quotaWait.resetsAt === null) return true;
+  const left = Date.parse(s.quotaWait.resetsAt) - now;
+  return left <= RESET_AWAKE_MS && left >= -RESET_PAST_MS;
+};
+export const isWorkUnderWay = (sessions: Session[], now: number) => sessions.some((s) => isOpen(s) && bucketOf(stateOf(s)) === "run" && isResetNear(s, now));
 
 // app FR-24: the app icon's look, the browser tab's (app FR-25) and the tray's (`desktop` FR-05).
 export type Look = "question" | "working" | "done" | "idle";

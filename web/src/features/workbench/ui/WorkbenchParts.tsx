@@ -16,7 +16,7 @@ import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
 import { startsFolded, type PrFile } from "./prFiles.ts";
 import { QueueCard, QueueList, QueueNote, QueueRow, QueueRunning, type QueueFold } from "./QueueCard.tsx";
 import { goesAlone, testTagOf } from "./testQueue.ts";
-import { heldTextOf, isRetained, queueCount, statusColor, statusLabel, statusOf, trainOf, type LandingEntry, type LaunchAvailability, type ReviewSession, type RunningLanding } from "./workbenchView.ts";
+import { heldTextOf, isRetained, isTrainable, queueCount, statusColor, statusLabel, statusOf, trainOf, type LandingEntry, type LaunchAvailability, type ReviewSession, type RunningLanding } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 
 export const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
@@ -284,7 +284,7 @@ export function LaunchButton({ launch, testedBranch, isPending, onLaunch }: { la
 
 // `workbench` FR-25: « File de merge », shown while a landing runs, an entry waits or a session can be archived: the landing
 // running now (a release train's worktrees, `session` BR-56), then the entries waiting, oldest first, each with its state and
-// its « Lancer le merge », whatever the mode. FR-35: each waiting entry's checkbox and, while one or more wait, « Tout merger »
+// its « Lancer le merge », whatever the mode. FR-35: each waiting entry's checkbox, but an « Échec » one's, and, while one or more wait, « Tout merger »
 // or « Merger la sélection », whatever the mode. FR-83: `untested`, while the project has a « File de test »: its waiting
 // entries all skip their test.
 export function LandingQueue({
@@ -323,8 +323,8 @@ export function LandingQueue({
 }) {
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const train = trainOf(waiting, checked);
-  // « Merger la sélection » while two checked entries still wait, even every waiting one; a held one never counts (FR-75).
-  const isSelection = waiting.filter((e) => checked.has(e.worktree) && !isRetained(e)).length >= 2;
+  // « Merger la sélection » while two checked entries still wait, even every waiting one; a held one never counts (FR-75), nor a « Échec » one.
+  const isSelection = waiting.filter((e) => checked.has(e.worktree) && isTrainable(e)).length >= 2;
   const toggle = (worktree: string, isOn: boolean) =>
     setChecked((current) => {
       const next = new Set(current);
@@ -376,12 +376,16 @@ export function LandingQueue({
               <QueueRow
                 key={e.worktree}
                 lead={
-                  <Checkbox
-                    checked={!isHeld && checked.has(e.worktree)}
-                    disabled={isHeld}
-                    aria-label={t("workbench.train.check", { worktree: e.worktree })}
-                    onChange={(event) => toggle(e.worktree, event.target.checked)}
-                  />
+                  e.status === "failed" ? (
+                    <span />
+                  ) : (
+                    <Checkbox
+                      checked={!isHeld && checked.has(e.worktree)}
+                      disabled={isHeld}
+                      aria-label={t("workbench.train.check", { worktree: e.worktree })}
+                      onChange={(event) => toggle(e.worktree, event.target.checked)}
+                    />
+                  )
                 }
                 name={e.worktree}
                 tags={
@@ -414,7 +418,7 @@ export function LandingQueue({
                   <>
                     <RereadButton reviewer={reviewer} />
                     {actionsOf(e)}
-                    {untested !== null && (
+                    {untested !== null && e.status !== "failed" && (
                       <Button size="sm" variant="ghost" disabled={untested.isBusy} aria-busy={isMoving} onClick={() => untested.onToTest(e)}>
                         {isMoving && <StatusDot tone="pulse" />}
                         {t("workbench.testQueue.toQueue")}

@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { landedPrDetailSchema, landedPrsResponseSchema, prFilesResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { sessionLandings } from "../../src/features/sessions/sessions.table.js";
 import { buildExportSheet, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, initRepository } from "../setup.js";
 
 // `workbench` FR-26 to FR-28: the landed PRs of the base branch and a PR's files with their diff, read by git in the base
 // checkout. A real repository: git's log and diff parsing is what these routes do.
@@ -16,8 +16,7 @@ const CHANGELOG = ".planning/changelog.md";
 
 function createRepository(root: string) {
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-  git("init", "-q", "-b", "main");
-  for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as [string, string][]) git("config", key, value);
+  initRepository(root);
   const write = (file: string, content: string | Buffer) => {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), content);

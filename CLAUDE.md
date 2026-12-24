@@ -57,7 +57,7 @@ Read `.claude/rules/versioning.md` (the `VERSION` file, a worktree's fragment `.
 
 ## Landing
 
-The person's yes a landing needs (selo's `rules-landing.md`, « Who lands ») has three standing yeses: ` --yes` on the landing request Selo Ops sends (the person's click); « Merge automatique » on, the project's dev agent landing its « Prêt » entries by itself (`settings` BR-21, `dev-agent` BR-17); the person's `SELO_MODE=auto`. Anything else asks.
+The person's yes a landing needs (selo's `rules-landing.md`, « Who lands ») has three standing yeses: ` --yes` on the landing request Selo Ops sends (the person's click); « Merge » at « Seul quand rien n'attend », Selo Ops landing the « Prêt » entries by itself (`settings` BR-35); the person's `SELO_MODE=auto`. Anything else asks.
 
 ## Domain glossary
 

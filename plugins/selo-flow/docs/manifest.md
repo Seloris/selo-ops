@@ -9,7 +9,7 @@ Both are YAML (a small subset: maps, lists, scalars, inline `[a, b]` and `{a: b}
 
 The parser walks up from the folder it is given to the nearest `selo.yaml`, so a component's folder finds the project's manifest; it never walks past a `.git` folder, so a nested repository never inherits the manifest around it.
 
-**A detached project** (`reference/rules.md`, « A detached project ») keeps both under its selo home in `.selo/`, the clone of a companion repository nested in the checkout: its project's folder of a shared companion, `.selo/{folder}/selo.yaml` and `.selo/{folder}/components/{name}.md` for each component's block, or, for a companion of its own made before, `.selo/selo.yaml` and `.selo/components/{name}.md` (the team's own `CLAUDE.md` files are never read). The parser stops on a folder holding `selo.yaml`, `.selo/selo.yaml` or one `.selo/{folder}/selo.yaml` (from inside `.selo/`, the checkout around it); a root's own `selo.yaml` wins, then `.selo/selo.yaml`; two folders of `.selo/` holding one are an error naming them. Last, a **home in the vault** (`project` BR-37): the project's git folder records `{vault, folder}` in `{git-common-dir}/selo/home.json` (`landing.mjs home`), and the home is `{vault}/Artefacts/{folder}` from the base checkout, `{worktree}/.selo/Artefacts/{folder}` from a worktree (its `.selo/` a worktree of the vault), when it holds `selo.yaml`. The resolved manifest gives `root` (the checkout: components' paths, commands, runs), `home` (the root, `.selo/` or `.selo/{folder}/`), `detached`, `companion` (the clone's top, where its git runs), `folder` (null for a companion of its own; `Artefacts/{folder}` in the vault) and `companionBranch` (`{folder}/{baseBranch}`, or `{baseBranch}`; the vault's checked-out branch, null on a detached HEAD), and `vault` (the vault's path, null elsewhere), the last four null attached; a component's `file` is its instructions' path from the root. `findHome(dir)` and `seloHome(root)` give the home to a script, `companionOf(root, home, baseBranch)` the companion, `companionBranchOf(manifest, branch)` a worktree's companion branch (`{folder}/{branch}` in the vault), `vaultOf(root)` and `homeRecord(top)` the vault's record.
+**A detached project** (`reference/rules-detached.md`) keeps both under its selo home in `.selo/`, the clone of a companion repository nested in the checkout: its project's folder of a shared companion, `.selo/{folder}/selo.yaml` and `.selo/{folder}/components/{name}.md` for each component's block, or, for a companion of its own made before, `.selo/selo.yaml` and `.selo/components/{name}.md` (the team's own `CLAUDE.md` files are never read). The parser stops on a folder holding `selo.yaml`, `.selo/selo.yaml` or one `.selo/{folder}/selo.yaml` (from inside `.selo/`, the checkout around it); a root's own `selo.yaml` wins, then `.selo/selo.yaml`; two folders of `.selo/` holding one are an error naming them. Last, a **home in the vault** (`project` BR-37): the project's git folder records `{vault, folder}` in `{git-common-dir}/selo/home.json` (`landing.mjs home`), and the home is `{vault}/Artefacts/{folder}` from the base checkout, `{worktree}/.selo/Artefacts/{folder}` from a worktree (its `.selo/` a worktree of the vault), when it holds `selo.yaml`. The resolved manifest gives `root` (the checkout: components' paths, commands, runs), `home` (the root, `.selo/` or `.selo/{folder}/`), `detached`, `companion` (the clone's top, where its git runs), `folder` (null for a companion of its own; `Artefacts/{folder}` in the vault) and `companionBranch` (`{folder}/{baseBranch}`, or `{baseBranch}`; the vault's checked-out branch, null on a detached HEAD), and `vault` (the vault's path, null elsewhere), the last four null attached; a component's `file` is its instructions' path from the root. `findHome(dir)` and `seloHome(root)` give the home to a script, `companionOf(root, home, baseBranch)` the companion, `companionBranchOf(manifest, branch)` a worktree's companion branch (`{folder}/{branch}` in the vault), `vaultOf(root)` and `homeRecord(top)` the vault's record.
 
 ## `selo.yaml`
 
@@ -53,7 +53,7 @@ A run starts the services its components need, dev or demo, before them; `run.mj
 
 ### Changelog
 
-`changelog:` says where a worktree's work writes its changelog entry (`reference/rules.md`, **The changelog**); the resolved manifest has `changelog`, `file` when the key is absent. Any other value is an error.
+`changelog:` says where a worktree's work writes its changelog entry (`reference/rules-changelog.md`, **The changelog**); the resolved manifest has `changelog`, `file` when the key is absent. Any other value is an error.
 
 - `file`: the work's last commit writes `.planning/changelog.md`; two worktrees that land the same day may conflict on it at their sync.
 - `fragments`: in a worktree, the work writes its entry to `.planning/changelog.d/{worktree}.md`, committed on its branch (entry lines only, `- {kind} — {text}`, blank lines allowed); `landing.mjs land --yes` folds it into `changelog.md` under today's heading, inside that worktree's own squash commit, and deletes it. On the base branch, the entry goes to `changelog.md` as with `file`.
@@ -61,11 +61,11 @@ A run starts the services its components need, dev or demo, before them; `run.mj
 
 ### Planning
 
-`planning:` says where a detached project's `.planning/` lies (`project` BR-41; `reference/rules.md`, **A detached project**): `home`, the default, under its selo home with selo's other files; `project`, at the checkout's root, tracked in the project's repository and carried by its branches, its commits holding the specs, blueprints and changelog entry with their `Spec:` line. The resolved manifest has `planning`, the folder holding `.planning/` (the home, or the root); `findPlanning(dir)` gives it to a script. Another value, or `project` on an attached project, is a warning, ignored. `/selo-flow:setup detached --planning project` writes it.
+`planning:` says where a detached project's `.planning/` lies (`project` BR-41; `reference/rules-detached.md`): `home`, the default, under its selo home with selo's other files; `project`, at the checkout's root, tracked in the project's repository and carried by its branches, its commits holding the specs, blueprints and changelog entry with their `Spec:` line. The resolved manifest has `planning`, the folder holding `.planning/` (the home, or the root); `findPlanning(dir)` gives it to a script. Another value, or `project` on an attached project, is a warning, ignored. `/selo-flow:setup detached --planning project` writes it.
 
 ### Models
 
-Not in `selo.yaml`: the models are the person's setting, not the project's (two people on one repository pick their own), read from the environment, the `env` block of `~/.claude/settings.json` (a new session after a change). The resolved manifest's `models` holds them, so a skill reads them there. One model per role, any model Claude Code accepts as a subagent's `model:` (`opus`, `sonnet`, `haiku`, `fable`). Roles: `planner` (spec, plan), `implementer` (code), `reviewer`, `runner` (mechanical work), `explorer` (code searches). Two presets: `standard`, the default, and `lean`, sonnet as implementer for the person who wants it (a more detailed blueprint under `pilot --questions none` only):
+Not in `selo.yaml`: the models are the person's setting, not the project's (two people on one repository pick their own), read from the environment, the `env` block of `~/.claude/settings.json` (a new session after a change). The resolved manifest's `models` holds them, so a skill reads them there. One model per role, any model Claude Code accepts as a subagent's `model:` (`opus`, `sonnet`, `haiku`, `fable`). Roles: `planner` (spec, plan), `implementer` (code), `reviewer`, `runner` (mechanical work), `explorer` (code searches), and `tester` (the browser test), which is in no preset: it runs on the implementer's model, unless `SELO_MODEL_TESTER` names its own. Two presets: `standard`, the default, and `lean`, sonnet as implementer for the person who wants it (a more detailed blueprint under `pilot --questions none` only):
 
 | Role | `standard` | `lean` |
 |---|---|---|
@@ -89,12 +89,13 @@ Not in `selo.yaml`: the models are the person's setting, not the project's (two 
 
 An unknown preset reads as `standard` and is reported in the resolved manifest's `warnings`. A `models` key left in `selo.yaml` (before 2.8.0) is an unknown key: `setup update` removes it and gives its roles as these lines.
 
-The plugin's agents carry no `model` in their frontmatter: the skill that spawns one passes the role's model. The plugin's `PreToolUse` hook on `Agent|Task` (`scripts/agent-model.mjs`) is the guard, not the source: it denies a call whose `model` differs from its role's (unless its prompt opens with the override line, below), and an `effort` that differs from its role's when one is set (**Efforts**), one denial giving all that is expected (never a rewrite: auto mode refuses a call a hook changed), and prints nothing when the call is already right, outside a selo project, or on a manifest that fails to parse:
+The skill that spawns an agent passes its role's model. `implementer`, `planner` and `tester` also carry the `standard` preset's model in their frontmatter, so a call that names none passes when that one is the role's; `reviewer` and `runner` carry none. The plugin's `PreToolUse` hook on `Agent|Task` (`scripts/agent-model.mjs`) is the guard, not the source: it denies a call whose `model` differs from its role's (unless its prompt opens with the override line, below), and an `effort` that differs from its role's when one is set (**Efforts**), one denial giving all that is expected (never a rewrite: auto mode refuses a call a hook changed), and prints nothing when the call is already right, outside a selo project, or on a manifest that fails to parse:
 
 | `subagent_type` | Role | When |
 |---|---|---|
 | `selo-flow:reviewer`, `reviewer` | `reviewer` | always, unless the override line names the call's own |
 | `selo-flow:runner`, `runner` | `runner` | always, unless the override line names the call's own |
+| `selo-flow:implementer`, `selo-flow:planner`, `selo-flow:tester` | `implementer`, `planner`, `tester` | always, unless the override line names the call's own, or the call names no model and the definition has the right one |
 | `Explore` | `explorer` | each only when the call does not name it |
 | `Plan` | `planner` | each only when the call does not name it |
 | any other | — | untouched: its frontmatter, or `CLAUDE_CODE_SUBAGENT_MODEL` |
@@ -105,12 +106,20 @@ The lead's transcript keeps the call as written; the subagent's own transcript s
 
 ### Efforts
 
-How hard each role's agents think, the person's setting too, read from the same `env` block: `SELO_EFFORT_{ROLE}` (`SELO_EFFORT_PLANNER=high`), one of `low`, `medium`, `high`, `xhigh`, `max`. The resolved manifest's `efforts` holds one entry per role, `null` when unset, whatever the preset; an unknown level is `null` too, reported in `warnings`. A role's effort goes to every subagent selo starts for it as the Agent tool's `effort`, on whatever model it runs (Claude Code lowers a level the model does not support); `null` passes none, and Claude Code's own rules apply. The session's own effort never changes, and work the session does itself keeps it.
+How hard each role's agents think, the person's setting too, read from the same `env` block: `SELO_EFFORT_{ROLE}` (`SELO_EFFORT_PLANNER=high`), one of `low`, `medium`, `high`, `xhigh`, `max`. The resolved manifest's `efforts` holds one entry per role, `null` when unset, whatever the preset (`tester`: the implementer's when unset); an unknown level is `null` too, reported in `warnings`. A role's effort goes to every subagent selo starts for it as the Agent tool's `effort`, on whatever model it runs (Claude Code lowers a level the model does not support); `null` passes none, and Claude Code's own rules apply. The session's own effort never changes, and work the session does itself keeps it.
 
 - **The guard** is the model hook, with the table above: no effort set for the role, no check.
 - **For one review:** ` --effort {level}`, right after ` --model {model}`, on the same four commands (« en effort max » reads as it). Each `reviewer` gets it as its `effort`, with the line `Effort override: {level} (asked by the person)`, first or right after `Model override:`; the hook passes it when the level is the call's own. The role's setting is never written; a level outside the five stops the skill before any work.
 - **Claude Code 2.1.292 or later:** the Agent tool has no `effort` before. On an older one, a role with an effort set has its `reviewer` and `runner` calls denied, whatever they pass: update Claude Code, or remove the setting.
 - **`CLAUDE_CODE_EFFORT_LEVEL`**, Claude Code's own variable, wins over every level here.
+
+### Flow settings
+
+Not in `selo.yaml` either, and printed by `scripts/settings.mjs`, never by the manifest: `SELO_COMMITS`, `SELO_MERGE`, `SELO_WORKTREE`, `SELO_QUESTIONS`, `SELO_SINGLE_COMMIT`, `SELO_COMMIT_MESSAGE` (what each does: `reference/rules.md`, **Settings**), and four that no selo rule applies yet: `SELO_REVIEW` (`useful`, the default · `always`), `SELO_CODE_REVIEW` (`useful`, the default · `no` · `open` · `always`), `SELO_TARGET` (the branch a work lands on; absent or not a branch name, `target: null`: the manifest's `baseBranch`) and `SELO_REFLECTION` (`notes`, the default · `propose` · `off`). `unapplied` lists those of the four set to what selo does not do yet. The former `SELO_MODE` stands for `SELO_COMMITS` while the same file holds none.
+
+### The agents' tools
+
+A step's agent starts with a short list, so that its first request stays small (`agents/*.md`, `tools`): files, search, Bash, `Agent`, `ToolSearch`, the web for `implementer` and `planner`; reading, Bash and the browser's tools (Claude in Chrome, the built-in browser), loaded through `ToolSearch`, for `tester` (without either, `scripts/browser.mjs` through Bash). None has the Skill tool (its listing alone is about 23,000 characters; a skill is read as its file) nor PowerShell (`runner` has it), nor another MCP server's tools: a project whose build needs one says so in its `CLAUDE.md`, for the lead to call it. A mockup's agent stays `general-purpose`.
 
 ## Component block: ` ```component `
 
@@ -151,10 +160,10 @@ One stage per component, in the manifest's order, honouring `needs`. A stage:
 
 1. starts with its `commands.prepare` when it has one (the front regenerates its client from the API's handoff);
 2. implements the component's layers in order, tests first;
-3. verifies: `build`, the stage's tests, `lint` on the changed files (the full `test` runs once, at the end);
+3. verifies: `build`, the stage's tests, `lint` on the changed files (the full `test` runs at the end, beside the review);
 4. ends with `commands.handoff` when it has one, and one commit on the base branch.
 
-The last stage also runs the `reviewer` agent on the whole work, the full suites of every touched component and the browser test (the demo, else the dev servers), on this worktree's slot.
+The last stage also runs, together, the `reviewer` agent on the whole work, the full suites of every touched component and the browser test (the demo, else the dev servers), on this worktree's slot.
 
 A project with one component has one stage; nothing in the plugin's skills knows the words "API" or "front".
 
@@ -167,4 +176,4 @@ m.selo; m.name; m.baseBranch; m.models.planner; m.efforts.planner; m.components[
 readManifest(process.cwd(), { slot: 1 }).components[0].serveUrl;   // the urls of slot 1 (base port + 10)
 ```
 
-`node ${CLAUDE_PLUGIN_ROOT}/scripts/manifest.mjs` from the project's root prints the resolved manifest as JSON, which is how a skill reads it without parsing YAML itself.
+`node ${CLAUDE_PLUGIN_ROOT}/scripts/manifest.mjs` from the project's root prints the resolved manifest as JSON, which is how a skill reads it without parsing YAML itself; `scripts/context.mjs {role}` prints the part a role needs, with the settings, the checkout and the work in hand.

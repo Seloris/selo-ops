@@ -47,8 +47,8 @@ import styles from "./SettingsDialog.module.css";
 
 // The agent each role runs, as selo names it.
 const AGENTS: Record<Role, string> = {
-  planner: "Plan",
-  implementer: "general-purpose",
+  planner: "selo-flow:planner",
+  implementer: "selo-flow:implementer",
   reviewer: "selo-flow:reviewer",
   runner: "selo-flow:runner",
   explorer: "Explore",

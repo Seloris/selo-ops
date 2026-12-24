@@ -17,14 +17,15 @@ export const workbenchParams = (projectId: string, tab: Tab, entry?: string): Re
 // `project` BR-07, BR-17: an orphan entry reads « Orphelin », whatever selo wrote; a stalled one « Merge interrompu », or
 // « Déjà mergé » once its work is on the base branch.
 export const statusOf = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall">): EntryStatus => (e.isOrphan ? "orphan" : (e.stall ?? e.status));
-const isLandable = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall">) => ["ready", "interrupted"].includes(statusOf(e));
+// A « Échec » one but where its work goes through « File de test », whose « Relancer le merge » lands it (FR-78).
+const isLandable = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall"> & TestPlace) => ["ready", "interrupted"].includes(statusOf(e)) || (statusOf(e) === "failed" && e.test?.isTested !== true);
 
 export const statusLabel = (status: EntryStatus) => t(`workbench.status.${status}` as MessageKey);
 
 // Each status in its own token (web CLAUDE.md, Design), in its tag and its dot.
 export const statusColor = (status: EntryStatus) => `var(--land-${status.replace("_", "-")})`;
 
-// `workbench` FR-11: « Lancer le merge » for a « Prêt » or interrupted entry not orphan, whatever the mode and the dev agent; disabled
+// `workbench` FR-11: « Lancer le merge » for a « Prêt », « Échec » or interrupted entry not orphan, whatever the mode and the dev agent; disabled
 // once a landing session was launched for its commit, while another landing session of the project runs (`session` BR-49),
 // or while a branch is under test in the checkout (FR-83).
 export type LaunchAvailability = "hidden" | "launched" | "running" | "testing" | "ready";
@@ -67,15 +68,18 @@ export const isInTestQueue = ({ test }: TestPlace) => test != null && (test.isAw
 export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "isHeld" | "isInGuidedReview"> & TestPlace, isLandingRunning = false, isTesting = false): LaunchAvailability =>
   !isLandable(e) || isRetained(e) || isInTestQueue(e) ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : isTesting ? "testing" : "ready";
 
-// `workbench` FR-25: the « Prêt » and interrupted entries neither orphan nor in « File de test » whose landing session was
+// `workbench` FR-25: the « Prêt », « Échec » and interrupted entries neither orphan nor in « File de test » whose landing session was
 // not launched, oldest first.
 export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "readyAt"> & TestPlace>(entries: E[]): E[] =>
   entries.filter((e) => isLandable(e) && !e.isLaunched && !isInTestQueue(e)).sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
 
 // `workbench` FR-35: what « Tout merger » or « Merger la sélection » lands: the checked entries still waiting once two are,
-// else every waiting one, in the queue's order; a single one is landed on its own (FR-11); a held one never (`project` BR-20).
-export function trainOf<E extends Pick<LandingEntry, "worktree" | "isHeld" | "isInGuidedReview">>(waiting: E[], checked: ReadonlySet<string>): string[] {
-  const free = waiting.filter((e) => !isRetained(e));
+// else every waiting one, in the queue's order; a single one is landed on its own (FR-11); a held one never (`project` BR-20),
+// nor a « Échec » one, which lands alone.
+type Trainable = Pick<LandingEntry, "isHeld" | "isInGuidedReview"> & Partial<Pick<LandingEntry, "status">>;
+export const isTrainable = (e: Trainable) => !isRetained(e) && e.status !== "failed";
+export function trainOf<E extends Trainable & Pick<LandingEntry, "worktree">>(waiting: E[], checked: ReadonlySet<string>): string[] {
+  const free = waiting.filter(isTrainable);
   const picked = free.filter((e) => checked.has(e.worktree)).map((e) => e.worktree);
   return picked.length >= 2 ? picked : free.map((e) => e.worktree);
 }

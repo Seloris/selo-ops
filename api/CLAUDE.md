@@ -43,8 +43,10 @@ src/
     validate.ts             the zod validation middleware
     clock.ts                the Clock interface and its system implementation
     hosts.ts                hostGuard: the Host allowlist and the Origin check of writes (`app` FR-14)
-    listen.ts               bindPort and lockDataDir: the port bound and the data folder locked before the database opens, so a second API stops
+    compress.ts             compressText: JSON and text answers of 1,400 bytes or more gzipped, a streamed one never (a new stream needs nothing)
+    listen.ts               bindPort, bindLoopback (the phone's port) and lockDataDir: the port bound and the data folder locked before the database opens, so a second API stops
     openapi.ts              the OpenAPI registry and document builder
+    reads.ts                the list and the export a page's polls share for 1 s, GETs alone: never changed by who reads them; a GET that writes reads `fresh`; nothing shared in the tests unless `sharedReadsMs` is given
 drizzle/                    generated migrations (SQL + meta), never edited by hand
 scripts/export-openapi.ts   imports the features' schema modules and the registry, writes the OpenAPI document; no database, no listen
 test/
@@ -96,6 +98,9 @@ The `drizzle-migrations` skill reads this table.
 - **Vitest** for everything. Services with business rules get unit tests with an in-memory repository fake or the test database; routes get Supertest tests against `createApp` on an in-memory PGlite (see the table below). Names read as sentences: `it("returns 404 when the order does not exist")`; `// Arrange` / `// Act` / `// Assert` sections.
 - Test data comes from the factories of `test/factories.ts` (`buildOrder(overrides)`), inserted through the repository or the seed helpers; never a hand-built row a factory can produce.
 - The test clock is fixed (`testClock.set(...)`); a test never depends on the real time.
+- A test on a real repository starts from `initRepository(folder)` of `test/setup.ts`, an empty one made once per file and copied; one that needs more before each test makes it once with `createRepoTemplate(make)`. Git processes are what the suite waits for.
+- What a page's polls cost: `node scripts/api-bench.mjs` at the root, on a copy of this machine's data (`--dist` twice compares two builds); it writes in its own temporary folder alone.
+- A file stays under 60 s in the full suite: beyond, split it, what its parts share in a `{name}.fixture.ts` beside them. The demo is seeded once for the tests that only read it (`test/seed/demo.test.ts`), once per test for those that write (`demo.sessions.test.ts`, `demo.projects.test.ts`).
 
 ## API tests
 
@@ -114,7 +119,7 @@ The `write-api-tests` skill reads this table.
 
 - Prerequisites: Node 22, `npm ci`. Nothing else: the database is PGlite, created in `.data/pglite` on first start.
 - Migrations: the server applies the pending ones itself at start, once it holds the data folder; `npm run db:migrate` by hand only with every API on that folder stopped (the desktop app's « Build » included).
-- Run: `/selo-flow:run api` (or `npm run dev`) → http://localhost:3000 on slot 0, the port + 10 per slot; the server reads `PORT`, and listens on `API_HOST`, `127.0.0.1` by default (the demo always on `127.0.0.1`): the sessions and file diffs never reach the local network. Every request's Host must be a loopback name, the machine's name or one of `SELO_OPS_ALLOWED_HOSTS` (comma-separated), and a non-GET's `Origin`, when present, too (`src/shared/hosts.ts`, `app` FR-14; the phone through Tailscale: `docs/phone-access.md`). The `serve` command is `npm run dev` alone: the server applies the pending migrations itself once it holds the data folder, never `drizzle-kit` on a folder another API may hold.
+- Run: `/selo-flow:run api` (or `npm run dev`) → http://localhost:3000 on slot 0, the port + 10 per slot; the server reads `PORT`, and listens on `API_HOST`, `127.0.0.1` by default (the demo always on `127.0.0.1`): the sessions and file diffs never reach the local network. Every request's Host must be a loopback name, the machine's name or one of `SELO_OPS_ALLOWED_HOSTS` (comma-separated), and a non-GET's `Origin`, when present, too (`src/shared/hosts.ts`, `app` FR-14; the phone through Tailscale: `docs/phone-access.md`). `PHONE_PORT`, given by the desktop app's « Build » alone, is a second port of the same app, on `127.0.0.1` and `[::1]` whatever `API_HOST` (`desktop` BR-04); `runEnvOf` and `runEnv` keep it out of what Selo Ops starts, or a worktree's API would find it taken. The `serve` command is `npm run dev` alone: the server applies the pending migrations itself once it holds the data folder, never `drizzle-kit` on a folder another API may hold.
 - PGlite allows one process per data folder (two writing to it lose rows or break it): `server.ts` binds the port first and exits on `EADDRINUSE`, then locks the folder (`lockDataDir`: a named pipe after the folder's path, freed by the OS however the process ends) and exits with code 75 when another live API holds it, whatever its port: the desktop app's API (port 3900 in « Build », `desktop` BR-03, or its dev API on 3902 in « Dev », BR-04) and this checkout's dev run on slot 0 share `api/.data/pglite`, so on the main checkout the dev API does not start while the desktop app runs (a worktree has its own folder). Stop the API before `npm run db:migrate` or `drizzle-kit studio`, and say so in the report.
 - Reset the local database: stop every API on it (the desktop app's « Build » included), delete `.data/pglite`, start the API.
 - Demo: `npm run demo` → http://localhost:3101 (slot 0; `/selo-flow:run api demo` on this worktree's slot), an in-memory database migrated and seeded by `src/seed/demo.ts` at each start; it never touches `.data/pglite`. `try` starts and stops it. A feature that adds a screen adds its demo rows to `seedDemo`.

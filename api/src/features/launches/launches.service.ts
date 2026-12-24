@@ -16,9 +16,9 @@ import type { SessionService } from "../sessions/sessions.service.js";
 import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import { agentModelOf, isAgentDisabled } from "../sessions/sessions.agents.js";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
-import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, handoverOf, handoverPartOf, handoverRequestOf, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
+import { argLengthOf, devAgentInstructionsOf, devAgentOpeningOf, type DevAgentHandover, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, handoverOf, handoverPartOf, handoverRequestOf, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { SessionParent } from "../sessions/sessions.table.js";
-import { launchSessionSchema, WORK_COMMAND, type LaunchedSession, type LaunchSession, type RecreateSession } from "./launches.schema.js";
+import { launchSessionSchema, publicLaunchSessionSchema, WORK_COMMAND, type LaunchedSession, type LaunchSession, type RecreateSession } from "./launches.schema.js";
 import { launchEffortSchema, MODELS } from "../settings/settings.models.js";
 import type { UsageService } from "../usage/usage.service.js";
 
@@ -58,6 +58,9 @@ const lastSegment = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "
 // yet seen by the export counts (BR-35), one at « Tour terminé » only while a live process runs it (`isInBackground`; BR-23's crash).
 export const isRunningSession = (s: Session) => !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped" && (s.state !== "turn-ended" || s.isInBackground);
 
+// `session` BR-115: a command that lands a work, selo's own.
+const LAND_COMMAND = /^\s*\/selo-flow:pilot\s+land\s/;
+
 // `session` BR-113: a command that takes a worktree of its own, new or named (sessions-live FR-46).
 const hasOwnWorktree = (command: string) => /(?:^| )--worktree(?: |$)/.test(optionsApart(command).options ?? "");
 
@@ -70,6 +73,8 @@ export const sessionOptionsOf = (old: Pick<Session, "permissionMode" | "model" |
 
 interface LaunchFlags {
   isDevAgent?: boolean;
+  // `dev-agent` BR-15: what a dev agent takes from the one it replaces, in its first request.
+  handover?: DevAgentHandover;
   isBugMonitor?: boolean;
   // `researcher` BR-06, `qa` BR-01: a research's or a recette's launch, on its kind's model (`settings` BR-12, `session` BR-50).
   agent?: "researcher" | "qaTester";
@@ -82,6 +87,8 @@ interface LaunchFlags {
   isLandingAgain?: boolean;
   // `session` BR-113, `ticket` BR-28: a session on the branch under test in the main checkout (`project` BR-59, BR-61).
   isTestSession?: boolean;
+  // `session` BR-78: a held launch Selo Ops starts, which stays held where it is when its sheets are taken again.
+  isHeldStart?: boolean;
   // `ticket` BR-28: the description of the ticket it gets, for a command Selo Ops wrote; the command by default.
   ticketRequest?: string;
 }
@@ -153,7 +160,7 @@ export function createLaunchService({
   // `session` BR-68: the quota guard.
   usage: Pick<UsageService, "assertBelow">;
   // `session` BR-78: the queue per spec sheet, reached at call time, the orchestrator events built after.
-  specQueue?: Pick<OrchestratorEvents, "holderOf" | "hold" | "recordTouches">;
+  specQueue?: Pick<OrchestratorEvents, "holderOf" | "hold" | "recordTouches" | "forgetLaunches">;
   // `project` BR-55: the worktrees (`pathKey`) held by a launched guided review.
   guidedHolds?: () => Promise<ReadonlySet<string>>;
   // `dev-agent` BR-19: Selo Ops' own project, null while the export lists none.
@@ -187,11 +194,12 @@ export function createLaunchService({
   // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
   // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), `isBugMonitor` of the bug monitor
   // (`bug-monitor` BR-01), never a route's.
-  async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false, agent: sleepingAgent, disallowedTools, isRecreate = false, parentHow, isLandingAgain = false, isTestSession = false, ticketRequest }: LaunchFlags = {}): Promise<LaunchedSession> {
+  async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, handover, isBugMonitor = false, agent: sleepingAgent, disallowedTools, isRecreate = false, parentHow, isLandingAgain = false, isTestSession = false, isHeldStart = false, ticketRequest }: LaunchFlags = {}): Promise<LaunchedSession> {
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
     // `session` BR-68: whoever asks, unless the person said « lancer quand même ».
     if (input.isQuotaOverride !== true) await usage.assertBelow();
-    const target = projects.launchTarget(projectId, input.folder);
+    // `session` BR-115: a landing never starts in the worktree it has to remove.
+    const target = projects.launchTarget(projectId, LAND_COMMAND.test(input.command) ? projects.baseOf(projectId).root : input.folder);
     // `session` BR-113: a read-only agent, an orchestrator and a landing, held by its own rule (`project` BR-56), go on.
     if (!isTestSession && input.landing === undefined && !isDevAgent && !isBugMonitor && sleepingAgent === undefined && disallowedTools === undefined && input.isOrchestrator !== true && !hasOwnWorktree(input.command)) await checkout?.assertCheckoutFree(target.root);
     const name = remoteControlNameOf(target.name, input.title);
@@ -211,8 +219,9 @@ export function createLaunchService({
     // launched with no session id known is not recorded, so not refused, and its entry reads interrupted while it lands
     // (`project` BR-17); upgrade if seen.
     const launched = landed.length === 0 || isLandingAgain ? [] : await launchedLandings();
-    // An entry « landing » gets here only once interrupted (the land service's check, `project` BR-17): its landing ended.
-    const taken = landed.find((e) => e.status !== "landing" && launched.some((l) => l.worktreePath === e.path && l.sha === e.sha));
+    // An entry « landing » gets here only once interrupted (the land service's check, `project` BR-17): its landing ended. That
+    // of a « Échec » one ended too, or still runs, refused below.
+    const taken = landed.find((e) => e.status === "ready" && launched.some((l) => l.worktreePath === e.path && l.sha === e.sha));
     if (taken !== undefined) throw new ConflictError("landing_launched", `A landing session was already launched for the commit of ${taken.worktree}`);
     // So that two landings never write the project's checkout at once.
     if (landed.length > 0 && (await runningLandingSession(projectId)) !== null) throw new ConflictError("landing_running", "Another landing session of this project is running");
@@ -228,10 +237,11 @@ export function createLaunchService({
     const parentId = (isLanding ? devAgentParent : null) || input.parentSessionId || input.source?.sessionId || devAgentParent || undefined;
     // An orchestrator stays open: sheets it declared would be held for good.
     const touches = isLanding || input.isOrchestrator === true ? [] : (input.touches ?? []);
-    // `session` BR-78: a work whose sheet another work of the project holds waits behind it, given back to the orchestrator
-    // it would go under; with none, refused.
+    // `session` BR-78: a work whose sheet another work of the project holds waits behind it, then starts under the
+    // orchestrator it would go under; with none, refused.
     if (touches.length > 0) {
       const holder = await specQueue?.holderOf(projectId, touches, (s) => isOwnWorktree(s.folder, target.root, input.command));
+      if (holder != null && isHeldStart) return { id: null, sessionId: null, name, folder: target.root, queuedAfter: holder };
       if (holder != null) {
         if (parentId === undefined || !(await orchestrators.list()).some((o) => o.sessionId === parentId)) throw new ConflictError("sheet_held", `A spec sheet of this work is held by session ${holder}`);
         const work = `launch_child ${JSON.stringify({ projectId, ...relaunchOf(input) })}`;
@@ -244,7 +254,8 @@ export function createLaunchService({
     const launchCommand = input.command;
     const instructionsOf = (place: { projectId: string; folder: string; baseBranch: string }) =>
       isDevAgent ? devAgentInstructionsOf({ ...place, isSeloOps: seloOpsProjectId() === projectId }) : orchestratorInstructionsOf(place);
-    const instructions = input.isOrchestrator === true ? instructionsOf({ projectId, folder: target.root, baseBranch: projects.baseOf(projectId).baseBranch ?? DEFAULT_BASE_BRANCH }) : null;
+    const rules = input.isOrchestrator === true ? instructionsOf({ projectId, folder: target.root, baseBranch: projects.baseOf(projectId).baseBranch ?? DEFAULT_BASE_BRANCH }) : null;
+    const instructions = rules !== null && isDevAgent ? `${rules}\n${devAgentOpeningOf(handover, FIRST_PROMPT_MAX - argLengthOf(launchCommand) - argLengthOf(rules) - 3)}` : rules;
     // `session` BR-43: the free session's exchange after the request (before a selo command's options), then the
     // orchestrator's instructions when there are any, within the first prompt's size; whatever the session started.
     let exchange: string | null = null;
@@ -367,6 +378,14 @@ export function createLaunchService({
         tickets?.sessionLaunched(input.ticketProjectId ?? projectId, input.ticketId, sessionId, projectId);
       } catch (error) {
         console.error("ticket session not recorded:", error instanceof Error ? error.message : error);
+      }
+    }
+    // `session` BR-78: its ticket's launch still held is this one, which Selo Ops would otherwise start a second time.
+    if (input.ticketId !== undefined && sessionId !== null) {
+      try {
+        await specQueue?.forgetLaunches(input.ticketProjectId ?? projectId, [input.ticketId]);
+      } catch (error) {
+        console.error("held launch not forgotten:", error instanceof Error ? error.message : error);
       }
     }
     // `ticket` BR-28: a development launched with no ticket, neither a child an orchestrator named (its dev agent taking
@@ -518,7 +537,31 @@ export function createLaunchService({
     if (!isQuotaOverride) await usage.assertBelow();
   };
 
+  async function launch(projectId: string, input: LaunchSession, flags: LaunchFlags = {}): Promise<LaunchedSession> {
+    // `session` BR-78: a project's launches declaring sheets run one at a time, check to record, so that two at once never both pass.
+    if (input.landing === undefined && (input.touches?.length ?? 0) > 0) return tracked(oneAtATime(projectId, () => launchSession(projectId, input, flags)));
+    if (input.landing === undefined) return tracked(launchSession(projectId, input, flags));
+    if (startingLandings.has(projectId)) throw new ConflictError("landing_running", "Another landing session of this project is starting");
+    startingLandings.set(projectId, [input.landing].flat());
+    try {
+      return await launchSession(projectId, input, flags);
+    } finally {
+      startingLandings.delete(projectId);
+    }
+  }
+
   return {
+    launch,
+
+    // `session` BR-78: a held launch, started under its orchestrator with the arguments it was held with; the session it
+    // waits behind when its sheets were taken again meanwhile, else null.
+    async startHeld(orchestratorId: string, args: Record<string, unknown> | null): Promise<string | null> {
+      const { projectId, ...rest } = args ?? {};
+      const input = publicLaunchSessionSchema.safeParse(rest).data;
+      if (typeof projectId !== "string" || input === undefined) throw new AppError(400, "held_launch_unreadable", "Its arguments are not a launch's");
+      return (await launch(projectId, { ...input, parentSessionId: orchestratorId }, { isHeldStart: true })).queuedAfter ?? null;
+    },
+
     // `session` BR-76: resolves once the launches under way at the call have settled, or after `maxMs`.
     async settled(maxMs: number): Promise<void> {
       if (inFlight.size === 0) return;
@@ -553,19 +596,6 @@ export function createLaunchService({
     // sessions », named « {dossier} · {title} ».
     // `session` BR-76: tracked as any launch, so that `settled` waits for it.
     launchSetup: (folder: string, launch: SetupLaunch): Promise<LaunchedSession> => tracked(launchSetupSession(folder, launch)),
-
-    async launch(projectId: string, input: LaunchSession, flags: LaunchFlags = {}): Promise<LaunchedSession> {
-      // `session` BR-78: a project's launches declaring sheets run one at a time, check to record, so that two at once never both pass.
-      if (input.landing === undefined && (input.touches?.length ?? 0) > 0) return tracked(oneAtATime(projectId, () => launchSession(projectId, input, flags)));
-      if (input.landing === undefined) return tracked(launchSession(projectId, input, flags));
-      if (startingLandings.has(projectId)) throw new ConflictError("landing_running", "Another landing session of this project is starting");
-      startingLandings.set(projectId, [input.landing].flat());
-      try {
-        return await launchSession(projectId, input, flags);
-      } finally {
-        startingLandings.delete(projectId);
-      }
-    },
   };
 }
 

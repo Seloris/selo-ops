@@ -19,11 +19,12 @@ import { createClaudeUsageReader } from "./features/usage/usage.reader.js";
 import { createPluginRunner } from "./features/servers/servers.runner.js";
 import { createSystem } from "./features/servers/servers.system.js";
 import { systemClock } from "./shared/clock.js";
-import { bindPort, DATA_FOLDER_HELD_EXIT, lockDataDir } from "./shared/listen.js";
+import { bindLoopback, bindPort, DATA_FOLDER_HELD_EXIT, lockDataDir } from "./shared/listen.js";
 
 const config = readConfig();
 // `session` BR-38: a second API on this port stops here, before it opens the database the first one holds.
 const { serve } = await bindPort(config.PORT, config.API_HOST);
+const phone = config.PHONE_PORT === undefined ? null : await bindLoopback(config.PHONE_PORT);
 // `desktop` BR-03: another live API on this data folder, whatever its port, stops this one too.
 await lockDataDir(config.PGLITE_DIR).catch((error: unknown) => {
   if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE") throw error;
@@ -85,8 +86,11 @@ const app = createApp({
   diskFolders: config.diskFolders,
   serverRunner: createPluginRunner({ pluginsFile: config.claudePluginsFile }),
   serverSystem: createSystem(),
+  sharedReadsMs: 1000,
+  processKeptMs: 30_000,
 });
 serve(app);
+phone?.serve(app);
 console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);
 
 // app FR-15: the sessions watched every 5 s, the app open or not; the next tick waits for this one, and a failed one

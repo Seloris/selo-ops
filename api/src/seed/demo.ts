@@ -164,6 +164,7 @@ const TRAIN_LANDED = [
 ] as const;
 
 const TERMINAL_CLOSED = "6e2c9a14-3b7d-4f05-a8c1-d5e0b9f72a36";
+const QUOTA_WAITING = "5c9e2b74-1f8d-4a63-b0e7-d42a6f8c3b19";
 const TERMINAL_HELD = "a3f8d061-9c2e-4b74-8d15-e7b0c4a92f58";
 
 const SESSIONS: DemoSession[] = [
@@ -363,6 +364,11 @@ const SESSIONS: DemoSession[] = [
   { id: "8a4d0f62-c9e1-4b37-a2d5-6f3b8e0c7a94", project: "atelier-web", flow: "free", phase: "stopped", age: 14400, isClosed: true,
     request: "Essayer Vite 6 sur le front", error: "npm ci : ERESOLVE, impossible de résoudre la dépendance @vitejs/plugin-react",
     model: SONNET, effort: "low", perms: "default", blockers: ["not-done", "dirty-files"], files: ["web/package.json"] },
+  // sessions-live FR-254: stopped by the usage limit, its resume planned (`quotaResumes` below); « Quota atteint » once the CLI
+  // mode is on, « Arrêtée » while it is off.
+  { id: QUOTA_WAITING, project: "ledger-api", flow: "free", phase: "stopped", age: 240, origin: "cli",
+    request: "Rapprocher les virements du mois avec les factures", error: "rate_limit",
+    model: OPUS, effort: "high", perms: "auto", blockers: ["not-done"] },
   { id: STATS_DEVELOPER, project: "selo-ops", worktree: "stats", isWorktreeGone: true, flow: "blueprint", skill: "build", phase: "job-done", age: 260000, isClosed: true,
     request: ".planning/blueprints/2026-11-01-stats.md", blueprint: "2026-11-01-stats", model: OPUS, effort: "high", perms: "auto", blockers: [],
     recap: "Page « Statistiques » livrée : les sessions de la semaine, api puis web, prête à merger.",
@@ -391,7 +397,7 @@ const SESSIONS: DemoSession[] = [
     trail: [[300, null, null, null, "working"], [150, null, null, null, "awaiting-answer"], [90, null, null, null, "working"]],
     commits: [{ sha: "e4a90c2", subject: TRAIN_LANDED[0].subject, ago: 200 }] },
   { id: STATS_LANDING, project: "selo-ops", flow: "free", phase: "job-done", age: 259000, isClosed: true, origin: "cli",
-    request: "Land the worktree stats on the base branch, following the sections « Who lands » and « Where commits go » of selo-flow's reference/rules.md", model: SONNET, effort: "medium", perms: "auto", blockers: [],
+    request: "Land the worktree stats on the base branch, following the sections « Who lands » of selo-flow's reference/rules-landing.md and « Where commits go » of its reference/rules-commits.md", model: SONNET, effort: "medium", perms: "auto", blockers: [],
     recap: "Worktree stats mergé sur main en v0.5, worktree et branche supprimés.",
     commits: [{ sha: STATS_PR_SHA, subject: "feat(stats): statistics page" }] },
   // `project` BR-11: the session that developed the open « landed-prs » PR (its landing entry « Prêt »).
@@ -975,6 +981,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   await appSettings.write("queuedReplies", {
     [REFERENCES]: [{ id: "c4f7a1d8-2e5b-4936-8d0a-6b9e3c1f7a52", prompt: `Reprends aussi #11 et #7, puis ce que @${REFERENCES_TWIN} et @${SYNC_DONE} ont déjà corrigé ; laisse #404 de côté.`, attachments: [], queuedAt: at(20) }],
   });
+  // `session` BR-116: its reset two hours away.
+  await appSettings.write("quotaResumes", { [QUOTA_WAITING]: { runId: `${QUOTA_WAITING}:1`, resetsAt: at(-7200), isOver: false } });
   // `session` BR-47: the statistics PR's landing, recorded at its launch with the session that developed it.
   await createSessionLandingRepository(db).save({
     sessionId: STATS_LANDING, worktree: "stats", worktreePath: worktreeRootOf("selo-ops", "stats"), sha: realShas.get(STATS_PR_SHA) ?? STATS_PR_SHA,

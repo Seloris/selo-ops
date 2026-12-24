@@ -1,9 +1,10 @@
+import '../plugins/selo-flow/tests/long-temp.mjs'
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Never the person's Claude Code: its plugin files read from an empty folder, its program this very `node`, which runs
@@ -88,6 +89,254 @@ test('a failed build records its exit code and last lines, cleared by the next s
     assert.equal(s.run().status, 0)
     assert.equal(s.state().pending.web, undefined)
   } finally { s.done() }
+})
+
+// A scratch repository with api and web, their node_modules there; the `npm` and `npx` of its PATH are a fake that notes
+// each call, then runs the component's own `on-install.mjs` or `on-build.mjs`, none succeeding at once. No desktop folder.
+function builds() {
+  const dir = mkdtempSync(join(tmpdir(), 'rebuild-'))
+  const write = (f, text) => {
+    mkdirSync(join(dir, f, '..'), { recursive: true })
+    writeFileSync(join(dir, f), text)
+  }
+  write('scripts/rebuild-dist.mjs', readFileSync(new URL('rebuild-dist.mjs', import.meta.url)))
+  write('VERSION', '0.5\n')
+  write('.gitignore', '.claude/\nnode_modules/\nbin/\ncalls\nseen-*\n')
+  write('bin/fake.mjs', `import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { basename } from 'node:path'
+import { pathToFileURL } from 'node:url'
+const args = process.argv.slice(2)
+const isInstall = args[0] === 'install'
+appendFileSync('../calls', basename(process.cwd()) + ' ' + (isInstall ? args.join(' ') : 'build') + '\\n')
+const hook = isInstall ? 'on-install.mjs' : 'on-build.mjs'
+if (existsSync(hook)) await import(pathToFileURL(hook).href)
+if (isInstall) {
+  mkdirSync('node_modules', { recursive: true })
+  writeFileSync('node_modules/.package-lock.json', '')
+}
+`)
+  for (const name of ['npm', 'npx']) {
+    write(`bin/${name}.cmd`, '@node "%~dp0fake.mjs" %*\r\n')
+    write(`bin/${name}`, '#!/bin/sh\nexec node "$(dirname "$0")/fake.mjs" "$@"\n')
+    chmodSync(join(dir, 'bin', name), 0o755)
+  }
+  for (const name of ['api', 'web']) {
+    write(`${name}/package-lock.json`, '1')
+    write(`${name}/node_modules/.package-lock.json`, '')
+  }
+  // `Path` on Windows: a second key beside it would be ignored.
+  const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH')
+  const env = { ...envWith(emptyConfig), [pathKey]: join(dir, 'bin') + delimiter + process.env[pathKey] }
+  const git = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, encoding: 'utf8' }).stdout.trim()
+  const commit = () => {
+    git('add', '.')
+    git('commit', '-q', '-m', 'c')
+    return git('rev-parse', 'HEAD')
+  }
+  git('init', '-q', '-b', 'main')
+  const read = (f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '')
+  return {
+    write, commit, read,
+    path: (f) => join(dir, f),
+    // A lockfile landed a minute after the last install.
+    lock: (name, text) => {
+      write(`${name}/package-lock.json`, text)
+      const old = new Date(Date.now() - 60_000)
+      utimesSync(join(dir, name, 'node_modules/.package-lock.json'), old, old)
+    },
+    remove: (f) => rmSync(join(dir, f), { recursive: true }),
+    run: (...args) => assert.equal(spawnSync('node', ['scripts/rebuild-dist.mjs', '--run', ...args], { cwd: dir, env, encoding: 'utf8' }).status, 0),
+    calls: (name) => read('calls').split('\n').filter((l) => l.startsWith(`${name} `)).map((l) => l.slice(name.length + 1)),
+    state: () => JSON.parse(read('.claude/local/rebuild-state.json')),
+    log: () => read('.claude/local/rebuild.log'),
+    done: () => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }),
+  }
+}
+
+test('a changed lockfile: its packages installed, then the build, the other component left alone', () => {
+  const s = builds()
+  try {
+    s.commit()
+    s.run()
+    assert.deepEqual([s.calls('api'), s.calls('web')], [['build'], ['build']], 'nothing to install')
+    s.lock('web', '2')
+    const head = s.commit()
+    s.run()
+    assert.deepEqual([s.calls('api'), s.calls('web')], [['build'], ['build', 'install --no-save', 'build']])
+    assert.equal(s.state().web, head)
+    assert.equal(s.state().pending.web, undefined)
+    s.run()
+    assert.equal(s.calls('web').length, 3, 'nothing run again')
+  } finally { s.done() }
+})
+
+test('packages already installed by hand are not installed again; a component with none gets them', () => {
+  const s = builds()
+  try {
+    s.commit()
+    s.run()
+    s.lock('web', '2')
+    s.write('web/node_modules/.package-lock.json', '2')
+    s.write('api/a.ts', '')
+    s.remove('api/node_modules')
+    s.commit()
+    s.run()
+    assert.deepEqual([s.calls('api'), s.calls('web')], [['build', 'install --no-save', 'build'], ['build', 'build']])
+  } finally { s.done() }
+})
+
+test('an install that fails: the target waits with its output, its build not run, the other built; the next one clears it', () => {
+  const s = builds()
+  try {
+    const first = s.commit()
+    s.run()
+    s.lock('web', '2')
+    s.write('web/on-install.mjs', "console.error('npm error code E404'); process.exit(7)")
+    s.write('api/a.ts', '')
+    const head = s.commit()
+    s.run()
+    assert.deepEqual(s.calls('web'), ['build', 'install --no-save'])
+    const { pending, api, web } = s.state()
+    assert.deepEqual([api, web], [head, first])
+    assert.equal(pending.web.reason, 'install')
+    assert.equal(pending.web.failure.exitCode, 7)
+    assert.deepEqual(pending.web.failure.lines, ['npm error code E404'])
+    assert.match(s.log(), /npm error code E404\n\S+ web: skipped/)
+    s.write('web/on-install.mjs', '')
+    s.run()
+    assert.equal(s.state().pending.web, undefined)
+    assert.equal(s.state().web, head)
+  } finally { s.done() }
+})
+
+test('--force installs what a lockfile changed, and nothing when the packages are current', () => {
+  const s = builds()
+  try {
+    s.commit()
+    s.run()
+    s.lock('web', '2')
+    s.commit()
+    s.run('--force')
+    assert.deepEqual([s.calls('api'), s.calls('web')], [['build', 'build'], ['build', 'install --no-save', 'build']])
+    s.run('--force')
+    assert.deepEqual(s.calls('web').slice(3), ['build'])
+  } finally { s.done() }
+})
+
+test("--force writes the api's dist whole again: what tsc remembers of its last build is removed, never by a plain run", () => {
+  const s = builds()
+  try {
+    s.write('api/dist/.tsbuildinfo', 'x')
+    s.write('api/dist/a.js', 'x')
+    s.commit()
+    s.run()
+    assert.equal(s.read('api/dist/.tsbuildinfo'), 'x')
+    s.run('--force')
+    assert.deepEqual([s.read('api/dist/.tsbuildinfo'), s.read('api/dist/a.js')], ['', 'x'])
+  } finally { s.done() }
+})
+
+test('a lockfile landed during an install is installed too', () => {
+  const s = builds()
+  try {
+    s.commit()
+    s.run()
+    s.lock('web', '2')
+    s.write('web/on-install.mjs', "import { readFileSync, writeFileSync } from 'node:fs'\nif (readFileSync('package-lock.json', 'utf8') === '2') writeFileSync('package-lock.json', '3')")
+    s.commit()
+    s.run()
+    assert.deepEqual(s.calls('web'), ['build', 'install --no-save', 'install --no-save', 'build'])
+  } finally { s.done() }
+})
+
+// Each build waits for the other to have started: one after the other, the first would give up.
+const meet = (own, other) => `import { existsSync, writeFileSync } from 'node:fs'
+writeFileSync('../seen-${own}', '')
+const end = Date.now() + 15_000
+while (!existsSync('../seen-${other}')) {
+  if (Date.now() > end) { console.error('${other} never started'); process.exit(9) }
+  await new Promise((r) => setTimeout(r, 20))
+}
+`
+
+test('api and web are built side by side; the one that fails leaves the other done, their output apart in the log', () => {
+  const s = builds()
+  try {
+    s.write('api/on-build.mjs', `${meet('api', 'web')}console.log('api one'); await new Promise((r) => setTimeout(r, 200)); console.log('api two'); process.exit(2)`)
+    s.write('web/on-build.mjs', `${meet('web', 'api')}console.log('web one'); await new Promise((r) => setTimeout(r, 200)); console.log('web two')`)
+    const head = s.commit()
+    s.run()
+    const { pending, versions, api, web } = s.state()
+    assert.deepEqual([api, web, versions], [undefined, head, { web: '0.5' }])
+    assert.equal(pending.web, undefined)
+    assert.equal(pending.api.reason, 'failed')
+    assert.equal(pending.api.failure.exitCode, 2)
+    assert.deepEqual(pending.api.failure.lines, ['api one', 'api two'])
+    assert.match(s.log(), /api one\napi two\n\S+ api: FAILED \(exit 2\)/)
+    assert.match(s.log(), /web one\nweb two\n\S+ web: done/)
+  } finally { s.done() }
+})
+
+// The first web build lands a commit that changes the api, whose hook runs the script; `more` runs in that build too.
+const landing = (more = '') => `import { existsSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+if (!existsSync('../seen-landing')) {
+  writeFileSync('../seen-landing', '')
+  writeFileSync('../api/landed.ts', '')
+  spawnSync('git', ['add', '.'], { cwd: '..' })
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'landed'], { cwd: '..' })
+  ${more}
+  spawnSync('node', ['scripts/rebuild-dist.mjs', '--run'], { cwd: '..' })
+}
+`
+
+test('a landing during the builds: one more round, on its commit, for what it changed alone', () => {
+  const s = builds()
+  try {
+    s.write('web/on-build.mjs', landing())
+    const first = s.commit()
+    s.run()
+    assert.deepEqual([s.calls('api'), s.calls('web')], [['build', 'build'], ['build']])
+    assert.equal(s.state().web, first)
+    assert.notEqual(s.state().api, first)
+    assert.equal(s.read('.claude/local/rebuild.pending') + s.read('.claude/local/rebuild.lock'), '')
+  } finally { s.done() }
+})
+
+test('a landing that holds the rebuild during the builds: no other round, the call kept for its end', () => {
+  const s = builds()
+  try {
+    s.write('web/on-build.mjs', landing("writeFileSync('../.claude/local/rebuild.hold', '')"))
+    const first = s.commit()
+    s.run()
+    assert.deepEqual([s.calls('api'), s.calls('web')], [['build'], ['build']])
+    assert.equal(s.state().api, first)
+    assert.ok(existsSync(s.path('.claude/local/rebuild.pending')))
+    assert.ok(!existsSync(s.path('.claude/local/rebuild.lock')))
+  } finally { s.done() }
+})
+
+// The real npm, offline: a lockfile behind its package.json, which a plain `npm install` would rewrite.
+test('`npm install --no-save` installs what package.json names and leaves the lockfile as it is', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rebuild-'))
+  try {
+    mkdirSync(join(dir, 'dep'))
+    writeFileSync(join(dir, 'dep/package.json'), JSON.stringify({ name: 'dep', version: '1.0.0' }))
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0', dependencies: { dep: 'file:dep' } }))
+    const lock = JSON.stringify({ name: 'app', version: '1.0.0', lockfileVersion: 3, requires: true, packages: { '': { name: 'app', version: '1.0.0' } } })
+    writeFileSync(join(dir, 'package-lock.json'), lock)
+    const npm = spawnSync('npm install --no-save', { cwd: dir, shell: true, encoding: 'utf8', env: { ...process.env, npm_config_offline: 'true', npm_config_audit: 'false' } })
+    assert.equal(npm.status, 0, npm.stderr)
+    assert.ok(existsSync(join(dir, 'node_modules/dep/package.json')))
+    assert.equal(readFileSync(join(dir, 'package-lock.json'), 'utf8'), lock)
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) }
+})
+
+// Kept elsewhere, tsc would emit nothing into a `dist` removed since.
+test("tsc's incremental state of the api lies in the folder it describes", () => {
+  const { compilerOptions } = JSON.parse(readFileSync(new URL('../api/tsconfig.build.json', import.meta.url), 'utf8'))
+  assert.equal(compilerOptions.incremental, true)
+  assert.match(compilerOptions.tsBuildInfoFile, new RegExp(`^${compilerOptions.outDir}/`))
 })
 
 // `project` BR-43: a scratch checkout holding the « selo » marketplace (p developed in 1.10.0) and a config folder where p

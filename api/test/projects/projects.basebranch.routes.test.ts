@@ -5,7 +5,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { baseBranchResponseSchema, prFilesResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { buildExportSheet, buildProjectFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, initRepository } from "../setup.js";
 
 // `workbench` FR-58, `project` BR-15: the base branch read from the base checkout's selo.yaml, chosen among its local
 // branches and written there alone. A real repository: the branches and the committed manifest are git's.
@@ -28,8 +28,7 @@ describe("base branch", () => {
   const newRepo = ({ withManifest = true } = {}) => {
     const root = slash(ctx.code.folder("ledger"));
     const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-    git("init", "-q", "-b", "main");
-    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as [string, string][]) git("config", key, value);
+    initRepository(root);
     writeFileSync(join(root, withManifest ? "selo.yaml" : "a.txt"), MANIFEST);
     git("add", "--", withManifest ? "selo.yaml" : "a.txt");
     git("commit", "-q", "-m", "chore: start");

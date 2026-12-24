@@ -7,8 +7,8 @@ import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx"
 import { lastFailureText, pendingTitle, unblockCommand, type PendingBuild } from "../data/pendingBuild.ts";
 import styles from "./PendingBuildBanner.module.css";
 
-// `app` FR-22: one line per target left behind, in amber (skipped) or red (failed, its last failure unfolded on a click),
-// with the command that unblocks it; no dismiss.
+// `app` FR-22: one line per target left behind, in amber (skipped, its install failed) or red (failed), its last failure
+// unfolded on a click, with the command that unblocks it; no dismiss.
 export function PendingBuildBanner({ builds }: { builds: PendingBuild[] }) {
   // « depuis » gains its day once midnight has passed.
   const now = useNow(60_000);

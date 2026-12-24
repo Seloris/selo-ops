@@ -45,8 +45,10 @@ export const blueprintSchema = z
     sheets: z.array(z.string()),
     components: z.array(z.string()),
     state: blueprintStateSchema,
-    delta: z.array(z.object({ sheet: z.string(), op: z.string(), id: z.string(), text: z.string() })),
-    decisions: z.array(z.string()),
+    // Those of its header, then the others its delta names.
+    touchedSheets: z.array(z.string()),
+    // Its delta's lines in figures; the lines and its decisions are read apart (`BlueprintDetail`), nine tenths of the list otherwise.
+    delta: z.object({ added: z.number().int(), changed: z.number().int(), removed: z.number().int() }),
     // `project` BR-03: empty for a legacy blueprint.
     stages: z.array(z.object({ number: z.number().int(), component: z.string(), commit: z.string(), sha: z.string().nullable(), isDone: z.boolean() })),
     isReviewDone: z.boolean(),
@@ -59,6 +61,17 @@ export const blueprintSchema = z
     modifiedAt: z.string().nullable(),
   })
   .meta({ id: "Blueprint" });
+
+// projects FR-11, FR-12: what a panel shows of a blueprint and the list leaves out.
+export const blueprintDetailSchema = z
+  .object({
+    name: z.string(),
+    delta: z.array(z.object({ sheet: z.string(), op: z.string(), id: z.string(), text: z.string() })),
+    // Its Business decisions, as written.
+    decisions: z.array(z.string()),
+  })
+  .meta({ id: "BlueprintDetail" });
+export type BlueprintDetail = z.infer<typeof blueprintDetailSchema>;
 
 // sessions-live FR-50: a mockup to build.
 export const mockupSchema = z
@@ -126,6 +139,7 @@ export const projectSchema = z
 export const projectsResponseSchema = z.object({ projects: z.array(projectSchema) }).meta({ id: "ProjectsResponse" });
 
 export const projectParamsSchema = z.object({ id: z.string().min(1) });
+export const blueprintParamsSchema = z.object({ id: z.string().min(1), name: z.string().min(1) });
 export const projectFileQuerySchema = z.object({ path: z.string().min(1) });
 // `project` BR-42: kept as typed, never trimmed.
 export const projectScratchpadSchema = z.object({ text: z.string().max(20_000) }).meta({ id: "ProjectScratchpad" });
@@ -482,6 +496,17 @@ registry.registerPath({
 
 registry.registerPath({
   method: "get",
+  path: "/v1/projects/{id}/blueprints/{name}",
+  summary: "A blueprint's spec delta and Business decisions, which the projects list leaves out",
+  request: { params: blueprintParamsSchema },
+  responses: {
+    200: { description: "The blueprint's detail", content: { "application/json": { schema: blueprintDetailSchema } } },
+    404: problem("No such project, or no such blueprint in its checkouts"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
   path: "/v1/projects/{id}/file",
   summary: "The raw Markdown of a planning file the export lists for the project, or its ideas or technical debt",
   request: { params: projectParamsSchema, query: projectFileQuerySchema },
@@ -571,7 +596,7 @@ registry.registerPath({
     201: { description: "The landing session started", content: { "application/json": { schema: launchedSessionSchema } } },
     400: problem("Not a worktree name"),
     404: problem("No such project, or no entry for that worktree"),
-    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test), « File de test » unknown, the project's settings file unreadable (test_queue_unreadable), a branch under test in the checkout (branch_under_test), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)"),
+    409: problem("An entry being landed (landing_not_ready), orphan (landing_orphan), held by its review (landing_held) or by a launched guided review (landing_guided_review), waiting for its test (landing_awaiting_test), « File de test » unknown, the project's settings file unreadable (test_queue_unreadable), a branch under test in the checkout (branch_under_test), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)"),
     502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
     504: problem("Claude Code did not return within 30 s (launch_timeout)"),
   },

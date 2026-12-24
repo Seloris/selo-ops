@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { parseWorktrees } from "../../src/features/projects/projects.cleanup.js";
+import { sessionLandings } from "../../src/features/sessions/sessions.table.js";
 import { cleanupPreviewSchema, cleanupResultSchema } from "../../src/features/projects/projects.schema.js";
 import { buildExportSheet, buildProjectFile, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, initRepository } from "../setup.js";
 
 // `workbench` FR-59, `project` BR-16: the worktrees whose work landed, listed and removed with their branches. A real
 // repository and real worktrees: git's record and refusals are what these routes rely on.
@@ -28,8 +29,7 @@ describe("worktree cleanup routes", () => {
   const newRepo = (name: string) => {
     const root = slash(ctx.code.folder(name));
     const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-    git("init", "-q", "-b", "main");
-    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as [string, string][]) git("config", key, value);
+    initRepository(root);
     const commit = (cwd: string, subject: string, file: string, content: string) => {
       writeFileSync(join(cwd, file), content);
       execFileSync("git", ["add", "--", file], { cwd });
@@ -137,6 +137,28 @@ describe("worktree cleanup routes", () => {
     expect(worktrees).toEqual([]);
   });
 
+  it("lists the worktrees of a train that changed one file, each landed with the other's change, and not before its landing is recorded", async () => {
+    // Arrange
+    const repo = newRepo("ledger");
+    repo.commit(repo.root, "chore: list", "list.txt", "a\nb\nc\nd\ne\n");
+    const [tags, sizes] = [repo.worktree("tags"), repo.worktree("sizes")];
+    repo.commit(tags, "feat(home): tags", "list.txt", "A\nb\nc\nd\ne\n");
+    repo.commit(sizes, "feat(home): sizes", "list.txt", "a\nb\nc\nd\nE\n");
+    repo.commit(repo.root, "feat(home): tags", "list.txt", "A\nb\nc\nd\ne\n");
+    repo.commit(repo.root, "feat(home): sizes", "list.txt", "A\nb\nc\nd\nE\n");
+    const minutes = (n: number) => new Date(Date.now() + n * 60_000);
+    ctx.seed.session(buildSessionFile({ sessionId: "land-1", root: repo.root, status: "ended", writtenAt: minutes(1).toISOString() }));
+    const before = await preview(repo.id);
+    await ctx.db.insert(sessionLandings).values([tags, sizes].map((path, i) => ({ sessionId: "land-1", worktree: ["tags", "sizes"][i]!, worktreePath: path, sha: repo.git("rev-parse", "--short", `wt-${["tags", "sizes"][i]!}`), subject: `feat(home): ${["tags", "sizes"][i]!}`, linkedAt: minutes(-1) })));
+
+    // Act
+    const after = await preview(repo.id);
+
+    // Assert
+    expect(before.map((w) => w.worktree)).toEqual(["tags"]);
+    expect(after.map((w) => [w.worktree, w.skip])).toEqual([["sizes", null], ["tags", null]]);
+  });
+
   it("lists a worktree whose changelog fragment its landing folded, not one whose fragment is gone without its entry", async () => {
     // Arrange
     const repo = newRepo("ledger");
@@ -209,6 +231,27 @@ describe("worktree cleanup routes", () => {
       const projects = await request(ctx.app).get("/v1/projects");
       const project = (projects.body as { projects: { id: string; autoCleanup: unknown }[] }).projects.find((p) => p.id === repo.id);
       expect(project?.autoCleanup).toMatchObject({ removedCount: 1, at: "2026-01-01T00:00:00.000Z" });
+    });
+
+    it("removes an empty folder git lists as no worktree once unchanged for an hour, never a younger one, one that holds something nor one a session is open in", async () => {
+      // Arrange
+      const repo = newRepo("ledger");
+      const now = ctx.clock.now().getTime() / 1000;
+      const folder = (name: string, ageMinutes: number, file?: string) => {
+        const path = `${repo.root}/.claude/worktrees/${name}`;
+        mkdirSync(path, { recursive: true });
+        if (file !== undefined) writeFileSync(join(path, file), "kept\n");
+        utimesSync(path, now - ageMinutes * 60, now - ageMinutes * 60);
+        return path;
+      };
+      const [empty, young, full, open] = [folder("empty", 60), folder("young", 1), folder("full", 120, "notes.txt"), folder("open", 120)] as const;
+      ctx.seed.session(buildSessionFile({ root: open, status: "live" }));
+
+      // Act
+      await ctx.app.worktreeSweep().tick();
+
+      // Assert
+      expect([empty, young, full, open].map(existsSync)).toEqual([false, true, true, true]);
     });
 
     it("removes nothing while its switch is off, and waits 10 minutes before the project's next pass", async () => {

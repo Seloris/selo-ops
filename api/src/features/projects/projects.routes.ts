@@ -5,7 +5,7 @@ import type { LandService } from "./projects.land.js";
 import type { BaseBranchService } from "./projects.basebranch.js";
 import type { CleanupService } from "./projects.cleanup.js";
 import type { ProjectAddService } from "./projects.add.js";
-import { addProjectSchema, cleanupRequestSchema, folderCheckQuerySchema, landingChoiceSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, migrationsDoneSchema, projectFileQuerySchema, projectParamsSchema, projectScratchpadSchema, reportProblemSchema, saveBaseBranchSchema, seloUpdateSchema } from "./projects.schema.js";
+import { addProjectSchema, blueprintParamsSchema, cleanupRequestSchema, folderCheckQuerySchema, landingChoiceSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, migrationsDoneSchema, projectFileQuerySchema, projectParamsSchema, projectScratchpadSchema, reportProblemSchema, saveBaseBranchSchema, seloUpdateSchema } from "./projects.schema.js";
 import type { ProjectScratchpadService } from "./projects.scratchpad.js";
 import type { ProjectService } from "./projects.service.js";
 import type { TestQueueService } from "./projects.testqueue.js";
@@ -22,6 +22,7 @@ const migrationsDone = { params: projectParamsSchema, body: migrationsDoneSchema
 const landingChoice = { params: landingParamsSchema, body: landingChoiceSchema };
 const landed = { params: projectParamsSchema, query: landedPrsQuerySchema };
 const landedPr = { params: landedPrParamsSchema };
+const blueprint = { params: blueprintParamsSchema };
 const train = { params: projectParamsSchema, body: launchTrainSchema };
 const saveScratchpad = { params: projectParamsSchema, body: projectScratchpadSchema };
 const saveBase = { params: projectParamsSchema, body: saveBaseBranchSchema };
@@ -38,6 +39,10 @@ export function projectsRoutes({ projects, journal, settingsOverview, scratchpad
   });
   router.get("/v1/deliveries", async (_req, res) => {
     res.json(await journal.deliveries());
+  });
+  router.get("/v1/projects/:id/blueprints/:name", validate(blueprint), (_req, res) => {
+    const { params } = inputOf<typeof blueprint>(res);
+    res.json(projects.blueprint(params.id, params.name));
   });
   router.get("/v1/projects/:id/file", validate(file), async (_req, res) => {
     const { params, query } = inputOf<typeof file>(res);

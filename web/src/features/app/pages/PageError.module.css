@@ -1,0 +1,13 @@
+.page {
+  padding: 40px 24px 64px;
+}
+
+.text {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 16px 16px 40px;
+  }
+}

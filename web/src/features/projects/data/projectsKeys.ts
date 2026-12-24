@@ -10,6 +10,7 @@ export const projectsKeys = {
   // sessions-live FR-234: the « Bloc-notes » window's text.
   scratchpad: (projectId: string) => [...projectsKeys.all, "scratchpad", projectId] as const,
   file: (projectId: string, path: string) => [...projectsKeys.all, "file", projectId, path] as const,
+  blueprint: (projectId: string, name: string) => [...projectsKeys.all, "blueprint", projectId, name] as const,
   changelog: (projectId: string) => [...projectsKeys.all, "changelog", projectId] as const,
   // Keyed on the file's text, so that the links are read again only when it changes.
   changelogLinks: (projectId: string, text: string) => [...projectsKeys.all, "changelogLinks", projectId, text] as const,

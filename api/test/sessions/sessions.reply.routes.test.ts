@@ -23,7 +23,7 @@ describe("POST /v1/sessions/:id/reply", () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
 
   beforeAll(async () => {
-    // The stop's end is polled 5 times every 10 ms here, instead of 40 times every 500 ms.
+    // The stop's end is polled 5 times every 10 ms here, instead of 200 times every 100 ms.
     ctx = await createTestContext({ replyStopPoll: { intervalMs: 10, attempts: 5 } });
   });
 
@@ -677,6 +677,36 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(codeOf(res)).toBe("stop_not_landed");
     expect(ctx.stops).toEqual([JOB_ID]);
     expect(ctx.resumes).toEqual([]);
+  });
+
+  it("resumes only a while after the process ended, however often its end is checked", async () => {
+    // Arrange
+    const settled = await createTestContext({ replyStopPoll: { intervalMs: 5, attempts: 5, settleMs: 150 } });
+    await request(settled.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+    const run = buildRun({ phase: "awaiting-commit" });
+    const file = buildSessionFile({ current: run });
+    settled.seed.session(file);
+    await createSessionLinkRepository(settled.db).saveMany([{ sessionId: file.sessionId, origin: "cli", jobId: JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
+    settled.seed.running(buildRunningStatusFile({ sessionId: file.sessionId, kind: "bg", jobId: JOB_ID, bridgeSessionId: BRIDGE_ID, status: "idle" }));
+    let endedAt = 0;
+    settled.answerStop(() => {
+      settled.clearStatus();
+      endedAt = performance.now();
+      return Promise.resolve();
+    });
+    let resumedAt = 0;
+    settled.answerResume((input) => {
+      resumedAt = performance.now();
+      return Promise.resolve({ id: NEW_JOB_ID, sessionId: input.sessionId });
+    });
+
+    // Act
+    const res = await request(settled.app).post(`/v1/sessions/${file.sessionId}/reply`).send({ prompt: "Oui, commit", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(204);
+    // A timer may fire a hair early.
+    expect(resumedAt - endedAt).toBeGreaterThan(140);
   });
 
   it("returns 502 stop_failed and resumes nothing when Claude Code's stop fails", async () => {

@@ -7,9 +7,9 @@ import type { ExportBlueprint, ExportSheet, OpsExportReader, ProjectFile, Sessio
 import { baseBranchOf, MANIFEST_FILE } from "./projects.manifest.js";
 import { headBranch } from "./projects.home.js";
 import type { LandedReader } from "./projects.landed.js";
-import type { PlanningReader } from "./projects.planning.js";
+import type { CheckoutReader, PlanningReader } from "./projects.planning.js";
 import type { SlotReader } from "./projects.slots.js";
-import type { AutoCleanup, Blueprint, Idea, LandingEntry, Mockup, Project, ProjectSlot, ProjectFileResponse, ProjectsResponse, SpecSheet } from "./projects.schema.js";
+import type { AutoCleanup, Blueprint, BlueprintDetail, Idea, LandingEntry, Mockup, Project, ProjectSlot, ProjectFileResponse, ProjectsResponse, SpecSheet } from "./projects.schema.js";
 
 export const IDEAS_FILE = ".planning/ideas.md";
 export const DEBT_FILE = ".planning/technical-debt.md";
@@ -49,7 +49,7 @@ function groupCheckouts(files: ProjectFile[]): Checkouts[] {
 }
 
 // `project` BR-15: the base checkout's manifest, read on each request, the export's copy only when it cannot be read.
-const baseBranchIn = (base: ProjectFile, planning: PlanningReader) => baseBranchOf(planning.read(base.root, MANIFEST_FILE)) ?? base.baseBranch ?? null;
+const baseBranchIn = (base: ProjectFile, read: CheckoutReader) => baseBranchOf(read(MANIFEST_FILE)) ?? base.baseBranch ?? null;
 
 // `project` BR-04: a folder with no sheet nor blueprint read, and no manifest read cleanly, is no project of Selo Ops:
 // listed nowhere, its sessions shown on Sessions live alone.
@@ -59,7 +59,7 @@ const hasPlanningOf = (f: ProjectFile) => f.sheets.length > 0 || f.blueprints.le
 const touching = (s: ExportSheet, blueprints: Blueprint[]) => {
   const key = s.component ? `${s.component}/${s.slug}` : s.slug;
   return blueprints
-    .filter((b) => b.state !== "done" && b.state !== "legacy" && (b.sheets.includes(key) || b.delta.some((d) => d.sheet === key)))
+    .filter((b) => b.state !== "done" && b.state !== "legacy" && b.touchedSheets.includes(key))
     .map((b) => b.name);
 };
 
@@ -85,6 +85,7 @@ const toSheet = (s: ExportSheet, blueprints: Blueprint[], text: string | null): 
 });
 
 function toBlueprint(b: ExportBlueprint, worktreeBranch: string | null, sessionIds: string[]): Blueprint {
+  const countOp = (op: string) => b.delta.filter((d) => d.op === op).length;
   return {
     name: b.name,
     file: b.file,
@@ -92,8 +93,8 @@ function toBlueprint(b: ExportBlueprint, worktreeBranch: string | null, sessionI
     sheets: b.sheets,
     components: b.components,
     state: b.state,
-    delta: b.delta,
-    decisions: b.decisions ?? [],
+    touchedSheets: [...new Set([...b.sheets, ...b.delta.map((d) => d.sheet)])],
+    delta: { added: countOp("+"), changed: countOp("~"), removed: countOp("-") },
     // `project` BR-03.
     stages: b.state === "legacy" ? [] : b.stages.map((s) => ({ number: s.number, component: s.component, commit: s.commit, sha: s.sha ?? null, isDone: s.done })),
     isReviewDone: b.progress.reviewDone,
@@ -103,6 +104,14 @@ function toBlueprint(b: ExportBlueprint, worktreeBranch: string | null, sessionI
     worktreeBranch,
     modifiedAt: b.modifiedAt ?? null,
   };
+}
+
+// `project` BR-01: the base checkout's blueprints, then those a worktree alone holds, with its branch.
+function blueprintsOf({ base, worktrees }: Checkouts): { b: ExportBlueprint; branch: string | null }[] {
+  const baseNames = new Set(base.blueprints.map((b) => b.name));
+  const worktreeOnly = worktrees.flatMap((w) => w.blueprints.filter((b) => !baseNames.has(b.name)).map((b) => ({ b, branch: w.branch ?? null })));
+  // Two worktrees holding the same new blueprint: the first one listed wins.
+  return [...base.blueprints.map((b) => ({ b, branch: null })), ...worktreeOnly].filter(({ b }, i, all) => all.findIndex((x) => x.b.name === b.name) === i);
 }
 
 // sessions-live FR-50: the base checkout's validated mockups no commit holds yet, then a worktree's validated ones,
@@ -169,13 +178,8 @@ function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: 
   const roots = new Set([base, ...worktrees].map((f) => norm(f.root)));
   const sessions = liveSessions.filter((s) => roots.has(norm(s.root)));
   const sessionsOn = (name: string) => sessions.filter((s) => s.current?.blueprint === name).map((s) => s.sessionId);
-  const baseNames = new Set(base.blueprints.map((b) => b.name));
-  const worktreeOnly = worktrees.flatMap((w) =>
-    w.blueprints.filter((b) => !baseNames.has(b.name)).map((b) => ({ b, branch: w.branch ?? null })),
-  );
-  const blueprints = [...base.blueprints.map((b) => ({ b, branch: null })), ...worktreeOnly]
-    // Two worktrees holding the same new blueprint: the first one listed wins.
-    .filter(({ b }, i, all) => all.findIndex((x) => x.b.name === b.name) === i)
+  const read = planning.at(base.root);
+  const blueprints = blueprintsOf(checkouts)
     .sort((x, y) => y.b.name.localeCompare(x.b.name))
     .map(({ b, branch }) => toBlueprint(b, branch, sessionsOn(b.name)));
   return {
@@ -183,18 +187,18 @@ function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: 
     name: base.manifest?.name ?? lastSegment(base.root),
     root: base.root,
     branch: base.branch ?? null,
-    baseBranch: baseBranchIn(base, planning),
+    baseBranch: baseBranchIn(base, read),
     seloVersion: base.manifest?.selo ?? null,
     feedVersion: base.selo ?? null,
     changedCount: base.changedCount ?? null,
     unpushedCount: base.unpushedCount ?? null,
     error: base.error ?? null,
     worktrees: worktrees.map((w) => ({ root: w.root, branch: w.branch ?? null, aheadCount: w.aheadCount ?? null, changedCount: w.changedCount ?? null })),
-    sheets: base.sheets.map((s) => toSheet(s, blueprints, planning.read(base.root, s.file))),
+    sheets: base.sheets.map((s) => toSheet(s, blueprints, read(s.file))),
     blueprints,
     mockups: mockupsOf(checkouts),
-    ideaCount: countItems(planning.read(base.root, IDEAS_FILE)),
-    debtCount: countItems(planning.read(base.root, DEBT_FILE)),
+    ideaCount: countItems(read(IDEAS_FILE)),
+    debtCount: countItems(read(DEBT_FILE)),
     landingCount: landings.length,
     landingReadyCount: landings.filter((e) => e.status === "ready" && !e.isOrphan).length,
     sessionIds: sessions.map((s) => s.sessionId),
@@ -287,6 +291,12 @@ export function createProjectService({
       const projects = groups.map((g) => toProject(g, live, planning, slots, landingsOf(g, landings, sessions).entries, lastAutoCleanup(keyOf(g.base.root))));
       return { projects: projects.sort((a, b) => a.name.localeCompare(b.name)) };
     },
+    // What the list leaves out of a blueprint: the one it names, in the same checkout.
+    blueprint: (id: string, name: string): BlueprintDetail => {
+      const found = blueprintsOf(groupOf(id).group).find(({ b }) => b.name === name);
+      if (found === undefined) throw new NotFoundError("Blueprint", name);
+      return { name, delta: found.b.delta, decisions: found.b.decisions ?? [] };
+    },
     // Only a file the export lists for the project, or its ideas, debt or changelog: never any path of the disk.
     readFile: async (id: string, path: string): Promise<ProjectFileResponse> => {
       const group = checkoutsOf().groups.find((g) => keyOf(g.base.root) === id);
@@ -378,7 +388,7 @@ export function createProjectService({
     // `workbench` FR-26, `project` BR-15: the base checkout and its base branch, null when neither its manifest nor the export gives one.
     baseOf: (id: string): { root: string; baseBranch: string | null } => {
       const { base } = groupOf(id).group;
-      return { root: base.root, baseBranch: baseBranchIn(base, planning) };
+      return { root: base.root, baseBranch: baseBranchIn(base, planning.at(base.root)) };
     },
     // stats FR-12: the folders of every listed project's worktrees, as the export lists them.
     worktreeRoots: (): string[] => checkoutsOf().groups.flatMap((g) => g.worktrees.map((w) => w.root)),

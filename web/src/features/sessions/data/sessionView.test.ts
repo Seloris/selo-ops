@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  withoutQuotaWait,
   isGuidedStep,
   agentOf,
   fullOf,
@@ -110,6 +111,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     workedMs: null,
     workingSince: null,
     autoCompactWindow: null,
+    quotaWait: null,
     touchedFiles: [],
     desktopLink: null,
     origin: null,
@@ -1290,5 +1292,26 @@ describe("the list's older archived sessions and a session whole", () => {
     expect(fullOf(row, whole)).toMatchObject({ state: "job-done", isRunListCut: true, trail });
     expect(fullOf(row, undefined)).toMatchObject({ trail: [], runs: [], subagents: [], runUsage: null });
     expect(fullOf(row, { ...whole, id: "b" }).trail).toEqual([]);
+  });
+});
+
+describe("withoutQuotaWait (sessions-live FR-254)", () => {
+  it("shows the session « Arrêtée » as soon as its resume is cancelled, the others untouched", () => {
+    // Arrange
+    const waiting = buildSession({ id: "a", state: "working", error: "rate_limit", quotaWait: { resetsAt: null } });
+    const other = buildSession({ id: "b", state: "working", quotaWait: { resetsAt: null } });
+
+    // Act
+    const sessions = withoutQuotaWait([waiting, other], "a");
+
+    // Assert
+    expect(sessions[0]).toEqual({ ...waiting, state: "stopped", quotaWait: null });
+    expect(sessions[1]).toBe(other);
+  });
+
+  it("leaves a session that no longer waits as it was read", () => {
+    const answered = buildSession({ id: "a", state: "working", quotaWait: null });
+
+    expect(withoutQuotaWait([answered], "a")[0]).toBe(answered);
   });
 });

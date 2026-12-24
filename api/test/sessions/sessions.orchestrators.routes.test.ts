@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
+import { LaunchError, type BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import type { ExportRun, PendingFile, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { AGENT_RESUME_TITLE, apiUrlLineOf, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
@@ -667,6 +667,57 @@ describe("orchestrator events", () => {
   });
 
   // `session` BR-71: a work chained after a child, held by Selo Ops and sent with that child's end.
+  // `session` BR-116: a run the usage limit stopped, whose session waits for the reset.
+  const cutByLimit = (): Partial<ExportRun> => ({ error: "rate_limit", updatedAt: ctx.clock.now().toISOString() });
+
+  describe("a child waiting for the quota's reset (`session` BR-116)", () => {
+    it("gives its orchestrator no event before the person gives up its resume", async () => {
+      // Arrange
+      const { child, watch } = await start("working");
+      move(child, "stopped", cutByLimit());
+      await watch.tick();
+      const during = await queued();
+
+      // Act
+      await request(ctx.app).delete(`/v1/sessions/${CHILD_ID}/quota-wait`).expect(204);
+      await watch.tick();
+
+      // Assert
+      expect(during).toEqual({});
+      expect((await queued())[ORCHESTRATOR_ID]).toEqual([expect.objectContaining({ sessionId: CHILD_ID, state: "stopped" })]);
+    });
+
+    it("keeps the work chained after it", async () => {
+      // Arrange
+      const { child, watch } = await start("working");
+      await request(ctx.app).post(`/v1/sessions/${ORCHESTRATOR_ID}/chained`).send({ afterSessionId: CHILD_ID, work: "Ajoute le filtre" }).expect(202);
+
+      // Act
+      move(child, "stopped", cutByLimit());
+      await watch.tick();
+
+      // Assert
+      const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorChains"));
+      expect(row?.value).toEqual({ [ORCHESTRATOR_ID]: [expect.objectContaining({ afterSessionId: CHILD_ID })] });
+      expect(await queued()).toEqual({});
+    });
+
+    it("keeps the events of an orchestrator waiting itself until it is resumed", async () => {
+      // Arrange
+      const { orchestrator, child, watch } = await start("working");
+      move(orchestrator, "stopped", cutByLimit());
+
+      // Act
+      move(child, "awaiting-answer");
+      await watch.tick();
+      await watch.tick();
+
+      // Assert
+      expect((await queued())[ORCHESTRATOR_ID]).toHaveLength(1);
+      expect(ctx.resumes).toEqual([]);
+    });
+  });
+
   describe("POST /v1/sessions/:id/chained", () => {
     const chain = (body: object, id = ORCHESTRATOR_ID) => request(ctx.app).post(`/v1/sessions/${id}/chained`).send(body);
     const chains = async () => {
@@ -759,7 +810,7 @@ describe("orchestrator events", () => {
     });
   });
 
-  // `session` BR-78, ticket #233: one queue per spec sheet, held by an open work or a work waiting in « File de merge ».
+  // `session` BR-78, ticket #233: one queue per spec sheet, held by an open work until it is registered in « File de merge ».
   describe("a launch's touches", () => {
     const WORKTREE = "tag-filter";
     const worktree = () => `${root}/.claude/worktrees/${WORKTREE}`;
@@ -768,13 +819,14 @@ describe("orchestrator events", () => {
       return (row?.value ?? {}) as Record<string, { afterSessionId: string; work: string; touches?: string[] }[]>;
     };
     // The landing entry selo wrote for the child's worktree (`project` BR-07), with git's own record of that worktree.
-    const entry = (status = "ready") => {
+    const entry = (status = "ready", sha = "a1b2c3d") => {
       mkdirSync(join(root, ".git", "worktrees", WORKTREE), { recursive: true });
       writeFileSync(join(root, ".git", "worktrees", WORKTREE, "gitdir"), `${worktree()}/.git\n`);
       mkdirSync(join(root, ".git", "selo", "landings"), { recursive: true });
-      writeFileSync(join(root, ".git", "selo", "landings", `${WORKTREE}.json`), JSON.stringify({ worktree: WORKTREE, path: worktree(), branch: WORKTREE, baseBranch: "main", sha: "a1b2c3d", subject: "feat(home): tag filter", body: "", files: ["src/a.ts"], changelog: null, blueprint: null, readyAt: "2026-01-01T10:00:00.000Z", status, reason: status === "failed" ? "conflict" : null }));
+      writeFileSync(join(root, ".git", "selo", "landings", `${WORKTREE}.json`), JSON.stringify({ worktree: WORKTREE, path: worktree(), branch: WORKTREE, baseBranch: "main", sha, subject: "feat(home): tag filter", body: "", files: ["src/a.ts"], changelog: null, blueprint: null, readyAt: "2026-01-01T10:00:00.000Z", status, reason: status === "failed" ? "conflict" : null }));
     };
-    const landed = () => rmSync(join(root, ".git", "selo", "landings", `${WORKTREE}.json`));
+    // The next session started is OTHER_ID.
+    const answerNext = () => ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-8e1d", sessionId: OTHER_ID }));
     // The orchestrator with one child working in its worktree, launched touching `home` and `todo`.
     const holding = async () => {
       await launchOrchestrator().expect(201);
@@ -831,41 +883,281 @@ describe("orchestrator events", () => {
       expect(ctx.launches).toHaveLength(2);
     });
 
-    it("gives the held launch back once its holder ended with nothing to land, its arguments whole", async () => {
+    it("keeps its sheets while it waits for the quota's reset (`session` BR-116)", async () => {
+      // Arrange
+      const { child, watch } = await holding();
+      move(child, "stopped", cutByLimit());
+      await watch.tick();
+
+      // Act
+      const res = await second().expect(202);
+
+      // Assert
+      expect(res.body.queuedAfter).toBe(CHILD_ID);
+      expect(ctx.launches).toHaveLength(2);
+    });
+
+    it("starts the held launch itself once its holder ended with nothing to land, its arguments whole, telling the orchestrator nothing", async () => {
+      // Arrange
+      const { child, watch } = await holding();
+      await second({ effort: "high", name: "Tri" }).expect(202);
+      answerNext();
+
+      // Act
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+      await vi.waitFor(async () => expect(await chains()).toEqual({}));
+
+      // Assert
+      expect(ctx.launches).toHaveLength(3);
+      expect(ctx.launches[2]).toMatchObject({ cwd: root, command: "/selo-flow:pilot Trie les tags --worktree --questions none", effort: "high" });
+      expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, OTHER_ID))).toEqual([expect.objectContaining({ parentId: ORCHESTRATOR_ID, how: "named" })]);
+      expect(await queued()).toEqual({});
+    });
+
+    it.each(["ready", "failed"])("starts the held launch as soon as its holder's work is registered in « File de merge » (%s), holding none for it", async (status) => {
       // Arrange
       const { child, watch } = await holding();
       await second().expect(202);
+      answerNext();
+      entry(status);
+      move(child, "turn-ended", { recap: { text: "Tag ajouté" } });
 
       // Act
-      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
       await watch.tick();
+      await vi.waitFor(async () => expect(await chains()).toEqual({}));
 
       // Assert
-      const events = (await queued())[ORCHESTRATOR_ID] ?? [];
-      expect(events).toEqual([expect.objectContaining({ sessionId: CHILD_ID, state: "job-done", chained: [expect.stringContaining('launch_child {"projectId"')] })]);
-      expect(await chains()).toEqual({});
+      expect(ctx.launches).toHaveLength(3);
     });
 
-    it("keeps the launch held while its holder's work waits in « File de merge », and gives it back once landed", async () => {
+    it("holds its sheets again while a correction runs after « Prêt », until it is registered again (`session` BR-92)", async () => {
       // Arrange
       const { child, watch } = await holding();
       entry();
-      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      const done = move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
       await watch.tick();
+      const correcting = move(done, "working", { id: "run-correction" });
 
       // Act
-      const held = await second().expect(202);
+      const held = await second();
       await watch.tick();
-      const whileQueued = await chains();
-      landed();
+      const whileCorrected = await chains();
+      answerNext();
+      entry("ready", "b2c3d4e");
+      move(correcting, "turn-ended", { id: "run-correction", recap: { text: "Corrigé" } });
+      await watch.tick();
+      await vi.waitFor(async () => expect(await chains()).toEqual({}));
+
+      // Assert
+      expect(held.status).toBe(202);
+      expect(whileCorrected[ORCHESTRATOR_ID]).toHaveLength(1);
+      expect(ctx.launches).toHaveLength(3);
+    });
+
+    it("starts the oldest of two launches held on one sheet, the other then held behind it with no event", async () => {
+      // Arrange
+      const { child, watch } = await holding();
+      await second().expect(202);
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 1_000).toISOString());
+      await second({ command: "/selo-flow:pilot Colorie les tags --worktree --questions none", title: "Colorie les tags" }).expect(202);
+      answerNext();
+
+      // Act
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+      await vi.waitFor(async () => expect((await chains())[ORCHESTRATOR_ID]).toEqual([expect.objectContaining({ afterSessionId: OTHER_ID })]));
+
+      // Assert
+      expect(ctx.launches.slice(2).map((l) => l.command)).toEqual(["/selo-flow:pilot Trie les tags --worktree --questions none"]);
+      expect((await chains())[ORCHESTRATOR_ID]![0]!.work).toContain("Colorie les tags");
+      expect(await queued()).toEqual({});
+    });
+
+    it("gives a held launch whose start is refused back once, with the reason, and starts it no more", async () => {
+      // Arrange
+      const { child, watch } = await holding();
+      await second().expect(202);
+      ctx.answerLaunch(() => Promise.reject(new LaunchError("launch-failed", "disk full")));
+
+      // Act
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+      await vi.waitFor(async () => expect(await chains()).toEqual({}));
+      const events = (await queued())[ORCHESTRATOR_ID] ?? [];
       await watch.tick();
 
       // Assert
-      expect(held.body.queuedAfter).toBe(CHILD_ID);
-      expect(whileQueued[ORCHESTRATOR_ID]).toHaveLength(1);
-      expect(await chains()).toEqual({});
+      expect(events).toEqual([expect.objectContaining({ sessionId: CHILD_ID, state: "job-done", chained: [expect.stringContaining('launch_child {"projectId"')], refusal: expect.stringContaining("disk full") })]);
+      expect(ctx.launches).toHaveLength(3);
+    });
+
+    it("gives a held launch whose start Selo Ops was stopped in the middle of back after its restart, never starting it twice", async () => {
+      // Arrange
+      const { child, watch } = await holding();
+      await second().expect(202);
+      let cut = () => undefined as void;
+      ctx.answerLaunch(() => new Promise((_, reject) => (cut = () => reject(new LaunchError("launch-failed")))));
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.launches).toHaveLength(3));
+      answerNext();
+
+      // Act
+      const restarted = ctx.restartedWatch();
+      await restarted.tick();
+      await vi.waitFor(async () => expect(await chains()).toEqual({}));
       const events = (await queued())[ORCHESTRATOR_ID] ?? [];
-      expect(events.at(-1)).toMatchObject({ sessionId: CHILD_ID, chained: [expect.stringContaining('"command":"/selo-flow:pilot Trie les tags')] });
+      await restarted.tick();
+      cut();
+
+      // Assert
+      expect(events).toEqual([expect.objectContaining({ sessionId: CHILD_ID, chained: [expect.stringContaining("Trie les tags")], refusal: expect.stringContaining("interrupted"), isMaybeStarted: true })]);
+      expect(ctx.launches).toHaveLength(3);
+    });
+
+    it("gives a held launch whose start timed out back as one that may have started", async () => {
+      // Arrange
+      const { child, watch } = await holding();
+      await second().expect(202);
+      ctx.answerLaunch(() => Promise.reject(new LaunchError("timeout")));
+
+      // Act
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+      await vi.waitFor(async () => expect(await chains()).toEqual({}));
+
+      // Assert
+      expect((await queued())[ORCHESTRATOR_ID]).toEqual([expect.objectContaining({ refusal: expect.stringContaining("launch_timeout"), isMaybeStarted: true })]);
+    });
+
+    it("starts the held launch once its holder's correction ended its turn, its work landed meanwhile", async () => {
+      // Arrange
+      const { child, watch } = await holding();
+      entry();
+      const done = move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+      const later = move(done, "working", { id: "run-later" });
+      await second().expect(202);
+      await watch.tick();
+      const whileWorking = await chains();
+      answerNext();
+
+      // Act
+      rmSync(join(root, ".git", "selo", "landings", `${WORKTREE}.json`));
+      move(later, "turn-ended", { id: "run-later", recap: { text: "Répondu" } });
+      await watch.tick();
+      await vi.waitFor(async () => expect(await chains()).toEqual({}));
+
+      // Assert
+      expect(whileWorking[ORCHESTRATOR_ID]).toHaveLength(1);
+      expect(ctx.launches).toHaveLength(3);
+    });
+
+    it.each<[string, () => Promise<unknown>, () => Promise<unknown>]>([
+      [
+        "« Lancer les sessions en CLI » is off",
+        () => request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: false } }).expect(200),
+        () => request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200),
+      ],
+      [
+        "its dev agent is switched off",
+        () => ctx.db.insert(appSettings).values([{ key: "devAgents", value: { [rootKeyOf(root)]: { sessionId: ORCHESTRATOR_ID, predecessors: [] } } }, { key: "disabledAgents", value: { [rootKeyOf(root)]: ["devAgent"] } }]),
+        () => ctx.db.delete(appSettings).where(eq(appSettings.key, "disabledAgents")),
+      ],
+      [
+        "its orchestrator is « En pause »",
+        async () => ctx.db.insert(sessionStops).values({ sessionId: ORCHESTRATOR_ID, runId: (await list()).find((s) => s.id === ORCHESTRATOR_ID)!.runId, stoppedAt: ctx.clock.now(), isBeforeReply: false, reason: null }),
+        () => ctx.db.delete(sessionStops),
+      ],
+    ])("keeps the launch held while %s, never given back, and starts it after", async (_, forbid, allow) => {
+      // Arrange
+      const { child, watch } = await holding();
+      await second().expect(202);
+      answerNext();
+      await forbid();
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+
+      // Act
+      await watch.tick();
+      await watch.tick();
+      const [kept, launches, events] = [await chains(), ctx.launches.length, await queued()];
+      await allow();
+      await watch.tick();
+      await vi.waitFor(async () => expect(await chains()).toEqual({}));
+
+      // Assert
+      expect(kept[ORCHESTRATOR_ID]).toHaveLength(1);
+      expect(launches).toBe(2);
+      expect(events).toEqual({});
+      expect(ctx.launches).toHaveLength(3);
+    });
+
+    it("forgets a launch held for an orchestrator archived, starting nothing", async () => {
+      // Arrange
+      const { child, watch } = await holding();
+      await second().expect(202);
+      await ctx.db.insert(sessionArchives).values({ sessionId: ORCHESTRATOR_ID, runId: (await list()).find((s) => s.id === ORCHESTRATOR_ID)!.runId, archivedAt: ctx.clock.now() });
+
+      // Act
+      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
+      await watch.tick();
+
+      // Assert
+      expect(await chains()).toEqual({});
+      expect(ctx.launches).toHaveLength(2);
+    });
+
+    it("replaces the launch held for a ticket by its second one", async () => {
+      // Arrange
+      await holding();
+      await second({ ticketId: 7 }).expect(202);
+
+      // Act
+      await second({ ticketId: 7, title: "Trie mieux les tags" }).expect(202);
+      await second({ ticketId: 8 }).expect(202);
+
+      // Assert
+      const works = (await chains())[ORCHESTRATOR_ID]!.map((c) => c.work);
+      expect(works).toHaveLength(2);
+      expect(works[0]).toContain("Trie mieux les tags");
+      expect(works[1]).toContain('"ticketId":8');
+    });
+
+    describe("a part of a sheet", () => {
+      beforeEach(() => {
+        mkdirSync(join(root, ".planning", "pages"), { recursive: true });
+        writeFileSync(join(root, ".planning", "pages", "home.md"), "# Home\n\nRoute: `/`\n\n## List head\n\n- **FR-01** — The count.\n\n## Détail\n\n- **FR-02** — The tag.\n");
+      });
+      const holdingPart = async (touch: string) => {
+        await launchOrchestrator().expect(201);
+        await launchAs(CHILD_ID, { parentSessionId: ORCHESTRATOR_ID, touches: [touch] });
+        file(CHILD_ID, "working");
+      };
+
+      it("starts a launch on another zone at once, and holds one on an FR of the zone held", async () => {
+        // Arrange
+        await holdingPart("home#detail");
+
+        // Act
+        const sameZone = await second({ touches: ["home#FR-02"] });
+        const otherZone = await second({ touches: ["home#list-head"] });
+
+        // Assert
+        expect([sameZone.status, otherZone.status]).toEqual([202, 201]);
+      });
+
+      it.each(["home#nowhere", "home#FR-99", "stats#detail"])("refuses sheet_part_unknown %s, which the sheet has not, starting nothing", async (touch) => {
+        // Arrange
+        await launchOrchestrator().expect(201);
+
+        // Act
+        const res = await second({ touches: [touch] });
+
+        // Assert
+        expect([res.status, res.body.code]).toEqual([400, "sheet_part_unknown"]);
+        expect(ctx.launches).toHaveLength(1);
+      });
     });
 
     it("starts one of two launches sent at once on the same sheet and holds the other behind it", async () => {
@@ -885,20 +1177,6 @@ describe("orchestrator events", () => {
       expect(ctx.launches).toHaveLength(2);
     });
 
-    it("keeps holding while its holder's landing failed (« Échec »)", async () => {
-      // Arrange
-      const { child, watch } = await holding();
-      entry("failed");
-      move(child, "job-done", { recap: { text: "Tag ajouté" }, next: [] });
-      await watch.tick();
-
-      // Act
-      const res = await second();
-
-      // Assert
-      expect(res.status).toBe(202);
-    });
-
     it("never lets an orchestrator hold the sheets its own launch declares", async () => {
       // Arrange
       await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true, touches: ["todo"] }).expect(201);
@@ -908,18 +1186,20 @@ describe("orchestrator events", () => {
       await launchAs(CHILD_ID, { parentSessionId: ORCHESTRATOR_ID, touches: ["todo"] });
     });
 
-    it("gives the held launch back when its holder is archived with nothing to land", async () => {
+    it("starts the held launch once its holder is archived with nothing to land", async () => {
       // Arrange
       const { watch } = await holding();
       await second().expect(202);
+      answerNext();
 
       // Act
       await request(ctx.app).put(`/v1/sessions/${CHILD_ID}/archive`).expect(204);
       await watch.tick();
+      await vi.waitFor(async () => expect(await chains()).toEqual({}));
 
       // Assert
-      expect(await chains()).toEqual({});
-      expect((await queued())[ORCHESTRATOR_ID]).toEqual([expect.objectContaining({ sessionId: CHILD_ID, chained: [expect.stringContaining("launch_child")] })]);
+      expect(ctx.launches).toHaveLength(3);
+      expect(await queued()).toEqual({});
     });
   });
 

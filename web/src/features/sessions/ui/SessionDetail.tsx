@@ -9,7 +9,7 @@ import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, typ
 import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, PinIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, EyeIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TrashIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { ageMs, baseCheckoutBranchOf, isAlwaysPinned, isGuidedStep, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
+import { ageMs, baseCheckoutBranchOf, isAlwaysPinned, isGuidedStep, isLaunch, isQuotaWaiting, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
 import { detailActionsOf, dockKindOf, isEndOfThread, panelTabsOf, shownPanelTab, waitKeyOf, wholeQuestion, type DetailSection, type LineAction, type MoreAction, type NarrowTab, type PanelTab } from "./detailSections.ts";
 import { LandingProgress, LandingProgressBody, LandingTimeline, MergeHint } from "./LandingWorks.tsx";
 import { isLandingEnded, landingTimelineOf, mergedCount, type WorkView } from "./landingWorks.ts";
@@ -98,6 +98,7 @@ export function SessionDetail({
   bugFixes,
   bugTickets,
   queued,
+  quotaCancel,
   reply,
   waitAnswers,
   onClose,
@@ -168,6 +169,8 @@ export function SessionDetail({
   bugTickets?: BugTickets;
   // sessions-live FR-151: the messages queued until its turn ends, under the thread.
   queued?: QueuedReplies;
+  // sessions-live FR-254: « Ne pas reprendre », while the session waits for the quota's reset.
+  quotaCancel: { isPending: boolean; onCancel: () => void };
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
   // `canAnswerWait`: FR-177's answer to a hook-held question set may take it (no switched-off dev agent).
   reply: (Omit<ComponentProps<typeof ReplyForm>, "onUse" | "onIdle"> & { canAnswerWait?: boolean }) | null;
@@ -389,7 +392,7 @@ export function SessionDetail({
   const toned = (lines: TrailLine[], isCurrentRun: boolean) =>
     lines.map((l, i, all) => {
       const isLast = isCurrentRun && i === all.length - 1;
-      const tone: DotTone = l.isPastWork ? "idle" : toneOf({ ...s, state: l.entry.phase, isClosed: isLast && s.isClosed, isArchived: isLast && s.isArchived });
+      const tone: DotTone = l.isPastWork ? "idle" : toneOf({ ...s, quotaWait: null, state: l.entry.phase, isClosed: isLast && s.isClosed, isArchived: isLast && s.isArchived });
       return { ...l, tone };
     });
   const trail = toned(trailLines(s.trail, s.mode), true);
@@ -410,7 +413,7 @@ export function SessionDetail({
       </span>
     );
   };
-  const stateWords = (state: Session["state"]) => stateLabel({ ...s, state, isBugMonitor: false, isDevAgent: false }).toLowerCase();
+  const stateWords = (state: Session["state"]) => stateLabel({ ...s, quotaWait: null, state, isBugMonitor: false, isDevAgent: false }).toLowerCase();
   // Oldest first, the newest near the present: a chapter's line, then, unfolded, its passages and subagents; the state's
   // badge on the current run's last chapter only.
   const chapterItems = (list: Chapter<(typeof trail)[number]>[], isCurrentRun: boolean) =>
@@ -427,7 +430,7 @@ export function SessionDetail({
                 {c.isFree ? <span className={styles.free}>{bare.label}</span> : <span className={styles.skill}>{last.entry.skill}</span>}
                 {last.stepText && <span className={styles.step}>{last.stepText}</span>}
                 {extras && <span className={styles.extras}>{extras}</span>}
-                {isLast && isCurrentRun && <StateLabel session={{ ...s, state: last.entry.phase }} />}
+                {isLast && isCurrentRun && <StateLabel session={{ ...s, quotaWait: null, state: last.entry.phase }} />}
               </span>
               <span className={`${styles.how} ${c.isLive ? styles.live : ""}`}>
                 <span>{c.durationText}</span>
@@ -600,7 +603,7 @@ export function SessionDetail({
             <span className={styles.hash}>{a.type}</span>
             <span className={styles.line}>{a.task ?? ""}</span>
             <span className={styles.status}>
-              {stateLabel({ ...s, state: a.state, isBugMonitor: false, isDevAgent: false })} · {a.model ?? unknown} ·{" "}
+              {stateLabel({ ...s, quotaWait: null, state: a.state, isBugMonitor: false, isDevAgent: false })} · {a.model ?? unknown} ·{" "}
               {a.usage ? <TokenCount count={totalTokens(a.usage.tokens)} /> : unknown}
             </span>
           </li>
@@ -1099,7 +1102,7 @@ export function SessionDetail({
   // sessions-live FR-19: the dock under the thread: what the session waits on, a landing's end or « Action suivante »,
   // then « Répondre »; folded to its head with its chevron.
   // FR-216: a held entry's review leads the dock too, whatever the session's state.
-  const dockKind = dockKindOf(s, { isAwaited: awaited !== null || Boolean(reviewPanel), hasNext: next.length > 0 });
+  const dockKind = dockKindOf(s, { isAwaited: awaited !== null || Boolean(reviewPanel), hasNext: next.length > 0 && !isQuotaWaiting(s) });
   const dockHead = {
     awaited: { icon: awaited && <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />, hue: !isTodo(s) ? styles.dockCalm : awaited?.kind === "error" ? styles.dockDanger : styles.dockWarn, title: t("sessions.detail.awaited"), aside: awaited?.label },
     mergeDone: { icon: <CheckIcon />, hue: styles.dockLanding, title: t("sessions.dock.mergeDone"), aside: undefined },
@@ -1202,6 +1205,11 @@ export function SessionDetail({
         </span>
         {/* sessions-live FR-153: « J'ai lu » on what the session asks, not read yet. */}
         {dockKind === "awaited" && isTodo(s) && s.attention?.isRead === false && <AttentionRead isPending={waitAnswers.isReadingAttention} onRead={waitAnswers.onReadAttention} />}
+        {isQuotaWaiting(s) && (
+          <Button size="sm" disabled={quotaCancel.isPending} title={t("sessions.quotaWait.cancelHint")} onClick={quotaCancel.onCancel}>
+            {t(quotaCancel.isPending ? "sessions.quotaWait.cancelling" : "sessions.quotaWait.cancel")}
+          </Button>
+        )}
         {(dockKind === "next" || dockKind === "mergeDone") && closeChip}
         <IconButton label={t(isDockFolded ? "sessions.dock.unfold" : "sessions.dock.fold")} aria-expanded={!isDockFolded} aria-controls={dockId} onClick={() => onDockFolded(!isDockFolded)}>
           {isDockFolded ? <ChevronRightIcon /> : <ChevronDownIcon />}

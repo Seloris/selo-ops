@@ -1,3 +1,4 @@
+import "./long-temp.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -613,6 +614,261 @@ test("duplicate ids: land exit 3, resync, spec-check --renumber from the base ch
     assert.match(text(join(main, sheet)), /FR-02\*\* — From main[\s\S]*FR-04\*\* — From wt/);
   }));
 
+// ---- finish: the end of a work in its worktree, in one call (Selo Ops #314) ----
+
+const SHEET_LINES = ["# Home", "- **FR-01** — A.", "", "1", "2", "3", "4", "5", "", "- **BR-01** — B.", ""];
+const BLUEPRINT = ".planning/blueprints/x.md";
+const blueprintText = (merged, before = "A.") => `# X\n\nPages: \`home\` · Domain: none · Components: \`app\`\n\n## Spec delta\n- home ~ FR-01 — « ${before} » → « A2. »\n- home + FR-02 — New.\n\n## Progress\n- [x] Stage 1 — app\n- [${merged ? "x" : " "}] Spec merged\n`;
+
+// A selo project with two components and one sheet; the worktree `wt` has two commits of work on `app`, not squashed.
+const withFinish = (fn) =>
+  withRepo((t) => {
+    const put = (dir, path, content) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), content);
+    };
+    const commit = (dir, message) => {
+      git(dir, "add", ".");
+      assert.equal(git(dir, "commit", "-q", "-m", message).status, 0, message);
+    };
+    put(t.main, "selo.yaml", "name: x\ncomponents:\n  - {name: app, path: app}\n  - {name: web, path: web}\n");
+    for (const c of ["app", "web"]) put(t.main, `${c}/CLAUDE.md`, `\`\`\`component\nkind: lib\ncommands:\n  test: test ${c}\n\`\`\`\n`);
+    put(t.main, ".planning/pages/home.md", SHEET_LINES.join("\n"));
+    put(t.main, "app/a.js", "1\n2\n3\n");
+    put(t.main, "web/w.js", "1\n");
+    commit(t.main, "project");
+    git(t.wt, "merge", "-q", "main");
+    put(t.wt, "app/b.js", "b\n");
+    commit(t.wt, "feat(x): app");
+    put(t.wt, "app/b.js", "b2\n");
+    commit(t.wt, "fix(x): review");
+    const message = (content) => {
+      writeFileSync(join(t.dir, "message.txt"), content);
+      return join(t.dir, "message.txt");
+    };
+    const count = () => Number(git(t.wt, "rev-list", "--count", "main..HEAD").stdout);
+    const landed = head(t.main);
+    const finish = (...args) => runEnv(t.wt, "finish", ".", ...args);
+    // A stop: its exit code, its report, nothing registered.
+    const stopped = (out, code) => {
+      assert.equal(out.status, code, out.stderr + out.stdout);
+      assert.deepEqual(json(run(t.main, "list")), []);
+      return JSON.parse(out.stdout);
+    };
+    fn({ ...t, put, commit, message, count, landed, finish, stopped });
+  });
+const MESSAGE = "feat(x): one work\n\napp — b\n\nSpec: none (test)\n";
+
+test("finish: the branch squashed into one commit under the message, registered, never landed; a second call registers again", () =>
+  withFinish(({ main, wt, message, count, landed, finish }) => {
+    const out = finish("--message", message(MESSAGE), "--changelog", "Added — x.");
+    const e = json(out);
+    assert.equal(e.action, "registered");
+    assert.equal(count(), 1);
+    assert.equal(e.subject, "feat(x): one work");
+    assert.equal(e.body, "app — b\n\nSpec: none (test)");
+    assert.equal(e.sha, git(wt, "rev-parse", "--short", "HEAD").stdout.trim());
+    assert.deepEqual(e.files, ["app/b.js", "b.txt"]);
+    assert.equal(e.changelog, "Added — x.");
+    assert.equal(git(wt, "show", "HEAD:app/b.js").stdout, "b2\n");
+    // git's own form, which selo-feed reads the commit from.
+    assert.match(out.stderr, new RegExp(`\\[wt ${e.sha}\\] feat\\(x\\): one work`));
+    assert.equal(head(main), landed, "nothing lands");
+    const { action, ...entry } = e;
+    assert.deepEqual(json(run(main, "list")), [entry]);
+    const again = json(finish("--message", message(MESSAGE)));
+    assert.equal(count(), 1);
+    assert.equal(again.changelog, "Added — x.");
+    assert.equal(statusOf(main), "ready");
+  }));
+
+test("finish: a base that moved is merged; the work's components it changed owe their suite before the registration, exit 7", () =>
+  withFinish(({ main, wt, put, commit, message, count, finish, stopped }) => {
+    put(main, "web/w.js", "2\n");
+    commit(main, "feat(y): web");
+    json(finish("--message", message(MESSAGE)));
+    assert.equal(git(wt, "show", "HEAD:web/w.js").stdout, "2\n");
+    assert.equal(count(), 1, "a component the work never touched owes nothing");
+    json(run(main, "remove", "wt"));
+    put(main, "app/a.js", "0\n2\n3\n");
+    commit(main, "feat(y): app");
+    const todo = stopped(finish("--message", message(MESSAGE)), 7);
+    assert.deepEqual(todo, { worktree: "wt", action: "todo", suites: [{ component: "app", path: "app", test: "test app" }] });
+    assert.equal(git(wt, "show", "HEAD:app/a.js").stdout, "0\n2\n3\n", "merged, not squashed");
+    json(finish("--message", message(MESSAGE)));
+    assert.equal(count(), 1);
+  }));
+
+test("finish: a conflict with the base stops it, exit 3, the worktree mid-merge; resolved and added, it goes on", () =>
+  withFinish(({ main, wt, put, commit, message, count, finish, stopped }) => {
+    put(wt, "app/a.js", "wt\n2\n3\n");
+    commit(wt, "feat(x): a");
+    put(main, "app/a.js", "main\n2\n3\n");
+    commit(main, "feat(y): a");
+    assert.deepEqual(stopped(finish("--message", message(MESSAGE)), 3).conflicts, ["app/a.js"]);
+    assert.deepEqual(stopped(finish("--message", message(MESSAGE)), 3).conflicts, ["app/a.js"], "still unresolved");
+    put(wt, "app/a.js", "both\n2\n3\n");
+    git(wt, "add", "app/a.js");
+    assert.equal(stopped(finish("--message", message(MESSAGE)), 7).suites[0].component, "app");
+    json(finish("--message", message(MESSAGE)));
+    assert.equal(count(), 1);
+    assert.equal(git(wt, "show", "HEAD:app/a.js").stdout, "both\n2\n3\n");
+  }));
+
+test("finish: a file not committed stops it, a new one too, exit 5, nothing changed", () =>
+  withFinish(({ wt, put, message, count, finish, stopped }) => {
+    put(wt, "app/new.js", "n\n");
+    assert.deepEqual(stopped(finish("--message", message(MESSAGE)), 5).files, [{ file: "app/new.js", change: "new" }]);
+    rmSync(join(wt, "app", "new.js"));
+    put(wt, "app/a.js", "x\n");
+    assert.deepEqual(stopped(finish("--message", message(MESSAGE)), 5).files, [{ file: "app/a.js", change: "modified" }]);
+    assert.equal(count(), 4);
+  }));
+
+test("finish: a delta not merged yet is checked and given back, exit 7; a line in conflict or missing is the agent's", () =>
+  withFinish(({ wt, put, commit, message, count, finish, stopped }) => {
+    put(wt, BLUEPRINT, blueprintText(false));
+    commit(wt, "docs(x): blueprint");
+    const todo = stopped(finish("--blueprint", BLUEPRINT), 7);
+    assert.equal(todo.delta.ok, true);
+    assert.equal(todo.delta.specLine, "Spec: home ~FR-01 +FR-02");
+    assert.deepEqual(todo.delta.files, { home: ".planning/pages/home.md" });
+    assert.equal(todo.message, "missing");
+    put(wt, BLUEPRINT, blueprintText(false, "Gone."));
+    commit(wt, "docs(x): blueprint, wrong");
+    const conflict = stopped(finish("--blueprint", BLUEPRINT, "--message", message(MESSAGE)), 7);
+    assert.equal(conflict.delta.ok, false);
+    assert.equal(conflict.delta.lines[0].status, "conflict");
+    assert.equal(count(), 6, "nothing squashed");
+  }));
+
+test("finish: a delta merged is registered with its blueprint; its Spec: line is checked against the sheets", () =>
+  withFinish(({ wt, put, commit, message, count, finish, stopped }) => {
+    put(wt, BLUEPRINT, blueprintText(true));
+    put(wt, ".planning/pages/home.md", SHEET_LINES.join("\n").replace("— A.", "— A2.\n- **FR-02** — New."));
+    commit(wt, "docs(x): spec merged");
+    const refused = (spec, reason) => {
+      const out = finish("--blueprint", BLUEPRINT, "--message", message(`feat(x): one\n\n${spec}\n`));
+      assert.match(stopped(out, 1).reason, reason);
+      assert.equal(count(), 5);
+    };
+    refused(`Spec: pending (${BLUEPRINT})`, /pending/);
+    refused("Spec: home ~FR-01 +FR-09", /home FR-09/);
+    refused("Spec: nowhere +FR-01", /nowhere/);
+    const e = json(finish("--blueprint", BLUEPRINT, "--message", message("feat(x): one\n\nSpec: home ~FR-01 +FR-02\n")));
+    assert.equal(e.blueprint, BLUEPRINT);
+    assert.equal(count(), 1);
+  }));
+
+test("finish: ids another landing took meanwhile are named before the squash, exit 3", () =>
+  withFinish(({ main, wt, put, commit, message, count, finish, stopped }) => {
+    put(wt, ".planning/pages/home.md", [...SHEET_LINES.slice(0, 10), "- **FR-02** — From wt.", ""].join("\n"));
+    commit(wt, "feat(x): sheet");
+    put(main, ".planning/pages/home.md", [...SHEET_LINES.slice(0, 2), "- **FR-02** — From main.", ...SHEET_LINES.slice(2)].join("\n"));
+    commit(main, "feat(y): sheet");
+    const out = stopped(finish("--message", message("feat(x): one\n\nSpec: home +FR-02\n")), 3);
+    assert.deepEqual(out.duplicates, [{ file: ".planning/pages/home.md", ids: ["FR-02"] }]);
+    assert.ok(count() > 1);
+  }));
+
+test("finish: a call the merge then stops says the suites that merge made due, since the next call merges nothing", () =>
+  withFinish(({ main, wt, put, commit, message, finish, stopped }) => {
+    put(wt, ".planning/pages/home.md", [...SHEET_LINES.slice(0, 10), "- **FR-02** — From wt.", ""].join("\n"));
+    commit(wt, "feat(x): sheet");
+    put(main, ".planning/pages/home.md", [...SHEET_LINES.slice(0, 2), "- **FR-02** — From main.", ...SHEET_LINES.slice(2)].join("\n"));
+    put(main, "app/a.js", "0\n2\n3\n");
+    commit(main, "feat(y): sheet and app");
+    const suites = [{ component: "app", path: "app", test: "test app" }];
+    const out = finish("--message", message(MESSAGE));
+    const said = stopped(out, 3);
+    assert.equal(said.duplicates.length, 1);
+    assert.deepEqual(said.suites, suites);
+    assert.match(out.stderr, /suites owed: app/);
+    assert.equal(stopped(finish("--message", message(MESSAGE)), 3).suites, undefined, "owed once");
+  }));
+
+test("finish and resync: a base that moves between the merge and the squash is never reverted", () =>
+  withFinish(({ main, wt, put, commit, message, finish }) => {
+    // Another session's commit on main, right after the branch merged it.
+    const hook = join(main, ".git", "hooks", "post-merge");
+    const landMeanwhile = (file) => {
+      mkdirSync(dirname(hook), { recursive: true });
+      writeFileSync(hook, `#!/bin/sh\nexport GIT_INDEX_FILE="$(git rev-parse --git-common-dir)/other-index"\ngit read-tree refs/heads/main\ngit update-index --add --cacheinfo "100644,$(echo x | git hash-object -w --stdin),${file}"\ngit update-ref refs/heads/main "$(git -c user.name=T -c user.email=t@example.com commit-tree "$(git write-tree)" -p refs/heads/main -m other)"\n`, { mode: 0o755 });
+    };
+    const changed = () => git(wt, "diff", "--name-status", "HEAD^", "HEAD").stdout;
+    put(main, "web/w.js", "2\n");
+    commit(main, "feat(y): web");
+    landMeanwhile("other.txt");
+    json(finish("--message", message(MESSAGE)));
+    assert.equal(git(main, "cat-file", "-e", "refs/heads/main:other.txt").status, 0, "the hook ran");
+    assert.equal(changed(), "A\tapp/b.js\nA\tb.txt\n");
+    landMeanwhile("third.txt");
+    json(run(main, "resync", "wt"));
+    assert.equal(git(main, "cat-file", "-e", "refs/heads/main:third.txt").status, 0, "the hook ran");
+    assert.equal(changed(), "A\tapp/b.js\nA\tb.txt\n");
+  }));
+
+test("finish: a merge resolved after the base moved again takes the base as it is now", () =>
+  withFinish(({ main, wt, put, commit, message, finish, stopped }) => {
+    put(wt, "app/a.js", "wt\n2\n3\n");
+    commit(wt, "feat(x): a");
+    put(main, "app/a.js", "main\n2\n3\n");
+    commit(main, "feat(y): a");
+    stopped(finish("--message", message(MESSAGE)), 3);
+    put(wt, "app/a.js", "both\n2\n3\n");
+    git(wt, "add", "app/a.js");
+    put(main, "web/w.js", "2\n");
+    commit(main, "feat(z): web");
+    assert.equal(stopped(finish("--message", message(MESSAGE)), 7).suites[0].component, "app");
+    json(finish("--message", message(MESSAGE)));
+    assert.equal(git(wt, "diff", "--name-status", "HEAD^", "HEAD").stdout, "M\tapp/a.js\nA\tapp/b.js\nA\tb.txt\n");
+  }));
+
+test("finish: a message file absent or empty, no Spec: line, a blueprint that does not exist: refused, nothing squashed", () =>
+  withFinish(({ dir, message, count, finish, stopped }) => {
+    assert.equal(stopped(finish(), 7).message, "missing");
+    assert.match(stopped(finish("--message", join(dir, "none.txt")), 1).reason, /none\.txt/);
+    assert.match(stopped(finish("--message", message("\n")), 1).reason, /subject/);
+    assert.match(stopped(finish("--message", message("feat(x): one\n")), 1).reason, /Spec:/);
+    assert.match(stopped(finish("--message", message(MESSAGE), "--blueprint", ".planning/blueprints/none.md"), 1).reason, /none\.md/);
+    assert.equal(count(), 4);
+    assert.equal(finish("--message").status, 2);
+    assert.equal(finish("--yes").status, 2);
+  }));
+
+test("finish: a malformed changelog fragment is refused before the squash, a good one registered", () =>
+  withFinish(({ main, wt, put, commit, message, count, finish, stopped }) => {
+    put(main, "selo.yaml", "name: x\nchangelog: fragments\ncomponents:\n  - {name: app, path: app}\n");
+    commit(main, "fragments");
+    git(wt, "merge", "-q", "--no-edit", "main");
+    put(wt, ".planning/changelog.d/wt.md", "no entry\n");
+    commit(wt, "docs(x): fragment");
+    const before = count();
+    assert.match(stopped(finish("--message", message(MESSAGE)), 1).reason, /malformed changelog fragment/);
+    assert.equal(count(), before);
+    put(wt, ".planning/changelog.d/wt.md", "- Added — From the fragment.\n");
+    commit(wt, "docs(x): fragment, fixed");
+    assert.equal(json(finish("--message", message(MESSAGE))).changelog, "Added — From the fragment.");
+  }));
+
+test("finish: a commit the repository's hook refuses leaves the branch as it was", () =>
+  withFinish(({ main, message, count, finish, stopped }) => {
+    writeFileSync(join(main, ".git", "hooks", "commit-msg"), "#!/bin/sh\necho refused >&2\nexit 1\n", { mode: 0o755 });
+    assert.match(stopped(finish("--message", message(MESSAGE)), 1).reason, /refused/);
+    assert.equal(count(), 4);
+  }));
+
+test("finish: refused in the main checkout, on the base branch or not, and on a branch that adds nothing", () =>
+  withFinish(({ main, wt, message, finish, stopped }) => {
+    const file = message(MESSAGE);
+    assert.match(stopped(runEnv(main, "finish", ".", "--message", file), 1).reason, /worktree/);
+    git(main, "switch", "-q", "-c", "other");
+    assert.match(stopped(runEnv(main, "finish", ".", "--message", file), 1).reason, /worktree/);
+    git(main, "switch", "-q", "main");
+    git(wt, "reset", "-q", "--hard", "main");
+    assert.match(stopped(finish("--message", file), 1).reason, /adds nothing/);
+  }));
+
 test("land --yes: a worktree folder gone, its branch unlanded: lands from the branch, the branch removed", () =>
   withLand(({ main, wt, land }) => {
     json(run(main, "add", wt, "--base", "main"));
@@ -831,7 +1087,7 @@ test("land --yes: plugin-version.mjs as the land command folds the entry's fragm
     assert.equal(git(main, "status", "--porcelain", "-uall").stdout, "?? plg/changelog.d/theirs.md\n");
   }));
 
-// A detached project (rules.md, A detached project): a worktree `wt` whose project branch changes api/index.js in the
+// A detached project (rules-detached.md): a worktree `wt` whose project branch changes api/index.js in the
 // team's convention, and whose companion branch adds the fragment and a blueprint with selo's.
 // `project: false`: only the companion's branch adds something; `companion: false`: only the project's.
 const withDetached = async (fn, { project = true, companion = true } = {}) => {
@@ -1051,6 +1307,16 @@ test("detached: companion adds the companion's worktree on the worktree's branch
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("detached: finish refuses, both branches left as they were: its two commits are squashed by hand", () =>
+  withDetached(({ dir, wt, g }) => {
+    const before = [g(wt, "rev-parse", "HEAD"), g(join(wt, ".selo"), "rev-parse", "HEAD")];
+    const out = run(wt, "finish", ".");
+    assert.equal(out.status, 1);
+    assert.match(JSON.parse(out.stdout).reason, /two commits/);
+    assert.deepEqual([g(wt, "rev-parse", "HEAD"), g(join(wt, ".selo"), "rev-parse", "HEAD")], before);
+    assert.deepEqual(json(run(dir, "list")), []);
+  }));
 
 test("detached: a companion-only work lands the companion alone, no Code: line, the project side skipped", () =>
   withDetached(

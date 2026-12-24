@@ -17,7 +17,7 @@ import {
   projectsResponseSchema,
 } from "../../src/features/projects/projects.schema.js";
 import { buildExportBlueprint, buildExportSheet, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, initRepository } from "../setup.js";
 
 // `project` BR-21, BR-22: a detached project's selo files live in `.selo/`, a companion repository nested in each checkout
 // and excluded from the project's; Selo Ops reads and writes them there, reads their history in the companion, and gives
@@ -45,8 +45,7 @@ function gitIn(cwd: string) {
 
 function init(cwd: string) {
   const repo = gitIn(cwd);
-  repo.git("init", "-q", "-b", "main");
-  for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as [string, string][]) repo.git("config", key, value);
+  initRepository(cwd);
   return repo;
 }
 

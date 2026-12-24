@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sessionLandings } from "../../src/features/sessions/sessions.table.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, initRepository } from "../setup.js";
 
 // `ticket` BR-18: another session of the ticket's worktree registered its work again, or landed it.
 
@@ -116,8 +116,7 @@ describe("a ticket follows the work of its worktree", () => {
   it("reads « Livré » once the work landed under another session of its worktree, the board not read meanwhile", async () => {
     // Arrange
     const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: "2026-11-23T09:45:00Z" } }).trim();
-    git("init", "-q", "-b", "main");
-    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as const) git("config", key, value);
+    initRepository(root);
     write(".planning/changelog.md", "# Changelog\n\n## 0.2 — 2026-11-23\n\n- Ajouté — Export.\n");
     git("add", "--", ".planning/changelog.md");
     git("commit", "-q", "-m", "feat(home): export");
@@ -138,8 +137,7 @@ describe("a ticket follows the work of its worktree", () => {
   it("keeps an archived ticket archived once its work lands, its landing recorded", async () => {
     // Arrange
     const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: "2026-11-23T09:45:00Z" } }).trim();
-    git("init", "-q", "-b", "main");
-    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as const) git("config", key, value);
+    initRepository(root);
     write(".planning/changelog.md", "# Changelog\n\n## 0.2 — 2026-11-23\n\n- Ajouté — Export.\n");
     git("add", "--", ".planning/changelog.md");
     git("commit", "-q", "-m", "feat(home): export");
@@ -174,8 +172,7 @@ describe("a ticket follows the work of its worktree", () => {
   it("reads « Livré » on its own project's board once its work landed in the project it was handed on to", async () => {
     // Arrange
     const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: "2026-11-23T09:45:00Z" } }).trim();
-    git("init", "-q", "-b", "main");
-    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as const) git("config", key, value);
+    initRepository(root);
     write(".planning/changelog.md", "# Changelog\n\n## 0.2 — 2026-11-23\n\n- Corrigé — Hook.\n");
     git("add", "--", ".planning/changelog.md");
     git("commit", "-q", "-m", "fix(app): hook");

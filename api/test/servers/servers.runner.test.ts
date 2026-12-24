@@ -70,7 +70,7 @@ describe("pluginOf", () => {
 describe("runEnv", () => {
   it("keeps Selo Ops' own settings out of what it starts, and says Selo Ops starts it", () => {
     // Act
-    const env = runEnv({ PATH: "p", PORT: "3900", PGLITE_DIR: "x", CLAUDE_CODE_SESSION_ID: "s" });
+    const env = runEnv({ PATH: "p", PORT: "3900", PHONE_PORT: "3901", PGLITE_DIR: "x", CLAUDE_CODE_SESSION_ID: "s" });
 
     // Assert
     expect(env).toEqual({ PATH: "p", SELO_STARTED_BY: "selo-ops" });

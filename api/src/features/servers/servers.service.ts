@@ -22,7 +22,7 @@ import type {
   ServersResponse,
 } from "./servers.schema.js";
 import { keyParts, serverKey, type ServerSettings, type ServerSettingsStore, type StoredSettings } from "./servers.settings.js";
-import type { ServerSystem } from "./servers.system.js";
+import type { ListeningProcess, ServerSystem } from "./servers.system.js";
 
 // `server` BR-10: Selo Ops' own reserved ports (`desktop` BR-03, BR-04).
 export const DESKTOP_PORTS = [3900, 3901, 3902];
@@ -156,6 +156,7 @@ export function createServerService({
   changedFiles,
   ownRoot,
   clock,
+  processKeptMs = 0,
   portFreeWait = { intervalMs: 250, attempts: 40 },
 }: {
   projects: { list(): { projects: Project[] } };
@@ -169,6 +170,8 @@ export function createServerService({
   // `server` BR-10: Selo Ops' own checkout, where its reserved ports show.
   ownRoot: string;
   clock: Clock;
+  // How long the lists show the processes found on a project's ports before looking again; 0: never kept.
+  processKeptMs?: number;
   // `server` BR-05: how long a take-over waits for the port to be free.
   portFreeWait?: { intervalMs: number; attempts: number };
 }) {
@@ -195,7 +198,35 @@ export function createServerService({
   const checkoutOfProcess = (checkouts: CheckoutRef[], process: { path: string | null; commandLine: string | null }) =>
     checkouts.filter((c) => isPathUnder(process.path, c.root) || namesFolder(process.commandLine, c.root)).sort((a, b) => b.root.length - a.root.length)[0];
 
-  const view = async (p: Project, stored: StoredSettings, sessionInfo: Map<string, SessionInfo>, { withSystem }: { withSystem: boolean }): Promise<ProjectView> => {
+  // The processes on a project's answering ports, kept for the lists while the same ports answer (the lookup starts a
+  // PowerShell, 0.5 s and more). `server` BR-05: an action never acts on a kept one, it looks again (`isFresh`).
+  const keptProcesses = new Map<string, { ports: string; at: number; found: Promise<ListeningProcess[]> }>();
+  const processesOn = (projectId: string, ports: number[], isFresh: boolean): Promise<ListeningProcess[]> => {
+    if (ports.length === 0) {
+      keptProcesses.delete(projectId);
+      return Promise.resolve([]);
+    }
+    const key = [...ports].sort((a, b) => a - b).join();
+    const last = keptProcesses.get(projectId);
+    if (!isFresh && last?.ports === key && now() - last.at < processKeptMs) return last.found;
+    const kept = { ports: key, at: now(), found: system.listeners(ports) };
+    keptProcesses.set(projectId, kept);
+    const forget = () => {
+      if (keptProcesses.get(projectId) === kept) keptProcesses.delete(projectId);
+    };
+    // A port whose process was not found (a lookup that failed) is looked at again on the next read.
+    kept.found.then((found) => {
+      if (!ports.every((port) => found.some((l) => l.port === port))) forget();
+    }, forget);
+    return kept.found;
+  };
+
+  const view = async (
+    p: Project,
+    stored: StoredSettings,
+    sessionInfo: Map<string, SessionInfo>,
+    { withSystem, isFresh = false }: { withSystem: boolean; isFresh?: boolean },
+  ): Promise<ProjectView> => {
     const projectSettings = stored.projects[p.id] ?? {};
     const isFixedPortsForced = projectSettings.isFixedPortsForced === true;
     const base: ServersProject = { id: p.id, name: p.name, root: p.root, manifest: "ok", error: null, fixedPorts: isFixedPortsForced, isFixedPortsForced, checkouts: [], services: [], seenServices: [] };
@@ -293,8 +324,8 @@ export function createServerService({
 
     // `server` BR-05: a manifest port answering with no live record, held by a process from inside that checkout.
     const answering = (await Promise.all(foreignCandidates.map(async (f) => ((await system.answers(f.port)) ? [f] : [])))).flat();
-    if (answering.length > 0) {
-      const listeners = await system.listeners(answering.map((f) => f.port));
+    if (withSystem) {
+      const listeners = await processesOn(p.id, answering.map((f) => f.port), isFresh);
       for (const f of answering) {
         const process = listeners.find((l) => l.port === f.port);
         if (process === undefined) continue;
@@ -368,7 +399,7 @@ export function createServerService({
   };
   const viewOf = async (id: string, withSystem = true) => {
     const project = projectOf(id);
-    return view(project, await settings.read(), await sessions(withSystem), { withSystem });
+    return view(project, await settings.read(), await sessions(withSystem), { withSystem, isFresh: true });
   };
   // Only a checkout the project lists and names its manifest gives: never a path nor a command of the request.
   const targetOf = (v: ProjectView, checkout: string | null, names: string[]) => {
@@ -479,6 +510,8 @@ export function createServerService({
       return { name: server.name, port: server.port, pid: server.foreign.pid, program: server.foreign.program };
     });
     const checkouts = checkoutsOf(projectOf(id));
+    // Whatever comes next, the lists look again: a process refused or stopped here is never shown from what was kept.
+    keptProcesses.delete(id);
     for (const k of kills) {
       // Read again right before the kill: the process confirmed, still listening, still from this checkout.
       const now = (await system.listeners([k.port])).find((l) => l.port === k.port);

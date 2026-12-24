@@ -18,9 +18,9 @@ const START_PAGE: &str = "http://tauri.localhost/index.html";
 // `desktop` BR-03: « Build »'s own port, outside every dev slot and demo range (base + 10 per slot), never 3000, the
 // API's dev port of slot 0.
 const BUILD_PORT: u16 = 3900;
-// `desktop` BR-04: the dev front's own port, whatever the mode (the phone's address), and the dev API's in « Dev »; both
-// outside every dev slot and demo range, as BUILD_PORT.
-const DEV_WEB_PORT: u16 = 3901;
+// `desktop` BR-04: the phone's address, whatever the mode: the built interface in « Build », the dev front in « Dev »,
+// whose dev API has the other; both outside every dev slot and demo range, as BUILD_PORT.
+const PHONE_PORT: u16 = 3901;
 const DEV_API_PORT: u16 = 3902;
 // The API's exit code when another API holds its data folder (api `DATA_FOLDER_HELD_EXIT`, `desktop` BR-03).
 const DATA_FOLDER_HELD_EXIT: i32 = 75;
@@ -42,7 +42,7 @@ impl Mode {
     fn port(self) -> u16 {
         match self {
             Mode::Build => BUILD_PORT,
-            Mode::Dev => DEV_WEB_PORT,
+            Mode::Dev => PHONE_PORT,
         }
     }
 
@@ -107,47 +107,64 @@ pub struct Launch {
     pub env: Vec<(&'static str, String)>,
     pub host: &'static str,
     pub port: u16,
+    // `desktop` BR-04: a second port the same server listens on, for the phone, on `localhost`'s two addresses.
+    pub phone_port: Option<u16>,
     // Answers with Selo Ops' page at `/`; else an API alone, which answers `/health`.
     pub is_page: bool,
 }
 
-// `desktop` FR-02, BR-04: the mode's API, then the dev front on its own port, its `/api` on that API. Node runs the tools'
+// `desktop` FR-02, BR-04: « Build » is one server, the API with the built interface, on its port and on the phone's;
+// « Dev » the dev API, then the dev front on the phone's port, its `/api` on that API. Node runs the tools'
 // own scripts: `npm` is a `.cmd`, which `Command` does not find by its bare name. `exe`, the app's own program: the API
 // started in « Build » runs it to have the app restart the API (`app` FR-29).
 pub fn launches_of(mode: Mode, checkout: &Path, exe: Option<&Path>) -> Vec<Launch> {
-    let api = match mode {
-        Mode::Build => Launch {
+    match mode {
+        Mode::Build => vec![Launch {
             program: "node",
             args: vec!["dist/server.js".into()],
             cwd: checkout.join("api"),
-            env: [("PORT", BUILD_PORT.to_string()), ("WEB_DIST_DIR", checkout.join("web").join("dist").display().to_string())]
-                .into_iter()
-                .chain(exe.map(|exe| ("SELO_DESKTOP_EXE", exe.display().to_string())))
-                .collect(),
+            env: [
+                ("PORT", BUILD_PORT.to_string()),
+                ("PHONE_PORT", PHONE_PORT.to_string()),
+                ("WEB_DIST_DIR", checkout.join("web").join("dist").display().to_string()),
+            ]
+            .into_iter()
+            .chain(exe.map(|exe| ("SELO_DESKTOP_EXE", exe.display().to_string())))
+            .collect(),
             host: "127.0.0.1",
             port: BUILD_PORT,
+            phone_port: Some(PHONE_PORT),
             is_page: true,
-        },
-        Mode::Dev => Launch {
-            program: "node",
-            args: vec!["node_modules/tsx/dist/cli.mjs".into(), "watch".into(), "src/server.ts".into()],
-            cwd: checkout.join("api"),
-            env: vec![("PORT", DEV_API_PORT.to_string())],
-            host: "127.0.0.1",
-            port: DEV_API_PORT,
-            is_page: false,
-        },
-    };
-    let web = Launch {
-        program: "node",
-        args: vec!["node_modules/vite/bin/vite.js".into()],
-        cwd: checkout.join("web"),
-        env: vec![("PORT", DEV_WEB_PORT.to_string()), ("API_URL", format!("http://127.0.0.1:{}", api.port))],
-        host: "localhost",
-        port: DEV_WEB_PORT,
-        is_page: true,
-    };
-    vec![api, web]
+        }],
+        Mode::Dev => vec![
+            Launch {
+                program: "node",
+                args: vec!["node_modules/tsx/dist/cli.mjs".into(), "watch".into(), "src/server.ts".into()],
+                cwd: checkout.join("api"),
+                env: vec![("PORT", DEV_API_PORT.to_string())],
+                host: "127.0.0.1",
+                port: DEV_API_PORT,
+                phone_port: None,
+                is_page: false,
+            },
+            Launch {
+                program: "node",
+                args: vec!["node_modules/vite/bin/vite.js".into()],
+                cwd: checkout.join("web"),
+                env: vec![("PORT", PHONE_PORT.to_string()), ("API_URL", format!("http://127.0.0.1:{DEV_API_PORT}"))],
+                host: "localhost",
+                port: PHONE_PORT,
+                phone_port: None,
+                is_page: true,
+            },
+        ],
+    }
+}
+
+// FR-08: the port of a server to start that another program holds, the phone's on either of `localhost`'s addresses.
+fn taken_port(launch: &Launch) -> Option<u16> {
+    let phone = launch.phone_port.map(|port| ("localhost", port));
+    [(launch.host, launch.port)].into_iter().chain(phone).find(|(host, port)| connect(host, *port).is_some()).map(|(_, port)| port)
 }
 
 // FR-08: the reason of a start that ended early, from its exit code.
@@ -233,8 +250,8 @@ fn start_mode(mode: Mode, checkout: &Path) -> Result<Vec<Child>, String> {
     }
     // A server that already answers is reused, nothing started (FR-02); another program on a port fails before any start.
     let to_start: Vec<&Launch> = launches.iter().filter(|launch| !is_serving(launch)).collect();
-    if let Some(launch) = to_start.iter().find(|launch| connect(launch.host, launch.port).is_some()) {
-        return Err(format!("Le port {} est pris par un autre programme : libère-le, puis réessaie.", launch.port));
+    if let Some(port) = to_start.iter().find_map(|launch| taken_port(launch)) {
+        return Err(format!("Le port {port} est pris par un autre programme : libère-le, puis réessaie."));
     }
     let mut children = Vec::new();
     for launch in to_start {
@@ -359,6 +376,8 @@ pub fn retry(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    use std::net::TcpListener;
+
     use super::*;
 
     #[test]
@@ -385,12 +404,14 @@ mod tests {
     }
 
     #[test]
-    fn build_runs_the_api_with_the_built_interface_and_both_modes_run_the_dev_front_on_its_own_port() {
+    fn build_runs_the_api_alone_with_the_built_interface_on_both_ports_and_dev_the_dev_front_on_the_phone_s() {
         let checkout = Path::new("C:/code/selo-ops");
         let exe = Path::new("C:/Program Files/Selo Ops/selo-ops.exe");
-        let [build, build_web] = <[Launch; 2]>::try_from(launches_of(Mode::Build, checkout, Some(exe))).unwrap();
+        let [build] = <[Launch; 1]>::try_from(launches_of(Mode::Build, checkout, Some(exe))).unwrap();
         assert_eq!((build.program, build.args.clone(), build.cwd.clone()), ("node", vec!["dist/server.js".to_string()], checkout.join("api")));
         assert!(build.env.contains(&("PORT", "3900".into())));
+        assert!(build.env.contains(&("PHONE_PORT", "3901".into())));
+        assert_eq!((build.host, build.port, build.phone_port, build.is_page), ("127.0.0.1", 3900, Some(3901), true));
         assert!(build.env.contains(&("WEB_DIST_DIR", checkout.join("web").join("dist").display().to_string())));
         assert!(build.env.contains(&("SELO_DESKTOP_EXE", exe.display().to_string())));
         assert!(!launches_of(Mode::Build, checkout, None)[0].env.iter().any(|(name, _)| *name == "SELO_DESKTOP_EXE"));
@@ -401,11 +422,9 @@ mod tests {
             vec![("PORT", "3902".to_string())]
         ));
         assert!(!dev.is_page);
-        // The same dev front in both modes, its `/api` on the mode's API.
-        for (web, api) in [(&build_web, 3900), (&dev_web, 3902)] {
-            assert_eq!((web.args.clone(), web.cwd.clone(), web.port), (vec!["node_modules/vite/bin/vite.js".to_string()], checkout.join("web"), 3901));
-            assert_eq!(web.env, vec![("PORT", "3901".to_string()), ("API_URL", format!("http://127.0.0.1:{api}"))]);
-        }
+        assert_eq!((dev_web.args.clone(), dev_web.cwd.clone(), dev_web.port), (vec!["node_modules/vite/bin/vite.js".to_string()], checkout.join("web"), 3901));
+        assert_eq!(dev_web.env, vec![("PORT", "3901".to_string()), ("API_URL", "http://127.0.0.1:3902".to_string())]);
+        assert_eq!((dev.phone_port, dev_web.phone_port), (None, None));
         assert_eq!((Mode::Build.url(), Mode::Dev.url()), ("http://127.0.0.1:3900".to_string(), "http://localhost:3901".to_string()));
     }
 
@@ -414,18 +433,34 @@ mod tests {
         assert!(exit_reason(Some(75)).contains("prises par une autre API"));
         assert_eq!(exit_reason(Some(1)), "Selo Ops s'est arrêté au démarrage (code 1).");
         assert_eq!(exit_reason(None), "Selo Ops s'est arrêté au démarrage (code ?).");
-        let [build, web] = <[Launch; 2]>::try_from(launches_of(Mode::Build, Path::new("C:/x"), None)).unwrap();
+        let [build] = <[Launch; 1]>::try_from(launches_of(Mode::Build, Path::new("C:/x"), None)).unwrap();
+        let [dev, web] = <[Launch; 2]>::try_from(launches_of(Mode::Dev, Path::new("C:/x"), None)).unwrap();
         assert_eq!(timeout_reason(&build), "Selo Ops ne répond pas sur http://127.0.0.1:3900 après 30 s.");
         assert_eq!(timeout_reason(&web), "Selo Ops ne répond pas sur http://localhost:3901 après 30 s.");
-        let dev = timeout_reason(&launches_of(Mode::Dev, Path::new("C:/x"), None)[0]);
+        let dev = timeout_reason(&dev);
         assert!(dev.starts_with("L'API de dev ne répond pas sur http://127.0.0.1:3902") && dev.contains("prises par une autre API"));
+    }
+
+    #[test]
+    fn a_port_held_by_another_program_is_named_the_phone_s_on_either_loopback_address() {
+        let free = || TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let on = |port, phone_port| Launch { port, phone_port, ..launches_of(Mode::Build, Path::new("C:/x"), None).remove(0) };
+        let (port, phone_port) = (free(), free());
+        assert_eq!(taken_port(&on(port, Some(phone_port))), None);
+        for address in ["127.0.0.1", "::1"] {
+            let _held = TcpListener::bind((address, phone_port)).unwrap();
+            assert_eq!(taken_port(&on(port, Some(phone_port))), Some(phone_port), "{address}");
+            assert_eq!(taken_port(&on(port, None)), None);
+        }
+        let _held = TcpListener::bind(("127.0.0.1", port)).unwrap();
+        assert_eq!(taken_port(&on(port, Some(phone_port))), Some(port));
     }
 
     #[test]
     fn the_app_s_ports_are_distinct_and_outside_every_slot_and_demo_range() {
         // shortcut: the selo plugin's MAX_SLOTS (scripts/slots.mjs) copied here; raise it along with the plugin's.
         const MAX_SLOTS: u16 = 20;
-        let ports = [BUILD_PORT, DEV_WEB_PORT, DEV_API_PORT];
+        let ports = [BUILD_PORT, PHONE_PORT, DEV_API_PORT];
         for port in ports {
             for base in [3000, 3101, 5173, 5181] {
                 assert!((0..MAX_SLOTS).all(|slot| base + 10 * slot != port), "a slot of {base} reaches {port}");

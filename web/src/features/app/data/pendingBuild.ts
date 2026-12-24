@@ -7,7 +7,7 @@ export type PendingBuild = components["schemas"]["PendingBuild"];
 // `app` FR-22: an install alone triggers nothing until the next commit, so the rebuild is named after it; run from the root.
 // The same script updates the selo plugins, which have no install of their own.
 export function unblockCommand({ target, reason }: Pick<PendingBuild, "target" | "reason">): string {
-  return reason === "install" && target !== "plugins" ? `cd ${target} && npm ci && cd .. && node scripts/rebuild-dist.mjs` : "node scripts/rebuild-dist.mjs";
+  return reason === "install" && target !== "plugins" ? `cd ${target} && npm install --no-save && cd .. && node scripts/rebuild-dist.mjs` : "node scripts/rebuild-dist.mjs";
 }
 
 // Its line: what is left behind; the selo plugins are no build (`project` BR-43).

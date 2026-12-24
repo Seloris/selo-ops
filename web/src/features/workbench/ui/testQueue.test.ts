@@ -102,6 +102,7 @@ describe("what a test holds elsewhere (workbench FR-83, FR-42)", () => {
     expect(goesAlone({ ...asked, isInGuidedReview: true }, true)).toBe(false);
     expect(goesAlone(entry("b", { rank: 1 }), true)).toBe(false);
     expect(goesAlone({ ...skips, test: null }, true)).toBe(false);
+    expect(goesAlone({ ...skips, status: "failed" }, true)).toBe(false);
   });
 
   it("tags a finished branch by its place in the queues", () => {

@@ -100,6 +100,27 @@ describe("a ticket in sync with its session", () => {
       expect(res.gaps).toEqual([]);
     });
 
+    it("never attaches by itself a session that only cites a ticket whose work is committed or waits for its merge, a gap instead; one of its worktree still attaches", async () => {
+      // Arrange: #1's session committed, #2's work waits, #3's committed in the worktree its next session goes on in.
+      const done = (sessionId: string, folder: string, sha: string | null) =>
+        ctx.seed.session(buildSessionFile({ sessionId, root: folder, status: "ended", current: buildRun({ phase: "job-done", since: "2026-11-23T09:10:00.000Z", ...(sha === null ? {} : { commits: [{ sha, subject: "feat(home): export" }] }) }) }));
+      done("s-1", worktree("one"), "aaaaaaa1");
+      done("s-2", worktree("two"), null);
+      done("s-3", worktree("three"), "ccccccc3");
+      entry("two");
+      session("n-1", { request: "/selo-flow:fastlane Comme #1" });
+      session("n-2", { request: "/selo-flow:fastlane Comme #2" });
+      session("n-3", { request: "/selo-flow:fastlane Corrige #3", folder: worktree("three") });
+      tickets(ticket(1, "s-1"), ticket(2, "s-2"), ticket(3, "s-3"));
+
+      // Act
+      const res = await read();
+
+      // Assert
+      expect(res.tickets.map((t) => t.sessionId)).toEqual(["s-1", "s-2", "n-3"]);
+      expect(res.gaps.filter((g) => g.kind === "attach").map((g) => [g.ticketId, g.sessionId])).toEqual([[1, "n-1"], [2, "n-2"]]);
+    });
+
     it("attaches on the watch's tick with the board shut", async () => {
       // Arrange
       session(NEW, { request: "/selo-flow:pilot #1 Export" });

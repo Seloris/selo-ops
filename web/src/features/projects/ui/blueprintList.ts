@@ -81,8 +81,7 @@ const fold = (text: string) => foldText(text).trim();
 
 export const hasFilter = (f: BlueprintFilter) => fold(f.text) !== "" || f.sheets.length > 0;
 
-// A blueprint touches a sheet it names in its pages and domain sheets, or in its delta.
-const touches = (b: Blueprint, key: string) => b.sheets.includes(key) || b.delta.some((d) => d.sheet === key);
+const touches = (b: Blueprint, key: string) => b.touchedSheets.includes(key);
 
 export function filterBlueprints(blueprints: Blueprint[], f: BlueprintFilter): Blueprint[] {
   const text = fold(f.text);

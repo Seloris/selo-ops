@@ -8,7 +8,7 @@
 // From the project's root: node ${CLAUDE_PLUGIN_ROOT}/scripts/manifest.mjs
 
 export const MANIFEST_FILE = "selo.yaml";
-// A detached project's selo home (rules.md, A detached project): a repository of its own nested in the checkout.
+// A detached project's selo home (rules-detached.md): a repository of its own nested in the checkout.
 export const SELO_HOME = ".selo";
 // A detached project's selo home in the person's vault (`project` BR-37): `{vault}/Artefacts/{folder}`, recorded in the
 // project's git common dir (`selo/home.json`, `{vault, folder}`), never in a file of its checkout.
@@ -33,7 +33,7 @@ export const MANIFEST_KEYS = ["selo", "name", "base_branch", "language", "fixed_
 // Where a detached project's `.planning/` lies (`project` BR-41): `home`, the default, in its selo home; `project`, at
 // its checkout's root, tracked in the project's repository.
 export const PLANNING_MODES = ["home", "project"];
-// Where a worktree's work writes its changelog entry (rules.md, The changelog): `file`, changelog.md by its last
+// Where a worktree's work writes its changelog entry (rules-changelog.md): `file`, changelog.md by its last
 // commit; `fragments`, its own .planning/changelog.d/{worktree}.md, folded by the landing; `fragments-keep`, the same,
 // left for the project's release script.
 export const CHANGELOG_MODES = ["file", "fragments", "fragments-keep"];
@@ -452,6 +452,7 @@ const set = (v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
 // The roles' models are the person's setting, not the project's (since 2.8.0): the `env` block of
 // ~/.claude/settings.json. SELO_MODELS: the preset (`standard` by default); SELO_MODEL_{ROLE}: one role's model.
 // An unknown preset reads as `standard`, with a warning: a typo in the person's file never breaks a project.
+// The tester is no role of the presets: it runs on the implementer's model and effort unless it has its own.
 export const resolveModels = (env = process.env, warnings = []) => {
   let preset = set(env.SELO_MODELS) ?? "standard";
   if (!PRESETS[preset]) {
@@ -460,19 +461,23 @@ export const resolveModels = (env = process.env, warnings = []) => {
   }
   const out = { preset, ...PRESETS[preset] };
   for (const role of ROLES) out[role] = set(env[`SELO_MODEL_${role.toUpperCase()}`]) ?? out[role];
+  out.tester = set(env.SELO_MODEL_TESTER) ?? out.implementer;
   return out;
 };
 
 // The roles' efforts, the person's too: SELO_EFFORT_{ROLE}, null when unset (Claude Code's own rules apply), whatever
 // the preset. An unknown level is null, with a warning.
-export const resolveEfforts = (env = process.env, warnings = []) =>
-  Object.fromEntries(ROLES.map((role) => {
+export const resolveEfforts = (env = process.env, warnings = []) => {
+  const out = Object.fromEntries([...ROLES, "tester"].map((role) => {
     const key = `SELO_EFFORT_${role.toUpperCase()}`;
     const level = set(env[key]);
     if (level === null || EFFORTS.includes(level)) return [role, level];
     warnings.push(`${key}: unknown effort "${level}" (known: ${EFFORTS.join(", ")}; none passed)`);
     return [role, null];
   }));
+  if (set(env.SELO_EFFORT_TESTER) === null) out.tester = out.implementer;
+  return out;
+};
 
 // A component's instructions: its CLAUDE.md, or in a detached project `components/{name}.md` under its home (the team's own
 // CLAUDE.md files are never selo's). `file` is relative to the checkout root.

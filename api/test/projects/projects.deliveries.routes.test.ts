@@ -5,7 +5,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { deliveriesResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { buildExportSheet, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, initRepository } from "../setup.js";
 
 // `deliveries` FR-01 to FR-05: every project's landed changelog entries, with their commit, time, version and session.
 
@@ -14,8 +14,7 @@ const CHANGELOG = ".planning/changelog.md";
 
 function createRepository(root: string) {
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-  git("init", "-q", "-b", "main");
-  for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as [string, string][]) git("config", key, value);
+  initRepository(root);
   mkdirSync(join(root, ".planning"), { recursive: true });
   let tick = 0;
   // A string: the changelog's text; else each file's text, null removing it.

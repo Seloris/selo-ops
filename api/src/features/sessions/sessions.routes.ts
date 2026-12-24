@@ -159,6 +159,11 @@ export function sessionsRoutes({
     await replyQueue.cancel(params.id, params.itemId);
     res.status(204).end();
   });
+  // sessions-live FR-254.
+  router.delete("/v1/sessions/:id/quota-wait", validate(byId), async (_req, res) => {
+    await replyQueue.cancelQuotaResume(inputOf<typeof byId>(res).params.id);
+    res.status(204).end();
+  });
   router.post("/v1/sessions/:id/waits/:stamp/answer", validate(answer), (_req, res) => {
     const { params, body } = inputOf<typeof answer>(res);
     sessions.answerWait(params.id, params.stamp, body);

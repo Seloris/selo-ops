@@ -1,11 +1,12 @@
+import "./long-temp.mjs";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { applyHook, blueprintOf, classifyEnd, closeOf, handBackFrom, mockupOf, newSession, parsePrompt, pluginsOf, promptAction, rootKey, scanProject, wrapActions } from "../scripts/ops.mjs";
+import { applyHook, blueprintOf, classifyEnd, closeOf, handBackFrom, handle, isGone, mockupOf, newSession, parsePrompt, pluginsOf, promptAction, pruneProjects, rootKey, scanProject, wrapActions } from "../scripts/ops.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "ops.mjs");
 const BP = ".planning/blueprints/2026-10-21-due-date.md";
@@ -312,6 +313,122 @@ test("hooks write the session and project files of a build", () => {
   assert.equal(session().runs.length, 2);
 });
 
+const DAY = 24 * 3600 * 1000;
+// An export of its own, and a folder holding the projects' ones: `file` writes a project file, `left` lists what stays.
+const exportOf = () => {
+  const ops = mkdtempSync(join(tmpdir(), "selo-ops-dir-"));
+  const code = mkdtempSync(join(tmpdir(), "selo-ops-code-"));
+  writeFileSync(join(code, "other"), "");
+  mkdirSync(join(ops, "projects"));
+  const at = Date.now();
+  return {
+    ops,
+    code,
+    at,
+    file: (name, root) => {
+      writeFileSync(join(ops, "projects", `${name}.json`), JSON.stringify({ schemaVersion: 1, root: root.replace(/\\/g, "/"), sheets: [] }, null, 2));
+      utimesSync(join(ops, "projects", `${name}.json`), new Date(at - DAY), new Date(at - DAY));
+    },
+    left: () => readdirSync(join(ops, "projects")).map((f) => f.replace(".json", "")).sort(),
+  };
+};
+
+test("a project file goes once its folder has been seen gone for a week, never before", async () => {
+  const { ops, code, at, file, left } = exportOf();
+  mkdirSync(join(code, "here"));
+  file("here", join(code, "here"));
+  file("gone", join(code, "gone"));
+  await pruneProjects(ops, at);
+  assert.deepEqual(left(), ["gone", "here"], "first seen gone: since when is not known");
+  await pruneProjects(ops, at + 7 * DAY - 1);
+  assert.deepEqual(left(), ["gone", "here"]);
+  await pruneProjects(ops, at + 7 * DAY);
+  assert.deepEqual(left(), ["here"]);
+  assert.deepEqual(JSON.parse(readFileSync(join(ops, "gone.json"), "utf8")), {});
+});
+
+test("a folder that came back, a file written since or a date ahead start the week again", async () => {
+  const { ops, code, at, file, left } = exportOf();
+  file("back", join(code, "back"));
+  file("written", join(code, "written"));
+  await pruneProjects(ops, at);
+  mkdirSync(join(code, "back"));
+  await pruneProjects(ops, at + DAY);
+  rmSync(join(code, "back"), { recursive: true });
+  utimesSync(join(ops, "projects", "written.json"), new Date(at + 2 * DAY), new Date(at + 2 * DAY));
+  await pruneProjects(ops, at + 3 * DAY);
+  await pruneProjects(ops, at + 8 * DAY);
+  assert.deepEqual(left(), ["back", "written"]);
+  writeFileSync(join(ops, "gone.json"), JSON.stringify({ "back.json": new Date(at + 90 * DAY).toISOString(), "written.json": "?" }));
+  await pruneProjects(ops, at + 20 * DAY);
+  assert.deepEqual(left(), ["back", "written"]);
+});
+
+test("a project file that names no root, or cannot be read, stays; no export at all is no error", async () => {
+  const { ops, at, left } = exportOf();
+  writeFileSync(join(ops, "projects", "torn.json"), '{ "schemaVersion": 1, "ro');
+  writeFileSync(join(ops, "projects", "none.json"), "{}");
+  writeFileSync(join(ops, "gone.json"), "{ torn");
+  for (const day of [0, 8, 16]) await pruneProjects(ops, at + day * DAY);
+  assert.deepEqual(left(), ["none", "torn"]);
+  await pruneProjects(join(ops, "nowhere"));
+});
+
+test("gone for sure: never a drive or a network path that does not answer, nor a folder whose holder is absent or empty", async () => {
+  const { code } = exportOf();
+  const at = (...p) => join(code, ...p).replace(/\\/g, "/");
+  mkdirSync(at("base", ".claude"), { recursive: true });
+  mkdirSync(at("mount"));
+  symlinkSync(at("unplugged"), at("link"), "junction");
+  assert.equal(await isGone(at("project")), true);
+  assert.equal(await isGone(at("base", ".claude", "worktrees", "feat")), true, "a worktree, its base checkout there");
+  assert.equal(await isGone(at("removed", ".claude", "worktrees", "feat")), true, "removed with its project");
+  assert.equal(await isGone(at("base")), false);
+  assert.equal(await isGone(at("absent", "project")), false);
+  assert.equal(await isGone(at("mount", "project")), false, "a mount point with nothing mounted");
+  assert.equal(await isGone(at("mount", "project", ".claude", "worktrees", "feat")), false);
+  assert.equal(await isGone(at("link")), false, "a link to a drive not there");
+  assert.equal(await isGone("//no-such-server/share/project"), false);
+  assert.equal(await isGone("/Volumes/usb/project"), false);
+  if (process.platform === "win32") {
+    const free = [..."QRSTUVWXYZ"].find((l) => !existsSync(`${l}:/`));
+    if (free) assert.equal(await isGone(`${free}:/project`), false);
+    if (free) assert.equal(await isGone(`${free}:/project/.claude/worktrees/feat`), false);
+  }
+});
+
+test("a session's end removes its lock's folder and the project files gone for a week; another event neither", () => {
+  const { dir } = project();
+  const { ops, code, at, file, left } = exportOf();
+  file("gone", join(code, "gone"));
+  utimesSync(join(ops, "projects", "gone.json"), new Date(at - 9 * DAY), new Date(at - 9 * DAY));
+  writeFileSync(join(ops, "gone.json"), JSON.stringify({ "gone.json": new Date(at - 8 * DAY).toISOString() }));
+  const base = { session_id: "s1", cwd: dir, transcript_path: join(dir, "t.jsonl") };
+  hook(ops, { ...base, hook_event_name: "SessionStart" });
+  hook(ops, { ...base, hook_event_name: "Stop", last_assistant_message: "Done." });
+  assert.ok(left().includes("gone"));
+  assert.deepEqual(readdirSync(join(ops, "locks")), ["s1"]);
+  hook(ops, { ...base, hook_event_name: "SessionEnd" });
+  assert.deepEqual(left(), [rootKey(dir)]);
+  assert.deepEqual(readdirSync(join(ops, "locks")), []);
+  hook(ops, { ...base, hook_event_name: "SessionStart", source: "resume" });
+  assert.equal(JSON.parse(readFileSync(join(ops, "sessions", "s1.json"), "utf8")).status, "live", "a resumed session takes its lock again");
+});
+
+test("a hook waiting for the lock its session's end removes takes it again: its write is not lost", async () => {
+  const { dir } = project();
+  const { ops } = exportOf();
+  const lock = join(ops, "locks", "s1");
+  mkdirSync(join(lock, "slots.lock"), { recursive: true });
+  writeFileSync(join(lock, "slots.lock", "pid"), String(process.pid));
+  const waiting = handle({ session_id: "s1", cwd: dir, transcript_path: join(dir, "t.jsonl"), hook_event_name: "SessionStart" }, { dir: ops });
+  await new Promise((done) => setTimeout(done, 10));
+  assert.equal(existsSync(join(ops, "sessions")), false, "it waits");
+  rmSync(lock, { recursive: true });
+  await waiting;
+  assert.equal(JSON.parse(readFileSync(join(ops, "sessions", "s1.json"), "utf8")).status, "live");
+});
+
 test("subagents: a pilot --autonomous stands for the runs it spawns", () => {
   const { dir } = project();
   const ops = mkdtempSync(join(tmpdir(), "selo-ops-dir-"));
@@ -373,6 +490,22 @@ test("a mark and a commit in one command: both count", () => {
   assert.equal(run.substep, "commit");
   assert.deepEqual(run.sheets, ["home"]);
   assert.deepEqual(run.commits.map((c) => c.subject), ["feat(home): a label"]);
+});
+
+test("the squash of `landing.mjs finish` counts as the session's commit; a finish that prints none adds none", () => {
+  const { dir, g } = project();
+  const ops = mkdtempSync(join(tmpdir(), "selo-ops-dir-"));
+  const base = { session_id: "s-finish", cwd: dir };
+  const session = () => JSON.parse(readFileSync(join(ops, "sessions", "s-finish.json"), "utf8"));
+  const finish = (tool_response) => hook(ops, { ...base, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: 'node "C:/x/scripts/landing.mjs" finish . --message "C:/tmp/m.txt"' }, tool_response });
+  hook(ops, { ...base, hook_event_name: "UserPromptSubmit", prompt: "/selo-flow:fastlane add a filter" });
+  g("commit", "-q", "--allow-empty", "-m", "feat(home): a filter", "-m", "Spec: home +FR-01");
+  const sha = g("rev-parse", "--short", "HEAD").toString().trim();
+  finish({ stdout: '{"action": "todo"}', stderr: "" });
+  assert.deepEqual(session().current.commits, []);
+  finish({ stdout: '{"action": "registered"}', stderr: `[main ${sha}] feat(home): a filter` });
+  assert.deepEqual(session().current.commits.map((c) => [c.sha, c.subject]), [[sha, "feat(home): a filter"]]);
+  assert.equal(session().current.substep, "commit");
 });
 
 test("a commit whose `[branch sha]` line is cut from the output still counts", () => {

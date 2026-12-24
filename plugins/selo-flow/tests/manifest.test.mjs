@@ -1,3 +1,4 @@
+import "./long-temp.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -60,7 +61,7 @@ test("fencedBlock: picks the right language", () => {
 });
 
 test("resolveModels: the person's preset and overrides, from the environment", () => {
-  assert.deepEqual(resolveModels({}), { preset: "standard", planner: "opus", implementer: "opus", reviewer: "opus", runner: "haiku", explorer: "haiku" });
+  assert.deepEqual(resolveModels({}), { preset: "standard", planner: "opus", implementer: "opus", reviewer: "opus", runner: "haiku", explorer: "haiku", tester: "opus" });
   assert.equal(resolveModels({ SELO_MODELS: "lean" }).implementer, "sonnet");
   const custom = resolveModels({ SELO_MODEL_REVIEWER: "fable", SELO_MODEL_PLANNER: " fable " });
   assert.deepEqual([custom.reviewer, custom.planner, custom.implementer], ["fable", "fable", "opus"]);
@@ -72,7 +73,18 @@ test("resolveModels: the person's preset and overrides, from the environment", (
   assert.deepEqual(warnings, ['SELO_MODELS: unknown preset "gold" (known: standard, lean; standard used)']);
 });
 
-const NO_EFFORT = { planner: null, implementer: null, reviewer: null, runner: null, explorer: null };
+const NO_EFFORT = { planner: null, implementer: null, reviewer: null, runner: null, explorer: null, tester: null };
+
+test("the tester runs on the implementer's model and effort unless it has its own", () => {
+  assert.equal(resolveModels({ SELO_MODELS: "lean" }).tester, "sonnet");
+  assert.equal(resolveModels({ SELO_MODEL_IMPLEMENTER: "fable" }).tester, "fable");
+  assert.equal(resolveModels({ SELO_MODEL_IMPLEMENTER: "fable", SELO_MODEL_TESTER: " sonnet " }).tester, "sonnet");
+  assert.equal(resolveEfforts({ SELO_EFFORT_IMPLEMENTER: "high" }).tester, "high");
+  assert.deepEqual(resolveEfforts({ SELO_EFFORT_TESTER: "low" }), { ...NO_EFFORT, tester: "low" }, "never the implementer's");
+  const warnings = [];
+  assert.equal(resolveEfforts({ SELO_EFFORT_IMPLEMENTER: "high", SELO_EFFORT_TESTER: "huge" }, warnings).tester, null);
+  assert.equal(warnings.length, 1);
+});
 
 test("resolveEfforts: the person's effort per role, null when unset, blank or unknown, whatever the preset", () => {
   assert.deepEqual(resolveEfforts({}), NO_EFFORT);

@@ -51,7 +51,7 @@ export interface ServerRunner {
 export const MIN_PLUGIN_VERSION = "3.13.0";
 export const SLOT_STEP = 10;
 
-const SELO_PORT_ENV = ["PORT", "API_HOST", "PGLITE_DIR", "WEB_DIST_DIR", "REBUILD_STATE_FILE", "SELO_DESKTOP_EXE", "BUGS_DIR", "ATTACHMENTS_DIR", "SELO_OPS_ALLOWED_HOSTS", "CLAUDE_CODE_SESSION_ID"];
+const SELO_PORT_ENV = ["PORT", "PHONE_PORT", "API_HOST", "PGLITE_DIR", "WEB_DIST_DIR", "REBUILD_STATE_FILE", "SELO_DESKTOP_EXE", "BUGS_DIR", "ATTACHMENTS_DIR", "SELO_OPS_ALLOWED_HOSTS", "CLAUDE_CODE_SESSION_ID"];
 // Selo Ops' own settings stay out of what it starts (another API would take its data folder), and it says it starts it.
 export const runEnv = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => ({
   ...Object.fromEntries(Object.entries(env).filter(([key]) => !SELO_PORT_ENV.includes(key))),

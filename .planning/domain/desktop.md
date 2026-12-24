@@ -6,22 +6,23 @@ What holds for Selo Ops as a Windows app of its own on the host machine, whateve
 
 | Business term | Identifier | Business meaning |
 |---|---|---|
-| `Build` | `Mode::Build` | The mode where the API serves the built interface on a single address. |
+| `Build` | `Mode::Build` | The mode where the API serves the built interface. |
 | `Dev` | `Mode::Dev` | The mode where the project's dev servers run, the interface rebuilt on each change. |
 
 ## Business rules
 
-- **BR-01** — Only the pages of Selo Ops' own local addresses may drive the app's badge, its notifications, its update and its mode, so that no other page can.
+- **BR-01** — Only the pages of Selo Ops' own local addresses may drive the app's badge, its notifications, its update, its mode and its keeping Windows awake (BR-07), so that no other page can.
 - **BR-02** — The app runs only the newest installer of its own checkout's `dist/`, and only when it is newer than itself (`app` BR-01), chosen by the app, never named by the page, so that no page can make it run another program.
 - **BR-03** — In « Build », the app serves Selo Ops on a port reserved for it, which no dev slot, demo or test suite of the project ever takes, so that the host's own instance is never mistaken for a worktree's run; the agents it launches call it there, and a dev API of the same checkout, sharing its data, does not start while it runs.
-- **BR-04** — Whatever the mode, the app runs the project's dev front on a port reserved for it, 3901, and in « Dev » the dev API on another, 3902, both outside every dev slot, demo and test suite of the project and distinct from « Build »'s 3900 (BR-03), so that the dev front, the address the phone reaches through `tailscale serve`, never changes with the mode nor collides with a worktree's run.
+- **BR-04** — Whatever the mode, the app serves Selo Ops on a second port reserved for it, 3901, the built interface in « Build », the project's dev front in « Dev » with the dev API on another, 3902, both outside every dev slot, demo and test suite of the project and distinct from « Build »'s 3900 (BR-03), so that the address the phone reaches through `tailscale serve` never changes with the mode nor collides with a worktree's run, and the phone loads the built interface.
 - **BR-05** — The app's window opens no other window: of the links a page opens in a new tab or a new window, only the https address of a claude.ai artifact (on `claude.ai` itself, no other host, port or account in it) and the http or https address of this machine (`localhost`, `127.0.0.1` or `[::1]`, any port, no account in it) leave it, for the default browser (FR-12); every other one stays refused, so that no remote page gets a window of the app.
 - **BR-06** — The app's window grants the microphone, without asking, to the pages of Selo Ops' own local addresses alone (BR-01), so that the dictation (`app` FR-19) never waits on a prompt; any other page's microphone, and every other permission (camera included), stays WebView2's own choice.
+- **BR-07** — While a session Selo Ops follows is « En cours », or waits for a quota's reset due within 5 hours, or not known yet, to go on (`session` BR-116), the app keeps Windows from going to sleep by itself, the screen still free to turn off, and lets it sleep again within a few minutes once none is; a sleep the person asks for is never prevented, so that work left alone goes on.
 
 ## Functional requirements
 
 - **FR-01** — Selo Ops installs on the host machine as a Windows app of its own, « Selo Ops », whose window shows the same pages as the browser and whose icon sits in the notification area while it runs.
-- **FR-02** — At start, the app opens Selo Ops in the mode it remembers, « Build » by default: the API serving the built interface on its port (BR-03), the window there; « Dev »: the dev API, the window on the dev front; in both, the dev front on its port (BR-04), its API the mode's; a server whose address already serves Selo Ops is reused, nothing started.
+- **FR-02** — At start, the app opens Selo Ops in the mode it remembers, « Build » by default: the API serving the built interface on its port (BR-03), the window there; « Dev »: the dev API, the window on the dev front; in both, the phone's front on its port (BR-04), its API the mode's; a server whose address already serves Selo Ops is reused, nothing started, the phone's port then served only if that server serves it.
 - **FR-03** — A click on the tray icon shows the window, or hides it when it is in front; the window's close button hides it, and the app and what it started keep running.
 - **FR-04** — The tray menu offers « Ouvrir », « Mode » with « Build » and « Dev » (a switch stops what the app started and starts the other mode), « Redémarrer l'API » (restarts what the app started), « Lancer au démarrage de Windows » (a check, on after the first launch) and « Quitter », which stops what the app started, never a server it found running.
 - **FR-05** — The tray icon and the taskbar button show the look of `app` FR-24; the taskbar button carries the count of sessions « à traiter » (`session` BR-04) as a badge over it, and the tray icon the tooltip « {n} sessions à traiter »; at zero, neither, so that the sessions' state reads without opening the window.

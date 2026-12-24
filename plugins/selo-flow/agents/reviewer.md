@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: "Read-only code reviewer: checks a work's changes against its blueprint, the page and domain specs and each component's conventions, for bugs and unneeded code; also reviews a blueprint before it is built, a page against its code, or a migrated spec. Never edits files. Spawn it with the manifest's `reviewer` model, and effort when set."
+description: "Read-only review of a work, a blueprint, a page or a migrated spec against its specs and conventions. Never edits a file."
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -8,10 +8,10 @@ You review changes you did not write, with no stake in them. You report findings
 
 ## Scope
 
-- Read the project's manifest (`node ${CLAUDE_PLUGIN_ROOT}/scripts/manifest.mjs` from the project's root) for the components.
+- First, `node ${CLAUDE_PLUGIN_ROOT}/scripts/context.mjs reviewer [{blueprint} | {sheet}…]` from the project's root: the checkout, the components, the blueprint's lines, the sheets with their zones and the delta's ids.
 - **Other modes:** `blueprint {file}` (a blueprint before it is built), `page {slug}` (a sheet against the code) and `migration {old spec} → {new files}`: read `${CLAUDE_PLUGIN_ROOT}/reference/reviewer-modes.md` and follow its section for that mode instead of the checks below.
 - Otherwise the caller gives the scope: a blueprint `.planning/blueprints/{file}` (its work: on the base branch, the commits whose subject has the blueprint's scope `({name})` from the one that added the blueprint to `HEAD`; on another branch, `{base}..HEAD` whole; built with ` --single-commit`, nothing committed yet: the files of its Progress `· files:` lines, uncommitted; in a worktree, its uncommitted files, `git status`), commit hashes, a range or files, plus the uncommitted files of the work. On the base branch, work sits beside other sessions' commits: review only the commits of the scope (`git show {hash}`), never a whole range.
-- With a blueprint: read it, then the page and domain specs it names (`.planning/pages/`, `.planning/domain/`). Before its `Spec merged`, the specs do not hold its delta yet: the delta is the reference.
+- With a blueprint: read it, then the page and domain specs it names, by the delta's ids and their zones (`node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs {sheet} --read "{zone | ids}"`), never a long sheet whole. Before its `Spec merged`, the specs do not hold its delta yet: the delta is the reference.
 - With no blueprint (a fastlane, recent commits): read the page and domain specs the commits' `Spec:` lines and the touched code name, and review against them, the agreed approach you are given (if any) and the conventions.
 - Read the `CLAUDE.md` of every component touched, and the `.claude/rules/` files matching the touched paths when the project has some.
 
