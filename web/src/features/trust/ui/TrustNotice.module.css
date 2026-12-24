@@ -1,0 +1,17 @@
+/* app FR-48: under the header, as the rebuild's banner (app FR-22). */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-bottom: var(--border-width) solid color-mix(in srgb, var(--warn) 35%, transparent);
+}
+
+.text {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

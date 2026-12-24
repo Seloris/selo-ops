@@ -53,6 +53,8 @@ const REPLY_ERRORS: Record<string, MessageKey> = {
   not_queueable: "sessions.reply.error.notQueueable",
   queue_full: "sessions.reply.error.queueFull",
   queue_sending: "sessions.reply.error.queueSending",
+  // `project` BR-65: a validation or a launch worded as a reply.
+  folder_not_trusted: "trust.refused",
   // `session` BR-113.
   checkout_under_test: "sessions.recap.error.checkoutUnderTest",
 };

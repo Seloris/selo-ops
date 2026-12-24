@@ -8,7 +8,7 @@ import { migrateDatabase, openDatabase } from "../../src/db/client.js";
 import { landingsResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { seedDemo } from "../../src/seed/demo.js";
-import { createDemoLauncher, createDemoPusher, createDemoStopper, createDemoTranscriber, createDemoUsageReader, demoFolderOpener } from "../../src/seed/demo.launcher.js";
+import { createDemoLauncher, createDemoPusher, createDemoStopper, createDemoTranscriber, createDemoUsageReader, demoFolderOpener, demoTerminal } from "../../src/seed/demo.launcher.js";
 import { createDemoEstimator } from "../../src/seed/demo.todos.js";
 import { createDemoSettingsOverview } from "../../src/seed/demo.settings.js";
 import { seedDemoServers } from "../../src/seed/demo.servers.js";
@@ -35,7 +35,7 @@ export function useDemoQueues() {
     dir = realpathSync.native(mkdtempSync(join(tmpdir(), "selo-ops-queue-seed-")));
     const folders = {
       opsDir: join(dir, "selo"), claudeSessionsDir: join(dir, "claude", "sessions"), claudeProjectsDir: join(dir, "claude", "projects"), claudePluginsFile: join(dir, "claude", "plugins", "installed_plugins.json"),
-      claudeSettingsFile: join(dir, "claude", "settings.json"), codeDir: join(dir, "code"), scratchDir: join(dir, "scratch"), bugsDir: join(dir, "scratch", "bugs"), attachmentsDir: join(dir, "attachments"),
+      claudeSettingsFile: join(dir, "claude", "settings.json"), claudeConfigFile: join(dir, "claude", ".claude.json"), codeDir: join(dir, "code"), scratchDir: join(dir, "scratch"), bugsDir: join(dir, "scratch", "bugs"), attachmentsDir: join(dir, "attachments"),
     };
     vi.stubEnv("SELO_CLAUDE_HOME", dirname(folders.claudeSessionsDir));
     const db = openDatabase();
@@ -44,7 +44,7 @@ export function useDemoQueues() {
     const servers = await seedDemoServers(normRoot(folders.codeDir), systemClock.now().getTime(), createAppSettingsRepository(db));
     const { launcher } = await seedDemoTestQueue(db, systemClock.now().getTime(), folders, createDemoLauncher(0), 100);
     await createAppSettingsRepository(db).setCliLaunch(true);
-    appAt = (clock) => createApp({ db, clock, ...folders, sessionLauncher: launcher, sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, apiUrl: "http://127.0.0.1:3101", serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
+    appAt = (clock) => createApp({ db, clock, ...folders, sessionLauncher: launcher, sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, apiUrl: "http://127.0.0.1:3101", serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, claudeTerminal: demoTerminal, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
     app = appAt(systemClock);
     for (const p of projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body).projects) ids.set(p.name, p.id);
   }, 120_000);

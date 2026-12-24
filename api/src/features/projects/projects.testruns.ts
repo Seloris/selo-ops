@@ -125,14 +125,16 @@ export function createTestRunService({
   };
 
   // `project` BR-60: the oldest branch that skips its test and is about to merge, which goes before the next test; none
-  // while no session can start, so that a quota or CLI mode off never blocks the tests.
+  // while no session can start, so that a quota, CLI mode off or a folder not trusted never blocks the tests.
   const stuck = new Map<string, string>();
   const keyOf = (projectId: string, e: Pick<ReadEntry, "worktree" | "sha">) => `${projectId} ${e.worktree}@${e.sha}`;
+  // One name for a branch's merge, asked by the person or on its own (`app` FR-48).
+  const mergeOf = (projectId: string, worktree: string) => ({ folder: projects.rootOf(projectId), ask: `merge ${worktree}` });
   const nextMerge = async (projectId: string, { entries }: LandingsResponse): Promise<LandingEntry | undefined> => {
     const isAuto = await isMergeAuto(projectId);
     const next = entries.filter((e) => isMergeable(e) && !stuck.has(keyOf(projectId, e)) && (e.test?.isMergeAsked === true || (isAuto && e.status === "ready" && e.migrations.length === 0))).sort(byReadyAt)[0];
     if (next === undefined) return undefined;
-    return launches.assertSetupLaunchable(false).then(
+    return launches.assertSetupLaunchable(false, mergeOf(projectId, next.worktree)).then(
       () => next,
       () => undefined,
     );
@@ -316,7 +318,7 @@ export function createTestRunService({
         // `workbench` FR-78: a correction stopped before its end is the person's to judge; one at work is refused just below.
         if (tested.state === "updating") throw new ConflictError("test_not_ready", `${entry.branch} is ${tested.state}`);
         await assertFree(projectId);
-        await launches.assertSetupLaunchable(isQuotaOverride);
+        await launches.assertSetupLaunchable(isQuotaOverride, { folder: projects.rootOf(projectId), ask: `validate ${entry.branch}` });
         assertReviewed(entryIn(await land.landings(projectId), worktree), worktree);
         const root = projects.rootOf(projectId);
         const head = headBranch(root);
@@ -427,7 +429,7 @@ export function createTestRunService({
         const tested = await underTest(projectId);
         const isHeldUp = (tested !== null && tested.state !== "merge-failed") || (await isLandingRunning(projectId));
         // A launch that would be refused moves nothing.
-        if (!isHeldUp) await launches.assertSetupLaunchable(isQuotaOverride);
+        if (!isHeldUp) await launches.assertSetupLaunchable(isQuotaOverride, mergeOf(projectId, worktree));
         await testQueue.setForEntry(projectId, worktree, false);
         if (!isHeldUp) {
           await land.launchLanding(projectId, worktree, isQuotaOverride);

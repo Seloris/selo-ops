@@ -28,6 +28,16 @@ const question = (overrides: Partial<Question> = {}): Question => ({
 const age = (ms: number) => `${Math.floor(ms / 1000)} s`;
 const NOW = Date.parse("2026-01-01T00:00:12.000Z");
 
+describe("a folder not trusted (project BR-65)", () => {
+  it("says why a research could not start, its folder named", () => {
+    expect(failureText(question({ state: "failed", error: "folder-not-trusted", errorDetail: "C:/code/app" }))).toBe("Claude Code ne fait pas confiance à ce dossier : C:/code/app");
+  });
+
+  it("says it of a proposal's development", () => {
+    expect(settleErrorText("folder_not_trusted", "app")).toBe("Claude Code ne fait pas confiance à ce dossier : rien n’a été lancé.");
+  });
+});
+
 describe("textCheck", () => {
   it("refuses an empty or blank text", () => {
     expect([textCheck(""), textCheck("   ")].map((c) => c.isSendable)).toEqual([false, false]);

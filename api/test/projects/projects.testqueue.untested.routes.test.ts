@@ -3,7 +3,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { buildRun, buildSessionFile } from "../factories.js";
-import { useTestQueue, choose, ctx, entryOf, git, head, landing, lands, pathOf, post, problemOf, root, row, setCli, setProject, take, tick, underTest, validated, work } from "./projects.testqueue.fixture.js";
+import { useTestQueue, choose, ctx, entryOf, git, head, hideNotice, landing, lands, notices, pathOf, post, problemOf, root, row, setCli, setProject, take, tick, underTest, validated, work } from "./projects.testqueue.fixture.js";
 
 // `project` BR-60: the branches that skip their test, a guided review launched on one, and what a restart reads.
 
@@ -74,6 +74,45 @@ describe("a branch under test in the main checkout", { timeout: 90_000 }, () => 
       await tick();
       await choose("tags", false);
       expect((await entryOf("tags"))?.test).toMatchObject({ isTested: false, isMergeAsked: false });
+    });
+
+    it("moves nothing in a folder Claude Code does not trust, « Masquer » hiding that branch's merge alone", async () => {
+      // Arrange
+      await work("tags");
+      await work("export");
+      ctx.trust.write({ projects: {} });
+
+      // Act
+      const problem = problemOf(await post("tags", "merge-untested").expect(409));
+      await hideNotice(problem);
+      await post("tags", "merge-untested").expect(409);
+      const retried = await notices();
+      await post("export", "merge-untested").expect(409);
+
+      // Assert
+      expect(problem).toMatchObject({ code: "folder_not_trusted", untrusted: { root } });
+      expect((await entryOf("tags"))?.test).toMatchObject({ isTested: true, isMergeAsked: false });
+      expect(ctx.launches).toEqual([]);
+      expect(retried).toEqual([]);
+      expect(await notices()).toHaveLength(1);
+    });
+
+    it("lets a branch be tested while the automatic merge of another cannot start in a folder not trusted", async () => {
+      // Arrange
+      setProject({ SELO_TEST_QUEUE: "on", SELO_MERGE: "auto" });
+      await work("tags");
+      await work("export");
+      await choose("tags", false);
+      const held = problemOf(await post("export", "test").expect(409));
+      ctx.trust.write({ projects: {} });
+
+      // Act
+      const taken = await take("export");
+
+      // Assert
+      expect(held).toMatchObject({ code: "merge_pending", detail: "wt-tags" });
+      expect(taken.state).toBe("testing");
+      expect(head()).toBe("wt-export");
     });
 
     it("keeps the yes given by validating a review during a test", async () => {

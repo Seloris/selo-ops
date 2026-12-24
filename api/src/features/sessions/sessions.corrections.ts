@@ -134,7 +134,7 @@ export function createCorrectionsSender({
       const root = review.root ?? "";
       projectOf(root);
       // Before a worktree is made for nothing.
-      await launches.assertSetupLaunchable(true);
+      await launches.assertSetupLaunchable(true, { folder: root, ask: `corrections ${session.id}` });
       const worktree = await worktreeOf(session, review);
       // Those put back too: an earlier send may have written them otherwise.
       for (const { path, content } of await readings.edited(session.id)) if (content !== null) write(worktree, path, content);

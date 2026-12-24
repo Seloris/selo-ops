@@ -16,6 +16,7 @@ import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.j
 import type { SessionStopper } from "../src/features/sessions/sessions.stopper.js";
 import type { PendingFile, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
 import type { RunningStatusFile } from "../src/features/sessions/sessions.outside.js";
+import type { ClaudeTerminal } from "../src/features/trust/trust.terminal.js";
 import type { UsageReader } from "../src/features/usage/usage.reader.js";
 import type { UsageQuotas } from "../src/features/usage/usage.schema.js";
 import type { Clock } from "../src/shared/clock.js";
@@ -169,6 +170,43 @@ function createSettingsFile() {
     write: (content: string) => writeFileSync(file, content),
     read: () => (existsSync(file) ? readFileSync(file, "utf8") : null),
     clear: () => rmSync(file, { force: true }),
+  };
+}
+
+// `project` BR-65: Claude Code's own configuration, always a temporary one, absent until a test writes it (a launch then
+// goes), and a terminal that opens nothing: each folder asked is recorded, and fails with what the test set.
+function createTrustFiles() {
+  const dir = mkdtempSync(join(tmpdir(), "selo-ops-trust-"));
+  const file = join(dir, ".claude.json");
+  const opened: string[] = [];
+  let openError: Error | null = null;
+  const terminal: ClaudeTerminal = {
+    open: (folder) => {
+      if (openError !== null) return Promise.reject(openError);
+      opened.push(folder);
+      return Promise.resolve();
+    },
+    commandOf: (folder) => `claude in ${folder}`,
+  };
+  return {
+    file,
+    terminal,
+    api: {
+      file,
+      opened,
+      answerOpen: (error: Error | null) => {
+        openError = error;
+      },
+      write: (content: string | object) => writeFileSync(file, typeof content === "string" ? content : JSON.stringify(content, null, 2)),
+      read: (): unknown => JSON.parse(readFileSync(file, "utf8")),
+      // The names beside the configuration too: a lock or a temporary file left there.
+      names: () => readdirSync(dir),
+    },
+    clear: () => {
+      for (const name of readdirSync(dir)) rmSync(join(dir, name), { recursive: true, force: true });
+      opened.length = 0;
+      openError = null;
+    },
   };
 }
 
@@ -530,6 +568,7 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
   const code = createCodeDir();
   const plugins = createPluginsFile();
   const settings = createSettingsFile();
+  const trust = createTrustFiles();
   const buildState = createBuildStateFile();
   const bugs = createBugsDir();
   // `session` BR-55: the attachments folder, emptied by reset().
@@ -552,6 +591,7 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     claudeProjectsDir: transcripts.dir,
     claudePluginsFile: plugins.file,
     claudeSettingsFile: settings.file,
+    claudeConfigFile: trust.file,
     todoEstimator: estimates.runner,
     sessionLauncher: launcher.launcher,
     sessionStopper: stopper.stopper,
@@ -559,6 +599,7 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     transcriber: transcriber.transcriber,
     usageReader: usage.reader,
     folderOpener: bugs.folderOpener,
+    claudeTerminal: trust.terminal,
     ...(sharedReadsMs === undefined ? {} : { sharedReadsMs }),
     ...(processKeptMs === undefined ? {} : { processKeptMs }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
@@ -621,10 +662,11 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     code.clear();
     plugins.clear();
     settings.clear();
+    trust.clear();
     buildState.clear();
     bugs.clear();
     rmSync(attachmentsDir, { recursive: true, force: true });
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => inOwnTurn(app.pushWatch()), restartedWatch: () => inOwnTurn(create().pushWatch()), servers: servers.api, serverKeeper: app.serverKeeper, lifeReminders: app.lifeReminders, vaultSync: app.vaultSync, testQueue: inOwnTurn(app.testQueue), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, trust: trust.api, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => inOwnTurn(app.pushWatch()), restartedWatch: () => inOwnTurn(create().pushWatch()), servers: servers.api, serverKeeper: app.serverKeeper, lifeReminders: app.lifeReminders, vaultSync: app.vaultSync, testQueue: inOwnTurn(app.testQueue), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

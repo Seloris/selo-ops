@@ -24,3 +24,9 @@ export function hostGuard(extraHosts: string[]): RequestHandler {
     next();
   };
 }
+
+// `project` BR-66: what the person's click alone does, never an agent's request: an Origin, which `hostGuard` has checked.
+export const requireOrigin: RequestHandler = (req, _res, next) => {
+  if (req.headers.origin === undefined) throw new ForbiddenError("Only a page of Selo Ops may ask this");
+  next();
+};

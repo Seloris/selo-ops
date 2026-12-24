@@ -5,6 +5,7 @@ import type { LaunchService } from "../launches/launches.service.js";
 import type { GitDiffReader } from "../sessions/sessions.git.js";
 import { isDetached } from "./projects.home.js";
 import { DEFAULT_BASE_BRANCH, MANIFEST_FILE } from "./projects.manifest.js";
+import { FolderNotTrustedError } from "../trust/trust.service.js";
 import type { ProjectScanner } from "./projects.scanner.js";
 import type { AddedProject, AddProject, FolderCheck, FolderKind } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
@@ -91,7 +92,7 @@ export function createProjectAddService({
       return { outcome: "rescanned", session: null, projectId: projects.projectIdOf(folder) };
     }
     await launches.assertSetupLaunchable(isQuotaOverride);
-    // What this call writes, undone when the setup does not start: the folders it created, else the repository it initialised.
+    // What this call writes, undone when the setup does not start for another reason than trust: the folders it created, else the repository it initialised.
     let undo = () => {};
     if (kind === "missing" || kind === "empty" || kind === "plain") {
       let created: string | undefined;
@@ -109,6 +110,8 @@ export function createProjectAddService({
       const session = await launches.launchSetup(folder, { command, isAutoMode, isQuotaOverride: true });
       return { outcome: "setup", session, projectId: null };
     } catch (error) {
+      // `project` BR-30: trust is kept on the folder as it is on disk, and the person's next add goes on from it.
+      if (error instanceof FolderNotTrustedError) throw error;
       try {
         undo();
       } catch {

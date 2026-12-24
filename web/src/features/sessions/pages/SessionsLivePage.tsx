@@ -27,6 +27,7 @@ import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { useNow } from "../../../shared/lib/useNow.ts";
+import { usePageFullscreen } from "../../../shared/lib/usePageFullscreen.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
@@ -395,7 +396,7 @@ export function SessionsLivePage() {
   const newSessionModel = launchModels ? modelLabel(launchModels.sessionModel, launchModels.claudeCodeModel) : t("sessions.facts.unknown");
   const isNewSessionOff = newSessionOff !== null;
   const newSessionOffText = newSessionOff && t(`sessions.new.${newSessionOff}`);
-  const launch = useLaunchSessionMutation();
+  const launch = useLaunchSessionMutation({ opensTrustStep: true });
   // `dev-agent` BR-02: started by a click on its row while it has none (sessions-live FR-103).
   const devAgent = useDevAgentMutation();
   const bugMonitor = useBugMonitorMutation();
@@ -410,7 +411,7 @@ export function SessionsLivePage() {
 
   // sessions-live FR-37: the session alone on the screen, the header's line and the list hidden, the browser in full
   // screen when it allows it; not remembered.
-  const [isFullscreen, setFullscreen] = useState(false);
+  const { isFullscreen, enter: enterFullscreen, leave: leaveFullscreen } = usePageFullscreen();
   // sessions-live FR-175: a question sheet's « Plein écran », the list hidden, the header kept; not remembered.
   const [isSheetWide, setSheetWide] = useState(false);
 
@@ -595,7 +596,7 @@ export function SessionsLivePage() {
   };
 
   const closeDetail = useCallback(() => {
-    setFullscreen(false);
+    leaveFullscreen();
     setSheetWide(false);
     setParams((p) => {
       const next = new URLSearchParams(p);
@@ -605,7 +606,7 @@ export function SessionsLivePage() {
       next.delete("fiche");
       return next;
     });
-  }, [setParams]);
+  }, [setParams, leaveFullscreen]);
 
   // sessions-live FR-123: the other one of the two brought to the front, in the address with no history entry.
   const showFront = (shown: Front) =>
@@ -633,24 +634,6 @@ export function SessionsLivePage() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [isSwitching, switchShortcut]);
 
-  // The browser's own Échap leaves its full screen: the page follows. And the other way round.
-  useEffect(() => {
-    const onChange = () => {
-      if (!document.fullscreenElement) setFullscreen(false);
-    };
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
-  useEffect(() => {
-    if (!isFullscreen && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-  }, [isFullscreen]);
-  const toggleFullscreen = () => {
-    if (isFullscreen) return setFullscreen(false);
-    setFullscreen(true);
-    // Refused (or unsupported): the page still hides its header and settings.
-    void appRef.current?.requestFullscreen?.().catch(() => undefined);
-  };
-
   // Échap closes « Affichage et filtres » first, then leaves the full screen, then closes the session, then leaves
   // selection mode; an open dialog takes it for itself.
   // `workbench` FR-01: Échap closes the Dashboard Projet first, beside the list; a window over it (a confirmation, a form) takes it for itself.
@@ -666,14 +649,14 @@ export function SessionsLivePage() {
       // A dialog outside the page's state (the quota's confirm, `session` BR-68).
       if (isDialogOpen || document.querySelector("dialog:modal")) return;
       if (isFiltersOpen) setFiltersOpen(false);
-      else if (isFullscreen) setFullscreen(false);
+      else if (isFullscreen) leaveFullscreen();
       else if (isSheetWide) setSheetWide(false);
       else if (selectedId) closeDetail();
       else if (!archiveMany.isPending) setPicked(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isFiltersOpen, isFullscreen, isSheetWide, selectedId, closeDetail, isDialogOpen, archiveMany.isPending, isWorkbenchShown]);
+  }, [isFiltersOpen, isFullscreen, leaveFullscreen, isSheetWide, selectedId, closeDetail, isDialogOpen, archiveMany.isPending, isWorkbenchShown]);
 
   // sessions-live FR-58: Z and Ctrl+F11 switch the zen mode; FR-07: « / » focuses the search, while the list shows.
   const onZenKey = useEffectEvent(toggleZen);
@@ -2221,7 +2204,7 @@ export function SessionsLivePage() {
             notedBugs={notedBugs.length > 0 ? notedBugs.map((b) => <SessionBug key={b.id} bug={b} />) : null}
             sheetMore={sheetEntry.more}
             onClose={closeDetail}
-            onToggleFullscreen={toggleFullscreen}
+            onToggleFullscreen={isFullscreen ? leaveFullscreen : enterFullscreen}
             onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}
           />
           </SessionRefsContext>

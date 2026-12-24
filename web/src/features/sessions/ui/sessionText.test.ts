@@ -513,6 +513,7 @@ describe("actionErrorText (sessions-live FR-64, FR-65)", () => {
     expect(actionErrorText("stop_failed", "No background session 8a34d51d")).toBe("Claude Code n’a pas pu arrêter la session : No background session 8a34d51d");
     expect(actionErrorText("stop_timeout", "")).toBe("Claude Code n’a pas répondu en 30 s : la session n’est peut-être pas arrêtée.");
     expect(actionErrorText("claude_not_found", "spawn claude ENOENT")).toBe("Claude Code introuvable : spawn claude ENOENT");
+    expect(actionErrorText("folder_not_trusted", "Claude Code does not trust C:/p")).toBe("Claude Code ne fait pas confiance à ce dossier : rien n’a été lancé.");
     expect(actionErrorText("no_job_id", "The session's job id is unknown")).toBe("L’identifiant du job de la session est inconnu : Selo Ops ne peut pas l’arrêter.");
   });
 

@@ -44,6 +44,13 @@ export async function sendAskingQuota<R extends { error?: { code?: string; quota
   return hold !== undefined && (await ask(hold)) ? send(true) : first;
 }
 
+// The same for one launch sent again after another question (app FR-47): the person's yes holds, never asked twice.
+export function rememberingQuota(ask: (hold: QuotaHold) => Promise<boolean>) {
+  let isOverride = false;
+  return <R extends { error?: { code?: string; quota?: QuotaHold } }>(send: (isQuotaOverride: boolean) => Promise<R>): Promise<R> =>
+    isOverride ? send(true) : sendAskingQuota(send, async (hold) => (isOverride = await ask(hold)));
+}
+
 // app FR-37: the header's « Quota proche : lancements en pause jusqu'à {heure} », the day before the time when it is not today.
 export function quotaHoldText(hold: QuotaHold, now: number): string {
   if (hold.resetsAt === null) return t("app.quotaHold.paused");

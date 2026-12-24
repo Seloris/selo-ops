@@ -4043,7 +4043,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), the main checkout on a branch under test (checkout_under_test, the branch in the detail), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), the stop of the old CLI session refused, or with mode continue a session no reply can resume (not_resumable, its replyBlock or the reply's refusal as the detail), the reply asking the handover refused as a reply is (reply_in_progress, run_changed, held_elsewhere, no_job_id), a first prompt leaving no room for the handover (handover_no_room), a turn ending without a handover or a malformed one (handover_missing) or no turn end within 5 minutes (handover_timeout): nothing archived nor started, but for a launch failing after the archive */
+                /** @description A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), a folder Claude Code does not trust (folder_not_trusted, the folder in `untrusted`), the main checkout on a branch under test (checkout_under_test, the branch in the detail), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), the stop of the old CLI session refused, or with mode continue a session no reply can resume (not_resumable, its replyBlock or the reply's refusal as the detail), the reply asking the handover refused as a reply is (reply_in_progress, run_changed, held_elsewhere, no_job_id), a first prompt leaving no room for the handover (handover_no_room), a turn ending without a handover or a malformed one (handover_missing) or no turn end within 5 minutes (handover_timeout): nothing archived nor started, but for a launch failing after the archive */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4139,7 +4139,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), the main checkout on a branch under test (checkout_under_test, the branch in the detail), a spec sheet of `touches` is held by another work and no orchestrator would take the launch back or the launch is too long to hold (sheet_held, the holder's session in the detail), the orchestrator already holds 20 chained works (chain_full), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`) */
+                /** @description « Lancer les sessions en CLI » is off, Claude Code does not trust the folder (folder_not_trusted, the repository's root and the id its trust step takes in `untrusted`), the bug is not open (bug_not_open), the main checkout on a branch under test (checkout_under_test, the branch in the detail), a spec sheet of `touches` is held by another work and no orchestrator would take the launch back or the launch is too long to hold (sheet_held, the holder's session in the detail), the orchestrator already holds 20 chained works (chain_full), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5359,7 +5359,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written */
+                /** @description A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder and its git init kept, the same add sent again as an existing folder going on from there */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10456,6 +10456,262 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/refused-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The folders a launch waits on because Claude Code does not trust them, those hidden, trusted since or gone left out */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The folders, oldest refusal first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RefusedFolders"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/refused-folders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What trusting a refused folder allows: what its root's Claude Code settings and .mcp.json declare */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The step */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrustStep"];
+                    };
+                };
+                /** @description No launch was refused for that folder since Selo Ops started, or the folder is gone */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/refused-folders/{id}/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Faire confiance », the person's click: Claude Code's mark written for that root alone; nothing is started */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Trusted, or trusted already */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not asked by a page of Selo Ops: no Origin, or one off the list */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No launch was refused for that folder since Selo Ops started, or the folder is gone */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code's configuration absent (trust_config_missing), unreadable, a link or of an unknown shape (trust_config_unreadable), held by another program for 5 s (trust_config_busy) or that would not take the mark (trust_not_recorded), or the home folder or one holding it (trust_home_folder): no trust given */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/refused-folders/{id}/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Ouvrir Claude Code ici »: a terminal window of Selo Ops' machine in that folder, with Claude Code's own dialog */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Whether a window opened */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OpenedTerminal"];
+                    };
+                };
+                /** @description Not asked by a page of Selo Ops: no Origin, or one off the list */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No launch was refused for that folder since Selo Ops started, or the folder is gone */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/refused-folders/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Masquer »: the notice goes, until another launch than those refused so far is refused there */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Hidden */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not asked by a page of Selo Ops: no Origin, or one off the list */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No launch was refused for that folder since Selo Ops started, or the folder is gone */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/usage": {
         parameters: {
             query?: never;
@@ -12837,6 +13093,10 @@ export interface components {
                 branch: string | null;
                 components: string[];
             };
+            untrusted?: {
+                id: string;
+                root: string;
+            };
             files?: {
                 file: string;
                 /** @enum {string} */
@@ -14409,7 +14669,7 @@ export interface components {
         /** @enum {string} */
         QuestionState: "queued" | "running" | "answered" | "failed";
         /** @enum {string|null} */
-        QuestionError: "interrupted" | "timeout" | "missing-binary" | "run-failed" | "agent-stopped" | "agent-failed" | "malformed" | null;
+        QuestionError: "interrupted" | "timeout" | "missing-binary" | "run-failed" | "agent-stopped" | "agent-failed" | "folder-not-trusted" | "malformed" | null;
         Proposal: {
             kind: components["schemas"]["ProposalKind"];
             title: string;
@@ -15189,6 +15449,43 @@ export interface components {
             date: string;
             title: string | null;
             text: string;
+        };
+        RefusedFolders: {
+            folders: components["schemas"]["RefusedFolder"][];
+        };
+        RefusedFolder: {
+            id: string;
+            root: string;
+        };
+        TrustStep: {
+            id: string;
+            root: string;
+            declared: components["schemas"]["DeclaredByFolder"];
+            command: string;
+        };
+        DeclaredByFolder: {
+            hooks: {
+                event: string;
+                matcher: string | null;
+                run: string;
+            }[];
+            commands: {
+                setting: string;
+                command: string;
+            }[];
+            mcpServers: {
+                name: string;
+                run: string;
+            }[];
+            allowRules: string[];
+            permissionModes: string[];
+            extraFolders: string[];
+            envNames: string[];
+            plugins: string[];
+            unreadable: string[];
+        };
+        OpenedTerminal: {
+            isOpened: boolean;
         };
         UsageAnswer: {
             fiveHour: components["schemas"]["UsageQuota"];

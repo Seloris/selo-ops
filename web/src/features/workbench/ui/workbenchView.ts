@@ -164,6 +164,8 @@ const REFUSALS: Record<string, MessageKey> = {
   git_failed: "workbench.error.gitFailed",
   // `session` BR-68: a start held by the quota.
   quota_near: "workbench.error.quotaNear",
+  // `project` BR-65.
+  folder_not_trusted: "workbench.error.folderNotTrusted",
   // `ticket` BR-29, BR-30: a move or an attach refused.
   move_needs_choice: "workbench.error.moveNeedsChoice",
   ready_follows_queue: "workbench.error.readyFollowsQueue",

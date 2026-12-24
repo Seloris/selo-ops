@@ -853,7 +853,7 @@ registry.registerPath({
   responses: {
     201: { description: "The setup session started, or the project rescanned", content: { "application/json": { schema: addedProjectSchema } } },
     400: problem("An invalid body, or a new project asked detached"),
-    409: problem("A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written"),
+    409: problem("A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder and its git init kept, the same add sent again as an existing folder going on from there"),
     422: problem("A path not absolute (path_not_absolute), a file (not_a_folder), an existing folder absent (folder_missing), a new project's folder not empty or in a repository (folder_not_new), a detached project asked attached (detached_to_attached), or selo-feed not installed for a rescan (selo_feed_missing): nothing written"),
     502: problem("git could not read or initialise the folder (git_failed, git_init_failed), the folder could not be created (folder_create_failed), selo-feed's scan failed (rescan_failed), or Claude Code failed to start the session (claude_not_found, launch_failed)"),
     504: problem("Claude Code did not return within 30 s"),

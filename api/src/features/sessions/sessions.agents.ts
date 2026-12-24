@@ -63,6 +63,7 @@ export function createAgents({
   pendingProposals,
   lastRecettes,
   replies,
+  assertTrusted,
   whileReplaced,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
@@ -78,6 +79,8 @@ export function createAgents({
   lastRecettes: () => Promise<Map<string, NonNullable<Agent["lastRecette"]>>>;
   // `dev-agent` BR-15: the messages queued for the old dev agent, moved to its successor.
   replies: { move: (from: string, to: string) => Promise<unknown>; isReplying: (id: string) => boolean };
+  // `project` BR-65: refused before the bug monitor's old session is archived; the dev agent's new one starts first.
+  assertTrusted: (folder: string, ask: string) => void;
   // `dev-agent` BR-06: the replies sent the old dev agent held until they are moved, those on their way awaited first.
   whileReplaced: (id: string, replace: () => Promise<unknown>, isReplying: (id: string) => boolean) => Promise<void>;
 }) {
@@ -216,6 +219,7 @@ export function createAgents({
         await (old === null ? replace() : whileReplaced(old, replace, replies.isReplying));
         return;
       }
+      if (await bugMonitor.isListening()) assertTrusted(bugMonitor.root, "bug monitor");
       if (old !== null) {
         // A fresh start resets in the turn that read the tick's list: the run archived is the one of now.
         await nextTurn();

@@ -80,11 +80,7 @@
 
 /* FR-37: the centre and the panel alone; the list stays mounted beneath, hidden. */
 .fullscreen {
-  /* The browser's full screen puts this element alone on the screen: it brings the page's background. */
-  height: 100vh;
   min-height: 0;
-  background-color: var(--bg);
-  background-image: var(--bg-image);
 }
 
 .fullscreen .work {

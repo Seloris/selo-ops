@@ -686,6 +686,10 @@ describe("launchFailureText", () => {
     expect(launchFailureText("bug_monitor_not_listening", "Turn on listening")).toBe("Active « Moniteur de bugs : écoute des sessions » dans Réglages");
   });
 
+  it("says a folder Claude Code does not trust in the page's words alone (`project` BR-65)", () => {
+    expect(launchFailureText("folder_not_trusted", "Claude Code does not trust C:/p")).toBe("Claude Code ne fait pas confiance à ce dossier : rien n’a été lancé.");
+  });
+
   it("keeps Claude Code's words after the reason", () => {
     expect(launchFailureText("claude_not_found", "spawn claude ENOENT")).toMatch(/ spawn claude ENOENT$/);
   });

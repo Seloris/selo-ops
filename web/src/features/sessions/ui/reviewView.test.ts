@@ -169,6 +169,7 @@ describe("reviewErrorText (`session` BR-94)", () => {
     for (const code of ["landing_guided_review", "run_changed", "review_not_pending", "corrections_empty"]) expect(reviewErrorText(code, "api")).not.toBe("api");
     expect(reviewErrorText("other", "api")).toBe("api");
     // The corrections go as a reply: its refusals in the reply's words, the CLI mode off in French.
+    expect(reviewErrorText("folder_not_trusted", "Claude Code does not trust C:/p")).toBe("Claude Code ne fait pas confiance à ce dossier : rien n’a été lancé.");
     expect(reviewErrorText("cli_launch_off", "« Lancer les sessions en CLI » is off")).toBe("Le mode CLI est désactivé : active « Lancer les sessions en CLI » dans Réglages pour envoyer les corrections.");
     expect(reviewErrorText("reply_in_progress", "")).not.toBe("");
     expect(reviewErrorText(null, "api")).toBe("api");

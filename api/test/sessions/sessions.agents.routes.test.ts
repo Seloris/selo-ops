@@ -452,6 +452,28 @@ describe("agents", () => {
       expect(ctx.launches).toHaveLength(2);
     });
 
+    // `project` BR-65.
+    it("archives neither agent's session when Claude Code does not trust their folder", async () => {
+      // Arrange
+      await devAgent();
+      const before = ctx.launches.length;
+      await ctx.watch().tick();
+      await vi.waitFor(async () => expect(await read("bugMonitorState")).toMatchObject({ sessionId: AGENT_ID }));
+      file(AGENT_ID, seloOps, "turn-ended");
+      ctx.trust.write({ projects: {} });
+
+      // Act
+      const monitor = await reset(seloOpsId, "bugMonitor");
+      const dev = await reset(ledgerId, "devAgent");
+
+      // Assert
+      for (const res of [monitor, dev]) expect(res.body).toMatchObject({ status: 409, code: "folder_not_trusted" });
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+      expect(await read("bugMonitorState")).toMatchObject({ sessionId: AGENT_ID });
+      expect(await read("devAgents")).toMatchObject({ [ledgerId]: { sessionId: AGENT_ID } });
+      expect(ctx.launches).toHaveLength(before + 1);
+    });
+
     it("archives and forgets the bug monitor's session listening off, starting none", async () => {
       // Arrange
       const watch = ctx.watch();

@@ -408,6 +408,8 @@ const GUIDED_ARCHIVE_ERRORS: Record<string, MessageKey> = { guided_edited: "sess
 // sessions-live FR-64, FR-65: why a stop failed, in the page's words, Claude Code's own as the detail.
 export function actionErrorText(code: string | null, detail: string): string {
   if (code !== null && ACTION_ERRORS.has(code)) return t(`sessions.stopError.${code}` as MessageKey, { detail });
+  // sessions-live FR-255: an agent's start.
+  if (code === "folder_not_trusted") return t("trust.refused");
   const guided = code === null ? undefined : GUIDED_ARCHIVE_ERRORS[code];
   if (guided !== undefined) return t(guided);
   return detail || t("sessions.toast.failedUnknown");

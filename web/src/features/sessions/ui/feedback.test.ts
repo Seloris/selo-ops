@@ -52,6 +52,7 @@ describe("bugReportErrorText", () => {
   it("says a refusal in the page's words", () => {
     expect(bugReportErrorText("cli_launch_off", "")).toBe("Active le mode CLI dans Réglages");
     expect(bugReportErrorText("is_bug_monitor", "")).toBe("Le moniteur de bugs ne s’analyse pas lui-même.");
+    expect(bugReportErrorText("folder_not_trusted", "x")).toBe("Claude Code ne fait pas confiance à ce dossier : rien n’a été lancé.");
     expect(bugReportErrorText("not_found", "")).toBe("Cette session n’est plus dans la liste.");
     expect(bugReportErrorText("session_outside_project", "")).toBe("Session hors projet : le ticket ne pourrait nommer aucun projet");
     expect(bugReportErrorText("agent_unnamed", "")).toBe("Claude Code n’a pas nommé la recherche qu’il démarrait : réessaie dans un instant");

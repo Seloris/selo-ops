@@ -5,10 +5,11 @@ import { createApp } from "./app.js";
 import { readConfig } from "./config.js";
 import { migrateDatabase, openDatabase } from "./db/client.js";
 import { seedDemo } from "./seed/demo.js";
-import { createDemoLauncher, createDemoPusher, createDemoStopper, createDemoTranscriber, createDemoUsageReader, demoFolderOpener } from "./seed/demo.launcher.js";
+import { createDemoLauncher, createDemoPusher, createDemoStopper, createDemoTranscriber, createDemoUsageReader, demoFolderOpener, demoTerminal } from "./seed/demo.launcher.js";
 import { createDemoEstimator } from "./seed/demo.todos.js";
 import { seedDemoUpdate } from "./seed/demo.update.js";
 import { seedDemoServers } from "./seed/demo.servers.js";
+import { seedDemoTrust } from "./seed/demo.trust.js";
 import { createDemoSettingsOverview } from "./seed/demo.settings.js";
 import { seedDemoTestQueue } from "./seed/demo.testqueue.js";
 import { createAppSettingsRepository } from "./features/settings/settings.repository.js";
@@ -29,6 +30,8 @@ const folders = {
   claudeProjectsDir: join(demoDir, "claude", "projects"),
   claudePluginsFile: join(demoDir, "claude", "plugins", "installed_plugins.json"),
   claudeSettingsFile: join(demoDir, "claude", "settings.json"),
+  // `project` BR-65: never the person's ~/.claude.json.
+  claudeConfigFile: join(demoDir, "claude", ".claude.json"),
   codeDir: join(demoDir, "code"),
   scratchDir: join(demoDir, "scratch"),
   // Always its own: the demo seeds its bug list, never a real one (BUGS_DIR).
@@ -43,13 +46,14 @@ const servers = await seedDemoServers(normRoot(folders.codeDir), systemClock.now
 // `project` BR-56: « File de test » runs this checkout's `landing.mjs`, which reads the live sessions here, never in ~/.claude.
 process.env.SELO_CLAUDE_HOME = dirname(folders.claudeSessionsDir);
 const testQueue = await seedDemoTestQueue(db, systemClock.now().getTime(), folders, createDemoLauncher());
-const { opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile } = folders;
+const { opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile } = folders;
+seedDemoTrust(claudeConfigFile, folders.codeDir);
 // The same depth from src/ and dist/, as the health route reads it.
 const update = seedDemoUpdate(join(demoDir, "update"), readVersion(new URL("../../VERSION", import.meta.url)), systemClock.now());
 // `project` BR-31: the demo's plugins are no install: a rescan lists nothing new, and succeeds.
 const demoScanner = { scan: async () => {} };
 // Every seeded process bears the demo's own pid: one stopped counts as ended once its status file is gone.
-const app = createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator: createDemoEstimator(), sessionLauncher: testQueue.launcher, sessionStopper: createDemoStopper(claudeSessionsDir), isProcessAlive: () => false, pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, allowedHosts: readConfig().allowedHosts, rebuildStateFile: readConfig().REBUILD_STATE_FILE ?? update.stateFile, distDir: update.distDir, appChangelogFile: update.changelogFile, apiUrl: `http://127.0.0.1:${String(port)}`, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, attachmentsDir: folders.attachmentsDir, diskFolders: { database: [join(demoDir, "pglite")], installers: [update.distDir] }, serverRunner: servers.runner, serverSystem: servers.system, projectScanner: demoScanner, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
+const app = createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator: createDemoEstimator(), sessionLauncher: testQueue.launcher, sessionStopper: createDemoStopper(claudeSessionsDir), isProcessAlive: () => false, pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, claudeTerminal: demoTerminal, allowedHosts: readConfig().allowedHosts, rebuildStateFile: readConfig().REBUILD_STATE_FILE ?? update.stateFile, distDir: update.distDir, appChangelogFile: update.changelogFile, apiUrl: `http://127.0.0.1:${String(port)}`, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, attachmentsDir: folders.attachmentsDir, diskFolders: { database: [join(demoDir, "pglite")], installers: [update.distDir] }, serverRunner: servers.runner, serverSystem: servers.system, projectScanner: demoScanner, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
 app.listen(port, "127.0.0.1", () => {
   console.log(`api demo listening on http://127.0.0.1:${port}, reading ${demoDir}`);
 });

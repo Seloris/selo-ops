@@ -22,7 +22,7 @@ describe("seloUpdateView (projects FR-41)", () => {
 
 describe("updateErrorText (projects FR-41)", () => {
   it("words each refusal by its code", () => {
-    const codes = ["update_running", "landing_running", "not_behind", "plugin_not_newer", "cli_launch_off", "quota_near", "claude_not_found"];
+    const codes = ["update_running", "landing_running", "not_behind", "plugin_not_newer", "cli_launch_off", "quota_near", "claude_not_found", "folder_not_trusted"];
     const texts = codes.map((code) => updateErrorText(code, "API detail"));
     expect(new Set(texts).size).toBe(codes.length);
     for (const text of texts) expect(text).not.toContain("API detail");

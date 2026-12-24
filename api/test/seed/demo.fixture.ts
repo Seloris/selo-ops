@@ -5,7 +5,7 @@ import { createApp } from "../../src/app.js";
 import { migrateDatabase, openDatabase } from "../../src/db/client.js";
 import { seedDemo } from "../../src/seed/demo.js";
 import { createDemoEstimator } from "../../src/seed/demo.todos.js";
-import { createDemoLauncher, createDemoPusher, createDemoStopper, createDemoTranscriber, createDemoUsageReader, demoFolderOpener } from "../../src/seed/demo.launcher.js";
+import { createDemoLauncher, createDemoPusher, createDemoStopper, createDemoTranscriber, createDemoUsageReader, demoFolderOpener, demoTerminal } from "../../src/seed/demo.launcher.js";
 import { createTestClock } from "../setup.js";
 import { seedDemoServers } from "../../src/seed/demo.servers.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
@@ -20,7 +20,7 @@ export async function demoApp() {
     claudeSessionsDir: join(dir, "claude", "sessions"),
     claudeProjectsDir: join(dir, "claude", "projects"),
     claudePluginsFile: join(dir, "claude", "plugins", "installed_plugins.json"),
-    claudeSettingsFile: join(dir, "claude", "settings.json"),
+    claudeSettingsFile: join(dir, "claude", "settings.json"), claudeConfigFile: join(dir, "claude", ".claude.json"),
     codeDir: join(dir, "code"),
     scratchDir: join(dir, "scratch"),
     bugsDir: join(dir, "scratch", "bugs"),
@@ -31,5 +31,5 @@ export async function demoApp() {
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
   const servers = await seedDemoServers(normRoot(folders.codeDir), clock.now().getTime(), createAppSettingsRepository(db));
-  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
+  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, claudeTerminal: demoTerminal, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
 }

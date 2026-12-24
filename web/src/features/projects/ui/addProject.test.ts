@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addBlockOf, addErrorText, folderKindText, folderNameOf, modesOf, needsSession, shownModeOf } from "./addProject.ts";
+import { addBlockOf, addErrorText, folderKindText, folderNameOf, modesOf, needsSession, resumedAdd, shownModeOf } from "./addProject.ts";
 
 describe("folderKindText (projects FR-28)", () => {
   it("says what each folder is, an empty one as one outside git", () => {
@@ -79,6 +79,13 @@ describe("addErrorText (projects FR-29)", () => {
   it("gives the API's message for another failure, a fallback when it has none", () => {
     expect(addErrorText("git_init_failed", "boom")).toBe("L’ajout a échoué : boom");
     expect(addErrorText(null, "")).toBe("L’ajout a échoué : l’API ne répond pas");
+  });
+});
+
+describe("resumedAdd (projects FR-29, app FR-47)", () => {
+  it("goes on with the folder Selo Ops made as an existing one, everything else as chosen", () => {
+    expect(resumedAdd({ path: "C:/p", kind: "new", mode: "attached", isAutoMode: true })).toEqual({ path: "C:/p", kind: "existing", mode: "attached", isAutoMode: true });
+    expect(resumedAdd({ path: "C:/p", kind: "existing", mode: "detached" })).toEqual({ path: "C:/p", kind: "existing", mode: "detached" });
   });
 });
 

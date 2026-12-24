@@ -17,6 +17,7 @@ import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import { agentModelOf, isAgentDisabled } from "../sessions/sessions.agents.js";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import { argLengthOf, devAgentInstructionsOf, devAgentOpeningOf, type DevAgentHandover, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, handoverOf, handoverPartOf, handoverRequestOf, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
+import type { TrustService } from "../trust/trust.service.js";
 import type { SessionParent } from "../sessions/sessions.table.js";
 import { launchSessionSchema, publicLaunchSessionSchema, WORK_COMMAND, type LaunchedSession, type LaunchSession, type RecreateSession } from "./launches.schema.js";
 import { launchEffortSchema, MODELS } from "../settings/settings.models.js";
@@ -44,7 +45,12 @@ const HANDOVER_POLL_MS = 1_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).
-function launchFailureOf(error: unknown): AppError {
+function launchFailureOf(error: unknown, notTrusted: () => AppError | null): AppError {
+  // `project` BR-65: Claude Code's own refusal, when its configuration could not say it before.
+  if (error instanceof LaunchError && error.code === "launch-failed" && /workspace not trusted/i.test(error.detail ?? "")) {
+    const refusal = notTrusted();
+    if (refusal !== null) return refusal;
+  }
   if (error instanceof LaunchError && error.code === "missing-binary") return new AppError(502, "claude_not_found", error.detail ?? "");
   if (error instanceof LaunchError && error.code === "timeout") return new AppError(504, "launch_timeout", "");
   return new AppError(502, "launch_failed", error instanceof LaunchError ? (error.detail ?? "") : error instanceof Error ? error.message : String(error));
@@ -103,6 +109,7 @@ interface SetupLaunch {
 
 export function createLaunchService({
   projects,
+  trust,
   sessions,
   appSettings,
   launcher,
@@ -128,6 +135,8 @@ export function createLaunchService({
   handoverPollMs = HANDOVER_POLL_MS,
 }: {
   projects: Pick<ProjectService, "launchTarget" | "baseOf" | "holdsCheckout" | "landingEntry" | "projectIdsHolding" | "developingSession">;
+  // `project` BR-65: whether Claude Code trusts the folder; it never gives trust (BR-66).
+  trust: Pick<TrustService, "assertTrusted" | "refusedByClaude">;
   sessions: Pick<SessionService, "lastExchange" | "list" | "one" | "firstPrompt" | "archive" | "reply" | "conversation">;
   appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read" | "sessionModel">;
   launcher: SessionLauncher;
@@ -225,6 +234,8 @@ export function createLaunchService({
     if (taken !== undefined) throw new ConflictError("landing_launched", `A landing session was already launched for the commit of ${taken.worktree}`);
     // So that two landings never write the project's checkout at once.
     if (landed.length > 0 && (await runningLandingSession(projectId)) !== null) throw new ConflictError("landing_running", "Another landing session of this project is running");
+    // `project` BR-65: whoever asks, before anything is held or started.
+    trust.assertTrusted(target.root, name);
     // `session` BR-38: the parent the launch named, else the « Action suivante »'s session. A bug's fix included
     // (`bug-monitor` BR-07: the monitor starts no session).
     // `dev-agent` BR-08: selo work of a project with a dev agent, started with no parent, goes under it, not free in its checkout.
@@ -280,7 +291,7 @@ export function createLaunchService({
       if (input.landing === undefined) await checkout?.restoreForLaunch(projectId, target.root, input.command);
       ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, ...(input.isRaw === true ? { isRaw: true } : {}), model, ...(input.effort === undefined ? {} : { effort: input.effort }), ...(disallowedTools === undefined ? {} : { disallowedTools }) }));
     } catch (error) {
-      throw error instanceof AppError ? error : launchFailureOf(error);
+      throw error instanceof AppError ? error : launchFailureOf(error, () => trust.refusedByClaude(target.root, name));
     }
     // `session` BR-25: a session Selo Ops launched is a CLI one from its launch; its status file completes the rest once
     // seen, and gives it all when Claude Code's session id was not known yet.
@@ -462,8 +473,9 @@ export function createLaunchService({
     if (!command.success) throw new ConflictError("first_prompt_unreadable", "The session's first prompt cannot be read");
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
     if (!isQuotaOverride) await usage.assertBelow();
-    projects.launchTarget(projectId, old.folder);
+    const target = projects.launchTarget(projectId, old.folder);
     if (!hasOwnWorktree(command.data)) await checkout?.assertCheckoutFree(old.folder);
+    trust.assertTrusted(target.root, `recreate ${id}`);
     // `project` BR-57: refused before the archive when its branch is under test.
     await checkout?.restoreForLaunch(projectId, old.folder, command.data);
     // `session` BR-80: after the request, before a selo command's options, within the first prompt's size; checked before
@@ -511,12 +523,13 @@ export function createLaunchService({
     await assertSetupLaunchable(isQuotaOverride);
     await checkout?.assertCheckoutFree(folder);
     const name = remoteControlNameOf(lastSegment(folder), title);
+    trust.assertTrusted(folder, name);
     let id: string | null;
     let sessionId: string | null;
     try {
       ({ id, sessionId } = await launcher.launch({ cwd: folder, name, command, isAutoMode, model: await appSettings.sessionModel() }));
     } catch (error) {
-      throw launchFailureOf(error);
+      throw launchFailureOf(error, () => trust.refusedByClaude(folder, name));
     }
     // `session` BR-25, BR-35: as any launch, a CLI session listed from now until the export sees it.
     const jobId = jobIdOf(id);
@@ -531,10 +544,12 @@ export function createLaunchService({
     return launching;
   };
 
-  // `session` BR-24, `project` BR-31: what a project's setup launch refuses, checked before the folder is written.
-  const assertSetupLaunchable = async (isQuotaOverride: boolean): Promise<void> => {
+  // `session` BR-24, `project` BR-31: what a project's setup launch refuses, checked before the folder is written. `place`:
+  // where the launch will start, when something changes before it (`project` BR-65), and its name for `app` FR-48's « Masquer ».
+  const assertSetupLaunchable = async (isQuotaOverride: boolean, place?: { folder: string; ask: string }): Promise<void> => {
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
     if (!isQuotaOverride) await usage.assertBelow();
+    if (place !== undefined) trust.assertTrusted(place.folder, place.ask);
   };
 
   async function launch(projectId: string, input: LaunchSession, flags: LaunchFlags = {}): Promise<LaunchedSession> {

@@ -1447,6 +1447,22 @@ describe("agent tools", () => {
       expect(ctx.launches).toEqual([]);
     });
 
+    // `project` BR-65: the person alone can trust.
+    it("refuses folder_not_trusted for a landing in a checkout Claude Code does not trust, nothing launched nor trusted", async () => {
+      // Arrange
+      entry(WORKTREE);
+      ctx.trust.write({ projects: {} });
+
+      // Act
+      const res = await as(ORCHESTRATOR_ID).post("/v1/agent-tools/land", { worktrees: [WORKTREE] });
+
+      // Assert
+      expect([res.status, codeOf(res)]).toEqual([409, "folder_not_trusted"]);
+      expect((await landings()).entries.map((e) => [e.worktree, e.status])).toEqual([[WORKTREE, "ready"]]);
+      expect(ctx.launches).toEqual([]);
+      expect(ctx.trust.read()).toEqual({ projects: {} });
+    });
+
     // `project` BR-56: nor one waiting for its test.
     it("refuses landing_awaiting_test for an entry waiting in « File de test », served so in list_landings, nothing launched", async () => {
       // Arrange

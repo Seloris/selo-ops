@@ -169,6 +169,24 @@ describe("a guided review launched on a finished session", () => {
         expect(reviewed).toMatchObject({ guidedReview: null, launchedReview: { state: "sent", isMerged: true, followUpId: LAUNCHED_SESSION_ID } });
       });
 
+      it("of a merged work make no worktree in a folder Claude Code does not trust", async () => {
+        // Arrange
+        await mergedWork();
+        await comment(TEST, "Couvre le cas vide").then(ok);
+        const worktrees = gitIn(root).git("worktree", "list", "--porcelain");
+        ctx.trust.write({ projects: {} });
+
+        // Act
+        const res = await act("comments/send");
+
+        // Assert
+        expect(refusal(res).slice(0, 2)).toEqual([409, "folder_not_trusted"]);
+        expect(gitIn(root).git("worktree", "list", "--porcelain")).toBe(worktrees);
+        expect(existsSync(REVIEW())).toBe(false);
+        expect((await row())?.state).toBe("ready");
+        expect(ctx.launches).toEqual([]);
+      });
+
       it("of a merged work go on in the new session, never named after its prompt, the files validated staying so", async () => {
         // Arrange
         await mergedWork();

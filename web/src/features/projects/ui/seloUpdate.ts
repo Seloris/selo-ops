@@ -13,7 +13,7 @@ export function seloUpdateView({ sessionId, isStarting, block }: { sessionId: st
   return { kind: "start", isStarting, off: block && t(`sessions.new.${block}`) };
 }
 
-const OWN_REFUSALS = new Set(["update_running", "landing_running", "not_behind", "plugin_not_newer", "cli_launch_off", "quota_near", "claude_not_found"]);
+const OWN_REFUSALS = new Set(["update_running", "landing_running", "not_behind", "plugin_not_newer", "cli_launch_off", "quota_near", "claude_not_found", "folder_not_trusted"]);
 
 // A refusal in the page's own words, by its code; another failure, its message.
 export function updateErrorText(code: string | null, message: string): string {

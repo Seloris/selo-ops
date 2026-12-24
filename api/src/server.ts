@@ -15,6 +15,7 @@ import { createClaudeStopper } from "./features/sessions/sessions.stopper.js";
 import { endStaleLiveSessions, pruneDeadProjectFiles } from "./features/sessions/sessions.export.js";
 import { isPidAlive, readStatusFiles } from "./features/sessions/sessions.outside.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
+import { createClaudeTerminal } from "./features/trust/trust.terminal.js";
 import { createClaudeUsageReader } from "./features/usage/usage.reader.js";
 import { createPluginRunner } from "./features/servers/servers.runner.js";
 import { createSystem } from "./features/servers/servers.system.js";
@@ -67,12 +68,14 @@ const app = createApp({
   claudeProjectsDir: config.claudeProjectsDir,
   claudePluginsFile: config.claudePluginsFile,
   claudeSettingsFile: config.claudeSettingsFile,
+  claudeConfigFile: config.claudeConfigFile,
   todoEstimator: createClaudeRunner({ bin: config.CLAUDE_BIN, options: { model: ESTIMATE_MODEL, tools: "" } }),
   sessionLauncher: createClaudeLauncher({ bin: config.CLAUDE_BIN, jobsDir: config.claudeJobsDir, apiUrl: config.apiUrl }),
   sessionStopper: createClaudeStopper({ bin: config.CLAUDE_BIN }),
   pusher: createWebPusher(),
   transcriber: createWhisperTranscriber(),
   folderOpener: createSystemFolderOpener(),
+  claudeTerminal: createClaudeTerminal({ bin: config.CLAUDE_BIN }),
   usageReader: createClaudeUsageReader({ readCredentials: () => readFileSync(config.claudeCredentialsFile, "utf8"), fetch: globalThis.fetch, clock: systemClock }),
   allowedHosts: config.allowedHosts,
   webDir: config.WEB_DIST_DIR,

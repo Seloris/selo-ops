@@ -12,7 +12,7 @@ const HOME_RECORD = ["selo", "home.json"];
 
 // A checkout's git common dir, read from the files as the plugin's `manifest.mjs` does: its `.git` folder, or for a
 // worktree the folder its `.git` file and `commondir` name. Null for a folder that is no checkout's top.
-function gitCommonDir(top: string): string | null {
+export function gitCommonDir(top: string): string | null {
   const dotGit = join(top, ".git");
   try {
     if (statSync(dotGit).isDirectory()) return dotGit;

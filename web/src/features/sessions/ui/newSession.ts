@@ -427,6 +427,8 @@ const LAUNCH_ERRORS: Record<string, MessageKey> = {
   bug_monitor_not_listening: "sessions.agent.notListening",
   // `session` BR-68: held by the quota, the person said no (or nothing asked them).
   quota_near: "sessions.recap.error.quotaNear",
+  // `project` BR-65.
+  folder_not_trusted: "trust.refused",
   // `session` BR-113: the branch under test in the detail.
   checkout_under_test: "sessions.recap.error.checkoutUnderTest",
   // FR-182: a session no longer recreatable, or whose first prompt cannot be read.
@@ -441,7 +443,7 @@ const LAUNCH_ERRORS: Record<string, MessageKey> = {
 };
 export const launchErrorKey = (code: string | null): MessageKey => LAUNCH_ERRORS[code ?? ""] ?? "sessions.recap.error.failed";
 // FR-62: the page's reason, then the API's detail (Claude Code's words); a refusal of Selo Ops itself is said alone.
-const OWN_REFUSALS = new Set(["bug_monitor_not_listening", "checkout_under_test", "quota_near", "not_recreatable", "first_prompt_unreadable", "recreate_in_progress", "not_resumable", "handover_no_room", "handover_missing", "handover_timeout"]);
+const OWN_REFUSALS = new Set(["bug_monitor_not_listening", "checkout_under_test", "folder_not_trusted", "quota_near", "not_recreatable", "first_prompt_unreadable", "recreate_in_progress", "not_resumable", "handover_no_room", "handover_missing", "handover_timeout"]);
 export const isOwnRefusal = (code: string | null): boolean => OWN_REFUSALS.has(code ?? "");
 export const launchFailureText = (code: string | null, message: string): string =>
   [t(launchErrorKey(code), { branch: message }), isOwnRefusal(code) ? "" : message].filter(Boolean).join(" ");

@@ -12,7 +12,7 @@ export const questionStateSchema = z.enum(["queued", "running", "answered", "fai
 // `agent-stopped`: the researcher stopped in error; `agent-failed`: it could not be woken; `malformed`: a reply without
 // the fixed shape (`researcher` BR-03).
 export const questionErrorSchema = z
-  .enum(["interrupted", "timeout", "missing-binary", "run-failed", "agent-stopped", "agent-failed", "malformed"])
+  .enum(["interrupted", "timeout", "missing-binary", "run-failed", "agent-stopped", "agent-failed", "folder-not-trusted", "malformed"])
   .meta({ id: "QuestionError" });
 export const questionPresetSchema = z.enum(PRESETS).meta({ id: "QuestionPreset" });
 

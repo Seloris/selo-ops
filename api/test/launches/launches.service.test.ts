@@ -19,6 +19,7 @@ describe("createLaunchService", () => {
     };
     const ok = () => Promise.resolve();
     const service = createLaunchService({
+      trust: { assertTrusted: () => undefined, refusedByClaude: () => null },
       projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), baseOf: () => ({ root: "C:/code/ledger-api", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
       sessions: { lastExchange: notUsed, list: notUsed, one: notUsed, firstPrompt: notUsed, archive: notUsed, reply: notUsed, conversation: notUsed },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
@@ -58,6 +59,7 @@ describe("createLaunchService", () => {
     // Arrange
     const ok = () => Promise.resolve();
     const service = createLaunchService({
+      trust: { assertTrusted: () => undefined, refusedByClaude: () => null },
       projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), baseOf: () => ({ root: "C:/code/ledger-api", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
       sessions: { lastExchange: notUsed, list: notUsed, one: notUsed, firstPrompt: notUsed, archive: notUsed, reply: notUsed, conversation: notUsed },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
@@ -90,6 +92,7 @@ describe("createLaunchService", () => {
     // Arrange
     const ok = () => Promise.resolve();
     const service = createLaunchService({
+      trust: { assertTrusted: () => undefined, refusedByClaude: () => null },
       projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), baseOf: () => ({ root: "C:/code/ledger-api", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
       sessions: { lastExchange: notUsed, list: notUsed, one: notUsed, firstPrompt: notUsed, archive: notUsed, reply: notUsed, conversation: notUsed },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
@@ -127,6 +130,7 @@ describe("createLaunchService", () => {
     const launch = vi.fn(() => Promise.reject(new Error("not used")));
     const marks: boolean[] = [];
     const service = createLaunchService({
+      trust: { assertTrusted: () => undefined, refusedByClaude: () => null },
       projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), baseOf: () => ({ root: "C:/code/ledger-api", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => entry, projectIdsHolding: () => [], developingSession: () => null },
       sessions: { lastExchange: notUsed, list: notUsed, one: notUsed, firstPrompt: notUsed, archive: notUsed, reply: notUsed, conversation: notUsed },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
@@ -170,6 +174,7 @@ describe("createLaunchService", () => {
       const ok = () => Promise.resolve();
       const parents = { save: vi.fn(ok), list: () => Promise.resolve([]) };
       const service = createLaunchService({
+        trust: { assertTrusted: () => undefined, refusedByClaude: () => null },
         projects: { launchTarget: () => ({ name: "webapp-factory", root: "C:/WS/webapp-factory" }), baseOf: () => ({ root: "C:/WS/webapp-factory", baseBranch: "main" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [], developingSession: () => null },
         sessions: { lastExchange: notUsed, list: notUsed, one: notUsed, firstPrompt: notUsed, archive: notUsed, reply: notUsed, conversation: notUsed },
         appSettings: { sessionModel: () => Promise.resolve("opus"), isCliLaunch: () => Promise.resolve(true), read: (key: string) => Promise.resolve(key === "devAgents" ? state : undefined) },

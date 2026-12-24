@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { projectTestBranches } from "../../src/features/projects/projects.table.js";
-import { useTestQueue, ctx, entryOf, git, head, landing, lands, onBase, post, problemOf, root, session, setCli, setProject, take, tick, underTest, validated, work, write } from "./projects.testqueue.fixture.js";
+import { useTestQueue, ctx, entryOf, git, head, hideNotice, landing, lands, notices, onBase, post, problemOf, root, session, setCli, setProject, take, tick, underTest, validated, work, write } from "./projects.testqueue.fixture.js";
 
 // `project` BR-59: « Validé » and its merge.
 
@@ -78,6 +78,31 @@ describe("a branch under test in the main checkout", { timeout: 90_000 }, () => 
       expect(problemOf(await post("tags", "validate").expect(409)).code).toBe("checkout_session_working");
       expect(head()).toBe("wt-tags");
       expect((await underTest())?.state).toBe("testing");
+    });
+
+    it("moves nothing in a folder Claude Code does not trust, « Masquer » hiding this « Validé » alone", async () => {
+      // Arrange
+      await work("tags");
+      await work("export");
+      await take("tags");
+      ctx.trust.write({ projects: {} });
+
+      // Act
+      const problem = problemOf(await post("tags", "validate").expect(409));
+      await hideNotice(problem);
+      await post("tags", "validate").expect(409);
+      const retried = await notices();
+      const [checkout, state] = [head(), (await underTest())?.state];
+      // Another action there: the checkout free again, « Merger sans test » on the other branch.
+      await post("tags", "abandon").expect(204);
+      await post("export", "merge-untested").expect(409);
+
+      // Assert
+      expect(problem).toMatchObject({ code: "folder_not_trusted", untrusted: { root } });
+      expect([checkout, state]).toEqual(["wt-tags", "testing"]);
+      expect(ctx.launches).toEqual([]);
+      expect(retried).toEqual([]);
+      expect(await notices()).toEqual([{ id: problem.untrusted?.id, root }]);
     });
 
     it("reads « Merge échoué » when the launch fails, started again by a second click", async () => {

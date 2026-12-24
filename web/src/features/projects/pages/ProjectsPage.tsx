@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router";
+import { useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { useNow } from "../../../shared/lib/useNow.ts";
+import { usePageFullscreen } from "../../../shared/lib/usePageFullscreen.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Drawer, type DrawerResize } from "../../../shared/ui/Drawer.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
@@ -38,6 +40,7 @@ import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { parsePrefs, PREFS_KEY } from "../../sessions/ui/newSession.ts";
 import { AddProjectFailure, useAddProjectMutation, useFolderCheckQuery } from "../data/useAddProject.ts";
 import { addErrorText, folderNameOf } from "../ui/addProject.ts";
+import { useTrustStep } from "../../trust/pages/TrustStep.tsx";
 import { AddProjectDialog } from "../ui/AddProjectDialog.tsx";
 import { useSeloUpdate } from "../data/useSeloUpdate.ts";
 import { ProjectToast, type ToastState } from "../ui/ProjectToast.tsx";
@@ -82,7 +85,7 @@ export function ProjectsPage() {
   const openWorkbench = useOpenWorkbench();
   const [panelWidth, setPanelWidth] = useState(() => parsePanelWidth(readStored(PANEL_WIDTH_KEY)));
   const [isResizing, setResizing] = useState(false);
-  const [isFullscreen, setFullscreen] = useState(false);
+  const { isFullscreen, enter: enterFullscreen, leave: leaveFullscreen } = usePageFullscreen();
   const [toast, setToast] = useState<ToastState | null>(null);
   const appRef = useRef<HTMLDivElement>(null);
 
@@ -175,26 +178,9 @@ export function ProjectsPage() {
   }, [params, projectId, setAddress]);
 
   const closePanel = useCallback(() => {
-    setFullscreen(false);
+    leaveFullscreen();
     setAddress({ file: null, ask: null });
-  }, [setAddress, setFullscreen]);
-
-  // The browser's own Échap leaves its full screen: the page follows, and the other way round (sessions-live FR-37).
-  useEffect(() => {
-    const onChange = () => {
-      if (!document.fullscreenElement) setFullscreen(false);
-    };
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
-  useEffect(() => {
-    if (!isFullscreen && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-  }, [isFullscreen]);
-  const toggleFullscreen = () => {
-    if (isFullscreen) return setFullscreen(false);
-    setFullscreen(true);
-    void appRef.current?.requestFullscreen?.().catch(() => undefined);
-  };
+  }, [setAddress, leaveFullscreen]);
 
   // projects FR-10: Échap leaves the full screen first, then closes the panel.
   useEffect(() => {
@@ -202,12 +188,14 @@ export function ProjectsPage() {
       // The Dashboard Projet's window (`workbench` FR-01) and « Réglages du projet » (FR-31) hold Échap while open; a
       // `settings` id that names no project opens no window and holds nothing.
       if (e.key !== "Escape" || params.has("atelier") || settingsProject !== null) return;
-      if (isFullscreen) setFullscreen(false);
+      // A window outside the page's state (the shell's trust step, app FR-47).
+      if (document.querySelector("dialog:modal")) return;
+      if (isFullscreen) leaveFullscreen();
       else if (path !== null || isAsking) closePanel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen, path, isAsking, closePanel, params, settingsProject]);
+  }, [isFullscreen, leaveFullscreen, path, isAsking, closePanel, params, settingsProject]);
 
   // sessions-live FR-27, for this page's panel: its own remembered width.
   const updateWidth = (width: number | null) => {
@@ -249,6 +237,7 @@ export function ProjectsPage() {
   const [checkPath, setCheckPath] = useState<string | null>(null);
   const folderCheck = useFolderCheckQuery(isAdding ? checkPath : null);
   const addProject = useAddProjectMutation();
+  const { isAsking: isTrustAsked } = useTrustStep();
   const cliBlock = newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
   const failureText = (error: Error) => addErrorText(error instanceof AddProjectFailure ? error.code : null, error.message);
   const openAdd = () => {
@@ -273,6 +262,13 @@ export function ProjectsPage() {
               : { id: toastId.current, title: t("projects.add.added") },
           );
         },
+        // app FR-47: « Annuler » on the trust step closes the window, the folder kept (`project` BR-30).
+        onError: (error) => {
+          if (!(error instanceof AddProjectFailure) || error.code !== "folder_not_trusted") return;
+          setAdding(false);
+          toastId.current += 1;
+          setToast({ id: toastId.current, title: t("projects.add.kept", { folder: folderNameOf(body.path) }), hint: t("projects.add.keptHint"), tone: "warn" });
+        },
       },
     );
   // projects FR-41: a card's « Mettre à jour ».
@@ -292,6 +288,7 @@ export function ProjectsPage() {
   const counts = pageCounts(projects);
   const updatedSeconds = query.dataUpdatedAt ? Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000)) : null;
   const isOnlyPanel = isPanelOpen && isFullscreen;
+  useHiddenAppHeader(isOnlyPanel);
   const errorText = query.error?.message || t("projects.page.errorUnknown");
   const toastNode = toast && (
     <ProjectToast key={toast.id} toast={toast} onOpenSession={(id) => void navigate(`/?session=${encodeURIComponent(id)}`)} onClose={() => setToast(null)} />
@@ -401,7 +398,7 @@ export function ProjectsPage() {
               ageOf={ageOf}
               isFullscreen={isFullscreen}
               onClose={closePanel}
-              onToggleFullscreen={toggleFullscreen}
+              onToggleFullscreen={isFullscreen ? leaveFullscreen : enterFullscreen}
               onCopy={(prompt) => void copy(prompt)}
             />
           )}
@@ -419,6 +416,7 @@ export function ProjectsPage() {
           }}
           cliBlock={cliBlock}
           isPending={addProject.isPending}
+          isHidden={addProject.isPending && isTrustAsked}
           error={addProject.isError ? failureText(addProject.error) : null}
           onCheck={setCheckPath}
           onEdit={addProject.reset}

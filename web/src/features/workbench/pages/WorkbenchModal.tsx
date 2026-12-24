@@ -163,7 +163,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const [isCleanupOpen, setCleanupOpen] = useState(false);
   const cleanupList = useCleanupQuery(projectId, isCleanupOpen);
   const cleanup = useCleanupMutation(projectId);
-  const launch = useLaunchSessionMutation();
+  const launch = useLaunchSessionMutation({ opensTrustStep: true });
   // sessions-live FR-61: the recap's « Modèle » preset (`settings` BR-11, BR-12).
   const cliLaunch = useCliLaunchQuery();
   const now = useNow(30_000);

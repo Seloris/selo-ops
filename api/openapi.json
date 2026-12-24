@@ -255,6 +255,21 @@
               "components"
             ]
           },
+          "untrusted": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "root": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "root"
+            ]
+          },
           "files": {
             "type": "array",
             "items": {
@@ -7809,6 +7824,7 @@
           "run-failed",
           "agent-stopped",
           "agent-failed",
+          "folder-not-trusted",
           "malformed",
           null
         ]
@@ -11744,6 +11760,182 @@
           "text"
         ],
         "additionalProperties": false
+      },
+      "RefusedFolders": {
+        "type": "object",
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefusedFolder"
+            }
+          }
+        },
+        "required": [
+          "folders"
+        ]
+      },
+      "RefusedFolder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "root"
+        ]
+      },
+      "TrustStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          },
+          "declared": {
+            "$ref": "#/components/schemas/DeclaredByFolder"
+          },
+          "command": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "root",
+          "declared",
+          "command"
+        ]
+      },
+      "DeclaredByFolder": {
+        "type": "object",
+        "properties": {
+          "hooks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "event": {
+                  "type": "string"
+                },
+                "matcher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "run": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "event",
+                "matcher",
+                "run"
+              ]
+            }
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "setting": {
+                  "type": "string"
+                },
+                "command": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "setting",
+                "command"
+              ]
+            }
+          },
+          "mcpServers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "run": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "run"
+              ]
+            }
+          },
+          "allowRules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "permissionModes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "extraFolders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "envNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "plugins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unreadable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "hooks",
+          "commands",
+          "mcpServers",
+          "allowRules",
+          "permissionModes",
+          "extraFolders",
+          "envNames",
+          "plugins",
+          "unreadable"
+        ]
+      },
+      "OpenedTerminal": {
+        "type": "object",
+        "properties": {
+          "isOpened": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isOpened"
+        ]
       },
       "UsageAnswer": {
         "type": "object",
@@ -16307,7 +16499,7 @@
             }
           },
           "409": {
-            "description": "A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), the main checkout on a branch under test (checkout_under_test, the branch in the detail), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), the stop of the old CLI session refused, or with mode continue a session no reply can resume (not_resumable, its replyBlock or the reply's refusal as the detail), the reply asking the handover refused as a reply is (reply_in_progress, run_changed, held_elsewhere, no_job_id), a first prompt leaving no room for the handover (handover_no_room), a turn ending without a handover or a malformed one (handover_missing) or no turn end within 5 minutes (handover_timeout): nothing archived nor started, but for a launch failing after the archive",
+            "description": "A session archived, an orchestrator, an agent, a landing, a research or a recette, or whose folder no project holds (not_recreatable), whose first prompt cannot be read, is not the person's or no launch would take (first_prompt_unreadable), a recreation of it already running (recreate_in_progress), a folder Claude Code does not trust (folder_not_trusted, the folder in `untrusted`), the main checkout on a branch under test (checkout_under_test, the branch in the detail), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), the stop of the old CLI session refused, or with mode continue a session no reply can resume (not_resumable, its replyBlock or the reply's refusal as the detail), the reply asking the handover refused as a reply is (reply_in_progress, run_changed, held_elsewhere, no_job_id), a first prompt leaving no room for the handover (handover_no_room), a turn ending without a handover or a malformed one (handover_missing) or no turn end within 5 minutes (handover_timeout): nothing archived nor started, but for a launch failing after the archive",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16404,7 +16596,7 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), the main checkout on a branch under test (checkout_under_test, the branch in the detail), a spec sheet of `touches` is held by another work and no orchestrator would take the launch back or the launch is too long to hold (sheet_held, the holder's session in the detail), the orchestrator already holds 20 chained works (chain_full), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`)",
+            "description": "« Lancer les sessions en CLI » is off, Claude Code does not trust the folder (folder_not_trusted, the repository's root and the id its trust step takes in `untrusted`), the bug is not open (bug_not_open), the main checkout on a branch under test (checkout_under_test, the branch in the detail), a spec sheet of `touches` is held by another work and no orchestrator would take the launch back or the launch is too long to hold (sheet_held, the holder's session in the detail), the orchestrator already holds 20 chained works (chain_full), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17744,7 +17936,7 @@
             }
           },
           "409": {
-            "description": "A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written",
+            "description": "A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder and its git init kept, the same add sent again as an existing folder going on from there",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22904,6 +23096,201 @@
           },
           "503": {
             "description": "A file exists but cannot be read (todos_unreadable, ideas_unreadable)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/refused-folders": {
+      "get": {
+        "summary": "The folders a launch waits on because Claude Code does not trust them, those hidden, trusted since or gone left out",
+        "responses": {
+          "200": {
+            "description": "The folders, oldest refusal first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedFolders"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/refused-folders/{id}": {
+      "get": {
+        "summary": "What trusting a refused folder allows: what its root's Claude Code settings and .mcp.json declare",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustStep"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No launch was refused for that folder since Selo Ops started, or the folder is gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/refused-folders/{id}/trust": {
+      "post": {
+        "summary": "« Faire confiance », the person's click: Claude Code's mark written for that root alone; nothing is started",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Trusted, or trusted already"
+          },
+          "403": {
+            "description": "Not asked by a page of Selo Ops: no Origin, or one off the list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No launch was refused for that folder since Selo Ops started, or the folder is gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Claude Code's configuration absent (trust_config_missing), unreadable, a link or of an unknown shape (trust_config_unreadable), held by another program for 5 s (trust_config_busy) or that would not take the mark (trust_not_recorded), or the home folder or one holding it (trust_home_folder): no trust given",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/refused-folders/{id}/terminal": {
+      "post": {
+        "summary": "« Ouvrir Claude Code ici »: a terminal window of Selo Ops' machine in that folder, with Claude Code's own dialog",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether a window opened",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedTerminal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not asked by a page of Selo Ops: no Origin, or one off the list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No launch was refused for that folder since Selo Ops started, or the folder is gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/refused-folders/{id}/hide": {
+      "post": {
+        "summary": "« Masquer »: the notice goes, until another launch than those refused so far is refused there",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Hidden"
+          },
+          "403": {
+            "description": "Not asked by a page of Selo Ops: no Origin, or one off the list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No launch was refused for that folder since Selo Ops started, or the folder is gone",
             "content": {
               "application/problem+json": {
                 "schema": {

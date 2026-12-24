@@ -31,6 +31,7 @@ const ERRORS: Record<string, MessageKey> = {
   not_found: "sessions.feedback.error.notFound",
   is_bug_monitor: "sessions.feedback.error.isMonitor",
   cli_launch_off: "sessions.new.cliOff",
+  folder_not_trusted: "trust.refused",
   session_outside_project: "sessions.feedback.bug.outsideProject",
   agent_unnamed: "sessions.feedback.error.unnamed",
   selo_ops_unknown: "sessions.feedback.error.seloOpsUnknown",

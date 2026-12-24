@@ -9,6 +9,7 @@ import { landingsResponseSchema, takenViewSchema } from "../../src/features/proj
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
 import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
 import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
+import { refusedFoldersSchema } from "../../src/features/trust/trust.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
@@ -67,6 +68,9 @@ export const post = (name: string, action: "test" | "validate" | "merge-untested
 export const take = async (name: string) => takenViewSchema.parse((await post(name, "test").expect(200)).body);
 export const validated = async (name: string) => takenViewSchema.parse((await post(name, "validate").expect(200)).body);
 export const choose = (name: string, isTested: boolean) => request(ctx.app).put(`/v1/projects/${id}/landings/${name}/test-choice`).send({ isTested }).expect(200);
+// `app` FR-48: the header's notice of a launch refused for trust, and its « Masquer ».
+export const notices = async () => refusedFoldersSchema.parse((await request(ctx.app).get("/v1/refused-folders").expect(200)).body).folders;
+export const hideNotice = (refused: ProblemDetails) => request(ctx.app).post(`/v1/refused-folders/${refused.untrusted?.id ?? ""}/hide`).set("Origin", "http://127.0.0.1:5173").expect(204);
 export const head = () => git(root, "branch", "--show-current");
 export const tick = () => ctx.testQueue.tick();
 export const later = async () => {

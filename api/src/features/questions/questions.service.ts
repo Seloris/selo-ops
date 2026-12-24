@@ -6,6 +6,7 @@ import { BUG_REPORT_FENCE, bugResearchInstructionsOf, RESEARCH_ANSWER_FENCE, res
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService, QuestionTarget } from "../projects/projects.service.js";
 import { lastFencedBlockOf } from "../qa/qa.service.js";
+import { FolderNotTrustedError } from "../trust/trust.service.js";
 import { cut, messageOf } from "../sessions/sessions.orchestrators.js";
 import type { ConversationMessage, DevLaunch, Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
@@ -190,7 +191,9 @@ export function createQuestionService({
     } catch (error) {
       // `session` BR-68: a held start leaves the question « En file », started by a later tick.
       if (error instanceof QuotaNearError) return;
-      await questions.finish(q.id, failure("agent-failed", messageOf(error), clock.now()));
+      // `project` BR-65: the page says it in French, the folder as the detail.
+      const [code, detail] = error instanceof FolderNotTrustedError ? ["folder-not-trusted", error.untrusted.root] : ["agent-failed", messageOf(error)];
+      await questions.finish(q.id, failure(code, detail, clock.now()));
     } finally {
       starting.delete(q.id);
     }

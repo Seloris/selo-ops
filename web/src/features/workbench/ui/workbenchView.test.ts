@@ -56,6 +56,7 @@ describe("workbenchView", () => {
     expect(errorText("no_dev_agent")).not.toBe(errorText(null));
     expect(errorText("worktree_not_recorded")).not.toBe(errorText(null));
     for (const code of ["landing_launched", "landing_on_base", "cli_launch_off", "claude_not_found", "launch_failed", "launch_timeout", "git_failed"]) expect(errorText(code)).not.toBe(errorText(null));
+    expect(errorText("folder_not_trusted", "Claude Code does not trust C:/p")).toBe("Claude Code ne fait pas confiance à ce dossier");
     expect(errorText("agent_disabled")).toBe("l'agent dev est désactivé");
     // `session` BR-113: the branch under test named when the refusal gives it.
     expect(errorText("checkout_under_test", "worktree-menus")).toBe("le checkout teste worktree-menus : lance dans un nouveau worktree, ou attends la fin du test");

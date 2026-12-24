@@ -27,6 +27,7 @@ export function AddProjectDialog({
   folder,
   cliBlock,
   isPending,
+  isHidden,
   error,
   onCheck,
   onEdit,
@@ -38,6 +39,8 @@ export function AddProjectDialog({
   // sessions-live FR-60's reason, null while the CLI mode is on.
   cliBlock: "cliOff" | "apiDown" | null;
   isPending: boolean;
+  // « Faire confiance à ce dossier ? » (app FR-47) shows in its place, its text kept.
+  isHidden: boolean;
   // The add's refusal or failure, in the page's words.
   error: string | null;
   // The path to read, null for none (« Nouveau projet », or an empty field).
@@ -87,7 +90,7 @@ export function AddProjectDialog({
   return (
     <dialog
       ref={ref}
-      className={styles.dialog}
+      className={isHidden ? `${styles.dialog} ${styles.hidden}` : styles.dialog}
       aria-labelledby="add-project-title"
       onCancel={(event) => {
         event.preventDefault();

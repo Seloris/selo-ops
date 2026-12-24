@@ -3,6 +3,12 @@
   width: min(520px, calc(100% - 32px));
 }
 
+/* Still open under the trust step, which takes the focus and gives it back. */
+.hidden,
+.hidden::backdrop {
+  visibility: hidden;
+}
+
 .form {
   display: grid;
   gap: 12px;

@@ -1,0 +1,64 @@
+.dialog {
+  composes: dialog from "../../../shared/ui/ConfirmDialog.module.css";
+  width: min(600px, calc(100% - 32px));
+}
+
+/* It takes the focus at the opening so that no button has it: not a control, no ring. */
+.title:focus {
+  outline: none;
+}
+
+.root {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.dialog > p.root:not([role="alert"]) {
+  color: var(--text);
+}
+
+.text {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.heading,
+.label {
+  margin: 4px 0 0;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.label {
+  margin: 0 0 4px;
+  font-weight: 500;
+}
+
+/* Scrolls on its own, so that the buttons stay in sight whatever the folder declares. */
+.declared {
+  display: grid;
+  gap: 10px;
+  max-height: 34vh;
+  overflow: auto;
+}
+
+.items {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 18px;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.unreadable {
+  margin: 0;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  composes: actions from "../../../shared/ui/ConfirmDialog.module.css";
+}

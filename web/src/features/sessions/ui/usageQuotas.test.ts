@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasQuotas, quotaHoldName, quotaHoldText, quotaView, sendAskingQuota } from "./usageQuotas.ts";
+import { hasQuotas, quotaHoldName, quotaHoldText, quotaView, rememberingQuota, sendAskingQuota } from "./usageQuotas.ts";
 
 const NOW = new Date(2026, 10, 18, 10, 0).getTime();
 const at = (day: number, hour: number) => new Date(2026, 10, day, hour, 0).toISOString();
@@ -53,6 +53,23 @@ describe("sendAskingQuota (`session` BR-68)", () => {
     expect(await sendAskingQuota(() => Promise.resolve(refused), ask)).toBe(refused);
     expect(await sendAskingQuota(() => Promise.resolve({ error: { code: "launch_failed" } }), ask)).toEqual({ error: { code: "launch_failed" } });
     expect(asked).toBe(1);
+  });
+});
+
+describe("rememberingQuota (`session` BR-68, app FR-47)", () => {
+  const refused = { error: { code: "quota_near", quota: { window: "fiveHour" as const, utilization: 95, resetsAt: null } } };
+
+  it("keeps the person's yes for the launch sent again, and asks again after a no", async () => {
+    const answers = [false, true];
+    let asked = 0;
+    const sent: boolean[] = [];
+    const sendOnce = rememberingQuota(() => Promise.resolve(answers[asked++] ?? false));
+    const send = () => sendOnce((isOverride) => (sent.push(isOverride), Promise.resolve(isOverride ? {} : refused)));
+    expect(await send()).toBe(refused);
+    expect(await send()).toEqual({});
+    expect(await send()).toEqual({});
+    expect(asked).toBe(2);
+    expect(sent).toEqual([false, false, true, true]);
   });
 });
 

@@ -19,6 +19,7 @@ import "../src/features/settings/settings.schema.js";
 import "../src/features/stats/stats.schema.js";
 import "../src/features/tickets/tickets.schema.js";
 import "../src/features/todos/todos.schema.js";
+import "../src/features/trust/trust.schema.js";
 import "../src/features/usage/usage.schema.js";
 // Last: it imports other features' schemas, whose routes keep their place in the document.
 import "../src/features/agent-tools/agent-tools.schema.js";

@@ -27,6 +27,7 @@ const ERROR_KEYS: Record<NonNullable<Question["error"]>, MessageKey> = {
   "run-failed": "projects.questions.error.runFailed",
   "agent-stopped": "projects.questions.error.agentStopped",
   "agent-failed": "projects.questions.error.agentFailed",
+  "folder-not-trusted": "projects.questions.error.folderNotTrusted",
   malformed: "projects.questions.error.malformed",
 };
 
@@ -64,6 +65,7 @@ export const settlingKey = (questionId: string, index: number) => `${questionId}
 
 // sessions-live FR-131: why a « Oui » was refused (`researcher` BR-04); `code` null when Selo Ops did not answer.
 export function settleErrorText(code: string | null, project: string): string {
+  if (code === "folder_not_trusted") return t("trust.refused");
   if (code === "no_dev_agent") return t("projects.proposals.error.noDevAgent", { project });
   if (code === "proposal_settled") return t("projects.proposals.error.settled");
   if (code === "bug_elsewhere") return t("projects.proposals.error.bugElsewhere");

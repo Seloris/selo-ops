@@ -30,7 +30,7 @@ const envSchema = z.object({
   ATTACHMENTS_DIR: z.string().min(1).optional(),
 });
 
-export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string; claudeCredentialsFile: string; rebuildStateFile: string; distDir: string; appChangelogFile: string; apiUrl: string; attachmentsDir: string; diskFolders: DiskFolders; bugMonitor: { root: string; bugsDir: string } };
+export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string; claudeConfigFile: string; claudeCredentialsFile: string; rebuildStateFile: string; distDir: string; appChangelogFile: string; apiUrl: string; attachmentsDir: string; diskFolders: DiskFolders; bugMonitor: { root: string; bugsDir: string } };
 
 // The repository the running API comes from, two folders above this file in src/ and in dist/ alike.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -53,6 +53,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     claudePluginsFile: join(configDir, "plugins", "installed_plugins.json"),
     // Claude Code's user settings file, whose `env` block holds the person's selo settings (`settings` BR-01).
     claudeSettingsFile: join(configDir, "settings.json"),
+    // `project` BR-65, BR-66: Claude Code's own configuration, where it keeps the folders it trusts; beside ~/.claude, not in it.
+    claudeConfigFile: join(parsed.CLAUDE_CONFIG_DIR || homedir(), ".claude.json"),
     // Claude Code's sign-in, read for the usage quotas (sessions-live FR-104), never written.
     claudeCredentialsFile: join(configDir, ".credentials.json"),
     // `app` FR-22: where `scripts/rebuild-dist.mjs` records the targets it built and those it could not.

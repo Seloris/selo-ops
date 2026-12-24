@@ -113,6 +113,10 @@ import { AUTO_CLEANUP_KEY, isAutoCleanupOf, QUOTA_THRESHOLD_KEY, quotaThresholdO
 import { createDiskUsageService, type DiskFolders } from "./features/stats/stats.disk.js";
 import { statsRoutes } from "./features/stats/stats.routes.js";
 import { createStatsService } from "./features/stats/stats.service.js";
+import { createTrustFile } from "./features/trust/trust.file.js";
+import { trustRoutes, trustStepOpened } from "./features/trust/trust.routes.js";
+import { createTrustService } from "./features/trust/trust.service.js";
+import type { ClaudeTerminal } from "./features/trust/trust.terminal.js";
 import type { UsageReader } from "./features/usage/usage.reader.js";
 import { usageRoutes } from "./features/usage/usage.routes.js";
 import { createUsageService } from "./features/usage/usage.service.js";
@@ -136,6 +140,9 @@ export interface AppContext {
   claudePluginsFile: string;
   // Claude Code's user settings file: read when the settings window opens, its `env` block's SELO_ keys written on a save.
   claudeSettingsFile: string;
+  // `project` BR-65, BR-66: Claude Code's own configuration, the folders it trusts: read before each launch, one mark written
+  // on the person's click. Never a default: the tests and the demo give a temporary one.
+  claudeConfigFile: string;
   // Estimates a to-do item's size (`todo` BR-02): Claude Code on Haiku with no tool in the server, a fake in the tests and the demo.
   todoEstimator: QuestionRunner;
   // `todo` BR-02: 60 s unless a test says otherwise.
@@ -154,6 +161,8 @@ export interface AppContext {
   usageReader: UsageReader;
   // Opens the bug list's folder (`workbench` FR-06): the system's file explorer in the server, a fake in the tests and the demo.
   folderOpener: FolderOpener;
+  // `app` FR-47: « Ouvrir Claude Code ici », a terminal window of the machine in the server, a fake in the tests and the demo.
+  claudeTerminal: ClaudeTerminal;
   // `session` BR-29: how often, and how many times, a reply checks that the stopped process ended; 100 ms x 200, then 500 ms more,
   // unless a test says otherwise.
   replyStopPoll?: StopPoll;
@@ -206,7 +215,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, settlePoll, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, folderOpener, claudeTerminal, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, settlePoll, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -221,6 +230,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const builds = createBuildService({ stateFile: rebuildStateFile, distDir, changelogFile: appChangelogFile, restarter: apiRestarter });
   // `app` FR-30: `tailscale serve` publishes the front over HTTPS under the machine's tailnet name (docs/phone-access.md).
   app.use(healthRoutes({ clock, builds, phoneUrl: allowedHosts[0] === undefined ? null : `https://${allowedHosts[0]}` }));
+  const trust = createTrustService({ file: createTrustFile(claudeConfigFile), terminal: claudeTerminal });
+  app.use(trustRoutes({ trust }));
   const exportOfTurn = oncePerTurn(createOpsExportReader(opsDir, isFolderGone));
   const opsExport = { read: () => sharedReads.read("export", exportOfTurn.read) };
   const attachments = createAttachmentService({ dir: attachmentsDir });
@@ -381,7 +392,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `dev-agent` BR-19: the project of this checkout, or of the base checkout of its worktree when the export does not list it;
   // never a project whose folder merely holds this one.
   const seloOpsProjectId = () => projects.projectIdOf(bugMonitor.root) ?? projects.projectIdOf(mainOf(bugMonitor.root));
-  const launches = createLaunchService({ projects, guidedHolds, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, notes: sessionNotes, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId), childLaunched: (projectId, parentId, sessionId) => tickets.childLaunched(projectId, parentId, sessionId), nextLaunched: (projectId, parentId, sessionId, workProjectId) => tickets.nextLaunched(projectId, parentId, sessionId, workProjectId), createdWithSession: (projectId, sessionId, title, request) => tickets.createdWithSession(projectId, sessionId, title, request) }, chooseTest: (sessionId, isTested) => testQueue.choose(sessionId, isTested), checkout: { assertCheckoutFree: (folder) => testQueue.assertCheckoutFree(folder), restoreForLaunch: (projectId, folder, command) => testQueue.restoreForLaunch(projectId, folder, command) }, usage, specQueue: { holderOf: (...a) => orchestratorEvents.holderOf(...a), hold: (...a) => orchestratorEvents.hold(...a), recordTouches: (...a) => orchestratorEvents.recordTouches(...a), forgetLaunches: (...a) => orchestratorEvents.forgetLaunches(...a) }, seloOpsProjectId, clock, ...(handoverPollMs === undefined ? {} : { handoverPollMs }) });
+  const launches = createLaunchService({ projects, trust, guidedHolds, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, notes: sessionNotes, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId, workProjectId) => tickets.sessionLaunched(projectId, ticketId, sessionId, workProjectId), childLaunched: (projectId, parentId, sessionId) => tickets.childLaunched(projectId, parentId, sessionId), nextLaunched: (projectId, parentId, sessionId, workProjectId) => tickets.nextLaunched(projectId, parentId, sessionId, workProjectId), createdWithSession: (projectId, sessionId, title, request) => tickets.createdWithSession(projectId, sessionId, title, request) }, chooseTest: (sessionId, isTested) => testQueue.choose(sessionId, isTested), checkout: { assertCheckoutFree: (folder) => testQueue.assertCheckoutFree(folder), restoreForLaunch: (projectId, folder, command) => testQueue.restoreForLaunch(projectId, folder, command) }, usage, specQueue: { holderOf: (...a) => orchestratorEvents.holderOf(...a), hold: (...a) => orchestratorEvents.hold(...a), recordTouches: (...a) => orchestratorEvents.recordTouches(...a), forgetLaunches: (...a) => orchestratorEvents.forgetLaunches(...a) }, seloOpsProjectId, clock, ...(handoverPollMs === undefined ? {} : { handoverPollMs }) });
 
   // `project` BR-20: the reviews the person validated.
   const validatedReviews = async () => new Set((await reviewStore.read()).validated);
@@ -595,7 +606,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   const replyQueue = createReplyQueue({ appSettings, sessions: { list: sessions.all, reply: sessions.reply }, stops: sessionStops, attachments, quotaWaits, clock, isHeld: isQuotaHeld, onSettled: (id, itemIds, isSent) => questionSheets.queueSettled(id, itemIds, isSent), isRotating: (id) => orchestratorEvents.isRotating(id) });
   // After the monitor, whose row they serve (sessions-live FR-103).
-  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes(), replies: replyQueue, whileReplaced: orchestratorEvents.whileReplaced });
+  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes(), replies: replyQueue, assertTrusted: trust.assertTrusted, whileReplaced: orchestratorEvents.whileReplaced });
   const questionSheets = createQuestionSheetService({ sheets: createQuestionSheetRepository(db), sessions, opsExport, replyQueue, launches, projects, apiUrl, clock });
   app.use(questionSheetsRoutes({ questionSheets }));
   app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews, guidedReviews, launchedReviews, testQueue }));
@@ -605,6 +616,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(bugsRoutes({ bugs }));
   app.use(qaRoutes({ qa }));
   if (webDir) app.use(webRoutes(webDir));
+  app.use(trustStepOpened({ trust }));
   app.use(errorHandler);
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the
   // sessions per tick for the pushes, the orchestrators' events (`session` BR-42), the bug monitor (`bug-monitor` BR-02,

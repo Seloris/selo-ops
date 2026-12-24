@@ -18,4 +18,5 @@ The only imports from another feature, with what each serves (types follow their
   - `useCliLaunchQuery`, `newSessionBlock`: a launch disabled while the CLI mode is off or unread (FR-29, FR-41).
   - `usePluginVersionsQuery`, `developedOf`, `updateSessionOf` (FR-05, FR-32, FR-40, FR-41); `settingsKeys`, the versions read again once an update starts.
 - **workbench:** `DevLaunchButton`, `devLaunchDefaultsOf` (workbench FR-53); `useOpenWorkbench`; « Branche de base » (FR-39): `useBaseBranchQuery`, `useSaveBaseBranchMutation`, `WorkbenchFailure`.
+- **trust:** `TRUST_STEP_HEADERS`, `useTrustStep`, `sendAskingTrust`: the add refused for trust opens its step and goes on (FR-29, app FR-47).
 - **life:** the words `life.project.scratchpad.placeholder`, `saving`, `saved`, `failed` (sessions-live FR-234).

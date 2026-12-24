@@ -3,7 +3,11 @@ import { api, problemMessage } from "../../../api/client.ts";
 import type { components } from "../../../api/schema.d.ts";
 import { sessionsKeys } from "../../sessions/data/sessionsKeys.ts";
 import { useQuotaConfirm } from "../../sessions/ui/QuotaConfirm.tsx";
-import { sendAskingQuota } from "../../sessions/ui/usageQuotas.ts";
+import { rememberingQuota } from "../../sessions/ui/usageQuotas.ts";
+import { TRUST_STEP_HEADERS } from "../../trust/data/useTrust.ts";
+import { useTrustStep } from "../../trust/pages/TrustStep.tsx";
+import { sendAskingTrust } from "../../trust/ui/trustStep.ts";
+import { resumedAdd } from "../ui/addProject.ts";
 import { projectsKeys } from "./projectsKeys.ts";
 
 export type AddProject = Omit<components["schemas"]["AddProject"], "isQuotaOverride">;
@@ -35,13 +39,19 @@ export function useFolderCheckQuery(path: string | null) {
 }
 
 // `project` BR-30, BR-31: a project added, then its setup session started or the project rescanned; a setup the quota
-// holds asks the person first (`session` BR-68).
+// holds asks the person first (`session` BR-68), one in a folder Claude Code does not trust opens `app` FR-47's step, then
+// goes on.
 export function useAddProjectMutation() {
   const queryClient = useQueryClient();
   const askQuota = useQuotaConfirm();
+  const { ask: askTrust } = useTrustStep();
   return useMutation({
     mutationFn: async (body: AddProject) => {
-      const { data, error } = await sendAskingQuota((isQuotaOverride) => api.POST("/v1/projects", { body: isQuotaOverride ? { ...body, isQuotaOverride } : body }), askQuota);
+      const sendOnce = rememberingQuota(askQuota);
+      const { data, error } = await sendAskingTrust((isAgain) => {
+        const add = isAgain ? resumedAdd(body) : body;
+        return sendOnce((isQuotaOverride) => api.POST("/v1/projects", { body: isQuotaOverride ? { ...add, isQuotaOverride } : add, headers: TRUST_STEP_HEADERS }));
+      }, askTrust);
       if (error !== undefined) throw new AddProjectFailure(error.code ?? null, problemMessage(error));
       return data;
     },

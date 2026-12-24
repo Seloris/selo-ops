@@ -35,6 +35,9 @@ export function addBlockOf(path: string, isSessionNeeded: boolean, cliBlock: "cl
   return null;
 }
 
+// `project` BR-30: the folder kept by a refused trust is a repository now: the same add goes on with it as an existing one.
+export const resumedAdd = <A extends { kind: AddKind }>(add: A): A => ({ ...add, kind: "existing" });
+
 const OWN_REFUSALS = new Set([
   "path_not_absolute",
   "not_a_folder",

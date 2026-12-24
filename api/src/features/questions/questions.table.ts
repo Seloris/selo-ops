@@ -14,7 +14,7 @@ export const questions = pgTable("questions", {
   // `queued`, `running`, `answered` or `failed` (`question` BR-04).
   state: text().notNull(),
   answer: text(),
-  // `interrupted`, `timeout`, `missing-binary`, `run-failed`, `agent-stopped`, `agent-failed` or `malformed`.
+  // `interrupted`, `timeout`, `missing-binary`, `run-failed`, `agent-stopped`, `agent-failed`, `folder-not-trusted` or `malformed`.
   error: text(),
   errorDetail: text(),
   model: text(),

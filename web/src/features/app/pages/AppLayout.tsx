@@ -27,6 +27,8 @@ import { useProjectLogosQuery } from "../../sessions/data/useProjectLogosQuery.t
 import { useUsageQuotasQuery } from "../../sessions/data/useUsageQuotasQuery.ts";
 import { useServersQuery } from "../../servers/data/useServers.ts";
 import { QuotaConfirmProvider } from "../../sessions/ui/QuotaConfirm.tsx";
+import { RefusedFolders } from "../../trust/pages/RefusedFolders.tsx";
+import { TrustStepProvider } from "../../trust/pages/TrustStep.tsx";
 import { quotaHoldName, quotaHoldText } from "../../sessions/ui/usageQuotas.ts";
 import { useRemoteQuery } from "../data/useRemote.ts";
 import { useTranscribe } from "../data/useTranscribe.ts";
@@ -56,7 +58,8 @@ const reminderPage = (n: Notification) => `/life/todo?todo=${encodeURIComponent(
 const WorkbenchModal = lazy(async () => ({ default: (await import("../../workbench/pages/WorkbenchModal.tsx")).WorkbenchModal }));
 
 // app FR-03: every page renders under the shared header, which scrolls away with the page;
-// its height goes to --app-header-h, for a page that fills the rest of the screen. A page may hide it (sessions-live FR-58).
+// its height goes to --app-header-h, for a page that fills the rest of the screen. A page may hide it (sessions-live FR-58),
+// app FR-48's notice alone staying.
 export function AppLayout() {
   const [theme, setTheme] = useTheme();
   // app FR-05, FR-35, FR-36: the notify choice and the centre's notifications, kept by Selo Ops, and this device's
@@ -229,124 +232,127 @@ export function AppLayout() {
 
   useLayoutEffect(() => {
     const header = headerRef.current;
-    if (!header) {
-      shellRef.current?.style.setProperty("--app-header-h", "0px");
-      return;
-    }
+    if (!header) return;
     const measure = () => shellRef.current?.style.setProperty("--app-header-h", `${header.offsetHeight}px`);
     // Before the first paint too: the observer reports only after it.
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(header);
     return () => observer.disconnect();
-  }, [isHeaderHidden]);
+  }, []);
 
   return (
     <QuotaConfirmProvider>
-      <div ref={shellRef}>
-        {!isHeaderHidden && (
+      <TrustStepProvider>
+        <div ref={shellRef}>
           <div ref={headerRef}>
-            <AppHeader
-              theme={theme}
-              onTheme={setTheme}
-              look={look}
-              notify={notify}
-              isPhoneOn={remote.data?.phone ?? true}
-              quotaHold={quotaHold}
-              phoneUrl={health.data?.phoneUrl ?? null}
-              serversCrashed={serversCrashed}
-              space={{ current: space, codeCount, lifeCount, onSwitch: (next: Space) => void navigate(pageOfSpace(next, readStored(LAST_PAGE_KEY))) }}
-              version={shownVersions(health.data?.version, import.meta.env.VITE_APP_VERSION)}
-              update={
-                offered === null
-                  ? null
-                  : {
-                      version: offered.version,
-                      running: offered.from,
-                      isOpen: updateOpening !== null,
-                      onToggle: () => {
-                        // A refusal shown at the last opening is gone at the next one, unless a run still goes on.
-                        if (updateOpening === null && !runUpdate.isPending) runUpdate.reset();
-                        setUpdateOpening(updateOpening === null ? Date.now() : null);
-                      },
-                      onClose: () => setUpdateOpening(null),
-                      changelog: {
-                        groups: appChangelog.data === undefined ? null : entriesBetween(parseChangelog(appChangelog.data), offered.from, offered.version),
-                        error: appChangelog.isError ? appChangelog.error.message || t("app.update.unknownError") : null,
-                      },
-                      isRunning: runUpdate.isPending,
-                      runError: runUpdate.isError ? runUpdate.error.message || t("app.update.unknownError") : null,
-                      onRun: () => runUpdate.mutate({ action: offered.action, runningApi: health.data?.version ?? null }),
-                    }
-              }
-              isHelpPage={pathname === "/help"}
-              onHelp={() => setHelpOpenOn(pathname)}
-              onSettings={openSettings}
-              startSlotRef={setStartSlot}
-              endSlotRef={setEndSlot}
-            />
-            {/* Inside the measured block: a page that fills the rest of the screen leaves room for it. */}
-            {pendingBuilds.length > 0 && <PendingBuildBanner builds={pendingBuilds} />}
+            {!isHeaderHidden && (
+              <>
+                <AppHeader
+                  theme={theme}
+                  onTheme={setTheme}
+                  look={look}
+                  notify={notify}
+                  isPhoneOn={remote.data?.phone ?? true}
+                  quotaHold={quotaHold}
+                  phoneUrl={health.data?.phoneUrl ?? null}
+                  serversCrashed={serversCrashed}
+                  space={{ current: space, codeCount, lifeCount, onSwitch: (next: Space) => void navigate(pageOfSpace(next, readStored(LAST_PAGE_KEY))) }}
+                  version={shownVersions(health.data?.version, import.meta.env.VITE_APP_VERSION)}
+                  update={
+                    offered === null
+                      ? null
+                      : {
+                          version: offered.version,
+                          running: offered.from,
+                          isOpen: updateOpening !== null,
+                          onToggle: () => {
+                            // A refusal shown at the last opening is gone at the next one, unless a run still goes on.
+                            if (updateOpening === null && !runUpdate.isPending) runUpdate.reset();
+                            setUpdateOpening(updateOpening === null ? Date.now() : null);
+                          },
+                          onClose: () => setUpdateOpening(null),
+                          changelog: {
+                            groups: appChangelog.data === undefined ? null : entriesBetween(parseChangelog(appChangelog.data), offered.from, offered.version),
+                            error: appChangelog.isError ? appChangelog.error.message || t("app.update.unknownError") : null,
+                          },
+                          isRunning: runUpdate.isPending,
+                          runError: runUpdate.isError ? runUpdate.error.message || t("app.update.unknownError") : null,
+                          onRun: () => runUpdate.mutate({ action: offered.action, runningApi: health.data?.version ?? null }),
+                        }
+                  }
+                  isHelpPage={pathname === "/help"}
+                  onHelp={() => setHelpOpenOn(pathname)}
+                  onSettings={openSettings}
+                  startSlotRef={setStartSlot}
+                  endSlotRef={setEndSlot}
+                />
+                {/* Inside the measured block: a page that fills the rest of the screen leaves room for it. */}
+                {pendingBuilds.length > 0 && <PendingBuildBanner builds={pendingBuilds} />}
+              </>
+            )}
+            {/* app FR-48: on every page, where the header is hidden too. */}
+            <RefusedFolders />
           </div>
-        )}
-        <AppHeaderContext value={headerContext}>
-          <DictationContext value={dictation}>
-            <Outlet />
-          </DictationContext>
-        </AppHeaderContext>
-        {atelierId !== null && pathname !== "/" && (
-          <Suspense fallback={null}>
-            <WorkbenchModal key={atelierId} projectId={atelierId} onClose={closeWorkbench} />
-          </Suspense>
-        )}
-        {isHelpOpen && <HelpDialog onClose={() => setHelpOpenOn(null)} />}
-        {settingsOpening !== null && (
-          <SettingsDialog
-            settings={settingsQuery.data ?? null}
-            loadError={settingsQuery.isError ? settingsQuery.error.message || t("settings.dialog.errorUnknown") : null}
-            isSaving={saveSettings.isPending}
-            saveError={saveSettings.isError ? saveSettings.error.message || t("settings.dialog.errorUnknown") : null}
-            refused={saveSettings.isError ? refusedPaths(saveSettings.error.cause, saveSettings.variables) : {}}
-            vaultRefused={saveSettings.isError ? refusedVault(saveSettings.error.cause, saveSettings.variables) : null}
-            desktopMode={desktopMode()}
-            plugins={<PluginVersionsPanel onClose={closeSettings} />}
-            onDesktopMode={switchDesktopMode}
-            onSave={(changes) =>
-              saveSettings.mutate(changes, {
-                // app FR-11: the window closes, a toast says so.
-                onSuccess: () => {
-                  closeSettings();
-                  // app FR-17, FR-18: the phone mode is saved with the settings; the header follows at once.
-                  void remote.refetch();
-                  setSavedToast({ id: Date.now(), isEnv: Object.keys(changes).some((key) => key !== "seloOps") });
-                },
-              })
-            }
-            onClose={closeSettings}
-          />
-        )}
-        {savedToast !== null && (
-          <Toast key={savedToast.id} title={t("settings.toast.title")} duration={3_500} closeLabel={t("app.toast.close")} onClose={() => setSavedToast(null)}>
-            {savedToast.isEnv && <span>{t("settings.toast.detail")}</span>}
-          </Toast>
-        )}
-        {reminderToast !== null && (
-          <Toast key={reminderToast.id} title={t("app.reminder.toast", { title: reminderToast.title })} tone="warn" icon={<BellIcon />} duration={15_000} closeLabel={t("app.toast.close")} onClose={() => setReminderToast(null)}>
-            <span>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setReminderToast(null);
-                  void navigate(reminderPage(reminderToast));
-                }}
-              >
-                {t("app.reminder.open")}
-              </Button>
-            </span>
-          </Toast>
-        )}
-        <ScrollRestoration />
-      </div>
+          <AppHeaderContext value={headerContext}>
+            <DictationContext value={dictation}>
+              <Outlet />
+            </DictationContext>
+          </AppHeaderContext>
+          {atelierId !== null && pathname !== "/" && (
+            <Suspense fallback={null}>
+              <WorkbenchModal key={atelierId} projectId={atelierId} onClose={closeWorkbench} />
+            </Suspense>
+          )}
+          {isHelpOpen && <HelpDialog onClose={() => setHelpOpenOn(null)} />}
+          {settingsOpening !== null && (
+            <SettingsDialog
+              settings={settingsQuery.data ?? null}
+              loadError={settingsQuery.isError ? settingsQuery.error.message || t("settings.dialog.errorUnknown") : null}
+              isSaving={saveSettings.isPending}
+              saveError={saveSettings.isError ? saveSettings.error.message || t("settings.dialog.errorUnknown") : null}
+              refused={saveSettings.isError ? refusedPaths(saveSettings.error.cause, saveSettings.variables) : {}}
+              vaultRefused={saveSettings.isError ? refusedVault(saveSettings.error.cause, saveSettings.variables) : null}
+              desktopMode={desktopMode()}
+              plugins={<PluginVersionsPanel onClose={closeSettings} />}
+              onDesktopMode={switchDesktopMode}
+              onSave={(changes) =>
+                saveSettings.mutate(changes, {
+                  // app FR-11: the window closes, a toast says so.
+                  onSuccess: () => {
+                    closeSettings();
+                    // app FR-17, FR-18: the phone mode is saved with the settings; the header follows at once.
+                    void remote.refetch();
+                    setSavedToast({ id: Date.now(), isEnv: Object.keys(changes).some((key) => key !== "seloOps") });
+                  },
+                })
+              }
+              onClose={closeSettings}
+            />
+          )}
+          {savedToast !== null && (
+            <Toast key={savedToast.id} title={t("settings.toast.title")} duration={3_500} closeLabel={t("app.toast.close")} onClose={() => setSavedToast(null)}>
+              {savedToast.isEnv && <span>{t("settings.toast.detail")}</span>}
+            </Toast>
+          )}
+          {reminderToast !== null && (
+            <Toast key={reminderToast.id} title={t("app.reminder.toast", { title: reminderToast.title })} tone="warn" icon={<BellIcon />} duration={15_000} closeLabel={t("app.toast.close")} onClose={() => setReminderToast(null)}>
+              <span>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setReminderToast(null);
+                    void navigate(reminderPage(reminderToast));
+                  }}
+                >
+                  {t("app.reminder.open")}
+                </Button>
+              </span>
+            </Toast>
+          )}
+          <ScrollRestoration />
+        </div>
+      </TrustStepProvider>
     </QuotaConfirmProvider>
   );
 }
