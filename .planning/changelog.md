@@ -2,6 +2,18 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.186 — 2026-12-24
+
+- Modifié — Un travail en attente démarre dès que celui qui le bloquait est « Prêt », sans attendre son merge, et c’est Selo Ops qui le lance. Deux travaux sur des parties différentes d’une même page avancent côte à côte. ([blueprint](blueprints/2026-12-23-fluid-process.md))
+- Ajouté — L’app de bureau empêche Windows de se mettre en veille tant qu’une session travaille ; l’écran peut s’éteindre, et la veille que tu demandes toi-même marche toujours. ([blueprint](blueprints/2026-12-23-fluid-process.md))
+- Ajouté — Une session arrêtée par la limite d’utilisation repart seule après la réinitialisation. Sa ligne affiche « Quota atteint · reprise vers {heure} », et « Ne pas reprendre » annule cette reprise. ([blueprint](blueprints/2026-12-23-fluid-process.md))
+- Corrigé — Un merge en « Échec » se relance depuis « File de merge » avec « Lancer le merge », et une session de merge démarre toujours dans le dossier principal du projet, là où elle peut finir. ([blueprint](blueprints/2026-12-23-fluid-process.md))
+- Corrigé — « Mergé » ne s’affiche plus pour un travail qui attend encore son merge, une session qui ne fait que citer un ticket ne s’y rattache plus d’elle-même, et « Nettoyer » retrouve les worktrees mergés qu’il laissait. ([blueprint](blueprints/2026-12-23-fluid-process.md))
+- Modifié — Les pages « Live », « Projets » et le Dashboard Projet répondent plus vite et chargent bien moins de données ; le détail d’un blueprint se lit quand tu l’ouvres. ([blueprint](blueprints/2026-12-23-fluid-process.md))
+- Modifié — L’agent dev prend tout de suite le travail que tu lui confies, et n’est plus réveillé pour répéter la question d’une session, que la liste et la notification te montrent déjà. ([blueprint](blueprints/2026-12-23-fluid-process.md))
+- Modifié — Sur le téléphone, Selo Ops s’ouvre bien plus vite, à la même adresse : il reçoit l’interface construite, compressée (0,8 Mo au lieu de 18,6). ([blueprint](blueprints/2026-12-23-fluid-process.md))
+- Corrigé — Une mise à jour qui change des paquets s’installe seule après le merge. Une page ouverte pendant ce temps se recharge, ou dit en français qu’une nouvelle version est là. ([blueprint](blueprints/2026-12-23-fluid-process.md))
+
 ## 0.185 — 2026-12-23
 
 - Ajouté — Sessions live : un clic droit sur une session (ou son menu « ⋯ ») propose « Ajouter une note », un rappel pour toi de 280 caractères au plus, bien visible sur sa ligne et sa carte dans la liste, et en entier dans la session ouverte. Tu peux la modifier ou la supprimer ; l’agent ne la voit pas et elle ne bloque aucun merge.
