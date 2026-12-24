@@ -1,1 +1,0 @@
-- Ajouté — « Ajouter un projet » te dit ce qui manque avant l'ajout : Claude Code, « Lancer les sessions en CLI », les plugins selo-flow et selo-feed, ton nom et ton email git. « Activer » et « Installer » règlent sur place ce qui peut l'être, et rien ne s'installe avant que tu aies vu la source et les commandes. ([blueprint](blueprints/2026-12-24-selo-prerequisites.md))
