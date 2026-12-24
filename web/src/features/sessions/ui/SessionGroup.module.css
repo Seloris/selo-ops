@@ -19,6 +19,12 @@
   z-index: 1;
 }
 
+/* sessions-live FR-82: the block's inner width, the rows' own, so that its header turns compact with them. The blur above
+   already contains the logo editor's popover, which is in the top layer. */
+.group:not(.flat) {
+  container: project-block / inline-size;
+}
+
 .flat {
   padding: 0;
   background: transparent;
@@ -39,7 +45,7 @@
   border-radius: var(--radius-control) var(--radius-control) 0 0;
 }
 
-.group:not(.flat) > .head > .name {
+.group:not(.flat) > .head .name {
   font-size: 1.05em;
 }
 
@@ -70,6 +76,12 @@
   gap: 4px 12px;
   min-height: 32px;
   padding: 2px 8px;
+}
+
+/* A project block's first line; its items sit in the band itself until the compact form. */
+.identity,
+.branchLine {
+  display: contents;
 }
 
 .name {
@@ -172,7 +184,7 @@
 
 /* sessions-live FR-106, FR-179, FR-232: the band's second line, « Réglages » on its left, the other quick accesses on its right. */
 .actions {
-  /* The band's width, its labels queried on it (a container on the band itself would trap the logo editor's popover). */
+  /* The band's width, its labels queried on it. */
   container: project-band / inline-size;
   flex-basis: 100%;
   display: flex;
@@ -241,4 +253,120 @@
   border: var(--border-width) solid var(--land-ready);
   border-radius: var(--radius-pill);
   pointer-events: none;
+}
+
+/* sessions-live FR-12, FR-82, FR-179: under 480 px of list, the compact band: the project's identity on one line, cut
+   rather than wrapped, then every action on the next, sharing its width. */
+.changedShort,
+.compactAction {
+  display: none;
+}
+
+@container project-block (max-width: 479.98px) {
+  .group:not(.flat) > .head:has(> .identity) {
+    row-gap: 2px;
+    padding: 4px 12px 6px;
+  }
+
+  .identity {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 28px;
+  }
+
+  .identity > * {
+    flex: none;
+  }
+
+  /* Not on the line itself: the logo editor would inherit it. */
+  .identity > :is(.name, .meta, .count) {
+    white-space: nowrap;
+  }
+
+  .identity > .name,
+  .branchLine > .mono {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .identity > .name {
+    flex: 0 1 auto;
+  }
+
+  /* The branch takes only what the whole name leaves. Without room for its icon and an ellipsis, its line wraps under the
+     empty first one, out of sight; the gap before it is its own, so that none is left behind. */
+  .identity > .branch {
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0;
+    min-width: 0;
+    max-width: max-content;
+    height: 20px;
+    margin-left: -8px;
+    overflow: hidden;
+  }
+
+  .branch::before {
+    content: "";
+    height: 20px;
+  }
+
+  .branchLine {
+    display: flex;
+    flex: 1 1 44px;
+    align-items: center;
+    gap: 6px;
+    min-width: 44px;
+    height: 20px;
+    padding-left: 8px;
+  }
+
+  .branchLine > svg,
+  .actions svg {
+    flex: none;
+  }
+
+  .changed,
+  .sessions,
+  .identity .count > button,
+  .actionsGap {
+    display: none;
+  }
+
+  .changedShort {
+    display: inline-flex;
+    gap: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 0;
+  }
+
+  .actions > :not(.actionsGap) {
+    display: flex;
+    flex: 1 1 44px;
+    min-width: 0;
+  }
+
+  .actions button {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 4px;
+  }
+}
+
+/* The list dragged narrower than its default width beside a session (256 px inside, less a scrollbar): no branch. */
+@container project-block (max-width: 239.98px) {
+  .identity > .branch {
+    display: none;
+  }
 }

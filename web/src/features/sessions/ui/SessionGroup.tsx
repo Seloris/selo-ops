@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { BranchIcon, ChevronRightIcon, GearIcon, PlusIcon, ServerIcon, TextFileIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, ChevronRightIcon, FileIcon, GearIcon, PlusIcon, ServerIcon, TextFileIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import type { Bucket, Project } from "../data/sessionView.ts";
 import { changedText } from "./sessionText.ts";
@@ -24,7 +24,8 @@ export function SessionGroup({ header, isFlat = false, tint, isMuted = false, ch
 // sessions-live FR-12: `onNewTicket`, the « + » of a project Selo Ops lists, its « Nouveau ticket » window.
 // FR-106, FR-179, FR-232, FR-234: `settings`, `server`, `scratchpad` and `workbench` for a project Selo Ops lists, on the band's second line:
 // « Réglages » alone on its left, a clear gap, then « Serveur », « Bloc-notes » and « Dashboard » on its right.
-// FR-82: whatever the list's width, its counts going under its name when the list lacks room.
+// FR-82: in a list under 480 px, the compact band (SessionGroup.module.css): who the project is on one line, then every
+// action on the next, the « + » first; the « + » and the count of files are rendered in both forms, the CSS showing one.
 // FR-176: the chevron first, folding the block down to this band.
 export function ProjectHeader({
   project,
@@ -56,32 +57,52 @@ export function ProjectHeader({
   logo: ReactNode;
 }) {
   const changed = changedText(project);
+  const branch = project.branch ?? t("sessions.group.noBranch");
   const foldLabel = t(isFolded ? "sessions.group.unfold" : "sessions.group.fold", { project: project.name });
   return (
     <div className={styles.head}>
-      <button type="button" className={`${styles.fold} ${isFolded ? "" : styles.toggleOpen}`} aria-expanded={!isFolded} aria-label={foldLabel} title={foldLabel} onClick={onToggleFold}>
-        <span className={styles.chevron}>
-          <ChevronRightIcon />
+      <div className={styles.identity}>
+        <button type="button" className={`${styles.fold} ${isFolded ? "" : styles.toggleOpen}`} aria-expanded={!isFolded} aria-label={foldLabel} title={foldLabel} onClick={onToggleFold}>
+          <span className={styles.chevron}>
+            <ChevronRightIcon />
+          </span>
+        </button>
+        {logo}
+        <span className={styles.name} title={project.name}>
+          {project.name}
         </span>
-      </button>
-      {logo}
-      <span className={styles.name}>{project.name}</span>
-      <span className={styles.meta}>
-        <BranchIcon />
-        <span className={styles.mono}>{project.branch ?? t("sessions.group.noBranch")}</span>
-      </span>
-      {changed !== null && <span className={styles.meta}>· {changed}</span>}
-      <span className={styles.count}>
-        {todoCount > 0 && <b>{t("sessions.group.todo", { count: todoCount })}</b>}
-        <span>{tn("sessions.group.sessions", count)}</span>
-        {onNewTicket && (
-          <IconButton label={t("sessions.group.newTicket", { project: project.name })} onClick={onNewTicket}>
-            <PlusIcon />
-          </IconButton>
-        )}
-      </span>
+        <span className={`${styles.meta} ${styles.branch}`} title={branch}>
+          <span className={styles.branchLine}>
+            <BranchIcon />
+            <span className={styles.mono}>{branch}</span>
+          </span>
+        </span>
+        {changed !== null && <span className={`${styles.meta} ${styles.changed}`}>· {changed}</span>}
+        {changed !== null && project.changedCount ? (
+          <span className={`${styles.meta} ${styles.changedShort}`} title={changed} role="img" aria-label={changed}>
+            <FileIcon />
+            {project.changedCount}
+          </span>
+        ) : null}
+        <span className={styles.count}>
+          {todoCount > 0 && <b>{t("sessions.group.todo", { count: todoCount })}</b>}
+          <span className={styles.sessions}>{tn("sessions.group.sessions", count)}</span>
+          {onNewTicket && (
+            <IconButton label={t("sessions.group.newTicket", { project: project.name })} onClick={onNewTicket}>
+              <PlusIcon />
+            </IconButton>
+          )}
+        </span>
+      </div>
       {(settings || workbench || server || scratchpad) && (
         <div className={styles.actions} role="group" aria-label={t("sessions.group.quick", { project: project.name })}>
+          {onNewTicket && (
+            <span className={styles.compactAction}>
+              <Button size="sm" aria-label={t("sessions.group.newTicket", { project: project.name })} title={t("sessions.group.newTicket", { project: project.name })} onClick={onNewTicket}>
+                <PlusIcon />
+              </Button>
+            </span>
+          )}
           {settings && (
             <Button size="sm" aria-label={t("sessions.projectSettings.open", { project: project.name })} title={t("sessions.projectSettings.open", { project: project.name })} onClick={settings.onOpen}>
               <GearIcon />

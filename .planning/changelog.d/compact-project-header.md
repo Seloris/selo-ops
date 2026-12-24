@@ -1,0 +1,1 @@
+- Modifié — Sur téléphone, et dans la liste étroite à côté d'une session ouverte sur ordinateur, l'en-tête de chaque projet de Sessions live tient sur deux lignes serrées : le projet, sa branche quand il reste de la place et ce qui attend, puis toutes les actions côte à côte ; le nombre de sessions et « rien à commiter » n'y sont plus.
