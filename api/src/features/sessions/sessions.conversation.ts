@@ -24,6 +24,14 @@ export interface ConversationReader {
   // sessions-live FR-182: the transcript's first message, a slash command as typed, its text null when the person did not
   // type it; null when unreadable or none.
   firstPrompt(path: string): { text: string | null } | null;
+  // `dev-agent` BR-15: what the messages from `from` on do not say; null when unreadable.
+  marks(path: string, from: number): ExchangeMarks | null;
+}
+
+// A question asked through Claude Code's question tool, null with no answer; `endedAt`: where the last turn that ended did, null when none.
+export interface ExchangeMarks {
+  asked: { offset: number; question: string; answer: string | null }[];
+  endedAt: number | null;
 }
 
 interface Line {
@@ -351,7 +359,7 @@ export function createConversationReader(attachmentsDir?: string): ConversationR
     for (const oldest of [...kept.keys()].slice(0, Math.max(0, kept.size - PAGES_KEPT))) kept.delete(oldest);
     return page;
   };
-  return { read, firstPrompt };
+  return { read, firstPrompt, marks };
 }
 
 // A transcript only grows: its size and time tell whether anything was written. Null when it cannot be looked at.
@@ -379,6 +387,73 @@ function firstPrompt(path: string): { text: string | null } | null {
     if (first === undefined) return null;
     // A first message the person did not type (Selo Ops' own, another session's) is no request to start again.
     return { text: first.received === null ? first.parts.flatMap((p) => (p.kind === "text" || p.kind === "pasted" ? [p.text] : [])).join("\n\n") : null };
+  } catch {
+    return null;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+// The person's answer to `question`, from the result Claude Code writes; null for any other result (refused, its process gone).
+function answerOf(line: Record<string, unknown>, content: unknown, question: string, next: string | undefined): string | null {
+  const answers = isRecord(line.toolUseResult) ? line.toolUseResult.answers : undefined;
+  if (isRecord(answers)) {
+    const answer = answers[question];
+    return Array.isArray(answer) ? answer.join(", ") : stringOf(answer);
+  }
+  // A resumed transcript may hold the result's text alone: `"{question}"="{answer}", … . {what Claude Code adds}`.
+  const text = typeof content === "string" ? content : Array.isArray(content) ? content.filter(isRecord).map((b) => stringOf(b.text) ?? "").join("\n") : "";
+  const mark = `"${question}"="`;
+  const start = text.indexOf(mark);
+  if (start < 0) return null;
+  const rest = text.slice(start + mark.length);
+  const end = next === undefined ? rest.search(/"\. (?:You can now|Read the answers)/) : rest.indexOf(`", "${next}"="`);
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+function marksOf(lines: Line[]): ExchangeMarks {
+  const asked: ExchangeMarks["asked"] = [];
+  let endedAt: number | null = null;
+  const open = new Map<string, ExchangeMarks["asked"]>();
+  for (const { offset, bytes } of lines) {
+    // As `itemOf`: a tool result is parsed only when it answers a question.
+    const isRead = bytes.includes('"type":"tool_result"') ? [...open.keys()].some((id) => bytes.includes(id)) : bytes.includes('"type":"assistant"');
+    if (!isRead) continue;
+    let line: unknown;
+    try {
+      line = JSON.parse(bytes.toString("utf8"));
+    } catch {
+      continue;
+    }
+    if (!isRecord(line) || line.isSidechain === true || !isRecord(line.message) || line.message.model === "<synthetic>" || !Array.isArray(line.message.content)) continue;
+    for (const block of line.message.content.filter(isRecord)) {
+      if (block.type === "tool_use" && block.name === "AskUserQuestion" && typeof block.id === "string" && isRecord(block.input) && Array.isArray(block.input.questions)) {
+        const questions = block.input.questions.filter(isRecord).flatMap((q) => (typeof q.question === "string" ? [{ offset, question: q.question, answer: null }] : []));
+        open.set(block.id, questions);
+        asked.push(...questions);
+      }
+      if (block.type === "tool_result" && typeof block.tool_use_id === "string") {
+        const questions = open.get(block.tool_use_id) ?? [];
+        for (const [i, q] of questions.entries()) q.answer = answerOf(line, block.content, q.question, questions[i + 1]?.question);
+        open.delete(block.tool_use_id);
+      }
+    }
+    // Claude Code writes each line of a reply with the reply's final stop reason, none while it is cut.
+    const stop = line.message.stop_reason;
+    if (line.type === "assistant" && typeof stop === "string" && stop !== "tool_use" && stop !== "pause_turn") endedAt = offset;
+  }
+  return { asked, endedAt };
+}
+
+function marks(path: string, from: number): ExchangeMarks | null {
+  let fd: number;
+  try {
+    fd = openSync(path, "r");
+  } catch {
+    return null;
+  }
+  try {
+    return marksOf(linesOf(readAt(fd, from, fstatSync(fd).size), from));
   } catch {
     return null;
   } finally {

@@ -570,6 +570,8 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     appFrameProxies,
     // `session` BR-42: no debounce, so that a tick sends at once; `eventSender`'s own tests cover it.
     eventDebounce: { quietMs: 0, maxWaitMs: 0 },
+    // `dev-agent` BR-06: a reset gives up quickly what never goes.
+    settlePoll: { intervalMs: 5, sends: 60, shown: 5 },
     ...(webDir === undefined ? {} : { webDir }),
     ...(allowedHosts === undefined ? {} : { allowedHosts }),
     isProcessAlive: (pid) => processAlive(pid),

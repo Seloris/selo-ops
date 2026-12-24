@@ -2480,7 +2480,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The agent is switched off (agent_disabled), or « Lancer les sessions en CLI » is off (cli_launch_off) */
+                /** @description The agent is switched off (agent_disabled), « Lancer les sessions en CLI » is off (cli_launch_off), or a reply to the dev agent never ends (reply_in_progress) */
                 409: {
                     headers: {
                         [name: string]: unknown;

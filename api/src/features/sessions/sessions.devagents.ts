@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, BusinessRuleError, ConflictError } from "../../shared/errors.js";
 import type { BugService } from "../bugs/bugs.service.js";
-import { DEV_AGENT_REQUEST, DEV_AGENT_ROLE, devAgentNameOf, type DevAgentHandover } from "../launches/launches.prompt.js";
+import { DEV_AGENT_REQUEST, DEV_AGENT_ROLE, devAgentNameOf, devExchangeOf, type DevAgentHandover } from "../launches/launches.prompt.js";
 import type { SessionLauncher } from "../launches/launches.launcher.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
@@ -75,7 +75,7 @@ export function createDevAgents({
   bugs: Pick<BugService, "assertFixable">;
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
   notify: Pick<PushService, "moveNotify">;
-  sessions: Pick<SessionService, "runlessRootOf" | "list">;
+  sessions: Pick<SessionService, "runlessRootOf" | "list" | "markedExchange">;
   assertCheckoutFree: TestQueueService["assertCheckoutFree"];
   clock: Clock;
 }) {
@@ -206,7 +206,11 @@ export function createDevAgents({
         .filter((s) => s.parentId === old && !s.isArchived && !s.isClosed)
         .map((s) => ({ sessionId: s.id, name: s.name, state: s.state, request: s.request || null }));
       const chained = await orchestratorEvents.chainsOf(old);
-      const next = await startOnce(projectId, children.length === 0 && chained.length === 0 ? undefined : { from: old, children, chained });
+      // Its transcript gone or unreadable costs the hand-over its exchange, never the start.
+      const said = await sessions.markedExchange(old).catch(() => null);
+      const exchange = said === null ? [] : devExchangeOf(said.messages, said.marks);
+      const isEmpty = children.length === 0 && chained.length === 0 && exchange.length === 0;
+      const next = await startOnce(projectId, isEmpty ? undefined : { from: old, children, chained, ...(exchange.length === 0 ? {} : { exchange }) });
       await parents.moveChildren(old, next);
       await orchestratorEvents.moveEvents(old, next);
       await notify.moveNotify(old, next);

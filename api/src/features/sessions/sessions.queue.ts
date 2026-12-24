@@ -67,9 +67,35 @@ export function createReplyQueue({
   const update = (change: (queue: Record<string, QueuedReply[]>) => Record<string, QueuedReply[]>) =>
     store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, items]) => items.length > 0)));
   const inFlight = new Set<string>();
+  // `dev-agent` BR-15: the replies on their way that no queue holds, one entry each.
+  const replying: string[] = [];
   const retryAt = new Map<string, number>();
   // `dev-agent` BR-15: each dev agent that handed over, and its successor.
   const movedTo = new Map<string, string>();
+  // The last of them, itself replaced since or not.
+  const lastAfter = (id: string): string => {
+    const next = movedTo.get(id);
+    return next === undefined ? id : lastAfter(next);
+  };
+  const itemOf = ({ prompt, attachments: attached = [] }: Pick<ReplyBody, "prompt" | "attachments">): QueuedReply => ({ id: randomUUID(), prompt, attachments: attached, queuedAt: clock.now().toISOString() });
+  // While it hands over, its messages may have moved already: the held one follows them.
+  const hold = async (id: string, item: QueuedReply): Promise<QueuedReply> => {
+    attachments.referencesOf(item.attachments);
+    const to = isRotating(id) ? lastAfter(id) : id;
+    await update((queue) => ({ ...queue, [to]: [...(queue[to] ?? []), item] }));
+    return item;
+  };
+  // Null for a session not replaced, or taken out of the archive by the person since: one as any other. Refused when the last
+  // successor takes no message any more, which would be dropped unseen.
+  const successorOf = async (id: string, refusal: "not_resumable" | "not_queueable"): Promise<string | null> => {
+    if (!movedTo.has(id)) return null;
+    const { sessions: listed } = await sessions.list();
+    if (listed.find((s) => s.id === id)?.isArchived !== true) return null;
+    const to = lastAfter(id);
+    const successor = listed.find((s) => s.id === to);
+    if (successor === undefined || ((successor.isArchived || successor.replyBlock === "gone") && !isRotating(to))) throw new ConflictError(refusal, "The dev agent that replaced this session is archived or gone");
+    return to;
+  };
 
   return {
     // `dev-agent` BR-15: the messages typed to a dev agent that hands over go to its successor, after those it holds.
@@ -80,12 +106,24 @@ export function createReplyQueue({
     },
 
     // `session` BR-28, `dev-agent` BR-15: the person's reply, held for the successor while the dev agent hands over, so that it
-    // never resumes the session about to be archived.
+    // never resumes the session about to be archived; and once it did, a page still showing the old one (the tick moves it).
     async reply(id: string, body: ReplyBody): Promise<void> {
-      if (!isRotating(id)) return sessions.reply(id, body);
-      const item: QueuedReply = { id: randomUUID(), prompt: body.prompt, attachments: body.attachments ?? [], queuedAt: clock.now().toISOString() };
-      await update((queue) => ({ ...queue, [id]: [...(queue[id] ?? []), item] }));
+      const successor = await successorOf(id, "not_resumable");
+      // Read last, so that no rotation starts between this and `replying`.
+      if (isRotating(id) || successor !== null) {
+        await hold(successor ?? id, itemOf(body));
+        return;
+      }
+      replying.push(id);
+      try {
+        await sessions.reply(id, body);
+      } finally {
+        replying.splice(replying.indexOf(id), 1);
+      }
     },
+
+    // `dev-agent` BR-15: a reply on its way, queued before or not.
+    isReplying: (id: string) => inFlight.has(id) || replying.includes(id),
 
     async list(id: string): Promise<QueuedReply[]> {
       return (await store((queue) => queue))[id] ?? [];
@@ -95,11 +133,14 @@ export function createReplyQueue({
     // never take the reply.
     // `sheetItem`: a question sheet's own message, its id known before it is queued.
     async queue(id: string, { prompt, attachments: attached = [] }: QueuedReplyBody, sheetItem?: { id: string; sheet: "request" | "answers" | "discussion" }): Promise<QueuedReply> {
+      const item: QueuedReply = { ...itemOf({ prompt, attachments: attached }), ...sheetItem };
+      // `dev-agent` BR-15: as a reply.
+      const successor = await successorOf(id, "not_queueable");
+      if (isRotating(id) || successor !== null) return hold(successor ?? id, item);
       const session = (await sessions.list()).sessions.find((s) => s.id === id);
       if (session === undefined) throw new NotFoundError("Session", id);
       if (session.replyBlock !== "working" || !session.isInBackground) throw new ConflictError("not_queueable", "The session is not at work in the background");
       attachments.referencesOf(attached);
-      const item: QueuedReply = { id: randomUUID(), prompt, attachments: attached, queuedAt: clock.now().toISOString(), ...sheetItem };
       await update((queue) => {
         const items = queue[id] ?? [];
         // The reply sent takes 5 files at most (`session` BR-55), and 20 000 characters at most (BR-29), cut at the send.
@@ -130,17 +171,25 @@ export function createReplyQueue({
     // `typed`: the message being typed, sent after them, in no queue unless the one reply cannot hold it.
     async sendNow(id: string, typed?: QueuedReplyBody): Promise<void> {
       attachments.referencesOf(typed?.attachments ?? []);
+      // `dev-agent` BR-15: they go to the successor, the turn left to its end.
+      const toSuccessor = async (to: string) => {
+        if (typed !== undefined) await hold(to, itemOf(typed));
+      };
+      const successor = await successorOf(id, "not_queueable");
+      if (isRotating(id) || successor !== null) return toSuccessor(successor ?? id);
       // First, so that a click after the tick's send started says so, whatever the session reads now.
       if (inFlight.has(id)) throw new ConflictError("queue_sending", "The queued messages are being sent");
       const session = (await sessions.list()).sessions.find((s) => s.id === id);
       if (session === undefined) throw new NotFoundError("Session", id);
+      // Read again after the list, so that no replacement starts between this and `inFlight`.
+      if (isRotating(id)) return toSuccessor(id);
       const isInterrupt = session.replyBlock === "working" && session.isInBackground;
       if (session.replyBlock !== null && !isInterrupt) throw new ConflictError("not_queueable", "The session takes no reply and is not at work in the background");
       if (inFlight.has(id)) throw new ConflictError("queue_sending", "The queued messages are being sent");
       // Claimed before the store is read, so that a tick meanwhile leaves them to this send.
       inFlight.add(id);
       let items: QueuedReply[];
-      const extra: QueuedReply[] = typed === undefined ? [] : [{ id: randomUUID(), prompt: typed.prompt, attachments: typed.attachments ?? [], queuedAt: clock.now().toISOString() }];
+      const extra: QueuedReply[] = typed === undefined ? [] : [itemOf(typed)];
       try {
         items = [...((await store((queue) => queue))[id] ?? []), ...extra];
         if (items.length === 0) throw new NotFoundError("Queued messages of session", id);
@@ -160,7 +209,8 @@ export function createReplyQueue({
         const byId = new Map(list.sessions.map((s) => [s.id, s]));
         const isLost = (id: string) => byId.get(id)?.isArchived === true || byId.get(id)?.replyBlock === "gone";
         const queue = await update((before) => {
-          const moved = [...movedTo].reduce((q, [from, to]) => (q[from] === undefined ? q : moveItems(q, from, to)), before);
+          // One taken out of the archive keeps its own.
+          const moved = [...movedTo.keys()].reduce((q, from) => (q[from] === undefined || byId.get(from)?.isArchived !== true ? q : moveItems(q, from, lastAfter(from))), before);
           return Object.fromEntries(Object.entries(moved).filter(([id]) => inFlight.has(id) || !isLost(id)));
         });
         // Before what holds the sends: a reset is recorded while the quota does.

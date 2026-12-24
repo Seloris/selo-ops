@@ -63,6 +63,7 @@ export function createAgents({
   pendingProposals,
   lastRecettes,
   replies,
+  whileReplaced,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   projects: Pick<ProjectService, "projectIdsHolding" | "projectIdOf" | "rootOf">;
@@ -76,7 +77,9 @@ export function createAgents({
   // sessions-live FR-132: each project's latest recette.
   lastRecettes: () => Promise<Map<string, NonNullable<Agent["lastRecette"]>>>;
   // `dev-agent` BR-15: the messages queued for the old dev agent, moved to its successor.
-  replies?: { move: (from: string, to: string) => Promise<unknown> };
+  replies: { move: (from: string, to: string) => Promise<unknown>; isReplying: (id: string) => boolean };
+  // `dev-agent` BR-06: the replies sent the old dev agent held until they are moved, those on their way awaited first.
+  whileReplaced: (id: string, replace: () => Promise<unknown>, isReplying: (id: string) => boolean) => Promise<void>;
 }) {
   const update = storeOf<DisabledAgents>(appSettings, STATE, stateSchema, {});
   const updateModels = storeOf<AgentModels>(appSettings, MODELS_STATE, modelsSchema, {});
@@ -197,18 +200,29 @@ export function createAgents({
       if (await isAgentDisabled(appSettings, projectId, kind)) throw new AppError(409, "agent_disabled", "The agent is disabled");
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       const old = await recordedOf(projectId, kind);
-      const next = kind === "devAgent" ? await devAgents.replace(projectId, old) : null;
+      if (kind === "devAgent") {
+        const replace = async () => {
+          const next = await devAgents.replace(projectId, old);
+          if (old === null) return;
+          try {
+            await nextTurn();
+            await quietly(sessions.archive(old));
+          } finally {
+            // `dev-agent` BR-15: after the archive, so that a reply held meanwhile goes too; whatever stopped the archive, the
+            // successor is the dev agent from now on.
+            await replies.move(old, next);
+          }
+        };
+        await (old === null ? replace() : whileReplaced(old, replace, replies.isReplying));
+        return;
+      }
       if (old !== null) {
         // A fresh start resets in the turn that read the tick's list: the run archived is the one of now.
         await nextTurn();
         await quietly(sessions.archive(old));
       }
-      // `dev-agent` BR-15: after the archive, so that a reply held meanwhile goes too.
-      if (old !== null && next !== null) await replies?.move(old, next);
-      if (kind === "bugMonitor") {
-        await bugMonitor.forget(old);
-        if (await bugMonitor.isListening()) await bugMonitor.wake();
-      }
+      await bugMonitor.forget(old);
+      if (await bugMonitor.isListening()) await bugMonitor.wake();
     },
   };
 }

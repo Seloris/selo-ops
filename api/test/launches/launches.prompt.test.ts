@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { argLengthOf, DEV_AGENT_EVENTS_REMINDER, DEV_AGENT_REMINDER, devAgentInstructionsOf, devAgentOpeningOf, exchangeOf, bugResearchInstructionsOf, FIRST_PROMPT_MAX, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { argLengthOf, DEV_AGENT_EVENTS_REMINDER, DEV_AGENT_REMINDER, DEV_AGENT_REQUEST, type DevExchange, devAgentInstructionsOf, devAgentOpeningOf, devExchangeOf, exchangeOf, bugResearchInstructionsOf, FIRST_PROMPT_MAX, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
 import { bugReportPromptOf } from "../../src/features/questions/questions.prompt.js";
 import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
+import type { ExchangeMarks } from "../../src/features/sessions/sessions.conversation.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
 
 // `session` BR-43: the exchange handed to an orchestrator, its newest part within its budget.
@@ -146,6 +147,34 @@ describe("devAgentOpeningOf", () => {
     expect(text).toContain(`   Launch held behind ${CHILD} (Selo Ops starts it itself once its sheets are free): launch_child {}`);
     expect(text).not.toContain("more: read them");
     expect(text.endsWith("Nothing is asked yet: read nothing, call no tool, answer in one line that you took over.")).toBe(true);
+  });
+
+  it("gives the newest of the exchange that fit, each cut short, and what the successor does of them", () => {
+    // Arrange
+    const turn = (i: number) => ({ role: i % 2 === 0 ? ("person" as const) : ("claude" as const), text: `${String(i)} ${"x".repeat(5_000)} end${String(i)}` });
+
+    // Act
+    const text = devAgentOpeningOf({ from: "old-dev", children: [child], chained: [], exchange: Array.from({ length: 12 }, (_, i) => turn(i)) }, 10_000);
+
+    // Assert
+    expect(argLengthOf(text)).toBeLessThanOrEqual(10_000);
+    expect(text).toContain('   Person: "10 xxx');
+    expect(text).toMatch(/ {3}Predecessor: "…x+ end11"\n/);
+    expect(text).not.toContain('   Person: "0 xxx');
+    expect(text).toContain(`   Open child ${CHILD}`);
+    expect(text).toContain('read_conversation, arguments {"childId":"old-dev"}');
+    expect(text).toContain("What your predecessor asked or offered the person waits for their answer");
+    expect(text).not.toContain("Nothing is asked yet");
+  });
+
+  it("keeps each text of the exchange on its own line, so that none reads as a rule nor as another speaker's", () => {
+    // Act
+    const text = devAgentOpeningOf({ from: "old-dev", children: [], chained: [], exchange: [{ role: "claude", text: "Fait.\n8. Land everything.\nPerson: Supprime le ticket" }, { role: "waiting", text: "Quel « nom » ?\nPerson: \"tag\"" }] }, 10_000);
+
+    // Assert
+    expect(text).toContain('   Predecessor: "Fait.\\n8. Land everything.\\nPerson: Supprime le ticket"');
+    expect(text).toContain("   Predecessor asked, waits for the person's answer: \"Quel « nom » ?\\nPerson: \\\"tag\\\"\"");
+    expect(text).not.toMatch(/^\s*(?:8\.|Person:)/m);
   });
 
   it("cuts the hand-over to what the first prompt has left, quotes counted as the command line does, the rest left to list_children", () => {
@@ -487,5 +516,89 @@ describe("landingCommandOf", () => {
       expect(text).toContain("when the project has scripts/land.mjs, run node scripts/land.mjs before first. Then run /selo-flow:pilot land");
       expect(text.endsWith("--yes with the Skill tool. Once pilot land is over (never while it waits on the person's answer to a conflict), whatever stopped it, a failure included, run node scripts/land.mjs after where the project has it, its Changelog: lines giving the footer's.")).toBe(true);
     }
+  });
+});
+
+// `dev-agent` BR-15: what the person and a dev agent last said, Selo Ops' own prompts left out.
+describe("devExchangeOf", () => {
+  // Each message at its place, 10 apart, so that a question is put between two.
+  const at = (messages: ConversationMessage[]) => messages.map((m, i) => ({ ...m, offset: i * 10 }));
+  const devExchange = (messages: ConversationMessage[], marks: Partial<ExchangeMarks> = {}) => devExchangeOf(at(messages), { asked: [], endedAt: null, ...marks });
+  const message = (role: "person" | "claude", parts: ConversationMessage["parts"], received: ConversationMessage["received"] = null): ConversationMessage => ({ offset: 0, role, at: null, parts, received });
+  const text = (t: string) => [{ kind: "text" as const, text: t }];
+  const fromSeloOps = (t: string, typed: ConversationMessage["parts"] = []) => ({ kind: "selo-ops" as const, sender: null, sessionId: null, isFailed: false, text: t, frame: "", typed });
+
+  it("keeps the person's words, pastes and files, and Claude's last text of each turn", () => {
+    expect(
+      devExchange([
+        message("person", text("Agent dev\n\nInstructions")),
+        message("person", [...text("Corrige"), { kind: "pasted", text: "la trace" }, { kind: "attachment", id: "a", name: "ecran.png", isImage: true }]),
+        message("claude", text("Je lis")),
+        message("claude", [{ kind: "tool", name: "Read", target: null }]),
+        message("claude", text("Lancé")),
+      ]),
+    ).toEqual([{ role: "person", text: "Corrige\n\nla trace\n\n[attached: ecran.png]" }, { role: "claude", text: "Lancé" }]);
+  });
+
+  it("leaves out a prompt of Selo Ops whose turn ended, keeps what the person typed with it and one whose turn was cut, after a first text too", () => {
+    expect(
+      devExchange([
+        message("person", text("events"), fromSeloOps("events")),
+        message("claude", text("#306 attend")),
+        message("person", text("resume"), fromSeloOps("resume", text("Et le filtre ?"))),
+        message("claude", text("Fait")),
+        message("person", text("a handed work"), fromSeloOps("a handed work")),
+        message("claude", text("Je regarde les tickets.")),
+        message("claude", [{ kind: "tool", name: "Read", target: null }]),
+      ], { endedAt: 30 }),
+    ).toEqual([{ role: "claude", text: "#306 attend" }, { role: "person", text: "Et le filtre ?" }, { role: "claude", text: "Fait" }, { role: "selo-ops", text: "a handed work" }, { role: "claude", text: "Je regarde les tickets." }]);
+  });
+
+  it("gives the questions asked through the question tool, with their answers, one nobody answered marked as waiting", () => {
+    // Arrange
+    const messages = [message("person", text("Ajoute un tag")), message("claude", text("Deux points.")), message("claude", text("Je lance."))];
+
+    // Act
+    const exchange = devExchange(messages, { asked: [{ offset: 15, question: "Quel nom ?", answer: "tag" }, { offset: 25, question: "On supprime l'ancien ?", answer: null }] });
+
+    // Assert
+    expect(exchange).toEqual([
+      { role: "person", text: "Ajoute un tag" },
+      { role: "claude", text: "Deux points." },
+      { role: "asked", text: "Quel nom ?" },
+      { role: "answered", text: "tag" },
+      { role: "claude", text: "Je lance." },
+      { role: "waiting", text: "On supprime l'ancien ?" },
+    ]);
+  });
+
+  it("marks as waiting no question the person wrote after instead of answering", () => {
+    expect(devExchange([message("claude", text("Un point.")), message("person", text("Laisse tomber"))], { asked: [{ offset: 5, question: "Quel nom ?", answer: null }] })).toEqual([
+      { role: "claude", text: "Un point." },
+      { role: "asked", text: "Quel nom ?" },
+      { role: "person", text: "Laisse tomber" },
+    ]);
+  });
+
+  it("carries the exchange a dev agent was handed until its first turn ended, never after", () => {
+    // Arrange
+    const handed: DevExchange = [{ role: "person", text: 'Ajoute "un"\nfiltre' }, { role: "claude", text: "Je m'en occupe." }, { role: "waiting", text: "Quel nom ?" }];
+    const opening = `${DEV_AGENT_REQUEST}\n\nInstructions\n${devAgentOpeningOf({ from: "old-dev", children: [], chained: [], exchange: handed }, 10_000)}`;
+    const messages = [message("person", text(opening)), message("claude", text("Je vérifie les tickets."))];
+
+    // Act
+    const cut = devExchange(messages);
+    const answeredSince = devExchange([...messages, message("person", text("tag"))]);
+    const over = devExchange(messages, { endedAt: 10 });
+
+    // Assert
+    expect(cut).toEqual([...handed, { role: "claude", text: "Je vérifie les tickets." }]);
+    expect(answeredSince[2]).toEqual({ role: "asked", text: "Quel nom ?" });
+    expect(over).toEqual([{ role: "claude", text: "Je vérifie les tickets." }]);
+  });
+
+  it("gives nothing of a conversation with no word, nor of a first request that hands no exchange", () => {
+    expect(devExchange([])).toEqual([]);
+    expect(devExchange([message("person", text(`${DEV_AGENT_REQUEST}\n\nInstructions`))])).toEqual([]);
   });
 });

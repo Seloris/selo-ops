@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEV_AGENT_EVENTS_REMINDER } from "../../src/features/launches/launches.prompt.js";
-import { apiUrlLineOf, apiUrlPromptOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, isWakeEvent, relayedOf, waitingDescendantsOf, wakingOf, withoutPastWaits, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
+import { apiUrlLineOf, apiUrlPromptOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, isWakeEvent, relayedOf, rotationTokensOf, waitingDescendantsOf, wakingOf, withoutPastWaits, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { Session } from "../../src/features/sessions/sessions.schema.js";
 import { createTestClock } from "../setup.js";
 
@@ -17,6 +17,20 @@ const event = (overrides: Partial<OrchestratorEvent> = {}): OrchestratorEvent =>
 });
 const API = "http://127.0.0.1:3900";
 const huge = (char: string) => char.repeat(50_000);
+
+// `dev-agent` BR-15: the context past which a dev agent is replaced.
+describe("rotationTokensOf", () => {
+  it.each([
+    ["no compaction window set, whatever the model", null, 300_000],
+    ["a window far above", 1_000_000, 300_000],
+    ["a window of 400k", 400_000, 300_000],
+    ["a window of 300k, never reached whole", 300_000, 225_000],
+    ["a window of 200k", 200_000, 150_000],
+    ["a window too small to leave a fresh dev agent room, left to Claude Code's compaction", 100_000, 150_000],
+  ])("gives the threshold for %s", (_, window, tokens) => {
+    expect(rotationTokensOf(window)).toBe(tokens);
+  });
+});
 
 describe("eventsPromptOf", () => {
   it("opens with its French title, then each event with its child, state, request, question and recap, oldest first", () => {

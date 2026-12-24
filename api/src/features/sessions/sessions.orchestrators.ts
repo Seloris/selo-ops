@@ -6,6 +6,7 @@ import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { turnCutsOf, type SessionOrchestratorRepository, type SessionParentRepository, type SessionStopRepository } from "./sessions.repository.js";
 import { devLaunchSchema, sessionStateSchema, type DevLaunch, type Session, type SessionsResponse } from "./sessions.schema.js";
 import { waitsForReset } from "./sessions.attention.js";
+import { nextTurn } from "./sessions.export.js";
 import type { SessionService } from "./sessions.service.js";
 import { doTouchesMeet, isKnownTouch, type SheetReader } from "./sessions.sheets.js";
 
@@ -125,7 +126,15 @@ const deliveredSchema = z.array(z.string());
 const DELIVERED_MAX = 500;
 const ONCE_STATES = new Set<Session["state"]>(["job-done", "turn-ended", "stopped"]);
 // `dev-agent` BR-15: the context past which an idle dev agent hands over to a successor (`session` BR-45's size).
-export const ROTATION_TOKENS = 120_000;
+export const ROTATION_TOKENS = 300_000;
+// `dev-agent` BR-15: in a compaction window the person set (`session` BR-52), the share of it that stays under Claude Code's own
+// compaction, never so low that a fresh dev agent (60k to 85k) has no room: a smaller window is left to that compaction. The
+// 200k deduced from a model is no window known: such a session goes well past it.
+const ROTATION_SHARE = 0.75;
+const ROTATION_TOKENS_MIN = 150_000;
+export const rotationTokensOf = (window: number | null) => (window === null ? ROTATION_TOKENS : Math.min(ROTATION_TOKENS, Math.max(ROTATION_TOKENS_MIN, window * ROTATION_SHARE)));
+// `dev-agent` BR-15: and only once it has said and done nothing for that long, the person's exchange with it over.
+const ROTATION_IDLE_MS = 30 * 60_000;
 
 // `session` BR-48: per orchestrator, the children its last events prompt gave as waiting on the person.
 export const RELAYS_KEY = "orchestratorRelays";
@@ -181,6 +190,15 @@ export const EVENT_DEBOUNCE: EventDebounce = { quietMs: 30_000, maxWaitMs: 120_0
 const MISSING_TICKS = 2;
 // A failed resume is tried again a minute later, never on every tick.
 const RETRY_MS = 60_000;
+
+// `dev-agent` BR-06: how often a reset looks whether what was on its way to the dev agent went, how many times (a stop, its
+// process's end and a resume at most), then how many times whether its prompt shows in the session.
+export interface SettlePoll {
+  intervalMs: number;
+  sends: number;
+  shown: number;
+}
+const SETTLE_POLL: SettlePoll = { intervalMs: 250, sends: 360, shown: 60 };
 
 // The prompt is one argument of `claude`, as a launch's command: the same bound, well under Windows' command line.
 export const EVENTS_PROMPT_MAX = 20_000;
@@ -418,6 +436,7 @@ export function createOrchestratorEvents({
   isHeld,
   sheetParts,
   startLaunch,
+  settlePoll = SETTLE_POLL,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
@@ -434,6 +453,7 @@ export function createOrchestratorEvents({
   sheetParts: SheetReader;
   // `session` BR-78: a held launch started under its orchestrator: the session it still waits behind, null once started.
   startLaunch: (orchestratorId: string, args: Record<string, unknown> | null) => Promise<string | null>;
+  settlePoll?: SettlePoll | undefined;
 }) {
   const store = storeOf(appSettings, QUEUE, queueSchema, {});
   const relays = storeOf(appSettings, RELAYS_KEY, relaysSchema, {});
@@ -452,6 +472,21 @@ export function createOrchestratorEvents({
   // An orchestrator with no event left leaves the queue.
   const update = (change: (queue: Queue) => Queue) => store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, events]) => events.length > 0)));
   const inFlight = new Set<string>();
+
+  // `dev-agent` BR-06: a reply or events on their way to a dev agent about to be replaced, gone and shown in its transcript, so
+  // that its successor is handed them once. A send that never ends refuses the reset; one that never shows holds it no longer.
+  const settled = async (id: string, isReplying: (id: string) => boolean) => {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, settlePoll.intervalMs));
+    for (let i = 0; inFlight.has(id) || isReplying(id); i += 1) {
+      if (i === settlePoll.sends) throw new ConflictError("reply_in_progress", "A reply to the dev agent is still on its way");
+      await pause();
+    }
+    for (let i = 0; i < settlePoll.shown; i += 1) {
+      await nextTurn();
+      if ((await sessions.list()).sessions.find((s) => s.id === id)?.replyBlock !== "replied") return;
+      await pause();
+    }
+  };
 
   // `session` BR-78: one pass at a time over the launches whose sheets are free, whatever the watch.
   let isStarting = false;
@@ -535,6 +570,18 @@ export function createOrchestratorEvents({
     },
 
     isRotating: (id: string) => rotatingIds.has(id),
+
+    // `dev-agent` BR-06: the person's reset holds the replies as a rotation does.
+    whileReplaced: async (id: string, replace: () => Promise<unknown>, isReplying: (id: string) => boolean): Promise<void> => {
+      const isRotation = rotatingIds.has(id);
+      rotatingIds.add(id);
+      try {
+        await settled(id, isReplying);
+        await replace();
+      } finally {
+        if (!isRotation) rotatingIds.delete(id);
+      }
+    },
 
     // `session` BR-71: a work chained after one of the orchestrator's open children, checked and added in one change; a child
     // already ended gives it back at once, its end gone by.
@@ -637,18 +684,25 @@ export function createOrchestratorEvents({
     // On the watch's tick: `changed` are the sessions whose state the watch saw change, none at its baseline, so that a
     // state entered while Selo Ops was not running is no event; the queue is sent from the first tick on.
     // `rotate`: the agents' reset of a dev agent (`dev-agent` BR-15), reached at call time.
-    // `hasQueuedReplies`: messages queued while it worked, which go to it first.
-    watch(rotate?: (devAgentId: string) => Promise<unknown>, hasQueuedReplies: (devAgentId: string) => Promise<boolean> = () => Promise.resolve(false)) {
+    // `hasReplies`: messages queued while it worked, or a reply on its way, which go to it first.
+    watch(rotate?: (devAgentId: string) => Promise<unknown>, hasReplies: (devAgentId: string) => Promise<boolean> = () => Promise.resolve(false)) {
       const missing = new Map<string, number>();
       const sender = eventSender({ sessions, stops, clock, inFlight, label: "orchestrator", debounce, ...(isHeld === undefined ? {} : { isHeld }) });
       // `session` BR-71: a chained child missing from the list, gone after two reads in a row.
       const childMissing = new Map<string, number>();
       // `dev-agent` BR-15: one rotation at a time; a failed one tried again a minute later, never on every tick.
       let rotateAt = 0;
+      const isDue = (agent: Session) =>
+        agent.canReply && !waitsForReset(agent) && agent.state !== "awaiting-answer" && agent.contextTokens !== null && agent.contextTokens > rotationTokensOf(agent.autoCompactWindow) && clock.now().getTime() - Date.parse(agent.updatedAt) >= ROTATION_IDLE_MS;
       const rotateOnce = async (id: string) => {
         if (rotate === undefined || rotatingIds.size > 0 || isStarting || clock.now().getTime() < rotateAt) return;
         rotatingIds.add(id);
         try {
+          // Its replies held from here on: one sent since the tick read its list, on its way or gone, leaves it as it is.
+          if (await hasReplies(id)) return;
+          await nextTurn();
+          const agent = (await sessions.list()).sessions.find((s) => s.id === id);
+          if (agent === undefined || !isDue(agent)) return;
           await rotate(id);
         } catch (error) {
           rotateAt = clock.now().getTime() + RETRY_MS;
@@ -814,7 +868,7 @@ export function createOrchestratorEvents({
             // recorded: unknown) is woken with it alone.
             const given = await apiUrls((urls) => urls);
             for (const id of devAgentIds) {
-              if (given[id] === apiUrl || isWakePending(id) || disabledIds.has(id)) continue;
+              if (given[id] === apiUrl || isWakePending(id) || disabledIds.has(id) || rotatingIds.has(id)) continue;
               const agent = recipientOf(id);
               if (agent === undefined || !isReady(agent, [{ apiUrl }])) continue;
               void sender.send(agent, apiUrlPromptOf(apiUrl), () => apiUrlGiven(id));
@@ -825,7 +879,7 @@ export function createOrchestratorEvents({
               for (const id of devAgentIds) {
                 const agent = byId.get(id);
                 if (agent === undefined || cuts.get(id) === agent.runId || disabledIds.has(id) || isWakePending(id) || inFlight.has(id)) continue;
-                if (agent.canReply && !waitsForReset(agent) && agent.state !== "awaiting-answer" && agent.contextTokens !== null && agent.contextTokens > ROTATION_TOKENS && !(await hasQueuedReplies(id))) void rotateOnce(id);
+                if (isDue(agent) && !(await hasReplies(id))) void rotateOnce(id);
               }
             }
           } catch (error) {

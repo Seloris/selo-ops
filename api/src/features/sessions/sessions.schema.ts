@@ -1023,7 +1023,7 @@ registry.registerPath({
     204: { description: "Reset" },
     400: problem("The kind is neither bugMonitor nor devAgent"),
     404: problem("No such project, or the bug monitor of a project other than Selo Ops' own"),
-    409: problem("The agent is switched off (agent_disabled), or « Lancer les sessions en CLI » is off (cli_launch_off)"),
+    409: problem("The agent is switched off (agent_disabled), « Lancer les sessions en CLI » is off (cli_launch_off), or a reply to the dev agent never ends (reply_in_progress)"),
     502: problem("Claude Code failed to stop or start the session"),
     504: problem("Claude Code did not answer within 30 s"),
   },

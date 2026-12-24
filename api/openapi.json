@@ -14562,7 +14562,7 @@
             }
           },
           "409": {
-            "description": "The agent is switched off (agent_disabled), or « Lancer les sessions en CLI » is off (cli_launch_off)",
+            "description": "The agent is switched off (agent_disabled), « Lancer les sessions en CLI » is off (cli_launch_off), or a reply to the dev agent never ends (reply_in_progress)",
             "content": {
               "application/problem+json": {
                 "schema": {

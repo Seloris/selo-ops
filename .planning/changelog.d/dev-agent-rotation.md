@@ -1,0 +1,1 @@
+- Corrigé — L'agent dev n'est plus remplacé en pleine conversation : il ne l'est qu'au-delà de 300 000 tokens de contexte et après 30 minutes sans activité. Son remplaçant reçoit vos derniers échanges, reprend ce qui restait à faire et ne perd plus un message envoyé pendant le changement, même après « Réinitialiser l'agent ».

@@ -20,7 +20,7 @@ import type { QuotaWaits } from "./sessions.quotawait.js";
 import { isSheetPrompt } from "../question-sheets/question-sheets.prompt.js";
 import { isHandoverPrompt } from "../launches/launches.prompt.js";
 import { EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, relaysSchema, storeOf } from "./sessions.orchestrators.js";
-import type { ConversationReader } from "./sessions.conversation.js";
+import type { ConversationReader, ExchangeMarks } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { autoCompactWindowsOf } from "./sessions.compact.js";
@@ -2107,6 +2107,14 @@ export function createSessionService({
       const transcript = await transcriptOf(id);
       if (transcript === undefined) throw new NotFoundError("Session", id);
       return { folder: transcript.folder, page: transcript.path === null ? null : conversations.read(transcript.path, {}) };
+    },
+
+    // `dev-agent` BR-15: the newest page of a dev agent's conversation with its marks, null when its transcript is unreadable.
+    async markedExchange(id: string): Promise<{ messages: ConversationMessage[]; marks: ExchangeMarks } | null> {
+      const transcript = await transcriptOf(id);
+      const page = transcript?.path == null ? null : conversations.read(transcript.path, {});
+      const marks = transcript?.path == null || page === null ? null : conversations.marks(transcript.path, page.messages[0]?.offset ?? 0);
+      return page === null || marks === null ? null : { messages: page.messages, marks };
     },
 
     // sessions-live FR-182: the first message of a session's transcript (`ConversationReader.firstPrompt`).

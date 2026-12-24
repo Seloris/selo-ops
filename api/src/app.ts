@@ -84,7 +84,7 @@ import { createSessionArchiveRepository, createSessionConsultationRepository, cr
 import { bugMonitorIdOf, createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
 import { createAgents, devAgentResumePromptOf, isAgentDisabled } from "./features/sessions/sessions.agents.js";
 import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
-import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
+import { createOrchestratorEvents, type EventDebounce, type SettlePoll } from "./features/sessions/sessions.orchestrators.js";
 import { readSheetParts } from "./features/sessions/sessions.sheets.js";
 import { createReplyQueue } from "./features/sessions/sessions.queue.js";
 import { createQuotaWaits } from "./features/sessions/sessions.quotawait.js";
@@ -165,6 +165,8 @@ export interface AppContext {
   appFrameProxies?: FrameProxies;
   // `session` BR-42: the wait before a recipient's events go; 30 s quiet, 2 min at most, unless a test says otherwise.
   eventDebounce?: EventDebounce;
+  // `dev-agent` BR-06: how long a dev agent's reset waits for what is on its way to it; `SETTLE_POLL` unless a test says otherwise.
+  settlePoll?: SettlePoll;
   // `session` BR-29: whether a stopped session's process still exists; the system's unless a test says otherwise.
   isProcessAlive?: (pid: number) => boolean;
   // `project` BR-10: whether an export file's folder no longer exists; the system's unless a test says otherwise.
@@ -204,7 +206,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, folderOpener, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, settlePoll, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -460,7 +462,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(landRoutes({ land, baseBranch, cleanup, testQueue, testRuns }));
   app.use(launchesRoutes({ launches }));
   app.use(addProjectRoutes({ adds: createProjectAddService({ projects, launches, git: createGitDiffReader(), scanner: projectScanner }), updates: createSeloUpdateService({ projects, sessions, launches, pluginVersions, installedFor: (root) => pluginOf(claudePluginsFile, root)?.version ?? null, isLandingRunning, updates: seloUpdates }) }));
-  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_EVENTS_REMINDER }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld, sheetParts: (projectId, sheet) => readSheetParts(projects.rootOf(projectId), sheet), startLaunch: (orchestratorId, args) => launches.startHeld(orchestratorId, args) });
+  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_EVENTS_REMINDER }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld, sheetParts: (projectId, sheet) => readSheetParts(projects.rootOf(projectId), sheet), startLaunch: (orchestratorId, args) => launches.startHeld(orchestratorId, args), settlePoll });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, notes: sessionNotes, parents: sessionParents, orchestrators: sessionOrchestrators, nextLaunches: sessionNextLaunches, orchestratorEvents, bugs, notify: push, sessions, assertCheckoutFree: testQueue.assertCheckoutFree, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });
   // `researcher` BR-04: Selo Ops' own project, whose « Bug » proposals go to the bug list.
@@ -593,7 +595,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   const replyQueue = createReplyQueue({ appSettings, sessions: { list: sessions.all, reply: sessions.reply }, stops: sessionStops, attachments, quotaWaits, clock, isHeld: isQuotaHeld, onSettled: (id, itemIds, isSent) => questionSheets.queueSettled(id, itemIds, isSent), isRotating: (id) => orchestratorEvents.isRotating(id) });
   // After the monitor, whose row they serve (sessions-live FR-103).
-  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes(), replies: replyQueue });
+  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes(), replies: replyQueue, whileReplaced: orchestratorEvents.whileReplaced });
   const questionSheets = createQuestionSheetService({ sheets: createQuestionSheetRepository(db), sessions, opsExport, replyQueue, launches, projects, apiUrl, clock });
   app.use(questionSheetsRoutes({ questionSheets }));
   app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews, guidedReviews, launchedReviews, testQueue }));
@@ -610,13 +612,13 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const watch = () => {
     const pushes = push.watch();
     // `dev-agent` BR-15: its rotation is the person's reset (BR-06).
-    // Messages queued while it worked go to it on this tick's queue send: not idle, never rotated under them.
+    // Messages queued while it worked go to it on this tick's queue send, as a reply on its way: never rotated under them.
     const events = orchestratorEvents.watch(
       async (devAgentId) => {
         const projectId = Object.entries(await devAgentsByProjectOf(appSettings)).find(([, id]) => id === devAgentId)?.[0];
         if (projectId !== undefined) await agents.reset(projectId, "devAgent");
       },
-      async (devAgentId) => (await replyQueue.list(devAgentId)).length > 0,
+      async (devAgentId) => replyQueue.isReplying(devAgentId) || (await replyQueue.list(devAgentId)).length > 0,
     );
     // `bug-monitor` BR-14: its fresh start is the person's reset (BR-12).
     const monitor = bugMonitors.watch(async () => {

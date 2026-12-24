@@ -39,6 +39,45 @@ const read = (path: string, query: { before?: number; from?: number } = {}) => {
   return page;
 };
 
+// `dev-agent` BR-15: what a dev agent's successor is told of its questions and of its last turn.
+describe("conversation marks", () => {
+  const ask = (id: string, ...questions: string[]) => assistant(`m-${id}`, { type: "tool_use", id, name: "AskUserQuestion", input: { questions: questions.map((question) => ({ question, header: "", options: [] })) } });
+  const result = (id: string, content: unknown, toolUseResult?: unknown) => prompt([{ type: "tool_result", tool_use_id: id, content }], toolUseResult === undefined ? {} : { toolUseResult });
+  const stopped = (id: string, stop: string | null) => ({ type: "assistant", message: { id, model: "claude-opus-5-5", role: "assistant", content: [text("Fait")], stop_reason: stop } });
+  const askedIn = (lines: unknown[]) => reader.marks(transcript(lines), 0)?.asked.map(({ question, answer }) => [question, answer]);
+
+  it("gives each question with its answer, from what Claude Code records or the result's text alone", () => {
+    expect(
+      askedIn([
+        ask("t1", "Quel nom ?", "Où ?"),
+        result("t1", "Your questions have been answered: …", { questions: [], answers: { "Quel nom ?": "tag", "Où ?": ["Liste", "Détail"] } }),
+        ask("t2", "Quand ?", "Qui ?"),
+        result("t2", [{ type: "text", text: 'Your questions have been answered: "Quand ?"="Le "soir". Ou demain", "Qui ?"="Moi". You can now continue with these answers in mind.' }]),
+      ]),
+    ).toEqual([["Quel nom ?", "tag"], ["Où ?", "Liste, Détail"], ["Quand ?", 'Le "soir". Ou demain'], ["Qui ?", "Moi"]]);
+  });
+
+  it("gives no answer to a question with none, refused, cut by its process's end or asked by a subagent", () => {
+    expect(askedIn([ask("t1", "Quel nom ?"), toolResult()])).toEqual([["Quel nom ?", null]]);
+    expect(askedIn([ask("t2", "Quel nom ?"), result("t2", "The user doesn't want to proceed with this tool use.", "Error")])).toEqual([["Quel nom ?", null]]);
+    expect(askedIn([ask("t2", "Quel nom ?"), result("t2", "[Tool call interrupted: the session ended")])).toEqual([["Quel nom ?", null]]);
+    expect(askedIn([{ ...ask("t3", "Quel nom ?"), isSidechain: true }])).toEqual([]);
+  });
+
+  it("gives where the last turn that ended did, never at a tool call, a cut reply or Claude Code's own message", () => {
+    // Arrange
+    const lines = [prompt("Go"), stopped("a", "end_turn"), prompt("Encore"), stopped("b", "tool_use"), stopped("c", null), { ...stopped("d", "stop_sequence"), message: { ...stopped("d", "stop_sequence").message, model: "<synthetic>" } }];
+
+    // Act
+    const marks = reader.marks(transcript(lines), 0);
+
+    // Assert
+    expect(marks).toEqual({ asked: [], endedAt: Buffer.byteLength(`${toLine(lines[0])}\n`) });
+    expect(reader.marks(transcript([prompt("Go")]), 0)?.endedAt).toBeNull();
+    expect(reader.marks(join(dir, "missing.jsonl"), 0)).toBeNull();
+  });
+});
+
 describe("conversation reader", () => {
   it("gives a person's prompt with its time and line breaks", () => {
     // Arrange
