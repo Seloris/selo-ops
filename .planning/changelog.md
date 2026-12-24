@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.189 — 2026-12-24
+
+- Modifié — Sur téléphone, et dans la liste étroite à côté d'une session ouverte sur ordinateur, l'en-tête de chaque projet de Sessions live tient sur deux lignes serrées : le projet, sa branche quand il reste de la place et ce qui attend, puis toutes les actions côte à côte ; le nombre de sessions et « rien à commiter » n'y sont plus.
+
 ## 0.188 — 2026-12-24
 
 - Ajouté — Quand Claude Code ne fait pas encore confiance à un dossier, Selo Ops te montre ce que ce dossier déclare et te propose « Faire confiance » : l'ajout du projet ou le lancement reprend aussitôt, sans passer par un terminal. Un lancement refusé ailleurs pour cette raison s'affiche en haut de chaque page, avec « Voir » et « Masquer ». ([blueprint](blueprints/2026-12-24-folder-trust.md))
