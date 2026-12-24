@@ -1038,6 +1038,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     env: { CLAUDE_CODE_MAX_OUTPUT_TOKENS: "32000" },
     // `session` BR-52: the Opus sessions' context gauges measured against this threshold.
     modelSettings: { [OPUS]: { autoCompactWindow: 400_000 } },
+    // `project` BR-67: both selo plugins on, for « Ajouter un projet ».
+    enabledPlugins: { "selo-flow@selo": true, "selo-feed@selo": true },
   });
 }
 
@@ -1086,7 +1088,7 @@ function seedInstalledPlugins(file: string, root: string) {
   writeJson(dirname(file), basename(file), {
     version: 2,
     plugins: {
-      "selo-flow@selo": [entry(DEMO_SELO_FLOW_VERSION, `${root}/${first}`), entry("3.21.1", `${root}/${second}`), entry(DEMO_SELO_FLOW_VERSION, `${root}/${third}`)],
+      "selo-flow@selo": [entry(DEMO_SELO_FLOW_VERSION), entry(DEMO_SELO_FLOW_VERSION, `${root}/${first}`), entry("3.21.1", `${root}/${second}`), entry(DEMO_SELO_FLOW_VERSION, `${root}/${third}`)],
       "selo-feed@selo": [entry(DEMO_SELO_FEED_VERSION)],
     },
   });

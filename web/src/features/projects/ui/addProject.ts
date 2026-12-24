@@ -28,12 +28,8 @@ export function needsSession(kind: AddKind, folder: FolderKind | undefined, mode
   return !((folder === "attached" && mode === "attached") || (folder === "detached" && mode === "detached"));
 }
 
-// projects FR-29: why « Ajouter » is disabled, null when it is not; `cliBlock` is sessions-live FR-60's.
-export function addBlockOf(path: string, isSessionNeeded: boolean, cliBlock: "cliOff" | "apiDown" | null): string | null {
-  if (path.trim() === "") return t("projects.add.emptyPath");
-  if (isSessionNeeded && cliBlock !== null) return t(cliBlock === "cliOff" ? "sessions.new.cliOff" : "sessions.new.apiDown");
-  return null;
-}
+// projects FR-29: why « Ajouter » is disabled, null when it is not; `prerequisiteBlock`: `prerequisiteBlockOf`'s.
+export const addBlockOf = (path: string, prerequisiteBlock: string | null): string | null => (path.trim() === "" ? t("projects.add.emptyPath") : prerequisiteBlock);
 
 // `project` BR-30: the folder kept by a refused trust is a repository now: the same add goes on with it as an existing one.
 export const resumedAdd = <A extends { kind: AddKind }>(add: A): A => ({ ...add, kind: "existing" });
@@ -46,6 +42,7 @@ const OWN_REFUSALS = new Set([
   "detached_to_attached",
   "selo_feed_missing",
   "already_listed",
+  "prerequisites_missing",
   "add_in_progress",
   "cli_launch_off",
   "quota_near",

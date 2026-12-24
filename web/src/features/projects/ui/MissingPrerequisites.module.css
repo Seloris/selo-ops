@@ -1,0 +1,65 @@
+.section {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: var(--border-width) solid var(--warn);
+  border-radius: var(--radius-control);
+}
+
+.title {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.lines {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line,
+.confirm {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+/* Narrow: the action goes under the text rather than squeezing it. */
+.text {
+  flex: 1 1 22ch;
+  min-width: 0;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.9em;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.code {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}

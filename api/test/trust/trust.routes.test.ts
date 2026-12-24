@@ -125,6 +125,12 @@ describe("a folder Claude Code does not trust", () => {
     const add = (body: object) => request(ctx.app).post("/v1/projects").set("X-Trust-Step", "1").send({ kind: "existing", mode: "attached", isAutoMode: false, ...body });
     const codeDir = () => slash(realpathSync.native(ctx.code.dir));
 
+    // `project` BR-67: nothing missing for a setup session, unless a test says so.
+    beforeEach(() => {
+      ctx.prerequisites.install("selo-flow");
+      ctx.prerequisites.install("selo-feed");
+    });
+
     it("keeps a new folder and its git init, then goes on from it as an existing one once trusted", async () => {
       // Arrange
       const path = `${codeDir()}/fresh/app`;
@@ -171,7 +177,7 @@ describe("a folder Claude Code does not trust", () => {
       const seloFeed = ctx.code.folder("selo-feed");
       mkdirSync(join(seloFeed, "scripts"));
       writeFileSync(join(seloFeed, "scripts", "ops.mjs"), "");
-      ctx.seed.plugins(JSON.stringify({ plugins: { "selo-feed@selo": [{ scope: "user", installPath: seloFeed, version: "3.12.0" }] } }));
+      ctx.prerequisites.install("selo-feed", seloFeed);
       const first = () => request(ctx.app).post(`/v1/projects/${rootKeyOf(path)}/sessions`).send({ folder: path, command: "Trie", title: "Trie", isAutoMode: true });
 
       // Act
@@ -206,6 +212,21 @@ describe("a folder Claude Code does not trust", () => {
       expect(existsSync(join(path, ".git"))).toBe(true);
       expect(ctx.launches).toEqual([]);
       expect(ctx.trust.read()).toEqual({ numStartups: 3, projects: {} });
+    });
+
+    it("says a missing prerequisite before the trust, and keeps nothing of the folder", async () => {
+      // Arrange
+      const path = `${codeDir()}/unsigned`;
+      // git's identity is there before the add, and missing in the folder once initialised.
+      ctx.prerequisites.answerGit(() => ({ hasEmail: !existsSync(join(path, ".git")) }));
+
+      // Act
+      const res = await add({ path, kind: "new" });
+
+      // Assert
+      expect([res.status, codeOf(res)]).toEqual([409, "prerequisites_missing"]);
+      expect(existsSync(path)).toBe(false);
+      expect(await notices()).toEqual([]);
     });
 
     it("keeps the folder on Claude Code's own refusal, and undoes it on any other failure", async () => {

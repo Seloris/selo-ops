@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { sql } from "drizzle-orm";
 import { createFrameProxies, type FrameProxies } from "../src/features/apps/apps.proxy.js";
 import { createApp } from "../src/app.js";
@@ -16,6 +16,8 @@ import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.j
 import type { SessionStopper } from "../src/features/sessions/sessions.stopper.js";
 import type { PendingFile, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
 import type { RunningStatusFile } from "../src/features/sessions/sessions.outside.js";
+import type { GitIdentity, PrerequisiteTools } from "../src/features/prerequisites/prerequisites.tools.js";
+import type { ClaudeRun } from "../src/shared/claude.js";
 import type { ClaudeTerminal } from "../src/features/trust/trust.terminal.js";
 import type { UsageReader } from "../src/features/usage/usage.reader.js";
 import type { UsageQuotas } from "../src/features/usage/usage.schema.js";
@@ -170,6 +172,64 @@ function createSettingsFile() {
     write: (content: string) => writeFileSync(file, content),
     read: () => (existsSync(file) ? readFileSync(file, "utf8") : null),
     clear: () => rmSync(file, { force: true }),
+  };
+}
+
+// `project` BR-67, BR-68: never `claude` nor the machine's git configuration. Claude Code found and git's identity set by default,
+// each plugin command recorded and ending well without installing anything unless the test says so; `install` writes a selo
+// plugin installed and enabled for the person into the temporary files.
+function createFakePrerequisites({ pluginsFile, settings }: { pluginsFile: string; settings: ReturnType<typeof createSettingsFile> }) {
+  const marketplacesFile = join(dirname(pluginsFile), "known_marketplaces.json");
+  const allSet: GitIdentity = { isFound: true, hasName: true, hasEmail: true };
+  const commands: string[][] = [];
+  const identityFolders: (string | null)[] = [];
+  let isClaudeFound = true;
+  let identity: (folder: string | null) => Partial<GitIdentity> = () => allSet;
+  const endedWell = (): Promise<ClaudeRun> => Promise.resolve({ exitCode: 0, stdout: "", stderr: "" });
+  let outcome: (args: string[]) => Promise<ClaudeRun> = endedWell;
+  const tools: PrerequisiteTools = {
+    hasClaude: () => Promise.resolve(isClaudeFound),
+    // eslint-disable-next-line @typescript-eslint/require-await -- what the test's answer throws is a rejection
+    gitIdentity: async (folder) => {
+      identityFolders.push(folder);
+      return { ...allSet, ...identity(folder) };
+    },
+    runPluginCommand: (args) => {
+      commands.push(args);
+      return outcome(args);
+    },
+  };
+  return {
+    tools,
+    api: {
+      commands,
+      identityFolders,
+      answerClaude: (isFound: boolean) => {
+        isClaudeFound = isFound;
+      },
+      // A function: by folder, or throwing.
+      answerGit: (next: Partial<GitIdentity> | ((folder: string | null) => Partial<GitIdentity>)) => {
+        identity = typeof next === "function" ? next : () => next;
+      },
+      answerCommand: (next: (args: string[]) => Promise<ClaudeRun>) => {
+        outcome = next;
+      },
+      marketplaces: (content: string | object) => writeFileSync(marketplacesFile, typeof content === "string" ? content : JSON.stringify(content)),
+      install: (name: string, installPath = "C:/plugins/none") => {
+        const installs = existsSync(pluginsFile) ? (JSON.parse(readFileSync(pluginsFile, "utf8")) as { plugins: Record<string, unknown> }) : { plugins: {} };
+        writeFileSync(pluginsFile, JSON.stringify({ version: 2, plugins: { ...installs.plugins, [`${name}@selo`]: [{ scope: "user", installPath, version: "3.29.0" }] } }));
+        const current = JSON.parse(settings.read() ?? "{}") as { enabledPlugins?: Record<string, unknown> };
+        settings.write(JSON.stringify({ ...current, enabledPlugins: { ...current.enabledPlugins, [`${name}@selo`]: true } }));
+      },
+    },
+    clear: () => {
+      rmSync(marketplacesFile, { force: true });
+      commands.length = 0;
+      identityFolders.length = 0;
+      isClaudeFound = true;
+      identity = () => allSet;
+      outcome = endedWell;
+    },
   };
 }
 
@@ -581,6 +641,7 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
   const transcriber = createFakeTranscriber();
   const usage = createFakeUsageReader();
   const servers = createFakeServers();
+  const prerequisites = createFakePrerequisites({ pluginsFile: plugins.file, settings });
   // A stopped process ends with its status file unless a test says otherwise: the test runner's own pid never ends.
   let processAlive: (pid: number) => boolean = () => false;
   const create = () => createApp({
@@ -627,6 +688,7 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     attachmentsDir,
     serverRunner: servers.runner,
     serverSystem: servers.system,
+    prerequisiteTools: prerequisites.tools,
   });
   const app = create();
   const seed = {
@@ -649,6 +711,7 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     usage.clear();
     restarter.clear();
     servers.clear();
+    prerequisites.clear();
     processAlive = () => false;
     const tables = await db.execute<{ table_name: string }>(sql`
       select table_name from information_schema.tables
@@ -668,5 +731,5 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     rmSync(attachmentsDir, { recursive: true, force: true });
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, trust: trust.api, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => inOwnTurn(app.pushWatch()), restartedWatch: () => inOwnTurn(create().pushWatch()), servers: servers.api, serverKeeper: app.serverKeeper, lifeReminders: app.lifeReminders, vaultSync: app.vaultSync, testQueue: inOwnTurn(app.testQueue), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, trust: trust.api, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => inOwnTurn(app.pushWatch()), restartedWatch: () => inOwnTurn(create().pushWatch()), servers: servers.api, prerequisites: prerequisites.api, serverKeeper: app.serverKeeper, lifeReminders: app.lifeReminders, vaultSync: app.vaultSync, testQueue: inOwnTurn(app.testQueue), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

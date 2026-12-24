@@ -9,6 +9,7 @@ import { createDemoLauncher, createDemoPusher, createDemoStopper, createDemoTran
 import { createDemoEstimator } from "./seed/demo.todos.js";
 import { seedDemoUpdate } from "./seed/demo.update.js";
 import { seedDemoServers } from "./seed/demo.servers.js";
+import { createDemoPrerequisites, demoPrerequisitesOf } from "./seed/demo.prerequisites.js";
 import { seedDemoTrust } from "./seed/demo.trust.js";
 import { createDemoSettingsOverview } from "./seed/demo.settings.js";
 import { seedDemoTestQueue } from "./seed/demo.testqueue.js";
@@ -53,7 +54,7 @@ const update = seedDemoUpdate(join(demoDir, "update"), readVersion(new URL("../.
 // `project` BR-31: the demo's plugins are no install: a rescan lists nothing new, and succeeds.
 const demoScanner = { scan: async () => {} };
 // Every seeded process bears the demo's own pid: one stopped counts as ended once its status file is gone.
-const app = createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator: createDemoEstimator(), sessionLauncher: testQueue.launcher, sessionStopper: createDemoStopper(claudeSessionsDir), isProcessAlive: () => false, pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, claudeTerminal: demoTerminal, allowedHosts: readConfig().allowedHosts, rebuildStateFile: readConfig().REBUILD_STATE_FILE ?? update.stateFile, distDir: update.distDir, appChangelogFile: update.changelogFile, apiUrl: `http://127.0.0.1:${String(port)}`, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, attachmentsDir: folders.attachmentsDir, diskFolders: { database: [join(demoDir, "pglite")], installers: [update.distDir] }, serverRunner: servers.runner, serverSystem: servers.system, projectScanner: demoScanner, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
+const app = createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator: createDemoEstimator(), sessionLauncher: testQueue.launcher, sessionStopper: createDemoStopper(claudeSessionsDir), isProcessAlive: () => false, pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, claudeTerminal: demoTerminal, allowedHosts: readConfig().allowedHosts, rebuildStateFile: readConfig().REBUILD_STATE_FILE ?? update.stateFile, distDir: update.distDir, appChangelogFile: update.changelogFile, apiUrl: `http://127.0.0.1:${String(port)}`, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, attachmentsDir: folders.attachmentsDir, diskFolders: { database: [join(demoDir, "pglite")], installers: [update.distDir] }, serverRunner: servers.runner, serverSystem: servers.system, projectScanner: demoScanner, prerequisiteTools: createDemoPrerequisites(folders, demoPrerequisitesOf(process.env.DEMO_PREREQUISITES)), settingsOverview: createDemoSettingsOverview(folders.codeDir) });
 app.listen(port, "127.0.0.1", () => {
   console.log(`api demo listening on http://127.0.0.1:${port}, reading ${demoDir}`);
 });

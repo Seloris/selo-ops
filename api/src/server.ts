@@ -8,6 +8,7 @@ import { createClaudeLauncher } from "./features/launches/launches.launcher.js";
 import { createSystemFolderOpener } from "./features/bugs/bugs.opener.js";
 import { createDesktopRestarter } from "./features/builds/builds.restarter.js";
 import { createWhisperTranscriber } from "./features/dictation/dictation.transcriber.js";
+import { createPrerequisiteTools } from "./features/prerequisites/prerequisites.tools.js";
 import { createWebPusher } from "./features/push/push.pusher.js";
 import { createClaudeRunner } from "./features/questions/questions.runner.js";
 import { ESTIMATE_MODEL } from "./features/todos/todos.estimate.js";
@@ -89,6 +90,7 @@ const app = createApp({
   diskFolders: config.diskFolders,
   serverRunner: createPluginRunner({ pluginsFile: config.claudePluginsFile }),
   serverSystem: createSystem(),
+  prerequisiteTools: createPrerequisiteTools({ bin: config.CLAUDE_BIN }),
   sharedReadsMs: 1000,
   processKeptMs: 30_000,
 });

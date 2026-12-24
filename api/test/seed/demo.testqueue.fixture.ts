@@ -10,6 +10,7 @@ import { createAppSettingsRepository } from "../../src/features/settings/setting
 import { seedDemo } from "../../src/seed/demo.js";
 import { createDemoLauncher, createDemoPusher, createDemoStopper, createDemoTranscriber, createDemoUsageReader, demoFolderOpener, demoTerminal } from "../../src/seed/demo.launcher.js";
 import { createDemoEstimator } from "../../src/seed/demo.todos.js";
+import { createDemoPrerequisites } from "../../src/seed/demo.prerequisites.js";
 import { createDemoSettingsOverview } from "../../src/seed/demo.settings.js";
 import { seedDemoServers } from "../../src/seed/demo.servers.js";
 import { seedDemoTestQueue } from "../../src/seed/demo.testqueue.js";
@@ -44,7 +45,7 @@ export function useDemoQueues() {
     const servers = await seedDemoServers(normRoot(folders.codeDir), systemClock.now().getTime(), createAppSettingsRepository(db));
     const { launcher } = await seedDemoTestQueue(db, systemClock.now().getTime(), folders, createDemoLauncher(0), 100);
     await createAppSettingsRepository(db).setCliLaunch(true);
-    appAt = (clock) => createApp({ db, clock, ...folders, sessionLauncher: launcher, sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, apiUrl: "http://127.0.0.1:3101", serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, claudeTerminal: demoTerminal, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
+    appAt = (clock) => createApp({ db, clock, ...folders, sessionLauncher: launcher, sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, apiUrl: "http://127.0.0.1:3101", serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, claudeTerminal: demoTerminal, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, prerequisiteTools: createDemoPrerequisites(folders, undefined, 0), settingsOverview: createDemoSettingsOverview(folders.codeDir) });
     app = appAt(systemClock);
     for (const p of projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body).projects) ids.set(p.name, p.id);
   }, 120_000);

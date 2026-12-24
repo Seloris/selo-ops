@@ -8,6 +8,7 @@ import { TRUST_STEP_HEADERS } from "../../trust/data/useTrust.ts";
 import { useTrustStep } from "../../trust/pages/TrustStep.tsx";
 import { sendAskingTrust } from "../../trust/ui/trustStep.ts";
 import { resumedAdd } from "../ui/addProject.ts";
+import type { Git } from "../ui/prerequisites.ts";
 import { projectsKeys } from "./projectsKeys.ts";
 
 export type AddProject = Omit<components["schemas"]["AddProject"], "isQuotaOverride">;
@@ -15,9 +16,12 @@ export type AddProject = Omit<components["schemas"]["AddProject"], "isQuotaOverr
 // projects FR-29: a refusal or a failure, by the problem's code, worded by the window.
 export class AddProjectFailure extends Error {
   readonly code: string | null;
-  constructor(code: string | null, message: string) {
+  // What git lacks in the folder the add had initialised, null for any other refusal (projects FR-42).
+  readonly git: Git | null;
+  constructor(code: string | null, message: string, git: Git | null = null) {
     super(message);
     this.code = code;
+    this.git = git;
     this.name = "AddProjectFailure";
   }
 }
@@ -52,7 +56,7 @@ export function useAddProjectMutation() {
         const add = isAgain ? resumedAdd(body) : body;
         return sendOnce((isQuotaOverride) => api.POST("/v1/projects", { body: isQuotaOverride ? { ...add, isQuotaOverride } : add, headers: TRUST_STEP_HEADERS }));
       }, askTrust);
-      if (error !== undefined) throw new AddProjectFailure(error.code ?? null, problemMessage(error));
+      if (error !== undefined) throw new AddProjectFailure(error.code ?? null, problemMessage(error), error.git);
       return data;
     },
     onSuccess: (data) =>
@@ -60,5 +64,9 @@ export function useAddProjectMutation() {
         queryClient.invalidateQueries({ queryKey: projectsKeys.list() }),
         data.outcome === "setup" ? queryClient.invalidateQueries({ queryKey: sessionsKeys.list() }) : undefined,
       ]),
+    // What the window read moved since: its lines say what is missing now (projects FR-42).
+    onError: (error) => {
+      if (error instanceof AddProjectFailure && error.code === "prerequisites_missing") void queryClient.invalidateQueries({ queryKey: projectsKeys.allPrerequisites() });
+    },
   });
 }

@@ -5,6 +5,8 @@ import { Field } from "../../../shared/ui/Field.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
 import { addBlockOf, folderKindText, modesOf, needsSession, shownModeOf, type AddKind, type AddMode, type FolderKind } from "./addProject.ts";
+import { MissingPrerequisites } from "./MissingPrerequisites.tsx";
+import { missingOf, prerequisiteBlockOf, type AddPrerequisites } from "./prerequisites.ts";
 import styles from "./AddProjectDialog.module.css";
 
 // The path is read once the person stops typing.
@@ -25,7 +27,6 @@ export interface FolderRead {
 // under the field.
 export function AddProjectDialog({
   folder,
-  cliBlock,
   isPending,
   isHidden,
   error,
@@ -33,11 +34,10 @@ export function AddProjectDialog({
   onEdit,
   onAdd,
   onClose,
+  prerequisites,
 }: {
   // What the folder typed is, for « Dossier existant ».
   folder: FolderRead;
-  // sessions-live FR-60's reason, null while the CLI mode is on.
-  cliBlock: "cliOff" | "apiDown" | null;
   isPending: boolean;
   // « Faire confiance à ce dossier ? » (app FR-47) shows in its place, its text kept.
   isHidden: boolean;
@@ -49,6 +49,8 @@ export function AddProjectDialog({
   onEdit(): void;
   onAdd(body: { path: string; kind: AddKind; mode: AddMode }): void;
   onClose(): void;
+  // What an add needs on this machine (projects FR-42).
+  prerequisites: AddPrerequisites;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [kind, setKind] = useState<AddKind>("new");
@@ -60,8 +62,14 @@ export function AddProjectDialog({
   const folderKind = isRead ? folder.kind : undefined;
   // `project` BR-31: a new project is attached.
   const mode = isExisting ? shownModeOf(folderKind, chosenMode) : "attached";
-  const blocked = addBlockOf(path, needsSession(kind, folderKind, mode), cliBlock);
   const trimmed = path.trim();
+  // A rescan starts no session: the CLI mode, off or unread, never holds it.
+  const cli = needsSession(kind, folderKind, mode) ? prerequisites.cli : null;
+  const missing = missingOf(cli, prerequisites.data);
+  // What was read for another folder than the one typed is still being read for this one.
+  const isReading = prerequisites.isReading || cli === "reading" || (isExisting && folder.path !== trimmed);
+  const hasFailed = prerequisites.hasFailed || cli === "failed";
+  const blocked = addBlockOf(path, prerequisiteBlockOf(missing, { isReading, hasFailed }));
 
   useEffect(() => {
     const dialog = ref.current;
@@ -106,6 +114,7 @@ export function AddProjectDialog({
         }}
       >
         <h2 id="add-project-title">{t("projects.add.title")}</h2>
+        {(missing.length > 0 || hasFailed) && <MissingPrerequisites missing={missing} prerequisites={{ ...prerequisites, hasFailed }} />}
         <Segmented
           label={t("projects.add.kindLabel")}
           value={kind}

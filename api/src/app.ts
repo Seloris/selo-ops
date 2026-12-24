@@ -25,6 +25,10 @@ import { createLaunchService } from "./features/launches/launches.service.js";
 import { createQaHandoffRepository, createQaRunRepository } from "./features/qa/qa.repository.js";
 import { qaRoutes } from "./features/qa/qa.routes.js";
 import { createQaService } from "./features/qa/qa.service.js";
+import { createSeloPluginReader } from "./features/prerequisites/prerequisites.plugins.js";
+import { prerequisitesRoutes } from "./features/prerequisites/prerequisites.routes.js";
+import { createPrerequisiteService } from "./features/prerequisites/prerequisites.service.js";
+import type { PrerequisiteTools } from "./features/prerequisites/prerequisites.tools.js";
 import { createPlanningReader } from "./features/projects/projects.planning.js";
 import { createBaseBranchService } from "./features/projects/projects.basebranch.js";
 import { createCleanupService, createWorktreeSweep } from "./features/projects/projects.cleanup.js";
@@ -208,6 +212,9 @@ export interface AppContext {
   processKeptMs?: number;
   // `project` BR-31: lists a selo project through the installed selo-feed's scan; the plugin's own unless the demo says otherwise.
   projectScanner?: ProjectScanner;
+  // `project` BR-67, BR-68: Claude Code found, git's identity, and what installs a selo plugin. Never a default: the tests and
+  // the demo give a fake.
+  prerequisiteTools: PrerequisiteTools;
   // `project` BR-32: a project's settings, read through the installed selo-feed and git; a fixed one in the demo.
   settingsOverview?: SettingsOverviewService;
   // stats FR-12: the database's, builds', installers' and local files' folders to measure; none (tests, the demo): not shown.
@@ -215,7 +222,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, folderOpener, claudeTerminal, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, settlePoll, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, folderOpener, claudeTerminal, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, settlePoll, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), prerequisiteTools, settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -472,7 +479,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     });
   app.use(landRoutes({ land, baseBranch, cleanup, testQueue, testRuns }));
   app.use(launchesRoutes({ launches }));
-  app.use(addProjectRoutes({ adds: createProjectAddService({ projects, launches, git: createGitDiffReader(), scanner: projectScanner }), updates: createSeloUpdateService({ projects, sessions, launches, pluginVersions, installedFor: (root) => pluginOf(claudePluginsFile, root)?.version ?? null, isLandingRunning, updates: seloUpdates }) }));
+  const prerequisites = createPrerequisiteService({ tools: prerequisiteTools, plugins: createSeloPluginReader({ pluginsFile: claudePluginsFile, settingsFile: claudeSettingsFile, mainCheckout: mainOf(bugMonitor.root) }) });
+  app.use(prerequisitesRoutes({ prerequisites }));
+  app.use(addProjectRoutes({ adds: createProjectAddService({ projects, launches, prerequisites, git: createGitDiffReader(), scanner: projectScanner }), updates: createSeloUpdateService({ projects, sessions, launches, pluginVersions, installedFor: (root) => pluginOf(claudePluginsFile, root)?.version ?? null, isLandingRunning, updates: seloUpdates }) }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_EVENTS_REMINDER }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld, sheetParts: (projectId, sheet) => readSheetParts(projects.rootOf(projectId), sheet), startLaunch: (orchestratorId, args) => launches.startHeld(orchestratorId, args), settlePoll });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, notes: sessionNotes, parents: sessionParents, orchestrators: sessionOrchestrators, nextLaunches: sessionNextLaunches, orchestratorEvents, bugs, notify: push, sessions, assertCheckoutFree: testQueue.assertCheckoutFree, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });

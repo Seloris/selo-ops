@@ -45,6 +45,8 @@ import { AddProjectDialog } from "../ui/AddProjectDialog.tsx";
 import { useSeloUpdate } from "../data/useSeloUpdate.ts";
 import { ProjectToast, type ToastState } from "../ui/ProjectToast.tsx";
 import { seloUpdateView, updateToastOf } from "../ui/seloUpdate.ts";
+import { cliStateOf } from "../ui/prerequisites.ts";
+import { usePrerequisites } from "../data/usePrerequisites.ts";
 import { ProjectSettingsWindow } from "./ProjectSettingsWindow.tsx";
 import styles from "./ProjectsPage.module.css";
 
@@ -240,6 +242,15 @@ export function ProjectsPage() {
   const { isAsking: isTrustAsked } = useTrustStep();
   const cliBlock = newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
   const failureText = (error: Error) => addErrorText(error instanceof AddProjectFailure ? error.code : null, error.message);
+  const prerequisites = usePrerequisites({
+    isOpen: isAdding,
+    path: checkPath,
+    cli: cliStateOf(cliLaunch.data !== undefined, cliBlock),
+    refusedGit: addProject.error instanceof AddProjectFailure ? addProject.error.git : null,
+    onAct: () => {
+      if (!addProject.isPending) addProject.reset();
+    },
+  });
   const openAdd = () => {
     addProject.reset();
     setCheckPath(null);
@@ -414,7 +425,6 @@ export function ProjectsPage() {
             isChecking: folderCheck.isFetching,
             error: folderCheck.isError ? failureText(folderCheck.error) : null,
           }}
-          cliBlock={cliBlock}
           isPending={addProject.isPending}
           isHidden={addProject.isPending && isTrustAsked}
           error={addProject.isError ? failureText(addProject.error) : null}
@@ -422,6 +432,7 @@ export function ProjectsPage() {
           onEdit={addProject.reset}
           onAdd={add}
           onClose={closeAdd}
+          prerequisites={prerequisites}
         />
       )}
     </div>

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { AppError, BusinessRuleError, ConflictError } from "../../shared/errors.js";
 import type { LaunchService } from "../launches/launches.service.js";
+import type { PrerequisiteService } from "../prerequisites/prerequisites.service.js";
 import type { GitDiffReader } from "../sessions/sessions.git.js";
 import { isDetached } from "./projects.home.js";
 import { DEFAULT_BASE_BRANCH, MANIFEST_FILE } from "./projects.manifest.js";
@@ -21,11 +22,13 @@ const DETACHED_SETUP_COMMAND = "/selo-flow:setup detached";
 export function createProjectAddService({
   projects,
   launches,
+  prerequisites,
   git,
   scanner,
 }: {
   projects: Pick<ProjectService, "isRepoListed" | "projectIdOf">;
   launches: Pick<LaunchService, "assertSetupLaunchable" | "launchSetup">;
+  prerequisites: Pick<PrerequisiteService, "assertMet" | "assertIdentity">;
   git: Pick<GitDiffReader, "commonDir" | "init">;
   scanner: ProjectScanner;
 }) {
@@ -88,9 +91,11 @@ export function createProjectAddService({
     // `project` BR-31: a detached project never turns back to attached.
     if (kind === "detached" && mode === "attached") throw new BusinessRuleError("detached_to_attached", "A detached project is never turned back to attached");
     if ((kind === "attached" && mode === "attached") || (kind === "detached" && mode === "detached")) {
+      await prerequisites.assertMet("rescan", folder);
       await scanner.scan(folder);
       return { outcome: "rescanned", session: null, projectId: projects.projectIdOf(folder) };
     }
+    await prerequisites.assertMet("setup", folder);
     await launches.assertSetupLaunchable(isQuotaOverride);
     // What this call writes, undone when the setup does not start for another reason than trust: the folders it created, else the repository it initialised.
     let undo = () => {};
@@ -104,7 +109,10 @@ export function createProjectAddService({
       undo = created === undefined ? () => rmSync(join(folder, ".git"), { recursive: true, force: true }) : () => rmSync(created, { recursive: true, force: true });
     }
     try {
-      if (kind === "missing" || kind === "empty" || kind === "plain") await git.init(folder, DEFAULT_BASE_BRANCH);
+      if (kind === "missing" || kind === "empty" || kind === "plain") {
+        await git.init(folder, DEFAULT_BASE_BRANCH);
+        await prerequisites.assertIdentity(folder);
+      }
       const command = mode === "detached" ? DETACHED_SETUP_COMMAND : SETUP_COMMAND;
       // Checked just above: the launch asks the quota no second time.
       const session = await launches.launchSetup(folder, { command, isAutoMode, isQuotaOverride: true });

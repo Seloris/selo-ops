@@ -5298,6 +5298,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/prerequisites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What an added project needs on this machine: Claude Code, the selo plugins and git's identity; « Lancer les sessions en CLI » is the settings' */
+        get: {
+            parameters: {
+                query?: {
+                    path?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The prerequisites */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Prerequisites"];
+                    };
+                };
+                /** @description An empty path */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description git could not read its configuration (git_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/prerequisites/plugins/{name}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install a selo plugin for the person's user scope, on their click: from the « selo » marketplace Claude Code knows, else from Selo Ops' own main checkout */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    name: components["schemas"]["SeloPluginName"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The plugin is installed and enabled */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a selo plugin */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not asked by a page of Selo Ops: no Origin, or one off the list */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Another installation is running (install_running) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found), refused the marketplace (marketplace_add_failed), or left the plugin not installed or off (plugin_install_failed); its own message in the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not return within 2 minutes (install_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects": {
         parameters: {
             query?: never;
@@ -5359,7 +5496,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder and its git init kept, the same add sent again as an existing folder going on from there */
+                /** @description A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), a prerequisite of this add missing on the machine (prerequisites_missing), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder and its git init kept, the same add sent again as an existing folder going on from there */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5368,7 +5505,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A path not absolute (path_not_absolute), a file (not_a_folder), an existing folder absent (folder_missing), a new project's folder not empty or in a repository (folder_not_new), a detached project asked attached (detached_to_attached), or selo-feed not installed for a rescan (selo_feed_missing): nothing written */
+                /** @description A path not absolute (path_not_absolute), a file (not_a_folder), an existing folder absent (folder_missing), a new project's folder not empty or in a repository (folder_not_new), a detached project asked attached (detached_to_attached), or selo-feed gone meanwhile (selo_feed_missing): nothing written */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -13093,6 +13230,11 @@ export interface components {
                 branch: string | null;
                 components: string[];
             };
+            git?: {
+                isFound: boolean;
+                hasName: boolean;
+                hasEmail: boolean;
+            };
             untrusted?: {
                 id: string;
                 root: string;
@@ -14104,6 +14246,28 @@ export interface components {
                 title: string;
             }[];
         };
+        Prerequisites: {
+            isClaudeFound: boolean;
+            plugins: {
+                name: components["schemas"]["SeloPluginName"];
+                state: components["schemas"]["SeloPluginState"];
+                commands: string[];
+            }[];
+            marketplace: {
+                source: string;
+                isKnown: boolean;
+            };
+            git: {
+                isFound: boolean;
+                hasName: boolean;
+                hasEmail: boolean;
+            };
+            installing: components["schemas"]["SeloPluginName"] | null;
+        };
+        /** @enum {string} */
+        SeloPluginName: "selo-flow" | "selo-feed";
+        /** @enum {string} */
+        SeloPluginState: "ready" | "disabled" | "missing";
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];
         };

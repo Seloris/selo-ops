@@ -102,6 +102,7 @@ The `drizzle-migrations` skill reads this table.
 - `vitest.config.ts` gives every test process a temporary home (`HOME`, `USERPROFILE`, `CLAUDE_CONFIG_DIR`): the person's own `~/.claude.json` is out of reach, even through the default paths.
 - What a page's polls cost: `node scripts/api-bench.mjs` at the root, on a copy of this machine's data (`--dist` twice compares two builds); it writes in its own temporary folder alone.
 - A file stays under 60 s in the full suite: beyond, split it, what its parts share in a `{name}.fixture.ts` beside them. The demo is seeded once for the tests that only read it (`test/seed/demo.test.ts`), once per test for those that write (`demo.sessions.test.ts`, `demo.projects.test.ts`).
+- `ctx.prerequisites` (`project` BR-67): what an added project needs, faked; `install(name)` makes a selo plugin installed and enabled in the temporary files (an add needs both, a rescan selo-feed), `answerClaude`, `answerGit`, `answerCommand` and `marketplaces` set the rest, `commands` records each `claude plugin …`.
 
 ## API tests
 

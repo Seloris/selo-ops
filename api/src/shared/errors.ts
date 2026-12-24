@@ -16,6 +16,8 @@ export const problemDetailsSchema = z
     held: z.object({ port: z.number().int(), program: z.string().nullable(), pid: z.number().int().nullable() }).optional(),
     // `server` BR-08: a fixed_ports_held refusal's checkout holding the ports, by branch, and its components (an RFC 9457 extension).
     heldBy: z.object({ branch: z.string().nullable(), components: z.array(z.string()) }).optional(),
+    // `project` BR-67: what git lacks in a folder just initialised, on a prerequisites_missing refusal (an RFC 9457 extension).
+    git: z.object({ isFound: z.boolean(), hasName: z.boolean(), hasEmail: z.boolean() }).optional(),
     // `project` BR-65: a folder_not_trusted refusal's folder, its id the one the trust step takes (an RFC 9457 extension).
     untrusted: z.object({ id: z.string(), root: z.string() }).optional(),
     // `workbench` FR-80: a checkout_dirty or worktree_not_freed refusal's files not committed (an RFC 9457 extension).

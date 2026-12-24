@@ -255,6 +255,25 @@
               "components"
             ]
           },
+          "git": {
+            "type": "object",
+            "properties": {
+              "isFound": {
+                "type": "boolean"
+              },
+              "hasName": {
+                "type": "boolean"
+              },
+              "hasEmail": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "isFound",
+              "hasName",
+              "hasEmail"
+            ]
+          },
           "untrusted": {
             "type": "object",
             "properties": {
@@ -4997,6 +5016,105 @@
           "version",
           "absolutePath",
           "backlinks"
+        ]
+      },
+      "Prerequisites": {
+        "type": "object",
+        "properties": {
+          "isClaudeFound": {
+            "type": "boolean"
+          },
+          "plugins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "$ref": "#/components/schemas/SeloPluginName"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/SeloPluginState"
+                },
+                "commands": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "state",
+                "commands"
+              ]
+            }
+          },
+          "marketplace": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "isKnown": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "source",
+              "isKnown"
+            ]
+          },
+          "git": {
+            "type": "object",
+            "properties": {
+              "isFound": {
+                "type": "boolean"
+              },
+              "hasName": {
+                "type": "boolean"
+              },
+              "hasEmail": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "isFound",
+              "hasName",
+              "hasEmail"
+            ]
+          },
+          "installing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeloPluginName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "isClaudeFound",
+          "plugins",
+          "marketplace",
+          "git",
+          "installing"
+        ]
+      },
+      "SeloPluginName": {
+        "type": "string",
+        "enum": [
+          "selo-flow",
+          "selo-feed"
+        ]
+      },
+      "SeloPluginState": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "disabled",
+          "missing"
         ]
       },
       "ProjectsResponse": {
@@ -17887,6 +18005,125 @@
         }
       }
     },
+    "/v1/prerequisites": {
+      "get": {
+        "summary": "What an added project needs on this machine: Claude Code, the selo plugins and git's identity; « Lancer les sessions en CLI » is the settings'",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "required": false,
+            "name": "path",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The prerequisites",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prerequisites"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An empty path",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "git could not read its configuration (git_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/prerequisites/plugins/{name}/install": {
+      "post": {
+        "summary": "Install a selo plugin for the person's user scope, on their click: from the « selo » marketplace Claude Code knows, else from Selo Ops' own main checkout",
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/SeloPluginName"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The plugin is installed and enabled"
+          },
+          "400": {
+            "description": "Not a selo plugin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not asked by a page of Selo Ops: no Origin, or one off the list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another installation is running (install_running)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found (claude_not_found), refused the marketplace (marketplace_add_failed), or left the plugin not installed or off (plugin_install_failed); its own message in the detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return within 2 minutes (install_timeout)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects": {
       "get": {
         "summary": "Every project of the ops export, its checkouts merged per repository, with its specs and blueprints",
@@ -17936,7 +18173,7 @@
             }
           },
           "409": {
-            "description": "A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder and its git init kept, the same add sent again as an existing folder going on from there",
+            "description": "A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), a prerequisite of this add missing on the machine (prerequisites_missing), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder and its git init kept, the same add sent again as an existing folder going on from there",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17946,7 +18183,7 @@
             }
           },
           "422": {
-            "description": "A path not absolute (path_not_absolute), a file (not_a_folder), an existing folder absent (folder_missing), a new project's folder not empty or in a repository (folder_not_new), a detached project asked attached (detached_to_attached), or selo-feed not installed for a rescan (selo_feed_missing): nothing written",
+            "description": "A path not absolute (path_not_absolute), a file (not_a_folder), an existing folder absent (folder_missing), a new project's folder not empty or in a repository (folder_not_new), a detached project asked attached (detached_to_attached), or selo-feed gone meanwhile (selo_feed_missing): nothing written",
             "content": {
               "application/problem+json": {
                 "schema": {

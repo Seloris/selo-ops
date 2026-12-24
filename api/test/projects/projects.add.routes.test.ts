@@ -6,7 +6,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type BackgroundJob, LaunchError } from "../../src/features/launches/launches.launcher.js";
 import { addedProjectSchema, folderCheckSchema } from "../../src/features/projects/projects.schema.js";
-import type { ProblemDetails } from "../../src/shared/errors.js";
+import { AppError, type ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
@@ -40,7 +40,8 @@ describe("« Ajouter un projet »", () => {
 
   beforeEach(async () => {
     await ctx.reset();
-    ctx.seed.plugins(JSON.stringify({ plugins: { "selo-feed@selo": [{ scope: "user", installPath: seloFeed, version: "3.12.0" }] } }));
+    ctx.prerequisites.install("selo-flow");
+    ctx.prerequisites.install("selo-feed", seloFeed);
   });
 
   // The long form of the temporary folder: git gives it so.
@@ -363,16 +364,105 @@ describe("« Ajouter un projet »", () => {
       expect(existsSync(join(plain, ".git"))).toBe(false);
     });
 
-    it("refuses a rescan when selo-feed is not installed", async () => {
+    it("refuses a rescan when selo-feed is missing or disabled, the only prerequisite it has", async () => {
       // Arrange
-      ctx.seed.plugins(JSON.stringify({ plugins: {} }));
-      const path = attachedProject("no-feed");
+      const path = attachedProject("feed-alone");
+      ctx.settings.write(JSON.stringify({ enabledPlugins: { "selo-feed@selo": false } }));
 
       // Act
-      const res = await add({ path });
+      const disabled = await add({ path });
+      ctx.seed.plugins(JSON.stringify({ plugins: {} }));
+      const missing = await add({ path });
+      ctx.prerequisites.install("selo-feed", seloFeed);
+      ctx.prerequisites.answerClaude(false);
+      ctx.prerequisites.answerGit({ isFound: false, hasName: false, hasEmail: false });
+      const feedAlone = await add({ path });
 
       // Assert
-      expect([res.status, codeOf(res)]).toEqual([422, "selo_feed_missing"]);
+      expect([disabled.status, codeOf(disabled)]).toEqual([409, "prerequisites_missing"]);
+      expect([missing.status, codeOf(missing)]).toEqual([409, "prerequisites_missing"]);
+      expect(feedAlone.status).toBe(201);
+      expect(addedProjectSchema.parse(feedAlone.body).outcome).toBe("rescanned");
+    });
+
+    it.each<[string, (c: typeof ctx) => void]>([
+      ["Claude Code", (c) => c.prerequisites.answerClaude(false)],
+      ["selo-flow", (c) => c.settings.write(JSON.stringify({ enabledPlugins: { "selo-feed@selo": true } }))],
+      ["selo-feed", (c) => c.settings.write(JSON.stringify({ enabledPlugins: { "selo-flow@selo": true } }))],
+      ["git", (c) => c.prerequisites.answerGit({ isFound: false, hasName: false, hasEmail: false })],
+      ["git user.name", (c) => c.prerequisites.answerGit({ hasName: false })],
+      ["git user.email", (c) => c.prerequisites.answerGit({ hasEmail: false })],
+    ])("refuses a setup lacking %s, no folder nor .git left, then goes once it is there", async (missing, remove) => {
+      // Arrange
+      await turnCliOn();
+      const fresh = join(codeDir(), "fresh", "app");
+      const plain = folder("plain");
+      remove(ctx);
+
+      // Act
+      const asNew = await add({ path: fresh, kind: "new" });
+      const asExisting = await add({ path: plain });
+
+      // Assert
+      for (const res of [asNew, asExisting]) {
+        expect([res.status, codeOf(res)]).toEqual([409, "prerequisites_missing"]);
+        expect((res.body as ProblemDetails).detail).toBe(`Missing on this machine: ${missing}`);
+      }
+      expect(existsSync(join(codeDir(), "fresh"))).toBe(false);
+      expect(readdirSync(plain)).toEqual([]);
+      expect(ctx.launches).toEqual([]);
+      expect(ctx.prerequisites.commands).toEqual([]);
+
+      // Act
+      ctx.prerequisites.answerClaude(true);
+      ctx.prerequisites.answerGit({});
+      ctx.prerequisites.install("selo-flow");
+      ctx.prerequisites.install("selo-feed", seloFeed);
+      const retried = await add({ path: fresh, kind: "new" });
+
+      // Assert
+      expect(retried.status).toBe(201);
+    });
+
+    it("refuses a setup whose identity git tells missing once the folder is a repository, no folder nor .git left, then goes", async () => {
+      // Arrange
+      await turnCliOn();
+      const fresh = join(codeDir(), "fresh", "app");
+      const plain = folder("plain");
+      ctx.prerequisites.answerGit((path) => (path !== null && existsSync(join(path, ".git")) ? { hasEmail: false } : {}));
+
+      // Act
+      const refused = [await add({ path: fresh, kind: "new" }), await add({ path: plain })];
+
+      // Assert
+      for (const res of refused) expect(res.body).toMatchObject({ status: 409, code: "prerequisites_missing", git: { isFound: true, hasName: true, hasEmail: false } });
+      expect(existsSync(join(codeDir(), "fresh"))).toBe(false);
+      expect(readdirSync(plain)).toEqual([]);
+      expect(ctx.launches).toEqual([]);
+
+      // Act
+      ctx.prerequisites.answerGit({});
+      const retried = await add({ path: fresh, kind: "new" });
+
+      // Assert
+      expect(retried.status).toBe(201);
+    });
+
+    it("refuses a setup when git cannot read its configuration, writing nothing", async () => {
+      // Arrange
+      await turnCliOn();
+      const fresh = join(codeDir(), "fresh");
+      ctx.prerequisites.answerGit(() => {
+        throw new AppError(502, "git_failed", "git could not read its configuration");
+      });
+
+      // Act
+      const res = await add({ path: fresh, kind: "new" });
+
+      // Assert
+      expect([res.status, codeOf(res)]).toEqual([502, "git_failed"]);
+      expect(existsSync(fresh)).toBe(false);
+      expect(ctx.launches).toEqual([]);
     });
 
     it("leaves the launch route refusing any folder outside the projects' checkouts", async () => {

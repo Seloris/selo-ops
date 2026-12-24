@@ -11,11 +11,11 @@ The only imports from another feature, with what each serves (types follow their
 - **sessions:**
   - Its live sessions and its panel: `useSessionsQuery`, `isOpen`, `age`, `toneOf`; of `panelWidth.ts` `MIN_PANEL_WIDTH`, `PANEL_WIDTH_STEP`, `clampPanelWidth`, `parsePanelWidth`; of `usage.ts` `exactTokens`, `formatTokens`, `totalTokens`, `TOKEN_KINDS`.
   - `sessionsKeys`: the list read again once a proposal is settled (`researcher` BR-05) or a setup or an update starts.
-  - « Ajouter un projet », « Mettre à jour » (FR-28, FR-29, FR-41): `useQuotaConfirm`, `sendAskingQuota`, `PREFS_KEY`, `parsePrefs`, the words `sessions.new.cliOff` and `sessions.new.apiDown`.
+  - « Ajouter un projet », « Mettre à jour » (FR-28, FR-29, FR-41): `useQuotaConfirm`, `sendAskingQuota`, `PREFS_KEY`, `parsePrefs`; the words `sessions.new.cliOff` and `sessions.new.apiDown` (FR-41).
   - The logo (FR-31): `useProjectLogosQuery`, `LogoTile`, `logoOf`.
 - **settings:**
   - « Réglages du projet » (FR-26): `useProjectSettingsQuery`, `useSaveProjectSettingsMutation`, `ProjectSettingsFailure`, and of `settingsForm.ts` `FLOW`, `INHERIT`, `REVIEW_CHOICES`, `TEST_QUEUE`, `isBranchName`, `isOutputStyle`, `outputStyleLabel`, `outputStyleOptions`, `shownChoiceOf`, `shownFlowOf`, `shownOutputStyleOf`, `shownTestQueueOf`.
-  - `useCliLaunchQuery`, `newSessionBlock`: a launch disabled while the CLI mode is off or unread (FR-29, FR-41).
+  - `useCliLaunchQuery`, `newSessionBlock`: a launch disabled while the CLI mode is off or unread (FR-29, FR-41); `useSaveSettingsMutation`, `settingsKeys`: the CLI mode turned on from « Ajouter un projet » and read again (FR-42).
   - `usePluginVersionsQuery`, `developedOf`, `updateSessionOf` (FR-05, FR-32, FR-40, FR-41); `settingsKeys`, the versions read again once an update starts.
 - **workbench:** `DevLaunchButton`, `devLaunchDefaultsOf` (workbench FR-53); `useOpenWorkbench`; « Branche de base » (FR-39): `useBaseBranchQuery`, `useSaveBaseBranchMutation`, `WorkbenchFailure`.
 - **trust:** `TRUST_STEP_HEADERS`, `useTrustStep`, `sendAskingTrust`: the add refused for trust opens its step and goes on (FR-29, app FR-47).

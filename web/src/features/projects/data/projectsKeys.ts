@@ -3,6 +3,9 @@ export const projectsKeys = {
   list: () => [...projectsKeys.all, "list"] as const,
   // projects FR-28: what a folder of this machine is, outside the list's key.
   folder: (path: string) => [...projectsKeys.all, "folder", path] as const,
+  // projects FR-42: what an add needs on this machine, for its folder (empty: none); null while the window is closed.
+  prerequisites: (path: string | null) => [...projectsKeys.allPrerequisites(), path] as const,
+  allPrerequisites: () => [...projectsKeys.all, "prerequisites"] as const,
   // projects FR-41: the starts of the projects' update sessions, a mutation's key.
   seloUpdate: ["projects", "seloUpdate"] as const,
   // projects FR-31: the « Réglages du projet » window's manifest, mode and companion files.

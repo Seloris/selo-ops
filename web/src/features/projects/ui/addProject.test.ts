@@ -53,18 +53,14 @@ describe("needsSession (project BR-31)", () => {
 });
 
 describe("addBlockOf (projects FR-29)", () => {
-  it("disables « Ajouter » while the path is empty", () => {
-    expect(addBlockOf("  ", false, null)).toBe("Indique le dossier du projet");
+  it("disables « Ajouter » while the path is empty, before any prerequisite", () => {
+    expect(addBlockOf("  ", null)).toBe("Indique le dossier du projet");
+    expect(addBlockOf("", "Prérequis manquant : git")).toBe("Indique le dossier du projet");
   });
 
-  it("disables it while a session is needed and the CLI mode is off or unread", () => {
-    expect(addBlockOf("C:/p", true, "cliOff")).toBe("Active le mode CLI dans Réglages");
-    expect(addBlockOf("C:/p", true, "apiDown")).toBe("API injoignable : les réglages n’ont pas pu être lus");
-  });
-
-  it("leaves it enabled for a rescan whatever the CLI mode, and when nothing blocks", () => {
-    expect(addBlockOf("C:/p", false, "cliOff")).toBeNull();
-    expect(addBlockOf("C:/p", true, null)).toBeNull();
+  it("gives the prerequisites' reason once a path is typed, and none when nothing blocks", () => {
+    expect(addBlockOf("C:/p", "Prérequis manquant : git")).toBe("Prérequis manquant : git");
+    expect(addBlockOf("C:/p", null)).toBeNull();
   });
 });
 
@@ -72,6 +68,7 @@ describe("addErrorText (projects FR-29)", () => {
   it("words the refusals by their code", () => {
     expect(addErrorText("folder_not_new", "x")).toBe("Ce dossier n’est pas vide, ou il est déjà dans un dépôt git : choisis « Dossier existant ».");
     expect(addErrorText("already_listed", "x")).toBe("Selo Ops liste déjà ce projet.");
+    expect(addErrorText("prerequisites_missing", "x")).toBe("Il manque un prérequis à cet ajout.");
     expect(addErrorText("add_in_progress", "x")).toBe("Ce dossier est déjà en cours d’ajout.");
     expect(addErrorText("detached_to_attached", "x")).toBe("Un projet détaché ne redevient jamais attaché.");
   });
