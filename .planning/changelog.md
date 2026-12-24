@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.187 — 2026-12-24
+
+- Corrigé — L'agent dev n'est plus remplacé en pleine conversation : il ne l'est qu'au-delà de 300 000 tokens de contexte et après 30 minutes sans activité. Son remplaçant reçoit vos derniers échanges, reprend ce qui restait à faire et ne perd plus un message envoyé pendant le changement, même après « Réinitialiser l'agent ».
+
 ## 0.186 — 2026-12-24
 
 - Modifié — Un travail en attente démarre dès que celui qui le bloquait est « Prêt », sans attendre son merge, et c’est Selo Ops qui le lance. Deux travaux sur des parties différentes d’une même page avancent côte à côte. ([blueprint](blueprints/2026-12-23-fluid-process.md))
