@@ -3,7 +3,7 @@ import { actionsOfTest, agentAtWork, blockToneOf, checkoutHoldOf, dotOf, failure
 import { statusLabel } from "./workbenchView.ts";
 
 const NOW = Date.parse("2026-12-22T10:00:00.000Z");
-const under = (rest: Partial<UnderTest> = {}): UnderTest => ({ branch: "claude/menus", state: "testing", since: "2026-12-22T09:35:00.000Z", passes: 1, conflicts: [], sessionId: null, agent: null, failure: null, problem: null, fix: null, ...rest });
+const under = (rest: Partial<UnderTest> = {}): UnderTest => ({ branch: "claude/menus", state: "testing", since: "2026-12-22T09:35:00.000Z", passes: 1, conflicts: [], sessionId: null, agent: null, failure: null, problem: null, problemFiles: [], fix: null, ...rest });
 const test = (rest: Partial<LandingTest> = {}): LandingTest => ({ isTested: true, isAwaiting: true, isMergeAsked: false, rank: null, underTest: null, freeBlock: null, ...rest });
 const entry = (worktree: string, rest: Partial<LandingTest> = {}) => ({ worktree, branch: `claude/${worktree}`, status: "ready" as const, isOrphan: false, stall: null, isLaunched: false, isHeld: false, isInGuidedReview: false, migrations: [] as string[], test: test(rest) });
 const queue = (underTest: UnderTest | null): Queue => ({ checkoutBranch: "main", underTest, abandoned: [] });

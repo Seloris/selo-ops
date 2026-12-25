@@ -61,10 +61,10 @@ export function useTestQueueActions(projectId: string, showToast: (title: string
       else if (action === "abandon") askFirst("abandon", [e], passes > 0 ? e.migrations : [], () => act(e, "abandon", action, () => showToast(t("workbench.testQueue.toast.abandoned", { branch: e.worktree, base: e.baseBranch }), "done")));
       else act(e, "validate", action);
     },
-    // FR-81: null once sent, else why not, said in the form that keeps the text.
-    report: (e: LandingEntry, text: string): Promise<string | null> => {
+    // FR-81: null once sent, else why not, said in the form that keeps the text and its files.
+    report: (e: LandingEntry, text: string, attachments: string[]): Promise<string | null> => {
       setClicked("problem");
-      return run.mutateAsync({ action: "problem", worktree: e.worktree, text }).then(() => null, reasonOf);
+      return run.mutateAsync({ action: "problem", worktree: e.worktree, text, attachments }).then(() => null, reasonOf);
     },
     mergeUntested: (e: LandingEntry) => {
       const go = () => {

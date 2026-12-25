@@ -8,7 +8,7 @@ import { ticketsKey } from "./useTickets.ts";
 import { failureOf, workbenchKeys } from "./useWorkbench.ts";
 
 // `workbench` FR-78 to FR-83, `project` BR-58 to BR-62: what the person does on a branch of « File de test ».
-export type TestQueueCall = { action: "test" | "validate" | "abandon" | "merge-untested" | "to-queue"; worktree: string } | { action: "problem"; worktree: string; text: string };
+export type TestQueueCall = { action: "test" | "validate" | "abandon" | "merge-untested" | "to-queue"; worktree: string } | { action: "problem"; worktree: string; text: string; attachments: string[] };
 
 function useRefresh(projectId: string) {
   const queryClient = useQueryClient();
@@ -48,7 +48,7 @@ export function useTestQueueMutation(projectId: string) {
       const { error } = await sendAskingQuota(
         (isQuotaOverride) =>
           call.action === "problem"
-            ? api.POST("/v1/projects/{id}/landings/{worktree}/problem", { ...to, body: { text: call.text, isQuotaOverride } })
+            ? api.POST("/v1/projects/{id}/landings/{worktree}/problem", { ...to, body: { text: call.text, attachments: call.attachments, isQuotaOverride } })
             : call.action === "test"
               ? api.POST("/v1/projects/{id}/landings/{worktree}/test", { ...to, body: { isQuotaOverride } })
               : api.POST("/v1/projects/{id}/landings/{worktree}/validate", { ...to, body: { isQuotaOverride } }),

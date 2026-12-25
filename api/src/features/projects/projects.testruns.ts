@@ -1,5 +1,6 @@
 import type { Clock } from "../../shared/clock.js";
 import { AppError, ConflictError, type ProblemDetails } from "../../shared/errors.js";
+import type { AttachmentService } from "../attachments/attachments.service.js";
 import { testFixCommandOf, testFixTitleOf, testUpdateCommandOf, testUpdateTitleOf } from "../launches/launches.prompt.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import { nextTurn } from "../sessions/sessions.export.js";
@@ -63,6 +64,7 @@ export function createTestRunService({
   branches,
   abandoned,
   tickets,
+  attachments,
   tool,
   isMergeAuto,
   clock,
@@ -81,6 +83,8 @@ export function createTestRunService({
   abandoned: AbandonedMigrationRepository;
   // `ticket` BR-32: the ticket of an entry's work, in whichever project holds it; nothing for a work without one.
   tickets: { fixLaunched(projectId: string, worktree: string, sessionId: string): void; abandonedMark(projectId: string, worktree: string): () => void };
+  // `session` BR-55.
+  attachments: Pick<AttachmentService, "describe" | "referencesOf">;
   tool: LandingTool;
   // `settings` BR-35.
   isMergeAuto: (projectId: string) => Promise<boolean>;
@@ -288,7 +292,7 @@ export function createTestRunService({
         const before = rows.find((r) => r.branch === entry.branch);
         // One left « En test » by a branch switched by hand would read under test again at the next switch.
         for (const r of rows.filter((x) => x.state !== null && x.branch !== entry.branch)) await save(projectId, r.branch, { state: null, sessionId: null, conflicts: [], failure: null });
-        await save(projectId, entry.branch, { state: "updating", sessionId: null, conflicts: [], failure: null, problem: null });
+        await save(projectId, entry.branch, { state: "updating", sessionId: null, conflicts: [], failure: null, problem: null, problemFiles: [] });
         try {
           // One launched while the checks ran, read in a turn of its own: from here on the row refuses it (`session` BR-113).
           if (head !== entry.branch) {
@@ -348,7 +352,7 @@ export function createTestRunService({
 
     // `workbench` FR-81, `project` BR-61: « Signaler un problème », again on a correction that stopped. The session starts
     // first, so that a refused or failed start changes nothing.
-    report: (projectId: string, worktree: string, text: string, isQuotaOverride = false): Promise<TakenView> =>
+    report: (projectId: string, worktree: string, text: string, files: string[] = [], isQuotaOverride = false): Promise<TakenView> =>
       act(projectId, async () => {
         const entry = projects.landingEntry(projectId, worktree);
         const tested = await underTest(projectId);
@@ -356,8 +360,9 @@ export function createTestRunService({
         if (tested.state === "merging") throw lockedChoice("merging");
         if (tested.state === "updating" || tested.state === "merge-failed") throw new ConflictError("test_not_ready", `${entry.branch} is ${tested.state}`);
         await assertFree(projectId);
-        const { sessionId } = await launches.launch(projectId, { folder: projects.rootOf(projectId), command: testFixCommandOf(text), title: testFixTitleOf(entry.branch), isAutoMode: true, ...(isQuotaOverride ? { isQuotaOverride } : {}) }, { isTestSession: true });
-        await save(projectId, entry.branch, { state: "correcting", sessionId, problem: text, failure: null });
+        const problemFiles = attachments.describe(files);
+        const { sessionId } = await launches.launch(projectId, { folder: projects.rootOf(projectId), command: testFixCommandOf(text, attachments.referencesOf(files)), title: testFixTitleOf(entry.branch), isAutoMode: true, ...(isQuotaOverride ? { isQuotaOverride } : {}) }, { isTestSession: true });
+        await save(projectId, entry.branch, { state: "correcting", sessionId, problem: text, problemFiles, failure: null });
         // The session started whatever the record does.
         if (sessionId !== null) {
           try {

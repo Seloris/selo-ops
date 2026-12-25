@@ -2,7 +2,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
+import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import type * as Journal from "../../src/features/projects/projects.journal.js";
+import { takenViewSchema } from "../../src/features/projects/projects.schema.js";
 import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { buildRun, buildSessionFile } from "../factories.js";
 import { useTestQueue, ctx, entryOf, fixes, git, id, landing, onBase, pathOf, post, problemOf, report, root, session, setCli, take, tick, ticket, ticketNow, underTest, validated, work } from "./projects.testqueue.fixture.js";
@@ -60,6 +62,55 @@ describe("a problem found during a test, or its branch abandoned", { timeout: 90
       expect((await underTest())?.passes).toBe(3);
       expect(await validated("tags")).toMatchObject({ state: "merging", problem: null });
       expect(git(root, "show", "wt-tags:tags.txt")).toBe("3");
+    });
+
+    // `session` BR-55.
+    const upload = async (name: string) => attachmentSchema.parse((await request(ctx.app).post("/v1/attachments").set("Content-Type", "application/octet-stream").set("X-File-Name", name).send(Buffer.from("%PDF-1.7")).expect(201)).body);
+    const sendFiles = (attachments: string[], text = "x") => post("tags", "problem", { text, attachments });
+
+    it("gives the attached files to its session after the text, and keeps them with it until the next test", async () => {
+      // Arrange
+      await work("tags");
+      await take("tags");
+      const [first, second] = [await upload("prix.pdf"), await upload("total.pdf")];
+      const text = "x".repeat(2000);
+
+      // Act: the references are not counted in the text's 2000 characters, a file sent twice goes once.
+      const taken = takenViewSchema.parse((await sendFiles([first.id, second.id, first.id], text).expect(200)).body);
+
+      // Assert
+      const files = [first, second].map(({ id: fileId, name, isImage }) => ({ id: fileId, name, isImage }));
+      expect(taken).toMatchObject({ state: "correcting", problem: text, problemFiles: files });
+      expect(ctx.launches.at(-1)?.command).toBe(`/selo-flow:pilot ${text} [attached: ${first.path}] [attached: ${second.path}] --fastlane --questions unforeseen`);
+      expect((await underTest())?.problemFiles).toEqual(files);
+      await fixes("l-1", "tags.txt", "2\n");
+      expect((await underTest())?.problemFiles).toEqual(files);
+
+      // Another problem brings its own files, here none.
+      expect((await report("tags", "Encore")).problemFiles).toEqual([]);
+      await session("l-2", root, "stopped");
+      await sendFiles([second.id]).expect(200);
+      expect((await underTest())?.problemFiles).toEqual(files.slice(1));
+      await fixes("l-3", "tags.txt", "3\n");
+      expect(await validated("tags")).toMatchObject({ state: "merging", problem: null, problemFiles: [] });
+    });
+
+    it("changes nothing when a file is unknown, too many are sent, the text is missing or the start fails", async () => {
+      // Arrange
+      await work("tags");
+      await take("tags");
+      const { id: fileId } = await upload("prix.pdf");
+      const before = await underTest();
+
+      // Act, Assert
+      expect(problemOf(await sendFiles([fileId, "00000000-0000-4000-8000-000000000000"]).expect(400)).code).toBe("attachment_unknown");
+      await sendFiles(Array.from({ length: 6 }, () => fileId)).expect(400);
+      await sendFiles(["not-an-id"]).expect(400);
+      await sendFiles([fileId], " ").expect(400);
+      expect(ctx.launches).toEqual([]);
+      ctx.answerLaunch(() => Promise.reject(new Error("boom")));
+      expect(problemOf(await sendFiles([fileId]).expect(502)).code).toBe("launch_failed");
+      expect(await underTest()).toEqual(before);
     });
 
     it("gives the recap of the fix once it is done", async () => {

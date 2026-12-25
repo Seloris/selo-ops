@@ -1,4 +1,5 @@
 import { boolean, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import type { AttachedFile } from "../attachments/attachments.schema.js";
 
 // `project` BR-42: a listed project's « Bloc-notes »; no row until the person writes in it.
 export const projectScratchpads = pgTable("project_scratchpads", {
@@ -42,6 +43,7 @@ export const projectTestBranches = pgTable(
     failure: jsonb().$type<TestFailure>(),
     // BR-61: the person's text of the last problem sent, kept until the next test starts.
     problem: text(),
+    problemFiles: jsonb().$type<AttachedFile[]>().notNull().default([]),
   },
   (t) => [primaryKey({ columns: [t.projectId, t.branch] })],
 );

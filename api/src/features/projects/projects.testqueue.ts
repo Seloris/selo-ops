@@ -267,14 +267,15 @@ export function createTestQueueService({
   // The branch taken as the page shows it.
   const takenView = async (projectId: string, tested: TakenBranch | null): Promise<TakenView | null> => {
     if (tested === null) return null;
-    const { branch, state, since, passes, conflicts, sessionId, failure, problem } = tested;
+    const { branch, state, since, passes, conflicts, sessionId, failure, problem, problemFiles } = tested;
     const session = sessionId === null ? undefined : (await sessions.list()).sessions.find((s) => s.id === sessionId);
     const isFixed = state === "retest";
+    const isProblemShown = isFixed || state === "correcting";
     // Not one that stopped: a correction just done, its branch registered again by the next tick; an update's turn just over,
     // the update run again by it (`endOf`).
     const isSettling = session !== undefined && (state === "correcting" ? session.state === "job-done" : state === "updating" && failure === null && settledEnds.get(`${projectId} ${branch}`) !== endOf(session));
     const agent = isSettling && agentOf(session) === "stopped" ? "working" : agentOf(session);
-    return { branch, state, since: since.toISOString(), passes, conflicts, sessionId, agent, failure, problem: isFixed || state === "correcting" ? problem : null, fix: isFixed ? (session?.recap ?? null) : null };
+    return { branch, state, since: since.toISOString(), passes, conflicts, sessionId, agent, failure, problem: isProblemShown ? problem : null, problemFiles: isProblemShown ? problemFiles : [], fix: isFixed ? (session?.recap ?? null) : null };
   };
 
   return {

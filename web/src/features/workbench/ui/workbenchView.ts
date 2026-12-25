@@ -128,6 +128,8 @@ const REFUSALS: Record<string, MessageKey> = {
   branch_not_under_test: "workbench.error.branchNotUnderTest",
   worktree_not_freed: "workbench.error.worktreeNotFreed",
   worktree_not_restored: "workbench.error.worktreeNotRestored",
+  // `session` BR-55.
+  attachment_unknown: "workbench.error.attachmentUnknown",
   landing_ended: "workbench.error.landingEnded",
   landing_failed: "workbench.error.landingFailed",
   plugin_missing: "workbench.error.pluginMissing",

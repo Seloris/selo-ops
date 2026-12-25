@@ -9,6 +9,8 @@ import { CheckIcon, FolderIcon, WarningIcon } from "../../../shared/ui/icons.tsx
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
+import { AttachButton, AttachmentDrop, AttachmentPreview } from "../../sessions/ui/Attachments.tsx";
+import { useAttachments, type Attachments, type UploadAttachment } from "../../sessions/ui/useAttachments.ts";
 import { QueueCard, QueueList, QueueNote, QueueRank, QueueRow, type QueueFold } from "./QueueCard.tsx";
 import { actionsOfTest, agentAtWork, blockToneOf, dotOf, failureText, freeBlockText, stateText, testCount, testWaitingOf, TONE_COLOR, updateText, type Queue, type TestAction, type UnderTest } from "./testQueue.ts";
 import { heldTextOf, isRetained, type LandingEntry, type ReviewSession } from "./workbenchView.ts";
@@ -70,6 +72,7 @@ export function TestQueue({
   onMergeUntested,
   onAction,
   onProblem,
+  onUpload,
   onMigrationsDone,
 }: {
   fold: QueueFold;
@@ -91,11 +94,14 @@ export function TestQueue({
   onMergeUntested(entry: LandingEntry): void;
   onAction(entry: LandingEntry, action: Exclude<TestAction, "problem">): void;
   // Null once sent, else why it was not.
-  onProblem(entry: LandingEntry, text: string): Promise<string | null>;
+  onProblem(entry: LandingEntry, text: string, attachments: string[]): Promise<string | null>;
+  // Stores one file attached to the problem (`session` BR-55).
+  onUpload: UploadAttachment;
   onMigrationsDone(branch: string): void;
 }) {
   // FR-81: kept while the queue is folded, and with its refusal; for the branch it was written on alone.
   const [problem, setProblem] = useState<{ branch: string; text: string; error: string | null } | null>(null);
+  const attachments = useAttachments(onUpload);
   const { underTest, abandoned, checkoutBranch } = queue;
   const waiting = testWaitingOf(entries);
   const count = testCount(queue, entries);
@@ -158,9 +164,17 @@ export function TestQueue({
           now={now}
           busy={busy}
           problem={problem?.branch === underTest.branch ? problem : null}
-          onProblemEdit={(text) => setProblem(text === null ? null : { branch: underTest.branch, text, error: null })}
+          attachments={attachments}
+          onProblemEdit={(text) => {
+            // Cancelled, or opened anew: the files of another problem never go with this one.
+            if (text === null || problem?.branch !== underTest.branch) attachments.clear();
+            setProblem(text === null ? null : { branch: underTest.branch, text, error: null });
+          }}
           onProblemSend={(entry, text) =>
-            void onProblem(entry, text).then((error) => setProblem((current) => (error === null ? null : current && { ...current, error })))
+            void onProblem(entry, text, attachments.ids).then((error) => {
+              if (error === null) attachments.clear();
+              setProblem((current) => (error === null ? null : current && { ...current, error }));
+            })
           }
           onAction={onAction}
         />
@@ -266,6 +280,7 @@ function TakenBlock({
   now,
   busy,
   problem,
+  attachments,
   onProblemEdit,
   onProblemSend,
   onAction,
@@ -283,6 +298,7 @@ function TakenBlock({
   now: number;
   busy: TestQueueBusy;
   problem: { text: string; error: string | null } | null;
+  attachments: Attachments;
   onProblemEdit(text: string | null): void;
   onProblemSend(entry: LandingEntry, text: string): void;
   onAction(entry: LandingEntry, action: Exclude<TestAction, "problem">): void;
@@ -335,6 +351,15 @@ function TakenBlock({
       )}
       {(u.state === "testing" || u.state === "merge-failed") && recap !== null && !isReporting && <p className={styles.recap}>{recap}</p>}
       {u.state === "correcting" && u.problem !== null && <blockquote className={styles.quote}>{u.problem}</blockquote>}
+      {u.state === "correcting" && u.problemFiles.length > 0 && (
+        <ul className={styles.attached} aria-label={t("sessions.attach.files")}>
+          {u.problemFiles.map((f) => (
+            <li key={f.id}>
+              <AttachmentPreview {...f} />
+            </li>
+          ))}
+        </ul>
+      )}
       {u.state === "retest" && !isReporting && (
         <p className={styles.recap}>
           {u.fix === null ? t("workbench.testQueue.fixUnknown") : t("workbench.testQueue.fix", { recap: u.fix })}
@@ -377,16 +402,19 @@ function TakenBlock({
       )}
       {isReporting && entry !== undefined ? (
         <>
-          <Field label={t("workbench.testQueue.problem.label")} error={problem.error === null ? null : t("workbench.testQueue.problem.failed", { reason: problem.error })}>
-            {(control) => <TextArea {...control} rows={4} maxLength={PROBLEM_MAX} autoFocus disabled={busy?.action === "problem"} value={problem.text} onChange={(event) => onProblemEdit(event.target.value)} />}
-          </Field>
+          <AttachmentDrop attachments={attachments}>
+            <Field label={t("workbench.testQueue.problem.label")} error={problem.error === null ? null : t("workbench.testQueue.problem.failed", { reason: problem.error })}>
+              {(control) => <TextArea {...control} rows={4} maxLength={PROBLEM_MAX} autoFocus disabled={busy?.action === "problem"} value={problem.text} onChange={(event) => onProblemEdit(event.target.value)} />}
+            </Field>
+          </AttachmentDrop>
           <p className={styles.note}>{t("workbench.testQueue.problem.hint", { branch: u.branch })}</p>
           <div className={parts.actions}>
+            <AttachButton attachments={attachments} disabled={busy?.action === "problem"} />
             <span className={styles.grow} />
             <Button size="sm" disabled={busy?.action === "problem"} onClick={() => onProblemEdit(null)}>
               {t("workbench.testQueue.problem.cancel")}
             </Button>
-            <BusyButton variant="primary" isBusy={busy?.action === "problem"} isBlocked={busy !== null || problem.text.trim() === ""} onClick={() => onProblemSend(entry, problem.text.trim())}>
+            <BusyButton variant="primary" isBusy={busy?.action === "problem"} isBlocked={busy !== null || attachments.isStoring || problem.text.trim() === ""} onClick={() => onProblemSend(entry, problem.text.trim())}>
               {t("workbench.testQueue.problem.send")}
             </BusyButton>
           </div>

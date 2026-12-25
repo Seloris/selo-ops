@@ -66,7 +66,7 @@ describe("workbenchView", () => {
   });
 
   it("words the refusals of « File de test », naming the branch or the session the detail gives (project BR-56 to BR-62)", () => {
-    const codes = ["landing_awaiting_test", "test_queue_unreadable", "test_queue_off", "test_not_ready", "test_failed", "test_action_running", "merge_pending", "checkout_session_working", "session_working", "checkout_other_branch", "checkout_dirty", "branch_not_waiting", "branch_not_under_test", "worktree_not_freed", "worktree_not_restored", "landing_ended", "landing_failed", "plugin_missing", "plugin_too_old"];
+    const codes = ["landing_awaiting_test", "test_queue_unreadable", "test_queue_off", "test_not_ready", "test_failed", "test_action_running", "merge_pending", "checkout_session_working", "session_working", "checkout_other_branch", "checkout_dirty", "branch_not_waiting", "branch_not_under_test", "worktree_not_freed", "worktree_not_restored", "attachment_unknown", "landing_ended", "landing_failed", "plugin_missing", "plugin_too_old"];
     for (const code of codes) expect(errorText(code), code).not.toBe(errorText(null));
     expect(errorText("checkout_session_working", "Refonte")).toContain("« Refonte »");
     expect(errorText("merge_pending", "footer")).toContain("footer, sans test");

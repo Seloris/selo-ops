@@ -6461,6 +6461,12 @@
               "null"
             ]
           },
+          "problemFiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttachedFile"
+            }
+          },
           "fix": {
             "type": [
               "string",
@@ -6478,7 +6484,28 @@
           "agent",
           "failure",
           "problem",
+          "problemFiles",
           "fix"
+        ]
+      },
+      "AttachedFile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isImage": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isImage"
         ]
       },
       "ReportProblem": {
@@ -6488,6 +6515,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 5
           },
           "isQuotaOverride": {
             "type": "boolean"
@@ -11141,26 +11176,6 @@
         "required": [
           "kind",
           "key"
-        ]
-      },
-      "AttachedFile": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "isImage": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "isImage"
         ]
       },
       "TicketEvent": {
@@ -18926,7 +18941,7 @@
             }
           },
           "400": {
-            "description": "Not a worktree name, or a text empty or over 2000 characters",
+            "description": "Not a worktree name, a text empty or over 2000 characters, more than 5 files, or one Selo Ops does not hold (attachment_unknown)",
             "content": {
               "application/problem+json": {
                 "schema": {

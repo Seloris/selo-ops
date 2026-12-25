@@ -103,6 +103,20 @@
   border-left: 3px solid var(--border);
 }
 
+/* FR-81: the files sent with the problem. */
+.attached {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attached li {
+  min-width: 0;
+}
+
 .steps {
   display: grid;
   gap: 6px;
@@ -188,10 +202,11 @@
   }
 }
 
-/* A finger's height on a phone. */
+/* A finger's size on a phone, the icons' buttons too. */
 @media (max-width: 600px) {
   .now button,
   .warn button {
+    min-width: 44px;
     min-height: 44px;
   }
 }

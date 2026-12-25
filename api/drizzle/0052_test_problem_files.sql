@@ -1,0 +1,1 @@
+ALTER TABLE "project_test_branches" ADD COLUMN "problem_files" jsonb DEFAULT '[]'::jsonb NOT NULL;

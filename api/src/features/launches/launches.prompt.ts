@@ -279,9 +279,9 @@ export const testUpdateCommandOf = ({ worktree, branch, baseBranch, conflicts, p
 };
 
 // `project` BR-61: the session that fixes a problem found during a test, in the main checkout on the branch in place, by the
-// plugin's rules for one (« A correction »).
+// plugin's rules for one (« A correction »); `references`: its attached files' (`session` BR-55), before the options.
 export const testFixTitleOf = (branch: string): string => `Fix ${branch} under test`;
-export const testFixCommandOf = (text: string): string => `/selo-flow:pilot ${text} --fastlane --questions unforeseen`;
+export const testFixCommandOf = (text: string, references: readonly string[]): string => `/selo-flow:pilot ${[text, ...references].join(" ")} --fastlane --questions unforeseen`;
 
 // `dev-agent` BR-03: the rules that make an orchestrator the project's dev agent, in its first prompt; its events prompts
 // recall only the hard ones (BR-04).

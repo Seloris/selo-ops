@@ -19,7 +19,7 @@ describe("a branch under test in the main checkout", { timeout: 90_000 }, () => 
       const taken = await take("tags");
 
       // Assert
-      expect(taken).toEqual({ branch: "wt-tags", state: "testing", since: "2026-11-23T10:00:00.000Z", passes: 1, conflicts: [], sessionId: null, agent: null, failure: null, problem: null, fix: null });
+      expect(taken).toEqual({ branch: "wt-tags", state: "testing", since: "2026-11-23T10:00:00.000Z", passes: 1, conflicts: [], sessionId: null, agent: null, failure: null, problem: null, problemFiles: [], fix: null });
       expect(await underTest()).toEqual(taken);
       expect((await entryOf("tags"))?.sessionId).toBe("s-tags");
       expect(head()).toBe("wt-tags");

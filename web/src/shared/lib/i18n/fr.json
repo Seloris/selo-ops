@@ -2996,6 +2996,7 @@
   "workbench.error.branchNotUnderTest": "elle n’est plus en test",
   "workbench.error.worktreeNotFreed": "son worktree n’a pas pu être libéré",
   "workbench.error.worktreeNotRestored": "son worktree n’a pas pu être recréé",
+  "workbench.error.attachmentUnknown": "un fichier joint n’est plus dans Selo Ops : retire-le et joins-le de nouveau",
   "workbench.error.landingEnded": "la session de merge s’est arrêtée avant la fin",
   "workbench.error.landingFailed": "le merge n’a pas abouti",
   "workbench.error.pluginMissing": "selo-flow n’est pas installé pour ce projet",

@@ -27,6 +27,7 @@ export const attachmentUploadQuerySchema = z.object({ anyType: z.literal("true")
 
 // A ticket's file, as the ticket keeps it (`ticket` BR-14): no path, its reference read again at its launch.
 export const attachedFileSchema = z.object({ id: z.uuid(), name: z.string(), isImage: z.boolean() }).meta({ id: "AttachedFile" });
+export type AttachedFile = z.infer<typeof attachedFileSchema>;
 
 // Any string: a malformed id is a file Selo Ops does not hold (404), not a bad request.
 export const attachmentParamsSchema = z.object({ id: z.string() });

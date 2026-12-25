@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
+import { attachedFileSchema, attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { launchedSessionSchema } from "../launches/launches.schema.js";
 import { BLUEPRINT_STATES } from "../sessions/sessions.export.js";
 import { testChoiceBodySchema, testChoiceSchema } from "../sessions/sessions.schema.js";
@@ -195,6 +196,8 @@ export const takenViewSchema = z
     // `workbench` FR-81: the problem last sent, while it is fixed and until the branch is tested again, then the recap of its
     // fix, null when its session gave none.
     problem: z.string().nullable(),
+    // The files sent with it (`project` BR-61).
+    problemFiles: z.array(attachedFileSchema),
     fix: z.string().nullable(),
   })
   .meta({ id: "BranchUnderTest" });
@@ -287,7 +290,7 @@ export const landingParamsSchema = z.object({ id: z.string().min(1), worktree: z
 // `session` BR-68: the person's « lancer quand même » to a landing held by the quota.
 export const launchLandingSchema = z.strictObject({ isQuotaOverride: z.boolean().optional() }).optional();
 // `project` BR-61, BR-63.
-export const reportProblemSchema = z.strictObject({ text: z.string().trim().min(1).max(2000), isQuotaOverride: z.boolean().optional() }).meta({ id: "ReportProblem" });
+export const reportProblemSchema = z.strictObject({ text: z.string().trim().min(1).max(2000), attachments: attachmentIdsSchema.optional(), isQuotaOverride: z.boolean().optional() }).meta({ id: "ReportProblem" });
 export const migrationsDoneSchema = z.strictObject({ branch: z.string().min(1).max(300) }).meta({ id: "MigrationsDone" });
 // `ticket` BR-31: an entry's choice, whoever made its branch.
 export const landingChoiceSchema = testChoiceBodySchema;
@@ -639,7 +642,7 @@ registry.registerPath({
   request: { params: landingParamsSchema, body: { content: { "application/json": { schema: reportProblemSchema } } } },
   responses: {
     200: taken,
-    400: problem("Not a worktree name, or a text empty or over 2000 characters"),
+    400: problem("Not a worktree name, a text empty or over 2000 characters, more than 5 files, or one Selo Ops does not hold (attachment_unknown)"),
     404: landingNotFound,
     409: problem("The branch not under test (branch_not_under_test), its update not finished or its merge failed (test_not_ready), or merging (merge_started), a session at work in the main checkout (checkout_session_working), a landing running (landing_running), another action of the queue under way (test_action_running), « Lancer les sessions en CLI » off (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing changed"),
     502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),

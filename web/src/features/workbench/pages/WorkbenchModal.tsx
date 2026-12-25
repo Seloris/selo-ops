@@ -596,6 +596,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
                 onMergeUntested={testActions.mergeUntested}
                 onAction={(e, action) => testActions.onTaken(e, action, taken?.passes ?? 0)}
                 onProblem={testActions.report}
+                onUpload={uploadAttachment}
                 onMigrationsDone={testActions.migrationsDone}
               />
             )}

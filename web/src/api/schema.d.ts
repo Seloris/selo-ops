@@ -6244,7 +6244,7 @@ export interface paths {
                         "application/json": components["schemas"]["BranchUnderTest"];
                     };
                 };
-                /** @description Not a worktree name, or a text empty or over 2000 characters */
+                /** @description Not a worktree name, a text empty or over 2000 characters, more than 5 files, or one Selo Ops does not hold (attachment_unknown) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -14537,10 +14537,18 @@ export interface components {
                 message: string | null;
             } | null;
             problem: string | null;
+            problemFiles: components["schemas"]["AttachedFile"][];
             fix: string | null;
         } | null;
+        AttachedFile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isImage: boolean;
+        };
         ReportProblem: {
             text: string;
+            attachments?: string[];
             isQuotaOverride?: boolean;
         };
         MigrationsDone: {
@@ -15464,12 +15472,6 @@ export interface components {
             kind: "idea" | "todo" | "bug" | "report" | "recette";
             key: string;
         } | null;
-        AttachedFile: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            isImage: boolean;
-        };
         TicketEvent: {
             at: string;
             /** @enum {string} */

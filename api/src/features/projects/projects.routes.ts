@@ -133,7 +133,7 @@ export function landRoutes({ land, baseBranch, cleanup, testQueue, testRuns }: {
   // `workbench` FR-81, FR-82: « Signaler un problème », « Abandonner », « C'est fait ».
   router.post("/v1/projects/:id/landings/:worktree/problem", validate(reportProblem), async (_req, res) => {
     const { params, body } = inputOf<typeof reportProblem>(res);
-    res.json(await testRuns.report(params.id, params.worktree, body.text, body.isQuotaOverride));
+    res.json(await testRuns.report(params.id, params.worktree, body.text, body.attachments, body.isQuotaOverride));
   });
   router.post("/v1/projects/:id/landings/:worktree/abandon", validate(landing), async (_req, res) => {
     const { params } = inputOf<typeof landing>(res);
