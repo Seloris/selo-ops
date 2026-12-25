@@ -5,9 +5,11 @@ import type { LandService } from "./projects.land.js";
 import type { BaseBranchService } from "./projects.basebranch.js";
 import type { CleanupService } from "./projects.cleanup.js";
 import type { ProjectAddService } from "./projects.add.js";
-import { addProjectSchema, blueprintParamsSchema, cleanupRequestSchema, folderCheckQuerySchema, landingChoiceSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, migrationsDoneSchema, projectFileQuerySchema, projectParamsSchema, projectScratchpadSchema, reportProblemSchema, saveBaseBranchSchema, seloUpdateSchema } from "./projects.schema.js";
+import type { FolderService } from "./projects.folders.js";
+import { addProjectSchema, blueprintParamsSchema, cleanupRequestSchema, folderCheckQuerySchema, folderListQuerySchema, landingChoiceSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, migrationsDoneSchema, projectFileQuerySchema, projectParamsSchema, projectScratchpadSchema, projectSetupParamsSchema, reportProblemSchema, resumeProjectSetupSchema, saveBaseBranchSchema, seloUpdateSchema } from "./projects.schema.js";
 import type { ProjectScratchpadService } from "./projects.scratchpad.js";
 import type { ProjectService } from "./projects.service.js";
+import type { ProjectSetupService } from "./projects.setups.js";
 import type { TestQueueService } from "./projects.testqueue.js";
 import type { TestRunService } from "./projects.testruns.js";
 import type { SeloUpdateService } from "./projects.update.js";
@@ -28,7 +30,10 @@ const saveScratchpad = { params: projectParamsSchema, body: projectScratchpadSch
 const saveBase = { params: projectParamsSchema, body: saveBaseBranchSchema };
 const clean = { params: projectParamsSchema, body: cleanupRequestSchema };
 const folderCheck = { query: folderCheckQuerySchema };
+const folderList = { query: folderListQuerySchema };
 const addProject = { body: addProjectSchema };
+const setup = { params: projectSetupParamsSchema };
+const resumeSetup = { params: projectSetupParamsSchema, body: resumeProjectSetupSchema };
 const seloUpdate = { params: projectParamsSchema, body: seloUpdateSchema };
 
 // Public, like the whole application (see app.ts).
@@ -153,13 +158,27 @@ export function landRoutes({ land, baseBranch, cleanup, testQueue, testRuns }: {
 }
 
 // Public, like the whole application (see app.ts). Apart: it reaches the launches, built after the projects.
-export function addProjectRoutes({ adds, updates }: { adds: ProjectAddService; updates: SeloUpdateService }): Router {
+export function addProjectRoutes({ adds, setups, folders, updates }: { adds: ProjectAddService; setups: ProjectSetupService; folders: FolderService; updates: SeloUpdateService }): Router {
   const router = Router();
   router.get("/v1/projects/folder", validate(folderCheck), async (_req, res) => {
     res.json(await adds.check(inputOf<typeof folderCheck>(res).query.path));
   });
+  router.get("/v1/folders", validate(folderList), async (_req, res) => {
+    res.json(await folders.list(inputOf<typeof folderList>(res).query.path));
+  });
   router.post("/v1/projects", validate(addProject), async (_req, res) => {
     res.status(201).json(await adds.add(inputOf<typeof addProject>(res).body));
+  });
+  router.get("/v1/project-setups", async (_req, res) => {
+    res.json({ setups: await setups.list() });
+  });
+  router.post("/v1/project-setups/:id/resume", validate(resumeSetup), async (_req, res) => {
+    const { params, body } = inputOf<typeof resumeSetup>(res);
+    res.json(await setups.resume(params.id, body));
+  });
+  router.delete("/v1/project-setups/:id", validate(setup), async (_req, res) => {
+    await setups.remove(inputOf<typeof setup>(res).params.id);
+    res.status(204).end();
   });
   router.post("/v1/projects/:id/selo-update", validate(seloUpdate), async (_req, res) => {
     const { params, body } = inputOf<typeof seloUpdate>(res);

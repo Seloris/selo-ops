@@ -21,6 +21,7 @@ export async function seedDemoServers(root: string, now: number, appSettings: Ap
   const seloOps = `${root}/selo-ops`;
   const atelier = `${root}/atelier-web`;
   const harbor = `${root}/harbor-mobile`;
+  const parcelDesk = `${root}/parcel-desk`;
   const worktree = (project: string, name: string) => `${project}/.claude/worktrees/${name}`;
   const seloDir = (project: string) => join(project, ".git", "selo");
 
@@ -45,6 +46,8 @@ export async function seedDemoServers(root: string, now: number, appSettings: Ap
     // The release train's worktrees (`seedDemo`): blocked while develop holds the fixed ports (`servers` FR-08).
     [key(worktree(harbor, "driver-signature")), harborManifest],
     [key(worktree(harbor, "stop-notes")), harborManifest],
+    // The add of a project at its last steps (`demo.setups.ts`): an app to start.
+    [key(parcelDesk), { fixedPorts: false, services: [], components: [component("api", "api", 3000, "npm run dev"), component("web", "web", 5173, "npm run dev", { kind: "front", needs: ["api"] })] }],
   ]);
   // `server` BR-01: harbor-mobile's worktrees a checkout on disk, as seedDemo writes atelier-web's (landed-prs, a real one, kept).
   for (const path of [worktree(seloOps, "landed-prs"), worktree(harbor, "driver-signature"), worktree(harbor, "stop-notes")]) {
@@ -150,7 +153,7 @@ export async function seedDemoServers(root: string, now: number, appSettings: Ap
     if (free === null) throw new Error("no free slot");
     return { file: join(dir, `${String(free)}.json`), rec: { v: 2, slot: free, root: checkout, pid: process.pid, boot, startedAt: new Date().toISOString(), stoppedAt: null, components: [], exited: [] } };
   };
-  const projectOf = (checkout: string) => [seloOps, atelier, harbor].find((p) => key(checkout).startsWith(key(p))) ?? seloOps;
+  const projectOf = (checkout: string) => [seloOps, atelier, harbor, parcelDesk].find((p) => key(checkout).startsWith(key(p))) ?? seloOps;
   const runner: ServerRunner = {
     manifest: (path) => {
       const m = manifests.get(key(path));

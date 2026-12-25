@@ -25,6 +25,21 @@
   color: var(--text);
 }
 
+/* The field and its « Parcourir… » on one line. */
+.picker {
+  display: flex;
+  gap: 8px;
+}
+
+.picker > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.preview {
+  overflow-wrap: anywhere;
+}
+
 .mode {
   display: grid;
   gap: 6px;

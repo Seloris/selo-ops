@@ -1,0 +1,49 @@
+.path {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.step {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 9px 14px;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--item-radius);
+}
+
+/* projects FR-45: the first step not done stands out. */
+.current {
+  padding-block: 14px;
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  width: 100%;
+}
+
+.current .name {
+  font-weight: 600;
+}
+
+/* A question keeps its lines. */
+.text {
+  margin: 0;
+  color: var(--text-muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}

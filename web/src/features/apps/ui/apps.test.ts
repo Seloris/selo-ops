@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, appKey, defaultName, embeddedOf, frameSrcOf, keptOpenKey, nameOf, projectsOf, shownOf, type App } from "./apps.ts";
+import { actionErrorText, actionsOf, appKey, defaultName, embeddedOf, frameSrcOf, guideStateOf, keptOpenKey, nameOf, projectsOf, shownOf, type App } from "./apps.ts";
 
 const app = (over: Partial<App> = {}): App => ({
   projectId: "p1",
@@ -135,5 +135,37 @@ describe("the frame's address", () => {
     ["a page served over HTTPS", refused, { protocol: "https:", hostname: "localhost" }],
   ])("shows the refusal with %s", (_case, frame, page) => {
     expect(frameSrcOf(url, frame, page)).toBeNull();
+  });
+});
+
+describe("an app in an add's guide (projects FR-48)", () => {
+  const heldBy = { branch: "due-date", components: ["web"] };
+
+  it.each([
+    ["stopped", app(), "start"],
+    ["crashed", app({ state: "crashed" }), "start"],
+    ["starting", app({ state: "starting" }), "starting"],
+    ["running", app({ state: "running" }), "open"],
+    ["running with no URL", app({ state: "running", url: null }), "running"],
+    ["held by a worktree", app({ heldBy }), "held"],
+    ["running while a worktree holds the ports", app({ state: "running", heldBy }), "open"],
+    ["locked", app({ isLocked: true }), "open"],
+    ["locked with no URL", app({ isLocked: true, url: null }), "running"],
+  ] as const)("%s", (_case, a, expected) => {
+    expect(guideStateOf(a)).toBe(expected);
+  });
+});
+
+describe("a start refused", () => {
+  const refusal = { code: null, held: null, heldBy: null, message: "" };
+
+  it("names the program on the port, or the worktree holding the fixed ports", () => {
+    expect(actionErrorText({ ...refusal, code: "port_held", held: { port: 5173, program: "node", pid: 42 } })).toBe("Port 5173 pris par un autre programme node · pid 42 : libère-le, puis réessaie.");
+    expect(actionErrorText({ ...refusal, code: "fixed_ports_held", heldBy: { branch: null, components: ["api", "web"] } })).toContain("tenus par — (api, web)");
+  });
+
+  it("gives another failure's message, or says it is unknown", () => {
+    expect(actionErrorText({ ...refusal, message: "spawn ENOENT" })).toBe("spawn ENOENT");
+    expect(actionErrorText(refusal)).toBe("erreur inconnue");
   });
 });

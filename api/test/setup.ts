@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -633,6 +633,8 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
   const bugs = createBugsDir();
   // `session` BR-55: the attachments folder, emptied by reset().
   const attachmentsDir = mkdtempSync(join(tmpdir(), "selo-ops-attachments-"));
+  // `project` BR-74: the home folder, never the person's; its long form, as an answer gives it.
+  const homeDir = realpathSync.native(mkdtempSync(join(tmpdir(), "selo-ops-home-")));
   const restarter = createFakeRestarter();
   const estimates = createFakeRunner();
   const launcher = createFakeLauncher();
@@ -659,6 +661,7 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     pusher: pusher.pusher,
     transcriber: transcriber.transcriber,
     usageReader: usage.reader,
+    homeDir,
     folderOpener: bugs.folderOpener,
     claudeTerminal: trust.terminal,
     ...(sharedReadsMs === undefined ? {} : { sharedReadsMs }),
@@ -731,5 +734,5 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     rmSync(attachmentsDir, { recursive: true, force: true });
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, trust: trust.api, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => inOwnTurn(app.pushWatch()), restartedWatch: () => inOwnTurn(create().pushWatch()), servers: servers.api, prerequisites: prerequisites.api, serverKeeper: app.serverKeeper, lifeReminders: app.lifeReminders, vaultSync: app.vaultSync, testQueue: inOwnTurn(app.testQueue), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, trust: trust.api, bugs, attachmentsDir, homeDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => inOwnTurn(app.pushWatch()), restartedWatch: () => inOwnTurn(create().pushWatch()), servers: servers.api, prerequisites: prerequisites.api, serverKeeper: app.serverKeeper, lifeReminders: app.lifeReminders, vaultSync: app.vaultSync, testQueue: inOwnTurn(app.testQueue), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

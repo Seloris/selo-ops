@@ -14,7 +14,7 @@ import { logoOf } from "../../sessions/ui/projectLogo.ts";
 import { AppActionError, useAppActionMutation, useAppsQuery, useSaveAppSettingsMutation } from "../data/useApps.ts";
 import { AppCard } from "../ui/AppCard.tsx";
 import { AppView } from "../ui/AppView.tsx";
-import { appKey, embeddedOf, heldByText, keptOpenKey, nameOf, shownOf, type App } from "../ui/apps.ts";
+import { actionErrorText, appKey, embeddedOf, keptOpenKey, nameOf, shownOf, type App } from "../ui/apps.ts";
 import { AppsManagePanel, type AppChange } from "../ui/AppsManagePanel.tsx";
 import styles from "./AppsPage.module.css";
 
@@ -71,16 +71,7 @@ export function AppsPage() {
       const failure = e instanceof AppActionError ? e : null;
       // The session opened after the page's last read: ask now.
       if (failure?.code === "session_server" && kind === "stop") setConfirm({ app, session: "" });
-      else
-        setError(
-          key,
-          failure?.code === "port_held" && failure.held
-            ? t("servers.error.portHeld", { port: failure.held.port, program: failure.held.program ?? "?", pid: failure.held.pid ?? "?" })
-            : failure?.code === "fixed_ports_held" && failure.heldBy
-              ? // The ports were taken after the page's last read: worded as the card words them, from the refusal.
-                t("servers.checkout.heldBy", heldByText(failure.heldBy))
-              : (e instanceof Error && e.message) || t("servers.error.unknown"),
-        );
+      else setError(key, actionErrorText(failure ?? { code: null, held: null, heldBy: null, message: e instanceof Error ? e.message : "" }));
     } finally {
       setBusyKey(key, false);
     }

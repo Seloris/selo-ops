@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "./app.js";
 import { readConfig } from "./config.js";
@@ -75,6 +76,7 @@ const app = createApp({
   sessionStopper: createClaudeStopper({ bin: config.CLAUDE_BIN }),
   pusher: createWebPusher(),
   transcriber: createWhisperTranscriber(),
+  homeDir: homedir(),
   folderOpener: createSystemFolderOpener(),
   claudeTerminal: createClaudeTerminal({ bin: config.CLAUDE_BIN }),
   usageReader: createClaudeUsageReader({ readCredentials: () => readFileSync(config.claudeCredentialsFile, "utf8"), fetch: globalThis.fetch, clock: systemClock }),

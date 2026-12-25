@@ -1,0 +1,87 @@
+.browser {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.path {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+  border-radius: var(--item-radius);
+}
+
+/* Focused by code alone, to be read out: no ring. */
+.path:focus {
+  outline: none;
+}
+
+.scroll {
+  max-height: min(320px, 45vh);
+  overflow-y: auto;
+  /* Room for the rows' focus ring. */
+  padding: 3px;
+}
+
+.folder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--item-radius);
+  cursor: pointer;
+}
+
+.folder:hover {
+  background: var(--surface-2);
+}
+
+.folder:active {
+  background: color-mix(in srgb, var(--surface-2), var(--text) 8%);
+}
+
+.folder:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.folder svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}

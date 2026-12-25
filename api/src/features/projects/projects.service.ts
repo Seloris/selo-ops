@@ -19,7 +19,7 @@ const norm = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLo
 const lastSegment = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() ?? path;
 const mainRootOf = (repo: string) => repo.replace(/\/\.git\/?$/i, "");
 // As the export names its files after a root.
-const keyOf = (root: string) => root.replace(/[^A-Za-z0-9]/g, "-");
+export const keyOf = (root: string) => root.replace(/[^A-Za-z0-9]/g, "-");
 // One item per top-level bullet: the files' headers are prose.
 const countItems = (text: string | null) => (text === null ? 0 : (text.match(/^- /gm) ?? []).length);
 

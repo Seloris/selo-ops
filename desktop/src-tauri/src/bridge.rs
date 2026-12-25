@@ -1,12 +1,14 @@
 use std::ffi::OsString;
 use std::os::windows::process::CommandExt;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvError, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::{AppHandle, Manager, State, Url, Webview};
+use tauri_plugin_dialog::DialogExt;
 use tauri_winrt_notification::Toast;
 use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
 use windows::Win32::System::Registry::{RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
@@ -70,6 +72,53 @@ fn consent_value(root: HKEY, key: &str) -> Option<String> {
 pub fn mic_blocked(webview: Webview) -> Result<bool, String> {
     caller_origin(&webview)?;
     Ok(is_mic_blocked(&MIC_SWITCHES.map(|(root, tail)| consent_value(root, &format!("{MIC_CONSENT}{tail}")))))
+}
+
+// `desktop` FR-14: where the picker opens: the folder given, only when it exists on a drive; a network share is never
+// contacted (`project` BR-75), and Windows opens the picker where it last was.
+pub fn picker_start(start: &str) -> Option<PathBuf> {
+    // The full Windows path, backslashes only: the picker opens no other.
+    let folder = Path::new(start).is_absolute().then(|| std::path::absolute(start).ok()).flatten()?;
+    let is_on_a_drive = matches!(folder.components().next(), Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::Disk(_)));
+    (is_on_a_drive && folder.is_dir()).then_some(folder)
+}
+
+static IS_PICKING: AtomicBool = AtomicBool::new(false);
+
+// One picker at a time: held while it is open, given back however it ends.
+struct PickerTurn<'a>(&'a AtomicBool);
+
+impl<'a> PickerTurn<'a> {
+    fn take(is_picking: &'a AtomicBool) -> Option<Self> {
+        // Lazily: a turn built then thrown away would give the open picker's back.
+        (!is_picking.swap(true, Ordering::AcqRel)).then(|| Self(is_picking))
+    }
+}
+
+impl Drop for PickerTurn<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+// `desktop` FR-14: Windows' own folder picker over the window; None once cancelled, or while one is already open. An
+// error sends the page to its own list (`projects` FR-44). It waits on the person: never on the main thread.
+#[tauri::command]
+pub async fn pick_folder(webview: Webview, start: String) -> Result<Option<String>, String> {
+    caller_origin(&webview)?;
+    let Some(turn) = PickerTurn::take(&IS_PICKING) else { return Ok(None) };
+    tauri::async_runtime::spawn_blocking(move || {
+        let _turn = turn;
+        let mut picker = webview.dialog().file().set_parent(&webview.window());
+        if let Some(folder) = picker_start(&start) {
+            picker = picker.set_directory(folder);
+        }
+        let Some(chosen) = picker.blocking_pick_folder() else { return Ok(None) };
+        let path = chosen.into_path().map_err(|error| error.to_string())?;
+        path.into_os_string().into_string().map(Some).map_err(|_| "the folder's name is not valid Unicode".to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 // A page of Selo Ops: a path of its origin, never another host.
@@ -499,6 +548,49 @@ mod tests {
             let value = consent_value(root, &format!("{MIC_CONSENT}{tail}"));
             assert!(matches!(value.as_deref(), None | Some("Allow") | Some("Deny")), "{value:?}");
         }
+    }
+
+    #[test]
+    fn the_picker_opens_at_the_folder_given_only_when_it_is_there() {
+        let dir = std::env::temp_dir().join(format!("selo-ops-desktop-test-picker-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("notes.txt");
+        std::fs::write(&file, "").unwrap();
+        let start = |path: &Path| picker_start(&path.to_string_lossy());
+        assert_eq!(start(&dir), Some(dir.clone()));
+        assert_eq!(picker_start(&dir.to_string_lossy().replace('\\', "/")), Some(dir.clone()));
+        assert_eq!(start(&file), None);
+        assert_eq!(start(&dir.join("gone")), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_picker_opens_at_no_empty_relative_or_network_path() {
+        // `src` exists beside the tests: a relative path is refused for what it is.
+        for start in ["", "src", r"\\localhost\C$", "//localhost/C$", r"\\?\UNC\localhost\C$", r"\\.\C:\"] {
+            assert_eq!(picker_start(start), None, "{start}");
+        }
+    }
+
+    #[test]
+    fn one_picker_opens_at_a_time() {
+        let is_picking = AtomicBool::new(false);
+        let first = PickerTurn::take(&is_picking);
+        assert!(first.is_some());
+        assert!(PickerTurn::take(&is_picking).is_none());
+        // The refused click left the first one its turn.
+        assert!(PickerTurn::take(&is_picking).is_none());
+        drop(first);
+        assert!(PickerTurn::take(&is_picking).is_some());
+    }
+
+    #[test]
+    fn the_picker_is_granted_to_selo_ops_two_addresses_alone() {
+        let capability: serde_json::Value = serde_json::from_str(include_str!("../capabilities/selo-ops.json")).unwrap();
+        assert!(capability["permissions"].as_array().unwrap().contains(&"allow-pick-folder".into()));
+        assert_eq!(capability["remote"]["urls"], serde_json::json!(ORIGINS.map(|origin| format!("{origin}/*"))));
+        let local: serde_json::Value = serde_json::from_str(include_str!("../capabilities/local.json")).unwrap();
+        assert!(!local["permissions"].as_array().unwrap().contains(&"allow-pick-folder".into()));
     }
 
     #[test]

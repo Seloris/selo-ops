@@ -1,0 +1,1 @@
+- Ajouté — « Ajouter un projet » te guide jusqu'au bout : un nom, un dossier choisi avec « Parcourir… », puis une fenêtre qui suit chaque étape (confiance, setup, commit, projet listé) et propose « Reprendre » si le setup s'arrête. Une fois le projet listé, tu y démarres son agent dev et son application. ([blueprint](blueprints/2026-12-24-add-project-guide.md))

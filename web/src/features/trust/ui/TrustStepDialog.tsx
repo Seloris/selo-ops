@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
+import { useFocusReturn } from "../../../shared/lib/useFocusReturn.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
@@ -44,15 +45,19 @@ export function TrustStepDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const keepOpener = useFocusReturn();
   const titleId = useId();
   const [copyState, setCopyState] = useState<"idle" | "copied" | "blocked">("idle");
 
   useEffect(() => {
     const dialog = ref.current;
     // Guarded: StrictMode runs effects twice, and showModal() throws on an open dialog.
-    if (dialog && !dialog.open) dialog.showModal();
+    if (dialog && !dialog.open) {
+      keepOpener();
+      dialog.showModal();
+    }
     titleRef.current?.focus();
-  }, []);
+  }, [keepOpener]);
 
   const command = terminal !== null && !terminal.isOpened ? terminal.command : null;
   const canRetry = isAgain || terminal !== null || loadError !== null || error !== null;

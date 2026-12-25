@@ -8,7 +8,7 @@ export interface ToastState {
   title: string;
   hint?: string;
   tone?: "done" | "warn";
-  // projects FR-29, FR-41: « Voir la session » of a setup or an update launched.
+  // projects FR-41: « Voir la session » of an update launched.
   sessionId?: string;
 }
 

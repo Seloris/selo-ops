@@ -11,7 +11,7 @@ What holds for Selo Ops as a Windows app of its own on the host machine, whateve
 
 ## Business rules
 
-- **BR-01** — Only the pages of Selo Ops' own local addresses may drive the app's badge, its notifications, its update, its mode and its keeping Windows awake (BR-07), so that no other page can.
+- **BR-01** — Only the pages of Selo Ops' own local addresses may drive the app's badge, its notifications, its update, its mode, its keeping Windows awake (BR-07) and its folder picker (FR-14), so that no other page can.
 - **BR-02** — The app runs only the newest installer of its own checkout's `dist/`, and only when it is newer than itself (`app` BR-01), chosen by the app, never named by the page, so that no page can make it run another program.
 - **BR-03** — In « Build », the app serves Selo Ops on a port reserved for it, which no dev slot, demo or test suite of the project ever takes, so that the host's own instance is never mistaken for a worktree's run; the agents it launches call it there, and a dev API of the same checkout, sharing its data, does not start while it runs.
 - **BR-04** — Whatever the mode, the app serves Selo Ops on a second port reserved for it, 3901, the built interface in « Build », the project's dev front in « Dev » with the dev API on another, 3902, both outside every dev slot, demo and test suite of the project and distinct from « Build »'s 3900 (BR-03), so that the address the phone reaches through `tailscale serve` never changes with the mode nor collides with a worktree's run, and the phone loads the built interface.
@@ -34,6 +34,7 @@ What holds for Selo Ops as a Windows app of its own on the host machine, whateve
 - **FR-11** — In the app's window alone, « Réglages » (`app` FR-08) opens on the section « App de bureau »: « Mode » « Build · Dev », the current mode selected; a click on the other switches at once, as the tray menu's « Mode » does (FR-04), no « Enregistrer » needed; the mode stays the app's own setting, never in Claude Code's settings file (`settings` BR-01).
 - **FR-12** — In the app's window, a click on a claude.ai artifact's link (sessions-live FR-146) opens the artifact in the system's default browser, where the person is already signed in to claude.ai, and a click on a link to an address of this machine (an app's « Ouvrir dans le navigateur », `apps` FR-03, a server's or a service's URL, `servers` FR-03, FR-10, and Selo Ops' own pages opened in a new tab, such as the help or an attachment) opens it there too; never in a window of the app (BR-05).
 - **FR-13** — In the app's window, a dictation whose microphone cannot open (`app` FR-20) while Windows blocks the microphone (for the device, for the user or for desktop apps) says under the field « Windows bloque le micro pour les applications de bureau : ouvre Paramètres › Confidentialité et sécurité › Microphone. » instead of `app` FR-20's microphone message; any other failure, and any browser, keeps `app` FR-20's message.
+- **FR-14** — In the app's window, « Parcourir… » (`projects` FR-44) opens Windows' own folder picker over the window, at the folder given when it exists; the folder chosen fills the field, a cancel changes nothing, and a second click while it is open opens no other.
 
 ## Non-goals
 

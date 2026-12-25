@@ -3,6 +3,11 @@ export const projectsKeys = {
   list: () => [...projectsKeys.all, "list"] as const,
   // projects FR-28: what a folder of this machine is, outside the list's key.
   folder: (path: string) => [...projectsKeys.all, "folder", path] as const,
+  // projects FR-28: the parent folder proposed for a new project (`project` BR-74).
+  newProjectParent: () => [...projectsKeys.all, "newProjectParent"] as const,
+  // projects FR-45: the adds followed (`project` BR-76); FR-46: their resumes, a mutation's key.
+  setups: () => [...projectsKeys.all, "setups"] as const,
+  setupResume: ["projects", "setupResume"] as const,
   // projects FR-42: what an add needs on this machine, for its folder (empty: none); null while the window is closed.
   prerequisites: (path: string | null) => [...projectsKeys.allPrerequisites(), path] as const,
   allPrerequisites: () => [...projectsKeys.all, "prerequisites"] as const,

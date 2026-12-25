@@ -147,6 +147,13 @@
   margin-left: auto;
 }
 
+/* projects FR-47: as .update. */
+.finish {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+}
+
 .seloKey {
   color: var(--text-muted);
 }

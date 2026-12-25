@@ -7080,11 +7080,15 @@
           },
           "kind": {
             "$ref": "#/components/schemas/FolderKind"
+          },
+          "isInRepo": {
+            "type": "boolean"
           }
         },
         "required": [
           "path",
-          "kind"
+          "kind",
+          "isInRepo"
         ]
       },
       "FolderKind": {
@@ -7096,6 +7100,47 @@
           "git",
           "attached",
           "detached"
+        ]
+      },
+      "FolderList": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "path"
+              ]
+            }
+          },
+          "isCut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "parent",
+          "folders",
+          "isCut"
         ]
       },
       "AddedProject": {
@@ -7126,12 +7171,16 @@
               "string",
               "null"
             ]
+          },
+          "setupId": {
+            "type": "string"
           }
         },
         "required": [
           "outcome",
           "session",
-          "projectId"
+          "projectId",
+          "setupId"
         ]
       },
       "AddProject": {
@@ -7167,6 +7216,185 @@
           "path",
           "kind",
           "mode",
+          "isAutoMode"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectSetupsResponse": {
+        "type": "object",
+        "properties": {
+          "setups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSetup"
+            }
+          }
+        },
+        "required": [
+          "setups"
+        ]
+      },
+      "ProjectSetup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "setup",
+              "rescanned"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "attached",
+              "detached"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetupStep"
+            }
+          },
+          "session": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/components/schemas/SessionState"
+              },
+              "question": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "permissionTool": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "state",
+              "question",
+              "permissionTool"
+            ]
+          },
+          "canResume": {
+            "type": "boolean"
+          },
+          "projectId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "devAgentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "folder",
+          "kind",
+          "mode",
+          "startedAt",
+          "steps",
+          "session",
+          "canResume",
+          "projectId",
+          "devAgentId"
+        ]
+      },
+      "SetupStep": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "folder",
+              "trust",
+              "setup",
+              "commit",
+              "listed",
+              "devAgent"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/SetupState"
+          }
+        },
+        "required": [
+          "step",
+          "state"
+        ]
+      },
+      "SetupState": {
+        "type": "string",
+        "enum": [
+          "done",
+          "working",
+          "waiting",
+          "stopped",
+          "todo",
+          "deferred"
+        ]
+      },
+      "ResumedProjectSetup": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "resumed",
+              "started"
+            ]
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "sessionId"
+        ]
+      },
+      "ResumeProjectSetup": {
+        "type": "object",
+        "properties": {
+          "isAutoMode": {
+            "type": "boolean"
+          },
+          "isQuotaOverride": {
+            "type": "boolean"
+          }
+        },
+        "required": [
           "isAutoMode"
         ],
         "additionalProperties": false
@@ -18203,8 +18431,18 @@
               }
             }
           },
+          "403": {
+            "description": "A folder or a drive that cannot be read, or a share that does not answer (folder_unreadable): nothing written",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), a prerequisite of this add missing on the machine (prerequisites_missing), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder and its git init kept, the same add sent again as an existing folder going on from there",
+            "description": "A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), its setup starting, at work or waiting for the person (setup_running), a prerequisite of this add missing on the machine (prerequisites_missing), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder, its git init and its follow kept, the same add sent again as an existing folder going on from there",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19986,7 +20224,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The folder's kind",
+            "description": "The folder's kind, and whether it lies, or would lie, in a git repository",
             "content": {
               "application/json": {
                 "schema": {
@@ -19997,6 +20235,16 @@
           },
           "400": {
             "description": "No path",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A folder or a drive that cannot be read, or a share that does not answer (folder_unreadable)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20034,6 +20282,211 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/v1/folders": {
+      "get": {
+        "summary": "The folders of one folder of this machine, by their names alone, 500 at most, to choose one: the folder proposed for a new project without `path`, the drives with an empty one",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "required": false,
+            "name": "path",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The folders, sorted by name, links to a folder included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A path too long",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A folder that cannot be read (folder_unreadable)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A folder that does not exist (folder_missing)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A path not absolute (path_not_absolute), a network share's, never contacted (network_path), or a file (not_a_folder)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/project-setups": {
+      "get": {
+        "summary": "The adds of a project followed step by step, newest first, each step read from the disk, git, the sessions and the export",
+        "responses": {
+          "200": {
+            "description": "The adds followed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSetupsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/project-setups/{id}/resume": {
+      "post": {
+        "summary": "Go on with a setup that stopped: its session resumed while it takes a reply, else a new setup session in the same folder and mode",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeProjectSetup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The session resumed or started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumedProjectSetup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An invalid body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such add followed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A setup of that folder starting, at work or waiting for the person (setup_running), done (setup_done), or written with only its commit left and a session that takes no reply (commit_left), a prerequisite of a new session missing on the machine (prerequisites_missing), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride for a new session (quota_near), a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`), or a reply its session refuses (as POST /v1/sessions/{id}/reply): nothing started",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The folder is gone (folder_missing)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found (claude_not_found), or failed to start or resume the session (launch_failed, reply_failed, reply_copy)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return within 30 s (launch_timeout, reply_timeout)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/project-setups/{id}": {
+      "delete": {
+        "summary": "Stop following an add: its folder and its session stay as they are",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No longer followed, whether it was or not"
           }
         }
       }

@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { BranchIcon, GearIcon } from "../../../shared/ui/icons.tsx";
+import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SpecChip } from "../../../shared/ui/SpecKind.tsx";
 import { VersionCompare } from "../../../shared/ui/VersionCompare.tsx";
@@ -12,26 +14,35 @@ import styles from "./ProjectCards.module.css";
 
 // projects FR-02: one card per project; FR-30: its gear, beside the card's button, opens its « Réglages du projet » (FR-31); FR-40:
 // its « selo » line, its selo version against the developed selo-flow (`developedFlow`, null when unknown); FR-41: its
-// update when « En retard ».
+// update when « En retard »; FR-47: `lead`, the cards of the adds under way, before them, and « Finir l'ajout » of an add
+// left unfinished.
 export function ProjectCards({
   projects,
   developedFlow,
   liveOf,
   updateOf,
+  lead,
+  isAddOpen,
   onOpen,
   onOpenSettings,
   onUpdate,
+  onFinishAdd,
 }: {
   projects: ProjectOverview[];
   developedFlow: string | null;
   liveOf: (p: ProjectOverview) => LiveItem[];
   updateOf: (p: ProjectOverview) => SeloUpdateView;
+  // List items.
+  lead?: ReactNode;
+  isAddOpen: (p: ProjectOverview) => boolean;
   onOpen: (id: string) => void;
   onOpenSettings: (id: string) => void;
   onUpdate: (p: ProjectOverview) => void;
+  onFinishAdd: (p: ProjectOverview) => void;
 }) {
   return (
     <ul className={styles.grid}>
+      {lead}
       {projects.map((p) => {
         const live = liveOf(p);
         const selo = versionCompareOf(p.seloVersion, developedFlow);
@@ -87,6 +98,13 @@ export function ProjectCards({
                 </span>
               )}
             </div>
+            {isAddOpen(p) && (
+              <div className={styles.finish}>
+                <Button size="sm" aria-label={t("projects.setup.card.finishOf", { project: p.name })} onClick={() => onFinishAdd(p)}>
+                  {t("projects.setup.card.finish")}
+                </Button>
+              </div>
+            )}
             <span className={styles.gear}>
               <IconButton label={t("projects.settings.open")} onClick={() => onOpenSettings(p.id)}>
                 <GearIcon />

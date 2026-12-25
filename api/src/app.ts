@@ -44,6 +44,8 @@ import { pushRoutes } from "./features/push/push.routes.js";
 import { createPushService } from "./features/push/push.service.js";
 import { addProjectRoutes, landRoutes, projectsRoutes } from "./features/projects/projects.routes.js";
 import { createProjectAddService } from "./features/projects/projects.add.js";
+import { createFolderService, createNewProjectParentStore } from "./features/projects/projects.folders.js";
+import { createProjectSetupService } from "./features/projects/projects.setups.js";
 import { createSeloUpdateService, createSeloUpdateStore } from "./features/projects/projects.update.js";
 import { createProjectScanner, type ProjectScanner } from "./features/projects/projects.scanner.js";
 import { createSeloFeedManifestReader, createSettingsOverviewService, type SettingsOverviewService } from "./features/projects/projects.settings.js";
@@ -163,6 +165,8 @@ export interface AppContext {
   transcriber: Transcriber;
   // Reads the account's usage quotas (sessions-live FR-104): Claude's usage endpoint in the server, a fake in the tests and the demo.
   usageReader: UsageReader;
+  // `project` BR-74: the last folder proposed for a new project; the person's home in the server, a temporary one elsewhere.
+  homeDir: string;
   // Opens the bug list's folder (`workbench` FR-06): the system's file explorer in the server, a fake in the tests and the demo.
   folderOpener: FolderOpener;
   // `app` FR-47: « Ouvrir Claude Code ici », a terminal window of the machine in the server, a fake in the tests and the demo.
@@ -222,7 +226,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, folderOpener, claudeTerminal, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, settlePoll, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), prerequisiteTools, settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, homeDir, folderOpener, claudeTerminal, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, settlePoll, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), prerequisiteTools, settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -481,7 +485,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(launchesRoutes({ launches }));
   const prerequisites = createPrerequisiteService({ tools: prerequisiteTools, plugins: createSeloPluginReader({ pluginsFile: claudePluginsFile, settingsFile: claudeSettingsFile, mainCheckout: mainOf(bugMonitor.root) }) });
   app.use(prerequisitesRoutes({ prerequisites }));
-  app.use(addProjectRoutes({ adds: createProjectAddService({ projects, launches, prerequisites, git: createGitDiffReader(), scanner: projectScanner }), updates: createSeloUpdateService({ projects, sessions, launches, pluginVersions, installedFor: (root) => pluginOf(claudePluginsFile, root)?.version ?? null, isLandingRunning, updates: seloUpdates }) }));
+  const newProjectParents = createNewProjectParentStore(appSettings);
+  const projectSetups = createProjectSetupService({ appSettings, projects, sessions, launches, prerequisites, git: createGitDiffReader(), clock });
+  app.use(addProjectRoutes({ adds: createProjectAddService({ projects, launches, prerequisites, git: createGitDiffReader(), scanner: projectScanner, parents: newProjectParents, setups: projectSetups }), setups: projectSetups, folders: createFolderService({ projects, parents: newProjectParents, homeDir }), updates: createSeloUpdateService({ projects, sessions, launches, pluginVersions, installedFor: (root) => pluginOf(claudePluginsFile, root)?.version ?? null, isLandingRunning, updates: seloUpdates }) }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_EVENTS_REMINDER }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld, sheetParts: (projectId, sheet) => readSheetParts(projects.rootOf(projectId), sheet), startLaunch: (orchestratorId, args) => launches.startHeld(orchestratorId, args), settlePoll });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, notes: sessionNotes, parents: sessionParents, orchestrators: sessionOrchestrators, nextLaunches: sessionNextLaunches, orchestratorEvents, bugs, notify: push, sessions, assertCheckoutFree: testQueue.assertCheckoutFree, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });

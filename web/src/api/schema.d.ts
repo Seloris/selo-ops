@@ -5496,7 +5496,16 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), a prerequisite of this add missing on the machine (prerequisites_missing), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder and its git init kept, the same add sent again as an existing folder going on from there */
+                /** @description A folder or a drive that cannot be read, or a share that does not answer (folder_unreadable): nothing written */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), its setup starting, at work or waiting for the person (setup_running), a prerequisite of this add missing on the machine (prerequisites_missing), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder, its git init and its follow kept, the same add sent again as an existing folder going on from there */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7272,7 +7281,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The folder's kind */
+                /** @description The folder's kind, and whether it lies, or would lie, in a git repository */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7283,6 +7292,15 @@ export interface paths {
                 };
                 /** @description No path */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A folder or a drive that cannot be read, or a share that does not answer (folder_unreadable) */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7322,6 +7340,248 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The folders of one folder of this machine, by their names alone, 500 at most, to choose one: the folder proposed for a new project without `path`, the drives with an empty one */
+        get: {
+            parameters: {
+                query?: {
+                    path?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The folders, sorted by name, links to a folder included */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FolderList"];
+                    };
+                };
+                /** @description A path too long */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A folder that cannot be read (folder_unreadable) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A folder that does not exist (folder_missing) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A path not absolute (path_not_absolute), a network share's, never contacted (network_path), or a file (not_a_folder) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/project-setups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The adds of a project followed step by step, newest first, each step read from the disk, git, the sessions and the export */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The adds followed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectSetupsResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/project-setups/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Go on with a setup that stopped: its session resumed while it takes a reply, else a new setup session in the same folder and mode */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ResumeProjectSetup"];
+                };
+            };
+            responses: {
+                /** @description The session resumed or started */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResumedProjectSetup"];
+                    };
+                };
+                /** @description An invalid body */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such add followed */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A setup of that folder starting, at work or waiting for the person (setup_running), done (setup_done), or written with only its commit left and a session that takes no reply (commit_left), a prerequisite of a new session missing on the machine (prerequisites_missing), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride for a new session (quota_near), a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`), or a reply its session refuses (as POST /v1/sessions/{id}/reply): nothing started */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The folder is gone (folder_missing) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found), or failed to start or resume the session (launch_failed, reply_failed, reply_copy) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not return within 30 s (launch_timeout, reply_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/project-setups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop following an add: its folder and its session stay as they are */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No longer followed, whether it was or not */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -14661,14 +14921,25 @@ export interface components {
         FolderCheck: {
             path: string;
             kind: components["schemas"]["FolderKind"];
+            isInRepo: boolean;
         };
         /** @enum {string} */
         FolderKind: "missing" | "empty" | "plain" | "git" | "attached" | "detached";
+        FolderList: {
+            path: string;
+            parent: string | null;
+            folders: {
+                name: string;
+                path: string;
+            }[];
+            isCut: boolean;
+        };
         AddedProject: {
             /** @enum {string} */
             outcome: "setup" | "rescanned";
             session: components["schemas"]["LaunchedSession"] & (Record<string, never> | null);
             projectId: string | null;
+            setupId: string;
         };
         AddProject: {
             path: string;
@@ -14676,6 +14947,45 @@ export interface components {
             kind: "new" | "existing";
             /** @enum {string} */
             mode: "attached" | "detached";
+            isAutoMode: boolean;
+            isQuotaOverride?: boolean;
+        };
+        ProjectSetupsResponse: {
+            setups: components["schemas"]["ProjectSetup"][];
+        };
+        ProjectSetup: {
+            id: string;
+            folder: string;
+            /** @enum {string} */
+            kind: "setup" | "rescanned";
+            /** @enum {string} */
+            mode: "attached" | "detached";
+            /** Format: date-time */
+            startedAt: string;
+            steps: components["schemas"]["SetupStep"][];
+            session: {
+                id: string;
+                state: components["schemas"]["SessionState"];
+                question: string | null;
+                permissionTool: string | null;
+            } | null;
+            canResume: boolean;
+            projectId: string | null;
+            devAgentId: string | null;
+        };
+        SetupStep: {
+            /** @enum {string} */
+            step: "folder" | "trust" | "setup" | "commit" | "listed" | "devAgent";
+            state: components["schemas"]["SetupState"];
+        };
+        /** @enum {string} */
+        SetupState: "done" | "working" | "waiting" | "stopped" | "todo" | "deferred";
+        ResumedProjectSetup: {
+            /** @enum {string} */
+            outcome: "resumed" | "started";
+            sessionId: string | null;
+        };
+        ResumeProjectSetup: {
             isAutoMode: boolean;
             isQuotaOverride?: boolean;
         };

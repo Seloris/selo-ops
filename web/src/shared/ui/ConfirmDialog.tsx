@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { useFocusReturn } from "../lib/useFocusReturn.ts";
 import { Button } from "./Button.tsx";
 import styles from "./ConfirmDialog.module.css";
 import { ErrorMessage } from "./ErrorMessage.tsx";
@@ -35,6 +36,7 @@ export function ConfirmDialog({
   choices?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const keepOpener = useFocusReturn();
   // One id per dialog: a page may hold several.
   const titleId = useId();
 
@@ -42,8 +44,10 @@ export function ConfirmDialog({
     const dialog = ref.current;
     if (!dialog) return;
     // Guarded: StrictMode runs effects twice, and showModal() throws on an open dialog.
-    if (isOpen && !dialog.open) dialog.showModal();
-    else if (!isOpen && dialog.open) dialog.close();
+    if (isOpen && !dialog.open) {
+      keepOpener();
+      dialog.showModal();
+    } else if (!isOpen && dialog.open) dialog.close();
   });
 
   return (

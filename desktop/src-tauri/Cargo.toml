@@ -15,6 +15,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-deep-link = "2"
+# Windows' folder picker (`desktop` FR-14), called from Rust alone: the page is granted none of its own commands.
+tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 # The Tauri organisation's Windows toasts, used by its notification plugin, which exposes no click on desktop (`desktop` FR-06).
 tauri-winrt-notification = "0.8"

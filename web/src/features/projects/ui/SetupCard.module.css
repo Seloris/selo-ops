@@ -1,0 +1,35 @@
+.card {
+  composes: item from "./ProjectCards.module.css";
+}
+
+.kind {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.name {
+  font-size: 1.12em;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.path {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}

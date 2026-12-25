@@ -31,6 +31,9 @@ const seloFeed = (() => {
   return path;
 })();
 
+// A loaded machine takes over `waitFor`'s own second to reach the launch; given up on, it would hold its folder for the tests after.
+const SLOW_START = { timeout: 10_000 };
+
 describe("« Ajouter un projet »", () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
 
@@ -99,6 +102,19 @@ describe("« Ajouter un projet »", () => {
       expect(kinds).toEqual(["missing", "empty", "plain", "git", "attached", "detached", "detached"]);
     });
 
+    it("says whether a folder lies in a repository, or would once created", async () => {
+      // Arrange
+      const inRepo = repo("holder");
+
+      // Act
+      const [free, missing, itself] = await Promise.all([check(join(codeDir(), "free")), check(join(inRepo, "apps", "shop")), check(inRepo)]);
+
+      // Assert
+      expect(folderCheckSchema.parse(free.body)).toMatchObject({ kind: "missing", isInRepo: false });
+      expect(folderCheckSchema.parse(missing.body)).toMatchObject({ kind: "missing", isInRepo: true });
+      expect(folderCheckSchema.parse(itself.body)).toMatchObject({ kind: "git", isInRepo: true });
+    });
+
     it("refuses a relative path, a file and a folder whose repository is listed", async () => {
       // Arrange
       const file = join(folder("files"), "a.txt");
@@ -116,6 +132,20 @@ describe("« Ajouter un projet »", () => {
     });
   });
 
+  // No share is contacted: the system refuses the path itself, as it does one that does not answer.
+  it.runIf(process.platform === "win32")("says a share or a drive it cannot read is so, checked or added, writing nothing", async () => {
+    // Arrange
+    await turnCliOn();
+    const share = "\\\\?\\UNC\\";
+    const drive = [..."QRSTUVWXYZ"].map((letter) => `${letter}:\\`).find((d) => !existsSync(d)) ?? "";
+
+    // Act
+    const refused = await Promise.all([check(`${drive}app`), check(share), add({ path: share }), add({ path: `${drive}app`, kind: "new" })]);
+
+    // Assert
+    expect(refused.map((res) => [res.status, codeOf(res)])).toEqual(refused.map(() => [403, "folder_unreadable"]));
+  });
+
   describe("POST /v1/projects", () => {
     it("creates a new project's folder, runs git init on main and starts its setup session", async () => {
       // Arrange
@@ -127,7 +157,7 @@ describe("« Ajouter un projet »", () => {
 
       // Assert
       expect(res.status).toBe(201);
-      expect(addedProjectSchema.parse(res.body)).toEqual({ outcome: "setup", session: { id: "bg-1234", sessionId: LAUNCHED_SESSION_ID, name: "app · setup selo", folder: path }, projectId: null });
+      expect(addedProjectSchema.parse(res.body)).toEqual({ outcome: "setup", session: { id: "bg-1234", sessionId: LAUNCHED_SESSION_ID, name: "app · setup selo", folder: path }, projectId: null, setupId: rootKeyOf(path) });
       expect(branchOf(path)).toBe("refs/heads/main");
       expect(ctx.launches).toEqual([{ cwd: path, name: "app · setup selo", command: "/selo-flow:setup", isAutoMode: true, model: "opus" }]);
     });
@@ -257,7 +287,7 @@ describe("« Ajouter un projet »", () => {
 
       // Act
       const first = add({ path, kind: "new" }).then((res) => res);
-      await vi.waitFor(() => expect(ctx.launches).toHaveLength(1));
+      await vi.waitFor(() => expect(ctx.launches).toHaveLength(1), SLOW_START);
       const second = await add({ path, kind: "new" });
       finish({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID });
       const firstRes = await first;
@@ -330,8 +360,8 @@ describe("« Ajouter un projet »", () => {
 
       // Assert
       expect(one.status).toBe(201);
-      expect(addedProjectSchema.parse(one.body)).toEqual({ outcome: "rescanned", session: null, projectId: rootKeyOf(slash(attached)) });
-      expect(addedProjectSchema.parse(two.body)).toEqual({ outcome: "rescanned", session: null, projectId: rootKeyOf(slash(detached)) });
+      expect(addedProjectSchema.parse(one.body)).toEqual({ outcome: "rescanned", session: null, projectId: rootKeyOf(slash(attached)), setupId: rootKeyOf(attached) });
+      expect(addedProjectSchema.parse(two.body)).toEqual({ outcome: "rescanned", session: null, projectId: rootKeyOf(slash(detached)), setupId: rootKeyOf(detached) });
       expect(ctx.launches).toEqual([]);
     });
 

@@ -24,7 +24,7 @@ src-tauri/
   Cargo.toml
   build.rs                the app manifest: its commands callable only where a capability grants them
   tauri.conf.json         the window (built by lib.rs, for its new-window and permission handlers), the bundle (msi), the plugins' settings, `withGlobalTauri`
-  capabilities/           `selo-ops.json`: what the remote page may call, `set_badge`, `notify`, `install_update`, `set_mode`, `mic_blocked` (Windows' microphone switches, `desktop` FR-13), `keep_awake` (a 5 min lease, `desktop` BR-07) and Tauri's app version, for Selo Ops' local addresses only (`desktop` BR-01); `local.json`: `retry` for the start page
+  capabilities/           `selo-ops.json`: what the remote page may call, `set_badge`, `notify`, `install_update`, `set_mode`, `mic_blocked` (Windows' microphone switches, `desktop` FR-13), `keep_awake` (a 5 min lease, `desktop` BR-07), `pick_folder` (Windows' folder picker, `desktop` FR-14; the dialog plugin's own commands are granted to no page) and Tauri's app version, for Selo Ops' local addresses only (`desktop` BR-01); `local.json`: `retry` for the start page
   icons/                  the app's icons at rest (`icon.svg` of `../web/public` above 32 px; `32x32.png` and the `.ico`'s 16 to 32 px layers from `favicon-idle.svg`), and `tray-{look}.png`, the four looks at 32 px from `favicon-{look}.svg`, embedded for the tray and the window; all rebuilt by `node scripts/icons.mjs` after a change of those drawings, never by a bare `npx tauri icon`, which would put the full drawing in the small layers; the taskbar's badge is drawn in code
   src/
     main.rs               entry point, calls lib::run
@@ -37,7 +37,7 @@ The layers, in the order a stage implements them: `config` (`tauri.conf.json`, c
 ## Conventions
 
 - **Rust stable**, edition 2021, `clippy` clean with `-D warnings`; no `unwrap()` or `expect()` on a path that can fail at run time (a missing Node, a port taken): the error reaches the window (`desktop` FR-08). `expect` only for what the build guarantees (an embedded icon).
-- **Official plugins only** (`tauri-plugin-*` of the Tauri organisation); a new crate is a Technical default.
+- **Official plugins only** (`tauri-plugin-*` of the Tauri organisation); a new crate is a Technical default. The dialog plugin replaces the page's `window.alert` and `window.confirm` with commands granted to no page: the web uses its own dialogs, never those two.
 - **The page is remote:** whatever it sends a command is checked again in Rust (a count is a number, a URL stays on Selo Ops' origin); the capability names the origins, never a wildcard host.
 - **What the app starts, it stops:** every child process is kept with its whole tree and stopped on quit, on a mode switch and on a restart; a server found running is never stopped.
 - **Windows first:** the target is the host machine on Windows 11; code for another OS is not written until asked.

@@ -4,7 +4,7 @@ import { registry } from "../../shared/openapi.js";
 import { attachedFileSchema, attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { launchedSessionSchema } from "../launches/launches.schema.js";
 import { BLUEPRINT_STATES } from "../sessions/sessions.export.js";
-import { testChoiceBodySchema, testChoiceSchema } from "../sessions/sessions.schema.js";
+import { sessionStateSchema, testChoiceBodySchema, testChoiceSchema } from "../sessions/sessions.schema.js";
 import { entryReviewSchema, trainWorktreesSchema, WORKTREE_NAME } from "./projects.landings.js";
 import { TEST_STATES } from "./projects.table.js";
 
@@ -444,7 +444,27 @@ export type PrFilesResponse = z.infer<typeof prFilesResponseSchema>;
 export const folderKindSchema = z.enum(["missing", "empty", "plain", "git", "attached", "detached"]).meta({ id: "FolderKind" });
 const folderPathSchema = z.string().trim().min(1).max(1_000);
 export const folderCheckQuerySchema = z.object({ path: folderPathSchema });
-export const folderCheckSchema = z.object({ path: z.string(), kind: folderKindSchema }).meta({ id: "FolderCheck" });
+export const folderCheckSchema = z
+  .object({
+    path: z.string(),
+    kind: folderKindSchema,
+    // In a git repository; for a missing folder, its nearest existing parent: no new project there (BR-30).
+    isInRepo: z.boolean(),
+  })
+  .meta({ id: "FolderCheck" });
+// `project` BR-75: absent, the folder proposed for a new project (BR-74); empty, the top: Windows' drives.
+export const folderListQuerySchema = z.object({ path: z.string().trim().max(1_000).optional() });
+export const folderListSchema = z
+  .object({
+    // Empty for the list of drives.
+    path: z.string(),
+    // The `path` to ask to go up, empty for the list of drives; null at the top.
+    parent: z.string().nullable(),
+    folders: z.array(z.object({ name: z.string(), path: z.string() })),
+    // More folders than the 500 given.
+    isCut: z.boolean(),
+  })
+  .meta({ id: "FolderList" });
 export const addProjectSchema = z
   .strictObject({
     path: folderPathSchema,
@@ -466,8 +486,50 @@ export const addedProjectSchema = z
     session: launchedSessionSchema.nullable(),
     // The project listed once rescanned; null for a setup, listed once its manifest is written (BR-04).
     projectId: z.string().nullable(),
+    // `project` BR-76: the add followed, as `GET /v1/project-setups` gives it.
+    setupId: z.string(),
   })
   .meta({ id: "AddedProject" });
+// `project` BR-76: `deferred`, « Confiance » of a project rescanned: asked at its first launch, nothing to wait for.
+export const setupStateSchema = z.enum(["done", "working", "waiting", "stopped", "todo", "deferred"]).meta({ id: "SetupState" });
+export const setupStepSchema = z.object({ step: z.enum(["folder", "trust", "setup", "commit", "listed", "devAgent"]), state: setupStateSchema }).meta({ id: "SetupStep" });
+export const projectSetupSchema = z
+  .object({
+    // The folder's path as a project's id is made: every character but letters and digits a dash.
+    id: z.string(),
+    folder: z.string(),
+    // A setup session started, or a selo project only rescanned.
+    kind: z.enum(["setup", "rescanned"]),
+    mode: z.enum(["attached", "detached"]),
+    startedAt: z.iso.datetime(),
+    // All six, in the order of the guide; `folder` reads `stopped` once the folder is gone.
+    steps: z.array(setupStepSchema),
+    // The setup's session: what it waits for, and the one « Répondre » and « Voir la session » open.
+    session: z.object({ id: z.string(), state: sessionStateSchema, question: z.string().nullable(), permissionTool: z.string().nullable() }).nullable(),
+    // `project` BR-77: « Reprendre » goes on, the CLI mode aside.
+    canResume: z.boolean(),
+    // The project once Selo Ops lists it, and its recorded dev agent (`dev-agent` BR-01).
+    projectId: z.string().nullable(),
+    devAgentId: z.string().nullable(),
+  })
+  .meta({ id: "ProjectSetup" });
+export const projectSetupsResponseSchema = z.object({ setups: z.array(projectSetupSchema) }).meta({ id: "ProjectSetupsResponse" });
+export const projectSetupParamsSchema = z.object({ id: z.string().min(1).max(1_000) });
+export const resumeProjectSetupSchema = z
+  .strictObject({
+    // sessions-live FR-61's « Mode auto », as the browser last remembered it, for a new setup session.
+    isAutoMode: z.boolean(),
+    // `session` BR-68: the person's « lancer quand même ».
+    isQuotaOverride: z.boolean().optional(),
+  })
+  .meta({ id: "ResumeProjectSetup" });
+export const resumedProjectSetupSchema = z
+  .object({
+    // `project` BR-77: its session resumed, or a new setup session started.
+    outcome: z.enum(["resumed", "started"]),
+    sessionId: z.string().nullable(),
+  })
+  .meta({ id: "ResumedProjectSetup" });
 // `project` BR-44: the update of a project « En retard ».
 export const seloUpdateSchema = z
   .strictObject({
@@ -480,8 +542,14 @@ export const seloUpdateSchema = z
 export type SeloUpdate = z.infer<typeof seloUpdateSchema>;
 export type FolderKind = z.infer<typeof folderKindSchema>;
 export type FolderCheck = z.infer<typeof folderCheckSchema>;
+export type FolderList = z.infer<typeof folderListSchema>;
 export type AddProject = z.infer<typeof addProjectSchema>;
 export type AddedProject = z.infer<typeof addedProjectSchema>;
+export type SetupState = z.infer<typeof setupStateSchema>;
+export type SetupStep = z.infer<typeof setupStepSchema>;
+export type ProjectSetup = z.infer<typeof projectSetupSchema>;
+export type ResumeProjectSetup = z.infer<typeof resumeProjectSetupSchema>;
+export type ResumedProjectSetup = z.infer<typeof resumedProjectSetupSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -840,11 +908,26 @@ registry.registerPath({
   summary: "What a folder of this machine is, for « Ajouter un projet »: absent, empty, in no repository, in a repository with no selo manifest, or a selo project attached or detached",
   request: { query: folderCheckQuerySchema },
   responses: {
-    200: { description: "The folder's kind", content: { "application/json": { schema: folderCheckSchema } } },
+    200: { description: "The folder's kind, and whether it lies, or would lie, in a git repository", content: { "application/json": { schema: folderCheckSchema } } },
     400: problem("No path"),
+    403: problem("A folder or a drive that cannot be read, or a share that does not answer (folder_unreadable)"),
     409: problem("A folder whose repository Selo Ops already lists as a project (already_listed)"),
     422: problem("A path not absolute (path_not_absolute), or a file (not_a_folder)"),
     502: problem("git could not read the folder (git_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/folders",
+  summary: "The folders of one folder of this machine, by their names alone, 500 at most, to choose one: the folder proposed for a new project without `path`, the drives with an empty one",
+  request: { query: folderListQuerySchema },
+  responses: {
+    200: { description: "The folders, sorted by name, links to a folder included", content: { "application/json": { schema: folderListSchema } } },
+    400: problem("A path too long"),
+    403: problem("A folder that cannot be read (folder_unreadable)"),
+    404: problem("A folder that does not exist (folder_missing)"),
+    422: problem("A path not absolute (path_not_absolute), a network share's, never contacted (network_path), or a file (not_a_folder)"),
   },
 });
 
@@ -856,10 +939,46 @@ registry.registerPath({
   responses: {
     201: { description: "The setup session started, or the project rescanned", content: { "application/json": { schema: addedProjectSchema } } },
     400: problem("An invalid body, or a new project asked detached"),
-    409: problem("A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), a prerequisite of this add missing on the machine (prerequisites_missing), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder and its git init kept, the same add sent again as an existing folder going on from there"),
+    403: problem("A folder or a drive that cannot be read, or a share that does not answer (folder_unreadable): nothing written"),
+    409: problem("A folder whose repository Selo Ops already lists (already_listed), the same folder being added (add_in_progress), its setup starting, at work or waiting for the person (setup_running), a prerequisite of this add missing on the machine (prerequisites_missing), « Lancer les sessions en CLI » off while a setup session is needed (cli_launch_off), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near): nothing written; or a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`): the folder, its git init and its follow kept, the same add sent again as an existing folder going on from there"),
     422: problem("A path not absolute (path_not_absolute), a file (not_a_folder), an existing folder absent (folder_missing), a new project's folder not empty or in a repository (folder_not_new), a detached project asked attached (detached_to_attached), or selo-feed gone meanwhile (selo_feed_missing): nothing written"),
     502: problem("git could not read or initialise the folder (git_failed, git_init_failed), the folder could not be created (folder_create_failed), selo-feed's scan failed (rescan_failed), or Claude Code failed to start the session (claude_not_found, launch_failed)"),
     504: problem("Claude Code did not return within 30 s"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/project-setups",
+  summary: "The adds of a project followed step by step, newest first, each step read from the disk, git, the sessions and the export",
+  responses: {
+    200: { description: "The adds followed", content: { "application/json": { schema: projectSetupsResponseSchema } } },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/project-setups/{id}/resume",
+  summary: "Go on with a setup that stopped: its session resumed while it takes a reply, else a new setup session in the same folder and mode",
+  request: { params: projectSetupParamsSchema, body: { content: { "application/json": { schema: resumeProjectSetupSchema } } } },
+  responses: {
+    200: { description: "The session resumed or started", content: { "application/json": { schema: resumedProjectSetupSchema } } },
+    400: problem("An invalid body"),
+    404: problem("No such add followed"),
+    409: problem("A setup of that folder starting, at work or waiting for the person (setup_running), done (setup_done), or written with only its commit left and a session that takes no reply (commit_left), a prerequisite of a new session missing on the machine (prerequisites_missing), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride for a new session (quota_near), a folder Claude Code does not trust (folder_not_trusted, its id in `untrusted`), or a reply its session refuses (as POST /v1/sessions/{id}/reply): nothing started"),
+    422: problem("The folder is gone (folder_missing)"),
+    502: problem("Claude Code was not found (claude_not_found), or failed to start or resume the session (launch_failed, reply_failed, reply_copy)"),
+    504: problem("Claude Code did not return within 30 s (launch_timeout, reply_timeout)"),
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/v1/project-setups/{id}",
+  summary: "Stop following an add: its folder and its session stay as they are",
+  request: { params: projectSetupParamsSchema },
+  responses: {
+    204: { description: "No longer followed, whether it was or not" },
   },
 });
 

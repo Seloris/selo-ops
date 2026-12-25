@@ -11,6 +11,7 @@ paths:
 State colours: `design.md`. Every token is in overrides.css.
 
 - **Projects:** one `--bp-*` token per blueprint state (projects FR-14), the same in bars, legends, tags and tracks; the section headings' icons on `--hue-progress`, `--hue-blueprints`, `--hue-specs`, `--hue-ideas`, `--hue-debt`; a delta's figures, bar and signs in `--delta-add`, `--delta-change`, `--delta-remove`, never a state colour.
+- **An add's guide and its card** (projects FR-45, FR-47): a step's state in its tag and dot, `--done` done, `--working` pulsing at work, `--warn` waiting for the person, `--danger` stopped (they must resume it), a hollow grey to come; the first step not done on `--surface-2`.
 - **« Prérequis manquants »** (projects FR-42): its outline and heading in `--warn` (it waits on the person), a failed installation in `--danger`, commands and Claude Code's message in `--font-mono`.
 - **« Journal des changements »** (projects FR-18): its icon, line and day nodes on `--hue-changelog` (plum), the newest node filled, with a soft ring; each entry's kind in `--log-added`, `--log-changed`, `--log-fixed`, `--log-other`, in its tag and its dot, never a state colour.
 - **Stats** (stats FR-05): section icons and the hovered bar's outline on `--hue-stats`, the four kinds of tokens in `--kind-*` as in the session detail, a type of work in its lane's colour. The chart is drawn by hand in CSS, no chart library.

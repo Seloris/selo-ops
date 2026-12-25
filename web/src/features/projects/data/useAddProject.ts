@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemMessage } from "../../../api/client.ts";
 import type { components } from "../../../api/schema.d.ts";
@@ -11,6 +12,7 @@ import { resumedAdd } from "../ui/addProject.ts";
 import type { Git } from "../ui/prerequisites.ts";
 import { projectsKeys } from "./projectsKeys.ts";
 
+export type FolderList = components["schemas"]["FolderList"];
 export type AddProject = Omit<components["schemas"]["AddProject"], "isQuotaOverride">;
 
 // projects FR-29: a refusal or a failure, by the problem's code, worded by the window.
@@ -26,7 +28,7 @@ export class AddProjectFailure extends Error {
   }
 }
 
-// projects FR-28: what a folder is, read for « Dossier existant » once its path is typed; never polled.
+// projects FR-28: what a folder is, read once its path is typed; never polled.
 export function useFolderCheckQuery(path: string | null) {
   return useQuery({
     queryKey: projectsKeys.folder(path ?? ""),
@@ -40,6 +42,55 @@ export function useFolderCheckQuery(path: string | null) {
     refetchOnWindowFocus: false,
     retry: false,
   });
+}
+
+// `project` BR-75: the folders of one folder; no path, those of the folder proposed; an empty one, the drives.
+async function readFolders(path: string | undefined): Promise<FolderList> {
+  const { data, error } = await api.GET("/v1/folders", { params: { query: { path } } });
+  if (error !== undefined) throw new AddProjectFailure(error.code ?? null, problemMessage(error));
+  return data;
+}
+
+// `project` BR-74: the parent folder proposed, read each time the window opens.
+export function useNewProjectParentQuery(isAdding: boolean) {
+  return useQuery({
+    queryKey: projectsKeys.newProjectParent(),
+    queryFn: async () => (await readFolders(undefined)).path,
+    enabled: isAdding,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+}
+
+// projects FR-44: the list of folders of « Parcourir… »; a folder that cannot be read leaves the one shown.
+export function useFolderBrowser() {
+  const [isOpen, setOpen] = useState(false);
+  const [list, setList] = useState<FolderList | null>(null);
+  const { mutate, reset, isPending, error } = useMutation({
+    mutationFn: ({ path, isStart }: { path: string; isStart: boolean }) =>
+      // The field's folder may be empty, gone or refused: the list then starts at the one proposed.
+      isStart ? (path === "" ? readFolders(undefined) : readFolders(path).catch(() => readFolders(undefined))) : readFolders(path),
+  });
+  return {
+    isOpen,
+    list,
+    isReading: isPending,
+    error,
+    start(path: string) {
+      setList(null);
+      setOpen(true);
+      mutate({ path, isStart: true }, { onSuccess: setList });
+    },
+    go(path: string) {
+      if (!isPending) mutate({ path, isStart: false }, { onSuccess: setList });
+    },
+    // `reset` drops a read under way: its answer never lands in the next list.
+    close() {
+      reset();
+      setOpen(false);
+    },
+  };
 }
 
 // `project` BR-30, BR-31: a project added, then its setup session started or the project rescanned; a setup the quota
@@ -59,14 +110,18 @@ export function useAddProjectMutation() {
       if (error !== undefined) throw new AddProjectFailure(error.code ?? null, problemMessage(error), error.git);
       return data;
     },
+    // `project` BR-76: awaited, so that the guide opens on an add already read.
     onSuccess: (data) =>
       Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectsKeys.setups() }),
         queryClient.invalidateQueries({ queryKey: projectsKeys.list() }),
         data.outcome === "setup" ? queryClient.invalidateQueries({ queryKey: sessionsKeys.list() }) : undefined,
       ]),
-    // What the window read moved since: its lines say what is missing now (projects FR-42).
     onError: (error) => {
+      // What the window read moved since: its lines say what is missing now (projects FR-42).
       if (error instanceof AddProjectFailure && error.code === "prerequisites_missing") void queryClient.invalidateQueries({ queryKey: projectsKeys.allPrerequisites() });
+      // Awaited too: an add refused for trust is followed.
+      return queryClient.invalidateQueries({ queryKey: projectsKeys.setups() });
     },
   });
 }

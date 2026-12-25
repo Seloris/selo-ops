@@ -1043,10 +1043,10 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   });
 }
 
-const DEMO_SELO_FEED_VERSION = "3.13.0";
+export const DEMO_SELO_FEED_VERSION = "3.13.0";
 // `project` BR-38: the versions developed in the demo's selo-ops, which holds the « selo » marketplace.
 // `session` BR-109: at least the one whose `guided` takes a launched review's corrections (`GUIDED_PLUGIN_MIN`).
-const DEMO_SELO_FLOW_VERSION = "3.27.0";
+export const DEMO_SELO_FLOW_VERSION = "3.27.0";
 // `project` BR-40: each project's selo version; atelier-web's manifest gives none. Two are behind (`project` BR-44): ledger-api's
 // update starts, harbor-mobile's is refused while its release train runs.
 export const DEMO_SELO_OF: Record<string, string | null> = { "selo-ops": DEMO_SELO_FLOW_VERSION, "ledger-api": "3.10.0", "harbor-mobile": "3.12.0", "atelier-web": null };
