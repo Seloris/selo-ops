@@ -6,7 +6,7 @@ import { USAGE_CACHE_MS } from "../usage/usage.service.js";
 import type { QuotaHold } from "../usage/usage.schema.js";
 import { waitsForReset } from "./sessions.attention.js";
 import { QUOTA_RESUME_TITLE, storeOf } from "./sessions.orchestrators.js";
-import type { Session } from "./sessions.schema.js";
+import { isLive, type Session } from "./sessions.schema.js";
 
 // `session` BR-116: the sessions the account's usage limit stopped, each waiting for its reset, then resumed once by the
 // reply queue's tick.
@@ -27,7 +27,7 @@ export const RESET_MARGIN_MS = 60_000;
 
 export const QUOTA_RESUME_PROMPT = `${QUOTA_RESUME_TITLE}\n\nLa limite d'utilisation du compte avait arrêté ton travail ; elle est levée. Reprends là où tu t'es arrêté.`;
 
-type Stopped = Pick<Session, "id" | "runId" | "state" | "isStopped" | "isClosed" | "error" | "replyBlock">;
+type Stopped = Pick<Session, "id" | "runId" | "state" | "isStopped" | "isArchived" | "isClosed" | "pendingWork" | "error" | "replyBlock">;
 
 export function createQuotaWaits({
   appSettings,
@@ -56,7 +56,7 @@ export function createQuotaWaits({
       const all = await store((kept) => kept);
       const now = clock.now().getTime();
       return (s, stoppedAt) => {
-        if (s.state !== "stopped" || s.isStopped || s.isClosed || s.error !== USAGE_LIMIT || s.replyBlock !== null) return null;
+        if (s.state !== "stopped" || s.isStopped || !isLive(s) || s.error !== USAGE_LIMIT || s.replyBlock !== null) return null;
         const known = all[s.id];
         if (known?.runId === s.runId) return known.isOver ? null : { resetsAt: known.resetsAt };
         return now - Date.parse(stoppedAt) < UNDECIDED_MS ? { resetsAt: null } : null;
@@ -84,7 +84,7 @@ export function createQuotaWaits({
           const s = byId.get(id);
           if (s !== undefined && s.runId !== wait.runId) continue;
           // Taken over by the person meanwhile, even if they undo it later.
-          next[id] = s !== undefined && (s.isArchived || s.isClosed || s.isStopped) ? { ...wait, isOver: true } : wait;
+          next[id] = s !== undefined && (!isLive(s) || s.isStopped) ? { ...wait, isOver: true } : wait;
         }
         for (const s of waiting) {
           const known = next[s.id];

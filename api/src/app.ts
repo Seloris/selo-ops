@@ -66,7 +66,7 @@ import { createQuestionService } from "./features/questions/questions.service.js
 import { ticketsRoutes } from "./features/tickets/tickets.routes.js";
 import { createTicketLinkReader, createTicketService, type SessionFacts } from "./features/tickets/tickets.service.js";
 import { createSessionStepRepository } from "./features/tickets/tickets.repository.js";
-import { isFramingSkill } from "./features/tickets/tickets.steps.js";
+import { workCommitsOf } from "./features/sessions/sessions.works.js";
 import { todosRoutes } from "./features/todos/todos.routes.js";
 import { createTodoService } from "./features/todos/todos.service.js";
 import { createSlotReader } from "./features/projects/projects.slots.js";
@@ -102,7 +102,7 @@ import { EDITOR_KEY, editorOf } from "./features/settings/settings.models.js";
 import { DEV_AGENT_EVENTS_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
-import { GUIDED_BODY_MAX, type SessionsResponse } from "./features/sessions/sessions.schema.js";
+import { GUIDED_BODY_MAX, isLive, type SessionsResponse } from "./features/sessions/sessions.schema.js";
 import { createSessionService, guidedHoldsOf, WORKTREE_ROOT, worktreeKeyOf, type StopPoll } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
 import { remoteRoutes } from "./features/remote/remote.routes.js";
@@ -282,7 +282,11 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     return new Set([...(await disabledDevAgentIdsOf(appSettings)), ...(monitorId === null ? [] : [monitorId])]);
   };
   const quotaWaits = createQuotaWaits({ appSettings, hold: usage.hold, isReplaced: (sessionId) => tickets.isReplaced(sessionId), disabledAgentIds, clock });
+  const onBase = createOnBaseReader({ landings: sessionLandings, opsExport, clock });
+  const sessionSteps = createSessionStepRepository(db);
   const sessions = createSessionService({
+    onBase,
+    mergedSteps: async (ids) => new Set((await sessionSteps.list(ids)).flatMap((r) => (r.step === "merged" ? [r.sessionId] : []))),
     opsExport,
     sharedReads,
     fileReadings,
@@ -442,7 +446,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(usageRoutes({ usage }));
   app.use(buildsRoutes({ builds }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, notes: sessionNotes, config: bugMonitor, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
-  const onBase = createOnBaseReader({ landings: sessionLandings, opsExport, clock });
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
   const land = createLandService({ projects, onBase, launch: (projectId, input, flags) => launches.launch(projectId, input, flags), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths), validatedReviews, guidedHolds, testQueue, migrationsOf, clock });
   // `project` BR-58 to BR-62: the branch tested in the main checkout, fixed there, merged or abandoned, and those that skip their test.
@@ -453,8 +456,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const cleanup = createCleanupService({
     projects,
     onBase,
-    // A question sheet's discussion holds its folder too.
-    liveFolders: async () => (await sessions.all()).sessions.filter((s) => !s.isArchived && !s.isClosed).map((s) => s.folder),
+    // A question sheet's discussion holds its folder too; a session ended, open for its work alone (`session` BR-117), none.
+    liveFolders: async () => (await sessions.all()).sessions.filter(isLive).map((s) => s.folder),
     isLandingRunning,
     guidedHolds,
     clock,
@@ -540,10 +543,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
               worktree: worktreeKeyOf(s.root),
               phase: isQuotaWait ? "working" : (run?.phase ?? null),
               run: latest == null ? null : { id: latest.id, flow: latest.flow ?? "free", skill: latest.skill ?? null, isBlueprintCommitted: latest.blueprint != null && committed.has(`${latest.blueprint}.md`), review: pendingReviewOf(s.sessionId, latest) },
-              commits: [...s.runs, ...(s.current == null ? [] : [s.current])]
-                .filter((r) => r.commits?.length && !isFramingSkill(r.skill))
-                .sort((a, b) => Date.parse(a.since) - Date.parse(b.since))
-                .flatMap((r) => (r.commits ?? []).filter((c) => c.companion !== true)),
+              commits: workCommitsOf(s),
             },
           ];
         }),
@@ -579,7 +579,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     // `ticket` BR-27, BR-30: the sessions list's, archived ones included; BR-29: « Arrêter ».
     listed: async () => (await sessions.list()).sessions,
     stopSession: (sessionId) => sessions.stop(sessionId),
-    steps: createSessionStepRepository(db),
+    steps: sessionSteps,
     // `project` BR-20, `ticket` BR-29.
     reviews: { validated: () => reviewStore.snapshot().validated, correct: async (id, text) => reviews.corrections(id, { runId: (await sessions.one(id)).runId, points: [], text }, false) },
     testQueue: { isOn: settings.isTestQueueOn, locksOf: testQueue.locksOf, choices: testChoices, underTest, report: (projectId, worktree, text) => testRuns.report(projectId, worktree, text) },

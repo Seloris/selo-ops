@@ -14023,6 +14023,8 @@ export interface components {
             substep: string | null;
             state: components["schemas"]["SessionState"];
             isClosed: boolean;
+            /** @enum {string|null} */
+            pendingWork: "open" | "ended" | null;
             isArchived: boolean;
             /** Format: date-time */
             archivedAt: string | null;

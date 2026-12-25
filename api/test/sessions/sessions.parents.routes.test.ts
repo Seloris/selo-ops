@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +6,7 @@ import type { ExportRun, SessionFile } from "../../src/features/sessions/session
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionArchives, sessionConsultations, sessionLandings, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionSteps } from "../../src/features/tickets/tickets.table.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID, API_URL } from "../setup.js";
 
@@ -213,6 +214,18 @@ describe("sub-sessions", () => {
   });
 
   describe("the watch", () => {
+    // `session` BR-117: only a child whose work reads « Mergé » (BR-91) is archived; each one's here, but while its entry waits.
+    const merges = (...ids: string[]) =>
+      ctx.db
+        .insert(sessionSteps)
+        .values(ids.map((sessionId) => ({ sessionId, step: "merged", returns: 0, runId: null, since: ctx.clock.now() })))
+        .onConflictDoUpdate({ target: sessionSteps.sessionId, set: { step: "merged" } });
+    const lands = async (entryFile: string) => {
+      rmSync(entryFile);
+      await merges(LAUNCHED_SESSION_ID);
+    };
+    beforeEach(() => merges(LAUNCHED_SESSION_ID, OTHER_ID));
+
     // A child launched with `extra`, seen working, the watch past its baseline.
     const startChild = async (extra: object) => {
       await launch(extra).expect(201);
@@ -304,7 +317,7 @@ describe("sub-sessions", () => {
       await request(ctx.app).delete(`/v1/sessions/${LAUNCHED_SESSION_ID}/archive`).expect(204);
 
       // Act
-      rmSync(entryFile);
+      await lands(entryFile);
       await watch.tick();
 
       // Assert
@@ -322,12 +335,51 @@ describe("sub-sessions", () => {
       await watch.tick();
       const before = await listed(LAUNCHED_SESSION_ID);
       // The landing removes its entry (selo's rules, « Land »).
-      rmSync(entryFile);
+      await lands(entryFile);
       await watch.tick();
 
       // Assert
       expect(before).toMatchObject({ state: "job-done", isArchived: false });
       expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, archivedAt: ctx.clock.now(), archivedWith: null }]);
+    });
+
+    it.each([
+      ["while its merge runs", (entryFile: string) => writeFileSync(entryFile, readFileSync(entryFile, "utf8").replace('"ready"', '"landing"'))],
+      ["whose work left the queue without a merge", (entryFile: string) => rmSync(entryFile)],
+    ])("keeps a consulted child listed %s (`session` BR-117)", async (_when, change) => {
+      // Arrange
+      const { file, watch, entryFile } = await startWorktreeChild();
+      move(file, "job-done");
+      await watch.tick();
+      await consult(file.current!.id);
+
+      // Act
+      change(entryFile);
+      await watch.tick();
+      await watch.tick();
+
+      // Assert
+      expect(await listed(LAUNCHED_SESSION_ID)).toMatchObject({ state: "job-done", isClosed: false, isArchived: false });
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+    });
+
+    it("keeps a consulted child listed while its launched ticket is not merged, no work registered (`session` BR-117)", async () => {
+      // Arrange
+      const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+      await ctx.db.delete(sessionSteps);
+      move(file, "job-done");
+      await watch.tick();
+      await consult(file.current!.id);
+      await watch.tick();
+      const before = await listed(LAUNCHED_SESSION_ID);
+
+      // Act
+      await merges(LAUNCHED_SESSION_ID);
+      await watch.tick();
+
+      // Assert
+      expect(before).toMatchObject({ state: "job-done", isArchived: false });
+      expect((await listed(LAUNCHED_SESSION_ID))?.isArchived).toBe(true);
     });
 
     it("archives once landed a consulted child stopped from Selo Ops, still on that run", async () => {
@@ -342,7 +394,7 @@ describe("sub-sessions", () => {
       const before = await listed(LAUNCHED_SESSION_ID);
 
       // Act
-      rmSync(entryFile);
+      await lands(entryFile);
       await watch.tick();
 
       // Assert
@@ -358,7 +410,7 @@ describe("sub-sessions", () => {
       await watch.tick();
 
       // Act
-      rmSync(entryFile);
+      await lands(entryFile);
       await watch.tick();
       const before = await ctx.db.select().from(sessionArchives);
       await consult(file.current!.id);
@@ -652,7 +704,7 @@ describe("sub-sessions", () => {
         const before = await archived();
 
         // Act
-        rmSync(entryFile);
+        await lands(entryFile);
         await restarted.tick();
 
         // Assert
@@ -666,7 +718,7 @@ describe("sub-sessions", () => {
         move(file, "job-done");
         await watch.tick();
         await consult(file.current!.id);
-        rmSync(entryFile);
+        await lands(entryFile);
 
         // Act
         await ctx.restartedWatch().tick();
@@ -764,7 +816,7 @@ describe("sub-sessions", () => {
         await restarted.tick();
 
         // Act
-        rmSync(entryFile);
+        await lands(entryFile);
         await restarted.tick();
 
         // Assert

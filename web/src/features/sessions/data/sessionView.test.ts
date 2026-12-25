@@ -1289,7 +1289,7 @@ describe("the list's older archived sessions and a session whole", () => {
   it("gives the listed row its own read's runs, trail and subagents, empty until it is read or for another session", () => {
     const row = buildSession({ id: "a", state: "job-done" });
     const trail = [{ at: "2026-10-24T09:00:00.000Z", skill: null, step: null, substep: null, phase: "working" as const }];
-    const whole: FullSession = { ...buildSession({ id: "a", state: "working" }), runs: [], isRunListCut: true, runUsage: null, subagents: [], trail, isTrailCut: false };
+    const whole: FullSession = { ...buildSession({ id: "a", state: "working" }), runs: [], isRunListCut: true, runUsage: null, subagents: [], trail, isTrailCut: false, pendingWork: null };
     expect(fullOf(row, whole)).toMatchObject({ state: "job-done", isRunListCut: true, trail });
     expect(fullOf(row, undefined)).toMatchObject({ trail: [], runs: [], subagents: [], runUsage: null });
     expect(fullOf(row, { ...whole, id: "b" }).trail).toEqual([]);

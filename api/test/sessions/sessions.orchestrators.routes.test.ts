@@ -9,6 +9,7 @@ import { AGENT_RESUME_TITLE, apiUrlLineOf, EVENTS_TITLE } from "../../src/featur
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
+import { sessionSteps } from "../../src/features/tickets/tickets.table.js";
 import { buildPendingFile, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { API_URL, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
@@ -291,8 +292,12 @@ describe("orchestrator events", () => {
       expect(ctx.stops).toEqual([]);
     });
 
+    // `session` BR-117: a child is archived only once its work reads « Mergé » (BR-91).
+    const merges = (...ids: string[]) => ctx.db.insert(sessionSteps).values(ids.map((sessionId) => ({ sessionId, step: "merged", returns: 0, runId: null, since: ctx.clock.now() })));
+
     it("queues a child's « Job done » and archives it only once the person consulted it (`session` BR-40)", async () => {
       // Arrange
+      await merges(CHILD_ID);
       const { child, watch } = await start("working", inWorktree());
 
       // Act
@@ -310,6 +315,7 @@ describe("orchestrator events", () => {
 
     it("never archives an orchestrator its parent named on its consulted « Job done », and sends it its child's event (`session` BR-40)", async () => {
       // Arrange: a parent orchestrator, an orchestrator it named (OTHER_ID), and that one's child working.
+      await merges(CHILD_ID);
       await launchOrchestrator().expect(201);
       await launchAs(OTHER_ID, { command: "Prépare la version 2.5", title: "Prépare la version 2.5", isOrchestrator: true, parentSessionId: ORCHESTRATOR_ID });
       await launchAs(CHILD_ID, { parentSessionId: OTHER_ID });
@@ -338,6 +344,7 @@ describe("orchestrator events", () => {
 
     it("archives a child done and consulted only once its own children are archived (`session` BR-40)", async () => {
       // Arrange: a child of the orchestrator (OTHER_ID) that launched a child of its own.
+      await merges(CHILD_ID, OTHER_ID);
       await launchOrchestrator().expect(201);
       await launchAs(OTHER_ID, { parentSessionId: ORCHESTRATOR_ID });
       await launchAs(CHILD_ID, { parentSessionId: OTHER_ID });

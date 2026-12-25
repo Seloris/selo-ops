@@ -1,6 +1,6 @@
 import { generateVAPIDKeys } from "web-push";
 import { devAgentIdsOf } from "../sessions/sessions.devagents.js";
-import { isReviewPending, type Session, type SessionState, type SessionsResponse } from "../sessions/sessions.schema.js";
+import { isLive, isReviewPending, type Session, type SessionState, type SessionsResponse } from "../sessions/sessions.schema.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { statusCodeOf, type Pusher, type VapidKeys } from "./push.pusher.js";
 import type { Clock } from "../../shared/clock.js";
@@ -300,7 +300,7 @@ export function createPushService({
         if (before === null) return [];
         const changed = seen.filter((s) => before.get(s.id) !== s.state);
         // A research done is closed, its proposal still waiting on the person.
-        const raisable = seen.filter((s) => shownBefore.get(s.id) !== shownOf.get(s.id) && (!s.isClosed || shownOf.get(s.id) === "to-validate"));
+        const raisable = seen.filter((s) => shownBefore.get(s.id) !== shownOf.get(s.id) && (isLive(s) || shownOf.get(s.id) === "to-validate"));
         if (raisable.length === 0) return changed;
         // A push that fails never costs the tick's changes.
         try {

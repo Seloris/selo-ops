@@ -2757,6 +2757,17 @@
           "isClosed": {
             "type": "boolean"
           },
+          "pendingWork": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "open",
+              "ended",
+              null
+            ]
+          },
           "isArchived": {
             "type": "boolean"
           },
@@ -3371,6 +3382,7 @@
           "substep",
           "state",
           "isClosed",
+          "pendingWork",
           "isArchived",
           "archivedAt",
           "canArchive",

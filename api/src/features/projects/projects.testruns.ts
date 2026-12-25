@@ -5,7 +5,7 @@ import { testFixCommandOf, testFixTitleOf, testUpdateCommandOf, testUpdateTitleO
 import type { LaunchService } from "../launches/launches.service.js";
 import { nextTurn } from "../sessions/sessions.export.js";
 import { editsNoCode, TURN_OVER } from "../sessions/sessions.review.js";
-import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
+import { isLive, type Session, type SessionsResponse } from "../sessions/sessions.schema.js";
 import { worktreeKeyOf } from "../sessions/sessions.service.js";
 import { headBranch } from "./projects.home.js";
 import type { LandService } from "./projects.land.js";
@@ -46,7 +46,7 @@ const refusalOf = (error: unknown): unknown => {
 };
 const failureOf = (error: AppError): TestFailure => ({ code: error.code, message: error.message === "" ? null : error.message });
 
-const isAtWork = (s: Session) => !s.isArchived && !s.isClosed && !TURN_OVER.has(s.state);
+const isAtWork = (s: Session) => isLive(s) && !TURN_OVER.has(s.state);
 const byReadyAt = (a: { readyAt: string }, b: { readyAt: string }) => a.readyAt.localeCompare(b.readyAt);
 const isMergeable = (e: LandingEntry) => (e.status === "ready" || e.stall === "interrupted") && !e.isOrphan && !e.isLaunched && !e.isHeld && !e.isInGuidedReview && e.test?.isAwaiting !== true && e.test?.underTest == null;
 

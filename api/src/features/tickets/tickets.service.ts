@@ -13,7 +13,7 @@ import { lockedChoice, noChoice, type TestQueueService, type UnderTest } from ".
 import { isEntryHeld, pathKey, type LandingEntryFile } from "../projects/projects.landings.js";
 import type { Idea } from "../projects/projects.schema.js";
 import type { QuestionRunner } from "../questions/questions.runner.js";
-import { NAME_MAX, type DevAgentWork, type DevLaunch, type Session, type TestChoice } from "../sessions/sessions.schema.js";
+import { isLive, NAME_MAX, type DevAgentWork, type DevLaunch, type Session, type TestChoice } from "../sessions/sessions.schema.js";
 import type { SessionTestChoiceRepository } from "../sessions/sessions.repository.js";
 import { worktreeKeyOf } from "../sessions/sessions.service.js";
 import { TICKET_MODEL_KEY, ticketModelOf } from "../settings/settings.models.js";
@@ -174,7 +174,7 @@ const firstRequestOf = (s: Session) => s.runs[0]?.request ?? s.request;
 // recette, a landing nor an agent.
 const isDevSession = (s: Session) => !s.isResearch && !s.isRecette && !s.isLanding && !s.isDevAgent && !s.isBugMonitor && (WORK_COMMAND.test(firstRequestOf(s)) || worktreeKeyOf(s.folder) !== null);
 // `ticket` BR-27: a session still at work: listed, neither ended, « Job done », « Arrêtée » nor archived.
-export const isAtWork = (s: Session | undefined): boolean => s !== undefined && !s.isArchived && !s.isClosed && !s.isStopped && s.state !== "job-done" && s.state !== "stopped";
+export const isAtWork = (s: Session | undefined): boolean => s !== undefined && isLive(s) && !s.isStopped && s.state !== "job-done" && s.state !== "stopped";
 
 // `ticket` BR-32: the worktree whose test was abandoned, null once the ticket was launched again or a session was recorded.
 const abandonedWorktreeOf = (t: StoredTicket): string | null => {
@@ -188,6 +188,9 @@ export const isDelivered = (t: StoredTicket) => t.landed !== null || (t.delivere
 // each launched ticket's step as read.
 export type ReadSteps = ReadonlyMap<number, { step: string }>;
 export const isMergedRead = (t: StoredTicket, steps: ReadSteps = new Map()): boolean => t.status === "done" || isDelivered(t) || steps.get(t.id)?.step === "merged";
+// BR-07: set back by hand before BR-29, its hand-off kept.
+const isSetBack = (t: StoredTicket) => t.isStatusManual && (t.status === "new" || t.status === "accepted");
+const linkWorkOf = (t: StoredTicket): TicketLink["work"] => (isMergedRead(t) ? "merged" : t.handedAt === null || t.status === "archived" || isSetBack(t) ? null : "open");
 // `ticket` BR-11: every session a ticket recorded, its research and earlier sessions included.
 const recordedBy = (t: StoredTicket): Set<string> =>
   new Set([...(t.sessionId === null ? [] : [t.sessionId]), ...(t.researchSessionId === null ? [] : [t.researchSessionId]), ...t.history.flatMap((h) => ((h.kind === "session" || h.kind === "research") && h.to !== null ? [h.to] : []))]);
@@ -224,7 +227,9 @@ export function candidatesOf(tickets: StoredTicket[], sessions: Session[], every
 
 // `ticket` BR-11: a ticket a session is linked to, by its number and title.
 // BR-31: `root`, the base checkout holding it, `sessionId` and `isTested` as it stores them; `isLanded`, its work landed.
-export type TicketLink = { id: number; title: string; root: string; sessionId: string | null; isTested: boolean | undefined; isLanded: boolean };
+// `session` BR-117: `work`, `open` once launched, neither merged nor archived; `isDelivered`,
+// marked « Livré » without a merge (BR-29); `childIds`, an orchestrator's children (BR-24).
+export type TicketLink = { work: "open" | "merged" | null; isDelivered: boolean; childIds: string[]; id: number; title: string; root: string; sessionId: string | null; isTested: boolean | undefined; isLanded: boolean };
 
 // `ticket` BR-11: each session's ticket over the given base checkouts' files, for its title (`session` BR-75), the one that recorded it last (its history's
 // `session` and `research` events, its dev session at its hand-off, its research at its creation); a deleted ticket
@@ -265,7 +270,7 @@ export function createTicketLinkReader() {
         ];
         for (const { sessionId, at } of recorded) {
           const known = newest.get(sessionId);
-          if (known === undefined || at > known.at) newest.set(sessionId, { link: { id: t.id, title: t.title, root, sessionId: t.sessionId, isTested: t.isTested, isLanded: t.landed !== null }, at });
+          if (known === undefined || at > known.at) newest.set(sessionId, { link: { id: t.id, title: t.title, root, sessionId: t.sessionId, isTested: t.isTested, isLanded: t.landed !== null, work: linkWorkOf(t), isDelivered: t.deliveredAt != null, childIds: [...children] }, at });
         }
       }
     }
@@ -381,8 +386,7 @@ export function createTicketService({
   const isLaunched = (t: StoredTicket, sessions: ReadonlyMap<string, SessionFacts>) => {
     // « Livré » by the bug list (BR-05), its landing, or by hand before BR-29 (BR-30 lists the latter).
     if (t.handedAt === null || t.status === "archived" || t.status === "done" || isDelivered(t)) return false;
-    const isOldSetBack = t.isStatusManual && (t.status === "new" || t.status === "accepted");
-    return !isOldSetBack || isWorking(sessions, t.sessionId) || isChildAtWork(t, sessions);
+    return !isSetBack(t) || isWorking(sessions, t.sessionId) || isChildAtWork(t, sessions);
   };
   // BR-07: the status computed on each read, a launched ticket's its session's step (`session` BR-91, BR-92): « Cadrage »
   // while no session started yet, « Review » only while its work waits, « Mergé » once its session's job is done on the base

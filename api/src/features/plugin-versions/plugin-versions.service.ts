@@ -1,6 +1,6 @@
 import type { ProjectsResponse } from "../projects/projects.schema.js";
 import type { InstalledPluginReader } from "../sessions/sessions.plugins.js";
-import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
+import { isLive, type Session, type SessionsResponse } from "../sessions/sessions.schema.js";
 import type { PluginReference, PluginSession, PluginVersion, PluginVersions, VersionState } from "./plugin-versions.schema.js";
 import type { DevelopedPlugin, ReferenceReader } from "./plugin-versions.reference.js";
 
@@ -57,7 +57,7 @@ export function createPluginVersionService({
       const list = ref === null || rows.every((r) => r.version === null) ? null : await sessions.list();
       const updates = await openUpdates(list?.sessions ?? []);
       const projectName = new Map((list?.projects ?? []).map((p) => [p.id, p.name]));
-      const open = (list?.sessions ?? []).filter((s) => !s.isClosed && !s.isArchived && !s.isOutsideSelo && !LAUNCH_STATES.has(s.state));
+      const open = (list?.sessions ?? []).filter((s) => isLive(s) && !s.isOutsideSelo && !LAUNCH_STATES.has(s.state));
       const plugins = rows.map(({ name, version }): PluginVersion => {
         // A developed version unknown makes every state unknown: nothing to list (app FR-45).
         const sessionsOf =

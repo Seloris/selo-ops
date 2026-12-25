@@ -4,7 +4,7 @@ import type { Clock } from "../../shared/clock.js";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { turnCutsOf, type SessionOrchestratorRepository, type SessionParentRepository, type SessionStopRepository } from "./sessions.repository.js";
-import { devLaunchSchema, sessionStateSchema, type DevLaunch, type Session, type SessionsResponse } from "./sessions.schema.js";
+import { devLaunchSchema, isLive, sessionStateSchema, type DevLaunch, type Session, type SessionsResponse } from "./sessions.schema.js";
 import { waitsForReset } from "./sessions.attention.js";
 import { nextTurn } from "./sessions.export.js";
 import type { SessionService } from "./sessions.service.js";
@@ -155,7 +155,7 @@ export const withoutPastWaits = (events: OrchestratorEvent[], byId: ReadonlyMap<
   });
 // `session` BR-48: the orchestrator's descendants, at any depth, open and waiting on the person, so that a question a child
 // relayed from its own child counts too.
-export function waitingDescendantsOf(id: string, sessions: Pick<Session, "id" | "state" | "isClosed" | "isArchived">[], parentOf: (sessionId: string) => string | null): string[] {
+export function waitingDescendantsOf(id: string, sessions: Pick<Session, "id" | "state" | "isClosed" | "isArchived" | "pendingWork">[], parentOf: (sessionId: string) => string | null): string[] {
   const found = new Set<string>([id]);
   let size = 0;
   // Each pass adds the children of those found; a loop of links adds nothing new and ends it.
@@ -166,7 +166,7 @@ export function waitingDescendantsOf(id: string, sessions: Pick<Session, "id" | 
       if (parentId !== null && found.has(parentId)) found.add(s.id);
     }
   }
-  return sessions.filter((s) => s.id !== id && found.has(s.id) && !s.isClosed && !s.isArchived && RELAYED_STATES.has(s.state)).map((s) => s.id);
+  return sessions.filter((s) => s.id !== id && found.has(s.id) && isLive(s) && RELAYED_STATES.has(s.state)).map((s) => s.id);
 }
 
 // `session` BR-41: only the states that ask for an action; « Arrêtée » only on an error, never by Selo Ops' stop (BR-26).

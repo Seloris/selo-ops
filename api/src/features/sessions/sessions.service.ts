@@ -27,9 +27,11 @@ import { autoCompactWindowsOf } from "./sessions.compact.js";
 import type { SettingsFile } from "../settings/settings.file.js";
 import { isPidAlive, resumeFolderOf, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
+import { createPendingWorks, REGISTERED_WORKS_KEY, registeredWorksSchema, withEntries, withMerged, type RegisteredWorks } from "./sessions.works.js";
 import { landedCommitsOf, landingWorksOf } from "./sessions.landings.js";
 import { BRANCH, type LandedReader } from "../projects/projects.landed.js";
 import { entryKeyOf, isEntryHeld, landedSessionOf, landingVersionOf, pathKey, readLandingBase, sameCommit, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
+import type { OnBaseReader } from "../projects/projects.onbase.js";
 import type { TestQueueService } from "../projects/projects.testqueue.js";
 import { editsNoCode, runKeyOf, type ReviewStore } from "./sessions.review.js";
 import { TURN_STOP } from "./sessions.repository.js";
@@ -44,7 +46,7 @@ import { attentionKeysOf, attentionOf, type AttentionReads, type AttentionStore 
 import { createGuidedReviewReader, isGuidedPrompt } from "./sessions.guided.js";
 import { isCorrected, isGuidedPlugin, isSameWork } from "./sessions.launched.js";
 import { createReviewablePaths } from "./sessions.reviewfiles.js";
-import { ANSWER_MAX, closeBlockerSchema, isReviewPending, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type GuidedLaunchBlock, type LandingWork, type Project, type ReplyBody, type Session, type SessionRow, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
+import { ANSWER_MAX, closeBlockerSchema, isLive, isReviewPending, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type GuidedLaunchBlock, type LandingWork, type Project, type ReplyBody, type Session, type SessionRow, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
 const REQUEST_LIMIT = 200;
@@ -451,7 +453,7 @@ const workedFields = (worked: WorkedTime | null | undefined, isTurnRunning: bool
 });
 
 // sessions-live FR-237: whether the time elapsed since the session's creation stands still, by the state the list shows.
-const isSettled = (s: Pick<Session, "state" | "isClosed" | "isArchived">) => s.state === "job-done" || s.state === "stopped" || s.isClosed || s.isArchived;
+const isSettled = (s: Pick<Session, "state" | "isClosed" | "isArchived" | "pendingWork">) => s.state === "job-done" || s.state === "stopped" || !isLive(s);
 
 // `session` BR-02: the subagents that can hold the session « En cours » past its run's end.
 const holdingSubagentsOf = (file: SessionFile, current: ExportRun) => {
@@ -492,6 +494,8 @@ function toSession(
   isRelayAnswered = false,
   // `session` BR-28: the folder of a closed session exists, asked only when nothing else refuses the reply.
   isFolderPresent: () => boolean = () => false,
+  // `session` BR-117: its work waits for its merge.
+  isWorkPending = false,
 ): ListedSession {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
@@ -509,12 +513,15 @@ function toSession(
   const isTurnCut = isStoppedOn(stop, current.id) && stop?.reason === TURN_STOP;
   const isCloseRefused = file.close?.ok === false && file.close.blockers.length > 0;
   const isRefusedOpen = isEnded && (isTurnCut || isCloseRefused) && link?.origin === "cli" && !!link.jobId && now - Date.parse(file.writtenAt) <= REFUSED_CLOSE_OPEN_MS;
+  const isOpen = !isEnded || isRefusedOpen || isWorkPending;
   // A stop hook that timed out never wrote the turn's end: a process idle since after the run's last update tells it
   // (`session` BR-23).
   const isMissedEnd = !isEnded && current.phase === "working" && idleSince !== undefined && idleSince > Date.parse(current.updatedAt);
   // A process that died without its end hook leaves no live status file and its export file still: neither its run nor its
-  // subagents work any more. A session BR-03 keeps open is an open one here too (BR-23).
-  const isProcessGone = (!isEnded || isRefusedOpen) && !isInBackground && !hold.isHeld && now - Date.parse(file.writtenAt) >= DEAD_RUN_MS;
+  // subagents work any more. A session BR-03 or BR-117 keeps open is an open one here too (BR-23).
+  // One open for its work alone ended for sure: no delay.
+  const isWorkOnly = isWorkPending && isEnded && !isRefusedOpen;
+  const isProcessGone = isOpen && !isInBackground && !hold.isHeld && (isWorkOnly || now - Date.parse(file.writtenAt) >= DEAD_RUN_MS);
   // A turn that ended by itself just before its cut keeps its own end.
   const cutAt = isTurnCut && (current.phase === "working" || current.phase === "stopped") ? stop?.stoppedAt.getTime() : undefined;
   const endedAt = cutAt !== undefined ? cutAt : isMissedEnd ? idleSince : isProcessGone && current.phase === "working" ? Date.parse(file.writtenAt) : undefined;
@@ -564,14 +571,15 @@ function toSession(
     && (b !== "pending-commit" || current.pendingCommit != null));
   // The export keeps the latest runs only: a long session's first run may be gone, its transcript is not.
   const createdAt = transcriptStart ?? Math.min(...file.runs.map((r) => Date.parse(r.since)), since);
-  const isClosed = isEnded && !isRefusedOpen;
+  // Closed, or open for its work alone (`session` BR-117): nothing runs there any more.
+  const isOver = isEnded && !isRefusedOpen;
   // sessions-live FR-237: the first of what ended the session's work, so that a later stop, archive or close moves nothing;
   // the list drops it while the session still counts (`isSettled`).
   const settledAt = Math.min(
     runPhase === "job-done" ? Math.max(workEndOf(file, current), childrenEnd ?? 0) : runPhase === "stopped" ? Date.parse(current.updatedAt) : Infinity,
     isStopped && stop ? stop.stoppedAt.getTime() : Infinity,
     isArchived ? archive.archivedAt.getTime() : Infinity,
-    isClosed ? Date.parse(file.writtenAt) : Infinity,
+    isOver ? Date.parse(file.writtenAt) : Infinity,
   );
   // `session` BR-28: a closed session is resumed while its folder is there (the bug monitor and a dev agent whatever it), so
   // that one its reply's own stop closed (BR-29) takes the next reply.
@@ -596,7 +604,8 @@ function toSession(
     step: current.step ?? null,
     substep: current.substep ?? null,
     state,
-    isClosed,
+    isClosed: !isOpen,
+    pendingWork: !isWorkPending ? null : isWorkOnly ? "ended" : "open",
     isArchived,
     archivedAt: isArchived ? archive.archivedAt.toISOString() : null,
     canArchive: !isArchived,
@@ -689,6 +698,7 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     substep: null,
     state,
     isClosed: false,
+    pendingWork: null,
     isArchived,
     archivedAt: isArchived ? archive.archivedAt.toISOString() : null,
     canArchive: !isArchived,
@@ -764,6 +774,7 @@ function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], n
     substep: null,
     state: now - launch.launchedAt.getTime() < START_BLOCKED_MS ? "starting" : "start-blocked",
     isClosed: false,
+    pendingWork: null,
     isArchived: false,
     archivedAt: null,
     canArchive: false,
@@ -880,6 +891,8 @@ export function createSessionService({
   landingLinks,
   testQueue,
   landed,
+  onBase,
+  mergedSteps,
   ticketLinks,
   reviews,
   fileReadings,
@@ -937,6 +950,9 @@ export function createSessionService({
   testQueue: Pick<TestQueueService, "entryTests" | "restoreFor" | "assertCheckoutFree">;
   // `project` BR-64.
   landed: Pick<LandedReader, "refOf" | "landingBase">;
+  // `session` BR-117: whether a work is on the base branch, and which sessions' step was read « Mergé » (BR-91).
+  onBase: Pick<OnBaseReader, "isWorkOnBase">;
+  mergedSteps: (sessionIds: string[]) => Promise<ReadonlySet<string>>;
   // `session` BR-75, `ticket` BR-11: each session's ticket, read from the given base checkouts' tickets files.
   ticketLinks: TicketLinkReader;
   // `session` BR-93, `project` BR-20: the reviews validated and their passes.
@@ -1200,6 +1216,15 @@ export function createSessionService({
     return messages.map((m) => (m.received?.sessionId == null ? m : { ...m, received: { ...m.received, sessionId: sessionOf.get(m.received.sessionId) ?? null } }));
   };
 
+  const updateWorks = storeOf(appSettings, REGISTERED_WORKS_KEY, registeredWorksSchema, {});
+  // As last computed: a write that fails costs the record, never the list.
+  let lastWorks: RegisteredWorks = {};
+  const saveWorks = (change: (kept: RegisteredWorks) => RegisteredWorks): Promise<RegisteredWorks> =>
+    updateWorks((kept) => (lastWorks = change(kept))).catch((error: unknown) => {
+      console.error("registered works not recorded:", error instanceof Error ? error.message : error);
+      return lastWorks;
+    });
+
   const readStores: Record<AttentionStore, ReturnType<typeof storeOf<string[]>>> = {
     stamps: storeOf(appSettings, READ_KEYS.stamps, readWaitsSchema, []),
     proposals: storeOf(appSettings, READ_KEYS.proposals, readWaitsSchema, []),
@@ -1334,6 +1359,36 @@ export function createSessionService({
         const root = WORKTREE_ROOT.exec(folder.replace(/\\/g, "/"))?.[0];
         return root === undefined ? undefined : entriesOf(projectId).find((e) => e.worktree === lastSegment(root));
       };
+      // `session` BR-75: the tickets of every base checkout, read once per list.
+      const ticketOf = ticketLinks(projects.map((p) => mainRootOf(p.repo ?? p.root)));
+      // `session` BR-117: the sessions whose work is not merged yet, an agent aside, open whatever its work (`dev-agent` BR-13).
+      const allEntries = [...new Set(withRun.map(({ file }) => projectIdOf(file, projects)))].flatMap(entriesOf);
+      const works = await saveWorks((kept) => withEntries(kept, allEntries, sessions, (id) => landingOfId.has(id), (id) => ticketOf.get(id)?.sessionId === id));
+      const pendingWorks = createPendingWorks({
+        files: fileById,
+        entries: allEntries,
+        works,
+        tickets: ticketOf,
+        mergedIds: await mergedSteps([...ticketOf.keys()]),
+        isOnBase: (file, commits) => {
+          const root = mainRootOf(projectIdOf(file, projects));
+          const ref = baseRefOf(root, projects);
+          return onBase.isWorkOnBase(root, ref === "HEAD" ? "main" : ref.slice("refs/heads/".length), file.sessionId, commits);
+        },
+        isInWorktree: (file) => worktreeNameOf(file.root) !== null,
+        isJobDone: (file) => currentOf(file)?.phase === "job-done",
+        isAtWork: isLandingAtWork,
+      });
+      const pendingIds = new Set<string>();
+      const followable = withRun.filter(({ file: { sessionId }, current }) => byId.get(sessionId)?.runId !== current.id && sessionId !== bugMonitorId && !devAgentIds.has(sessionId));
+      for (let i = 0; i < followable.length; i += GIT_PARALLEL) {
+        await Promise.all(
+          followable.slice(i, i + GIT_PARALLEL).map(async ({ file, current }) => {
+            const stop = stopOf.get(file.sessionId);
+            if (await pendingWorks.isPending(file, stop !== undefined && isStoppedOn(stop, current.id) && stop.reason === null && !stop.isBeforeReply)) pendingIds.add(file.sessionId);
+          }),
+        );
+      }
       const readyPaths = [...new Set(sessions.flatMap((f) => { const e = worktreeEntryOf(f.root, projectIdOf(f, projects)); return e?.status === "ready" ? [e.path] : []; }))];
       const entryTests = await testQueue.entryTests(readyPaths);
       // Launched for its merge, its entry « Prêt » until that landing reaches it.
@@ -1433,16 +1488,14 @@ export function createSessionService({
         const landed = landedCommits.get(id) ?? [];
         return [...landed, ...recorded.filter((r) => !landed.some((c) => sameCommit(r.sha, c.sha) || c.subject === r.subject))];
       };
-      const landingOf = (session: Pick<Session, "id" | "projectId" | "isClosed" | "state" | "commits">): Pick<Session, "landingWorks" | "landingRelease" | "commits"> => {
+      const landingOf = (session: Pick<Session, "id" | "projectId" | "isArchived" | "isClosed" | "pendingWork" | "state" | "commits">): Pick<Session, "landingWorks" | "landingRelease" | "commits"> => {
         const rows = rowsOfLanding(session.id);
         if (rows.length === 0) return { landingWorks: [], landingRelease: null, commits: session.commits };
-        const isRunning = !session.isClosed && session.state !== "job-done" && session.state !== "stopped" && session.state !== "turn-ended";
+        const isRunning = isLive(session) && session.state !== "job-done" && session.state !== "stopped" && session.state !== "turn-ended";
         const { entries, skippedFiles } = readOf(session.projectId);
         const { works, release } = landingWorksOf(rows, entries, withLanded(session.id, commitsOfFile(session.id)), { isRunning, isAwaitingAnswer: session.state === "awaiting-answer", isOnBase: (sha) => (baseShasOf.get(session.id) ?? []).some((b) => sameCommit(b, sha)) }, subjectOf, skippedFiles);
         return { landingWorks: works, landingRelease: release, commits: withLanded(session.id, session.commits).map(({ sha, subject }) => ({ sha, subject })) };
       };
-      // `session` BR-75: the tickets of every base checkout, read once per list.
-      const ticketOf = ticketLinks(projects.map((p) => mainRootOf(p.repo ?? p.root)));
       const titleOfSession = (session: ListedSession): string => {
         const file = fileOf.get(session.id);
         const current = file === undefined ? null : currentOf(file);
@@ -1479,7 +1532,7 @@ export function createSessionService({
         if (stop !== undefined && isStoppedOn(stop, session.runId) && !stop.isBeforeReply && stop.stoppedAt.getTime() > replied.at) return session;
         if (!resumingNow.has(session.id) && run !== undefined && Date.parse(run.updatedAt) > replied.at) return session;
         resumingStates.set(session.id, session.state);
-        return { ...session, state: "working", isClosed: false, isStopped: false, question: null, pendingCommit: null, blockers: session.blockers.filter((b) => b !== "question" && b !== "pending-commit") };
+        return { ...session, state: "working", isClosed: false, pendingWork: session.pendingWork === null ? null : "open", isStopped: false, question: null, pendingCommit: null, blockers: session.blockers.filter((b) => b !== "question" && b !== "pending-commit") };
       };
       const quotaWaitOf = await quotaWaits.reader();
       // `session` BR-54: the CLI mode comes right after the archive; a reply under way keeps its own reason (BR-70).
@@ -1595,6 +1648,7 @@ export function createSessionService({
             isRelayAnswered,
             // `project` BR-57: a worktree freed for a test is made again by the reply.
             () => existsSync(file.root) || worktreeEntryOf(file.root, projectIdOf(file, projects))?.freedAt != null,
+            pendingIds.has(file.sessionId),
           ), current), current);
       const firstListed: Session[] = [
         ...withRun.map((r) => exportSession(r)),
@@ -1603,7 +1657,7 @@ export function createSessionService({
       ];
       // `session` BR-48: an orchestrator asking about its children's waits, each of them answered since, ends its turn.
       const relays = relaysSchema.safeParse(await appSettings.read(RELAYS_KEY)).data ?? {};
-      const waitingIds = new Set(firstListed.filter((s) => !s.isArchived && !s.isClosed && RELAYED_STATES.has(ownStateOf(s))).map((s) => s.id));
+      const waitingIds = new Set(firstListed.filter((s) => isLive(s) && RELAYED_STATES.has(ownStateOf(s))).map((s) => s.id));
       const isAnswered = (id: string) => {
         const children = relays[id] ?? [];
         return children.length > 0 && !children.some((child) => waitingIds.has(child));
@@ -1659,7 +1713,7 @@ export function createSessionService({
       // own run's (BR-28) so that its children's events still reach it.
       const namedChildren = new Set(parentLinks.filter((p) => p.how === "named").map((p) => p.sessionId));
       // A landing holds the session whose launch named it, not the one it shows under (BR-47).
-      const heldBy = new Set(listed.filter((s) => namedChildren.has(s.id) && !s.isClosed && !s.isArchived && (ownStateOf(s) === "working" || ownStateOf(s) === "starting")).map((s) => (monitorIds.has(s.id) ? null : parentOf.get(s.id))));
+      const heldBy = new Set(listed.filter((s) => namedChildren.has(s.id) && isLive(s) && (ownStateOf(s) === "working" || ownStateOf(s) === "starting")).map((s) => (monitorIds.has(s.id) ? null : parentOf.get(s.id))));
       const isCarried = (s: Session) => !s.isClosed && (s.state === "turn-ended" || s.state === "job-done") && heldBy.has(s.id);
       // A session carried « En cours » asks nothing meanwhile (`session` BR-61).
       const carried = listed
@@ -1727,7 +1781,17 @@ export function createSessionService({
         return last !== undefined && existsSync(join(root, ".git")) && (await baseLogOf(root, baseOf(root).ref)).some((c) => isSameWork(c, { sha: last[0], ...last[1] }));
       };
       const shownSessions: Session[] = [];
-      for (const s of followedSessions) shownSessions.push({ ...s, ...(await offered(s)) });
+      // `session` BR-117: merged too as its landing session reads it (BR-63), of that same work.
+      const isLandingMerged = (s: Session) => {
+        const work = s.pendingWork === null ? null : landedWorkOf(s, landedNow);
+        return work !== null && (works[s.id] === undefined || work.commit?.subject === works[s.id]?.subject);
+      };
+      for (const s of followedSessions) {
+        const isMerged = isLandingMerged(s);
+        if (isMerged) pendingWorks.newlyMerged.push(s.id);
+        shownSessions.push({ ...s, ...(isMerged ? { pendingWork: null, isClosed: s.pendingWork === "ended" } : {}), ...(await offered(s)) });
+      }
+      if (pendingWorks.newlyMerged.length > 0) await saveWorks((kept) => withMerged(kept, pendingWorks.newlyMerged));
       quotaWaits.seen(shownSessions);
       if (carriedKeys.length > 0) await reviews.carry(carriedKeys).catch((error: unknown) => console.error("review validation not carried:", error instanceof Error ? error.message : error));
       return {
@@ -1937,7 +2001,7 @@ export function createSessionService({
       // A child Selo Ops stopped (BR-26) left « Job done » for « Arrêtée » on that same run: it waits on as in « Job done ».
       // One whose review waits (BR-93) stays, so that the person still validates it; one outside a worktree (on the base
       // branch, or any checkout not a worktree) stays until « Archiver », its work landed by no entry whose end would say so.
-      const done = list.filter((s) => (s.state === "job-done" || (s.state === "stopped" && s.isStopped)) && !s.isArchived && s.parentId !== null && !s.isOrchestrator && s.worktreeState !== null && s.landingEntry === null && !isReviewPending(s) && (s.launchedReview === null || (s.launchedReview.state === "sent" && s.launchedReview.isMerged)) && leftListed[s.id] !== s.runId);
+      const done = list.filter((s) => (s.state === "job-done" || (s.state === "stopped" && s.isStopped)) && !s.isArchived && s.parentId !== null && !s.isOrchestrator && s.worktreeState !== null && s.landingEntry === null && s.pendingWork === null && !isReviewPending(s) && (s.launchedReview === null || (s.launchedReview.state === "sent" && s.launchedReview.isMerged)) && leftListed[s.id] !== s.runId);
       if (done.length === 0) return;
       const consulted = new Map((await consultations.list()).map((c) => [c.sessionId, c.runId]));
       const waiting = done.filter((s) => consulted.get(s.id) === s.runId);

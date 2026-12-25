@@ -5,7 +5,7 @@ import { optionsApart } from "../launches/launches.prompt.js";
 import { isOwnWorktree, type LaunchService } from "../launches/launches.service.js";
 import type { SessionFile } from "../sessions/sessions.export.js";
 import type { SessionTestChoiceRepository } from "../sessions/sessions.repository.js";
-import type { Session, SessionsResponse, TestChoice } from "../sessions/sessions.schema.js";
+import { isLive, type Session, type SessionsResponse, type TestChoice } from "../sessions/sessions.schema.js";
 import { TURN_OVER } from "../sessions/sessions.review.js";
 import { worktreeKeyOf } from "../sessions/sessions.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
@@ -51,7 +51,7 @@ export const RETRY_MS = 30_000;
 const KNOWN_ON = "testQueueProjects";
 const knownOnSchema = z.array(z.string()).catch([]);
 // Its own sessions at work, waiting on the person or stopped (`workbench` FR-78).
-const agentOf = (s: Session | undefined): "working" | "waiting" | "stopped" | null => (s === undefined ? null : s.isArchived || s.isClosed || TURN_OVER.has(s.state) ? "stopped" : s.state.startsWith("awaiting-") ? "waiting" : "working");
+const agentOf = (s: Session | undefined): "working" | "waiting" | "stopped" | null => (s === undefined ? null : !isLive(s) || TURN_OVER.has(s.state) ? "stopped" : s.state.startsWith("awaiting-") ? "waiting" : "working");
 
 // One end of a session's turn: a reply starts another run.
 const endOf = (s: Session) => `${s.id} ${s.runId}`;
@@ -225,7 +225,7 @@ export function createTestQueueService({
     // Launched to go on there too, its folder still the checkout's.
     const isHere = (s: Session) => worktreeKeyOf(s.folder) === pathKey(entry.path) || isOwnWorktree(entry.path, s.folder, s.request);
     // Read again before each worktree: the one before may have taken minutes.
-    if ((await sessions.all()).sessions.some((s) => isHere(s) && !s.isArchived && !s.isClosed && !TURN_OVER.has(s.state))) {
+    if ((await sessions.all()).sessions.some((s) => isHere(s) && isLive(s) && !TURN_OVER.has(s.state))) {
       refuse({ code: "session_working", message: null, files: [] });
       return;
     }

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { pluginVersionsSchema } from "../../src/features/plugin-versions/plugin-versions.schema.js";
-import { buildProjectFile, buildRunningStatusFile, buildSessionFile, rootKeyOf, transcriptFolderOf } from "../factories.js";
+import { buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf, transcriptFolderOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
 // app FR-44, FR-45: the selo plugins' versions against those developed in the project holding the « selo » marketplace
@@ -171,6 +171,23 @@ describe("plugin versions", () => {
 
       // Assert
       expect(pluginOf(versions, "selo-flow").sessions).toEqual([]);
+    });
+
+    it("leaves out a session ended, open for its work not merged alone (`session` BR-117)", async () => {
+      // Arrange
+      seedReference();
+      const root = seedProject("ledger-api", null);
+      const at = "2026-01-01T09:00:00.000Z";
+      writeJson(join(root, ".planning", "tickets.json"), { next: 2, tickets: [{ id: 1, type: "dev", status: "in_progress", isStatusManual: false, title: "Tags", fields: {}, estimate: null, intake: "manual", rawText: null, suggestedType: null, source: null, createdAt: at, handedAt: at, sessionId: "s-1", landed: null, researchSessionId: null, history: [] }] });
+      ctx.seed.session(buildSessionFile({ sessionId: "s-1", root, status: "ended", plugins: { "selo-flow": "3.1.0" }, current: buildRun({ phase: "job-done" }) }));
+
+      // Act
+      const { sessions } = pluginOf(await read(), "selo-flow");
+      const listed = (await request(ctx.app).get("/v1/sessions/s-1").expect(200)).body as { isClosed: boolean };
+
+      // Assert
+      expect(listed.isClosed).toBe(false);
+      expect(sessions).toEqual([]);
     });
 
     it("counts every project for selo-flow and lists those behind by their main checkout's version", async () => {

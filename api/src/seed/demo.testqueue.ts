@@ -90,9 +90,9 @@ export async function seedDemoTestQueue(db: Database, now: number, folders: Demo
   const roots = DEMO_QUEUES.map((q) => `${ROOT}/${q.name}`);
   const env = { ...process.env, SELO_CLAUDE_HOME: dirname(folders.claudeSessionsDir) };
   const landing = (root: string, ...args: string[]) => new Promise<void>((done, fail) => execFile(process.execPath, [LANDING, ...args], { cwd: root, env, windowsHide: true }, (error) => (error === null ? done() : fail(error))));
-  const seedSession = async (sessionId: string, folder: string, repository: string, current: ExportRun, isRunning = false) => {
+  const seedSession = async (sessionId: string, folder: string, repository: string, current: ExportRun, isRunning = false, status = "live") => {
     const file: SessionFile = {
-      schemaVersion: 1, writtenAt: current.updatedAt, sessionId, root: folder, rootKey: keyOf(folder), repo: `${repository}/.git`, status: "live", model: "claude-opus-5-5", permissionMode: "auto", effort: "high",
+      schemaVersion: 1, writtenAt: current.updatedAt, sessionId, root: folder, rootKey: keyOf(folder), repo: `${repository}/.git`, status, model: "claude-opus-5-5", permissionMode: "auto", effort: "high",
       touchedFiles: [], close: { ok: current.phase === "job-done", blockers: current.phase === "job-done" ? [] : ["not-done"] }, runs: [current], current,
     };
     json(folders.opsDir, `sessions/${sessionId}.json`, file);
@@ -127,7 +127,8 @@ export async function seedDemoTestQueue(db: Database, now: number, folders: Demo
         readyAt, status, reason: status === "failed" ? (row?.failure?.message ?? null) : null, freedAt: readyAt, ...(review === null ? {} : { review: { ...review, points: ["Le thème suit le système, sans réglage"] } }),
       });
       const commits = [{ sha, subject: work.subject }];
-      await seedSession(sessionId, path, root, runOf(`/selo-flow:fastlane ${work.recap} --worktree ${work.name}`, "job-done", readyAt, { flow: "fastlane", skill: "fastlane", commits, recap: { text: work.recap, commits }, review }));
+      // Stopped when its worktree was freed, open until its work is merged (`session` BR-117).
+      await seedSession(sessionId, path, root, runOf(`/selo-flow:fastlane ${work.recap} --worktree ${work.name}`, "job-done", readyAt, { flow: "fastlane", skill: "fastlane", commits, recap: { text: work.recap, commits }, review }), false, "ended");
       if (work.name === "dark-mode") await db.insert(sessionTestChoices).values({ sessionId, isTested: false });
       if (work === TESTED && name === "queue-testing") {
         json(root, ".planning/tickets.json", {

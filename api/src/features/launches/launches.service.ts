@@ -13,7 +13,7 @@ import { DEFAULT_BASE_BRANCH } from "../projects/projects.manifest.js";
 import type { OrchestratorEvents } from "../sessions/sessions.orchestrators.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
 import type { SessionService } from "../sessions/sessions.service.js";
-import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
+import { isLive, type Session, type SessionsResponse } from "../sessions/sessions.schema.js";
 import { agentModelOf, isAgentDisabled } from "../sessions/sessions.agents.js";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import { argLengthOf, devAgentInstructionsOf, devAgentOpeningOf, type DevAgentHandover, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, handoverOf, handoverPartOf, handoverRequestOf, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
@@ -62,7 +62,7 @@ const lastSegment = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "
 
 // `session` BR-49, `project` BR-44: a session open, not archived, neither « Job done » nor « Arrêtée »; one launched and not
 // yet seen by the export counts (BR-35), one at « Tour terminé » only while a live process runs it (`isInBackground`; BR-23's crash).
-export const isRunningSession = (s: Session) => !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped" && (s.state !== "turn-ended" || s.isInBackground);
+export const isRunningSession = (s: Session) => isLive(s) && s.state !== "job-done" && s.state !== "stopped" && (s.state !== "turn-ended" || s.isInBackground);
 
 // `session` BR-115: a command that lands a work, selo's own.
 const LAND_COMMAND = /^\s*\/selo-flow:pilot\s+land\s/;

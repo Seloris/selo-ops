@@ -1,0 +1,1 @@
+- Corrigé — Une session reste dans la liste de Sessions live, en « Job done », tant que son travail n'est ni testé ni mergé, même quand sa session Claude est arrêtée et son worktree libéré pour le test ; elle n'en sort qu'une fois mergée ou archivée.

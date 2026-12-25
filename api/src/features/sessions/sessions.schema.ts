@@ -264,6 +264,9 @@ export const sessionSchema = z
     substep: z.string().nullable(),
     state: sessionStateSchema,
     isClosed: z.boolean(),
+    // `session` BR-117: its work, registered or its ticket's, is not merged; `ended`: closed in Claude Code, the session is
+    // open for that work alone. Null otherwise, and once archived.
+    pendingWork: z.enum(["open", "ended"]).nullable(),
     isArchived: z.boolean(),
     archivedAt: z.iso.datetime().nullable(),
     canArchive: z.boolean(),
@@ -476,8 +479,8 @@ export const agentSchema = z
   })
   .meta({ id: "Agent" });
 // `session` BR-64: a session as the list sends it, without what only its detail shows (its runs, trail and subagents,
-// read by `GET /v1/sessions/{id}`).
-export const SESSION_DETAIL_ONLY = { runs: true, isRunListCut: true, runUsage: true, subagents: true, trail: true, isTrailCut: true } as const;
+// read by `GET /v1/sessions/{id}`), nor `pendingWork`, whose effect on `isClosed` is all a page needs.
+export const SESSION_DETAIL_ONLY = { runs: true, isRunListCut: true, runUsage: true, subagents: true, trail: true, isTrailCut: true, pendingWork: true } as const;
 export const sessionRowSchema = sessionSchema.omit(SESSION_DETAIL_ONLY).meta({ id: "SessionRow" });
 // `ticket` BR-31: whether a work goes through its project's « File de test », and why that is fixed: its branch is under
 // test, its merge started or done.
@@ -1164,6 +1167,10 @@ registry.registerPath({
   request: { body: { content: { "application/json": { schema: projectLogoChangeSchema } } } },
   responses: { 200: logosResponse, 400: problem("Initials, a colour or a key not allowed") },
 });
+
+// `session` BR-117: open with a process of its own, not for its work alone: what every rule on a session at work reads, `isClosed`
+// alone being for the lists and the counts.
+export const isLive = (s: Pick<Session, "isArchived" | "isClosed" | "pendingWork">): boolean => !s.isArchived && !s.isClosed && s.pendingWork !== "ended";
 
 // `session` BR-93: a review waits while its kind is not `none` and it is not validated.
 export const isReviewPending = (s: Pick<Session, "review">): boolean => s.review !== null && s.review.kind !== "none" && !s.review.isValidated;

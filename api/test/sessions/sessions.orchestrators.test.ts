@@ -227,8 +227,8 @@ describe("relayedOf", () => {
 
 // `session` BR-48: the descendants, at any depth, waiting on the person.
 describe("waitingDescendantsOf", () => {
-  const row = (id: string, state: Session["state"], extra: Partial<Pick<Session, "isClosed" | "isArchived">> = {}) => ({ id, state, isClosed: false, isArchived: false, ...extra });
-  const parents: Record<string, string> = { child: "orch", grandchild: "child", closed: "child", sibling: "orch", other: "elsewhere", a: "b", b: "a" };
+  const row = (id: string, state: Session["state"], extra: Partial<Pick<Session, "isClosed" | "isArchived" | "pendingWork">> = {}) => ({ id, state, isClosed: false, isArchived: false, pendingWork: null as Session["pendingWork"], ...extra });
+  const parents: Record<string, string> = { child: "orch", grandchild: "child", closed: "child", ended: "child", sibling: "orch", other: "elsewhere", a: "b", b: "a" };
 
   it("gives the open descendants waiting on the person at any depth, never another tree, and ends on a loop of links", () => {
     // Arrange
@@ -237,6 +237,7 @@ describe("waitingDescendantsOf", () => {
       row("child", "turn-ended"),
       row("grandchild", "awaiting-answer"),
       row("closed", "awaiting-commit", { isClosed: true }),
+      row("ended", "awaiting-commit", { pendingWork: "ended" }),
       row("sibling", "awaiting-permission"),
       row("other", "awaiting-answer"),
       row("a", "awaiting-answer"),

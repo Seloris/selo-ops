@@ -442,7 +442,7 @@ export const withOlderArchived = (listed: Session[], older: readonly Session[]) 
   return [...listed, ...older.filter((s) => !ids.has(s.id))];
 };
 
-const NO_DETAIL = { runs: [], isRunListCut: false, runUsage: null, subagents: [], trail: [], isTrailCut: false };
+const NO_DETAIL = { runs: [], isRunListCut: false, runUsage: null, subagents: [], trail: [], isTrailCut: false, pendingWork: null };
 
 // `session` BR-64: the detail shows the listed row with what only its own read gives (empty until it is read).
 export const fullOf = (row: Session, whole: FullSession | undefined): FullSession => ({ ...(whole?.id === row.id ? whole : NO_DETAIL), ...row });
