@@ -151,7 +151,7 @@
 }
 
 .filesCount,
-.worked {
+.elapsed {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -162,8 +162,7 @@
   color: var(--text-muted);
 }
 
-.filesCount svg,
-.worked svg {
+.filesCount svg {
   width: 13px;
   height: 13px;
 }

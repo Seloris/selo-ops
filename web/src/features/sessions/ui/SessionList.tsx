@@ -9,7 +9,7 @@ import { AGENT_ORDER, agentKeyOf, agentOf, agentRankOf, isAlwaysPinned, isLaunch
 import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
 import { agentClassOf, agentHint, canOpenAgent, agentKindClass, agentName, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginBadge, StateLabel, GuidedChip, WorkedTime } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginBadge, StateLabel, GuidedChip, ElapsedTime } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
@@ -193,7 +193,7 @@ export function SessionList({
                 <GuidedChip session={s} />
               </span>
             )}
-            <RowContext session={s} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} tail={<span className={styles.workedCompact}><WorkedTime session={s} now={now} /></span>} />
+            <RowContext session={s} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} tail={<span className={styles.elapsedCompact}><ElapsedTime session={s} now={now} /></span>} />
             <span className={styles.meta}>
               <span className={styles.lane} style={{ color: laneColor(s) }}>
                 {workLabel(s)}
@@ -221,8 +221,8 @@ export function SessionList({
                 <FilesCount session={s} />
               </span>
               <span className={styles.tokens}>{s.usage && <TokenCount count={totalTokens(s.usage.tokens)} />}</span>
-              <span className={styles.worked}>
-                <WorkedTime session={s} now={now} />
+              <span className={styles.elapsed}>
+                <ElapsedTime session={s} now={now} />
               </span>
             </span>
             <span className={styles.age}>

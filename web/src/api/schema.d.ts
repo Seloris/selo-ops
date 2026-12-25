@@ -13554,6 +13554,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
+            settledAt: string | null;
+            /** Format: date-time */
             updatedAt: string;
         };
         /** @enum {string} */
@@ -13892,6 +13894,8 @@ export interface components {
             } | null;
             /** Format: date-time */
             createdAt: string;
+            /** Format: date-time */
+            settledAt: string | null;
             /** Format: date-time */
             updatedAt: string;
         };

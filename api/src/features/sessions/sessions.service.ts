@@ -450,6 +450,18 @@ const workedFields = (worked: WorkedTime | null | undefined, isTurnRunning: bool
   workingSince: isTurnRunning && worked?.since != null ? new Date(worked.since).toISOString() : null,
 });
 
+// sessions-live FR-237: whether the time elapsed since the session's creation stands still, by the state the list shows.
+const isSettled = (s: Pick<Session, "state" | "isClosed" | "isArchived">) => s.state === "job-done" || s.state === "stopped" || s.isClosed || s.isArchived;
+
+// `session` BR-02: the subagents that can hold the session « En cours » past its run's end.
+const holdingSubagentsOf = (file: SessionFile, current: ExportRun) => {
+  const since = Date.parse(current.since);
+  const runningTaskIds = new Set((file.backgroundTasks ?? []).filter((t) => t.type === "subagent" && t.status === "running").map((t) => t.id));
+  return file.runs.filter((r) => r.agentId && (Date.parse(r.since) >= since || runningTaskIds.has(r.agentId)));
+};
+// When the run's work ended, that of the subagents holding it included.
+const workEndOf = (file: SessionFile, current: ExportRun) => Math.max(...[current, ...holdingSubagentsOf(file, current)].map((r) => Date.parse(r.updatedAt)));
+
 function toSession(
   file: SessionFile,
   current: ExportRun,
@@ -474,6 +486,8 @@ function toSession(
   nextLaunches: SessionNextLaunch[],
   // `session` BR-28, `bug-monitor` BR-04, `dev-agent` BR-04: the bug monitor and the dev agents are resumed open or closed.
   isClosedResumable: boolean,
+  // `session` BR-44: when the last of the children that hold the session ended its work, null without one.
+  childrenEnd: number | null,
   // `session` BR-48: every child its events turn asked the person about has had its answer.
   isRelayAnswered = false,
   // `session` BR-28: the folder of a closed session exists, asked only when nothing else refuses the reply.
@@ -518,8 +532,7 @@ function toSession(
   // earlier turn launched: the person's messages to it open short turns of their own. The task list is a snapshot of
   // the last stop, so its run, fresher, must still be working too.
   const isCalm = runPhase === "turn-ended" || runPhase === "job-done";
-  const runningTaskIds = new Set((file.backgroundTasks ?? []).filter((t) => t.type === "subagent" && t.status === "running").map((t) => t.id));
-  const isSubagentWorking = file.runs.some((r) => r.phase === "working" && r.agentId && (Date.parse(r.since) >= since || runningTaskIds.has(r.agentId)));
+  const isSubagentWorking = holdingSubagentsOf(file, current).some((r) => r.phase === "working");
   const phase = !isEnded && isCalm && isSubagentWorking && !isProcessGone && !isTurnCut ? "working" : runPhase;
   // A permission dialog holds the run whatever its phase (`session` BR-16); a question the export missed holds a
   // working one (`session` BR-17).
@@ -551,6 +564,15 @@ function toSession(
     && (b !== "pending-commit" || current.pendingCommit != null));
   // The export keeps the latest runs only: a long session's first run may be gone, its transcript is not.
   const createdAt = transcriptStart ?? Math.min(...file.runs.map((r) => Date.parse(r.since)), since);
+  const isClosed = isEnded && !isRefusedOpen;
+  // sessions-live FR-237: the first of what ended the session's work, so that a later stop, archive or close moves nothing;
+  // the list drops it while the session still counts (`isSettled`).
+  const settledAt = Math.min(
+    runPhase === "job-done" ? Math.max(workEndOf(file, current), childrenEnd ?? 0) : runPhase === "stopped" ? Date.parse(current.updatedAt) : Infinity,
+    isStopped && stop ? stop.stoppedAt.getTime() : Infinity,
+    isArchived ? archive.archivedAt.getTime() : Infinity,
+    isClosed ? Date.parse(file.writtenAt) : Infinity,
+  );
   // `session` BR-28: a closed session is resumed while its folder is there (the bug monitor and a dev agent whatever it), so
   // that one its reply's own stop closed (BR-29) takes the next reply.
   const replyBlock = replyBlockOf(isArchived, replyState, hold, () => !isEnded || isClosedResumable || isFolderPresent());
@@ -574,7 +596,7 @@ function toSession(
     step: current.step ?? null,
     substep: current.substep ?? null,
     state,
-    isClosed: isEnded && !isRefusedOpen,
+    isClosed,
     isArchived,
     archivedAt: isArchived ? archive.archivedAt.toISOString() : null,
     canArchive: !isArchived,
@@ -623,6 +645,7 @@ function toSession(
     writtenBy: file.writtenBy ?? null,
     plugins: file.plugins ?? null,
     createdAt: new Date(createdAt).toISOString(),
+    settledAt: Number.isFinite(settledAt) ? new Date(settledAt).toISOString() : null,
     updatedAt: new Date(file.writtenAt).toISOString(),
   };
 }
@@ -707,6 +730,7 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     writtenBy: null,
     plugins: null,
     createdAt: new Date(transcript?.startedAt ?? status.startedAt).toISOString(),
+    settledAt: (isStopped ? stop?.stoppedAt : isArchived ? archive.archivedAt : undefined)?.toISOString() ?? null,
     updatedAt: new Date(updatedAt).toISOString(),
   };
 }
@@ -778,6 +802,7 @@ function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], n
     writtenBy: null,
     plugins: null,
     createdAt: launchedAt,
+    settledAt: null,
     updatedAt: launchedAt,
   };
 }
@@ -1532,6 +1557,15 @@ export function createSessionService({
         const givenUp = kept.waits.filter((w) => isGivenUp(w, file, onFile)).map((w) => ({ ...w, waiting: false }));
         return [...givenUp, ...live].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
       };
+      // `session` BR-44: a child archived at work holds its parent no more.
+      const childrenEnds = new Map<string, number>();
+      for (const { file, current } of withRun) {
+        const link = parentLinks.find((p) => p.sessionId === file.sessionId);
+        if (link?.how !== "named" || monitorIds.has(file.sessionId)) continue;
+        const archive = byId.get(file.sessionId);
+        const end = Math.min(workEndOf(file, current), archive?.runId === current.id ? archive.archivedAt.getTime() : Infinity);
+        childrenEnds.set(link.parentId, Math.max(end, childrenEnds.get(link.parentId) ?? 0));
+      }
       const exportSession = ({ file, current }: (typeof withRun)[number], isRelayAnswered = false) =>
         withNote(shownResuming(toSession(
             { ...file, touchedFiles: filesOf(file) },
@@ -1557,6 +1591,7 @@ export function createSessionService({
             inBackground.has(file.sessionId),
             launchedNextOf.get(file.sessionId) ?? [],
             file.sessionId === bugMonitorId || devAgentIds.has(file.sessionId),
+            childrenEnds.get(file.sessionId) ?? null,
             isRelayAnswered,
             // `project` BR-57: a worktree freed for a test is made again by the reply.
             () => existsSync(file.root) || worktreeEntryOf(file.root, projectIdOf(file, projects))?.freedAt != null,
@@ -1627,7 +1662,9 @@ export function createSessionService({
       const heldBy = new Set(listed.filter((s) => namedChildren.has(s.id) && !s.isClosed && !s.isArchived && (ownStateOf(s) === "working" || ownStateOf(s) === "starting")).map((s) => (monitorIds.has(s.id) ? null : parentOf.get(s.id))));
       const isCarried = (s: Session) => !s.isClosed && (s.state === "turn-ended" || s.state === "job-done") && heldBy.has(s.id);
       // A session carried « En cours » asks nothing meanwhile (`session` BR-61).
-      const carried = listed.map((s) => (isCarried(s) ? { ...s, state: "working" as const, attention: null } : s));
+      const carried = listed
+        .map((s) => (isCarried(s) ? { ...s, state: "working" as const, attention: null } : s))
+        .map((s) => (isSettled(s) ? s : { ...s, settledAt: null }));
       const followedSessions: Session[] = [];
       for (let i = 0; i < carried.length; i += GIT_PARALLEL) {
         followedSessions.push(...(await Promise.all(carried.slice(i, i + GIT_PARALLEL).map(async (s) => (s.isClosed || s.isArchived ? s : { ...s, commits: await followRewrite(s.folder, s.commits) })))));

@@ -297,16 +297,16 @@
   display: inline-flex;
 }
 
-/* sessions-live FR-237, FR-82: under 480 px the working time ends the context's line, so that it takes no width from the
+/* sessions-live FR-237, FR-82: under 480 px the time elapsed ends the context's line, so that it takes no width from the
    type of work and its tags; from 480 px it follows the counts. */
-.workedCompact {
+.elapsedCompact {
   flex: none;
   margin-left: auto;
 }
 
-.worked,
-.workedCompact:empty,
-.worked:empty {
+.elapsed,
+.elapsedCompact:empty,
+.elapsed:empty {
   display: none;
 }
 
@@ -636,13 +636,13 @@ button:focus-visible .tree > .treeTip,
     display: inline-flex;
   }
 
-  .workedCompact {
+  .elapsedCompact {
     display: none;
   }
 
   .files,
   .tokens,
-  .worked:not(:empty) {
+  .elapsed:not(:empty) {
     display: inline-block;
   }
 }
@@ -673,7 +673,7 @@ button:focus-visible .tree > .treeTip,
     min-width: 70px;
   }
 
-  /* The working time (FR-237) goes on a second line, under the fixed columns. */
+  /* The time elapsed (FR-237) goes on a second line, under the fixed columns. */
   .counts {
     justify-self: start;
     flex-wrap: wrap;

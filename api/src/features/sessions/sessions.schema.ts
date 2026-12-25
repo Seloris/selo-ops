@@ -419,6 +419,8 @@ export const sessionSchema = z
     plugins: z.record(z.string(), z.string()).nullable(),
     // `session` BR-15: the first dated line of its transcript, else its oldest run kept, else its process's start.
     createdAt: z.iso.datetime(),
+    // sessions-live FR-237: when the time elapsed since its creation stopped counting; null while it counts.
+    settledAt: z.iso.datetime().nullable(),
     updatedAt: z.iso.datetime(),
   })
   .meta({ id: "Session" });

@@ -126,6 +126,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     writtenBy: null,
     plugins: null,
     createdAt: ago(60),
+    settledAt: null,
     updatedAt: ago(1),
     ...overrides,
   };

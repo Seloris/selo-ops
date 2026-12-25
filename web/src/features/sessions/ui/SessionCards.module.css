@@ -169,10 +169,6 @@
   color: var(--text-muted);
 }
 
-.worked {
-  font-variant-numeric: tabular-nums;
-}
-
 .value {
   color: var(--text);
   overflow-wrap: anywhere;

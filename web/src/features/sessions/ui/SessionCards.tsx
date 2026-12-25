@@ -12,11 +12,11 @@ import { isDevCommand, launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField } from "./InlineReply.tsx";
 import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
-import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginBadge, StateLabel, GuidedChip } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, ElapsedTime, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginBadge, StateLabel, GuidedChip } from "./SessionBits.tsx";
+import { elapsedOf } from "./elapsedTime.ts";
 import { WorktreeMark, type SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, fullTitleOf, requestLineOf, workLabel, type PluginMark } from "./sessionText.ts";
 import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
-import { workedText } from "./workedTime.ts";
 import { childReviewCount } from "./reviewView.ts";
 import { FoldButton, SubSessionList } from "./SubSessions.tsx";
 import { WaitView } from "./WaitView.tsx";
@@ -71,7 +71,6 @@ export function SessionCards({
         const hint = actions.mergeHintOf(s);
         const awaited = awaitedOf(s);
         const requestLine = requestLineOf(s);
-        const worked = workedText(s, now);
         const tint = isTodo(s) ? (s.state === "stopped" ? styles.danger : styles.warn) : "";
         const next = nextCommand(s);
         const launched = next === null ? null : launchedNextOf(s, next);
@@ -148,11 +147,11 @@ export function SessionCards({
                     </span>
                   </>
                 )}
-                {worked !== null && (
+                {elapsedOf(s, now) !== null && (
                   <>
-                    <span>{t("sessions.facts.worked")}</span>
-                    <span className={`${styles.value} ${styles.worked}`} title={t("sessions.worked.title", { time: worked })}>
-                      {worked}
+                    <span>{t("sessions.facts.elapsed")}</span>
+                    <span className={styles.value}>
+                      <ElapsedTime session={s} now={now} />
                     </span>
                   </>
                 )}

@@ -1670,6 +1670,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "settledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -1756,6 +1763,7 @@
           "writtenBy",
           "plugins",
           "createdAt",
+          "settledAt",
           "updatedAt"
         ]
       },
@@ -3330,6 +3338,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "settledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -3422,6 +3437,7 @@
           "writtenBy",
           "plugins",
           "createdAt",
+          "settledAt",
           "updatedAt"
         ]
       },
