@@ -43,6 +43,7 @@ describe("servers keeper", () => {
     const keeper = createServerService({
       projects: { list: () => (reads++, { projects: [] }) },
       slots: { runs: unused } as never,
+      instances: { read: unused },
       runner: { manifest: unused, start: unused, stop: unused } as never,
       system: {} as never,
       settings: { read: () => Promise.resolve(stored), update: unused },

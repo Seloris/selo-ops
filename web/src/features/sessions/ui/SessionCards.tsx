@@ -69,7 +69,7 @@ export function SessionCards({
       {cards.map(({ s, subSessions }) => {
         const works = s.isLanding ? actions.landingWorksOf(s) : [];
         const hint = actions.mergeHintOf(s);
-        const awaited = awaitedOf(s);
+        const awaited = awaitedOf(s, actions.titleOf);
         const requestLine = requestLineOf(s);
         const tint = isTodo(s) ? (s.state === "stopped" ? styles.danger : styles.warn) : "";
         const next = nextCommand(s);
@@ -132,7 +132,7 @@ export function SessionCards({
                   </span>
                 </span>
               ) : (
-                <span className={styles.calm}>{calmText(s)}</span>
+                <span className={styles.calm}>{calmText(s, actions.titleOf)}</span>
               )}
               <span className={styles.facts}>
                 <span>{t("sessions.facts.model")}</span>

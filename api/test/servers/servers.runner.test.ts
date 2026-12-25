@@ -75,6 +75,14 @@ describe("runEnv", () => {
     // Assert
     expect(env).toEqual({ PATH: "p", SELO_STARTED_BY: "selo-ops" });
   });
+
+  it("gives the plugin this API's address, whatever Selo Ops its own environment names (`server` BR-16)", () => {
+    // Act
+    const env = runEnv({ PATH: "p", SELO_OPS_URL: "http://127.0.0.1:1" }, "http://127.0.0.1:2");
+
+    // Assert
+    expect(env).toEqual({ PATH: "p", SELO_STARTED_BY: "selo-ops", SELO_OPS_URL: "http://127.0.0.1:2" });
+  });
 });
 
 describe("createPluginRunner", { timeout: 30_000 }, () => {

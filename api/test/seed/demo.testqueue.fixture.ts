@@ -11,6 +11,8 @@ import { seedDemo } from "../../src/seed/demo.js";
 import { createDemoLauncher, createDemoPusher, createDemoStopper, createDemoTranscriber, createDemoUsageReader, demoFolderOpener, demoTerminal } from "../../src/seed/demo.launcher.js";
 import { createDemoEstimator } from "../../src/seed/demo.todos.js";
 import { createDemoPrerequisites } from "../../src/seed/demo.prerequisites.js";
+import { createDemoInstances } from "../../src/seed/demo.instance.js";
+import { createInstanceTool } from "../../src/features/projects/projects.instance.js";
 import { createDemoSettingsOverview } from "../../src/seed/demo.settings.js";
 import { seedDemoServers } from "../../src/seed/demo.servers.js";
 import { seedDemoTestQueue } from "../../src/seed/demo.testqueue.js";
@@ -30,7 +32,7 @@ export const until = (check: () => Promise<void>) => vi.waitFor(async () => {
   await check();
 }, { timeout: 40_000, interval: 300 });
 
-export function useDemoQueues() {
+export function useDemoQueues({ apiUrl = "http://127.0.0.1:3101" }: { apiUrl?: string } = {}) {
   beforeAll(async () => {
     // The long form, as `demo.ts`; never the prefix of a demo's own folder, which a cleanup by hand may delete mid-run.
     dir = realpathSync.native(mkdtempSync(join(tmpdir(), "selo-ops-queue-seed-")));
@@ -43,9 +45,10 @@ export function useDemoQueues() {
     await migrateDatabase(db);
     await seedDemo(db, systemClock, folders);
     const servers = await seedDemoServers(normRoot(folders.codeDir), systemClock.now().getTime(), createAppSettingsRepository(db));
-    const { launcher } = await seedDemoTestQueue(db, systemClock.now().getTime(), folders, createDemoLauncher(0), 100);
+    const instances = createDemoInstances(servers, createInstanceTool({ pluginsFile: folders.claudePluginsFile, apiUrl }));
+    const { launcher } = await seedDemoTestQueue(db, systemClock.now().getTime(), folders, createDemoLauncher(0), instances, 100);
     await createAppSettingsRepository(db).setCliLaunch(true);
-    appAt = (clock) => createApp({ db, clock, ...folders, sessionLauncher: launcher, sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, apiUrl: "http://127.0.0.1:3101", serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), homeDir: dir, folderOpener: demoFolderOpener, claudeTerminal: demoTerminal, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, prerequisiteTools: createDemoPrerequisites(folders, undefined, 0), settingsOverview: createDemoSettingsOverview(folders.codeDir) });
+    appAt = (clock) => createApp({ db, clock, ...folders, sessionLauncher: launcher, sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, apiUrl, serverRunner: instances.runner, serverSystem: instances.system, instanceTool: instances.tool, todoEstimator: createDemoEstimator(10), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), homeDir: dir, folderOpener: demoFolderOpener, claudeTerminal: demoTerminal, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, prerequisiteTools: createDemoPrerequisites(folders, undefined, 0), settingsOverview: createDemoSettingsOverview(folders.codeDir) });
     app = appAt(systemClock);
     for (const p of projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body).projects) ids.set(p.name, p.id);
   }, 120_000);

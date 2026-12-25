@@ -169,7 +169,7 @@ export function contextOf(role, args = [], { cwd = process.cwd(), env = process.
 
   const out = [
     `${m.name} · ${role} · ${slashes(m.root)}`,
-    `Checkout: ${KIND[checkout.kind]} · branch ${checkout.branch ?? "none (detached HEAD)"} · base ${m.baseBranch}${checkout.ahead === undefined ? "" : ` (${checkout.ahead} ahead, ${checkout.behind} behind)`} · ${checkout.slot}`,
+    `Checkout: ${KIND[checkout.kind]} · branch ${checkout.branch ?? "none (detached HEAD)"} · base ${m.baseBranch}${checkout.ahead === undefined ? "" : ` (${checkout.ahead} ahead, ${checkout.behind} behind)`} · ${checkout.slot}${m.fixedPorts ? " · one instance of the app for every checkout (rules-run.md)" : ""}`,
     ...(m.detached ? [`Detached project: selo's files in ${slashes(m.home)} · .planning/ in ${slashes(m.planning)} · companion ${slashes(m.companion ?? m.home)}, base ${m.companionBranch}`] : []),
     `Settings: ${["questions", "commit", "land", "merge", "worktree", "singleCommit", "commitMessage"].map((k) => `${k} ${settings[k]}`).join(" · ")}${settings.unapplied.length ? ` · unapplied ${settings.unapplied.join(", ")}` : ""}`,
     `Language: chat ${m.language.chat}, repo ${m.language.repo} · changelog ${m.changelog} · models ${["planner", "implementer", "reviewer", "tester", "runner", "explorer"].map(model).join(", ")}`,

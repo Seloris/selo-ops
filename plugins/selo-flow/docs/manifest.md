@@ -49,7 +49,7 @@ A run starts the services its components need, dev or demo, before them; `run.mj
 
 ### Fixed ports
 
-`fixed_ports: true` is for a project whose commands ignore `PORT`. The resolved manifest has `fixedPorts: true`, `slot: 0` and unshifted urls in every checkout, whatever `--slot` says. Any checkout may run, one at a time: while another one holds slot 0, `run.mjs` names its folder and exits with code 3.
+`fixed_ports: true` is for a project whose commands ignore `PORT`. The resolved manifest has `fixedPorts: true`, `slot: 0` and unshifted urls in every checkout, whatever `--slot` says. Any checkout may run, one at a time: while another one holds slot 0, `run.mjs` names its folder and exits with code 3. A browser test takes its turn on that one instance, or a place in its queue; a branch under test in the main checkout holds it, its app running or not (`scripts/instance.mjs`, `docs/runs.md`).
 
 ### Changelog
 

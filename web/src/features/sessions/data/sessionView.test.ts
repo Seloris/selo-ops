@@ -112,6 +112,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     workingSince: null,
     autoCompactWindow: null,
     quotaWait: null,
+    instanceWait: null,
     touchedFiles: [],
     desktopLink: null,
     origin: null,

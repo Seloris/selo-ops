@@ -11,6 +11,7 @@ import { createDesktopRestarter } from "./features/builds/builds.restarter.js";
 import { createWhisperTranscriber } from "./features/dictation/dictation.transcriber.js";
 import { createPrerequisiteTools } from "./features/prerequisites/prerequisites.tools.js";
 import { createWebPusher } from "./features/push/push.pusher.js";
+import { isBaseCheckout } from "./features/projects/projects.instance.js";
 import { createClaudeRunner } from "./features/questions/questions.runner.js";
 import { ESTIMATE_MODEL } from "./features/todos/todos.estimate.js";
 import { createClaudeStopper } from "./features/sessions/sessions.stopper.js";
@@ -90,7 +91,7 @@ const app = createApp({
   bugMonitor: config.bugMonitor,
   attachmentsDir: config.attachmentsDir,
   diskFolders: config.diskFolders,
-  serverRunner: createPluginRunner({ pluginsFile: config.claudePluginsFile }),
+  serverRunner: createPluginRunner({ pluginsFile: config.claudePluginsFile, apiUrl: config.apiUrl }),
   serverSystem: createSystem(),
   prerequisiteTools: createPrerequisiteTools({ bin: config.CLAUDE_BIN }),
   sharedReadsMs: 1000,
@@ -146,7 +147,7 @@ runEvery("vault sync", app.vaultSync.tick, 10 * 60_000, 10_000);
 // next tick waits for this one, and a failed one never stops it. Only the API of Selo Ops' base checkout (`.git` a folder):
 // its data holds the switch and the landings, while a worktree's dev API has its own.
 const SWEEP_MS = 10_000;
-if (statSync(join(config.bugMonitor.root, ".git"), { throwIfNoEntry: false })?.isDirectory() === true) {
+if (isBaseCheckout(config.bugMonitor.root)) {
   const sweep = app.worktreeSweep();
   const sweepLoop = async () => {
     try {
@@ -161,4 +162,6 @@ if (statSync(join(config.bugMonitor.root, ".git"), { throwIfNoEntry: false })?.i
   runEvery("automatic landing", app.autoLanding().tick, SWEEP_MS);
   // `project` BR-57: the worktrees of the branches waiting for their test, freed here alone too.
   runEvery("test queue", app.testQueue.tick, SWEEP_MS);
+  // `server` BR-13: the turns on a project's one instance of its app, given here alone too.
+  runEvery("instance queue", app.instanceQueue.tick, WATCH_MS);
 }

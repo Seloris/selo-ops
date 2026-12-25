@@ -156,6 +156,14 @@ export const checkoutKind = (c: ServerCheckout) => (c.isBase ? t("servers.checko
 export const openSessionOf = (servers: ServerLike[]) =>
   servers.find((s) => isActive(s) && s.startedBy?.kind === "session" && s.startedBy.isSessionOpen)?.startedBy ?? null;
 
+// `servers` FR-08, `server` BR-08, BR-12: why a fixed-ports checkout starts nothing: a session's browser test has the
+// instance, another checkout's servers hold the ports, or a branch under test does with its app stopped.
+export const instanceTurnText = (session: string | null) => t("servers.checkout.instanceTurn", { session: session ?? t("servers.checkout.aSession") });
+export const heldText = ({ branch, components }: NonNullable<ServerCheckout["heldBy"]>) =>
+  components.length === 0 ? t("servers.checkout.heldStopped", { branch: branch ?? "—" }) : t("servers.checkout.heldBy", { branch: branch ?? "—", components: components.join(", ") });
+export const startBlockOf = (p: Pick<ServersProject, "instanceTurn">, c: Pick<ServerCheckout, "heldBy">): string | null =>
+  p.instanceTurn !== null ? instanceTurnText(p.instanceTurn.sessionTitle) : c.heldBy === null ? null : heldText(c.heldBy);
+
 type LogEvent = components["schemas"]["ServerLog"]["events"][number];
 const eventText = (e: LogEvent) => {
   const time = new Date(e.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });

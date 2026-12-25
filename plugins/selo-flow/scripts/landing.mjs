@@ -53,6 +53,9 @@
 //       changed, but those Selo Ops writes itself (CARRIED), carried along unless the branch holds another version
 //   untest {worktree} [--abort]  the main checkout put back on the base branch, the branch and its entry kept; an update
 //       under way: exit 3, or with --abort undone (the branch back at its entry's commit)
+//       With `fixed_ports: true`, `test` takes the app's one instance for the branch, or a place behind the browser tests
+//       (the result's `instance`: `holds`, or `waiting` with its `rank`), and `untest` leaves it (instance.mjs);
+//       inside a session, `untest` is refused while the branch's app runs and that session did not start it
 //       These four print the entry and an `action`; a refusal, `{worktree, action, reason, files?, conflicts?}`
 //   `add` and `resync` run in the main checkout on a registered branch keep the entry's worktree, path, rank and
 //       message: the commits made on top are squashed under it, their `Spec:` ids joined (joinSpecs); `workSha`, as
@@ -94,6 +97,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { keptFromSession, leaveBranch, placeBranch } from "./instance.mjs";
 import { companionBranchOf, findRoot, headBranch, HOME_RECORD, homeRecord, MANIFEST_FILE, readManifest, SELO_HOME, VAULT_DIR } from "./manifest.mjs";
 import { isLive, normRoot, readSlots, seloDir, withLock } from "./slots.mjs";
 import { checkSpec, parseBlueprint, renumberLine, specPath } from "./spec-check.mjs";
@@ -654,8 +658,12 @@ const take = (name, top, cwd, home) => {
 
 export const testBranch = async (name, { cwd = process.cwd(), home = claudeHome() } = {}) => {
   const top = mainCheckout(cwd);
+  // A conflict being concluded belongs to the `test` that put the branch there.
+  const isNew = headBranch(top) !== entryOf(top, name).branch || [top, join(top, SELO_HOME)].some((repo) => existsSync(join(repo, ".git")) && midState(repo) !== null);
   if (headBranch(top) !== entryOf(top, name).branch) await lock(landingsDir(top), () => take(name, top, cwd, home));
-  return { ...(await updateHere(entryOf(top, name), top, cwd)), action: "testing" };
+  const entry = await updateHere(entryOf(top, name), top, cwd);
+  const instance = findRoot(cwd) ? await placeBranch(cwd, { isNew }) : null;
+  return { ...entry, action: "testing", ...(instance && { instance }) };
 };
 
 const updateHere = (entry, top, cwd, note = null) => {
@@ -682,9 +690,11 @@ const undoUpdate = (sides) => {
   }
 };
 
-export const untest = (name, { cwd = process.cwd(), abort = false } = {}) => {
+export const untest = async (name, { cwd = process.cwd(), abort = false } = {}) => {
   const top = mainCheckout(cwd);
-  return lock(landingsDir(top), () => {
+  const kept = findRoot(cwd) ? keptFromSession(cwd) : [];
+  if (kept.length) throw new Error(`${kept.join(", ")} runs for the branch under test in ${normRoot(top)}, and this session did not start it: only the person ends the test`);
+  const result = await lock(landingsDir(top), () => {
     const entry = entryOf(top, name);
     const cl = changelogOf(top, cwd);
     const current = headBranch(top);
@@ -709,6 +719,8 @@ export const untest = (name, { cwd = process.cwd(), abort = false } = {}) => {
     ]);
     return { ...entry, action: all.length ? "untested" : "already on the base" };
   });
+  if (findRoot(cwd)) await leaveBranch(cwd);
+  return result;
 };
 
 const SHEET = /(?:^|\/)\.planning\/(?:pages\/.+|domain\/[^/]+)\.md$/;

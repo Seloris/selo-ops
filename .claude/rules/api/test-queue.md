@@ -20,4 +20,5 @@ paths:
 - `/problem` starts the fix in the checkout, its files' references (`session` BR-55) in the command, their ids and names kept in `problem_files`; `/abandon` undoes the test (`landing.mjs untest --abort`), removes the entry and marks the ticket (`abandonedMark`); `project_abandoned_migrations` keeps the tested one's migrations until `…/migrations-done`.
 - **The main checkout under test** takes no launch, recreation, setup, « Sur le checkout » nor reply (`assertCheckoutFree`, `409 checkout_under_test`), but for the agents that edit no code (`editsNoCode`), a command with `--worktree` and the test's own session.
 - **Its folder is then on an entry's branch:** read a changelog or a version through `createLandedReader` (`projects.landed.ts`), never from the folder. `projects.migrations.ts` asks git once per commit.
+- **A branch that waits for the instance, or whose instance is lent** (`isPassDue`, `testQueue.waiting`, `restartFailure`): `.claude/rules/api/instance-queue.md`.
 - Tests: the plugin's own script on real temporary repositories, `SELO_CLAUDE_HOME` a temporary folder; the demo's `queue-*` projects run it too.

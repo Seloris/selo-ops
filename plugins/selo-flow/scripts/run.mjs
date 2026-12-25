@@ -8,62 +8,32 @@
 //   node run.mjs [component … | all] [--demo] [--timeout S] [--wait S]   start them and their `needs`, in stages order,
 //       each awaited on its url; stays in the foreground (Ctrl+C stops what it started), and prints one
 //       `SELO_RUN {json}` line once every component answers. Exit 1 on error, 3 when the slot's demo is
-//       held by another live run (with --wait S, retried every 5 s for S seconds first), or the fixed ports by another
-//       checkout (never waited for). The services they need are started
+//       held by another live run (with --wait S, retried every 5 s for S seconds first), or, on a project with fixed
+//       ports, when its one instance is another's (instance.mjs; never waited for). The services they need are started
 //       first, detached; a service may be named alone.
 //   node run.mjs --stop [component … | all] [--demo]   stop this root's run (or those components of it);
-//       a service stops only when named. Exit 1 when one could not be stopped.
+//       a service stops only when named. Exit 1 when one could not be stopped,
+//       3 for a session that did not start the app of the branch under test (fixed ports), left running.
 //   node run.mjs --status   the repository's slots and services as JSON, each with `live`.
 
 import { execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
-import { connect } from "node:net";
 import { createInterface } from "node:readline";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MANIFEST_FILE, readManifest, seloHome, SLOT_STEP, stages } from "./manifest.mjs";
+import { describe, holdsTurn, instanceOf, locked, othersOnTested, release, startBlock } from "./instance.mjs";
+import { isRecorded, isStale, killTree, launchDetached, now, portFree, retire, startedBy, stopComponents } from "./processes.mjs";
 import { bootTime, chooseSlot, isAlive, isLive, normRoot, readServices, readSlots, seloDir, withLock, writeService, writeSlot } from "./slots.mjs";
 
 export { MAX_SLOTS } from "./slots.mjs";
+export { killTree, portFree, startedBy } from "./processes.mjs";
 
 export const BUSY = 3;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const now = () => new Date().toISOString();
 
 export const envName = (name) => `${name.toUpperCase().replace(/[^A-Z0-9]/g, "_")}_URL`;
-
-const answers = (port, host) =>
-  new Promise((done) => {
-    const s = connect({ port, host });
-    s.setTimeout(500, () => (s.destroy(), done(false)));
-    s.once("connect", () => (s.destroy(), done(true)));
-    s.once("error", () => done(false));
-  });
-// Both stacks: on Windows a server may hold the port on ::1 only, and a listen test would not see it.
-export const portFree = async (port) => !(await answers(port, "127.0.0.1")) && !(await answers(port, "::1"));
-
-// False when the kill was refused, the process still there.
-// shortcut: true after the fallback proves the head of the tree only (Windows, taskkill failed: a child it could
-// not kill may live on, and taskkill's code does not tell it from one that ended meanwhile); list the tree if it bites.
-export const killTree = (pid) => {
-  if (!isAlive(pid)) return true;
-  try {
-    if (process.platform === "win32") execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
-    else process.kill(-pid, "SIGTERM");
-  } catch {
-    try {
-      process.kill(pid);
-    } catch {
-      return !isAlive(pid);
-    }
-  }
-  return true;
-};
-
-// Who starts, or stops (`stoppedBy`), a component or a service: Selo Ops says so itself, and wins over the session it may run in.
-export const startedBy = (env = process.env) =>
-  env.SELO_STARTED_BY === "selo-ops" ? { kind: "selo-ops" } : env.CLAUDE_CODE_SESSION_ID ? { kind: "session", sessionId: env.CLAUDE_CODE_SESSION_ID } : { kind: "terminal" };
 
 export const LOG_MAX = 2 * 1024 * 1024;
 const logFile = (dir, ...parts) => normRoot(join(dir, "logs", ...parts));
@@ -107,19 +77,6 @@ const onLines = (child, fn) => {
 };
 // After `exit`, the last lines are still in the pipes; a grandchild may hold them open for ever.
 const drained = (child) => Promise.race([new Promise((r) => child.once("close", r)), sleep(500)]);
-
-// Takes `gone` out of the record's components, each leaving its last exit in `exited`. One never spawned (its
-// pid still its supervisor's) leaves none. `stoppedBy`: who asked for the stop, null when nobody did.
-const retire = (rec, gone, stoppedBy, exitCode = "signal") => {
-  for (const c of gone) {
-    const { pid, supervisor, readyAt, ...entry } = c;
-    if (pid === supervisor) continue;
-    rec.exited = [...(rec.exited ?? []).filter((e) => e.name !== c.name || e.mode !== c.mode), { ...entry, exitedAt: now(), exitCode, asked: !!stoppedBy, ...(stoppedBy && { stoppedBy }) }];
-  }
-  rec.components = rec.components.filter((c) => !gone.includes(c));
-};
-// Dead with nobody left to record its exit: while its supervisor lives, the exit code is that one's to write.
-const isStale = (c) => !isAlive(c.pid) && !isAlive(c.supervisor);
 
 // What a run starts: the named components (all by default) and those they need, in stages order, each
 // with a command for the mode, and the services named or needed. The demo needs every one of the components
@@ -174,25 +131,13 @@ const answering = async (url) => {
 
 // ---------- services: one per repository, on their own port, outliving the run that starts them ----------
 
-// When a process started, in ms, from the system; NaN when it does not say.
-const processStart = (pid) => {
-  try {
-    const opts = { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true, env: { ...process.env, LC_ALL: "C" } };
-    return process.platform === "win32"
-      ? parseInt(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `([DateTimeOffset](Get-Process -Id ${Number(pid)} -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds()`], opts), 10)
-      : Date.parse(execFileSync("ps", ["-o", "lstart=", "-p", String(pid)], opts).trim());
-  } catch {
-    return NaN;
-  }
-};
-
 // A recorded service still up, whether its port answers or not: these records live long, so its pid must be proven
-// its own before it is waited for or killed. A process that took the pid since started after the record.
+// its own before it is waited for or killed.
 const serviceUp = (rec) => {
   if (!isLive(rec)) return false;
-  const started = processStart(rec.pid);
-  if (Number.isNaN(started) && isAlive(rec.pid)) throw new Error(`Cannot tell whether pid ${rec.pid} is still ${rec.name}: nothing started or stopped (selo/services/${rec.name}.json)`);
-  return started <= Date.parse(rec.startedAt) + 10000;
+  const isSame = isRecorded(rec);
+  if (isSame === null) throw new Error(`Cannot tell whether pid ${rec.pid} is still ${rec.name}: nothing started or stopped (selo/services/${rec.name}.json)`);
+  return isSame;
 };
 const findService = (dir, name) => readServices(dir).find((r) => r.name === name);
 
@@ -206,12 +151,10 @@ const serviceCwd = (svc, root, dir) => {
   return cwd;
 };
 
-// The service's keeper (`keep`), detached through a process that exits at once: `taskkill /T` follows the parent
-// pids, so a keeper still child of this run would die with it.
+// The service's keeper (`keep`), which outlives this run.
 const launchKeeper = (job) => {
   const args = [fileURLToPath(import.meta.url), "--keep", JSON.stringify(job)];
-  const script = `const c = require("node:child_process").spawn(process.execPath, ${JSON.stringify(args)}, { detached: true, stdio: "ignore", windowsHide: true }); c.unref(); console.log(c.pid ?? "")`;
-  const pid = Number(execFileSync(process.execPath, ["-e", script], { cwd: job.cwd, encoding: "utf8", windowsHide: true }));
+  const pid = launchDetached(args, { cwd: job.cwd });
   if (!pid) throw new Error(`${job.name} could not be started`);
   return pid;
 };
@@ -288,43 +231,25 @@ const parseArgs = (argv) => {
   return { stop: flag("--stop"), status: flag("--status"), demo: flag("--demo"), timeout, wait, names: args };
 };
 
-const stop = async ({ root, dir, names, demo, out }) => {
+const stop = async ({ root, dir, names, demo, out, instance }) => {
+  const all = names.length === 0 || names.includes("all");
+  // Components named: that mode only (dev without --demo), so a test's demo stop never hits the dev servers.
+  const pick = (c) => (all || names.includes(c.name)) && (demo ? c.mode === "demo" : all || c.mode === "dev");
+  const asker = startedBy();
   const stopped = await withLock(dir, async () => {
-    const rec = readSlots(dir).find((r) => r.root === root && isLive(r));
-    if (!rec) return null;
-    const all = names.length === 0 || names.includes("all");
-    // Components named: that mode only (dev without --demo), so a test's demo stop never hits the dev servers.
-    const modeOk = (c) => (demo ? c.mode === "demo" : all || c.mode === "dev");
-    retire(rec, rec.components.filter(isStale), null);
-    const before = rec.components;
-    // A dead one just crashed: its supervisor is recording it.
-    const named = before.filter((c) => (all || names.includes(c.name)) && modeOk(c) && isAlive(c.pid));
-    // One not spawned yet is stopped by killing its supervisor, which takes the others it holds along; those already
-    // dead crashed, and their supervisor will not be there to record it.
-    const siblings = before.filter((c) => !named.includes(c) && named.some((n) => n.pid === n.supervisor && n.pid === c.supervisor));
-    const crashed = siblings.filter((c) => !isAlive(c.pid));
-    // Only the components: a supervisor ends by itself with its last child, and one still starting has
-    // entries that carry its own pid.
-    // Written before the kill, as a service's; those whose kill is refused are put back.
-    retire(rec, named, startedBy());
-    writeSlot(dir, rec);
-    let refused = named.filter((c) => !killTree(c.pid));
-    const taken = siblings.filter((c) => !refused.some((r) => r.pid === c.supervisor));
-    retire(rec, taken.filter((c) => crashed.includes(c)), null);
-    retire(rec, taken.filter((c) => !crashed.includes(c)), startedBy());
-    // A later kill may have taken along one refused earlier.
-    refused = [...refused, ...taken.filter((c) => !killTree(c.pid))].filter((c) => isAlive(c.pid));
-    const hit = [...named, ...taken];
-    rec.components = before.filter((c) => !hit.includes(c) || refused.includes(c));
-    rec.exited = (rec.exited ?? []).filter((e) => !refused.some((c) => c.name === e.name && c.mode === e.mode));
-    if (rec.components.length === 0) rec.stoppedAt = now();
-    if (!rec.components.some((c) => c.mode === "demo")) rmSync(join(dir, "slots", `${rec.slot}.demo.lock`), { force: true });
-    writeSlot(dir, rec);
-    return { slot: rec.slot, hit: hit.filter((c) => !refused.includes(c) && !crashed.includes(c)), refused };
+    // The app of a branch under test: a session stops there what it started, nothing else (`server` BR-14).
+    const others = instance?.testedRoot() === root ? othersOnTested(instance, asker, pick) : [];
+    return others.length ? { others } : stopComponents(dir, root, pick);
   });
+  if (stopped?.others) {
+    out(`Not stopped: ${stopped.others.map((c) => c.name).join(", ")} runs for the branch under test in ${root}, and this session did not start it. Only the person hands it over (instance.mjs).`);
+    return BUSY;
+  }
   if (!stopped) out("Nothing running for this root.");
   else out(`Slot ${stopped.slot}: stopped ${stopped.hit.map((c) => `${c.name} (${c.mode})`).join(", ") || "nothing"}.`);
   for (const c of stopped?.refused ?? []) out(`${c.name} (${c.mode}) could not be stopped (pid ${c.pid}).`);
+  // The test's own stop gives its turn back, once nothing of the app is left.
+  if (instance && holdsTurn(instance, asker.sessionId) && !readSlots(dir).some((r) => isLive(r))) await release(instance, asker.sessionId);
   return stopped?.refused.length ? 1 : 0;
 };
 
@@ -334,6 +259,7 @@ export const main = async (argv, { cwd = process.cwd(), out = (l) => console.log
   const manifest = readManifest(cwd);
   const root = normRoot(manifest.root);
   const dir = seloDir(manifest.root);
+  const instance = manifest.fixedPorts ? instanceOf(manifest) : null;
   if (opts.status) {
     const live = (recs) => recs.map((r) => ({ ...r, live: isLive(r) }));
     out(JSON.stringify(await withLock(dir, async () => ({ slots: live(readSlots(dir)), services: live(readServices(dir)) })), null, 2));
@@ -348,7 +274,7 @@ export const main = async (argv, { cwd = process.cwd(), out = (l) => console.log
       if (result.startsWith("could not")) code = 1;
     }
     const names = opts.names.filter((n) => !named.some((s) => s.name === n));
-    return named.length && !names.length ? code : (await stop({ root, dir, names, demo: opts.demo, out })) || code;
+    return named.length && !names.length ? code : (await stop({ root, dir, names, demo: opts.demo, out, instance })) || code;
   }
 
   const { mode, note, units, services, ports } = plan(manifest, opts.names, opts.demo);
@@ -370,13 +296,20 @@ export const main = async (argv, { cwd = process.cwd(), out = (l) => console.log
   }
   const children = new Map(); // name → child process this run started
   let demoLock = null;
+  const me = startedBy().sessionId;
+  let turn = null; // the turn on the instance this run was started under
+  const giveBack = async () => turn && release(instance, me, { since: turn.since });
 
   // Claim: the slot, the demo lock, an entry per component to start (its pid ours until it is spawned).
-  const tryClaim = () => withLock(dir, async () => {
+  const claimSlot = async (queue) => {
+    if (queue) {
+      if (queue.turn && queue.turn.sessionId === me) turn = queue.turn;
+      const held = await startBlock(queue, instance, me);
+      if (held) return { held };
+    }
     const records = readSlots(dir);
     const portsFree = async (n) => (await Promise.all(units.map((u) => portFree(u.port + SLOT_STEP * n)))).every(Boolean);
     const base = records.find((r) => r.slot === 0);
-    if (manifest.fixedPorts && isLive(base) && base.root !== root) return { heldBy: base.root };
     const { slot, reused } = manifest.fixedPorts ? { slot: 0, reused: isLive(base) } : await chooseSlot({ records, root, portsFree });
     const last = records.find((r) => r.slot === slot);
     // This root's past exits stay on its slot; what an ended run left in `components` ended with it.
@@ -402,7 +335,13 @@ export const main = async (argv, { cwd = process.cwd(), out = (l) => console.log
       rec.components.push({ name: u.name, mode, url: urlOf(u.port, slot), pid: process.pid, startedAt: now(), readyAt: null, supervisor: process.pid, startedBy: startedBy(), log });
     }
     writeSlot(dir, rec);
+    // The lender's app starting again: the loan is over (startBlock let no other checkout come here).
+    if (queue && !queue.turn) queue.loan = null;
     return { slot, reused, rec, running, toStart };
+  };
+  const tryClaim = () => (instance ? locked(instance, claimSlot, { sessionId: me }) : withLock(dir, () => claimSlot(null))).catch(async (e) => {
+    await giveBack();
+    throw e;
   });
   // A busy claim writes nothing: it is tried again until --wait runs out.
   const waitUntil = Date.now() + (opts.wait || 0) * 1000;
@@ -412,8 +351,8 @@ export const main = async (argv, { cwd = process.cwd(), out = (l) => console.log
     await sleep(Math.min(5000, Math.max(0, waitUntil - Date.now())));
     claim = await tryClaim();
   }
-  if (claim.heldBy) {
-    out(`The fixed ports are held by the run of ${claim.heldBy}: stop it there first (--stop).`);
+  if (claim.held) {
+    out(claim.held.kind === "app" ? `The fixed ports are held by the run of ${claim.held.root}: stop it there first (--stop).` : `The only instance of the app is taken by ${describe(claim.held)}.`);
     return BUSY;
   }
   if (claim.busy) {
@@ -450,6 +389,7 @@ export const main = async (argv, { cwd = process.cwd(), out = (l) => console.log
       if (rec.components.length === 0) rec.stoppedAt = now();
     }).catch(() => {});
     if (demoLock) rmSync(demoLock, { force: true });
+    if (code || stoppedBy) await giveBack().catch(() => {}); // a failed start, a stop: the test is over
     process.exit(code);
   };
   // Before the first spawn: a Ctrl+C while a component starts still stops what was started.

@@ -6,8 +6,9 @@ import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams, type SpawnOpti
 export type Spawn = (command: string, args: string[], options: SpawnOptionsWithoutStdio) => ChildProcessWithoutNullStreams;
 
 // Claude Code refuses to start inside another session's environment (an API started from a session).
+// SELO_STARTED_BY says who runs a selo script: an API started from « Serveurs » has it, its sessions are not Selo Ops.
 // PHONE_PORT is this API's alone (`desktop` BR-04): one that a session runs would find it taken and stop.
-const SESSION_ENV = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "PHONE_PORT"];
+const SESSION_ENV = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "SELO_STARTED_BY", "PHONE_PORT"];
 
 export function runEnvOf(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const copy = { ...env };

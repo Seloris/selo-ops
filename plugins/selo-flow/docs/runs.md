@@ -7,6 +7,7 @@ selo/
   slots.lock/pid                 the lock
   slots/{n}.json                 one per slot: the components of the checkout that holds it
   slots/{n}.demo.lock            the pid of the run that holds the slot's demo
+  instance.json                  the one instance of a project with fixed ports: its turn, its loan, its places
   services/{name}.json           one per service of selo.yaml
   logs/{n}/{name}.{mode}.log     a component's output (.log.1: the previous one)
   logs/services/{name}.log       a service's output
@@ -57,6 +58,34 @@ selo/
 - `components`: what runs, or is starting. `mode`: `dev` or `demo`. `pid`: the head of the component's process tree, killed with its tree (on POSIX, the leader of its process group); while the component waits to be spawned, the pid of its supervisor, which a `--stop` then kills: a supervisor that must survive a `--stop` (Selo Ops) spawns first and writes the real pid. `supervisor`: the process that holds the component and records its exit. `startedAt`: its spawn. `readyAt`: its url's first answer, null before.
 - `startedBy.kind`: `selo-ops` (the caller set `SELO_STARTED_BY=selo-ops`, which wins), `session` (`CLAUDE_CODE_SESSION_ID`, the `session_id` of the hooks; a subagent carries its parent session's), else `terminal`.
 - `exited`: the last exit of each `name` + `mode`, a separate list so every entry of `components` is a running one. It goes when that component starts again on the slot, and when another root takes the slot. `exitCode`: the code, or `"signal"`: killed, or ended with its supervisor gone, its code never seen; `exitedAt` is then when it was noticed. `asked`: true for a stop asked for (`--stop`, Ctrl+C), false for anything else: a crash, an exit before the first answer, a wait that timed out, a component stopped because another one failed to start. `stoppedBy`: who asked, in the form of `startedBy` and read the same way, always there when `asked` is true, never when it is false. A `--stop` of a component that has not answered yet, spawned or not, ends its run: the others that run holds carry the same `asked: true` and `stoppedBy`, but one that had already crashed, recorded as a crash. A component never spawned leaves no entry.
+
+## `instance.json`
+
+Only on a project whose `selo.yaml` says `fixed_ports: true`: its app runs once for all its checkouts, so a browser test waits its turn. `scripts/instance.mjs` alone writes it, under the lock (its header lists its commands and exit codes); Selo Ops reads it and runs those commands. `instance.mjs status` prints it settled, with the `holder`; no file, or a field absent: nobody holds nor waits by turn.
+
+```json
+{
+  "v": 1,
+  "turn": { "sessionId": "19ab1560-…", "root": "C:/WS/my-app/.claude/worktrees/due-date", "since": "…", "given": "selo-ops", "rank": 0, "waitedSince": "…" },
+  "tested": { "branch": "report", "since": "…" },
+  "loan": {
+    "from": { "kind": "branch", "branch": "report", "worktree": "report", "root": "C:/WS/my-app", "since": "…" },
+    "to": "19ab1560-…", "by": "selo-ops", "since": "…", "returningSince": "…",
+    "servers": [{ "name": "api", "mode": "dev" }]
+  },
+  "places": [
+    { "kind": "session", "sessionId": "7c01d2aa-…", "root": "C:/WS/my-app/.claude/worktrees/filters", "since": "…" },
+    { "kind": "branch", "branch": "report", "worktree": "report", "root": "C:/WS/my-app", "since": "…" }
+  ]
+}
+```
+
+- **Who holds it**, the first that applies: `session`, the `turn`; the lender, a `loan` not given back yet (`isReturning`); `app`, the live run of slot 0, when it is another checkout's than the branch under test; `branch`, the branch under test in the main checkout (registered in `landings/`), its app running or not, `tested` or no record at all, unless it has a place; `app`, any other live run of slot 0; `foreign`, a program that answers on the project's ports with no record. A branch's or an app's own checkout is not kept waiting by it.
+- `turn`: one browser test, from the moment it is given, before any server runs. `given`: `claim` (it was free), `selo-ops` (its place came, or the person's click), `session` (the person's yes in the session). `rank`, `waitedSince`: the place it had. It ends with the session's own `run.mjs --stop` once nothing runs, a start that failed, or `instance.mjs release`: the servers that session started since are stopped, no other. Before a component is stopped, its `pid` is proven its own, as a service's (below): one another process took since is recorded as gone, never killed.
+- `loan`: the app stopped for a turn on the person's agreement; `servers`, those to start again in `from.root`. `returningSince`: the turn is over, only that checkout may start until its run ends the loan (or `returned` does). `by`: who starts them again, `selo-ops`, or `session`: the plugin itself, no Selo Ops being there. Dropped when the branch it came from left its test.
+- `places`: in order of arrival, one per session or branch. Selo Ops gives the turns (`give`) once nobody holds the instance.
+- **Void, dropped at the next step:** what names a branch the main checkout is no longer on; with no Selo Ops, the turn of a session no live Claude process runs (`~/.claude/sessions/`). Places are ignored while no Selo Ops answers.
+- **Selo Ops is asked** `GET {SELO_OPS_URL}/v1/instance-queue?session={id}` → `{ "canResume": true }`: can it send this session its turn. Tried for 30 s while the connection is refused; no answer, a 404 (an older one) or another body: no Selo Ops. Only when somebody holds the instance or waits.
 
 ## `services/{name}.json`
 

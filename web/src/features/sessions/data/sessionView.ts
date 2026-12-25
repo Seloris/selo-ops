@@ -6,6 +6,7 @@ import type { components } from "../../../api/schema.d.ts";
 export type Session = components["schemas"]["SessionRow"];
 export type FullSession = components["schemas"]["Session"];
 export type SessionWait = components["schemas"]["SessionWait"];
+export type InstanceWait = NonNullable<components["schemas"]["InstanceWait"]>;
 export type Project = components["schemas"]["Project"];
 export type InstalledPlugin = components["schemas"]["InstalledPlugin"];
 export type SessionState = components["schemas"]["SessionState"];
@@ -110,6 +111,8 @@ export const isQuotaWaiting = <S extends Pick<Session, "state" | "quotaWait">>(s
 // sessions-live FR-254: the list once « Ne pas reprendre » is done, before it is read again.
 export const withoutQuotaWait = <S extends Pick<Session, "id" | "state" | "quotaWait">>(sessions: S[], id: string): S[] =>
   sessions.map((s) => (s.id === id && isQuotaWaiting(s) ? { ...s, state: "stopped", quotaWait: null } : s));
+// `session` BR-118, sessions-live FR-256: its turn ended, waiting for the one instance of its project's app.
+export const isInstanceWaiting = <S extends Pick<Session, "instanceWait">>(s: S): s is S & { instanceWait: InstanceWait } => s.instanceWait !== null;
 // sessions-live FR-42: a project's agents are always pinned (FR-103).
 export const isAlwaysPinned = (s: Pick<Session, AgentFlags>) => s.isBugMonitor || s.isDevAgent;
 // sessions-live FR-42: a stored pin, or a session always pinned.

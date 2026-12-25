@@ -104,6 +104,7 @@ import { useBugReportMutation } from "../data/useBugReportMutation.ts";
 import { FeedbackDialog, type FeedbackKind } from "../ui/FeedbackDialog.tsx";
 import { bugReportBlock, bugReportErrorText, bugReportToast, feedbackCommand } from "../ui/feedback.ts";
 import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
+import { useInstanceHandOver } from "./useInstanceHandOver.tsx";
 import { useCancelQuotaWaitMutation } from "../data/useCancelQuotaWaitMutation.ts";
 import { useStopTurnMutation } from "../data/useStopTurnMutation.ts";
 import { useReplyQueue } from "../data/useReplyQueue.ts";
@@ -769,6 +770,8 @@ export function SessionsLivePage() {
         },
       }),
   });
+  // sessions-live FR-257.
+  const instanceHandOver = useInstanceHandOver({ onDone: (title, hint) => showToast({ title, hint }) });
   const replyOf = (s: Session) => {
     if (s.isArchived) return null;
     const refLists = refListsOf({ self: s, sessions, tickets: projectTickets.data?.tickets, projectName, now });
@@ -1175,6 +1178,7 @@ export function SessionsLivePage() {
   const guidedLaunchingId = launchedReview.launch.isPending ? launchedReview.launch.variables.id : null;
 
   const actions: SessionActions = {
+    titleOf: (id) => sessions.find((s) => s.id === id)?.title ?? null,
     onOpen: (id) => {
       // sessions-live FR-78: in selection mode, a session that can be archived is picked, not opened.
       if (picked !== null && sessions.some((s) => s.id === id && s.canArchive)) return togglePicked(id);
@@ -2154,6 +2158,7 @@ export function SessionsLivePage() {
             bugTickets={bugTickets}
             queued={queuedOf}
             quotaCancel={quotaCancelOf(selected)}
+            instanceHandOver={selected.instanceWait && instanceHandOver.stateOf(selected.id, selected.instanceWait)}
             reply={replyOf(selected)}
             waitAnswers={waitAnswersOf(selected)}
             onOpenFiles={openFiles}
@@ -2243,6 +2248,7 @@ export function SessionsLivePage() {
           />
         </Suspense>
       )}
+      {instanceHandOver.dialog}
       <TestDialogs ask={mergeAsk} refusal={null} onClose={() => setMergeAsk(null)} />
       <ConfirmDialog
         isOpen={asked !== null}

@@ -374,7 +374,7 @@ describe("apps routes", () => {
       const { id } = seedProject(ctx, "atelier-web");
 
       // Act
-      await request(ctx.app).post(`/v1/apps/${id}/web/stop`).send({}).expect(204);
+      await request(ctx.app).post(`/v1/apps/${id}/web/stop`).set("Origin", "http://127.0.0.1:5173").send({}).expect(204);
 
       // Assert
       await expect(fetch(`http://127.0.0.1:${String(port)}/`)).rejects.toThrow();
@@ -633,7 +633,7 @@ describe("apps routes", () => {
       // Act
       const [web] = await listOf(ctx);
       const start = await request(ctx.app).post(`/v1/apps/${id}/web/start`);
-      const stop = await request(ctx.app).post(`/v1/apps/${id}/web/stop`).send({});
+      const stop = await request(ctx.app).post(`/v1/apps/${id}/web/stop`).set("Origin", "http://127.0.0.1:5173").send({});
 
       // Assert
       expect(web?.isLocked).toBe(true);
@@ -679,13 +679,21 @@ describe("apps routes", () => {
   });
 
   describe("POST /v1/apps/{project}/{component}/stop", () => {
+    it("refuses a request no page sent", async () => {
+      // Act
+      await request(ctx.app).post("/v1/apps/any/web/stop").send({}).expect(403);
+
+      // Assert
+      expect(ctx.servers.stops).toEqual([]);
+    });
+
     it("stops the app and the needs no other running component needs", async () => {
       // Arrange
       const { id, root } = seedProject(ctx, "atelier-web", { manifest: WITH_ADMIN });
       writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("api", 3000), entry("web", 5173)]));
 
       // Act
-      const res = await request(ctx.app).post(`/v1/apps/${id}/web/stop`).send({});
+      const res = await request(ctx.app).post(`/v1/apps/${id}/web/stop`).set("Origin", "http://127.0.0.1:5173").send({});
 
       // Assert
       expect(res.status).toBe(204);
@@ -698,7 +706,7 @@ describe("apps routes", () => {
       writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("api", 3000), entry("web", 5173), entry("db", 5432)]));
 
       // Act
-      await request(ctx.app).post(`/v1/apps/${id}/web/stop`).send({}).expect(204);
+      await request(ctx.app).post(`/v1/apps/${id}/web/stop`).set("Origin", "http://127.0.0.1:5173").send({}).expect(204);
 
       // Assert
       expect(stopped(ctx)).toEqual([[root, ["web", "api", "db"]]]);
@@ -710,7 +718,7 @@ describe("apps routes", () => {
       const { id, root } = seedProject(ctx, "atelier-web");
 
       // Act
-      const res = await request(ctx.app).post(`/v1/apps/${id}/web/stop`).send({});
+      const res = await request(ctx.app).post(`/v1/apps/${id}/web/stop`).set("Origin", "http://127.0.0.1:5173").send({});
 
       // Assert
       expect(res.status).toBe(204);
@@ -724,7 +732,7 @@ describe("apps routes", () => {
       writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("api", 3000, { mode: "demo" }), entry("web", 5173)]));
 
       // Act
-      await request(ctx.app).post(`/v1/apps/${id}/web/stop`).send({}).expect(204);
+      await request(ctx.app).post(`/v1/apps/${id}/web/stop`).set("Origin", "http://127.0.0.1:5173").send({}).expect(204);
 
       // Assert
       expect(stopped(ctx)).toEqual([[root, ["web"]]]);
@@ -737,7 +745,7 @@ describe("apps routes", () => {
       ctx.servers.listen({ port: 3000, pid: 4242, name: "node.exe", path: "C:/Program Files/nodejs/node.exe", commandLine: `node ${root}/api/server.js` });
 
       // Act
-      await request(ctx.app).post(`/v1/apps/${id}/web/stop`).send({}).expect(204);
+      await request(ctx.app).post(`/v1/apps/${id}/web/stop`).set("Origin", "http://127.0.0.1:5173").send({}).expect(204);
 
       // Assert
       expect(stopped(ctx)).toEqual([[root, ["web"]]]);
@@ -749,7 +757,7 @@ describe("apps routes", () => {
       writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("api", 3000), entry("web", 5173), entry("admin", 5174)]));
 
       // Act
-      await request(ctx.app).post(`/v1/apps/${id}/web/stop`).send({}).expect(204);
+      await request(ctx.app).post(`/v1/apps/${id}/web/stop`).set("Origin", "http://127.0.0.1:5173").send({}).expect(204);
 
       // Assert
       expect(stopped(ctx)).toEqual([[root, ["web"]]]);
@@ -764,9 +772,9 @@ describe("apps routes", () => {
 
       // Act
       const [web] = await listOf(ctx);
-      const refused = await request(ctx.app).post(`/v1/apps/${id}/web/stop`).send({});
+      const refused = await request(ctx.app).post(`/v1/apps/${id}/web/stop`).set("Origin", "http://127.0.0.1:5173").send({});
       const stopsAfterRefusal = ctx.servers.stops.length;
-      const confirmed = await request(ctx.app).post(`/v1/apps/${id}/web/stop`).send({ isConfirmed: true });
+      const confirmed = await request(ctx.app).post(`/v1/apps/${id}/web/stop`).set("Origin", "http://127.0.0.1:5173").send({ isConfirmed: true });
 
       // Assert
       expect(web?.stopSession).toMatchObject({ component: "api", sessionId: session.sessionId });

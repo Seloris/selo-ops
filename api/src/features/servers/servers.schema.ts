@@ -66,7 +66,8 @@ export const checkoutSchema = z
     worktree: z.string().nullable(),
     // The last slot its runs took; null before any.
     slot: z.number().int().nullable(),
-    // `server` BR-08: it holds a fixed-ports project's ports; else the checkout that does and its running servers.
+    // `server` BR-08: it holds a fixed-ports project's ports; else the checkout that does and its running servers, none when it
+    // holds the instance with its app stopped (BR-12: its branch under test).
     holdsPorts: z.boolean(),
     heldBy: z.object({ branch: z.string().nullable(), components: z.array(z.string()) }).nullable(),
     // `server` BR-10: Selo Ops' own reserved ports answering, on its own checkout only.
@@ -105,6 +106,8 @@ export const serversProjectSchema = z
     // `server` BR-08: from its selo.yaml or forced in Selo Ops.
     fixedPorts: z.boolean(),
     isFixedPortsForced: z.boolean(),
+    // `server` BR-12, `servers` FR-08: the session whose browser test has the project's one instance: no server starts meanwhile.
+    instanceTurn: z.object({ sessionId: z.string(), sessionTitle: z.string().nullable() }).nullable(),
     checkouts: z.array(checkoutSchema),
     services: z.array(serviceSchema),
     seenServices: z.array(seenServiceStateSchema),
@@ -186,7 +189,7 @@ const actionRefusals = {
   400: problem("A checkout or a name that is not valid"),
   403: problem("A Host or an Origin that is not allowed"),
   404: problem("No such project, checkout or server"),
-  409: problem("A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)"),
+  409: problem("A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`), a browser test's turn on the instance (instance_in_test) or fixed ports forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)"),
   422: problem("selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old)"),
   502: problem("The run failed (server_start_failed, server_stop_failed), its reason as the detail"),
 };

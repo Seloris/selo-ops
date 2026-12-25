@@ -3,7 +3,8 @@ import { Button, ButtonLink } from "../../../shared/ui/Button.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { OpenIcon, PlayIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
-import { guideStateOf, heldByText, type App } from "../../apps/ui/apps.ts";
+import { guideStateOf, type App } from "../../apps/ui/apps.ts";
+import { heldText } from "../../servers/ui/servers.ts";
 import styles from "./SetupApps.module.css";
 
 // projects FR-48: the project's apps at the end of its add's guide, each started by its own click (`apps` FR-03).
@@ -39,7 +40,7 @@ export function SetupApps({
             {t("apps.card.openBrowser")}
           </ButtonLink>
         ) : (
-          <span className={styles.note}>{state === "held" && app.heldBy !== null ? t("servers.checkout.heldBy", heldByText(app.heldBy)) : t("projects.setup.appRunning")}</span>
+          <span className={styles.note}>{state === "held" && app.heldBy !== null ? heldText(app.heldBy) : t("projects.setup.appRunning")}</span>
         )}
         {/* The button no longer names it once started. */}
         {!isAlone && state !== "start" && <span className={styles.note}>{app.component}</span>}

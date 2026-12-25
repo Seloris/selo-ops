@@ -27,15 +27,26 @@ export function agentAtWork({ agent, sessionId, since }: UnderTest, now: number)
   return sessionId !== null && now - Date.parse(since) < LAUNCHED_MS ? "working" : null;
 }
 
+// FR-78, `project` BR-78: the branch waits for the app's one instance, or lent it to a session's browser test.
+export function instanceStateText({ instance, state }: UnderTest): string | null {
+  if (instance === null || state === "merging" || state === "merge-failed") return null;
+  if (instance.state === "waiting") return t("sessions.instance.state");
+  return t("workbench.testQueue.instance.lent", { session: instance.sessionTitle ?? t("workbench.error.aSession") });
+}
+// FR-85: a waiting session's title without the « #{n} » its number shows.
+export const waitingTitle = ({ title, ticketId }: Pick<Queue["waiting"][number], "title" | "ticketId">): string =>
+  ticketId !== null && title.startsWith(`#${String(ticketId)} `) ? title.slice(String(ticketId).length + 2) : title;
+
 // « Relancer le merge » is « Validé » again, « Remettre en test » and « Relancer la mise à jour » are « Tester » again.
 export type TestAction = "validate" | "problem" | "abandon" | "relaunch" | "retest" | "resume";
-export type TestBlock = "held" | "updating" | "correcting" | "waiting";
+export type TestBlock = "held" | "updating" | "correcting" | "waiting" | "instance" | "lent";
 const isUpdateStopped = (u: UnderTest) => u.failure !== null || u.agent === "stopped";
 // FR-78: the actions of the branch taken, in order, each with why it waits.
 export function actionsOfTest(u: UnderTest, { isHeld, now }: { isHeld: boolean; now: number }): { action: TestAction; blocked: TestBlock | null }[] {
   if (u.state === "merging") return [];
   const agent = agentAtWork(u, now);
-  const held = isHeld ? "held" : null;
+  // `project` BR-78: no validation while the instance is waited for or lent; the other actions stay.
+  const held = u.instance !== null ? (u.instance.state === "lent" ? "lent" : "instance") : isHeld ? "held" : null;
   if (u.state === "merge-failed") return [{ action: "relaunch", blocked: held }, { action: "retest", blocked: null }, { action: "abandon", blocked: null }];
   if (u.state === "updating") {
     const isStopped = agent === null && isUpdateStopped(u);
@@ -45,18 +56,21 @@ export function actionsOfTest(u: UnderTest, { isHeld, now }: { isHeld: boolean; 
   return [{ action: "validate", blocked: busy ?? held }, { action: "problem", blocked: busy }, { action: "abandon", blocked: busy }];
 }
 
-export type BlockTone = "warn" | "working" | "landing" | "failed";
+export type BlockTone = "warn" | "working" | "landing" | "failed" | "idle";
 export function blockToneOf(u: UnderTest, now: number): BlockTone {
   if (u.state === "merging") return "landing";
   if (u.state === "merge-failed") return "failed";
   const agent = agentAtWork(u, now);
-  return agent === "working" || (u.state === "updating" && agent === null && !isUpdateStopped(u)) ? "working" : "warn";
+  if (agent === "working" || (u.state === "updating" && agent === null && !isUpdateStopped(u))) return "working";
+  // Waiting for the instance, or lent, it asks nothing of the person.
+  return u.instance !== null && agent === null && (u.state === "testing" || u.state === "retest") ? "idle" : "warn";
 }
-export const TONE_COLOR: Record<BlockTone, string> = { warn: "var(--warn)", working: "var(--working)", landing: "var(--land-landing)", failed: "var(--land-failed)" };
+export const TONE_COLOR: Record<BlockTone, string> = { warn: "var(--warn)", working: "var(--working)", landing: "var(--land-landing)", failed: "var(--land-failed)", idle: "var(--text-muted)" };
 // FR-77: the queue's dot: blue while something works, amber while the person's word is awaited.
 export function dotOf(u: UnderTest | null, now: number): DotTone | null {
   if (u === null) return null;
   const tone = blockToneOf(u, now);
+  if (tone === "idle") return "idle";
   return tone === "working" || tone === "landing" ? "pulse" : "warn";
 }
 

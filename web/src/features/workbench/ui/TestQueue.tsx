@@ -10,11 +10,13 @@ import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import { AttachButton, AttachmentDrop, AttachmentPreview } from "../../sessions/ui/Attachments.tsx";
+import { InstanceHandOver, type HandOverState } from "../../sessions/ui/InstanceHandOver.tsx";
+import { placeText } from "../../sessions/ui/instanceText.ts";
 import { useAttachments, type Attachments, type UploadAttachment } from "../../sessions/ui/useAttachments.ts";
 import { QueueCard, QueueList, QueueNote, QueueRank, QueueRow, type QueueFold } from "./QueueCard.tsx";
-import { actionsOfTest, agentAtWork, blockToneOf, dotOf, failureText, freeBlockText, stateText, testCount, testWaitingOf, TONE_COLOR, updateText, type Queue, type TestAction, type UnderTest } from "./testQueue.ts";
+import { actionsOfTest, agentAtWork, blockToneOf, dotOf, failureText, freeBlockText, instanceStateText, stateText, testCount, testWaitingOf, TONE_COLOR, updateText, waitingTitle, type Queue, type TestAction, type UnderTest } from "./testQueue.ts";
 import { heldTextOf, isRetained, type LandingEntry, type ReviewSession } from "./workbenchView.ts";
-import { MigrationTag, RereadButton, sessionLink, TicketNumber } from "./WorkbenchParts.tsx";
+import { MigrationTag, RereadButton, SessionButton, sessionLink, TicketNumber } from "./WorkbenchParts.tsx";
 import parts from "./WorkbenchParts.module.css";
 import styles from "./TestQueue.module.css";
 
@@ -74,6 +76,7 @@ export function TestQueue({
   onProblem,
   onUpload,
   onMigrationsDone,
+  handOverOf,
 }: {
   fold: QueueFold;
   queue: Queue;
@@ -98,6 +101,8 @@ export function TestQueue({
   // Stores one file attached to the problem (`session` BR-55).
   onUpload: UploadAttachment;
   onMigrationsDone(branch: string): void;
+  // FR-85: a waiting session's « Tu peux prendre la main ».
+  handOverOf(waiting: Queue["waiting"][number]): HandOverState;
 }) {
   // FR-81: kept while the queue is folded, and with its refusal; for the branch it was written on alone.
   const [problem, setProblem] = useState<{ branch: string; text: string; error: string | null } | null>(null);
@@ -179,7 +184,17 @@ export function TestQueue({
           onAction={onAction}
         />
       )}
-      {count === 0 && <EmptyState>{t("workbench.testQueue.empty")}</EmptyState>}
+      {queue.waiting.length > 0 && (
+        <>
+          <h4 className={styles.sub}>{t("workbench.testQueue.sessions", { count: queue.waiting.length })}</h4>
+          <QueueList>
+            {queue.waiting.map((w) => (
+              <WaitingSession key={w.sessionId} waiting={w} now={now} state={handOverOf(w)} />
+            ))}
+          </QueueList>
+        </>
+      )}
+      {count === 0 && queue.waiting.length === 0 && <EmptyState>{t("workbench.testQueue.empty")}</EmptyState>}
       {underTest === null && first !== undefined && (
         <>
           <h4 className={styles.sub}>{t("workbench.testQueue.next")}</h4>
@@ -267,6 +282,27 @@ function WaitingRow({
   );
 }
 
+// FR-85: a session whose browser test waits for the app's one instance.
+function WaitingSession({ waiting: w, now, state }: { waiting: Queue["waiting"][number]; now: number; state: HandOverState }) {
+  if (w.wait === null) return null;
+  return (
+    <QueueRow
+      lead={<QueueRank rank={w.wait.rank} />}
+      name={waitingTitle(w)}
+      tags={<TicketNumber number={w.ticketId} />}
+      subject={t("workbench.testQueue.sessionSince", { age: formatAge(Math.max(0, now - Date.parse(w.wait.since)), AGE_UNITS) })}
+      isHeld={false}
+      notes={state.error !== null && <QueueNote isWarning>{state.error}</QueueNote>}
+      actions={
+        <>
+          <SessionButton sessionId={w.sessionId}>{t("workbench.detail.session")}</SessionButton>
+          <InstanceHandOver wait={w.wait} state={state} />
+        </>
+      }
+    />
+  );
+}
+
 // FR-78, FR-81: the branch taken, in its state's tone.
 function TakenBlock({
   underTest: u,
@@ -304,6 +340,10 @@ function TakenBlock({
   onAction(entry: LandingEntry, action: Exclude<TestAction, "problem">): void;
 }) {
   const color = TONE_COLOR[blockToneOf(u, now)];
+  // FR-78: in the place of « En test » or « À retester », else beside the update or the correction under way.
+  const instanceText = instanceStateText(u);
+  const isInstanceState = instanceText !== null && (u.state === "testing" || u.state === "retest");
+  const shownState = isInstanceState ? instanceText : stateText(u.state, baseBranch);
   const age = formatAge(now - Date.parse(u.since), AGE_UNITS);
   const agent = agentAtWork(u, now) ?? (u.sessionId !== null && (u.state === "updating" || u.state === "correcting") ? "stopped" : null);
   const session = u.sessionId === null ? null : (
@@ -329,12 +369,13 @@ function TakenBlock({
       </BusyButton>
     );
   return (
-    <section className={styles.now} style={{ "--tone": color } as CSSProperties} aria-label={stateText(u.state, baseBranch)}>
+    <section className={styles.now} style={{ "--tone": color } as CSSProperties} aria-label={shownState}>
       <div className={styles.line}>
         <span className={styles.name}>{name}</span>
-        <Tag size="sm" color={color}>
-          {stateText(u.state, baseBranch)}
+        <Tag size="sm" color={color} isWrapping={isInstanceState}>
+          {shownState}
         </Tag>
+        {instanceText !== null && !isInstanceState && <Tag size="sm" isWrapping>{instanceText}</Tag>}
         {u.passes >= 2 && <Tag size="sm">{t("workbench.ticket.passage", { n: u.passes })}</Tag>}
         {entry !== undefined && entry.migrations.length > 0 && <MigrationTag />}
         <TicketNumber number={number} />
@@ -348,6 +389,19 @@ function TakenBlock({
             <li key={file}>{file}</li>
           ))}
         </ul>
+      )}
+      {u.instance !== null && isInstanceState && (
+        <p className={styles.recap}>
+          {[t(u.instance.state === "lent" ? "workbench.testQueue.instance.lentNote" : "workbench.testQueue.instance.waitingNote"), u.instance.rank === null ? null : placeText({ rank: u.instance.rank })].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      {u.restartFailure !== null && (
+        <p className={`${styles.subject} ${styles.amber}`}>
+          {t("workbench.testQueue.instance.restartFailed", { reason: u.restartFailure })}{" "}
+          <Link className={parts.link} to="/servers">
+            {t("workbench.testQueue.instance.seeServers")}
+          </Link>
+        </p>
       )}
       {(u.state === "testing" || u.state === "merge-failed") && recap !== null && !isReporting && <p className={styles.recap}>{recap}</p>}
       {u.state === "correcting" && u.problem !== null && <blockquote className={styles.quote}>{u.problem}</blockquote>}

@@ -6,8 +6,8 @@ import { OpenIcon, PlayIcon, StopIcon } from "../../../shared/ui/icons.tsx";
 import { LogoTile } from "../../sessions/ui/ProjectLogo.tsx";
 import type { Logo } from "../../sessions/ui/projectLogo.ts";
 import { StatePill } from "../../servers/ui/ServerRows.tsx";
-import { ageText, hostOf, type Tone } from "../../servers/ui/servers.ts";
-import { actionsOf, heldByText, nameOf, type App } from "./apps.ts";
+import { ageText, heldText, hostOf, type Tone } from "../../servers/ui/servers.ts";
+import { actionsOf, nameOf, type App } from "./apps.ts";
 import styles from "./AppCard.module.css";
 
 const TONE: Record<App["state"], Tone> = { running: "run", starting: "start", stopped: "stop", crashed: "crash" };
@@ -53,7 +53,7 @@ export function AppCard({
           <b>{t("servers.row.lastLine")}</b> <code>{app.lastLine}</code>
         </p>
       )}
-      {app.heldBy !== null && !isActive && <p className={styles.held}>{t("servers.checkout.heldBy", heldByText(app.heldBy))}</p>}
+      {app.heldBy !== null && !isActive && <p className={styles.held}>{heldText(app.heldBy)}</p>}
       {error !== null && <ErrorMessage>{error}</ErrorMessage>}
       <div className={styles.actions}>
         {actions.includes("start") && (

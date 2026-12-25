@@ -119,6 +119,14 @@ describe("runEnvOf", () => {
     expect(env).toEqual({ PATH: "x" });
   });
 
+  it("never says a session was started by Selo Ops: an API started from « Serveurs » has it", () => {
+    // Act
+    const env = runEnvOf({ PATH: "x", SELO_STARTED_BY: "selo-ops" });
+
+    // Assert
+    expect(env).toEqual({ PATH: "x" });
+  });
+
   it("keeps the phone's port to Selo Ops: an API a session starts never takes it", () => {
     // Act
     const env = runEnvOf({ PATH: "x", PHONE_PORT: "4901" });

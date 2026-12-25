@@ -255,6 +255,39 @@
               "components"
             ]
           },
+          "programs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "port": {
+                  "type": "integer"
+                },
+                "pid": {
+                  "type": "integer"
+                },
+                "program": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "folder": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "port",
+                "pid",
+                "program",
+                "folder"
+              ]
+            }
+          },
           "git": {
             "type": "object",
             "properties": {
@@ -1448,6 +1481,9 @@
               "resetsAt"
             ]
           },
+          "instanceWait": {
+            "$ref": "#/components/schemas/InstanceWait"
+          },
           "recap": {
             "type": [
               "string",
@@ -1731,6 +1767,7 @@
           "pendingCommit",
           "error",
           "quotaWait",
+          "instanceWait",
           "recap",
           "review",
           "guidedReview",
@@ -2008,6 +2045,80 @@
           "toolName",
           "summary",
           "description"
+        ]
+      },
+      "InstanceWait": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isForPerson": {
+            "type": "boolean"
+          },
+          "holder": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "session",
+                  "branch",
+                  "app",
+                  "foreign"
+                ]
+              },
+              "sessionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ticketId": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "since": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "kind",
+              "sessionId",
+              "branch",
+              "ticketId",
+              "since"
+            ]
+          }
+        },
+        "required": [
+          "rank",
+          "since",
+          "isForPerson",
+          "holder"
         ]
       },
       "SessionReview": {
@@ -3044,6 +3155,9 @@
               "resetsAt"
             ]
           },
+          "instanceWait": {
+            "$ref": "#/components/schemas/InstanceWait"
+          },
           "recap": {
             "type": [
               "string",
@@ -3413,6 +3527,7 @@
           "pendingCommit",
           "error",
           "quotaWait",
+          "instanceWait",
           "recap",
           "review",
           "guidedReview",
@@ -4109,6 +4224,32 @@
           "isAvailable",
           "commits",
           "uncommitted"
+        ]
+      },
+      "InstanceQueue": {
+        "type": "object",
+        "properties": {
+          "canResume": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "canResume"
+        ]
+      },
+      "InstanceHandedOver": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "given",
+              "next"
+            ]
+          }
+        },
+        "required": [
+          "action"
         ]
       },
       "Conversation": {
@@ -6084,6 +6225,35 @@
               "underTest": {
                 "$ref": "#/components/schemas/BranchUnderTest"
               },
+              "waiting": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "ticketId": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "wait": {
+                      "$ref": "#/components/schemas/InstanceWait"
+                    }
+                  },
+                  "required": [
+                    "sessionId",
+                    "title",
+                    "ticketId",
+                    "wait"
+                  ]
+                }
+              },
               "abandoned": {
                 "type": "array",
                 "items": {
@@ -6117,6 +6287,7 @@
             "required": [
               "checkoutBranch",
               "underTest",
+              "waiting",
               "abandoned"
             ]
           }
@@ -6500,6 +6671,52 @@
               "string",
               "null"
             ]
+          },
+          "instance": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "lent"
+                ]
+              },
+              "rank": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0
+              },
+              "sessionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sessionTitle": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "rank",
+              "sessionId",
+              "sessionTitle"
+            ]
+          },
+          "restartFailure": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -6513,7 +6730,9 @@
           "failure",
           "problem",
           "problemFiles",
-          "fix"
+          "fix",
+          "instance",
+          "restartFailure"
         ]
       },
       "AttachedFile": {
@@ -8634,6 +8853,27 @@
           "isFixedPortsForced": {
             "type": "boolean"
           },
+          "instanceTurn": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "sessionTitle": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "sessionId",
+              "sessionTitle"
+            ]
+          },
           "checkouts": {
             "type": "array",
             "items": {
@@ -8661,6 +8901,7 @@
           "error",
           "fixedPorts",
           "isFixedPortsForced",
+          "instanceTurn",
           "checkouts",
           "services",
           "seenServices"
@@ -15660,6 +15901,145 @@
         }
       }
     },
+    "/v1/instance-queue": {
+      "get": {
+        "summary": "Whether this Selo Ops can resume the session when its turn on the app's one instance comes",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "session",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "False for a session it cannot resume, one it does not know, or with none named",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceQueue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The session is empty",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/instance": {
+      "post": {
+        "summary": "« Tu peux prendre la main », the person's click alone: stop the app that holds the project's one instance and give the waiting session its turn, `given`; behind a browser test, `next`: its place put first, nothing stopped",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "programs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "port": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "pid": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "port",
+                        "pid"
+                      ]
+                    },
+                    "maxItems": 30
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Given, or the next one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceHandedOver"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Programs that are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No Origin: not a page of Selo Ops, or a Host or an Origin that is not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session not waiting for the instance (not_waiting) or taking no message (session_not_resumable), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » (quota_near), programs « Lancé ailleurs » to confirm, given in `programs` (instance_confirmation), changed since (pid_changed) or that Selo Ops cannot place in the lender's checkout (port_held, with `held`), a worktree's Selo Ops (instance_not_given_here), or the plugin's own refusal (instance_not_lent): nothing given",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sessions/{id}/conversation": {
       "get": {
         "summary": "The session's conversation read from its own transcript: the latest 200 messages, the 200 before an offset, or every message from an offset",
@@ -19151,7 +19531,7 @@
             }
           },
           "409": {
-            "description": "The branch not under test (branch_not_under_test), not ready to be validated (test_not_ready) or already merging (merge_started), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), a landing session of the project running (landing_running), the entry held by its review (landing_held) or by a launched guided review (landing_guided_review), a session at work in the main checkout (checkout_session_working), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old), or the plugin's own refusal (test_failed): nothing started",
+            "description": "The branch not under test (branch_not_under_test), not ready to be validated (test_not_ready), waiting for the instance (instance_waited) or having lent it (instance_lent), or already merging (merge_started), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), a landing session of the project running (landing_running), the entry held by its review (landing_held) or by a launched guided review (landing_guided_review), a session at work in the main checkout (checkout_session_working), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old), or the plugin's own refusal (test_failed): nothing started",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21686,7 +22066,7 @@
             }
           },
           "409": {
-            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
+            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`), a browser test's turn on the instance (instance_in_test) or fixed ports forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21809,7 +22189,7 @@
             }
           },
           "409": {
-            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
+            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`), a browser test's turn on the instance (instance_in_test) or fixed ports forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21932,7 +22312,7 @@
             }
           },
           "409": {
-            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
+            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`), a browser test's turn on the instance (instance_in_test) or fixed ports forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22055,7 +22435,7 @@
             }
           },
           "409": {
-            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
+            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`), a browser test's turn on the instance (instance_in_test) or fixed ports forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26340,6 +26720,35 @@
                         "underTest": {
                           "$ref": "#/components/schemas/BranchUnderTest"
                         },
+                        "waiting": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "sessionId": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "ticketId": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "wait": {
+                                "$ref": "#/components/schemas/InstanceWait"
+                              }
+                            },
+                            "required": [
+                              "sessionId",
+                              "title",
+                              "ticketId",
+                              "wait"
+                            ]
+                          }
+                        },
                         "abandoned": {
                           "type": "array",
                           "items": {
@@ -26373,6 +26782,7 @@
                       "required": [
                         "checkoutBranch",
                         "underTest",
+                        "waiting",
                         "abandoned"
                       ]
                     },

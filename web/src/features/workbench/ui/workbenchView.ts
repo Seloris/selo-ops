@@ -118,6 +118,9 @@ const REFUSALS: Record<string, MessageKey> = {
   test_queue_off: "workbench.error.testQueueOff",
   test_not_ready: "workbench.error.testNotReady",
   test_failed: "workbench.error.testFailed",
+  // `project` BR-78.
+  instance_waited: "workbench.error.instanceWaited",
+  instance_lent: "workbench.error.instanceLent",
   test_action_running: "workbench.error.testActionRunning",
   merge_pending: "workbench.error.mergePending",
   checkout_session_working: "workbench.error.checkoutSessionWorking",

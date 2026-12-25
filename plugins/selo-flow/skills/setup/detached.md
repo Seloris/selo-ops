@@ -36,7 +36,7 @@ In this order, every file with its exact content (the Write tool):
 | `{home}/.planning/technical-debt.md`, `ideas.md`, `changelog.md` | the templates | as in the full setup; page stubs of a route scan under `{home}/.planning/pages/`. |
 | `{home}/.claude/local/test-logins.example.md` | `templates/test-logins.example.md` | only when a component has `logins`; the logins file itself stays at `.claude/local/`, excluded. |
 
-4. **The person's user settings**, never the project's: the plugin enabled and its permissions in `~/.claude/settings.json` (`templates/settings.json`'s `permissions`, `extraKnownMarketplaces` and `enabledPlugins`, merged as JSON, nothing removed), and in the vault variant the home in `permissions.additionalDirectories`, so the base checkout's sessions write it without a prompt. Show the merge and write it on the person's yes; a refusal leaves the lines in the report for them to add.
+4. **The person's user settings**, never the project's: the plugin enabled and its permissions in `~/.claude/settings.json` (`templates/settings.json`'s `permissions` (`allow`, `ask`, `deny`), `extraKnownMarketplaces` and `enabledPlugins`, merged as JSON, nothing removed), and in the vault variant the home in `permissions.additionalDirectories`, so the base checkout's sessions write it without a prompt. Show the merge and write it on the person's yes; a refusal leaves the lines in the report for them to add.
 
 ## 4. Verify
 

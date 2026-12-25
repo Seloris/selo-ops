@@ -34,6 +34,18 @@
   border-color: color-mix(in srgb, var(--tag-color) 45%, transparent);
 }
 
+.wrapping {
+  height: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 16px;
+  padding-block: 1px;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: min(var(--radius-pill), 12px);
+}
+
 /* A tag with a « × »: the text cut with « … », the button inside the pill's right end. */
 .removable {
   gap: 2px;

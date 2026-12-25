@@ -1,0 +1,1 @@
+ALTER TABLE "project_test_branches" ADD COLUMN "is_pass_due" boolean DEFAULT false NOT NULL;

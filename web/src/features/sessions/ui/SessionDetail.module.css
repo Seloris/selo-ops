@@ -588,6 +588,22 @@ and the bar saying so. */
   gap: 8px;
 }
 
+/* FR-257: « Tu peux prendre la main », what it does beside it, a refusal under both. */
+.handOver {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.handOver > [role="alert"] {
+  flex-basis: 100%;
+}
+
+.handOverHint {
+  color: var(--text-muted);
+}
+
 /* FR-19, FR-28: « Peut se fermer » or « Pas encore », a click showing the panel's « Session ». */
 .closeChip {
   display: inline-flex;

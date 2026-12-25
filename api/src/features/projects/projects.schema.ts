@@ -4,7 +4,7 @@ import { registry } from "../../shared/openapi.js";
 import { attachedFileSchema, attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { launchedSessionSchema } from "../launches/launches.schema.js";
 import { BLUEPRINT_STATES } from "../sessions/sessions.export.js";
-import { sessionStateSchema, testChoiceBodySchema, testChoiceSchema } from "../sessions/sessions.schema.js";
+import { instanceWaitSchema, sessionStateSchema, testChoiceBodySchema, testChoiceSchema } from "../sessions/sessions.schema.js";
 import { entryReviewSchema, trainWorktreesSchema, WORKTREE_NAME } from "./projects.landings.js";
 import { TEST_STATES } from "./projects.table.js";
 
@@ -199,6 +199,11 @@ export const takenViewSchema = z
     // The files sent with it (`project` BR-61).
     problemFiles: z.array(attachedFileSchema),
     fix: z.string().nullable(),
+    // BR-78: it waits for the project's one instance (`rank`, its place), or lent it to a session's browser test: not validated
+    // meanwhile; null when it has it, or on a project with slots.
+    instance: z.object({ state: z.enum(["waiting", "lent"]), rank: z.number().int().positive().nullable(), sessionId: z.string().nullable(), sessionTitle: z.string().nullable() }).nullable(),
+    // `workbench` FR-85: why its app did not start again after a loan.
+    restartFailure: z.string().nullable(),
   })
   .meta({ id: "BranchUnderTest" });
 export type TakenView = z.infer<typeof takenViewSchema>;
@@ -275,7 +280,8 @@ export const landingsResponseSchema = z
     // `workbench` FR-77, FR-78: the branch the main checkout is on (null on a detached HEAD) and the one under test, its
     // merge included (`project` BR-58, BR-60); `abandoned`: the migrations a branch abandoned after its test may have left in
     // the database, oldest first, until « C'est fait » (FR-82, `project` BR-63); null while the project's « File de test » is off.
-    testQueue: z.object({ checkoutBranch: z.string().nullable(), underTest: takenViewSchema.nullable(), abandoned: z.array(z.object({ branch: z.string(), worktree: z.string(), migrations: z.array(z.string()), abandonedAt: z.string() })) }).nullable(),
+    // `waiting`: the sessions waiting for the project's one instance, in order (`workbench` FR-85).
+    testQueue: z.object({ checkoutBranch: z.string().nullable(), underTest: takenViewSchema.nullable(), waiting: z.array(z.object({ sessionId: z.string(), title: z.string(), ticketId: z.number().int().nullable(), wait: instanceWaitSchema })), abandoned: z.array(z.object({ branch: z.string(), worktree: z.string(), migrations: z.array(z.string()), abandonedAt: z.string() })) }).nullable(),
   })
   .meta({ id: "LandingsResponse" });
 
@@ -699,7 +705,7 @@ registry.registerPath({
     200: taken,
     400: problem("Not a worktree name"),
     404: landingNotFound,
-    409: problem(`The branch not under test (branch_not_under_test), not ready to be validated (test_not_ready) or already merging (merge_started), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), ${testRefusals}, or the plugin's own refusal (test_failed): nothing started`),
+    409: problem(`The branch not under test (branch_not_under_test), not ready to be validated (test_not_ready), waiting for the instance (instance_waited) or having lent it (instance_lent), or already merging (merge_started), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), ${testRefusals}, or the plugin's own refusal (test_failed): nothing started`),
   },
 });
 

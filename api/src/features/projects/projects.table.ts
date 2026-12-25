@@ -32,6 +32,8 @@ export const projectTestBranches = pgTable(
     since: timestamp({ withTimezone: true }).notNull(),
     // The tests it had, the one under way included.
     passes: integer().notNull().default(0),
+    // BR-78: the pass under way counts once the instance is the branch's, waited for or lent until then.
+    isPassDue: boolean().notNull().default(false),
     // `ticket` BR-31: the choice of a branch no known session made; null while the person chose nothing.
     isTested: boolean(),
     // The person's yes to the merge of a branch that skips its test, given while the checkout could not take it.

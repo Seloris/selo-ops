@@ -25,6 +25,8 @@ import styles from "./SessionList.module.css";
 
 export interface SessionActions {
   onOpen: (id: string) => void;
+  // sessions-live FR-256: the title of the session testing on the instance another waits for.
+  titleOf: (id: string) => string | null;
   onResume: (session: Session) => void;
   onToggleNext: (id: string) => void;
   // `command`: one of the detail's next steps (sessions-live FR-48), else the next action.
@@ -193,7 +195,7 @@ export function SessionList({
                 <GuidedChip session={s} />
               </span>
             )}
-            <RowContext session={s} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} tail={<span className={styles.elapsedCompact}><ElapsedTime session={s} now={now} /></span>} />
+            <RowContext session={s} titleOf={actions.titleOf} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} tail={<span className={styles.elapsedCompact}><ElapsedTime session={s} now={now} /></span>} />
             <span className={styles.meta}>
               <span className={styles.lane} style={{ color: laneColor(s) }}>
                 {workLabel(s)}
@@ -371,7 +373,7 @@ function CompactDot({ session: s }: { session: Session }) {
 // sessions-live FR-11: what is awaited in its state's colour, else the step at work, else the next action in violet,
 // else nothing (its area kept, so that the row's layout holds);
 // FR-157: `lead`, the merge hint of a work's row, first; FR-82: `tail`, the working time of the compact row, last.
-function RowContext({ session, lead, tail }: { session: Session; lead?: ReactNode; tail: ReactNode }) {
+function RowContext({ session, titleOf, lead, tail }: { session: Session; titleOf: SessionActions["titleOf"]; lead?: ReactNode; tail: ReactNode }) {
   // FR-178: a sub-session's « Job done » in place of its orchestrator's turn.
   const ending = session.parentId === null ? null : endingText(session);
   if (ending !== null) {
@@ -385,7 +387,7 @@ function RowContext({ session, lead, tail }: { session: Session; lead?: ReactNod
       </span>
     );
   }
-  const context = rowContext(session);
+  const context = rowContext(session, titleOf);
   if (context.kind === "awaited") {
     const { kind, text } = context.awaited;
     return (

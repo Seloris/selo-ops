@@ -162,6 +162,8 @@ describe("a start refused", () => {
   it("names the program on the port, or the worktree holding the fixed ports", () => {
     expect(actionErrorText({ ...refusal, code: "port_held", held: { port: 5173, program: "node", pid: 42 } })).toBe("Port 5173 pris par un autre programme node · pid 42 : libère-le, puis réessaie.");
     expect(actionErrorText({ ...refusal, code: "fixed_ports_held", heldBy: { branch: null, components: ["api", "web"] } })).toContain("tenus par — (api, web)");
+    expect(actionErrorText({ ...refusal, code: "fixed_ports_held", heldBy: { branch: "claude/menus", components: [] } })).toContain("L’instance est à claude/menus");
+    expect(actionErrorText({ ...refusal, code: "instance_in_test", message: "Tags" })).toBe("L’instance est à Tags pour son test navigateur.");
   });
 
   it("gives another failure's message, or says it is unknown", () => {

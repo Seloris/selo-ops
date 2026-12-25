@@ -76,7 +76,7 @@ describe("the processes kept for the lists", () => {
     const shown = await shownPid("kept-action");
     ctx.servers.silence();
     ctx.servers.listen(processOf(root, 3000, 62));
-    const takeOver = (pid: number) => request(ctx.app).post(`/v1/servers/${id}/take-over`).send({ checkout: root, names: ["api"], isConfirmed: true, pids: [pid] });
+    const takeOver = (pid: number) => request(ctx.app).post(`/v1/servers/${id}/take-over`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api"], isConfirmed: true, pids: [pid] });
 
     // Act
     const refused = await takeOver(61);

@@ -11,6 +11,7 @@ import { worktreeKeyOf } from "../sessions/sessions.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import type { TicketLink, TicketLinkReader } from "../tickets/tickets.service.js";
 import { headBranch } from "./projects.home.js";
+import type { BranchInstance } from "./projects.instance.js";
 import { isEntryHeld, pathKey } from "./projects.landings.js";
 import { LandingToolError, type LandingTool } from "./projects.landingtool.js";
 import type { MigrationReader } from "./projects.migrations.js";
@@ -83,6 +84,7 @@ export function createTestQueueService({
   validatedReviews,
   guidedHolds,
   isLandingRunning,
+  instances,
   clock,
 }: {
   projects: Pick<ProjectService, "rootOf" | "roots" | "projectIdOf" | "projectIdsHolding" | "landings" | "landingEntry" | "removeLanding">;
@@ -110,6 +112,9 @@ export function createTestQueueService({
   // `project` BR-55: the worktrees (`pathKey`) a launched guided review reads and corrects.
   guidedHolds: () => Promise<ReadonlySet<string>>;
   isLandingRunning: (projectId: string) => Promise<boolean>;
+  // `project` BR-78: the project's one instance: what its branch under test misses, whether sessions wait for it, and why the
+  // app did not start again after a loan.
+  instances: { ofBranch(root: string, branch: string): BranchInstance | null; hasPlaces(root: string): boolean; restartFailure(root: string, branch: string, since: Date): Promise<string | null> };
   clock: Clock;
 }) {
   const isOn = (projectId: string) => stateOf(projectId) === "on";
@@ -268,14 +273,32 @@ export function createTestQueueService({
   const takenView = async (projectId: string, tested: TakenBranch | null): Promise<TakenView | null> => {
     if (tested === null) return null;
     const { branch, state, since, passes, conflicts, sessionId, failure, problem, problemFiles } = tested;
-    const session = sessionId === null ? undefined : (await sessions.list()).sessions.find((s) => s.id === sessionId);
+    const root = projects.rootOf(projectId);
+    // Its test over, a branch holds nothing.
+    const instance = isPastTest(state) ? null : instances.ofBranch(root, branch);
+    const list = sessionId === null && instance === null ? [] : (await sessions.list()).sessions;
+    const session = list.find((s) => s.id === sessionId);
     const isFixed = state === "retest";
     const isProblemShown = isFixed || state === "correcting";
     // Not one that stopped: a correction just done, its branch registered again by the next tick; an update's turn just over,
     // the update run again by it (`endOf`).
     const isSettling = session !== undefined && (state === "correcting" ? session.state === "job-done" : state === "updating" && failure === null && settledEnds.get(`${projectId} ${branch}`) !== endOf(session));
     const agent = isSettling && agentOf(session) === "stopped" ? "working" : agentOf(session);
-    return { branch, state, since: since.toISOString(), passes, conflicts, sessionId, agent, failure, problem: isProblemShown ? problem : null, problemFiles: isProblemShown ? problemFiles : [], fix: isFixed ? (session?.recap ?? null) : null };
+    return {
+      branch, state, since: since.toISOString(), passes, conflicts, sessionId, agent, failure, problem: isProblemShown ? problem : null, problemFiles: isProblemShown ? problemFiles : [], fix: isFixed ? (session?.recap ?? null) : null,
+      instance: instance === null ? null : { ...instance, sessionTitle: list.find((s) => s.id === instance.sessionId)?.title ?? null },
+      restartFailure: isPastTest(state) || instance !== null ? null : await instances.restartFailure(root, branch, since),
+    };
+  };
+  // `workbench` FR-85: the sessions waiting for the project's one instance, in order.
+  const waitingFor = async (projectId: string) => {
+    if (!instances.hasPlaces(projects.rootOf(projectId))) return [];
+    const { sessions: list } = await sessions.list();
+    const holders = projects.projectIdsHolding(list.map((s) => s.folder));
+    const links = linksNow();
+    return list
+      .flatMap((s, i) => (s.instanceWait === null || holders[i] !== projectId ? [] : [{ sessionId: s.id, title: s.title, ticketId: links.get(s.id)?.id ?? null, wait: s.instanceWait }]))
+      .sort((a, b) => a.wait.rank - b.wait.rank);
   };
 
   return {
@@ -300,7 +323,7 @@ export function createTestQueueService({
       const taken = isGone ? null : await takenView(projectId, tested);
       const waiting = entries.filter((e) => isAwaiting(e) && e.branch !== taken?.branch).sort(byReadyAt);
       return {
-        queue: { checkoutBranch, underTest: taken, abandoned: (await abandoned.list(projectId)).map(({ branch, worktree, migrations, abandonedAt }) => ({ branch, worktree, migrations, abandonedAt: abandonedAt.toISOString() })) },
+        queue: { checkoutBranch, underTest: taken, waiting: await waitingFor(projectId), abandoned: (await abandoned.list(projectId)).map(({ branch, worktree, migrations, abandonedAt }) => ({ branch, worktree, migrations, abandonedAt: abandonedAt.toISOString() })) },
         testOf: (e) => ({
           isTested: isTested(e),
           isAwaiting: isAwaiting(e),

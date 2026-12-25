@@ -61,7 +61,7 @@ const withQueue = async (kind, fn) => {
   const run = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: "utf8", env });
   const ok = (...args) => {
     const out = run(...args);
-    assert.equal(out.status, 0, `${args.join(" ")}: ${out.stderr}`);
+    assert.equal(out.status, 0, `${args.join(" ")}: ${out.stdout}${out.stderr}`);
     return JSON.parse(out.stdout);
   };
   const refused = (code, ...args) => {

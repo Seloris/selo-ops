@@ -1,5 +1,6 @@
 import type { components } from "../../../api/schema.d.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
+import { heldText, instanceTurnText } from "../../servers/ui/servers.ts";
 
 // `apps` FR-01 to FR-05: the pure rules of the launcher. No React.
 export type App = components["schemas"]["App"];
@@ -58,9 +59,6 @@ export function frameSrcOf(url: string, frame: components["schemas"]["AppFrame"]
   return `http://${host}:${String(frame.proxyPort)}${pathname}${search}${hash}`;
 }
 
-// `apps` FR-04, as `servers` FR-08 words it: the worktree holding the project's fixed ports.
-export const heldByText = (heldBy: NonNullable<App["heldBy"]>) => ({ branch: heldBy.branch ?? "—", components: heldBy.components.join(", ") });
-
 // projects FR-48: what an add's guide offers of an app: « Lancer l'application », « Démarrage… », « Ouvrir dans le
 // navigateur », « En marche » alone without a URL known, or the ports' line while a worktree holds them.
 export function guideStateOf(a: App): "start" | "starting" | "open" | "running" | "held" {
@@ -80,6 +78,7 @@ interface ActionRefusal {
 export function actionErrorText({ code, held, heldBy, message }: ActionRefusal): string {
   if (code === "port_held" && held) return t("servers.error.portHeld", { port: held.port, program: held.program ?? "?", pid: held.pid ?? "?" });
   // The ports were taken after the page's last read: worded as the card words them, from the refusal.
-  if (code === "fixed_ports_held" && heldBy) return t("servers.checkout.heldBy", heldByText(heldBy));
+  if (code === "fixed_ports_held" && heldBy) return heldText(heldBy);
+  if (code === "instance_in_test") return instanceTurnText(message || null);
   return message || t("servers.error.unknown");
 }

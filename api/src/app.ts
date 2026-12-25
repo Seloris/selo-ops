@@ -54,6 +54,7 @@ import { createProjectScratchpadService } from "./features/projects/projects.scr
 import { createMigrationReader } from "./features/projects/projects.migrations.js";
 import { createTestRunService } from "./features/projects/projects.testruns.js";
 import { createTestQueueService, createUnderTest } from "./features/projects/projects.testqueue.js";
+import { branchInstanceOf, createInstanceReader, createInstanceTool, gitDirOf, isBaseCheckout, type InstanceTool } from "./features/projects/projects.instance.js";
 import { createLandingTool } from "./features/projects/projects.landingtool.js";
 import { createProjectService } from "./features/projects/projects.service.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
@@ -85,7 +86,7 @@ import { createConversationReader } from "./features/sessions/sessions.conversat
 import { createGitDiffReader } from "./features/sessions/sessions.git.js";
 import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
-import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
+import { createOutsideSessionReader, isPidAlive, readStatusFiles } from "./features/sessions/sessions.outside.js";
 import { createSessionArchiveRepository, createSessionConsultationRepository, createSessionFileReadingRepository, createSessionLandingRepository, createSessionLaunchedReviewRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository, createSessionTestChoiceRepository } from "./features/sessions/sessions.repository.js";
 import { bugMonitorIdOf, createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
 import { createAgents, devAgentResumePromptOf, isAgentDisabled } from "./features/sessions/sessions.agents.js";
@@ -93,6 +94,8 @@ import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentI
 import { createOrchestratorEvents, type EventDebounce, type SettlePoll } from "./features/sessions/sessions.orchestrators.js";
 import { readSheetParts } from "./features/sessions/sessions.sheets.js";
 import { createReplyQueue } from "./features/sessions/sessions.queue.js";
+import { createInstanceTurns, createInstanceWaits } from "./features/sessions/sessions.instance.js";
+import { createInstanceLoans } from "./features/sessions/sessions.loan.js";
 import { createQuotaWaits } from "./features/sessions/sessions.quotawait.js";
 import { createReviewService, createReviewStore, runKeyOf } from "./features/sessions/sessions.review.js";
 import { createGuidedReviewService } from "./features/sessions/sessions.guided.js";
@@ -210,6 +213,8 @@ export interface AppContext {
   serverRunner: ServerRunner;
   // `server` BR-05, BR-09: the machine's ports and processes in the server, a fake in the tests and the demo.
   serverSystem: ServerSystem;
+  // `server` BR-12: the installed plugin's `instance.mjs`, its own unless the demo says otherwise.
+  instanceTool?: InstanceTool;
   // How long the polls share one read of the sessions and of the export (`shared/reads.ts`): 1 s in the server, none unless said.
   sharedReadsMs?: number;
   // `server` BR-05: how long the lists keep the process found on a port; the server gives 30 s, 0 (never) elsewhere.
@@ -226,7 +231,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, homeDir, folderOpener, claudeTerminal, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, settlePoll, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), prerequisiteTools, settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, homeDir, folderOpener, claudeTerminal, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, settlePoll, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, instanceTool = createInstanceTool({ pluginsFile: claudePluginsFile, apiUrl }), projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), prerequisiteTools, settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -282,6 +287,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     return new Set([...(await disabledDevAgentIdsOf(appSettings)), ...(monitorId === null ? [] : [monitorId])]);
   };
   const quotaWaits = createQuotaWaits({ appSettings, hold: usage.hold, isReplaced: (sessionId) => tickets.isReplaced(sessionId), disabledAgentIds, clock });
+  // `server` BR-12 to BR-16: the one instance of a project's app, its record read and changed through the plugin alone.
+  const instanceReader = createInstanceReader({ slots, landings: landingReader });
+  const instanceWaits = createInstanceWaits({ reader: instanceReader, tool: instanceTool });
   const onBase = createOnBaseReader({ landings: sessionLandings, opsExport, clock });
   const sessionSteps = createSessionStepRepository(db);
   const sessions = createSessionService({
@@ -296,6 +304,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     onArchived: (id) => launchedReviews.forget(id),
     assertArchivable: (id) => launchedReviews.assertArchivable(id),
     quotaWaits,
+    instanceWaits,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
     archives: createSessionArchiveRepository(db),
     consultations: createSessionConsultationRepository(db),
@@ -351,6 +360,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const servers = createServerService({
     projects,
     slots,
+    instances: instanceReader,
     runner: serverRunner,
     system: serverSystem,
     settings: serverSettings,
@@ -416,7 +426,10 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `project` BR-56, `ticket` BR-31: « File de test », and each work's choice to be tested or not.
   const testChoices = createSessionTestChoiceRepository(db);
   const migrationsOf = createMigrationReader();
-  const landingTool = createLandingTool({ pluginsFile: claudePluginsFile });
+  // `server` BR-14, `project` BR-78: the instance lent on the person's click, and what the branch under test misses meanwhile.
+  const instanceOfBranch = (root: string, branch: string) => branchInstanceOf(instanceReader.read(gitDirOf(root)), branch);
+  const instanceLoans = createInstanceLoans({ reader: instanceReader, tool: instanceTool, slots, sessions, servers, appSettings, assertSendable: () => launches.assertSetupLaunchable(false), isGiver: () => isBaseCheckout(bugMonitor.root), clock });
+  const landingTool = createLandingTool({ pluginsFile: claudePluginsFile, apiUrl });
   const testQueue = createTestQueueService({
     projects,
     projectIds: () => projects.ids(),
@@ -436,6 +449,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     validatedReviews,
     guidedHolds,
     isLandingRunning,
+    instances: { ofBranch: instanceOfBranch, hasPlaces: (root) => (instanceReader.read(gitDirOf(root))?.places.length ?? 0) > 0, restartFailure: instanceLoans.restartFailure },
     clock,
   });
 
@@ -449,7 +463,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
   const land = createLandService({ projects, onBase, launch: (projectId, input, flags) => launches.launch(projectId, input, flags), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths), validatedReviews, guidedHolds, testQueue, migrationsOf, clock });
   // `project` BR-58 to BR-62: the branch tested in the main checkout, fixed there, merged or abandoned, and those that skip their test.
-  const testRuns = createTestRunService({ projects, projectIds: () => projects.ids(), sessions, launches, land, leaving: leavingTest, testQueue, underTest, branches: testBranches, abandoned: abandonedMigrations, tickets: { fixLaunched: (...a) => tickets.fixLaunched(...a), abandonedMark: (...a) => tickets.abandonedMark(...a) }, attachments, tool: landingTool, isMergeAuto: (id) => settings.isAutoLanding(id), clock });
+  const testRuns = createTestRunService({ projects, projectIds: () => projects.ids(), sessions, launches, land, leaving: leavingTest, testQueue, underTest, branches: testBranches, abandoned: abandonedMigrations, tickets: { fixLaunched: (...a) => tickets.fixLaunched(...a), abandonedMark: (...a) => tickets.abandonedMark(...a) }, attachments, tool: landingTool, instanceOfBranch, isMergeAuto: (id) => settings.isAutoLanding(id), clock });
   // `workbench` FR-58: refused while a landing runs or starts, as the queue says (`session` BR-49).
   const baseBranch = createBaseBranchService({ projects, git: createGitDiffReader(), isLandingRunning, underTest });
   // `workbench` FR-59: refused while a landing runs or starts, as the base branch's save.
@@ -535,13 +549,14 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
           // `session` BR-92: its newest main run, so that a run id never flips between two reads of the same run.
           const latest = s.current ?? s.runs.filter((r) => !r.agentId).sort((a, b) => Date.parse(b.since) - Date.parse(a.since))[0];
           // `session` BR-116: at work until its quota's reset, its process ended or not.
-          const isQuotaWait = quotaWaits.isWaiting(s.sessionId);
+          // BR-118: the same while it waits for the app's one instance, or asking the person.
+          const waitState = quotaWaits.isWaiting(s.sessionId) ? "working" : instanceWaits.stateOf(s.sessionId);
           return [
             s.sessionId,
             {
-              state: s.status === "ended" && !isQuotaWait ? "ended" : "live",
+              state: s.status === "ended" && waitState === null ? "ended" : "live",
               worktree: worktreeKeyOf(s.root),
-              phase: isQuotaWait ? "working" : (run?.phase ?? null),
+              phase: waitState ?? run?.phase ?? null,
               run: latest == null ? null : { id: latest.id, flow: latest.flow ?? "free", skill: latest.skill ?? null, isBlueprintCommitted: latest.blueprint != null && committed.has(`${latest.blueprint}.md`), review: pendingReviewOf(s.sessionId, latest) },
               commits: workCommitsOf(s),
             },
@@ -620,11 +635,15 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     ...(guidedListTimeoutMs === undefined ? {} : { timeoutMs: guidedListTimeoutMs }),
   });
   const replyQueue = createReplyQueue({ appSettings, sessions: { list: sessions.all, reply: sessions.reply }, stops: sessionStops, attachments, quotaWaits, clock, isHeld: isQuotaHeld, onSettled: (id, itemIds, isSent) => questionSheets.queueSettled(id, itemIds, isSent), isRotating: (id) => orchestratorEvents.isRotating(id) });
+  const instanceTurns = createInstanceTurns({ waits: instanceWaits, reader: instanceReader, tool: instanceTool, sessions, replyQueue, loans: instanceLoans, roots: projects.roots, appSettings, isHeld: isQuotaHeld, isGiver: () => isBaseCheckout(bugMonitor.root), disabledAgentIds,
+    isLive: (id) => readStatusFiles(claudeSessionsDir).some((f) => f.sessionId === id && isPidAlive(f.pid)),
+    hasRunningTask: (id) => opsExport.read().sessions.find((f) => f.sessionId === id)?.backgroundTasks?.some((t) => t.status === "running") === true,
+    clock });
   // After the monitor, whose row they serve (sessions-live FR-103).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes(), replies: replyQueue, assertTrusted: trust.assertTrusted, whileReplaced: orchestratorEvents.whileReplaced });
   const questionSheets = createQuestionSheetService({ sheets: createQuestionSheetRepository(db), sessions, opsExport, replyQueue, launches, projects, apiUrl, clock });
   app.use(questionSheetsRoutes({ questionSheets }));
-  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews, guidedReviews, launchedReviews, testQueue }));
+  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, orchestratorEvents, questionSheets, logos: createProjectLogoService({ appSettings }), reviews, guidedReviews, launchedReviews, testQueue, instanceTurns, instanceLoans }));
   // `session` BR-76: the tools of the orchestrators and dev agents, relayed by the selo plugin's proxy.
   app.use(agentToolsRoutes({ agentTools: createAgentToolService({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, sessions, replyQueue, launches, projects, orchestratorEvents, devAgents, questions, tickets, land, cleanup, removeLanding: testQueue.removeEntry, pinnedIds: async () => new Set((await push.readChoice()).flagged), seloOpsProjectId }) }));
   app.use(todosRoutes({ todos }));
@@ -679,5 +698,5 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     };
   };
   // `life` BR-03, BR-06: the reminders' and the vault's ticks, which the server runs on timers and the tests by hand.
-  return Object.assign(app, { pushWatch: watch, serverKeeper: servers, worktreeSweep, autoLanding, testQueue: { tick: async () => { await testRuns.tick(); await testQueue.freeTick(); } }, lifeReminders: { tick: () => life.remindersTick() }, vaultSync: { tick: () => vault.sync() } });
+  return Object.assign(app, { pushWatch: watch, serverKeeper: servers, instanceQueue: { tick: instanceTurns.tick }, worktreeSweep, autoLanding, testQueue: { tick: async () => { await testRuns.tick(); await testQueue.freeTick(); } }, lifeReminders: { tick: () => life.remindersTick() }, vaultSync: { tick: () => vault.sync() } });
 }

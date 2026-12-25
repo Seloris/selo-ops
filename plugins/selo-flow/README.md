@@ -33,7 +33,7 @@ agents/                 implementer.md, planner.md (a step of an autonomous pilo
 scripts/                manifest.mjs (the manifest parser, the selo home), spec-check.mjs (spec ids, --read a zone or a rule, --merge), commit-hook.mjs, agent-model.mjs, lane-hint.mjs,
                         context.mjs (what a role opens a work with, in one call: settings, checkout, components, Progress, next ids, rule files),
                         instructions.mjs (a detached project's .selo/CLAUDE.md and rules, given at session and subagent start, with a shorter `SELO_COMMIT_MESSAGE` in any selo project), settings.mjs, timestamp.mjs,
-                        run.mjs + slots.mjs (the app on a slot per worktree, its services, the registry of runs), ops.mjs (the marks' stub),
+                        run.mjs + slots.mjs + processes.mjs (the app on a slot per worktree, its services, the registry of runs), instance.mjs (the one instance of a project with fixed ports: its turns, its queue), ops.mjs (the marks' stub),
                         quiet.mjs (a command's errors and summary alone) + allowed-command.mjs (what it runs, and what it refuses),
                         browser.mjs (a headless Edge or Chrome for a browser test without the extension, this machine's addresses only),
                         landing.mjs (the end of a work in its worktree, the landing queue, a branch tested in the main checkout), worktree-unlock.mjs (a stale lock lifted before a landing),

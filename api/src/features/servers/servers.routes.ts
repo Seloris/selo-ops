@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireOrigin } from "../../shared/hosts.js";
 import { inputOf, validate } from "../../shared/validate.js";
 import { projectServerSettingsSchema, serverActionSchema, serverLogQuerySchema, serversParamsSchema, serverSettingsSchema } from "./servers.schema.js";
 import type { ServerService } from "./servers.service.js";
@@ -15,13 +16,14 @@ export function serversRoutes({ servers }: { servers: ServerService }): Router {
   router.get("/v1/servers", async (_req, res) => {
     res.json(await servers.list());
   });
-  for (const [path, run] of [
+  // `server` BR-14: what stops a server is the person's click alone: an agent's request would stop the app of a branch under test.
+  for (const [path, run, ...guards] of [
     ["start", servers.start],
-    ["stop", servers.stop],
-    ["restart", servers.restart],
-    ["take-over", servers.takeOver],
+    ["stop", servers.stop, requireOrigin],
+    ["restart", servers.restart, requireOrigin],
+    ["take-over", servers.takeOver, requireOrigin],
   ] as const) {
-    router.post(`/v1/servers/:id/${path}`, validate(action), async (_req, res) => {
+    router.post(`/v1/servers/:id/${path}`, ...guards, validate(action), async (_req, res) => {
       const { params, body } = inputOf<typeof action>(res);
       await run(params.id, body);
       res.status(204).end();

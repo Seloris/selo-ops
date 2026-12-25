@@ -3,6 +3,10 @@ import type { Session, SessionAttention } from "./sessions.schema.js";
 // `session` BR-116: the one answer to « waits for its reset »; such a session reads « En cours » wherever its state is read.
 export const waitsForReset = (s: Pick<Session, "quotaWait">): boolean => s.quotaWait !== null;
 
+// `session` BR-118: what a session waiting for the app's one instance counts as: a question to the person when they alone can
+// free it, else at work.
+export const stateOfWait = (wait: NonNullable<Session["instanceWait"]>) => (wait.isForPerson ? ("awaiting-answer" as const) : ("working" as const));
+
 // `session` BR-61: the one rule deciding what a session asks of the person and whether the person marked it read. Pure.
 
 // Where a « J'ai lu » is kept: a wait's stamp, a run (`{session id}:{run id}`, a commit's or a permission's prefixed), a

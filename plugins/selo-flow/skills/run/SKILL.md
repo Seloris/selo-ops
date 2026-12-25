@@ -16,7 +16,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/reference/rules.md` and `rules-run.md` first, plus `
 
 - `has no port` (or `demo_port`): the component's block lacks it, `/selo-flow:setup component {name}` adds it.
 - `Port … is taken`: a process this run did not start holds a port of the slot (a server started by hand): name the port, stop that process or run `/selo-flow:run stop` first.
-- Exit code 3: the slot's demo serves another session (a `try` running); start it again in a few minutes. Or, with `The fixed ports are held by the run of {folder}`, another checkout runs: name it, the person stops it there.
+- Exit code 3: the slot's demo serves another session (a `try` running); start it again in a few minutes. Or, with `The fixed ports are held by the run of {folder}`, another checkout runs: name it, the person stops it there. Or, with `The only instance of the app is taken by …`, a branch under test or a browser test has it: say who, never take its place (`rules-run.md`, **The one instance**).
 - A component or a service that exits or does not answer: its last output lines (a service's are in the log the message names), and the likely cause when they show it.
 
 **What runs, why it stopped:** `node ${CLAUDE_PLUGIN_ROOT}/scripts/run.mjs --status` (the slots and services, who started each, the exit codes, who stopped it), then the `log` of the entry.

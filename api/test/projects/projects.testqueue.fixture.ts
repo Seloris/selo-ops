@@ -117,9 +117,9 @@ const seedRepo = createRepoTemplate((dir) => {
   git(dir, "commit", "-q", "-m", "chore: start");
 });
 
-export function useTestQueue() {
+export function useTestQueue({ apiUrl }: { apiUrl?: string } = {}) {
   beforeAll(async () => {
-    ctx = await createTestContext({ replyStopPoll: { intervalMs: 10, attempts: 5 } });
+    ctx = await createTestContext({ replyStopPoll: { intervalMs: 10, attempts: 5 }, ...(apiUrl === undefined ? {} : { apiUrl }) });
     // Where the plugin reads the live sessions: never the person's.
     home = mkdtempSync(join(tmpdir(), "selo-ops-claude-home-"));
     mkdirSync(join(home, "sessions"));

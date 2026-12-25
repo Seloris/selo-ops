@@ -25,7 +25,7 @@ const read = vi.hoisted(() => ({ current: { data: undefined as unknown, dataUpda
 vi.mock("react", async (original) => ({ ...(await original<typeof import("react")>()), useRef: react.useRef, useEffect: react.useEffect }));
 vi.mock("../../sessions/data/useSessionsQuery.ts", () => ({ useSessionsQuery: () => read.current }));
 
-const list = (state: SessionState) => ({ projects: [], sessions: [{ id: "a", state, isClosed: false, isArchived: false, review: null, quotaWait: null } as unknown as Session] });
+const list = (state: SessionState) => ({ projects: [], sessions: [{ id: "a", state, isClosed: false, isArchived: false, review: null, quotaWait: null, instanceWait: null } as unknown as Session] });
 
 describe("useDesktopBridge", () => {
   const invoke = vi.fn<(command: string) => Promise<void>>(() => Promise.resolve());

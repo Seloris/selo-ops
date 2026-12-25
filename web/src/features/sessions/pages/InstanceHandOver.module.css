@@ -1,0 +1,23 @@
+/* sessions-live FR-257: the programs « Lancé ailleurs » to confirm. */
+.programs {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  font-size: 0.9em;
+}
+
+.programs > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 14px;
+}
+
+.programs dt {
+  color: var(--text-muted);
+}
+
+.programs dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}

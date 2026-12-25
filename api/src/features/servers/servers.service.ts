@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { ConflictError, NotFoundError, type ProblemDetails } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
 import type { RunEntry, RunRecord, ServiceRecord, SlotReader } from "../projects/projects.slots.js";
+import { gitDirOf, type InstanceHolder, type InstanceReader } from "../projects/projects.instance.js";
 import { seloPath } from "../projects/projects.home.js";
 import { MANIFEST_FILE } from "../projects/projects.manifest.js";
 import type { Project } from "../projects/projects.schema.js";
@@ -113,6 +114,17 @@ interface ProjectView {
   manifest: RunManifest | null;
   runs: RunRecord[];
   serviceRecords: ServiceRecord[];
+  // `server` BR-12: who has the project's one instance; null when nobody known, or each checkout its slot.
+  instance: InstanceHolder | null;
+}
+
+// `server` BR-14: a program « Lancé ailleurs » on the ports of an instance to lend, the server it is and its checkout.
+export interface PlacedProgram {
+  name: string;
+  root: string;
+  port: number;
+  pid: number;
+  program: string | null;
 }
 
 // A project's base checkout with its manifest, as the list read them; `source` hands that read back to start and stop.
@@ -149,6 +161,7 @@ const lastLineOf = (log: string | null | undefined) => (log == null ? null : (ta
 export function createServerService({
   projects,
   slots,
+  instances,
   runner,
   system,
   settings,
@@ -161,6 +174,8 @@ export function createServerService({
 }: {
   projects: { list(): { projects: Project[] } };
   slots: SlotReader;
+  // `server` BR-12: the record of a project's one instance.
+  instances: Pick<InstanceReader, "read">;
   runner: ServerRunner;
   system: ServerSystem;
   settings: ServerSettingsStore;
@@ -229,15 +244,17 @@ export function createServerService({
   ): Promise<ProjectView> => {
     const projectSettings = stored.projects[p.id] ?? {};
     const isFixedPortsForced = projectSettings.isFixedPortsForced === true;
-    const base: ServersProject = { id: p.id, name: p.name, root: p.root, manifest: "ok", error: null, fixedPorts: isFixedPortsForced, isFixedPortsForced, checkouts: [], services: [], seenServices: [] };
+    const base: ServersProject = { id: p.id, name: p.name, root: p.root, manifest: "ok", error: null, fixedPorts: isFixedPortsForced, isFixedPortsForced, instanceTurn: null, checkouts: [], services: [], seenServices: [] };
     // `project` BR-21: a detached project's manifest is its `.selo/selo.yaml`.
-    if (!existsSync(seloPath(p.root, MANIFEST_FILE))) return { project: { ...base, manifest: "missing" }, rows: [], manifest: null, runs: [], serviceRecords: [] };
+    if (!existsSync(seloPath(p.root, MANIFEST_FILE))) return { project: { ...base, manifest: "missing" }, rows: [], manifest: null, runs: [], serviceRecords: [], instance: null };
     const { manifest, error } = await manifestOf(p.root);
-    if (manifest === null) return { project: { ...base, manifest: "error", error }, rows: [], manifest: null, runs: [], serviceRecords: [] };
+    if (manifest === null) return { project: { ...base, manifest: "error", error }, rows: [], manifest: null, runs: [], serviceRecords: [], instance: null };
     const gitDir = join(p.root, ".git");
     const runs = slots.runs(gitDir);
     const serviceRecords = slots.services(gitDir);
     const fixedPorts = manifest.fixedPorts || isFixedPortsForced;
+    // The plugin reads selo.yaml alone: ports forced fixed here have no queue.
+    const instance = manifest.fixedPorts ? (instances.read(gitDirOf(p.root))?.holder ?? null) : null;
     const checkouts = checkoutsOf(p);
     const rows: Row[] = [];
     const settingOf = (key: string) => stored.servers[key];
@@ -348,7 +365,13 @@ export function createServerService({
         if (c === holder) c.holdsPorts = true;
         else c.heldBy = { branch: holder.branch, components: holder.servers.filter(isActive).map((s) => s.name) };
       }
+      // `server` BR-12: a branch under test holds with its app stopped, a lender while its servers start again.
+      if (holder === undefined && instance !== null && instance.kind !== "session") {
+        for (const c of checkoutViews) if (instance.root !== null && !same(c.root, instance.root)) c.heldBy = { branch: instance.branch, components: [] };
+      }
     }
+    const tester = instance?.kind === "session" ? instance.sessionId : null;
+    const instanceTurn = tester === null ? null : { sessionId: tester, sessionTitle: sessionInfo.get(tester)?.title ?? null };
 
     const seenServices = withSystem
       ? await Promise.all(
@@ -361,7 +384,7 @@ export function createServerService({
           })),
         )
       : [];
-    return { project: { ...base, fixedPorts, checkouts: checkoutViews, services, seenServices }, rows, manifest, runs, serviceRecords };
+    return { project: { ...base, fixedPorts, instanceTurn, checkouts: checkoutViews, services, seenServices }, rows, manifest, runs, serviceRecords, instance };
   };
 
   // `server` BR-06: a removed worktree's settings go with it.
@@ -431,6 +454,15 @@ export function createServerService({
     for (const r of rows) if ("isDemo" in r.server && r.server.isDemo) throw new ConflictError("server_locked", `${r.server.name} runs its demo: read only`);
   };
 
+  // `server` BR-08, BR-12: refused before anything is stopped, run.mjs refusing it after.
+  const assertInstanceFree = (v: ProjectView, checkout: string | null) => {
+    if (checkout === null || v.project.instanceTurn === null) return;
+    const { sessionId, sessionTitle } = v.project.instanceTurn;
+    throw new ConflictError("instance_in_test", sessionTitle ?? sessionId);
+  };
+  // The keeper leaves a checkout alone while the instance is another's, or its own servers are lent (`server` BR-08, BR-14).
+  const isKeptOut = ({ instance }: ProjectView, root: string) => instance !== null && (instance.kind === "session" || instance.isReturning || (instance.root !== null && !same(instance.root, root)));
+
   // A stopped or killed process's port, awaited free before the start that follows (`server` BR-05, a restart).
   const portFreed = async (port: number) => {
     for (let n = portFreeWait.attempts; n > 0 && (await system.answers(port)); n -= 1) await new Promise((done) => setTimeout(done, portFreeWait.intervalMs));
@@ -455,6 +487,7 @@ export function createServerService({
     const current = v ?? (await viewOf(id));
     const target = targetOf(current, checkout, names);
     assertNotLocked(target.rows);
+    assertInstanceFree(current, checkout);
     if (checkout !== null && current.manifest !== null) {
       // `server` BR-08.
       if (target.checkout?.heldBy != null) throw new FixedPortsHeldError(target.checkout.heldBy);
@@ -502,6 +535,7 @@ export function createServerService({
     if (input.pids?.length !== input.names.length) throw new ConflictError("confirmation_needed", "A take-over confirms each process's pid");
     const current = await viewOf(id);
     const target = targetOf(current, input.checkout, input.names);
+    assertInstanceFree(current, input.checkout);
     // Every row checked before any kill: one refused row stops nothing.
     const kills = target.rows.map((r, i) => {
       const server = r.server as Server;
@@ -522,7 +556,16 @@ export function createServerService({
     await start(id, { checkout: input.checkout, names: input.names });
   };
 
+  // `server` BR-14: the listed project of a repository, whose record the plugin wrote.
+  const projectAt = (gitDir: string) => {
+    const project = projects.list().projects.find((p) => same(gitDirOf(p.root), gitDir));
+    if (project === undefined) throw new NotFoundError("Project", gitDir);
+    return project;
+  };
+
   let isFirstTick = true;
+  // Servers to start again after a reboot, kept out at the first tick by the instance.
+  const heldAtStart = new Set<string>();
 
   return {
     list: async (): Promise<ServersResponse> => {
@@ -544,12 +587,51 @@ export function createServerService({
     stop: (id: string, input: ServerAction, base?: BaseCheckoutView) => stop(id, input, base?.source),
     restart: async (id: string, input: ServerAction) => {
       const current = await viewOf(id);
+      assertInstanceFree(current, input.checkout);
       await stop(id, input, current);
       // The stopped process may still hold its port a moment: start would refuse it as held.
       await freePortsOf(targetOf(current, input.checkout, input.names).rows);
       await start(id, input);
     },
     takeOver,
+    // `server` BR-14, BR-05: the programs on these ports, read now, each a server of one checkout, the lender's when known
+    // (`root`): one that is not is named and refused, as Selo Ops' own process.
+    // shortcut: a program of another checkout than the lender's is refused too, a loan starting its servers again in one place.
+    programsOn: async (gitDir: string, ports: number[], root: string | null): Promise<PlacedProgram[]> => {
+      const project = projectAt(gitDir);
+      const checkouts = checkoutsOf(project);
+      keptProcesses.delete(project.id);
+      const listeners = await system.listeners(ports);
+      const placed: PlacedProgram[] = [];
+      for (const port of ports) {
+        const found = listeners.find((l) => l.port === port);
+        const checkout = found === undefined || found.pid === process.pid ? undefined : checkoutOfProcess(checkouts, found);
+        const lender = root ?? placed[0]?.root ?? checkout?.root;
+        const component = checkout === undefined || lender === undefined || !same(checkout.root, lender) ? undefined : (await manifestOf(checkout.root)).manifest?.components.find((c) => c.port === port && c.serve !== null);
+        if (found === undefined || checkout === undefined || component === undefined) throw new PortHeldError({ port, program: found?.name ?? null, pid: found?.pid ?? null });
+        placed.push({ name: component.name, root: checkout.root, port, pid: found.pid, program: found.name });
+      }
+      return placed;
+    },
+    // `server` BR-14: the servers of a loan over, started again where they ran; rejects with the reason.
+    startLent: async (gitDir: string, root: string, lent: { name: string; mode: string }[]): Promise<void> => {
+      const project = projectAt(gitDir);
+      const checkout = checkoutsOf(project).find((c) => same(c.root, root));
+      if (checkout === undefined) throw new NotFoundError("Checkout", root);
+      const components = (await runner.manifest(checkout.root)).components;
+      // The test's servers, just stopped, may hold them a moment.
+      for (const { name } of lent) {
+        const port = components.find((c) => c.name === name)?.port ?? null;
+        if (port !== null) await portFreed(port);
+      }
+      const namesIn = (isDemo: boolean) => lent.filter((s) => (s.mode === "demo") === isDemo).map((s) => s.name);
+      const [dev, demo] = [namesIn(false), namesIn(true)];
+      if (dev.length > 0) {
+        await runner.start(checkout.root, dev);
+        await setWanted(dev.map((name) => serverKey(project.id, checkout.root, name)), true);
+      }
+      if (demo.length > 0) await runner.start(checkout.root, demo, true);
+    },
     log: async (id: string, checkout: string | null, name: string): Promise<ServerLog> => {
       const current = await viewOf(id, false);
       const target = targetOf(current, checkout, [name]);
@@ -633,10 +715,15 @@ export function createServerService({
           const { checkout, name } = keyParts(row.key);
           const action: ServerAction = { checkout: checkout === null ? null : row.root, names: [name] };
           const s = row.server;
+          if (checkout !== null && isKeptOut(v, row.root)) {
+            if (isFirst) heldAtStart.add(row.key);
+            continue;
+          }
+          const isAtStart = isFirst || heldAtStart.delete(row.key);
           // A stop asked always wins, by the person or by a session.
           if (setting.isWantedRunning === true && row.ended === "asked") await setWanted([row.key], false);
           try {
-            if (setting.isKeepAlive === true && isFirst && setting.isWantedRunning === true && row.ended === "lost" && s.startedBy?.kind === "selo-ops") {
+            if (setting.isKeepAlive === true && isAtStart && setting.isWantedRunning === true && row.ended === "lost" && s.startedBy?.kind === "selo-ops") {
               await start(v.project.id, action, v);
               continue;
             }

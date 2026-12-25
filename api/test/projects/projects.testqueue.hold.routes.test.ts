@@ -87,7 +87,7 @@ describe("test queue", () => {
       const view = await landings();
 
       // Assert
-      expect(view.testQueue).toEqual({ checkoutBranch: "main", underTest: null, abandoned: [] });
+      expect(view.testQueue).toEqual({ checkoutBranch: "main", underTest: null, waiting: [], abandoned: [] });
       expect(Object.fromEntries(view.entries.map((e) => [e.worktree, e.test]))).toEqual({
         export: { isTested: true, isAwaiting: true, isMergeAsked: false, rank: 1, underTest: null, freeBlock: null },
         tags: { isTested: true, isAwaiting: true, isMergeAsked: false, rank: 2, underTest: null, freeBlock: null },

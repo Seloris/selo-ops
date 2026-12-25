@@ -18,4 +18,5 @@ The only imports from another feature, with what each serves (types follow their
   - A PR's changes (FR-33): `FilesWindow`, `buildFileTree`, `orderedFiles`, the `FileSummary` and `FileDiff` types.
   - A ticket's detail: `MessageMarkdown`, `StateLabel` (FR-42), `workLabel`, `laneColor` (FR-52), `toneOf` (FR-68); of `usage.ts` `exactTokens`, `formatTokens`, `totalTokens`, `TOKEN_KINDS` (FR-49); of `panelWidth.ts` `GRIP_COLUMN`, `MIN_PANEL_WIDTH`, `PANEL_WIDTH_STEP`, `clampPanelWidth`, `parsePanelWidth` (FR-57).
   - `useQuotaConfirm`, `sendAskingQuota`: every launch of its own, its landings and its « File de test » acts (FR-78 to FR-83), asks the quota's question.
+  - The sessions waiting for the app's one instance (FR-85): `useInstanceHandOver`, `InstanceHandOver`, `HandOverState`, `placeText`; the word `sessions.instance.state` (FR-78).
   - The words `sessions.new.cliOff`, `sessions.new.apiDown`: a recette that cannot start.

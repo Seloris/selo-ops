@@ -142,7 +142,7 @@ Yours, not the project's, in the `env` block of `~/.claude/settings.json`; a new
 /selo-flow:run stop
 ```
 
-Each worktree that runs the app gets a slot: its ports are the manifest's `port` and `demo_port` + 10 × slot, so two worktrees run side by side and the same worktree keeps its ports. `try` and the browser test of `build` and `fastlane` run on it too. Outside a session: `node selo-run.mjs [component | all] [--demo]` at the project's root, Ctrl+C stops it. A service of `selo.yaml` is one per repository and outlives the run: `--stop {service}` stops it. With `fixed_ports: true`, one checkout runs at a time. What runs, who started it, the exit codes and the logs: `node selo-run.mjs --status` (`docs/runs.md`).
+Each worktree that runs the app gets a slot: its ports are the manifest's `port` and `demo_port` + 10 × slot, so two worktrees run side by side and the same worktree keeps its ports. `try` and the browser test of `build` and `fastlane` run on it too. Outside a session: `node selo-run.mjs [component | all] [--demo]` at the project's root, Ctrl+C stops it. A service of `selo.yaml` is one per repository and outlives the run: `--stop {service}` stops it. With `fixed_ports: true`, one checkout runs at a time: a browser test waits its turn and Selo Ops resumes its session, or you hand it over with « Tu peux prendre la main » (without Selo Ops, the session asks you). What runs, who started it, the exit codes and the logs: `node selo-run.mjs --status` (`docs/runs.md`).
 
 ## Commits
 

@@ -346,6 +346,16 @@ test("withLock: many processes at once, none fails", { timeout: 60000 }, async (
   assert.equal(await withLock(lockDir, async () => "free"), "free");
 });
 
+test("withLock: a lock whose holder has not written its pid yet is waited for, never stolen", { timeout: 60000 }, async () => {
+  const { dir } = await make();
+  const lockDir = join(dir, ".git", "selo");
+  const lock = join(lockDir, "slots.lock");
+  mkdirSync(lock, { recursive: true });
+  writeFileSync(join(lock, "pid"), "");
+  await assert.rejects(withLock(lockDir, async () => "stolen", { timeoutMs: 300 }), /held by another run/);
+  rmSync(lock, { recursive: true });
+});
+
 // ---------- stoppedBy ----------
 
 // The tests run inside a session: who asks is set here, never inherited.
@@ -452,7 +462,7 @@ const starting = async ({ srvDead = false } = {}) => {
     srv.kill();
     await gone;
   }
-  const entry = (name, pid) => ({ name, mode: "dev", url: "u", pid, startedAt: "t", readyAt: null, supervisor: supervisor.pid, startedBy: { kind: "terminal" }, log: "l" });
+  const entry = (name, pid) => ({ name, mode: "dev", url: "u", pid, startedAt: new Date().toISOString(), readyAt: null, supervisor: supervisor.pid, startedBy: { kind: "terminal" }, log: "l" });
   mkdirSync(join(dir, ".git", "selo", "slots"), { recursive: true });
   const rec = { v: 2, slot: 0, root: normRoot(dir), pid: supervisor.pid, boot: bootTime(), startedAt: "t", stoppedAt: null, components: [entry("srv", srv.pid), entry("web", supervisor.pid)], exited: [] };
   writeFileSync(join(dir, ".git", "selo", "slots", "0.json"), JSON.stringify(rec));

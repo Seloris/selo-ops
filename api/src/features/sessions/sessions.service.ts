@@ -16,6 +16,7 @@ import type { WorkedTime } from "./sessions.transcript.js";
 import { bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { isSeloOpsPrompt } from "./sessions.bugmonitor.js";
+import type { InstanceWaits } from "./sessions.instance.js";
 import type { QuotaWaits } from "./sessions.quotawait.js";
 import { isSheetPrompt } from "../question-sheets/question-sheets.prompt.js";
 import { isHandoverPrompt } from "../launches/launches.prompt.js";
@@ -42,7 +43,7 @@ import { isFramingSkill } from "../tickets/tickets.steps.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLanding, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
-import { attentionKeysOf, attentionOf, type AttentionReads, type AttentionStore } from "./sessions.attention.js";
+import { attentionKeysOf, attentionOf, stateOfWait, type AttentionReads, type AttentionStore } from "./sessions.attention.js";
 import { createGuidedReviewReader, isGuidedPrompt } from "./sessions.guided.js";
 import { isCorrected, isGuidedPlugin, isSameWork } from "./sessions.launched.js";
 import { createReviewablePaths } from "./sessions.reviewfiles.js";
@@ -444,7 +445,7 @@ export const DEAD_RUN_MS = 10 * 60_000;
 const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 
 // What the export, a status file or a launch gives of a session; the list adds the rest.
-type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "researchQuestion" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "guidedReview" | "guidedLaunch" | "launchedReview" | "quotaWait" | LandingFields | FollowFields>;
+type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "researchQuestion" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "guidedReview" | "guidedLaunch" | "launchedReview" | "quotaWait" | "instanceWait" | LandingFields | FollowFields>;
 
 // `session` BR-103: `since` counts only while the session's turn runs, whatever its transcript lacks (a process killed).
 const workedFields = (worked: WorkedTime | null | undefined, isTurnRunning: boolean): Pick<Session, "workedMs" | "workingSince"> => ({
@@ -901,6 +902,7 @@ export function createSessionService({
   onArchived,
   assertArchivable,
   quotaWaits,
+  instanceWaits,
   tasks = () => Promise.resolve({ research: new Set<string>(), recette: new Set<string>(), proposals: new Map<string, string[]>() }),
   discussionFilter = () => Promise.resolve(() => false),
   replyStopPoll = REPLY_STOP_POLL,
@@ -969,6 +971,8 @@ export function createSessionService({
   assertArchivable: (id: string) => Promise<void>;
   // `session` BR-116: the sessions waiting for the quota's reset.
   quotaWaits: Pick<QuotaWaits, "reader" | "seen" | "isWaiting">;
+  // `session` BR-118: the sessions waiting for their project's one instance of the app, a reply leaving their place.
+  instanceWaits: Pick<InstanceWaits, "reader" | "seen" | "leave">;
   // `session` BR-22: the research and recette sessions, and each research's proposals waiting (`researcher` BR-05), keyed
   // `{question id}:{index}`.
   // `ticket` BR-10: each research started as a gone one's successor, mapped to it.
@@ -1535,12 +1539,21 @@ export function createSessionService({
         return { ...session, state: "working", isClosed: false, pendingWork: session.pendingWork === null ? null : "open", isStopped: false, question: null, pendingCommit: null, blockers: session.blockers.filter((b) => b !== "question" && b !== "pending-commit") };
       };
       const quotaWaitOf = await quotaWaits.reader();
+      // The ticket of a branch under test, by the sessions of its worktree, one not landed first (as « File de test » finds it).
+      const instanceWaitOf = instanceWaits.reader((repo, branch) => {
+        const entry = entriesOf(repo).find((e) => e.branch === branch);
+        if (entry === undefined) return null;
+        const tickets = [...ticketOf].flatMap(([id, link]) => (worktreeKeyOf(fileOf.get(id)?.root ?? "") === pathKey(entry.path) ? [link] : []));
+        return (tickets.find((t) => !t.isLanded) ?? tickets[0])?.id ?? null;
+      });
       // `session` BR-54: the CLI mode comes right after the archive; a reply under way keeps its own reason (BR-70).
       const replyBlockNow = (session: ListedSession) => (isCliOn || session.replyBlock === "archived" || resumingStates.has(session.id) ? session.replyBlock : "cli_off");
       const withNote = (read: ListedSession, run?: ExportRun): Session => {
         // `session` BR-116: at work until its reset, for all that follows from its state.
         const quotaWait = run === undefined ? null : quotaWaitOf({ ...read, isClosed: isClosedOf(read), replyBlock: replyBlockNow(read) }, run.updatedAt);
-        const session: ListedSession = quotaWait === null ? read : { ...read, state: "working" };
+        // `session` BR-118: at work, or asking the person, while it waits for the instance.
+        const instanceWait = instanceWaitOf({ ...read, isClosed: isClosedOf(read) });
+        const session: ListedSession = quotaWait !== null ? { ...read, state: "working" } : instanceWait !== null ? { ...read, state: stateOfWait(instanceWait) } : read;
         const guidedReview = guidedReviewOf(session);
         return {
           ...session,
@@ -1550,6 +1563,7 @@ export function createSessionService({
           launchedReview: null,
           isClosed: isClosedOf(session),
           quotaWait,
+          instanceWait,
           replyBlock: replyBlockNow(session),
           ...launchRequestOf(session.id),
           slot: slotOf(session.folder, session.projectId, runsOf),
@@ -1793,6 +1807,7 @@ export function createSessionService({
       }
       if (pendingWorks.newlyMerged.length > 0) await saveWorks((kept) => withMerged(kept, pendingWorks.newlyMerged));
       quotaWaits.seen(shownSessions);
+      instanceWaits.seen(shownSessions);
       if (carriedKeys.length > 0) await reviews.carry(carriedKeys).catch((error: unknown) => console.error("review validation not carried:", error instanceof Error ? error.message : error));
       return {
         sessions: shownSessions,
@@ -1843,8 +1858,8 @@ export function createSessionService({
 
     // sessions-live FR-71, `session` BR-28, BR-29: checked once, before its own stop turns the session « Arrêtée » until the resume goes.
     // `isInterrupt`: the queued messages sent now (sessions-live FR-151, `session` BR-59) also take a session at work in the
-    // background, its job stopped first.
-    async reply(id: string, { prompt, runId, isNextAction, attachments: attached = [] }: ReplyBody, { isInterrupt = false }: { isInterrupt?: boolean } = {}): Promise<void> {
+    // background, its job stopped first. `isResume`: Selo Ops' own message making it go on (BR-116, BR-118).
+    async reply(id: string, { prompt, runId, isNextAction, attachments: attached = [] }: ReplyBody, { isInterrupt = false, isResume = false }: { isInterrupt?: boolean; isResume?: boolean } = {}): Promise<void> {
       // `session` BR-55: checked before anything stops the session.
       const references = attachments.referencesOf(attached);
       const resumePrompt = references.length === 0 ? prompt : `${prompt}\n\n${references.join(" ")}`;
@@ -1921,6 +1936,8 @@ export function createSessionService({
         // longer holds the session, even when the export goes on with the same run.
         await stops.removeBeforeReply(id);
         if (resumed.sessionId === id) await links.saveMany([{ sessionId: id, origin: "cli", jobId: jobIdOf(resumed.id), bridgeSessionId: null, desktopSessionId: null }]);
+        // `session` BR-118: any other message leaves its place in the instance's queue; the reply went whatever the plugin says.
+        if (!isResume && listed !== undefined) await instanceWaits.leave(listed).catch((error: unknown) => console.error(`session ${id}'s place on the instance not left:`, error instanceof Error ? error.message : error));
         // sessions-live FR-89: the run's « Action suivante » launched here; the reply went whatever the record does.
         if (isNextAction === true) {
           try {

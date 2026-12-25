@@ -42,8 +42,8 @@ export interface RunManifest {
 export interface ServerRunner {
   manifest(root: string): Promise<RunManifest>;
   // Starts the named components (and those they need) or services on the checkout, as `run.mjs` does, started by Selo Ops;
-  // resolves once they answer, rejects with the run's reason.
-  start(root: string, names: string[]): Promise<void>;
+  // resolves once they answer, rejects with the run's reason. `isDemo`: their demo (`server` BR-14).
+  start(root: string, names: string[], isDemo?: boolean): Promise<void>;
   // `run.mjs --stop {names}`, awaited.
   stop(root: string, names: string[]): Promise<void>;
 }
@@ -53,9 +53,11 @@ export const SLOT_STEP = 10;
 
 const SELO_PORT_ENV = ["PORT", "PHONE_PORT", "API_HOST", "PGLITE_DIR", "WEB_DIST_DIR", "REBUILD_STATE_FILE", "SELO_DESKTOP_EXE", "BUGS_DIR", "ATTACHMENTS_DIR", "SELO_OPS_ALLOWED_HOSTS", "CLAUDE_CODE_SESSION_ID"];
 // Selo Ops' own settings stay out of what it starts (another API would take its data folder), and it says it starts it.
-export const runEnv = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => ({
+// `apiUrl`: where the plugin asks this Selo Ops whether it can resume a session (`server` BR-16).
+export const runEnv = (env: NodeJS.ProcessEnv = process.env, apiUrl?: string): NodeJS.ProcessEnv => ({
   ...Object.fromEntries(Object.entries(env).filter(([key]) => !SELO_PORT_ENV.includes(key))),
   SELO_STARTED_BY: "selo-ops",
+  ...(apiUrl === undefined ? {} : { SELO_OPS_URL: apiUrl }),
 });
 
 const norm = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
@@ -125,7 +127,7 @@ const reasonOf = (out: string) => {
   return [...lines].reverse().find((l) => !l.startsWith("[")) ?? lines.at(-1) ?? "the run ended without a word";
 };
 
-export function createPluginRunner({ pluginsFile, timeoutMs = 65_000, pollMs = 250, alive = isPidAlive }: { pluginsFile: string; timeoutMs?: number; pollMs?: number; alive?: (pid: number) => boolean }): ServerRunner {
+export function createPluginRunner({ pluginsFile, apiUrl, timeoutMs = 65_000, pollMs = 250, alive = isPidAlive }: { pluginsFile: string; apiUrl?: string; timeoutMs?: number; pollMs?: number; alive?: (pid: number) => boolean }): ServerRunner {
   const plugin = (root: string) => {
     const found = pluginOf(pluginsFile, root);
     if (found === null) throw new BusinessRuleError("plugin_missing", `selo-flow is not installed for ${root}`);
@@ -149,12 +151,12 @@ export function createPluginRunner({ pluginsFile, timeoutMs = 65_000, pollMs = 2
         components: m.components.map((c) => ({ name: c.name, path: c.path, port: c.port, reloads: c.reloads, services: c.services, kind: c.kind, needs: c.needs, serve: c.commands["serve"] ?? null })),
       };
     },
-    start: async (root, names) => {
+    start: async (root, names, isDemo = false) => {
       const runUrl = pathToFileURL(script(root, "run.mjs")).href;
       const dir = mkdtempSync(join(tmpdir(), "selo-ops-run-"));
       const outFile = join(dir, "out.log");
       try {
-        const { stdout } = await run(process.execPath, ["-e", LAUNCH, JSON.stringify(["-e", WRAPPER, runUrl, outFile, root, ...names])], { cwd: root, env: runEnv(), windowsHide: true, timeout: 15_000 });
+        const { stdout } = await run(process.execPath, ["-e", LAUNCH, JSON.stringify(["-e", WRAPPER, runUrl, outFile, root, ...names, ...(isDemo ? ["--demo"] : [])])], { cwd: root, env: runEnv(process.env, apiUrl), windowsHide: true, timeout: 15_000 });
         const pid = Number(stdout.trim());
         if (!pid) throw new AppError(502, "server_start_failed", "The run could not be started");
         for (const until = Date.now() + timeoutMs; ; await sleep(pollMs)) {
@@ -171,7 +173,7 @@ export function createPluginRunner({ pluginsFile, timeoutMs = 65_000, pollMs = 2
       const runPath = script(root, "run.mjs");
       if (!existsSync(runPath)) throw new AppError(502, "server_stop_failed", `No ${runPath}`);
       try {
-        await run(process.execPath, [runPath, "--stop", ...names], { cwd: root, env: runEnv(), windowsHide: true, timeout: 60_000 });
+        await run(process.execPath, [runPath, "--stop", ...names], { cwd: root, env: runEnv(process.env, apiUrl), windowsHide: true, timeout: 60_000 });
       } catch (error) {
         const out = (error as { stdout?: string }).stdout ?? "";
         throw new AppError(502, "server_stop_failed", reasonOf(out || (error instanceof Error ? error.message : String(error))));

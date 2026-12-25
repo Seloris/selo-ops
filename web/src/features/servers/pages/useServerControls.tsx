@@ -16,7 +16,7 @@ import {
 import { ServerLogPanel } from "../ui/ServerLogPanel.tsx";
 import type { ProjectFolds, ProjectHandlers } from "../ui/ServerProject.tsx";
 import { ServerSettingsPanel } from "../ui/ServerSettingsPanel.tsx";
-import { isActiveCheckout, isForeign, openSessionOf, parseOpenRows, rowKey, type ServerLike, type ServersProject } from "../ui/servers.ts";
+import { instanceTurnText, isActiveCheckout, isForeign, openSessionOf, parseOpenRows, rowKey, startBlockOf, type ServerLike, type ServersProject } from "../ui/servers.ts";
 import styles from "./ServerControls.module.css";
 
 const SERVERS_IDLE_OPEN_KEY = "selo-ops/servers/idle-open";
@@ -113,7 +113,9 @@ export function useServerControls(projects: ServersProject[], { windowRef }: { w
           keys,
           failure?.code === "port_held" && failure.held
             ? t("servers.error.portHeld", { port: failure.held.port, program: failure.held.program ?? "?", pid: failure.held.pid ?? "?" })
-            : (e instanceof Error && e.message) || t("servers.error.unknown"),
+            : failure?.code === "instance_in_test"
+              ? instanceTurnText(failure.message)
+              : (e instanceof Error && e.message) || t("servers.error.unknown"),
         );
     } finally {
       setRows(keys, false);
@@ -160,7 +162,7 @@ export function useServerControls(projects: ServersProject[], { windowRef }: { w
           isPending={log.isPending}
           error={log.error?.message ?? null}
           isBusy={busy.has(rowKey(panel.checkout, panel.name))}
-          canStart={logCheckout?.heldBy == null && !isForeign(logServer)}
+          canStart={(logCheckout === undefined || startBlockOf(panelProject, logCheckout) === null) && !isForeign(logServer)}
           onAction={(kind) => void run({ project: panelProject, checkout: panel.checkout, servers: [logServer] }, kind)}
           onClose={() => setPanel(null)}
         />

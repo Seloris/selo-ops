@@ -17,7 +17,7 @@ export const CHANGELOG_FILE = ".planning/changelog.md";
 
 const norm = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 const lastSegment = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() ?? path;
-const mainRootOf = (repo: string) => repo.replace(/\/\.git\/?$/i, "");
+export const mainRootOf = (repo: string) => repo.replace(/\/\.git\/?$/i, "");
 // As the export names its files after a root.
 export const keyOf = (root: string) => root.replace(/[^A-Za-z0-9]/g, "-");
 // One item per top-level bullet: the files' headers are prose.

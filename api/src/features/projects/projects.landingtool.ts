@@ -49,7 +49,7 @@ const codeOf = (exit: number, reason: string): LandingToolError["code"] => {
 // Removing a worktree with its dependencies takes minutes on Windows, and its lock waits up to two for a landing.
 const TIMEOUT_MS = 10 * 60_000;
 
-export function createLandingTool({ pluginsFile }: { pluginsFile: string }): LandingTool {
+export function createLandingTool({ pluginsFile, apiUrl }: { pluginsFile: string; apiUrl: string }): LandingTool {
   const pluginFor = (root: string) => {
     const plugin = pluginOf(pluginsFile, root);
     if (plugin === null || isOlder(plugin.version, MIN_TEST_QUEUE_PLUGIN)) throw new LandingToolError("plugin_too_old", `selo-flow ${plugin?.version ?? "(none)"} is installed; « File de test » needs ${MIN_TEST_QUEUE_PLUGIN} or later`);
@@ -58,7 +58,7 @@ export function createLandingTool({ pluginsFile }: { pluginsFile: string }): Lan
   const run = async (root: string, ...args: string[]): Promise<void> => {
     const plugin = pluginFor(root);
     await new Promise<void>((resolve, reject) => {
-      execFile(process.execPath, [join(plugin.path, "scripts", "landing.mjs"), ...args], { cwd: root, env: runEnv(), windowsHide: true, timeout: TIMEOUT_MS, encoding: "utf8" }, (error, stdout, stderr) => {
+      execFile(process.execPath, [join(plugin.path, "scripts", "landing.mjs"), ...args], { cwd: root, env: runEnv(process.env, apiUrl), windowsHide: true, timeout: TIMEOUT_MS, encoding: "utf8" }, (error, stdout, stderr) => {
         if (error === null) {
           resolve();
           return;

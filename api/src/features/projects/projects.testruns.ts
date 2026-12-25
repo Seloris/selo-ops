@@ -8,6 +8,7 @@ import { editsNoCode, TURN_OVER } from "../sessions/sessions.review.js";
 import { isLive, type Session, type SessionsResponse } from "../sessions/sessions.schema.js";
 import { worktreeKeyOf } from "../sessions/sessions.service.js";
 import { headBranch } from "./projects.home.js";
+import type { BranchInstance } from "./projects.instance.js";
 import type { LandService } from "./projects.land.js";
 import { pathKey } from "./projects.landings.js";
 import { LandingToolError, type LandingTool } from "./projects.landingtool.js";
@@ -66,6 +67,7 @@ export function createTestRunService({
   tickets,
   attachments,
   tool,
+  instanceOfBranch,
   isMergeAuto,
   clock,
 }: {
@@ -86,6 +88,8 @@ export function createTestRunService({
   // `session` BR-55.
   attachments: Pick<AttachmentService, "describe" | "referencesOf">;
   tool: LandingTool;
+  // `project` BR-78: the branch waits for the project's one instance, or lent it; null when it has it.
+  instanceOfBranch: (root: string, branch: string) => BranchInstance | null;
   // `settings` BR-35.
   isMergeAuto: (projectId: string) => Promise<boolean>;
   clock: Clock;
@@ -144,12 +148,18 @@ export function createTestRunService({
     );
   };
 
+  // `project` BR-78: a pass counts from the moment the branch has the instance.
+  const passOf = (projectId: string, branch: string, passes: number) => {
+    const isPassDue = instanceOfBranch(projects.rootOf(projectId), branch) !== null;
+    return { passes: isPassDue ? passes : passes + 1, isPassDue };
+  };
+
   // `project` BR-59: the update run or run again; a conflict's session started when the person asked (`start`).
   const update = async (projectId: string, entry: ReadEntry, passes: number, start: { isQuotaOverride: boolean } | null): Promise<void> => {
     const root = projects.rootOf(projectId);
     const conflicts = await tool.test(root, entry.worktree);
     if (conflicts.length === 0) {
-      await save(projectId, entry.branch, { state: "testing", passes: passes + 1, sessionId: null, conflicts: [], failure: null });
+      await save(projectId, entry.branch, { state: "testing", ...passOf(projectId, entry.branch, passes), sessionId: null, conflicts: [], failure: null });
       return;
     }
     await save(projectId, entry.branch, { conflicts });
@@ -179,6 +189,11 @@ export function createTestRunService({
       return;
     }
     if (row.isMergeAsked && entry.test?.isTested === true) await save(projectId, row.branch, { isMergeAsked: false });
+    if (row.isPassDue && isHere && (row.state === "testing" || row.state === "retest")) {
+      const { passes, isPassDue } = passOf(projectId, row.branch, row.passes);
+      // Its test starts now.
+      if (!isPassDue) await branches.save(projectId, row.branch, { passes, isPassDue }, clock.now());
+    }
     if (row.state === "updating") {
       const now = clock.now().getTime();
       const key = `${projectId} ${row.branch}`;
@@ -224,7 +239,7 @@ export function createTestRunService({
         throw error;
       },
     );
-    await save(projectId, row.branch, { state: "retest", passes: row.passes + 1, failure });
+    await save(projectId, row.branch, { state: "retest", ...passOf(projectId, row.branch, row.passes), failure });
   };
 
   const settleRows = async (projectId: string, rows: ProjectTestBranch[]): Promise<LandingsResponse | null> => {
@@ -292,7 +307,7 @@ export function createTestRunService({
         const before = rows.find((r) => r.branch === entry.branch);
         // One left « En test » by a branch switched by hand would read under test again at the next switch.
         for (const r of rows.filter((x) => x.state !== null && x.branch !== entry.branch)) await save(projectId, r.branch, { state: null, sessionId: null, conflicts: [], failure: null });
-        await save(projectId, entry.branch, { state: "updating", sessionId: null, conflicts: [], failure: null, problem: null, problemFiles: [] });
+        await save(projectId, entry.branch, { state: "updating", isPassDue: false, sessionId: null, conflicts: [], failure: null, problem: null, problemFiles: [] });
         try {
           // One launched while the checks ran, read in a turn of its own: from here on the row refuses it (`session` BR-113).
           if (head !== entry.branch) {
@@ -321,6 +336,9 @@ export function createTestRunService({
         if (tested.state === "merging") throw lockedChoice("merging");
         // `workbench` FR-78: a correction stopped before its end is the person's to judge; one at work is refused just below.
         if (tested.state === "updating") throw new ConflictError("test_not_ready", `${entry.branch} is ${tested.state}`);
+        // BR-78.
+        const instance = tested.state === "merge-failed" ? null : instanceOfBranch(projects.rootOf(projectId), entry.branch);
+        if (instance !== null) throw new ConflictError(instance.state === "lent" ? "instance_lent" : "instance_waited", `${entry.branch} has not the app's instance`);
         await assertFree(projectId);
         await launches.assertSetupLaunchable(isQuotaOverride, { folder: projects.rootOf(projectId), ask: `validate ${entry.branch}` });
         assertReviewed(entryIn(await land.landings(projectId), worktree), worktree);

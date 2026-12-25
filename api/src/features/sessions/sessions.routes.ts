@@ -1,15 +1,18 @@
 import { Router } from "express";
+import { requireOrigin } from "../../shared/hosts.js";
 import { inputOf, validate } from "../../shared/validate.js";
 import type { Agents } from "./sessions.agents.js";
 import type { DevAgents } from "./sessions.devagents.js";
 import type { QuestionSheetService } from "../question-sheets/question-sheets.service.js";
 import type { GuidedReviewService } from "./sessions.guided.js";
 import type { LaunchedReviewService } from "./sessions.launched.js";
+import type { InstanceTurns } from "./sessions.instance.js";
+import type { InstanceLoans } from "./sessions.loan.js";
 import type { ProjectLogoService } from "./sessions.logos.js";
 import type { OrchestratorEvents } from "./sessions.orchestrators.js";
 import type { ReplyQueue } from "./sessions.queue.js";
 import type { ReviewService } from "./sessions.review.js";
-import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, fileSummaryQuerySchema, guidedCommentBodySchema, guidedFileQuerySchema, guidedReplyBodySchema, guidedValidateBodySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, runIdSchema, sessionParamsSchema, testChoiceBodySchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, chainedWorkBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, fileSummaryQuerySchema, instanceHandOverSchema, instanceQueueQuerySchema, guidedCommentBodySchema, guidedFileQuerySchema, guidedReplyBodySchema, guidedValidateBodySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, reviewCommentBodySchema, reviewCommentParamsSchema, reviewCommentPatchSchema, reviewCorrectionsBodySchema, reviewValidateBodySchema, runIdSchema, sessionParamsSchema, testChoiceBodySchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { TestQueueService } from "../projects/projects.testqueue.js";
 import type { SessionService } from "./sessions.service.js";
 
@@ -31,6 +34,8 @@ const files = { params: sessionParamsSchema, query: fileSummaryQuerySchema };
 const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
 const testChoice = { params: sessionParamsSchema, body: testChoiceBodySchema };
+const instanceQueue = { query: instanceQueueQuerySchema };
+const instanceHandOver = { params: sessionParamsSchema, body: instanceHandOverSchema.optional() };
 const logo = { body: projectLogoChangeSchema };
 const reviewValidate = { params: sessionParamsSchema, body: reviewValidateBodySchema };
 const reviewCorrections = { params: sessionParamsSchema, body: reviewCorrectionsBodySchema };
@@ -56,6 +61,8 @@ export function sessionsRoutes({
   guidedReviews,
   testQueue,
   launchedReviews,
+  instanceTurns,
+  instanceLoans,
 }: {
   sessions: SessionService;
   devAgents: Pick<DevAgents, "open" | "handOff">;
@@ -68,8 +75,19 @@ export function sessionsRoutes({
   guidedReviews: GuidedReviewService;
   testQueue: Pick<TestQueueService, "choicesOf" | "setForSession">;
   launchedReviews: Pick<LaunchedReviewService, "launch" | "cancel">;
+  instanceTurns: Pick<InstanceTurns, "canResume">;
+  instanceLoans: Pick<InstanceLoans, "handOver">;
 }): Router {
   const router = Router();
+  router.get("/v1/instance-queue", validate(instanceQueue), async (_req, res) => {
+    res.json({ canResume: await instanceTurns.canResume(inputOf<typeof instanceQueue>(res).query.session) });
+  });
+  // `server` BR-14: the person's click alone, no agent's request.
+  // shortcut: a session with a shell runs as the person and could forge the Origin, as `project` BR-66's.
+  router.post("/v1/sessions/:id/instance", requireOrigin, validate(instanceHandOver), async (_req, res) => {
+    const { params, body } = inputOf<typeof instanceHandOver>(res);
+    res.json(await instanceLoans.handOver(params.id, body?.programs));
+  });
   router.get("/v1/project-logos", async (_req, res) => {
     res.json({ logos: await logos.list() });
   });

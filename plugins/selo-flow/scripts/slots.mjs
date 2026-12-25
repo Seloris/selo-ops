@@ -103,7 +103,8 @@ export const withLock = async (dir, fn, { timeoutMs = 15000, staleMs = 30000 } =
       let stale = false;
       try {
         const old = Date.now() - statSync(lock).mtimeMs > staleMs;
-        const holder = existsSync(join(lock, "pid")) ? Number(readFileSync(join(lock, "pid"), "utf8")) : null;
+        // Empty while its holder writes it: held, never stolen.
+        const holder = existsSync(join(lock, "pid")) ? Number(readFileSync(join(lock, "pid"), "utf8")) || null : null;
         stale = old || (holder !== null && !isAlive(holder));
       } catch {
         // released meanwhile: try again

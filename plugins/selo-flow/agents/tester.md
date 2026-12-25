@@ -10,6 +10,7 @@ You test a front in a browser, with no stake in its code. You report gaps; you n
 - The prompt gives the scenarios, the worktree and the mockup, if any: read `${CLAUDE_PLUGIN_ROOT}/skills/try/SKILL.md` and follow it on them, as if the person had typed its command.
 - **`rules.md` is already read:** what a test needs of it is below. Where the skill says to read it first, read only the other files it names, each whole, with `Read`.
 - **The browser's tools are deferred:** load those you need in one `ToolSearch` call (`select:{name},{name}`), Claude in Chrome's (`mcp__claude-in-chrome__*`) or the built-in browser's (`mcp__Claude_Browser__*`), whichever the session has, and check it once. None, or not connected: `node ${CLAUDE_PLUGIN_ROOT}/scripts/browser.mjs` (`rules-run.md`, **Without the extension**), never a driver of your own; your report's first line says it was used.
+- The session that started you claimed the app's one instance when there is one: never run `instance.mjs`. `run.mjs` exits with code 3: nothing tested, return its message.
 - Stop what you started, pass or fail.
 
 ## Report
@@ -36,4 +37,4 @@ Talk to the person in `language.chat`. Write everything in the repository in `la
 
 - **Never push.** No `git push`, no publishing a branch. A human pushes.
 - **Never run `integration_tests`** or a suite calling real external systems unless the person asked, in this session, naming them. "Check" or "why does this test fail" is not such a request: give the filtered command instead.
-- **Silence is not approval.** A blueprint, a spec written with the person, a landing on `baseBranch`: committed only after their yes. The person's own settings are standing yeses, never guessed (**Settings**): `commit: auto` (a fastlane's commits), `land: auto` (a landing). A landing request from Selo Ops carries the person's yes (` --yes` on `/selo-flow:pilot land`, `rules-landing.md`, **Who lands**); a worktree's own squash on its branch needs none.
+- **Silence is not approval.** A blueprint, a spec written with the person, a landing on `baseBranch`: committed only after their yes. The person's own settings are standing yeses, never guessed (**Settings**): `commit: auto` (a fastlane's commits), `land: auto` (a landing). A landing request from Selo Ops carries the person's yes (` --yes` on `/selo-flow:pilot land`, `rules-landing.md`, **Who lands**); a worktree's own squash on its branch needs none. The app's one instance is taken from its holder on the person's word alone, never a subagent's nor ` --questions none`'s (`rules-run.md`, **The one instance**).

@@ -315,8 +315,8 @@ describe("servers routes", () => {
       writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("api", 3000, { startedBy: { kind: "session", sessionId: session.sessionId } })]));
 
       // Act
-      const refused = await request(ctx.app).post(`/v1/servers/${id}/stop`).send({ checkout: root, names: ["api"] });
-      const confirmed = await request(ctx.app).post(`/v1/servers/${id}/stop`).send({ checkout: root, names: ["api"], isConfirmed: true });
+      const refused = await request(ctx.app).post(`/v1/servers/${id}/stop`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api"] });
+      const confirmed = await request(ctx.app).post(`/v1/servers/${id}/stop`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api"], isConfirmed: true });
 
       // Assert
       expect([refused.status, refused.body.code]).toEqual([409, "session_server"]);
@@ -332,8 +332,8 @@ describe("servers routes", () => {
       writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("api", 3000), entry("web", 5173, { startedBy: { kind: "session", sessionId: session.sessionId } })]));
 
       // Act
-      await request(ctx.app).post(`/v1/servers/${id}/stop`).send({ checkout: root, names: ["api", "web"] }).expect(204);
-      await request(ctx.app).post(`/v1/servers/${id}/restart`).send({ checkout: root, names: ["api"] }).expect(204);
+      await request(ctx.app).post(`/v1/servers/${id}/stop`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api", "web"] }).expect(204);
+      await request(ctx.app).post(`/v1/servers/${id}/restart`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api"] }).expect(204);
 
       // Assert
       expect(ctx.servers.stops).toEqual([{ root, names: ["api", "web"] }, { root, names: ["api"] }]);
@@ -348,7 +348,7 @@ describe("servers routes", () => {
       writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("api", 3000, { startedBy: { kind: "session", sessionId: session.sessionId } })]));
 
       // Act
-      const res = await request(ctx.app).post(`/v1/servers/${id}/restart`).send({ checkout: root, names: ["api"] });
+      const res = await request(ctx.app).post(`/v1/servers/${id}/restart`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api"] });
 
       // Assert
       expect([res.status, res.body.code]).toEqual([409, "session_server"]);
@@ -362,7 +362,7 @@ describe("servers routes", () => {
       writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("web", 5181, { mode: "demo" })]));
 
       // Act
-      const res = await request(ctx.app).post(`/v1/servers/${id}/stop`).send({ checkout: root, names: ["web"] });
+      const res = await request(ctx.app).post(`/v1/servers/${id}/stop`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["web"] });
 
       // Assert
       expect([res.status, res.body.code]).toEqual([409, "server_locked"]);
@@ -377,8 +377,8 @@ describe("servers routes", () => {
       ctx.servers.listen({ port: 3000, pid: 31072, name: "Harbor.Api.exe", path: `${root}/api/bin/Harbor.Api.exe`, commandLine: null });
 
       // Act
-      const unconfirmed = await request(ctx.app).post(`/v1/servers/${id}/take-over`).send({ checkout: root, names: ["api"] });
-      const res = await request(ctx.app).post(`/v1/servers/${id}/take-over`).send({ checkout: root, names: ["api"], isConfirmed: true, pids: [31072] });
+      const unconfirmed = await request(ctx.app).post(`/v1/servers/${id}/take-over`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api"] });
+      const res = await request(ctx.app).post(`/v1/servers/${id}/take-over`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api"], isConfirmed: true, pids: [31072] });
 
       // Assert
       expect([unconfirmed.status, unconfirmed.body.code]).toEqual([409, "confirmation_needed"]);
@@ -393,7 +393,7 @@ describe("servers routes", () => {
       ctx.servers.listen({ port: 3000, pid: 9, name: "java.exe", path: "C:/jdk/bin/java.exe", commandLine: null });
 
       // Act
-      const res = await request(ctx.app).post(`/v1/servers/${id}/take-over`).send({ checkout: root, names: ["api"], isConfirmed: true, pids: [9] });
+      const res = await request(ctx.app).post(`/v1/servers/${id}/take-over`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api"], isConfirmed: true, pids: [9] });
 
       // Assert
       expect([res.status, res.body.code]).toEqual([409, "not_foreign"]);
@@ -406,7 +406,7 @@ describe("servers routes", () => {
       ctx.servers.listen({ port: 3000, pid: 31072, name: "Harbor.Api.exe", path: `${root}/api/bin/Harbor.Api.exe`, commandLine: null });
 
       // Act
-      const res = await request(ctx.app).post(`/v1/servers/${id}/take-over`).send({ checkout: root, names: ["api", "web"], isConfirmed: true, pids: [31072, 5] });
+      const res = await request(ctx.app).post(`/v1/servers/${id}/take-over`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api", "web"], isConfirmed: true, pids: [31072, 5] });
 
       // Assert
       expect([res.status, res.body.code]).toEqual([409, "not_foreign"]);
@@ -421,9 +421,9 @@ describe("servers routes", () => {
       ctx.servers.listen({ port: 5173, pid: process.pid, name: "node.exe", path: `${root}/web/node.exe`, commandLine: null });
 
       // Act
-      const changed = await request(ctx.app).post(`/v1/servers/${id}/take-over`).send({ checkout: root, names: ["api"], isConfirmed: true, pids: [31000] });
-      const own = await request(ctx.app).post(`/v1/servers/${id}/take-over`).send({ checkout: root, names: ["web"], isConfirmed: true, pids: [process.pid] });
-      const missing = await request(ctx.app).post(`/v1/servers/${id}/take-over`).send({ checkout: root, names: ["api"], isConfirmed: true });
+      const changed = await request(ctx.app).post(`/v1/servers/${id}/take-over`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api"], isConfirmed: true, pids: [31000] });
+      const own = await request(ctx.app).post(`/v1/servers/${id}/take-over`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["web"], isConfirmed: true, pids: [process.pid] });
+      const missing = await request(ctx.app).post(`/v1/servers/${id}/take-over`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api"], isConfirmed: true });
 
       // Assert
       expect([changed.status, changed.body.code]).toEqual([409, "pid_changed"]);
@@ -484,7 +484,7 @@ describe("servers routes", () => {
     writeRecord(root, "slots", "0", liveSlot(root, 0, [entry("api", 3000, { startedBy: { kind: "session", sessionId: session.sessionId } })]));
 
     // Act
-    const res = await request(ctx.app).post(`/v1/servers/${id}/stop`).send({ checkout: root, names: ["api"] });
+    const res = await request(ctx.app).post(`/v1/servers/${id}/stop`).set("Origin", "http://127.0.0.1:5173").send({ checkout: root, names: ["api"] });
 
     // Assert
     expect(res.status).toBe(204);

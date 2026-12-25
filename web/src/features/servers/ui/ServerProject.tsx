@@ -17,6 +17,7 @@ import {
   isLocked,
   projectSummaryText,
   rowKey,
+  startBlockOf,
   toneOf,
   type ServerCheckout,
   type ServerLike,
@@ -53,8 +54,8 @@ const startable = (s: ServerLike) => !isActive(s) && !isLocked(s);
 const stoppable = (s: ServerLike) => isActive(s) && !isLocked(s) && !isForeign(s);
 
 // `servers` FR-02: one checkout's compact row, a cell per component; FR-03 to FR-09: its full rows below while open.
-function CheckoutRows({ checkout, columns, isOpen, now, busy, errors, handlers }: Shared & { checkout: ServerCheckout; columns: string[]; isOpen: boolean }) {
-  const canStart = checkout.heldBy === null;
+function CheckoutRows({ checkout, startBlock, columns, isOpen, now, busy, errors, handlers }: Shared & { checkout: ServerCheckout; startBlock: string | null; columns: string[]; isOpen: boolean }) {
+  const canStart = startBlock === null;
   const toStart = canStart ? checkout.servers.filter(startable) : [];
   const toStop = checkout.servers.filter(stoppable);
   const foreign = checkout.servers.filter(isForeign);
@@ -133,9 +134,7 @@ function CheckoutRows({ checkout, columns, isOpen, now, busy, errors, handlers }
               )}
             </div>
             {checkout.error !== null && <p className={styles.empty}>{t("servers.checkout.error", { error: checkout.error })}</p>}
-            {checkout.heldBy !== null && (
-              <p className={styles.empty}>{t("servers.checkout.heldBy", { branch: checkout.heldBy.branch ?? "—", components: checkout.heldBy.components.join(", ") })}</p>
-            )}
+            {startBlock !== null && <p className={styles.empty}>{startBlock}</p>}
             {checkout.desktopPorts.length > 0 && <DesktopRow ports={checkout.desktopPorts} />}
             {checkout.servers.map((s) => {
               const key = rowKey(checkout.root, s.name);
@@ -210,7 +209,7 @@ export function ServerProjectBody({ project, folds, ...shared }: Shared & { proj
   const { base, active, idle } = checkoutGroupsOf(project.checkouts, folds.seenActive);
   // `servers` FR-19: an active checkout's rows open by default, an idle one's folded, until the person chooses.
   const rows = (c: ServerCheckout) => (
-    <CheckoutRows key={c.root} checkout={c} columns={columns} isOpen={folds.openRows[c.root] ?? (isActiveCheckout(c) || folds.seenActive.has(c.root))} {...shared} />
+    <CheckoutRows key={c.root} checkout={c} startBlock={startBlockOf(project, c)} columns={columns} isOpen={folds.openRows[c.root] ?? (isActiveCheckout(c) || folds.seenActive.has(c.root))} {...shared} />
   );
   return (
     <>

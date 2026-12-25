@@ -94,6 +94,14 @@ test("context: the main checkout on a branch under test, or on another branch, o
   });
 });
 
+test("context: a project with fixed ports says that its app has one instance, another says nothing", () => {
+  withProject(({ dir, open }) => {
+    assert.doesNotMatch(open("orchestrator"), /one instance of the app/);
+    writeFileSync(join(dir, "selo.yaml"), `fixed_ports: true\n${readFileSync(join(dir, "selo.yaml"), "utf8")}`);
+    assert.match(open("orchestrator"), /^Checkout: [^\n]* · one instance of the app for every checkout/m);
+  });
+});
+
 test("context: a detached project, its home, its companion's uncommitted files; a worktree, and a home in the vault", () => {
   const { dir, home } = detachedProject();
   try {

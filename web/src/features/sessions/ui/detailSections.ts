@@ -1,5 +1,5 @@
 import type { ConversationMessage } from "../data/conversation.ts";
-import { isTodo, type Session } from "../data/sessionView.ts";
+import { isInstanceWaiting, isTodo, type Session } from "../data/sessionView.ts";
 import { isDevelopable } from "./sessionMenu.ts";
 
 // sessions-live FR-31: the sections of the panel's « Session » and « Détails » the person folded, remembered in the
@@ -62,10 +62,11 @@ export function shownPanelTab(tabs: readonly PanelTab[], chosen: PanelTab): Pane
   return tabs.includes(chosen) ? chosen : (tabs[0] ?? "details");
 }
 
-// sessions-live FR-19: what the centre's dock leads with: what the session waits on, else a landing's end (FR-144),
+// sessions-live FR-19: what the centre's dock leads with: the instance it waits for (FR-257), else what it waits on, else a landing's end (FR-144),
 // else « Action suivante » (FR-21), else « Répondre » alone.
-export type DockKind = "awaited" | "mergeDone" | "next" | "reply";
-export function dockKindOf(s: Pick<Session, "isLanding" | "state">, has: { isAwaited: boolean; hasNext: boolean }): DockKind {
+export type DockKind = "instance" | "awaited" | "mergeDone" | "next" | "reply";
+export function dockKindOf(s: Pick<Session, "isLanding" | "state" | "instanceWait">, has: { isAwaited: boolean; hasNext: boolean }): DockKind {
+  if (isInstanceWaiting(s)) return "instance";
   if (has.isAwaited) return "awaited";
   // FR-144: after « Job done » or « Tour terminé », never a stopped or failed train.
   if (s.isLanding && (s.state === "job-done" || s.state === "turn-ended")) return "mergeDone";

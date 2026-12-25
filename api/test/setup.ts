@@ -527,7 +527,7 @@ function createFakeUsageReader() {
 function createFakeServers() {
   const key = (root: string) => root.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
   const manifests = new Map<string, RunManifest>();
-  const starts: { root: string; names: string[] }[] = [];
+  const starts: { root: string; names: string[]; isDemo?: true }[] = [];
   const stops: { root: string; names: string[] }[] = [];
   const kills: number[] = [];
   // The ports each look for their processes was asked about.
@@ -542,8 +542,8 @@ function createFakeServers() {
       const m = manifests.get(key(root));
       return m === undefined ? Promise.reject(new Error(`No selo.yaml found from ${root} upwards`)) : Promise.resolve(m);
     },
-    start: (root, names) => {
-      starts.push({ root, names });
+    start: (root, names, isDemo = false) => {
+      starts.push({ root, names, ...(isDemo ? { isDemo } : {}) });
       return startOutcome(root, names);
     },
     stop: (root, names) => {
@@ -597,6 +597,10 @@ function createFakeServers() {
         processes.push(p);
         answering.add(p.port);
       },
+      free: (port: number) => {
+        answering.delete(port);
+        processes = processes.filter((p) => p.port !== port);
+      },
       answerStart: (next: (root: string, names: string[]) => Promise<void>) => {
         startOutcome = next;
       },
@@ -618,7 +622,7 @@ const inOwnTurn = (watch: { tick(): Promise<void> }) => ({
   },
 });
 
-export async function createTestContext({ sharedReadsMs, processKeptMs, replyStopPoll, guidedListTimeoutMs, webDir, withoutRestarter = false, seloOpsRoot = BUG_MONITOR_ROOT, allowedHosts, appFrameProxies = createFrameProxies({ recheckMs: 0 }) }: { sharedReadsMs?: number; processKeptMs?: number; replyStopPoll?: { intervalMs: number; attempts: number; settleMs?: number }; guidedListTimeoutMs?: number; webDir?: string; withoutRestarter?: boolean; seloOpsRoot?: string; allowedHosts?: string[]; appFrameProxies?: FrameProxies } = {}) {
+export async function createTestContext({ sharedReadsMs, processKeptMs, replyStopPoll, guidedListTimeoutMs, webDir, withoutRestarter = false, seloOpsRoot = BUG_MONITOR_ROOT, allowedHosts, appFrameProxies = createFrameProxies({ recheckMs: 0 }), apiUrl = API_URL }: { sharedReadsMs?: number; processKeptMs?: number; replyStopPoll?: { intervalMs: number; attempts: number; settleMs?: number }; guidedListTimeoutMs?: number; webDir?: string; withoutRestarter?: boolean; seloOpsRoot?: string; allowedHosts?: string[]; appFrameProxies?: FrameProxies; apiUrl?: string } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
@@ -686,7 +690,7 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     distDir: buildState.distDir,
     appChangelogFile: buildState.changelogFile,
     ...(withoutRestarter ? {} : { apiRestarter: restarter.restarter }),
-    apiUrl: API_URL,
+    apiUrl,
     bugMonitor: { root: join(code.dir, seloOpsRoot), bugsDir: bugs.dir },
     attachmentsDir,
     serverRunner: servers.runner,
@@ -734,5 +738,5 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     rmSync(attachmentsDir, { recursive: true, force: true });
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, trust: trust.api, bugs, attachmentsDir, homeDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => inOwnTurn(app.pushWatch()), restartedWatch: () => inOwnTurn(create().pushWatch()), servers: servers.api, prerequisites: prerequisites.api, serverKeeper: app.serverKeeper, lifeReminders: app.lifeReminders, vaultSync: app.vaultSync, testQueue: inOwnTurn(app.testQueue), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, trust: trust.api, bugs, attachmentsDir, homeDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => inOwnTurn(app.pushWatch()), restartedWatch: () => inOwnTurn(create().pushWatch()), servers: servers.api, prerequisites: prerequisites.api, serverKeeper: app.serverKeeper, lifeReminders: app.lifeReminders, vaultSync: app.vaultSync, testQueue: inOwnTurn(app.testQueue), instanceQueue: inOwnTurn(app.instanceQueue), restartedInstanceQueue: () => inOwnTurn(create().instanceQueue), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

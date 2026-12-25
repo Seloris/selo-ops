@@ -78,6 +78,7 @@ import { NewTicketDialog, type CreateThen, type NewTicket } from "../ui/NewTicke
 import { TicketBoard } from "../ui/TicketBoard.tsx";
 import { TicketDetail } from "../ui/TicketDetail.tsx";
 import type { TicketDraft } from "../ui/TicketForm.tsx";
+import { useInstanceHandOver } from "../../sessions/pages/useInstanceHandOver.tsx";
 import { TestDialogs } from "../ui/TestDialogs.tsx";
 import { TestQueue } from "../ui/TestQueue.tsx";
 import { checkoutHoldOf, goesAlone, landedTestOf, testWaitingOf } from "../ui/testQueue.ts";
@@ -248,6 +249,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const { testedBranch, isMerging: isTestMerging } = checkoutHoldOf(testQueue);
   const isLandingBusy = (landings.data?.isLandingRunning ?? false) || isTestMerging;
   const testActions = useTestQueueActions(projectId, showToast);
+  // FR-85: a waiting session given the instance, or put first.
+  const instanceHandOver = useInstanceHandOver({ onDone: (title, hint) => showToast(title, "done", hint), onSettled: () => void landings.refetch() });
   // The branch validated, seen until its merge ends: merged, it says so with the next one to test.
   const [merging, setMerging] = useState<{ worktree: string; branch: string; baseBranch: string } | null>(null);
   const mergingNow = testQueue?.underTest?.state === "merging" ? entries.find((e) => e.branch === testQueue.underTest?.branch) : undefined;
@@ -598,6 +601,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
                 onProblem={testActions.report}
                 onUpload={uploadAttachment}
                 onMigrationsDone={testActions.migrationsDone}
+                handOverOf={(w) => instanceHandOver.stateOf(w.sessionId, { since: w.wait?.since ?? "" })}
               />
             )}
             {isMergeQueueShown && (
@@ -1025,6 +1029,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         }
         onCancel={() => setArchivingDelivered(false)}
       />
+      {instanceHandOver.dialog}
       <TestDialogs ask={testActions.ask} refusal={testActions.refusal} onClose={testActions.closeDialogs} />
       <MoveDialog question={moveQuestion} isPending={moveTicket.isPending} error={moveError} onChoose={chooseMove} onCancel={() => setMoveQuestion(null)} />
       <ConfirmDialog

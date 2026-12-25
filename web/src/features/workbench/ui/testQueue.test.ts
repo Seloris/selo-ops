@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { actionsOfTest, agentAtWork, blockToneOf, checkoutHoldOf, dotOf, failureText, freeBlockText, goesAlone, landedTestOf, nthText, testCount, testTagOf, testWaitingOf, updateText, type LandingTest, type Queue, type UnderTest } from "./testQueue.ts";
+import { actionsOfTest, agentAtWork, blockToneOf, checkoutHoldOf, dotOf, failureText, freeBlockText, goesAlone, instanceStateText, landedTestOf, nthText, testCount, testTagOf, testWaitingOf, updateText, waitingTitle, type LandingTest, type Queue, type UnderTest } from "./testQueue.ts";
 import { statusLabel } from "./workbenchView.ts";
 
 const NOW = Date.parse("2026-12-22T10:00:00.000Z");
-const under = (rest: Partial<UnderTest> = {}): UnderTest => ({ branch: "claude/menus", state: "testing", since: "2026-12-22T09:35:00.000Z", passes: 1, conflicts: [], sessionId: null, agent: null, failure: null, problem: null, problemFiles: [], fix: null, ...rest });
+const under = (rest: Partial<UnderTest> = {}): UnderTest => ({ branch: "claude/menus", state: "testing", since: "2026-12-22T09:35:00.000Z", passes: 1, conflicts: [], sessionId: null, agent: null, failure: null, problem: null, problemFiles: [], fix: null, instance: null, restartFailure: null, ...rest });
 const test = (rest: Partial<LandingTest> = {}): LandingTest => ({ isTested: true, isAwaiting: true, isMergeAsked: false, rank: null, underTest: null, freeBlock: null, ...rest });
 const entry = (worktree: string, rest: Partial<LandingTest> = {}) => ({ worktree, branch: `claude/${worktree}`, status: "ready" as const, isOrphan: false, stall: null, isLaunched: false, isHeld: false, isInGuidedReview: false, migrations: [] as string[], test: test(rest) });
-const queue = (underTest: UnderTest | null): Queue => ({ checkoutBranch: "main", underTest, abandoned: [] });
+const queue = (underTest: UnderTest | null): Queue => ({ checkoutBranch: "main", underTest, waiting: [], abandoned: [] });
 const blocks = (u: UnderTest, isHeld = false) => Object.fromEntries(actionsOfTest(u, { isHeld, now: NOW }).map((a) => [a.action, a.blocked]));
 
 describe("the waiting list (workbench FR-77, FR-79)", () => {
@@ -79,6 +79,36 @@ describe("the branch under test (workbench FR-78)", () => {
     // Its own words by its code, never the detail.
     expect(failureText({ code: "test_failed", message: "fatal: bad object" })).not.toContain("fatal");
     expect(failureText({ code: "landing_ended", message: null })).toContain("arrêtée");
+  });
+});
+
+describe("the app's one instance (project BR-78, workbench FR-78, FR-85)", () => {
+  const waiting = { state: "waiting" as const, rank: 2, sessionId: null, sessionTitle: null };
+  const lent = { state: "lent" as const, rank: null, sessionId: "s", sessionTitle: "Page des menus" };
+
+  it("keeps « Validé » alone from a branch that waits for it or lent it", () => {
+    expect(blocks(under({ instance: waiting }))).toEqual({ validate: "instance", problem: null, abandon: null });
+    expect(blocks(under({ state: "retest", instance: lent }), true)).toEqual({ validate: "lent", problem: null, abandon: null });
+    expect(blocks(under({ state: "correcting", sessionId: "s", agent: "working", instance: lent }))).toEqual({ validate: "correcting", problem: "correcting", abandon: "correcting" });
+  });
+
+  it("says so, asking nothing of the person", () => {
+    expect(instanceStateText(under())).toBeNull();
+    expect(instanceStateText(under({ instance: waiting }))).toBe("En attente de l’instance");
+    expect(instanceStateText(under({ instance: lent }))).toBe("Instance prêtée à Page des menus");
+    expect(instanceStateText(under({ instance: { ...lent, sessionTitle: null } }))).toBe("Instance prêtée à une session");
+    expect(instanceStateText(under({ state: "merging", instance: lent }))).toBeNull();
+    expect([blockToneOf(under({ instance: waiting }), NOW), dotOf(under({ state: "retest", instance: lent }), NOW)]).toEqual(["idle", "idle"]);
+    // An agent at work, or waiting on the person, still shows as such.
+    expect(blockToneOf(under({ state: "correcting", sessionId: "s", agent: "working", instance: lent }), NOW)).toBe("working");
+    expect(blockToneOf(under({ state: "correcting", sessionId: "s", agent: "waiting", instance: lent }), NOW)).toBe("warn");
+  });
+
+  it("shows a waiting session's number once", () => {
+    expect(waitingTitle({ title: "#12 Menus", ticketId: 12 })).toBe("Menus");
+    expect(waitingTitle({ title: "#123 Menus", ticketId: 12 })).toBe("#123 Menus");
+    expect(waitingTitle({ title: "Menus", ticketId: 12 })).toBe("Menus");
+    expect(waitingTitle({ title: "#12 Menus", ticketId: null })).toBe("#12 Menus");
   });
 });
 

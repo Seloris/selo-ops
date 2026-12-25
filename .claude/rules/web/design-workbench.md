@@ -19,5 +19,6 @@ State colours: `design.md`. A bare FR is `workbench`'s; every token is in overri
 - **A due date** (FR-62, `ticket` BR-21): « En retard » `--danger`, today's `--warn` (also the « En retard » filter's outline), any other day neutral; nowhere else on the board.
 - **« File de test »** (FR-77 to FR-83): the branch taken in the tone of what it waits for, on its block's tint, edge and tag, its line's dot alike:
   - `--warn` while the person's word is awaited (« En test », « À retester », an agent waiting or stopped), `--working` while an agent works, `--land-landing` while it merges, `--land-failed` once its merge failed;
+  - `--text-muted` while the branch waits for the app's instance or lent it (FR-78), nothing being asked of the person; « L'app n'a pas redémarré » and a hand-over's refusal in `--warn` (FR-85);
   - a migration's warning, « Base à remettre en ordre » and « Migration jamais essayée » in `--warn`; the checkout's chip in `--base-checkout`;
   - on a card, « En test » `--warn`, « À tester · {n}e » and « Sans test » `--text-muted`, « Migration » neutral.

@@ -21,4 +21,5 @@ The only imports from another feature, with what each serves (types follow their
 - **workbench:** `DevLaunchButton`, `devLaunchDefaultsOf` (workbench FR-53); `useOpenWorkbench`; « Branche de base » (FR-39): `useBaseBranchQuery`, `useSaveBaseBranchMutation`, `WorkbenchFailure`.
 - **trust:** `TRUST_STEP_HEADERS`, `useTrustStep`, `sendAskingTrust`: the add or « Reprendre » refused for trust opens its step and goes on (FR-29, FR-46, app FR-47).
 - **life:** the words `life.project.scratchpad.placeholder`, `saving`, `saved`, `failed` (sessions-live FR-234).
-- **apps:** the apps of an add's guide (FR-48): `useAppsQuery`, `useAppActionMutation`, `AppActionError`; of `apps.ts` `guideStateOf`, `actionErrorText`, `heldByText`; the words `apps.card.openBrowser`, `servers.checkout.heldBy`.
+- **apps:** the apps of an add's guide (FR-48): `useAppsQuery`, `useAppActionMutation`, `AppActionError`; of `apps.ts` `guideStateOf`, `actionErrorText`; the words `apps.card.openBrowser`.
+- **servers:** `heldText`: why an app of the guide starts nothing (FR-48).

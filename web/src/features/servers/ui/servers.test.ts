@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellText, checkoutGroupsOf, columnsOf, foreignOf, isActiveCheckout, isNothingToRun, launcherOf, logRows, openSessionOf, parseOpenRows, projectFilterOf, projectSummaryText, projectToneOf, sinceText, stateText, summaryOf, toneOf, type ProjectService, type Server, type ServerCheckout, type ServersProject } from "./servers.ts";
+import { cellText, checkoutGroupsOf, columnsOf, foreignOf, isActiveCheckout, isNothingToRun, launcherOf, logRows, openSessionOf, parseOpenRows, startBlockOf, projectFilterOf, projectSummaryText, projectToneOf, sinceText, stateText, summaryOf, toneOf, type ProjectService, type Server, type ServerCheckout, type ServersProject } from "./servers.ts";
 
 const server = (overrides: Partial<Server> = {}): Server => ({
   name: "api",
@@ -49,6 +49,7 @@ const project = (name: string, servers: Server[], services: ProjectService[] = [
   error: null,
   fixedPorts: false,
   isFixedPortsForced: false,
+  instanceTurn: null,
   checkouts: [{ root: `C:/dev/${name}`, branch: "main", isBase: true, worktree: null, slot: 0, holdsPorts: false, heldBy: null, desktopPorts: [], servers, error: null }],
   services,
   seenServices: [],
@@ -56,6 +57,27 @@ const project = (name: string, servers: Server[], services: ProjectService[] = [
 
 const session = (isOpen: boolean, isLinkable = isOpen) => ({ kind: "session" as const, sessionId: "s1", sessionTitle: "Page Serveurs", isSessionOpen: isOpen, isSessionLinkable: isLinkable });
 const foreign = { pid: 31072, program: "Portail.Api.exe", folder: "C:/dev/portail/src" };
+
+describe("startBlockOf (servers FR-08)", () => {
+  const free = { instanceTurn: null };
+  const testing = { instanceTurn: { sessionId: "s1", sessionTitle: "Page des menus" } };
+
+  it("blocks nothing while no checkout holds the ports", () => {
+    expect(startBlockOf(free, { heldBy: null })).toBeNull();
+  });
+
+  it("says who holds them, its app running or stopped", () => {
+    expect(startBlockOf(free, { heldBy: { branch: "claude/menus", components: ["api", "web"] } })).toContain("tenus par claude/menus (api, web)");
+    const stopped = startBlockOf(free, { heldBy: { branch: "claude/menus", components: [] } });
+    expect(stopped).toContain("L’instance est à claude/menus");
+    expect(stopped).not.toContain("()");
+  });
+
+  it("gives the browser test under way first, in every checkout", () => {
+    for (const heldBy of [null, { branch: "claude/menus", components: ["api"] }]) expect(startBlockOf(testing, { heldBy })).toBe("L’instance est à Page des menus pour son test navigateur.");
+    expect(startBlockOf({ instanceTurn: { sessionId: "s1", sessionTitle: null } }, { heldBy: null })).toContain("une session");
+  });
+});
 
 describe("summaryOf", () => {
   it("counts every state, launcher, keep alive and service, a zero left out", () => {

@@ -210,6 +210,8 @@ export const AGENT_RESUME_TITLE = "Selo Ops : agent réactivé";
 export const API_URL_TITLE = "Selo Ops : adresse de l'API changée";
 // `session` BR-116: the prompt resuming a session the usage limit stopped, never its request (BR-10).
 export const QUOTA_RESUME_TITLE = "Selo Ops : quota réinitialisé";
+// `session` BR-118: the prompt giving a session its turn on the app's one instance, never its request (BR-10).
+export const INSTANCE_TURN_TITLE = "Selo Ops : ton tour sur l'instance de l'app";
 // `session` BR-60: in every prompt Selo Ops sends a kept agent, since Selo Ops may have moved port since its launch.
 export const apiUrlLineOf = (apiUrl: string) =>
   `Selo Ops' API is now at ${apiUrl}: use this address for every call to Selo Ops' API, in place of any other address your launch prompt or your earlier turns gave for it.`;
@@ -349,7 +351,7 @@ export const afterSent = <E>(kept: E[], sent: E[]): E[] => (JSON.stringify(kept.
 export const NO_RUN_YET = "no-run-yet";
 
 // A listed session, or a kept session's successor with no run yet (`bug-monitor` BR-11, `dev-agent` BR-05).
-export type Recipient = Pick<Session, "id" | "runId" | "canReply"> & Partial<Pick<Session, "state" | "quotaWait">>;
+export type Recipient = Pick<Session, "id" | "runId" | "canReply"> & Partial<Pick<Session, "state" | "quotaWait" | "instanceWait">>;
 
 // `session` BR-28, BR-42: a recipient's events sent as one reply, its refusals included; shared with the bug monitor
 // (`bug-monitor` BR-04). One resume in flight per recipient (`inFlight`, whatever the watch); a failed one tried again a
@@ -394,8 +396,8 @@ export function eventSender({
         seen.set(r.id, times);
         const isDue = isUrgent || now >= Math.min(times.lastAt + debounce.quietMs, times.firstAt + debounce.maxWaitMs);
         // A question its turn ended on waits for the person's reply, never buried under events (BR-42).
-        // One the usage limit stopped is resumed first (BR-116).
-        return isDue && r.canReply && r.quotaWait == null && r.state !== "awaiting-answer" && personStops.get(r.id) !== r.runId && now >= (retryAt.get(r.id) ?? 0);
+        // One the usage limit stopped is resumed first (BR-116); one waiting for the instance would lose its place (BR-118).
+        return isDue && r.canReply && r.quotaWait == null && r.instanceWait == null && r.state !== "awaiting-answer" && personStops.get(r.id) !== r.runId && now >= (retryAt.get(r.id) ?? 0);
       };
     },
     // Not awaited by the tick, so that no push waits on the recipient's stop; `remove` takes the sent events out of the
@@ -742,6 +744,8 @@ export function createOrchestratorEvents({
               // `session` BR-41, BR-47: a landing's events go to its recorded parent (`session_parents`) alone, never to the session whose work it lands.
               const parentId = parentNow.get(s.id) ?? (s.isLanding ? null : s.parentId);
               if (parentId === null || !ids.has(parentId) || embedded.has(s.id) || s.isBugMonitor) return [];
+              // BR-118: its wait for the instance is Selo Ops' to show, and to end.
+              if (s.instanceWait !== null) return [];
               // BR-41: an end already queued once for that run and state is none; a run may ask several questions.
               if (ONCE_STATES.has(s.state) && known.has(keyOf(s.id, s.runId, s.state))) return [];
               const hasChain = isEnd(s) && (chained[parentId] ?? []).some((c) => c.afterSessionId === s.id && c.touches === undefined);

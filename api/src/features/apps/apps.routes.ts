@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireOrigin } from "../../shared/hosts.js";
 import { inputOf, validate } from "../../shared/validate.js";
 import { appParamsSchema, appSettingsInputSchema, appStopSchema } from "./apps.schema.js";
 import type { AppService } from "./apps.service.js";
@@ -23,7 +24,8 @@ export function appsRoutes({ apps }: { apps: AppService }): Router {
     await apps.start(params.project, params.component);
     res.status(204).end();
   });
-  router.post("/v1/apps/:project/:component/stop", validate(stop), async (_req, res) => {
+  // As « Serveurs »' stop (`server` BR-14).
+  router.post("/v1/apps/:project/:component/stop", requireOrigin, validate(stop), async (_req, res) => {
     const { params, body } = inputOf<typeof stop>(res);
     await apps.stop(params.project, params.component, body);
     res.status(204).end();

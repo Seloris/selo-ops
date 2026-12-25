@@ -71,11 +71,13 @@ describe("panel tabs", () => {
 });
 
 const session = (overrides: Partial<Session> = {}): Session =>
-  ({ state: "working", isClosed: false, isArchived: false, isStopped: false, isLanding: false, attention: null, waits: [], runId: "run-1", isBugMonitor: false, isDevAgent: false, ...overrides }) as Session;
+  ({ state: "working", isClosed: false, isArchived: false, isStopped: false, isLanding: false, attention: null, waits: [], instanceWait: null, runId: "run-1", isBugMonitor: false, isDevAgent: false, ...overrides }) as Session;
 
 describe("dockKindOf", () => {
   it("leads with what the session waits on, then a landing's end, then the next action, else the reply", () => {
     expect(dockKindOf(session(), { isAwaited: true, hasNext: true })).toBe("awaited");
+    // sessions-live FR-257.
+    expect(dockKindOf(session({ instanceWait: { rank: 1, since: "", isForPerson: false, holder: null } }), { isAwaited: true, hasNext: true })).toBe("instance");
     expect(dockKindOf(session({ isLanding: true, state: "job-done" }), { isAwaited: false, hasNext: true })).toBe("mergeDone");
     expect(dockKindOf(session({ isLanding: true, state: "working" }), { isAwaited: false, hasNext: false })).toBe("reply");
     expect(dockKindOf(session({ isLanding: true, state: "stopped" }), { isAwaited: false, hasNext: false })).toBe("reply");

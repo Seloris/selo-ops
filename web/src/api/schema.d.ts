@@ -2947,6 +2947,136 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/instance-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether this Selo Ops can resume the session when its turn on the app's one instance comes */
+        get: {
+            parameters: {
+                query?: {
+                    session?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description False for a session it cannot resume, one it does not know, or with none named */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InstanceQueue"];
+                    };
+                };
+                /** @description The session is empty */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/instance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** « Tu peux prendre la main », the person's click alone: stop the app that holds the project's one instance and give the waiting session its turn, `given`; behind a browser test, `next`: its place put first, nothing stopped */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        programs?: {
+                            port: number;
+                            pid: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Given, or the next one */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InstanceHandedOver"];
+                    };
+                };
+                /** @description Programs that are not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No Origin: not a page of Selo Ops, or a Host or an Origin that is not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session not waiting for the instance (not_waiting) or taking no message (session_not_resumable), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » (quota_near), programs « Lancé ailleurs » to confirm, given in `programs` (instance_confirmation), changed since (pid_changed) or that Selo Ops cannot place in the lender's checkout (port_held, with `held`), a worktree's Selo Ops (instance_not_given_here), or the plugin's own refusal (instance_not_lent): nothing given */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/conversation": {
         parameters: {
             query?: never;
@@ -6201,7 +6331,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The branch not under test (branch_not_under_test), not ready to be validated (test_not_ready) or already merging (merge_started), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), a landing session of the project running (landing_running), the entry held by its review (landing_held) or by a launched guided review (landing_guided_review), a session at work in the main checkout (checkout_session_working), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old), or the plugin's own refusal (test_failed): nothing started */
+                /** @description The branch not under test (branch_not_under_test), not ready to be validated (test_not_ready), waiting for the instance (instance_waited) or having lent it (instance_lent), or already merging (merge_started), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » without isQuotaOverride (quota_near), a landing session of the project running (landing_running), the entry held by its review (landing_held) or by a launched guided review (landing_guided_review), a session at work in the main checkout (checkout_session_working), the checkout on another branch (checkout_other_branch) or holding changes not committed, given in `files` (checkout_dirty), another action of the queue under way (test_action_running), an installed selo-flow too old (plugin_too_old), or the plugin's own refusal (test_failed): nothing started */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8855,7 +8985,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`), a browser test's turn on the instance (instance_in_test) or fixed ports forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8954,7 +9084,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`), a browser test's turn on the instance (instance_in_test) or fixed ports forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9053,7 +9183,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`), a browser test's turn on the instance (instance_in_test) or fixed ports forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9152,7 +9282,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held, with `heldBy`), a browser test's turn on the instance (instance_in_test) or fixed ports forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -12651,6 +12781,12 @@ export interface paths {
                             testQueue: {
                                 checkoutBranch: string | null;
                                 underTest: components["schemas"]["BranchUnderTest"];
+                                waiting: {
+                                    sessionId: string;
+                                    title: string;
+                                    ticketId: number | null;
+                                    wait: components["schemas"]["InstanceWait"];
+                                }[];
                                 abandoned: {
                                     branch: string;
                                     worktree: string;
@@ -13490,6 +13626,13 @@ export interface components {
                 branch: string | null;
                 components: string[];
             };
+            programs?: {
+                name: string;
+                port: number;
+                pid: number;
+                program: string | null;
+                folder: string;
+            }[];
             git?: {
                 isFound: boolean;
                 hasName: boolean;
@@ -13762,6 +13905,7 @@ export interface components {
                 /** Format: date-time */
                 resetsAt: string | null;
             } | null;
+            instanceWait: components["schemas"]["InstanceWait"];
             recap: string | null;
             review: components["schemas"]["SessionReview"];
             guidedReview: components["schemas"]["SessionGuidedReview"];
@@ -13867,6 +14011,21 @@ export interface components {
             summary: string | null;
             description: string | null;
         };
+        InstanceWait: {
+            rank: number;
+            /** Format: date-time */
+            since: string;
+            isForPerson: boolean;
+            holder: {
+                /** @enum {string} */
+                kind: "session" | "branch" | "app" | "foreign";
+                sessionId: string | null;
+                branch: string | null;
+                ticketId: number | null;
+                /** Format: date-time */
+                since: string | null;
+            } | null;
+        } | null;
         SessionReview: {
             /** @enum {string} */
             kind: "none" | "functional" | "code" | "functional+code" | "plan";
@@ -14084,6 +14243,7 @@ export interface components {
                 /** Format: date-time */
                 resetsAt: string | null;
             } | null;
+            instanceWait: components["schemas"]["InstanceWait"];
             recap: string | null;
             review: components["schemas"]["SessionReview"];
             guidedReview: components["schemas"]["SessionGuidedReview"];
@@ -14309,6 +14469,13 @@ export interface components {
                 diff: string;
                 isCut: boolean;
             } | null;
+        };
+        InstanceQueue: {
+            canResume: boolean;
+        };
+        InstanceHandedOver: {
+            /** @enum {string} */
+            action: "given" | "next";
         };
         Conversation: {
             isAvailable: boolean;
@@ -14724,6 +14891,12 @@ export interface components {
             testQueue: {
                 checkoutBranch: string | null;
                 underTest: components["schemas"]["BranchUnderTest"];
+                waiting: {
+                    sessionId: string;
+                    title: string;
+                    ticketId: number | null;
+                    wait: components["schemas"]["InstanceWait"];
+                }[];
                 abandoned: {
                     branch: string;
                     worktree: string;
@@ -14805,6 +14978,14 @@ export interface components {
             problem: string | null;
             problemFiles: components["schemas"]["AttachedFile"][];
             fix: string | null;
+            instance: {
+                /** @enum {string} */
+                state: "waiting" | "lent";
+                rank: number | null;
+                sessionId: string | null;
+                sessionTitle: string | null;
+            } | null;
+            restartFailure: string | null;
         } | null;
         AttachedFile: {
             /** Format: uuid */
@@ -15250,6 +15431,10 @@ export interface components {
             error: string | null;
             fixedPorts: boolean;
             isFixedPortsForced: boolean;
+            instanceTurn: {
+                sessionId: string;
+                sessionTitle: string | null;
+            } | null;
             checkouts: components["schemas"]["ServerCheckout"][];
             services: components["schemas"]["ProjectService"][];
             seenServices: components["schemas"]["SeenServiceState"][];

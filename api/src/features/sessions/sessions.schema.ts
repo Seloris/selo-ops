@@ -232,6 +232,18 @@ export const launchedReviewSchema = z
 export type LandingWork = z.infer<typeof landingWorkSchema>;
 export type LandingRelease = z.infer<typeof landingReleaseSchema>;
 
+// `session` BR-118: its place in the queue of the project's one instance of the app, and who holds it: a branch under test, another
+// session's browser test, an app the person runs (`branch`: its checkout's) or a program outside selo; `holder` null: nobody
+// known yet; `since` null: not known.
+export const instanceWaitSchema = z
+  .object({
+    rank: z.number().int().positive(),
+    since: z.iso.datetime(),
+    isForPerson: z.boolean(),
+    holder: z.object({ kind: z.enum(["session", "branch", "app", "foreign"]), sessionId: z.string().nullable(), branch: z.string().nullable(), ticketId: z.number().int().nullable(), since: z.iso.datetime().nullable() }).nullable(),
+  })
+  .meta({ id: "InstanceWait" });
+
 export const sessionSchema = z
   .object({
     id: z.string(),
@@ -345,6 +357,9 @@ export const sessionSchema = z
     // `session` BR-116: the usage limit stopped it and Selo Ops resumes it by itself after that reset (null: not known yet);
     // its state reads `working` until then. Null for any other session.
     quotaWait: z.object({ resetsAt: z.iso.datetime().nullable() }).nullable(),
+    // `session` BR-118: it waits for its project's one instance of the app, and Selo Ops resumes it at its turn; its state reads
+    // `awaiting-answer` while the person alone can free the instance (`isForPerson`), else `working`. Null for any other session.
+    instanceWait: instanceWaitSchema.nullable(),
     recap: z.string().nullable(),
     review: sessionReviewSchema.nullable(),
     // `session` BR-96: null without a guided review, once it is over, or archived.
@@ -1127,6 +1142,41 @@ registry.registerPath({
     400: problem("The file is missing"),
     404: problem("The session is not in the export, or the file is none of its files"),
     502: problem("git did not answer: timed out, missing or killed"),
+  },
+});
+
+// `server` BR-16: asked by the selo plugin's `instance.mjs` before it takes a place (its docs/runs.md): a contract.
+export const instanceQueueQuerySchema = z.object({ session: z.string().min(1).optional() });
+export const instanceQueueSchema = z.object({ canResume: z.boolean() }).meta({ id: "InstanceQueue" });
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/instance-queue",
+  summary: "Whether this Selo Ops can resume the session when its turn on the app's one instance comes",
+  request: { query: instanceQueueQuerySchema },
+  responses: {
+    200: { description: "False for a session it cannot resume, one it does not know, or with none named", content: { "application/json": { schema: instanceQueueSchema } } },
+    400: problem("The session is empty"),
+  },
+});
+
+// sessions-live FR-257: the programs « Lancé ailleurs » the person confirmed, as the instance_confirmation refusal named them.
+export const instanceHandOverSchema = z.object({ programs: z.array(z.object({ port: z.number().int().positive(), pid: z.number().int().positive() })).max(30).optional() });
+export const instanceHandedOverSchema = z.object({ action: z.enum(["given", "next"]) }).meta({ id: "InstanceHandedOver" });
+export type InstanceHandOver = z.infer<typeof instanceHandOverSchema>;
+export type InstanceHandedOver = z.infer<typeof instanceHandedOverSchema>;
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/instance",
+  summary: "« Tu peux prendre la main », the person's click alone: stop the app that holds the project's one instance and give the waiting session its turn, `given`; behind a browser test, `next`: its place put first, nothing stopped",
+  request: { params: sessionParamsSchema, body: { required: false, content: { "application/json": { schema: instanceHandOverSchema } } } },
+  responses: {
+    200: { description: "Given, or the next one", content: { "application/json": { schema: instanceHandedOverSchema } } },
+    400: problem("Programs that are not valid"),
+    403: problem("No Origin: not a page of Selo Ops, or a Host or an Origin that is not allowed"),
+    404: problem("No such session"),
+    409: problem("The session not waiting for the instance (not_waiting) or taking no message (session_not_resumable), « Lancer les sessions en CLI » off (cli_launch_off), the quota at or above « Seuil de quota » (quota_near), programs « Lancé ailleurs » to confirm, given in `programs` (instance_confirmation), changed since (pid_changed) or that Selo Ops cannot place in the lender's checkout (port_held, with `held`), a worktree's Selo Ops (instance_not_given_here), or the plugin's own refusal (instance_not_lent): nothing given"),
   },
 });
 

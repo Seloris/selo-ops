@@ -6,10 +6,11 @@ import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
 import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, PinIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, EyeIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TrashIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, PinIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CodeIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, EyeIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TrashIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { ageMs, baseCheckoutBranchOf, isAlwaysPinned, isGuidedStep, isLaunch, isQuotaWaiting, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
+import { ageMs, baseCheckoutBranchOf, isAlwaysPinned, isGuidedStep, isInstanceWaiting, isLaunch, isQuotaWaiting, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
 import { detailActionsOf, dockKindOf, isEndOfThread, panelTabsOf, shownPanelTab, waitKeyOf, wholeQuestion, type DetailSection, type LineAction, type MoreAction, type NarrowTab, type PanelTab } from "./detailSections.ts";
 import { LandingProgress, LandingProgressBody, LandingTimeline, MergeHint } from "./LandingWorks.tsx";
 import { isLandingEnded, landingTimelineOf, mergedCount, type WorkView } from "./landingWorks.ts";
@@ -26,6 +27,8 @@ import { workedText } from "./workedTime.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
 import { VersionCompare } from "../../../shared/ui/VersionCompare.tsx";
 import { versionCompareOf } from "../../../shared/lib/versions.ts";
+import { InstanceHandOver, type HandOverState } from "./InstanceHandOver.tsx";
+import { handOverOf, instanceLeadText, placeText } from "./instanceText.ts";
 import { AwaitedIcon, BaseCheckoutTag, BugCountChip, ContextGauge, ModelTag, NoteText, OriginTag, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { NotifySwitch } from "./PinControls.tsx";
@@ -99,6 +102,7 @@ export function SessionDetail({
   bugTickets,
   queued,
   quotaCancel,
+  instanceHandOver,
   reply,
   waitAnswers,
   onClose,
@@ -171,6 +175,8 @@ export function SessionDetail({
   queued?: QueuedReplies;
   // sessions-live FR-254: « Ne pas reprendre », while the session waits for the quota's reset.
   quotaCancel: { isPending: boolean; onCancel: () => void };
+  // sessions-live FR-257: « Tu peux prendre la main », null while the session waits for no instance.
+  instanceHandOver: HandOverState | null;
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
   // `canAnswerWait`: FR-177's answer to a hook-held question set may take it (no switched-off dev agent).
   reply: (Omit<ComponentProps<typeof ReplyForm>, "onUse" | "onIdle"> & { canAnswerWait?: boolean }) | null;
@@ -284,7 +290,7 @@ export function SessionDetail({
     setMoreOpen(false);
     action();
   };
-  const awaited = awaitedOf(s);
+  const awaited = awaitedOf(s, actions.titleOf);
   const blockers = shownBlockers(s);
   const tag = ageDisplay(s, now);
   const unknown = t("sessions.facts.unknown");
@@ -392,7 +398,7 @@ export function SessionDetail({
   const toned = (lines: TrailLine[], isCurrentRun: boolean) =>
     lines.map((l, i, all) => {
       const isLast = isCurrentRun && i === all.length - 1;
-      const tone: DotTone = l.isPastWork ? "idle" : toneOf({ ...s, quotaWait: null, state: l.entry.phase, isClosed: isLast && s.isClosed, isArchived: isLast && s.isArchived });
+      const tone: DotTone = l.isPastWork ? "idle" : toneOf({ ...s, quotaWait: null, instanceWait: null, state: l.entry.phase, isClosed: isLast && s.isClosed, isArchived: isLast && s.isArchived });
       return { ...l, tone };
     });
   const trail = toned(trailLines(s.trail, s.mode), true);
@@ -413,7 +419,7 @@ export function SessionDetail({
       </span>
     );
   };
-  const stateWords = (state: Session["state"]) => stateLabel({ ...s, quotaWait: null, state, isBugMonitor: false, isDevAgent: false }).toLowerCase();
+  const stateWords = (state: Session["state"]) => stateLabel({ ...s, quotaWait: null, instanceWait: null, state, isBugMonitor: false, isDevAgent: false }).toLowerCase();
   // Oldest first, the newest near the present: a chapter's line, then, unfolded, its passages and subagents; the state's
   // badge on the current run's last chapter only.
   const chapterItems = (list: Chapter<(typeof trail)[number]>[], isCurrentRun: boolean) =>
@@ -430,7 +436,7 @@ export function SessionDetail({
                 {c.isFree ? <span className={styles.free}>{bare.label}</span> : <span className={styles.skill}>{last.entry.skill}</span>}
                 {last.stepText && <span className={styles.step}>{last.stepText}</span>}
                 {extras && <span className={styles.extras}>{extras}</span>}
-                {isLast && isCurrentRun && <StateLabel session={{ ...s, quotaWait: null, state: last.entry.phase }} />}
+                {isLast && isCurrentRun && <StateLabel session={{ ...s, quotaWait: null, instanceWait: null, state: last.entry.phase }} />}
               </span>
               <span className={`${styles.how} ${c.isLive ? styles.live : ""}`}>
                 <span>{c.durationText}</span>
@@ -603,7 +609,7 @@ export function SessionDetail({
             <span className={styles.hash}>{a.type}</span>
             <span className={styles.line}>{a.task ?? ""}</span>
             <span className={styles.status}>
-              {stateLabel({ ...s, quotaWait: null, state: a.state, isBugMonitor: false, isDevAgent: false })} · {a.model ?? unknown} ·{" "}
+              {stateLabel({ ...s, quotaWait: null, instanceWait: null, state: a.state, isBugMonitor: false, isDevAgent: false })} · {a.model ?? unknown} ·{" "}
               {a.usage ? <TokenCount count={totalTokens(a.usage.tokens)} /> : unknown}
             </span>
           </li>
@@ -1103,7 +1109,14 @@ export function SessionDetail({
   // then « Répondre »; folded to its head with its chevron.
   // FR-216: a held entry's review leads the dock too, whatever the session's state.
   const dockKind = dockKindOf(s, { isAwaited: awaited !== null || Boolean(reviewPanel), hasNext: next.length > 0 && !isQuotaWaiting(s) });
+  const instanceWait = isInstanceWaiting(s) ? s.instanceWait : null;
   const dockHead = {
+    instance: {
+      icon: <HourglassIcon />,
+      hue: isTodo(s) ? styles.dockWarn : styles.dockCalm,
+      title: instanceWait === null ? "" : instanceLeadText(instanceWait, projectName, actions.titleOf, now),
+      aside: (instanceWait && placeText(instanceWait)) ?? undefined,
+    },
     awaited: { icon: awaited && <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />, hue: !isTodo(s) ? styles.dockCalm : awaited?.kind === "error" ? styles.dockDanger : styles.dockWarn, title: t("sessions.detail.awaited"), aside: awaited?.label },
     mergeDone: { icon: <CheckIcon />, hue: styles.dockLanding, title: t("sessions.dock.mergeDone"), aside: undefined },
     next: { icon: <PromptIcon />, hue: styles.dockNext, title: t("sessions.actions.next"), aside: undefined },
@@ -1132,7 +1145,7 @@ export function SessionDetail({
         };
   const waitReason = s.waits.length > 0 ? (shownReply?.reason ?? null) : null;
   // A review folds « Répondre » to its line, so that its answers keep the dock's room on a phone (FR-216).
-  const isReplyFolded = reply !== null && (dockKind === "next" || dockKind === "mergeDone" || waitReason !== null || Boolean(reviewPanel)) && replyHeld === null;
+  const isReplyFolded = reply !== null && (dockKind === "next" || dockKind === "mergeDone" || dockKind === "instance" || waitReason !== null || Boolean(reviewPanel)) && replyHeld === null;
   const replyLineText = waitReason === null ? t("sessions.dock.replyLine") : t("sessions.reply.inlineOff", { reason: waitReason });
   const replyLine = isReplyFolded && (
     <button type="button" className={styles.replyLine} title={waitReason ?? undefined} onClick={() => setReplyHeld("opened")}>
@@ -1141,10 +1154,18 @@ export function SessionDetail({
   );
   // On a phone, under a single wait, it scrolls with the options.
   const isLineInWait = isSmall && onlyWait !== undefined && dockKind === "awaited";
+  const handOver = instanceWait && handOverOf(instanceWait);
   // What leads the dock scrolls on its own, so that « Répondre » stays in sight under it.
   const dockBody = (
     <>
       <div className={styles.dockMain} data-give={48}>
+        {instanceWait !== null && instanceHandOver !== null && handOver !== null && (
+          <div className={styles.handOver}>
+            <InstanceHandOver wait={instanceWait} state={instanceHandOver} />
+            {handOver.hint !== null && <span className={styles.handOverHint}>{handOver.hint}</span>}
+            {instanceHandOver.error !== null && <ErrorMessage>{instanceHandOver.error}</ErrorMessage>}
+          </div>
+        )}
         {dockKind === "awaited" && s.waits.length > 0 && (
           <WaitList waits={s.waits} now={now} answers={waitAnswers} isPhone={isSmall} end={isLineInWait && replyLine} onDraft={setAnswerDraft} />
         )}
@@ -1183,7 +1204,7 @@ export function SessionDetail({
     <Dock
       label={dockHead.title}
       tone={dockHead.hue}
-      isAwaited={dockKind === "awaited"}
+      isAwaited={dockKind === "awaited" || dockKind === "instance"}
       isTall={Boolean(reviewPanel)}
       isFolded={isDockFolded}
       isExact={isFieldOpen}
@@ -1204,7 +1225,7 @@ export function SessionDetail({
           )}
         </span>
         {/* sessions-live FR-153: « J'ai lu » on what the session asks, not read yet. */}
-        {dockKind === "awaited" && isTodo(s) && s.attention?.isRead === false && <AttentionRead isPending={waitAnswers.isReadingAttention} onRead={waitAnswers.onReadAttention} />}
+        {(dockKind === "awaited" || dockKind === "instance") && isTodo(s) && s.attention?.isRead === false && <AttentionRead isPending={waitAnswers.isReadingAttention} onRead={waitAnswers.onReadAttention} />}
         {isQuotaWaiting(s) && (
           <Button size="sm" disabled={quotaCancel.isPending} title={t("sessions.quotaWait.cancelHint")} onClick={quotaCancel.onCancel}>
             {t(quotaCancel.isPending ? "sessions.quotaWait.cancelling" : "sessions.quotaWait.cancel")}

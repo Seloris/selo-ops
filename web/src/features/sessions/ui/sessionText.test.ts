@@ -112,6 +112,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     workingSince: null,
     autoCompactWindow: null,
     quotaWait: null,
+    instanceWait: null,
     touchedFiles: [],
     desktopLink: null,
     origin: null,
@@ -338,6 +339,31 @@ describe("a session waiting for the quota's reset (FR-254)", () => {
 
   it("changes nothing for a session that waits for none", () => {
     expect(quotaWaitText(buildSession({ state: "working" }), now)).toBeNull();
+  });
+});
+
+describe("a session waiting for the app's instance (FR-256, `session` BR-118)", () => {
+  const held = { kind: "session" as const, sessionId: "tester", branch: null, ticketId: null, since: null };
+  const waiting = (isForPerson: boolean, rest: Partial<Session> = {}) =>
+    buildSession({ state: isForPerson ? "awaiting-answer" : "working", step: "stage:2", question: "old question", instanceWait: { rank: isForPerson ? 1 : 2, since: "2026-12-24T10:00:00.000Z", isForPerson, holder: isForPerson ? { ...held, kind: "app", sessionId: null, branch: "main" } : held }, ...rest });
+  const titleOf = () => "Page des menus";
+
+  it("asks the person when they alone can free it", () => {
+    const s = waiting(true);
+    expect(stateLabel(s)).toBe("En attente de l’instance");
+    expect(toneOf(s)).toBe("warn");
+    expect(awaitedOf(s, titleOf)).toMatchObject({ kind: "instance", text: "l’app de main" });
+    expect(rowContext(s, titleOf)).toMatchObject({ kind: "awaited", awaited: { kind: "instance" } });
+  });
+
+  it("stays calm behind a browser test, its place said", () => {
+    const s = waiting(false);
+    const text = "test navigateur de Page des menus · 2e dans la file";
+    expect(stateLabel(s)).toBe("En attente de l’instance");
+    expect(toneOf(s)).toBe("idle");
+    expect(awaitedOf(s, titleOf)).toBeNull();
+    expect(rowContext(s, titleOf)).toEqual({ kind: "step", text });
+    expect(calmText(s, titleOf)).toBe(text);
   });
 });
 
