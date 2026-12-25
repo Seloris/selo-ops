@@ -1,1 +1,0 @@
-- Modifié — Dans Sessions live, chaque ligne et chaque carte montre le temps écoulé depuis le lancement de la session (« <1m », « 12m », « 1h05 », « 2j »), figé une fois la session terminée ou arrêtée, à la place du temps de travail de Claude, qui se lit au survol et dans le détail.

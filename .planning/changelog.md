@@ -2,6 +2,14 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.190 — 2026-12-25
+
+- Ajouté — « Ajouter un projet » te guide jusqu'au bout : un nom, un dossier choisi avec « Parcourir… », puis une fenêtre qui suit chaque étape (confiance, setup, commit, projet listé) et propose « Reprendre » si le setup s'arrête. Une fois le projet listé, tu y démarres son agent dev et son application. ([blueprint](blueprints/2026-12-24-add-project-guide.md))
+- Ajouté — Sur un projet qui ne lance qu'une instance de son app à la fois, le test navigateur d'une session attend son tour au lieu d'échouer, et reprend tout seul quand l'instance se libère. La session et la « File de test » te disent qui la tient, et « Tu peux prendre la main » la prête aussitôt : l'app en place s'arrête, puis redémarre une fois le test fini. ([blueprint](blueprints/2026-12-24-instance-queue.md))
+- Corrigé — « Signaler un problème », dans « File de test », prend maintenant des images et des PDF : colle-les, dépose-les ou choisis-les, sur l'ordinateur comme sur le téléphone. L'agent qui corrige les reçoit avec ton texte.
+- Modifié — Dans Sessions live, chaque ligne et chaque carte montre le temps écoulé depuis le lancement de la session (« <1m », « 12m », « 1h05 », « 2j »), figé une fois la session terminée ou arrêtée, à la place du temps de travail de Claude, qui se lit au survol et dans le détail.
+- Corrigé — Une session reste dans la liste de Sessions live, en « Job done », tant que son travail n'est ni testé ni mergé, même quand sa session Claude est arrêtée et son worktree libéré pour le test ; elle n'en sort qu'une fois mergée ou archivée.
+
 ## 0.189 — 2026-12-24
 
 - Modifié — Sur téléphone, et dans la liste étroite à côté d'une session ouverte sur ordinateur, l'en-tête de chaque projet de Sessions live tient sur deux lignes serrées : le projet, sa branche quand il reste de la place et ce qui attend, puis toutes les actions côte à côte ; le nombre de sessions et « rien à commiter » n'y sont plus.

@@ -1,1 +1,0 @@
-- Corrigé — « Signaler un problème », dans « File de test », prend maintenant des images et des PDF : colle-les, dépose-les ou choisis-les, sur l'ordinateur comme sur le téléphone. L'agent qui corrige les reçoit avec ton texte.
