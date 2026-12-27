@@ -1,0 +1,1 @@
+- Corrigé — L'interface se met de nouveau à jour avec le reste de l'application : elle restait en 0.189 alors que la 0.190 était installée, sans l'attente de l'instance ni le temps écoulé d'une session.
