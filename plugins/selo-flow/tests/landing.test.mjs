@@ -1247,6 +1247,65 @@ for (const kind of ["own", "shared", "vault"]) {
     }));
 }
 
+test("detached: a base branch that moved: the work is built on it first; one that does not compile lands nothing on either side", () =>
+  withDetached(({ dir, selo, wt, g, land }) => {
+    const build = (command) => {
+      const file = join(selo, "components", "api.md");
+      writeFileSync(file, readFileSync(file, "utf8").replace(/^(\s+)build: .*$/m, `$1build: ${command}`));
+      g(selo, "commit", "-q", "-am", "build command");
+    };
+    json(run(dir, "add", wt, "--base", "main"));
+    build("node -e \"console.log('x.ts(1,1): error TS2304'),process.exit(2)\"");
+    writeFileSync(join(dir, "other.txt"), "o\n");
+    g(dir, "add", "other.txt");
+    g(dir, "commit", "-q", "-m", "Another work");
+    const before = [g(dir, "rev-parse", "HEAD"), g(selo, "rev-parse", "HEAD")];
+    const out = land("wt", "--yes");
+    assert.equal(out.status, 8, out.stderr);
+    assert.match(JSON.parse(out.stdout)[0].reason, /^api does not compile on main .*TS2304/);
+    assert.deepEqual([g(dir, "rev-parse", "HEAD"), g(selo, "rev-parse", "HEAD")], before);
+    build("node -e 0");
+    const [r] = json(land("wt", "--yes"));
+    assert.deepEqual([r.action, r.build], ["landed", ["api"]]);
+    assert.equal(g(dir, "log", "-1", "--format=%s"), "Add the second value");
+  }));
+
+for (const kind of ["own", "shared"])
+  test(`detached, ${kind} companion: a worktree without its .selo is built where it is, never in the base checkout`, async () => {
+    const fx = await import("./fixtures/detached.mjs");
+    const { dir } = kind === "own" ? fx.detachedProject() : fx.sharedProject();
+    const home = join(dir, "..", `${basename(dir)}-claude-home`);
+    mkdirSync(join(home, "sessions"), { recursive: true });
+    try {
+      const selo = join(dir, ".selo");
+      const file = join(selo, kind === "own" ? "" : "d", "components", "api.md");
+      // It compiles what the base branch holds, not the work.
+      writeFileSync(join(dir, "api", "build.cjs"), `const fs = require("fs"); fs.writeFileSync("built.txt", ""); if (fs.readFileSync("index.js", "utf8").includes("2")) { console.log("index.js(1,1): error TS1"); process.exit(2); }\n`);
+      writeFileSync(join(dir, ".gitignore"), "built.txt\n");
+      fx.git(dir, "add", ".");
+      fx.git(dir, "commit", "-q", "-m", "Build");
+      writeFileSync(file, readFileSync(file, "utf8").replace("node -e 0", "node build.cjs"));
+      fx.git(selo, "commit", "-q", "-am", "build command");
+      const wt = join(dir, ".claude", "worktrees", "bare");
+      fx.git(dir, "worktree", "add", "-q", wt, "-b", "bare", "refs/heads/main");
+      writeFileSync(join(wt, "api", "index.js"), "export default 2;\n");
+      fx.git(wt, "commit", "-q", "-am", "Two");
+      const entry = json(run(dir, "add", wt, "--base", "main"));
+      assert.equal(entry.companion ?? null, null);
+      writeFileSync(join(dir, "other.txt"), "o\n");
+      fx.git(dir, "add", "other.txt");
+      fx.git(dir, "commit", "-q", "-m", "Another work");
+      const out = landRun(dir, home, "bare", "--yes");
+      assert.equal(out.status, 8, out.stdout + out.stderr);
+      assert.ok(existsSync(join(wt, "api", "built.txt")));
+      assert.ok(!existsSync(join(dir, "api", "built.txt")), "the base checkout is never written");
+      assert.equal(fx.git(dir, "log", "-1", "--format=%s"), "Another work");
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
 test("detached: a companion conflict stops the landing before the project's commit, the entry failed", () =>
   withDetached(({ dir, selo, wt, g, land }) => {
     json(run(dir, "add", wt, "--base", "main"));

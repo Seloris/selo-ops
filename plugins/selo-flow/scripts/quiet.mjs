@@ -48,13 +48,14 @@ export function quiet(output, code) {
 }
 
 // Runs the command to its end: its code and what an agent needs of its output.
-async function run(command, seconds) {
+export async function run(command, seconds, cwd = process.cwd()) {
   const win = process.platform === "win32";
   // Its own process group off Windows, so the timeout kills the whole tree, not the shell alone.
-  const child = spawn(`(${command}) 2>&1`, { shell: bash ?? true, detached: !win, windowsHide: true });
+  const child = spawn(`(${command}) 2>&1`, { cwd, shell: bash ?? true, detached: !win, windowsHide: true });
   let output = "";
   for (const s of [child.stdout, child.stderr]) s.setEncoding("utf8").on("data", (d) => (output += d));
   let timedOut = false;
+  let timer;
   const code = await new Promise((done) => {
     child.on("error", (e) => {
       output = String(e.message);
@@ -62,7 +63,7 @@ async function run(command, seconds) {
     });
     child.on("close", (c) => done(timedOut ? 124 : (c ?? 1)));
     if (seconds)
-      setTimeout(() => {
+      timer = setTimeout(() => {
         timedOut = true;
         if (win) spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore" });
         else
@@ -74,6 +75,7 @@ async function run(command, seconds) {
         setTimeout(() => done(124), 2000).unref(); // a pipe some survivor holds never blocks the exit
       }, seconds * 1000).unref();
   });
+  clearTimeout(timer); // a caller that lives on never kills a pid used again
   if (timedOut) output += `\nerror: timed out after ${seconds} s`;
   return { code, text: quiet(output, code) };
 }

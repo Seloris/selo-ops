@@ -239,7 +239,7 @@ test("a detached project: root and home from the root, a sub-folder, the home it
     assert.equal(api.file, join(".selo", "components", "api.md"), "the team's api/CLAUDE.md is never read");
     assert.equal(api.missingFile, false);
     assert.equal(api.kind, "api");
-    assert.deepEqual(api.commands, { build: "b", test: "t" });
+    assert.deepEqual(api.commands, { build: "node -e 0", test: "t" });
     const wt = detachedWorktree(dir, "feature");
     assert.equal(findRoot(join(wt, "api")), wt);
     const w = readManifest(join(wt, "api"), { env: {} });

@@ -29,7 +29,7 @@ export const detachedProject = ({ manifest = "name: d\nchangelog: fragments\ncom
   mkdirSync(home);
   git(home, "init", "-q", "-b", "main");
   write(join(home, "selo.yaml"), manifest);
-  write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: b\n  test: t\n```\n");
+  write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: node -e 0\n  test: t\n```\n");
   write(join(home, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n");
   write(join(home, ".planning", "changelog.md"), "# Changelog\n");
   git(home, "add", ".");
@@ -91,7 +91,7 @@ export const sharedProject = ({ folder = "d", planning = null, manifest = `name:
   git(companion, "rm", "-rqf", "--ignore-unmatch", ".");
   const home = join(companion, folder);
   write(join(home, "selo.yaml"), manifest);
-  write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: b\n  test: t\n```\n");
+  write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: node -e 0\n  test: t\n```\n");
   const specs = planning === "project" ? dir : home;
   write(join(specs, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n");
   write(join(specs, ".planning", "changelog.md"), "# Changelog\n");
@@ -129,7 +129,7 @@ export const vaultProject = ({ folder = "d", planning = null, manifest = `name: 
   write(join(vault, "Artefacts", "other", "selo.yaml"), "name: other\ncomponents:\n  - {name: b, path: b}\n");
   const home = join(vault, "Artefacts", folder);
   write(join(home, "selo.yaml"), manifest);
-  write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: b\n  test: t\n```\n");
+  write(join(home, "components", "api.md"), "# api\n\n```component\nkind: api\ncommands:\n  build: node -e 0\n  test: t\n```\n");
   const specs = planning === "project" ? dir : home;
   write(join(specs, ".planning", "domain", "todo.md"), "# Todo\n\n## Rules\n\n- **BR-01** — A todo has a title.\n");
   write(join(specs, ".planning", "changelog.md"), "# Changelog\n");

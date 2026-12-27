@@ -12,7 +12,8 @@
 //       worktree: the base branch merged when it moved, the blueprint's delta checked, the branch squashed under the
 //       message (the file's first line the subject, the rest the body) and registered as `add` does; never lands. It
 //       squashes only once nothing is left to do; else it prints what is, and is run again after: exit 7 (`todo`), the
-//       `suites` of the work's components the merge changed, the `delta` still to apply (spec-check --merge's report;
+//       `suites` the merge made due (the `test` and `build` of the work's components it changed, the `build` of those a
+//       contract ties to what it changed), the `delta` still to apply (spec-check --merge's report;
 //       `ok` false: a line in conflict or missing), `message: missing`; exit 3, the merge's `conflicts` (the worktree left
 //       mid-merge, to resolve and `git add`) or `duplicates`; exit 5, `files` not committed; exit 1, the main checkout,
 //       a detached project (two commits: by hand), a message whose `Spec:` line is absent, pending or cites an unknown
@@ -39,7 +40,10 @@
 //       Merges the base branch into the worktree's branch (a conflict: exit 3, the files, the worktree left mid-merge
 //       to resolve and `git add`; run it again after), then squashes the branch again onto the base (`reset --soft` +
 //       one commit: the entry's subject and body, the ids `spec-check --renumber` moved renamed in its Spec: line, the
-//       note appended; the files it wrote staged) and registers it again as `add` does
+//       note appended; the files it wrote staged) and registers it again as `add` does. After a build that failed at
+//       its landing (`buildFailed`), the fix `git add`ed in the worktree joins the work's commit first
+//       (a new file in a component to build, not added: exit 5). A freed worktree's folder still there is made again,
+//       unless it holds a file neither git nor its ignore rules know: exit 5
 //   free {worktree}           the test queue (rules-under-test.md): its worktree and, detached, its
 //       companion's removed, both branches kept, the entry's `freedAt` set, so the main checkout can take the branch.
 //       Never forced: a file not committed (exit 5, `files`), a branch moved since its entry (4), a merge under way, a
@@ -76,6 +80,14 @@
 //       nothing else touched), the entry removed, the worktree unlocked
 //       (worktree-unlock.mjs) and removed, its branch deleted; a worktree with a live session, a lock kept or a refused
 //       remove is kept, said, not an error.
+//       The build check (`project` BR-79): when the base branch is no longer the commit the work was last built on
+//       (the entry's `builtOn`), after the checks and before the lock, the branch is resynced (as `resync`) and the
+//       `build` of each component it touches, and of those that consume the contract (`handoff`) of one, runs in its
+//       worktree, its packages installed and its `prepare` run first, a tracked file one of them rewrites put back; a
+//       tracked edit in the worktree, or an untracked file in a component to build: exit 5; a base that moved meanwhile: again. The result
+//       names them (`build`) and those with no build command (`noBuild`). A failure: the entry failed, the compiler's
+//       error its reason, `compile` {component, command, output} in the result, nothing landed of it, and the train goes
+//       on, a name whose branch holds the failed work's commit `skipped`; exit 8
 //       Prints a JSON array, one result per name tried; exit 3 conflict (duplicate ids included), 4 branch moved,
 //       5 dirty files, 6 missing entry, 1 any other error (a malformed fragment included).
 // A detached project (rules-detached.md): the worktree's companion (`{worktree}/.selo`, on the same branch)
@@ -93,12 +105,13 @@
 // the project's branch adds something too), and forgets stale companion worktree records first.
 // Prints the entry (list: the array) as JSON; exit 1 on an unknown worktree or a git error, 2 on bad arguments.
 import { execFileSync, execSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { keptFromSession, leaveBranch, placeBranch } from "./instance.mjs";
 import { companionBranchOf, findRoot, headBranch, HOME_RECORD, homeRecord, MANIFEST_FILE, readManifest, SELO_HOME, VAULT_DIR } from "./manifest.mjs";
+import { run as runQuiet } from "./quiet.mjs";
 import { isLive, normRoot, readSlots, seloDir, withLock } from "./slots.mjs";
 import { checkSpec, parseBlueprint, renumberLine, specPath } from "./spec-check.mjs";
 import { liveSession, normalize, worktreeUnlock } from "./worktree-unlock.mjs";
@@ -211,7 +224,7 @@ export const add = (path, options) => {
 const isElsewhere = (entry, top) => entry.path !== normRoot(top);
 
 // `kept`: the entry the main checkout keeps; `work`: the one whose commit this one rewrites (`workSha`).
-const register = (path, top, { base, blueprint, changelog }, kept = null, work = kept) => {
+const register = (path, top, { base, blueprint, changelog, keep = {} }, kept = null, work = kept) => {
   const branch = git(top, "branch", "--show-current");
   if (!branch) throw new Error(`${path} has no branch checked out`);
   if (branch === base) throw new Error(`${top} is the checkout of ${base}: register a worktree's branch`);
@@ -229,6 +242,9 @@ const register = (path, top, { base, blueprint, changelog }, kept = null, work =
     readyAt: kept?.readyAt ?? new Date().toISOString(),
     status: "ready",
     reason: null,
+    // The base commit the work was last built on: its own session's word; a rewritten commit was built by nobody.
+    builtOn: work ? (work.builtOn ?? null) : git(top, "merge-base", `refs/heads/${base}`, "HEAD"),
+    ...keep,
     ...(kept?.freedAt && { freedAt: kept.freedAt }),
     ...(work && { workSha: work.workSha ?? work.sha }),
   };
@@ -249,8 +265,12 @@ const register = (path, top, { base, blueprint, changelog }, kept = null, work =
   return lock(dir, () => {
     const old = existsSync(file(dir, entry.worktree)) ? read(dir, entry.worktree) : {};
     // The review asked for this very commit stays; a new commit asks its own.
-    const review = old.sha === entry.sha && old.review !== undefined ? { review: old.review } : {};
-    return write(dir, { ...entry, ...review, ...(cl.companion && { companion }), changelog: fromFragment ?? changelog ?? old.changelog ?? null, blueprint: blueprint ?? old.blueprint ?? null });
+    const isSame = old.sha === entry.sha;
+    const review = isSame && old.review !== undefined ? { review: old.review } : {};
+    // Registered again by its session, the commit a landing rewrote, or a work that did not compile there, is no better
+    // built: the next landing builds it.
+    const unbuilt = !work && (old.buildFailed || (isSame && old.workSha)) ? { builtOn: old.builtOn ?? null, ...(old.buildFailed && { buildFailed: true }), ...(isSame && old.workSha && { workSha: old.workSha }) } : {};
+    return write(dir, { ...entry, ...review, ...unbuilt, ...(cl.companion && { companion }), changelog: fromFragment ?? changelog ?? old.changelog ?? null, blueprint: blueprint ?? old.blueprint ?? null });
   });
 };
 
@@ -379,7 +399,7 @@ export const remove = (worktree, cwd = process.cwd()) => {
 };
 
 // land: step 4, from the checkout that holds the base branch. Each failed check is a LandError with its exit code.
-export const EXIT = { conflict: 3, moved: 4, dirty: 5, missing: 6, todo: 7 };
+export const EXIT = { conflict: 3, moved: 4, dirty: 5, missing: 6, todo: 7, build: 8 };
 class LandError extends Error {
   constructor(code, message, extra = {}) {
     super(message);
@@ -408,13 +428,13 @@ const companionHere = (top, cl) => (cl.companion && resolve(cl.companion.top) ==
 // The files Selo Ops writes in the checkout and never commits (`ticket` BR-01, `todo` BR-01, BR-05).
 const CARRIED = /(?:^|\/)\.planning\/(?:tickets\.json|todo\.md|ideas\.md)$/;
 
-// The files of a repository not committed, new ones included: `{file, change, unstaged}`, change modified, new or deleted.
+// The files of a repository not committed, new ones included: `{file, change, unstaged, isUntracked}`, change modified, new or deleted.
 const uncommitted = (repo) => {
   const out = tryGit(repo, "status", "--porcelain", "-z", "-uall", "--no-renames");
   if (out.status !== 0) throw new Error(out.stderr?.trim() || `git status failed in ${repo}`); // never read as clean
   return out.stdout.split("\0").filter(Boolean).map((l) => {
     const xy = l.slice(0, 2);
-    return { file: l.slice(3), change: xy === "??" || xy[0] === "A" ? "new" : xy.includes("D") ? "deleted" : "modified", unstaged: xy[1] !== " " };
+    return { file: l.slice(3), change: xy === "??" || xy[0] === "A" ? "new" : xy.includes("D") ? "deleted" : "modified", unstaged: xy[1] !== " ", isUntracked: xy === "??" };
   });
 };
 const unmergedIn = (s) => lines(git(s.repo, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=U")).map((f) => s.prefix + f);
@@ -525,11 +545,7 @@ const freeWorktree = (entry, top, cl, home) => {
   // Freed before, a process holding its folder then: what is left of it is no worktree any more.
   if (entry.freedAt && !isListed(top, wt)) dropLeftover(wt);
   if (!existsSync(wt) || (entry.freedAt && !isListed(top, wt))) {
-    try {
-      worktreeUnlock(wt, { cwd: top, home }); // a lock keeps git's record of a folder already gone
-    } catch {
-      // git no longer lists it
-    }
+    unlockGone(wt, top, home);
     forget();
     return freed();
   }
@@ -561,12 +577,40 @@ const freeWorktree = (entry, top, cl, home) => {
   return freed();
 };
 
+// A lock keeps git's record of a folder already gone.
+const unlockGone = (wt, top, home) => {
+  try {
+    worktreeUnlock(wt, { cwd: top, home });
+  } catch {
+    // git no longer lists it
+  }
+};
 const isListed = (repo, path) => lines(git(repo, "worktree", "list", "--porcelain")).some((l) => l.startsWith("worktree ") && normalize(l.slice(9)) === normalize(path));
 const dropLeftover = (path) => {
   try {
     rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   } catch {
     // still held: the next command on it tries again
+  }
+};
+
+// What a freed worktree's leftover holds beyond `branch` (a file edited or added there since), what git ignores aside.
+const unknownIn = (top, path, branch) => {
+  const index = join(git(top, "rev-parse", "--absolute-git-dir"), `selo-leftover-${process.pid}`);
+  const out = (...args) => {
+    const r = spawnSync("git", ["-c", "core.quotePath=false", `--work-tree=${path}`, ...args], { cwd: path, encoding: "utf8", env: { ...process.env, GIT_DIR: git(top, "rev-parse", "--absolute-git-dir"), GIT_INDEX_FILE: index } });
+    if (r.status !== 0 && args[0] !== "update-index") throw new Error(r.stderr.trim());
+    return lines(r.stdout);
+  };
+  try {
+    out("read-tree", `refs/heads/${branch}`);
+    out("update-index", "-q", "--refresh");
+    // Marked so, a .gitignore already deleted there is read from the index.
+    const ignores = out("ls-files", "--", "*.gitignore").filter((f) => !existsSync(join(path, f)));
+    if (ignores.length) out("update-index", "--skip-worktree", "--", ...ignores);
+    return [...out("diff-files", "--name-only", "--diff-filter=d"), ...out("ls-files", "-o", "--exclude-standard")];
+  } finally {
+    rmSync(index, { force: true });
   }
 };
 
@@ -595,10 +639,11 @@ export const restore = (name, { cwd = process.cwd() } = {}) => {
     const wt = entry.path;
     if (headBranch(top) === entry.branch) throw new Error(`${entry.branch} is under test in ${normRoot(top)}: its worktree is made again after the test`);
     if (tryGit(top, "rev-parse", "-q", "--verify", `refs/heads/${entry.branch}`).status !== 0) throw new Error(`the branch ${entry.branch} is gone`);
+    if (!existsSync(wt)) unlockGone(wt, top, claudeHome());
     tryGit(top, "worktree", "prune");
     const there = existsSync(join(wt, ".git")) && isListed(top, wt); // a leftover may hold its `.git` file still
     if (!there) {
-      if (existsSync(wt) && freedAt) rmSync(wt, { recursive: true, force: true }); // what `free` could not delete
+      if (existsSync(wt) && freedAt) refuseDirty(wt, unknownIn(top, wt, entry.branch).map((f) => ({ file: f, change: "modified" }))), rmSync(wt, { recursive: true, force: true }); // what `free` could not delete
       git(top, "worktree", "add", "-q", wt, entry.branch);
     }
     const manifest = findRoot(cwd) ? readManifest(cwd) : null;
@@ -817,14 +862,16 @@ export const prune = (cwd = process.cwd(), { dryRun = false } = {}) => {
 // resync: from the base checkout, the worktree's branch brought up to its base branch and squashed again (rules-landing.md,
 // Conflicts and Duplicate ids), git run in the worktree. A conflict leaves the worktree mid-merge: resolved and
 // `git add`ed there, then resync again concludes it.
-export const resync = async (name, { note, cwd = process.cwd() } = {}) => {
+// `keep`: fields the entry registered again keeps (a landing's own resync: its status, its rank).
+export const resync = async (name, { note, cwd = process.cwd(), keep } = {}) => {
   const top = git(cwd, "rev-parse", "--show-toplevel");
-  const entry = entryOf(top, name);
+  let entry = entryOf(top, name);
   // Under test: resynced where it is.
   if (headBranch(top) === entry.branch && isMain(top) && isElsewhere(entry, top)) return updateHere(entry, top, cwd, note);
   inBase(top, entry);
   const wt = entry.path;
-  if (!existsSync(wt)) await restore(name, { cwd }); // freed for a test, or removed
+  if (!existsSync(wt) || (entry.freedAt && !isListed(top, wt))) await restore(name, { cwd }); // freed for a test, or removed
+  if (entry.buildFailed) entry = await foldFix(entry, top, cwd);
   // A detached project: the companion's worktree too, every merge before any squash, so a conflict on either side
   // leaves both branches where a second run finds them (the entry's sha, or a merge concluded on it).
   // The note is selo's: never in a detached project's own commit, but under `planning: project` (BR-41), whose specs
@@ -836,7 +883,22 @@ export const resync = async (name, { note, cwd = process.cwd() } = {}) => {
   if (entry.companion) sides.push({ wt: join(wt, ".selo"), entry: companionEntry(entry, cl), note });
   const squashes = sides.map((s) => prepareResync(s.wt, s.entry, s.note));
   for (const squash of squashes) squash();
-  return register(wt, wt, { base: entry.baseBranch }, null, entry);
+  return register(wt, wt, { base: entry.baseBranch, keep }, null, entry);
+};
+
+// The fix of a build that failed at the landing, `git add`ed in the worktree: in the work's commit before any merge,
+// the entry following it, so that a conflict met next is concluded as any other. What was not added blocks, named: a
+// tracked edit, or a new file the build would read.
+const foldFix = async (entry, top, cwd) => {
+  const wt = entry.path;
+  if (midState(wt) || !git(wt, "rev-parse", "HEAD").startsWith(entry.sha)) return entry;
+  const { written } = renumberLog(wt);
+  const files = uncommitted(wt).filter((f) => !written.has(f.file));
+  const { root, build } = buildDue(entry, top, cwd, true);
+  refuseDirty(wt, files.filter((f) => f.unstaged && (!f.isUntracked || isUnder(f, wt, root, build))));
+  if (files.every((f) => f.isUntracked)) return entry;
+  git(wt, "commit", "-q", "--amend", "--no-edit");
+  return update(entry.worktree, { sha: git(wt, "rev-parse", "--short", "HEAD"), workSha: entry.workSha ?? entry.sha }, top);
 };
 
 // The ids and files spec-check --renumber logged: the Spec: line's renames, and the only edits staged here.
@@ -974,10 +1036,14 @@ export const finish = async (path, { message: messageFile, blueprint, changelog 
   const brought = syncBase(top, base);
   const files = lines(git(top, "diff", "--name-only", "--no-renames", `${base}...HEAD`));
   if (!files.length) throw new Error(`the branch adds nothing to ${manifest.baseBranch}`);
-  const pre = relative(top, root).replace(/\\/g, "/");
-  const holds = (c, list) => list.some((f) => f.startsWith(`${[pre, c.path].filter(Boolean).join("/")}/`));
-  const touched = manifest.components.filter((c) => holds(c, files));
-  const suites = touched.filter((c) => c.commands.test && holds(c, brought)).map((c) => ({ component: c.name, path: c.path, test: c.commands.test }));
+  const { holds, touched, scope } = scopeOf(manifest, relative(top, root), files);
+  const suites = scope
+    .map((c) => {
+      const isTest = touched.includes(c) && c.commands.test && holds(c, brought);
+      const isBuild = c.commands.build && [c, ...providersOf(manifest, c)].some((p) => holds(p, brought));
+      return { component: c.name, path: c.path, ...(isTest && { test: c.commands.test }), ...(isBuild && { build: c.commands.build }) };
+    })
+    .filter((c) => c.test || c.build);
   let delta = null;
   try {
     const duplicates = files
@@ -1112,11 +1178,97 @@ const vaultReady = (top) => {
 // and goes whole (the companion's commit carries selo's message); else kept as written.
 export const teamBody = (body) => (/^[ \t]*(?:Spec|Code):/m.test(body ?? "") ? "" : (body ?? ""));
 
+// ---- The build check of a landing (`project` BR-79) ----
+
+// The components whose contract `c` consumes: those it needs that hand one off.
+const providersOf = (manifest, c) => manifest.components.filter((p) => c.needs.includes(p.name) && p.handoff);
+
+// The components `files` (from the repository's top, the project at `pre` under it) touch, and `scope`, those to build:
+// them and the ones that consume their contract, in the manifest's order.
+const scopeOf = (manifest, pre, files) => {
+  const holds = (c, list) => {
+    const at = posix.join(pre.replace(/\\/g, "/"), c.path);
+    return list.some((f) => at === "." || f.startsWith(`${at}/`));
+  };
+  const touched = manifest.components.filter((c) => holds(c, files));
+  return { holds, touched, scope: manifest.components.filter((c) => touched.includes(c) || providersOf(manifest, c).some((p) => touched.includes(p))) };
+};
+
+// What the landing of `entry` still has to build, in its worktree (`root`: the project there), or null: the base branch is where the work was last built. `isMoved`: whatever that commit.
+// The worktree's manifest (a component the work adds), else the base checkout's: a detached project's worktree without
+// its companion holds none.
+const buildDue = (entry, top, cwd, isMoved = false) => {
+  const base = tipOf(top, entry.baseBranch);
+  // An entry registered before `builtOn` existed: the base commit its branch holds.
+  const builtOn = entry.builtOn === undefined ? tryGit(top, "merge-base", base, `refs/heads/${entry.branch}`).stdout.trim() : entry.builtOn;
+  const main = findRoot(cwd);
+  if (!main || (!isMoved && builtOn === base)) return null;
+  const pre = relative(top, main);
+  const root = resolve(entry.path, pre);
+  const { scope } = scopeOf(readManifest(findRoot(root) === root ? root : main), pre, entry.files);
+  return { root, build: scope.filter((c) => c.commands.build), noBuild: scope.filter((c) => !c.commands.build).map((c) => c.name) };
+};
+
+const BUILD_SECONDS = 30 * 60;
+
+// `f`, of `uncommitted(wt)`, lies in one of `components` of the project at `root`.
+const isUnder = (f, wt, root, components) =>
+  components.some((c) => {
+    const at = relative(wt, join(root, c.path)).replace(/\\/g, "/");
+    return !at || f.file.startsWith(`${at}/`);
+  });
+
+// The packages of a component behind its lockfile, or never installed. A linked node_modules is another checkout's.
+// shortcut: npm alone (`package-lock.json`); another package manager's component builds with what its worktree has. A
+// linked one behind the lockfile builds on that checkout's old packages and may fail falsely: install there, land again.
+const needsInstall = (dir) => {
+  const lockfile = join(dir, "package-lock.json");
+  const modules = join(dir, "node_modules");
+  if (!existsSync(lockfile)) return false;
+  if (!existsSync(modules)) return true;
+  if (lstatSync(modules).isSymbolicLink()) return false;
+  const done = join(modules, ".package-lock.json");
+  return !existsSync(done) || statSync(done).mtimeMs < statSync(lockfile).mtimeMs;
+};
+
+// The work brought onto the base branch as it is now, in its worktree, and built there: never in the base checkout. The
+// entry then says the base commit it was built on; a component that does not compile is a LandError.
+const compile = async (entry, top, cwd, seconds) => {
+  const next = await resync(entry.worktree, { cwd, keep: { status: "landing", readyAt: entry.readyAt } });
+  const wt = next.path;
+  const base = git(wt, "merge-base", `refs/heads/${next.baseBranch}`, "HEAD");
+  const { root, build } = buildDue(next, top, cwd, true);
+  refuseDirty(wt, uncommitted(wt).filter((f) => isUnder(f, wt, root, build))); // the build would read what does not land
+  // What lands is the work as committed: a tracked file a step rewrote goes back (all were clean: `resync`), so that a
+  // failed one never blocks the next try; one git ignores (a client just generated) stays.
+  const putBack = () => {
+    const rewritten = uncommitted(wt).filter((f) => f.change !== "new").map((f) => f.file);
+    if (rewritten.length) git(wt, "restore", "--", ...rewritten);
+  };
+  for (const c of build) {
+    const dir = join(root, c.path);
+    const step = async (command, what) => {
+      const { code, text } = await runQuiet(command, seconds, dir);
+      putBack();
+      if (code === 0) return;
+      const lines = text.split("\n").slice(1).map((l) => l.trim()).filter(Boolean);
+      const errors = lines.filter((l) => /\berror\b/i.test(l));
+      const said = (errors.length ? errors : lines).slice(0, 3).join(" · ").slice(0, 600);
+      throw new LandError("build", `${c.name} ${what} on ${next.baseBranch} ${base.slice(0, 7)}: ${said || `exit ${code}`}`, { compile: { component: c.name, command, output: text } });
+    };
+    if (needsInstall(dir)) await step("npm install --no-save", "does not install (npm install --no-save)");
+    if (c.commands.prepare) await step(c.commands.prepare, "does not prepare");
+    await step(c.commands.build, "does not compile");
+  }
+  await update(next.worktree, { builtOn: base }, top);
+  return build.map((c) => c.name);
+};
+
 // `chain` (a dry run of several names): per base branch, the commit the names checked before would leave.
 // A detached project's entry lands its companion's branch after the project's, in the base checkout's companion, its
 // message ending with `Code: {the project's commit}` (rules-detached.md); both sides are checked before
 // either commits, so a companion conflict stops the landing as a project conflict does.
-export const landOne = async (name, { yes = false, cwd = process.cwd(), home = claudeHome(), chain = {} } = {}) => {
+export const landOne = async (name, { yes = false, cwd = process.cwd(), home = claudeHome(), chain = {}, built = [], buildSeconds = BUILD_SECONDS } = {}) => {
   const top = git(cwd, "rev-parse", "--show-toplevel");
   const entry = findEntry(top, name);
   if (!entry) throw new LandError("missing", `no landing entry for ${name}`);
@@ -1133,30 +1285,51 @@ export const landOne = async (name, { yes = false, cwd = process.cwd(), home = c
   if (entry.companion && !cl.companion) throw new Error(`${name} has a companion's work, and this checkout is no detached project`);
   if (companion) sides.push(companion);
   const plan = { worktree: name, branch: entry.branch, sha: entry.sha, subject: entry.subject, body: entry.body, files: entry.files, land: hooks.map((h) => h.name), ...(companion && { companion: entry.companion }) };
+  const dueNow = (isMoved) => (sides.includes(project) ? buildDue(entry, top, cwd, isMoved) : null);
   const check = (s, base) => {
     if (s === companion && cl.companion.vault) vaultReady(s.top);
     if (s === companion) inBase(s.top, s.entry);
     return checkLanding(s.entry, s.top, s.cl, base);
   };
   if (!yes) {
+    const due = dueNow(chain[project.chainKey] !== undefined);
     for (const s of sides) {
       const base = chain[s.chainKey] ?? `refs/heads/${s.entry.baseBranch}`;
       const tree = check(s, base);
       // shortcut: the chained tree leaves the fragment unfolded; folding never conflicts, so the next checks hold.
       chain[s.chainKey] = git(s.top, "-c", "user.name=selo", "-c", "user.email=selo@localhost", "commit-tree", tree, "-p", base, "-p", `refs/heads/${s.entry.branch}`, "-m", `dry run: ${name}`);
     }
-    return { ...plan, action: "would land", checks: "ok" };
+    return { ...plan, action: "would land", checks: "ok", build: due?.build.map((c) => c.name) ?? [], noBuild: due?.noBuild ?? [] };
   }
   await setLanding(name, top);
+  const failWith = async (error, extra = {}) => {
+    await update(name, { status: "failed", reason: error.stderr?.toString().trim() || error.message, ...extra }, top);
+    throw error;
+  };
+  // Built outside the lock, so that no other landing waits for it; the lock checks that the base stayed there.
+  const due = dueNow();
+  if (due?.build.length) {
+    try {
+      inBase(top, entry);
+      for (const s of sides) check(s);
+      built = await compile(entry, top, cwd, buildSeconds);
+    } catch (e) {
+      await failWith(e, e.compile && { buildFailed: true });
+    }
+    return { noBuild: due.noBuild, ...(await landOne(name, { yes, cwd, home, built, buildSeconds })) };
+  }
   // The checks, the squash and the commit in one lock, so no other landing moves the base between them.
   // shortcut: a holder past the lock's stale time (a pre-commit hook over 10 min) can be stolen from; lengthen it if one bites.
   // A companion commit failing after the project's leaves the project's landed: the entry fails with both named and
   // keeps that commit (`landedCode`), so a second run lands the companion alone, its `Code:` that commit.
   let code = projectLanded ? (entry.landedCode ?? null) : null;
+  let isStale = false;
   const squash = () => {
     try {
       inBase(top, entry); // a test may have taken the checkout since
       for (const s of sides) check(s);
+      isStale = Boolean(dueNow()?.build.length);
+      if (isStale) return null; // the base moved since the build
     } catch (e) {
       return e;
     }
@@ -1174,17 +1347,16 @@ export const landOne = async (name, { yes = false, cwd = process.cwd(), home = c
     return error;
   };
   const error = await lock(landingsDir(top), squash);
-  if (error) {
-    await update(name, { status: "failed", reason: error.message, ...(code && !projectLanded && { landedCode: code }) }, top);
-    throw error;
-  }
+  if (error) await failWith(error, code && !projectLanded && { landedCode: code });
+  if (isStale) return landOne(name, { yes, cwd, home, buildSeconds });
   const commit = git(top, "rev-parse", "--short", "HEAD");
   const companionCommit = companion ? git(companion.top, "rev-parse", "--short", "HEAD") : null;
   await remove(name, top).catch(() => {}); // already pruned by another session: landed all the same
-  return { ...plan, action: "landed", checks: "ok", commit, ...(companion && { companionCommit }), worktreeRemoval: removeWorktree(entry, top, home, cl.companion?.top ?? null, entry.companion?.branch ?? cl.companion?.branch(entry.branch) ?? entry.branch) };
+  return { ...plan, action: "landed", checks: "ok", build: built, ...(due && { noBuild: due.noBuild }), commit, ...(companion && { companionCommit }), worktreeRemoval: removeWorktree(entry, top, home, cl.companion?.top ?? null, entry.companion?.branch ?? cl.companion?.branch(entry.branch) ?? entry.branch) };
 };
 
-// Several names land in order, after `prune`; the first failure stops the rest. A name prune removed (a dry run: would
+// Several names land in order, after `prune`; the first failure stops the rest, but a build's: only the names whose
+// branch holds the failed work's commit (as registered now, or by its session: `workSha`) wait for it. A name prune removed (a dry run: would
 // remove) is reported `pruned` and the train goes on. Results so far, the pruned entries, and the failure's exit code.
 export const land = async (names, options = {}) => {
   const results = [];
@@ -1195,20 +1367,29 @@ export const land = async (names, options = {}) => {
     process.stderr.write(`landing: prune skipped: ${e.message}\n`); // a stale entry is only noise: land anyway
   }
   const chain = {};
+  const broken = [];
+  const top = git(options.cwd ?? process.cwd(), "rev-parse", "--show-toplevel");
   for (const name of names) {
     const gone = pruned.find((p) => p.worktree === name || p.branch === name);
     if (gone) {
       results.push({ worktree: gone.worktree, action: "pruned", reason: gone.reason });
       continue;
     }
+    const entry = findEntry(top, name);
+    const held = entry && broken.find((b) => [b.sha, b.workSha].some((sha) => sha && tryGit(top, "merge-base", "--is-ancestor", sha, `refs/heads/${entry.branch}`).status === 0));
+    if (held) {
+      results.push({ worktree: entry.worktree, action: "skipped", reason: `its branch holds ${held.worktree}, whose build failed` });
+      continue;
+    }
     try {
       results.push(await landOne(name, { ...options, chain }));
     } catch (e) {
-      results.push({ worktree: name, action: "failed", reason: e.stderr?.toString().trim() || e.message, ...(e.conflicts && { conflicts: e.conflicts }), ...(e.duplicates && { duplicates: e.duplicates }) });
-      return { results, pruned, exitCode: e.exitCode ?? 1 };
+      results.push({ worktree: name, action: "failed", reason: e.stderr?.toString().trim() || e.message, ...(e.conflicts && { conflicts: e.conflicts }), ...(e.duplicates && { duplicates: e.duplicates }), ...(e.compile && { compile: e.compile }) });
+      if (!e.compile) return { results, pruned, exitCode: e.exitCode ?? 1 };
+      broken.push(entry);
     }
   }
-  return { results, pruned, exitCode: 0 };
+  return { results, pruned, exitCode: broken.length ? EXIT.build : 0 };
 };
 
 const usage = () => {
@@ -1236,7 +1417,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const { results, pruned, exitCode } = await land(names, { yes });
     for (const p of pruned) process.stderr.write(`landing: ${yes ? "pruned" : "would prune"} ${p.worktree} (${p.reason})\n`);
     process.stdout.write(JSON.stringify(results, null, 2) + "\n");
-    if (exitCode) process.stderr.write(`landing: ${results.at(-1).worktree}: ${results.at(-1).reason}\n`);
+    for (const r of results.filter((x) => ["failed", "skipped"].includes(x.action))) process.stderr.write(`landing: ${r.worktree}: ${r.reason}\n`);
     process.exit(exitCode);
   }
   if (command === "resync") {

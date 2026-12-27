@@ -28,7 +28,7 @@ const attached = () => {
   mkdirSync(dir);
   g(dir, "init", "-q", "-b", "main");
   put(join(dir, "selo.yaml"), "name: d\nchangelog: fragments\ncomponents:\n  - {name: api, path: api}\n");
-  put(join(dir, "api", "CLAUDE.md"), "```component\nkind: api\ncommands:\n  build: b\n  test: t\n```\n");
+  put(join(dir, "api", "CLAUDE.md"), "```component\nkind: api\ncommands:\n  build: node -e 0\n  test: t\n```\n");
   put(join(dir, "api", "index.js"), "export default 1;\n");
   put(join(dir, ".planning", "domain", "todo.md"), SHEET.replace(/- \*\*BR-02.*\n/, ""));
   put(join(dir, ".planning", "changelog.md"), "# Changelog\n");

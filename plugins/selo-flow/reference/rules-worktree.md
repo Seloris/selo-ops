@@ -14,7 +14,7 @@ The review, the full suites and the browser test run on the work with the base b
 
 1. the work is committed on the branch (with ` --single-commit`, its one commit: `rules-single-commit.md`), never merged over uncommitted;
 2. `git merge refs/heads/{baseBranch}` (a detached project: in both repositories); a conflict is resolved as `rules-landing.md` **Conflicts** says, read then;
-3. a component the merge changed and the work touches: its build and the work's tests again.
+3. a component the merge changed and the work touches: its build and the work's tests again; one that consumes a contract (`handoff`) the work or the merge changed: its build.
 
 What the checks find is fixed in commits of their own; the landing squashes them all. Not with ` --guided-review`: the work waits for the person uncommitted, and the landing alone syncs it. Nor on a branch under test (`rules-under-test.md`).
 

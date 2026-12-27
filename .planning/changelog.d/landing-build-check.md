@@ -1,0 +1,1 @@
+- Corrigé — Un merge ne laisse plus la branche de base avec un code qui ne compile pas : chaque travail est d'abord compilé avec ceux mergés avant lui. S'il ne compile plus, il est corrigé dans son worktree, ou passe en « Échec » avec l'erreur, et les autres continuent.
