@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.192 — 2026-12-27
+
+- Corrigé — Un merge ne laisse plus la branche de base avec un code qui ne compile pas : chaque travail est d'abord compilé avec ceux mergés avant lui. S'il ne compile plus, il est corrigé dans son worktree, ou passe en « Échec » avec l'erreur, et les autres continuent.
+
 ## 0.191 — 2026-12-27
 
 - Corrigé — L'interface se met de nouveau à jour avec le reste de l'application : elle restait en 0.189 alors que la 0.190 était installée, sans l'attente de l'instance ni le temps écoulé d'une session.
