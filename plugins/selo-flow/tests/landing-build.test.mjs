@@ -234,17 +234,28 @@ test("the prepare command runs before the build; a tracked file it rewrites is p
     assert.ok(t.builds().includes("prep/web"));
   }, { prepare: `node -e "require('fs').writeFileSync('uses.txt','Nope')"` }));
 
+// A fake npm first on the PATH: it records where it ran, and what npm writes when it succeeds.
+const withNpm = (t) => {
+  const bin = join(t.dir, "bin");
+  const npmLog = join(t.dir, "npm.log");
+  t.put(bin, "npm.cjs", `const fs = require("fs");
+fs.appendFileSync(${JSON.stringify(npmLog)}, process.cwd().slice(${t.dir.length + 1}).replace(/\\\\/g, "/") + ": " + process.argv.slice(2).join(" ") + "\\n");
+if (process.env.NPM_EXIT === "1") process.exit(1);
+fs.mkdirSync("node_modules", { recursive: true });
+fs.writeFileSync("node_modules/.package-lock.json", "{}");
+`);
+  t.put(bin, "npm.cmd", `@node "%~dp0npm.cjs" %*\r\n`);
+  writeFileSync(join(bin, "npm"), `#!/bin/sh\nexec node "$(dirname "$0")/npm.cjs" "$@"\n`, { mode: 0o755 });
+  const key = Object.keys(t.env).find((k) => k.toUpperCase() === "PATH");
+  t.env[key] = bin + delimiter + t.env[key];
+  return () => (existsSync(npmLog) ? readFileSync(npmLog, "utf8").split("\n").filter(Boolean) : []);
+};
+// At the repository's top, above every component, as an Nx workspace holds one for its apps.
+const LOCK = "package-lock.json";
+
 test("packages: installed when missing or older than the lockfile, never through a linked node_modules", () =>
   withProject((t) => {
-    // A fake npm first on the PATH: it says where it ran.
-    const bin = join(t.dir, "bin");
-    const npmLog = join(t.dir, "npm.log");
-    t.put(bin, "npm.cjs", `require("fs").appendFileSync(${JSON.stringify(npmLog)}, process.argv.slice(2).join(" ") + "\\n"); process.exit(Number(process.env.NPM_EXIT || 0));`);
-    t.put(bin, "npm.cmd", `@node "%~dp0npm.cjs" %*\r\n`);
-    writeFileSync(join(bin, "npm"), `#!/bin/sh\nexec node "$(dirname "$0")/npm.cjs" "$@"\n`, { mode: 0o755 });
-    const key = Object.keys(t.env).find((k) => k.toUpperCase() === "PATH");
-    t.env[key] = bin + delimiter + t.env[key];
-    const installs = () => (existsSync(npmLog) ? readFileSync(npmLog, "utf8").split("\n").filter(Boolean) : []);
+    const installs = withNpm(t);
     t.commit(t.main, "web/package-lock.json", "{}\n");
 
     t.work("first", { "web/new.txt": "n\n" });
@@ -252,18 +263,126 @@ test("packages: installed when missing or older than the lockfile, never through
     t.env.NPM_EXIT = "1";
     const failed = t.run("land", "first", "--yes");
     assert.equal(failed.status, 8, failed.stderr);
-    assert.match(failed.json[0].reason, /npm install/);
+    assert.match(failed.json[0].reason, /npm install --no-save in web\)/);
     t.env.NPM_EXIT = "0";
     assert.equal(t.run("land", "first", "--yes").status, 0);
-    assert.deepEqual(installs(), ["install --no-save", "install --no-save"]);
+    assert.deepEqual(installs(), ["first/web: install --no-save", "first/web: install --no-save"]);
 
     const linked = t.work("linked", { "web/newer.txt": "n\n" });
-    mkdirSync(join(t.dir, "shared"));
+    t.put(t.dir, "shared/dep/index.js", "dep");
     symlinkSync(join(t.dir, "shared"), join(linked, "web", "node_modules"), "junction");
     t.commit(t.main, "b.txt", "b\n");
-    assert.equal(t.run("land", "linked", "--yes").status, 0);
+    const out = t.run("land", "linked", "--yes");
+    assert.equal(out.status, 0, out.stderr);
     assert.equal(installs().length, 2);
+    assert.equal(out.json[0].worktreeRemoval, "removed: worktree and branch");
+    assert.equal(readFileSync(join(t.dir, "shared/dep/index.js"), "utf8"), "dep", "the worktree removed, not what it links to");
   }));
+
+test("packages: a lockfile above the components installs there, once for all of them", () =>
+  withProject((t) => {
+    const installs = withNpm(t);
+    t.commit(t.main, LOCK, "{}\n");
+    t.work("both", { "web/new.txt": "n\n", "desk/new.txt": "n\n" });
+    t.commit(t.main, "a.txt", "a\n");
+    const out = t.run("land", "both", "--yes");
+    assert.equal(out.status, 0, out.stderr);
+    assert.deepEqual(t.builds(), ["both/web", "both/desk"]);
+    assert.deepEqual(installs(), ["both: install --no-save"]);
+  }));
+
+test("packages: a worktree made again takes the base checkout's, no install; its build and its removal leave them whole", () =>
+  withProject((t) => {
+    const installs = withNpm(t);
+    // The build reads a package and writes in node_modules, as the tools' caches do.
+    t.commit(t.main, "web/use.mjs", `import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+if (readFileSync("../node_modules/dep/index.js", "utf8") !== "dep") process.exit(3);
+writeFileSync("../node_modules/dep/index.js", "rewritten");
+appendFileSync("../node_modules/@x/lib/index.js", " built");
+`);
+    t.commit(t.main, "lib/index.js", "main");
+    t.commit(t.main, LOCK, "{}\n");
+    t.put(t.main, "node_modules/dep/index.js", "dep");
+    mkdirSync(join(t.main, "node_modules/@x"));
+    symlinkSync(join(t.main, "lib"), join(t.main, "node_modules/@x/lib"), "junction");
+    t.put(t.main, "node_modules/.package-lock.json", "{}");
+
+    const wt = t.work("again", { "web/new.txt": "n\n" });
+    assert.equal(t.run("free", "again").status, 0);
+    assert.ok(!existsSync(wt));
+    t.commit(t.main, "a.txt", "a\n");
+    const out = t.run("land", "again", "--yes");
+    assert.equal(out.status, 0, out.stderr);
+    assert.deepEqual(installs(), []);
+    assert.equal(out.json[0].worktreeRemoval, "removed: worktree and branch");
+    assert.ok(!existsSync(wt), "a workspace's link, its target gone first, leaves no folder behind");
+    assert.equal(readFileSync(join(t.main, "node_modules/dep/index.js"), "utf8"), "dep");
+    assert.equal(readFileSync(join(t.main, "lib/index.js"), "utf8"), "main");
+    assert.equal(t.git(t.main, "status", "--porcelain"), "");
+
+    // A work that changes the dependencies installs its own.
+    t.work("deps", { "web/newer.txt": "n\n", [LOCK]: "{ }\n" });
+    t.commit(t.main, "b.txt", "b\n");
+    t.env.NPM_EXIT = "1";
+    assert.equal(t.run("land", "deps", "--yes").status, 8);
+    assert.deepEqual(installs(), ["deps: install --no-save"]);
+  }, { web: "node build.mjs && node use.mjs" }));
+
+// npm itself, offline: what an install would have generated in the worktree is there, from the worktree's own files.
+test("packages: the project's own install scripts run after the copy; one that fails is named, and run again by the next landing", () =>
+  withProject((t) => {
+    t.env.npm_config_offline = "true";
+    t.env.npm_config_update_notifier = "false";
+    t.commit(t.main, ".gitignore", "dist/\nnode_modules/\ngen.txt\n");
+    t.commit(t.main, "gen.js", `const fs = require("fs");
+const from = fs.readFileSync("schema.txt", "utf8");
+if (from === "bad") { console.log("error: schema.txt is bad"); process.exit(3); }
+fs.writeFileSync("gen.txt", from);
+`);
+    t.commit(t.main, "schema.txt", "main");
+    t.commit(t.main, "lib/schema.txt", "main lib");
+    t.commit(t.main, "lib/package.json", JSON.stringify({ name: "@x/lib", version: "1.0.0", scripts: { postinstall: "node ../gen.js" } }));
+    t.commit(t.main, "package.json", JSON.stringify({ name: "root", version: "1.0.0", private: true, workspaces: ["lib"], scripts: { prepare: "node gen.js" } }));
+    t.commit(t.main, "web/use.mjs", `import { appendFileSync, readFileSync } from "node:fs";
+appendFileSync(process.env.BUILD_LOG + ".gen", readFileSync("../gen.txt", "utf8") + "," + readFileSync("../lib/gen.txt", "utf8"));
+`);
+    const installed = spawnSync("npm install", { cwd: t.main, encoding: "utf8", env: t.env, shell: true });
+    assert.equal(installed.status, 0, installed.stderr);
+    t.git(t.main, "add", ".");
+    t.git(t.main, "commit", "-q", "-m", "chore: lockfile");
+    assert.equal(readFileSync(join(t.main, "lib/gen.txt"), "utf8"), "main lib");
+
+    const wt = t.work("gen", { "web/new.txt": "n\n", "schema.txt": "bad", "lib/schema.txt": "work lib" });
+    t.commit(t.main, "a.txt", "a\n");
+    const failed = t.run("land", "gen", "--yes");
+    assert.equal(failed.status, 8, failed.stderr);
+    assert.match(failed.json[0].reason, /^web does not install \(npm run prepare in \.\) on main [0-9a-f]{7}: error: schema\.txt is bad/);
+    assert.deepEqual(t.builds(), []);
+
+    t.put(wt, "schema.txt", "work");
+    t.git(wt, "add", ".");
+    assert.equal(t.run("resync", "gen").status, 0);
+    const out = t.run("land", "gen", "--yes");
+    assert.equal(out.status, 0, out.stderr);
+    assert.equal(readFileSync(join(t.dir, "builds.log.gen"), "utf8"), "work,work lib");
+    assert.equal(readFileSync(join(t.main, "gen.txt"), "utf8"), "main", "the base checkout's stay");
+    assert.equal(readFileSync(join(t.main, "lib/gen.txt"), "utf8"), "main lib");
+  }, { web: "node build.mjs && node use.mjs" }));
+
+test("packages: a worktree whose own are up to date builds with them", () =>
+  withProject((t) => {
+    const installs = withNpm(t);
+    t.commit(t.main, LOCK, "{}\n");
+    t.put(t.main, "node_modules/.package-lock.json", "{}");
+    t.put(t.main, "node_modules/dep/index.js", "base");
+    const wt = t.work("own", { "web/new.txt": "n\n" });
+    t.put(wt, "node_modules/dep/index.js", "own");
+    t.put(wt, "node_modules/.package-lock.json", "{}");
+    t.commit(t.main, "a.txt", "a\n");
+    assert.equal(t.run("land", "own", "--yes").status, 8);
+    assert.deepEqual(installs(), []);
+    assert.equal(readFileSync(join(wt, "node_modules/dep/index.js"), "utf8"), "own");
+  }, { web: 'node -e "process.exit(2)"' }));
 
 test("finish: the merge of the base branch makes the builds due too, a contract's consumers included", () =>
   withProject((t) => {

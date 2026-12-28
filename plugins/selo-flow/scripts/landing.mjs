@@ -83,7 +83,8 @@
 //       The build check (`project` BR-79): when the base branch is no longer the commit the work was last built on
 //       (the entry's `builtOn`), after the checks and before the lock, the branch is resynced (as `resync`) and the
 //       `build` of each component it touches, and of those that consume the contract (`handoff`) of one, runs in its
-//       worktree, its packages installed and its `prepare` run first, a tracked file one of them rewrites put back; a
+//       worktree, its packages brought first when they are behind (packages.mjs: the base checkout's copied and the
+//       project's own install scripts run, else `npm install`), then its `prepare` run, a tracked file one of them rewrites put back; a
 //       tracked edit in the worktree, or an untracked file in a component to build: exit 5; a base that moved meanwhile: again. The result
 //       names them (`build`) and those with no build command (`noBuild`). A failure: the entry failed, the compiler's
 //       error its reason, `compile` {component, command, output} in the result, nothing landed of it, and the train goes
@@ -105,12 +106,13 @@
 // the project's branch adds something too), and forgets stale companion worktree records first.
 // Prints the entry (list: the array) as JSON; exit 1 on an unknown worktree or a git error, 2 on bad arguments.
 import { execFileSync, execSync, spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { keptFromSession, leaveBranch, placeBranch } from "./instance.mjs";
 import { companionBranchOf, findRoot, headBranch, HOME_RECORD, homeRecord, MANIFEST_FILE, readManifest, SELO_HOME, VAULT_DIR } from "./manifest.mjs";
+import { isBehind, keepPackages, packagesDir, projectScripts, reusePackages } from "./packages.mjs";
 import { run as runQuiet } from "./quiet.mjs";
 import { isLive, normRoot, readSlots, seloDir, withLock } from "./slots.mjs";
 import { checkSpec, parseBlueprint, renumberLine, specPath } from "./spec-check.mjs";
@@ -615,11 +617,11 @@ const unknownIn = (top, path, branch) => {
 };
 
 // `git worktree remove`, never forced. Git forgets the worktree even when Windows holds one of its files: what is left
-// of its folder, checked clean before, is then deleted, or left to `restore` when it is still held.
+// of its folder, checked clean before, is then deleted, or left to `restore` when it is still held. It also leaves, and
+// says nothing, a link in node_modules whose target it deleted first (a workspace's package).
 const dropWorktree = (repo, path) => {
   const rm = tryGit(repo, "worktree", "remove", path);
-  if (rm.status === 0) return;
-  if (isListed(repo, path)) throw new Error(rm.stderr.trim());
+  if (rm.status !== 0 && isListed(repo, path)) throw new Error(rm.stderr.trim());
   dropLeftover(path);
 };
 
@@ -1113,6 +1115,7 @@ const removeWorktree = (entry, top, home, companionTop = null, cbranch = entry.b
   }
   const rm = tryGit(top, "worktree", "remove", entry.path);
   if (rm.status !== 0) return `kept: ${rm.stderr.trim()}`;
+  dropLeftover(entry.path); // as in dropWorktree
   const br = tryGit(top, "branch", "-D", entry.branch);
   return (br.status === 0 ? "removed: worktree and branch" : `worktree removed, branch kept: ${br.stderr.trim()}`) + companionBranch();
 };
@@ -1218,19 +1221,6 @@ const isUnder = (f, wt, root, components) =>
     return !at || f.file.startsWith(`${at}/`);
   });
 
-// The packages of a component behind its lockfile, or never installed. A linked node_modules is another checkout's.
-// shortcut: npm alone (`package-lock.json`); another package manager's component builds with what its worktree has. A
-// linked one behind the lockfile builds on that checkout's old packages and may fail falsely: install there, land again.
-const needsInstall = (dir) => {
-  const lockfile = join(dir, "package-lock.json");
-  const modules = join(dir, "node_modules");
-  if (!existsSync(lockfile)) return false;
-  if (!existsSync(modules)) return true;
-  if (lstatSync(modules).isSymbolicLink()) return false;
-  const done = join(modules, ".package-lock.json");
-  return !existsSync(done) || statSync(done).mtimeMs < statSync(lockfile).mtimeMs;
-};
-
 // The work brought onto the base branch as it is now, in its worktree, and built there: never in the base checkout. The
 // entry then says the base commit it was built on; a component that does not compile is a LandError.
 const compile = async (entry, top, cwd, seconds) => {
@@ -1245,18 +1235,28 @@ const compile = async (entry, top, cwd, seconds) => {
     const rewritten = uncommitted(wt).filter((f) => f.change !== "new").map((f) => f.file);
     if (rewritten.length) git(wt, "restore", "--", ...rewritten);
   };
+  const provided = new Set(); // the lockfiles' folders whose packages this check brought: once for all their components
   for (const c of build) {
     const dir = join(root, c.path);
-    const step = async (command, what) => {
-      const { code, text } = await runQuiet(command, seconds, dir);
+    const step = async (command, what, at = dir) => {
+      const { code, text } = await runQuiet(command, seconds, at);
       putBack();
       if (code === 0) return;
       const lines = text.split("\n").slice(1).map((l) => l.trim()).filter(Boolean);
-      const errors = lines.filter((l) => /\berror\b/i.test(l));
+      const errors = lines.filter((l) => /\berror\b/i.test(l) && !/^npm error/i.test(l)); // npm's own say less than what it ran
       const said = (errors.length ? errors : lines).slice(0, 3).join(" · ").slice(0, 600);
       throw new LandError("build", `${c.name} ${what} on ${next.baseBranch} ${base.slice(0, 7)}: ${said || `exit ${code}`}`, { compile: { component: c.name, command, output: text } });
     };
-    if (needsInstall(dir)) await step("npm install --no-save", "does not install (npm install --no-save)");
+    const packages = packagesDir(dir, wt);
+    if (packages && !provided.has(packages) && isBehind(packages)) {
+      const at = relative(wt, packages);
+      const install = (command) => step(command, `does not install (${command} in ${at.replace(/\\/g, "/") || "."})`, packages);
+      if (await reusePackages(join(top, at), packages, top, wt)) {
+        for (const command of projectScripts(packages)) await install(command);
+        keepPackages(packages); // a script that failed: brought and run again by the next check
+      } else await install("npm install --no-save");
+      provided.add(packages);
+    }
     if (c.commands.prepare) await step(c.commands.prepare, "does not prepare");
     await step(c.commands.build, "does not compile");
   }

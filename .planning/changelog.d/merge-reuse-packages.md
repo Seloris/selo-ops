@@ -1,0 +1,1 @@
+- Corrigé — Un merge vérifié dans un worktree recréé ne réinstalle plus les paquets npm quand les dépendances n'ont pas changé : il reprend ceux du checkout principal, sans jamais y toucher. Dans un monorepo Nx, il trouve maintenant ces paquets au lieu d'échouer.
