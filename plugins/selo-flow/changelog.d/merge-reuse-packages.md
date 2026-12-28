@@ -1,9 +1,0 @@
-minor: a landing's build check reuses the base checkout's packages (Selo Ops #324)
-
-On an Nx workspace, the build check of a worktree freed then made again built without packages and failed: the lockfile was looked for in the component's folder alone, and an Nx workspace holds it above its apps. The session had to run `npm ci` by hand.
-
-- **The lockfile is looked for from the component's folder up**, never out of the worktree, and its packages are brought once for the components that share it (`scripts/packages.mjs`, `rules-landing.md`, **The build check**).
-- **A worktree with no packages, and the base checkout's lockfile, gets a copy of that checkout's packages**, no install: 10 to 14 s against 16 to 19 s for `npm install` with a warm cache, on an Nx and Angular workspace of 49,000 files on Windows. A copy, not links: linked packages took 0.3 s and built, but whatever a build, a generator or a later install writes inside one would be written in the base checkout. The workspace's own packages are linked to the worktree's, the tools' caches left out; a copy cut short is deleted, never completed by npm, and one that a program holds or another landing is making stops the landing with its reason. A base checkout where an `npm install` is at work is not copied.
-- **The project's own install scripts still run**, in the worktree, after the copy (its workspaces' and the root's `preinstall`, `install`, `postinstall`, `prepare`): what they generate and git ignores is there for the build. What a dependency's script generated in `node_modules` from the project's files is the base checkout's: generate it in the component's `prepare`.
-- `npm install --no-save` runs only when the dependencies changed or the base checkout has nothing to reuse, in the lockfile's folder.
-- A worktree's folder no longer stays behind after its removal: git left there, without a word, the link to a workspace's package whose target it had deleted first.
