@@ -1421,6 +1421,9 @@
           "landingRelease": {
             "$ref": "#/components/schemas/LandingRelease"
           },
+          "hasEnded": {
+            "type": "boolean"
+          },
           "question": {
             "type": [
               "string",
@@ -1761,6 +1764,7 @@
           "landingVersion",
           "landingWorks",
           "landingRelease",
+          "hasEnded",
           "question",
           "permissionTool",
           "waits",
@@ -3095,6 +3099,9 @@
           "landingRelease": {
             "$ref": "#/components/schemas/LandingRelease"
           },
+          "hasEnded": {
+            "type": "boolean"
+          },
           "question": {
             "type": [
               "string",
@@ -3521,6 +3528,7 @@
           "landingVersion",
           "landingWorks",
           "landingRelease",
+          "hasEnded",
           "question",
           "permissionTool",
           "waits",
@@ -10299,6 +10307,9 @@
           "isTestQueueOn": {
             "type": "boolean"
           },
+          "isAutoArchiveOn": {
+            "type": "boolean"
+          },
           "choice": {
             "type": "string",
             "enum": [
@@ -10327,6 +10338,7 @@
           "effective",
           "outputStyle",
           "isTestQueueOn",
+          "isAutoArchiveOn",
           "choice",
           "warning"
         ]
@@ -10558,6 +10570,15 @@
             ]
           },
           "SELO_TEST_QUEUE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "on"
+            ]
+          },
+          "SELO_AUTO_ARCHIVE": {
             "type": [
               "string",
               "null"
@@ -14374,7 +14395,7 @@
     },
     "/v1/sessions/{id}/consulted": {
       "put": {
-        "summary": "Record that the person consulted this run of the session in « Job done »; a child its parent named in a worktree is then archived on the watch's next tick (`session` BR-40)",
+        "summary": "Record that the person consulted this run of the session; a child its parent named in a worktree and « Job done », or a merged session of a project that archives them, is then archived on the watch's next tick (`session` BR-40, BR-119)",
         "parameters": [
           {
             "schema": {

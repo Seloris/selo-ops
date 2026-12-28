@@ -2,7 +2,7 @@ import { join } from "node:path";
 import express from "express";
 import type { Database } from "./db/client.js";
 import { agentToolsRoutes } from "./features/agent-tools/agent-tools.routes.js";
-import { createAgentToolService } from "./features/agent-tools/agent-tools.service.js";
+import { autoArchivedOf, createAgentToolService } from "./features/agent-tools/agent-tools.service.js";
 import { attachmentsRoutes } from "./features/attachments/attachments.routes.js";
 import { createAttachmentService } from "./features/attachments/attachments.service.js";
 import { bugsRoutes } from "./features/bugs/bugs.routes.js";
@@ -105,7 +105,7 @@ import { EDITOR_KEY, editorOf } from "./features/settings/settings.models.js";
 import { DEV_AGENT_EVENTS_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
-import { GUIDED_BODY_MAX, isLive, type SessionsResponse } from "./features/sessions/sessions.schema.js";
+import { GUIDED_BODY_MAX, isLive, type Session, type SessionsResponse } from "./features/sessions/sessions.schema.js";
 import { createSessionService, guidedHoldsOf, WORKTREE_ROOT, worktreeKeyOf, type StopPoll } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
 import { remoteRoutes } from "./features/remote/remote.routes.js";
@@ -292,6 +292,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const instanceWaits = createInstanceWaits({ reader: instanceReader, tool: instanceTool });
   const onBase = createOnBaseReader({ landings: sessionLandings, opsExport, clock });
   const sessionSteps = createSessionStepRepository(db);
+  const consultations = createSessionConsultationRepository(db);
   const sessions = createSessionService({
     onBase,
     mergedSteps: async (ids) => new Set((await sessionSteps.list(ids)).flatMap((r) => (r.step === "merged" ? [r.sessionId] : []))),
@@ -307,7 +308,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     instanceWaits,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
     archives: createSessionArchiveRepository(db),
-    consultations: createSessionConsultationRepository(db),
+    consultations,
     notes: sessionNotes,
     names: sessionNames,
     stops: sessionStops,
@@ -655,6 +656,16 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the
   // sessions per tick for the pushes, the orchestrators' events (`session` BR-42), the bug monitor (`bug-monitor` BR-02,
   // BR-03) and the children done (BR-40).
+  const pinnedIds = async () => new Set((await push.readChoice()).flagged);
+  // `session` BR-119, `settings` BR-42: read off the list first, so that a tick with nothing merged reads no project's file.
+  const mergedToArchive = async (list: Session[]) => {
+    const merged = autoArchivedOf(list, await pinnedIds(), new Map((await consultations.list()).map((c) => [c.sessionId, c.runId])));
+    const holders = merged.length === 0 ? [] : projects.projectIdsHolding(merged.map((s) => s.folder));
+    const on = new Set([...new Set(holders)].filter((id) => id !== null && settings.isAutoArchiveOn(id)));
+    return merged.filter((_, i) => on.has(holders[i] ?? null));
+  };
+  // `session` BR-59: in this order, so that a message whose send starts meanwhile is seen on its way.
+  const isMessaged = async (id: string) => (await replyQueue.list(id)).length > 0 || replyQueue.isReplying(id);
   const watch = () => {
     const pushes = push.watch();
     // `dev-agent` BR-15: its rotation is the person's reset (BR-06).
@@ -691,7 +702,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
         await questionSheets.tick({ list, all });
         await replyQueue.tick(all);
         await monitor.tick(list, changed);
-        await sessions.archiveDoneChildren(list.sessions);
+        await sessions.archiveDoneChildren(list.sessions, isMessaged);
+        // After the events, so that a work chained after a session goes to its dev agent first (`session` BR-71).
+        await sessions.archiveMerged(list.sessions, mergedToArchive, isMessaged);
         // `ticket` BR-27, `session` BR-91: the sessions waiting for a ticket attached, its sessions' steps kept, with the board shut.
         await tickets.attachTick(list.sessions);
       },

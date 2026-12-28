@@ -236,6 +236,8 @@ export const projectSettingsSchema = z
     outputStyle: z.object({ value: valueSchema, inherited: z.string() }),
     // `settings` BR-41: « File de test », the project's file alone, whatever the user file holds.
     isTestQueueOn: z.boolean(),
+    // `settings` BR-42: « Archivage des sessions mergées », the project's file alone too.
+    isAutoArchiveOn: z.boolean(),
     // `settings` BR-34: « Revue », read from the effective « Relecture du code », never stored.
     choice: z.enum([...CHOICE_IDS, "custom"]),
     // `settings` BR-10: `not_ignored` while the file exists and git does not ignore it; null otherwise.
@@ -262,6 +264,8 @@ export const projectSettingChangesSchema = z
     outputStyle: flowChange(OUTPUT_STYLES),
     // `settings` BR-41: null is « Non », the key removed.
     SELO_TEST_QUEUE: z.literal("on").nullable().optional(),
+    // `settings` BR-42: null is « Non », the key removed.
+    SELO_AUTO_ARCHIVE: z.literal("on").nullable().optional(),
   })
   .meta({ id: "ProjectSeloSettingChanges" });
 

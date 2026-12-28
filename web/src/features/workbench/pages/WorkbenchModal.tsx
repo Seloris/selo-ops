@@ -28,7 +28,7 @@ import { buildFileTree, orderedFiles } from "../../sessions/ui/fileTree.ts";
 import { GRIP_COLUMN, MIN_PANEL_WIDTH, PANEL_WIDTH_STEP, clampPanelWidth, parsePanelWidth } from "../../sessions/ui/panelWidth.ts";
 import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
 import { uploadAttachment } from "../../sessions/data/uploadAttachment.ts";
-import { modelSentOf, parsePrefs, PREFS_KEY, recetteOf, type LaunchRequest, type NewSessionForm } from "../../sessions/ui/newSession.ts";
+import { modelSentOf, parsePrefs, PREFS_KEY, recetteOf, sessionsOfProject, type LaunchRequest, type NewSessionForm } from "../../sessions/ui/newSession.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { useProjectSettingsQuery, useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { launchModelsOf } from "../../settings/ui/launchModels.ts";
@@ -362,8 +362,9 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             onError: (error) => showToast(t("workbench.launch.failed", { reason: queueErrorText(codeOf(error), error.message) }), "danger"),
           }),
         );
-  // `workbench` FR-51: the project's merged sessions (`session` BR-58), archived at once, no confirmation.
-  const merged = mergedSessionsOf(sessions.data?.sessions.filter((s) => s.projectId === projectId) ?? [], flags.isPinned);
+  // `workbench` FR-51: the project's merged sessions (`session` BR-58), archived at once, no confirmation; a landing may be
+  // among the older archived.
+  const merged = mergedSessionsOf(sessionsOfProject(knownSessions ?? sessions.data?.sessions ?? [], projects.data?.projects ?? [], projectId), flags.isPinned);
   // FR-25, FR-77: each queue's fold, kept over a change of segment, never stored; « File de merge » folds again once it is
   // no longer shown.
   const waiting = waitingOf(entries);

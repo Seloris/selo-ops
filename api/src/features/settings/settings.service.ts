@@ -48,6 +48,8 @@ export interface SettingsService {
   isTestQueueOn(projectId: string): boolean;
   // `project` BR-56: the same, a file that cannot be read said, so that no merge is started on a guess.
   testQueueOf(projectId: string): "on" | "off" | "unreadable";
+  // `settings` BR-42: a file that cannot be read reads off.
+  isAutoArchiveOn(projectId: string): boolean;
   saveProject(projectId: string, changes: ProjectSettingChanges): Promise<ProjectSettings>;
 }
 
@@ -55,6 +57,7 @@ type Env = Record<string, unknown>;
 // `settings` BR-41: the first selo-flow whose `landing.mjs` frees a worktree and puts the main checkout on its branch.
 export const MIN_TEST_QUEUE_PLUGIN = "3.28.0";
 const isTestQueueIn = (read: SettingsRead) => envOf(read)?.SELO_TEST_QUEUE === "on";
+const isAutoArchiveIn = (read: SettingsRead) => envOf(read)?.SELO_AUTO_ARCHIVE === "on";
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const envOf = (read: SettingsRead) => (read.state === "ok" ? (read.root.env as Env | undefined) : undefined);
 // `settings` BR-02: as the file holds them, a value of another type shown as JSON.
@@ -249,6 +252,7 @@ export function createSettingsService({
       effective,
       outputStyle: { value: outputStyleOf(read), inherited: outputStyleOf(user) || "default" },
       isTestQueueOn: isTestQueueIn(read),
+      isAutoArchiveOn: isAutoArchiveIn(read),
       choice: choiceOf(effective),
       warning: null,
     };
@@ -298,6 +302,13 @@ export function createSettingsService({
     },
     isTestQueueOn: (projectId) => testQueueOf(projectId) === "on",
     testQueueOf,
+    isAutoArchiveOn: (projectId) => {
+      try {
+        return isAutoArchiveIn(projectFile(projectId).read());
+      } catch {
+        return false;
+      }
+    },
     // `settings` BR-33, BR-34: a choice's « Relecture du code » first, the keys given over it; SELO_MODE and the former « Merge
     // automatique » converted on the save that writes the file, the latter cleared by any save not refused (« Hérité »
     // included: the person's choice).

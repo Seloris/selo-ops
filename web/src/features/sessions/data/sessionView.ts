@@ -193,15 +193,15 @@ const isMergedBy = (s: Session, landing: Session) => landing.landingWorks.some((
 const isEnded = (s: Session) => stateOf(s) === "job-done" || stateOf(s) === "turn-ended";
 
 // `session` BR-58: the merged sessions the archive of a merge takes (sessions-live FR-144 with `landing`, workbench FR-51
-// without): a landing ended so, and each session it landed whose worktree reads « Mergé » (BR-63: its entry gone and its
+// without): a landing ended so, and each session landed by one that had ended (`hasEnded`: stopped or archived since or
+// not) whose worktree reads « Mergé » (BR-63: its entry gone and its
 // landing's work merged, never one only removed from the queue), each one ended itself, neither archived nor pinned.
 export function mergedSessionsOf(sessions: readonly Session[], isPinned: (s: Session) => boolean, landing?: Session): Session[] {
   const byId = new Map(sessions.map((s) => [s.id, s]));
-  const endedLanding = (s: Session | undefined) => s !== undefined && s.isLanding && isEnded(s);
   const isMerged = (s: Session) => {
     if (s.isLanding) return isEnded(s);
     const by = s.landedBy === null ? undefined : byId.get(s.landedBy);
-    return by !== undefined && s.landingEntry === null && endedLanding(by) && isMergedBy(s, by);
+    return by !== undefined && s.landingEntry === null && by.isLanding && by.hasEnded && isMergedBy(s, by);
   };
   const inScope = (s: Session) => landing === undefined || s.id === landing.id || s.landedBy === landing.id;
   // `session` BR-110: an archive would drop a launched review, one being prepared included.

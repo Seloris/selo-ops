@@ -27,6 +27,7 @@ import {
   canStartUnder,
   parsePrefs,
   projectOfFolder,
+  sessionsOfProject,
   shownCommandOf,
   withoutExchange,
   sendsAttachments,
@@ -334,6 +335,14 @@ describe("projectOfFolder (sessions-live FR-43)", () => {
 
   it("does not take a sibling folder sharing the root's start", () => {
     expect(projectOfFolder("C:/WS/ops-old", [ops])).toBeNull();
+  });
+
+  // « Archiver les sessions mergées » never showed: a session's `projectId` is its repository, a project's id a key.
+  it("gives a project's sessions by their folder, a removed worktree's included, whatever their `projectId` (`workbench` FR-51)", () => {
+    const at = (folder: string) => ({ folder, projectId: "C:/WS/ops/.git" }) as Session;
+    const sessions = [at("C:/WS/ops"), at("C:/WS/ops/.claude/worktrees/gone"), at("C:/WS/webapp-factory")];
+    expect(sessionsOfProject(sessions, [factory, ops], "ops")).toEqual(sessions.slice(0, 2));
+    expect(sessionsOfProject(sessions, [], "ops")).toEqual([]);
   });
 });
 

@@ -345,6 +345,9 @@ export const sessionSchema = z
     landingWorks: z.array(landingWorkSchema),
     // sessions-live FR-158: a release train's release commit (`session` BR-56), once its commits hold it; null otherwise.
     landingRelease: landingReleaseSchema.nullable(),
+    // `session` BR-58: ended in « Job done » or « Tour terminé », even once a stop of Selo Ops, its archive's included, made it
+    // « Arrêtée »: tells a landing that ended from one that failed or was stopped midway.
+    hasEnded: z.boolean(),
     question: z.string().nullable(),
     // `awaiting-permission` only: the oldest wait's readable line, else the shell command to allow, else the tool's name;
     // null when neither names one.
@@ -797,7 +800,7 @@ registry.registerPath({
 registry.registerPath({
   method: "put",
   path: "/v1/sessions/{id}/consulted",
-  summary: "Record that the person consulted this run of the session in « Job done »; a child its parent named in a worktree is then archived on the watch's next tick (`session` BR-40)",
+  summary: "Record that the person consulted this run of the session; a child its parent named in a worktree and « Job done », or a merged session of a project that archives them, is then archived on the watch's next tick (`session` BR-40, BR-119)",
   request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: consultBodySchema } } } },
   responses: {
     204: { description: "Recorded" },

@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionArchives, sessionConsultations, sessionLandings, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
+import { appSettings } from "../../src/features/settings/settings.table.js";
 import { sessionsListSchema, type SessionRow as Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionSteps } from "../../src/features/tickets/tickets.table.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
@@ -268,6 +269,23 @@ describe("sub-sessions", () => {
       expect(ctx.stops).toEqual(["bg-1234"]);
       expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, stoppedAt: ctx.clock.now(), isBeforeReply: false, reason: null }]);
       expect((await listed(LAUNCHED_SESSION_ID))?.isArchived).toBe(true);
+    });
+
+    it("keeps listed a consulted child holding a queued message, the message kept", async () => {
+      // Arrange: the quota holds the send.
+      const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+      move(file, "job-done");
+      await consult(file.current!.id);
+      await ctx.db.insert(appSettings).values({ key: "queuedReplies", value: { [LAUNCHED_SESSION_ID]: [{ id: "0b9d6f2e-3c1a-4e57-8a0f-6d2b9c4e1a73", prompt: "Et le filtre ?", attachments: [], queuedAt: ctx.clock.now().toISOString() }] } });
+      ctx.clock.set("2025-12-31T00:00:00.000Z");
+      ctx.answerUsage(() => Promise.resolve({ fiveHour: { utilization: 95, resetsAt: "2025-12-31T01:00:00.000Z" }, sevenDay: null }));
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+      expect(ctx.stops).toEqual([]);
     });
 
     it("keeps listed a consulted child done on the base checkout, until the person archives it (#287)", async () => {

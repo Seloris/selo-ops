@@ -92,6 +92,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     landingVersion: null,
     landingWorks: [],
     landingRelease: null,
+    hasEnded: false,
     question: null,
     permissionTool: null,
     waits: [],
@@ -1206,7 +1207,7 @@ describe("mergedSessionsOf (`session` BR-58)", () => {
   const ids = (list: Session[]) => list.map((s) => s.id);
   const agent = buildSession({ id: "agent", isDevAgent: true, isOrchestrator: true, state: "turn-ended" });
   const merged = (sessionId: string, worktree = sessionId) => ({ worktree, sessionId, step: "merged" as const, commit: null, reason: null });
-  const train = buildSession({ id: "train", isLanding: true, parentId: "agent", state: "job-done", landingWorks: [merged("first"), merged("second")] });
+  const train = buildSession({ id: "train", isLanding: true, parentId: "agent", state: "job-done", hasEnded: true, landingWorks: [merged("first"), merged("second")] });
   const first = buildSession({ id: "first", landedBy: "train", state: "job-done" });
   const second = buildSession({ id: "second", landedBy: "train", state: "turn-ended" });
 
@@ -1232,9 +1233,18 @@ describe("mergedSessionsOf (`session` BR-58)", () => {
   it("keeps a landed session whose entry is still « Prêt » or « Échec », or whose landing has not ended", () => {
     expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "ready", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] } }], notPinned))).toEqual(["train"]);
     expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "failed", isHeld: false, sha: "a1b2c3d", review: null, isReviewUnreadable: false, isInGuidedReview: false, isAwaitingTest: false, untestedMigrations: [] } }], notPinned))).toEqual(["train"]);
-    expect(mergedSessionsOf([{ ...train, state: "working" }, first], notPinned)).toEqual([]);
-    expect(mergedSessionsOf([{ ...train, state: "stopped" }, first], notPinned)).toEqual([]);
+    expect(mergedSessionsOf([{ ...train, state: "working", hasEnded: false }, first], notPinned)).toEqual([]);
+    expect(mergedSessionsOf([{ ...train, state: "stopped", hasEnded: false }, first], notPinned)).toEqual([]);
     expect(mergedSessionsOf([buildSession({ landedBy: "gone", state: "job-done" })], notPinned)).toEqual([]);
+  });
+
+  it("takes a merged work whose landing had ended before its archive stopped it, unarchived since or not", () => {
+    const stopped = { ...train, state: "stopped" as const, isStopped: true };
+    for (const isArchived of [true, false]) expect(ids(mergedSessionsOf([{ ...stopped, isArchived }, first], notPinned))).toEqual(["first"]);
+  });
+
+  it("keeps a work whose landing failed or was stopped midway, archived or not", () => {
+    for (const isArchived of [true, false]) expect(mergedSessionsOf([{ ...train, state: "stopped", hasEnded: false, isArchived }, first], notPinned)).toEqual([]);
   });
 
   it("never takes a work only removed from the queue (BR-63), its worktree's merge read too", () => {
@@ -1245,7 +1255,7 @@ describe("mergedSessionsOf (`session` BR-58)", () => {
   });
 
   it("scopes the detail's to its landing", () => {
-    const other = buildSession({ id: "other", isLanding: true, state: "job-done", landingWorks: [merged("third")] });
+    const other = buildSession({ id: "other", isLanding: true, state: "job-done", hasEnded: true, landingWorks: [merged("third")] });
     const sessions = [train, first, other, buildSession({ id: "third", landedBy: "other", state: "job-done" })];
     expect(ids(mergedSessionsOf(sessions, notPinned, other))).toEqual(["other", "third"]);
     expect(ids(mergedSessionsOf(sessions, notPinned))).toEqual(["train", "first", "other", "third"]);

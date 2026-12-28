@@ -5,9 +5,9 @@ import type { Session } from "./sessionView.ts";
 
 type Shown = { id: string; runId: string };
 
-// sessions-live FR-111, `session` BR-40: once the person leaves a detail that showed a child's run in « Job done » (closed,
-// another session opened, the page left), that run is consulted; the watch archives the child on its next tick. A failed
-// call is dropped: the child stays listed, for the person to archive.
+// sessions-live FR-111, `session` BR-40: once the person leaves a detail that showed such a run (`doneRunOf`; closed,
+// another session opened, the page left), that run is consulted; the watch archives the session on its next tick. A failed
+// call is dropped: it stays listed, for the person to archive.
 export function useConsultOnLeave(selectedId: string | null, selected: Session | null) {
   const shown = useRef<Shown | null>(null);
   const pending = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);

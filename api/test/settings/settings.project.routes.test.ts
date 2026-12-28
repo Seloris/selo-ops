@@ -531,6 +531,27 @@ describe("project settings routes", () => {
     });
   });
 
+  // `settings` BR-42.
+  it("turns « Archivage des sessions mergées » on, then off, in the project's file alone, off by default whatever the user file holds", async () => {
+    // Arrange
+    ctx.settings.write(JSON.stringify({ env: { SELO_AUTO_ARCHIVE: "on" } }));
+    writeLocal(JSON.stringify({ env: { MINE: "1" } }));
+
+    // Act
+    const before = await read();
+    const on = await save({ SELO_AUTO_ARCHIVE: "on" });
+    const held = localJson();
+    const other = await save({ SELO_REVIEW: "always" });
+    const off = await save({ SELO_AUTO_ARCHIVE: null, SELO_REVIEW: null });
+    const wrong = await save({ SELO_AUTO_ARCHIVE: "yes" });
+
+    // Assert
+    expect([before, on.body, other.body, off.body].map((b) => projectSettingsSchema.parse(b).isAutoArchiveOn)).toEqual([false, true, true, false]);
+    expect(held).toEqual({ env: { MINE: "1", SELO_AUTO_ARCHIVE: "on" } });
+    expect(localJson()).toEqual({ env: { MINE: "1" } });
+    expect(wrong.status).toBe(400);
+  });
+
   // `settings` BR-41.
   describe("« File de test »", () => {
     const install = (version: string) => ctx.seed.plugins(JSON.stringify({ plugins: { "selo-flow@selo": [{ installPath: "C:/selo-flow", version, scope: "user" }] } }));

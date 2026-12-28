@@ -100,7 +100,7 @@ describe("uncommittedText", () => {
   });
 });
 
-const own = (values: Values, value: string | null = null, isTestQueueOn = false) => ({ values, outputStyle: { value, inherited: "default" }, isTestQueueOn });
+const own = (values: Values, value: string | null = null, isTestQueueOn = false, isAutoArchiveOn = false) => ({ values, outputStyle: { value, inherited: "default" }, isTestQueueOn, isAutoArchiveOn });
 
 describe("localSettingsLine", () => {
   it("names « Verbosité des agents » among what the file sets (settings BR-38)", () => {
@@ -112,6 +112,11 @@ describe("localSettingsLine", () => {
   it("counts and names « File de test » once it is on (settings BR-41)", () => {
     expect(changedCount(own(NONE, null, true))).toBe(1);
     expect(localSettingsLine({ isPresent: true, isIgnored: null }, own({ ...NONE, SELO_MERGE: "ask" }, null, true), false).text).toBe("2 réglages posés : Merge, File de test");
+  });
+
+  it("counts and names « Archivage des sessions mergées » once it is on (settings BR-42)", () => {
+    expect(changedCount(own(NONE, null, false, true))).toBe(1);
+    expect(localSettingsLine({ isPresent: true, isIgnored: null }, own(NONE, null, true, true), false).text).toBe("2 réglages posés : File de test, Archivage des sessions mergées");
   });
 
   it("says an absent file leaves everything inherited", () => {
@@ -162,10 +167,10 @@ describe("changedCount and flowHeadText", () => {
     expect(changedCount(own({ ...NONE, SELO_COMMITS: "ask", SELO_TARGET: "develop" }))).toBe(2);
   });
 
-  it("heads « Réglages avancés » with its twelve settings, and the changed ones when there are", () => {
-    expect(flowHeadText(0)).toBe("Réglages avancés · 12");
-    expect(flowHeadText(1)).toBe("Réglages avancés · 12 · 1 changé");
-    expect(flowHeadText(2)).toBe("Réglages avancés · 12 · 2 changés");
+  it("heads « Réglages avancés » with its thirteen settings, and the changed ones when there are", () => {
+    expect(flowHeadText(0)).toBe("Réglages avancés · 13");
+    expect(flowHeadText(1)).toBe("Réglages avancés · 13 · 1 changé");
+    expect(flowHeadText(2)).toBe("Réglages avancés · 13 · 2 changés");
   });
 });
 

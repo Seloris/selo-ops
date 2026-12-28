@@ -445,7 +445,7 @@ export const DEAD_RUN_MS = 10 * 60_000;
 const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 
 // What the export, a status file or a launch gives of a session; the list adds the rest.
-type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "researchQuestion" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "guidedReview" | "guidedLaunch" | "launchedReview" | "quotaWait" | "instanceWait" | LandingFields | FollowFields>;
+type ListedSession = Omit<Session, "note" | "name" | "title" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "researchQuestion" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | "review" | "guidedReview" | "guidedLaunch" | "launchedReview" | "quotaWait" | "instanceWait" | "hasEnded" | LandingFields | FollowFields>;
 
 // `session` BR-103: `since` counts only while the session's turn runs, whatever its transcript lacks (a process killed).
 const workedFields = (worked: WorkedTime | null | undefined, isTurnRunning: boolean): Pick<Session, "workedMs" | "workingSince"> => ({
@@ -1242,6 +1242,36 @@ export function createSessionService({
     return (s: Pick<Session, "isArchived" | "archivedAt">) => s.isArchived && s.archivedAt !== null && Date.parse(s.archivedAt) < cutoff;
   };
 
+  // `session` BR-40, BR-119: the sessions a launch named a parent for, and those with one of these not archived yet.
+  const namedChildrenOf = async (list: Session[]) => {
+    const named = (await parents.list()).filter((p) => p.how === "named");
+    // A named child holds the session whose launch named it (`session_parents`), not the one it shows under.
+    const notArchived = new Set(list.filter((c) => !c.isArchived).map((c) => c.id));
+    return { namedIds: new Set(named.map((p) => p.sessionId)), openParents: new Set(named.filter((p) => notArchived.has(p.sessionId)).map((p) => p.parentId)) };
+  };
+  // `session` BR-40, BR-119: the sessions of the tick's list `eligibleOf` gives, archived by Selo Ops itself one by one, a
+  // failure logged, the others going on. `isMessaged`: a message queued for the session or on its way, lost by an archive.
+  const archiveByItself = async (list: Session[], eligibleOf: (list: Session[]) => Promise<Session[]>, isMessaged: (id: string) => Promise<boolean>): Promise<void> => {
+    for (const s of await eligibleOf(list)) await archiveOneByItself(s, async () => (await eligibleOf((await service.list()).sessions)).some((e) => e.id === s.id && e.runId === s.runId), isMessaged);
+  };
+  const archiveOneByItself = async (s: Session, isStillEligible: () => Promise<boolean>, isMessaged: (id: string) => Promise<boolean>): Promise<void> => {
+    try {
+      // The list's own turn still holds the export it read (`oncePerTurn`): the checks below need it as it is now.
+      await nextTurn();
+      // A stop hides the run's phase: one stopped before its « Job done » stays.
+      if (s.isStopped && !opsExport.read().sessions.some((f) => f.sessionId === s.id && currentOf(f)?.phase === "job-done")) return;
+      // The earlier archives take time: a session at work again, pinned, unarchived or on a new run since the list is left.
+      if (!(await isStillEligible())) return;
+      // Asked last: the queue sends its messages without the tick waiting for them.
+      if ((await isMessaged(s.id)) || replying.has(s.id)) return;
+      await service.archive(s.id);
+    } catch (error) {
+      console.error(`session ${s.id} not archived:`, error instanceof AppError ? `${error.code} ${error.message}` : error);
+      // Any other failure (another stop of it in flight, a file locked for a moment) is tried again at the next tick.
+      if (error instanceof AppError && STOP_FAILURES.has(error.code)) await updateLeftListed(leaveListed({ [s.id]: s.runId }));
+    }
+  };
+
   const service = {
     // `question-sheet` BR-13: the list, the sheets' discussions left out: what everything but their own sheet and their
     // messages reads.
@@ -1561,6 +1591,7 @@ export function createSessionService({
           // Filled once every session's state is known (`offered`).
           guidedLaunch: null,
           launchedReview: null,
+          hasEnded: false,
           isClosed: isClosedOf(session),
           quotaWait,
           instanceWait,
@@ -1803,7 +1834,9 @@ export function createSessionService({
       for (const s of followedSessions) {
         const isMerged = isLandingMerged(s);
         if (isMerged) pendingWorks.newlyMerged.push(s.id);
-        shownSessions.push({ ...s, ...(isMerged ? { pendingWork: null, isClosed: s.pendingWork === "ended" } : {}), ...(await offered(s)) });
+        const file = fileOf.get(s.id);
+        const phase = s.isStopped && file !== undefined ? currentOf(file)?.phase : s.state;
+        shownSessions.push({ ...s, ...(isMerged ? { pendingWork: null, isClosed: s.pendingWork === "ended" } : {}), hasEnded: phase === "job-done" || phase === "turn-ended", ...(await offered(s)) });
       }
       if (pendingWorks.newlyMerged.length > 0) await saveWorks((kept) => withMerged(kept, pendingWorks.newlyMerged));
       quotaWaits.seen(shownSessions);
@@ -2008,42 +2041,40 @@ export function createSessionService({
     // other children. An orchestrator, the only session with events queued (BR-41, BR-42), waits on its children: never
     // archived here, so that its queue is kept and sent; a child with named children not archived waits for them (an
     // « Action suivante » or embedded one, never archived here, holds none).
-    async archiveDoneChildren(list: Session[]): Promise<void> {
+    async archiveDoneChildren(list: Session[], isMessaged: (id: string) => Promise<boolean>): Promise<void> {
       // Migration path: before this store an unarchive left no trace, so a child shown stopped may be one unarchived, stopped
       // by its archive: it stays listed. One whose archive stopped nothing (its process ended, or its landing had stopped it)
       // reads as one stuck by a restart, and is archived once more.
-      const { runs: leftListed } = await updateLeftListed((left) =>
+      await updateLeftListed((left) =>
         left.isSeeded ? left : { isSeeded: true, runs: { ...Object.fromEntries(list.filter((s) => s.isStopped && !s.isArchived && s.parentId !== null).map((s) => [s.id, s.runId])), ...left.runs } },
       );
-      // A child Selo Ops stopped (BR-26) left « Job done » for « Arrêtée » on that same run: it waits on as in « Job done ».
-      // One whose review waits (BR-93) stays, so that the person still validates it; one outside a worktree (on the base
-      // branch, or any checkout not a worktree) stays until « Archiver », its work landed by no entry whose end would say so.
-      const done = list.filter((s) => (s.state === "job-done" || (s.state === "stopped" && s.isStopped)) && !s.isArchived && s.parentId !== null && !s.isOrchestrator && s.worktreeState !== null && s.landingEntry === null && s.pendingWork === null && !isReviewPending(s) && (s.launchedReview === null || (s.launchedReview.state === "sent" && s.launchedReview.isMerged)) && leftListed[s.id] !== s.runId);
-      if (done.length === 0) return;
-      const consulted = new Map((await consultations.list()).map((c) => [c.sessionId, c.runId]));
-      const waiting = done.filter((s) => consulted.get(s.id) === s.runId);
-      if (waiting.length === 0) return;
-      const named = (await parents.list()).filter((p) => p.how === "named");
-      const namedIds = new Set(named.map((p) => p.sessionId));
-      // A named child holds the session whose launch named it (`session_parents`), not the one it shows under.
-      const notArchived = new Set(list.filter((c) => !c.isArchived).map((c) => c.id));
-      const openParents = new Set(named.filter((p) => notArchived.has(p.sessionId)).map((p) => p.parentId));
-      for (const s of waiting) {
-        if (!namedIds.has(s.id) || openParents.has(s.id)) continue;
-        try {
-          // The list's own turn still holds the export it read (`oncePerTurn`): the checks below need it as it is now.
-          await nextTurn();
-          // A stop hides the run's phase: one stopped before its « Job done » stays.
-          if (s.isStopped && !opsExport.read().sessions.some((f) => f.sessionId === s.id && currentOf(f)?.phase === "job-done")) continue;
-          // A reply since the list started a new run: never stopped nor archived for the run it no longer is.
-          if ((await findSession(s.id)).runId !== s.runId) continue;
-          await service.archive(s.id);
-        } catch (error) {
-          console.error(`child ${s.id} not archived:`, error instanceof AppError ? `${error.code} ${error.message}` : error);
-          // Any other failure (another stop of it in flight, a file locked for a moment) is tried again at the next tick.
-          if (error instanceof AppError && STOP_FAILURES.has(error.code)) await updateLeftListed(leaveListed({ [s.id]: s.runId }));
-        }
-      }
+      const eligibleOf = async (now: Session[]) => {
+        // A child Selo Ops stopped (BR-26) left « Job done » for « Arrêtée » on that same run: it waits on as in « Job done ».
+        // One whose review waits (BR-93) stays, so that the person still validates it; one outside a worktree (on the base
+        // branch, or any checkout not a worktree) stays until « Archiver », its work landed by no entry whose end would say so.
+        const { runs: leftListed } = await updateLeftListed((left) => left);
+        const done = now.filter((s) => (s.state === "job-done" || (s.state === "stopped" && s.isStopped)) && !s.isArchived && s.parentId !== null && !s.isOrchestrator && s.worktreeState !== null && s.landingEntry === null && s.pendingWork === null && !isReviewPending(s) && (s.launchedReview === null || (s.launchedReview.state === "sent" && s.launchedReview.isMerged)) && leftListed[s.id] !== s.runId);
+        if (done.length === 0) return [];
+        const consulted = new Map((await consultations.list()).map((c) => [c.sessionId, c.runId]));
+        const waiting = done.filter((s) => consulted.get(s.id) === s.runId);
+        if (waiting.length === 0) return [];
+        const { namedIds, openParents } = await namedChildrenOf(now);
+        return waiting.filter((s) => namedIds.has(s.id) && !openParents.has(s.id));
+      };
+      await archiveByItself(list, eligibleOf, isMessaged);
+    },
+
+    // `session` BR-119: on the watch's tick, after the children done, the merged sessions `mergedOf` gives of a list; a run
+    // left listed never, as BR-40.
+    async archiveMerged(list: Session[], mergedOf: (list: Session[]) => Promise<Session[]>, isMessaged: (id: string) => Promise<boolean>): Promise<void> {
+      const eligibleOf = async (now: Session[]) => {
+        const merged = await mergedOf(now);
+        if (merged.length === 0) return [];
+        const { runs: leftListed } = await updateLeftListed((left) => left);
+        const { openParents } = await namedChildrenOf(now);
+        return merged.filter((s) => leftListed[s.id] !== s.runId && !openParents.has(s.id));
+      };
+      await archiveByItself(list, eligibleOf, isMessaged);
     },
 
     // sessions-live FR-111, `session` BR-40: the person left the detail of a session that showed this run in « Job done ».

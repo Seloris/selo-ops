@@ -1480,7 +1480,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Record that the person consulted this run of the session in « Job done »; a child its parent named in a worktree is then archived on the watch's next tick (`session` BR-40) */
+        /** Record that the person consulted this run of the session; a child its parent named in a worktree and « Job done », or a merged session of a project that archives them, is then archived on the watch's next tick (`session` BR-40, BR-119) */
         put: {
             parameters: {
                 query?: never;
@@ -13893,6 +13893,7 @@ export interface components {
             } | null;
             landingWorks: components["schemas"]["LandingWork"][];
             landingRelease: components["schemas"]["LandingRelease"];
+            hasEnded: boolean;
             question: string | null;
             permissionTool: string | null;
             waits: components["schemas"]["SessionWait"][];
@@ -14231,6 +14232,7 @@ export interface components {
             } | null;
             landingWorks: components["schemas"]["LandingWork"][];
             landingRelease: components["schemas"]["LandingRelease"];
+            hasEnded: boolean;
             question: string | null;
             permissionTool: string | null;
             waits: components["schemas"]["SessionWait"][];
@@ -15699,6 +15701,7 @@ export interface components {
                 inherited: string;
             };
             isTestQueueOn: boolean;
+            isAutoArchiveOn: boolean;
             /** @enum {string} */
             choice: "functional" | "functionalDev" | "custom";
             /** @enum {string|null} */
@@ -15751,6 +15754,8 @@ export interface components {
             outputStyle?: "default" | "Concise" | "Explanatory" | null;
             /** @enum {string|null} */
             SELO_TEST_QUEUE?: "on" | null;
+            /** @enum {string|null} */
+            SELO_AUTO_ARCHIVE?: "on" | null;
         };
         SeloSettingChanges: {
             /** @enum {string|null} */

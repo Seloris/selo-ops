@@ -12,7 +12,7 @@ import { cut, heldArgsOf, heldIdOf, type HeldWork, type OrchestratorEvents } fro
 import type { ReplyQueue } from "../sessions/sessions.queue.js";
 import type { SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Session } from "../sessions/sessions.schema.js";
-import { WORKTREE_ROOT, type SessionService } from "../sessions/sessions.service.js";
+import { worktreeNameOf, type SessionService } from "../sessions/sessions.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import type { StoredTicket, TicketView } from "../tickets/tickets.schema.js";
 import { FICHE_OF, type TicketService } from "../tickets/tickets.service.js";
@@ -63,22 +63,38 @@ const answerOf = ({ id, status, title, stall }: TicketView) => ({ id, status, ti
 
 // `session` BR-58: a session ended in « Job done » or « Tour terminé ».
 const isEnded = (s: Session) => s.state === "job-done" || s.state === "turn-ended";
-// `session` BR-58, as web's `mergedSessionsOf`: the landings ended so, and the works they landed whose worktree reads
-// « Mergé » (BR-63), each ended itself, neither archived nor pinned (a dev agent and the bug monitor always pinned), the works first;
+const isMergedBy = (s: Session, landing: Session) => landing.landingWorks.some((w) => isMergedWorkOf(w, s));
+const isMergedWorkOf = (w: Session["landingWorks"][number], s: Session) => w.step === "merged" && (w.sessionId === s.id || w.worktree === worktreeNameOf(s.folder));
+// `session` BR-58, as web's `mergedSessionsOf`: the landings ended so, and the works landed by one that had ended (`hasEnded`:
+// stopped or archived since or not) whose worktree reads « Mergé » (BR-63), each ended itself, neither archived nor pinned
+// (a dev agent and the bug monitor always pinned), the works first;
 // `session` BR-110: none whose launched guided review an archive would drop.
 export function mergedSessionsOf(sessions: readonly Session[], pinnedIds: ReadonlySet<string>): Session[] {
   const byId = new Map(sessions.map((s) => [s.id, s]));
-  const endedLanding = (s: Session | undefined) => s !== undefined && s.isLanding && isEnded(s);
-  const worktreeOf = (s: Session) => WORKTREE_ROOT.exec(s.folder.replace(/\\/g, "/"))?.[0].split("/").pop() ?? null;
-  const isLandedMerged = (s: Session, landing: Session) => landing.landingWorks.some((w) => w.step === "merged" && (w.sessionId === s.id || w.worktree === worktreeOf(s)));
   const isMerged = (s: Session) => {
     if (s.isLanding) return isEnded(s);
     const landing = s.landedBy === null ? undefined : byId.get(s.landedBy);
-    return landing !== undefined && s.landingEntry === null && endedLanding(landing) && isLandedMerged(s, landing);
+    return landing !== undefined && s.landingEntry === null && landing.isLanding && landing.hasEnded && isMergedBy(s, landing);
   };
   const isUnderReview = (s: Session) => s.launchedReview !== null && s.launchedReview.state !== "sent";
   const merged = sessions.filter((s) => isMerged(s) && isEnded(s) && !isUnderReview(s) && !s.isArchived && !s.isDevAgent && !s.isBugMonitor && !pinnedIds.has(s.id));
   return [...merged.filter((s) => !s.isLanding), ...merged.filter((s) => s.isLanding)];
+}
+// `session` BR-119: those Selo Ops archives by itself: a landing only once every work it lands is merged, no orchestrator
+// (its children's events still reach it, BR-40) nor a session with another work not merged (BR-117) or a question; one the
+// person wrote to since its merge only once they consulted that run (`consultedRuns`, session id → run id).
+export function autoArchivedOf(sessions: readonly Session[], pinnedIds: ReadonlySet<string>, consultedRuns: ReadonlyMap<string, string>): Session[] {
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  // Its run's last prompt before the commit that merged it. No time known for that commit: as if written to since.
+  const isUntouchedSinceMerge = (s: Session) => {
+    const works = s.isLanding ? s.landingWorks : (byId.get(s.landedBy ?? "")?.landingWorks ?? []).filter((w) => isMergedWorkOf(w, s));
+    const mergedAt = Math.max(...works.map((w) => (w.commit?.at == null ? -Infinity : Date.parse(w.commit.at))));
+    const run = s.runs.at(-1);
+    return run !== undefined && [run.since, ...(run.usage?.prompts ?? []).flatMap((p) => p.at ?? [])].every((at) => Date.parse(at) <= mergedAt);
+  };
+  return mergedSessionsOf(sessions, pinnedIds).filter(
+    (s) => (consultedRuns.get(s.id) === s.runId || isUntouchedSinceMerge(s)) && !s.isOrchestrator && s.pendingWork === null && s.question === null && (!s.isLanding || (s.landingWorks.length > 0 && s.landingWorks.every((w) => w.step === "merged"))),
+  );
 }
 
 // `session` BR-81: a held launch's name, read from the `launch_child {arguments}` the launches hold; null when unreadable.

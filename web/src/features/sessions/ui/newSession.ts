@@ -375,6 +375,8 @@ function checkoutOfFolder(folder: string, projects: ProjectOverview[]): { projec
 }
 
 export const projectOfFolder = (folder: string, projects: ProjectOverview[]): ProjectOverview | null => checkoutOfFolder(folder, projects)?.project ?? null;
+// `workbench` FR-51: a project's sessions by their folder: a session's own `projectId` is its repository, never the project's id.
+export const sessionsOfProject = (sessions: readonly Session[], projects: ProjectOverview[], projectId: string): Session[] => sessions.filter((s) => projectOfFolder(s.folder, projects)?.id === projectId);
 
 // sessions-live FR-61, FR-66: a start, as « Lancer » sends it (`session` BR-24).
 export interface LaunchRequest {

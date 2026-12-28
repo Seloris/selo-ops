@@ -5,17 +5,19 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { agentToolsSchema, childrenSchema, handOffSchema, toolLandingsSchema, toolProjectsSchema, toolSessionsSchema, toolTicketsSchema } from "../../src/features/agent-tools/agent-tools.schema.js";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
+import { autoArchivedOf } from "../../src/features/agent-tools/agent-tools.service.js";
 import { landingCommandOf, RESEARCH_ANSWER_FENCE } from "../../src/features/launches/launches.prompt.js";
 import { sheetDiscussions } from "../../src/features/question-sheets/question-sheets.discussions.table.js";
 import type { ExportRun, PendingFile, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { createSessionLandingRepository, createSessionParentRepository } from "../../src/features/sessions/sessions.repository.js";
-import type { Conversation } from "../../src/features/sessions/sessions.schema.js";
+import { createSessionLandingRepository, createSessionLinkRepository, createSessionParentRepository } from "../../src/features/sessions/sessions.repository.js";
+import type { Conversation, Session } from "../../src/features/sessions/sessions.schema.js";
+import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionArchives, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { STALL_MS } from "../../src/features/tickets/tickets.service.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
-import { buildBug, buildPendingFile, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { buildBug, buildPendingFile, buildProjectFile, buildRun, buildRunUsage, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `session` BR-76: the tools Selo Ops gives an orchestrator, a dev agent included, scoped to its own children (a fake
@@ -1575,6 +1577,25 @@ describe("agent tools", () => {
       expect((await landings()).mergedSessionCount).toBe(0);
     });
 
+    // Works stayed listed for good: a landing's archive stops it, which hid that it had ended.
+    it("archives a merged work whose landing was archived before it, so reads « Arrêtée » (`session` BR-58)", async () => {
+      // Arrange
+      const WORK_ID = "5e1d8b30-7c2f-4a46-90bf-8d7c6e5a4f32";
+      ctx.seed.session(buildSessionFile({ sessionId: WORK_ID, root, current: buildRun({ phase: "job-done" }) }));
+      ctx.seed.session(buildSessionFile({ sessionId: LAND_ID, root, current: buildRun({ phase: "job-done", commits: [{ sha: "1111111", subject: "feat(x): 0" }] }) }));
+      await createSessionLinkRepository(ctx.db).saveMany([{ sessionId: LAND_ID, origin: "cli", jobId: "6a2f9c41", bridgeSessionId: null, desktopSessionId: null }]);
+      await createSessionLandingRepository(ctx.db).save({ sessionId: LAND_ID, worktree: "w0", worktreePath: `${root}/.claude/worktrees/w0`, sha: "abc0000", landedSessionId: WORK_ID, developingSessionId: null, changelog: null, subject: "feat(x): 0", linkedAt: ctx.clock.now() });
+      await request(ctx.app).put(`/v1/sessions/${LAND_ID}/archive`).expect(204);
+      const landing = ((await request(ctx.app).get("/v1/sessions").expect(200)).body as { sessions: { id: string; state: string }[] }).sessions.find((s) => s.id === LAND_ID);
+
+      // Act
+      const res = await tool("archive_merged_sessions", {});
+
+      // Assert
+      expect(landing?.state).toBe("stopped");
+      expect(res.body).toEqual({ archived: [WORK_ID], failed: [] });
+    });
+
     it("never archives a work only removed from the queue: its landing ended with no landing commit (`session` BR-58, BR-63)", async () => {
       // Arrange: the landing ended, its work's entry gone, no commit of the entry's subject and its sha not on the base branch.
       const WORK_ID = "5e1d8b30-7c2f-4a46-90bf-8d7c6e5a4f32";
@@ -1601,6 +1622,414 @@ describe("agent tools", () => {
       expect([preview.status, preview.body]).toEqual([previewRoute.status, previewRoute.body]);
       expect([removal.status, removal.body]).toEqual([removalRoute.status, removalRoute.body]);
       expect(invalid.status).toBe(400);
+    });
+  });
+
+  // `session` BR-119, `settings` BR-42: the merged sessions Selo Ops archives by itself on the watch's tick.
+  describe("automatic archive of the merged sessions", () => {
+    const LAND_ID = "6a2f9c41-8d3e-4b57-a1c0-9e8d7f6b5a43";
+    const WORK_ID = "5e1d8b30-7c2f-4a46-90bf-8d7c6e5a4f32";
+    // The runs start before it (`buildRun`), one after it is a later run.
+    const MERGED_AT = "2026-01-01T00:10:00.000Z";
+    const AFTER_MERGE = "2026-01-01T00:20:00.000Z";
+    const setting = (value: "on" | null, id = projectId) => request(ctx.app).put(`/v1/projects/${id}/settings`).send({ SELO_AUTO_ARCHIVE: value }).expect(200);
+    const work = (over: Partial<ExportRun> = {}, sessionId = WORK_ID, folder = root) => {
+      const file = buildSessionFile({ sessionId, root: folder, current: buildRun({ phase: "job-done", ...over }) });
+      ctx.seed.session(file);
+      return file;
+    };
+    let landed: SessionFile;
+    const landingFile = () => landed;
+    // The sessions as the watch reads them, their landing « Job done ».
+    const listOf = async (works: string[]): Promise<Session[]> => {
+      for (const id of works) work({}, id);
+      await landing(works);
+      return Promise.all([...works, LAND_ID].map(async (id) => (await request(ctx.app).get(`/v1/sessions/${id}`).expect(200)).body as Session));
+    };
+    // A landing of `works`, each « Mergé » unless its session is in `unmerged` (gone from the queue with no landing commit).
+    const landing = async (works: string[], { over = {}, unmerged = [], sessionId = LAND_ID, folder = root }: { over?: Partial<ExportRun>; unmerged?: string[]; sessionId?: string; folder?: string } = {}) => {
+      const commits = works.filter((id) => !unmerged.includes(id)).map((id, i) => ({ sha: `111111${String(i)}`, subject: `feat(x): ${id}`, at: MERGED_AT }));
+      landed = work({ commits, ...over }, sessionId, folder);
+      for (const id of works) {
+        await createSessionLandingRepository(ctx.db).save({ sessionId, worktree: `w-${id}`, worktreePath: `${folder}/.claude/worktrees/w-${id}`, sha: "abc0000", landedSessionId: id, developingSessionId: null, changelog: null, subject: `feat(x): ${id}`, linkedAt: ctx.clock.now() });
+      }
+    };
+    const archived = async () => (await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId).sort();
+    const linked = (...ids: string[]) => createSessionLinkRepository(ctx.db).saveMany(ids.map((sessionId) => ({ sessionId, origin: "cli" as const, jobId: sessionId.slice(0, 8), bridgeSessionId: null, desktopSessionId: null })));
+    const consult = (id: string, runId: string) => request(ctx.app).put(`/v1/sessions/${id}/consulted`).send({ runId }).expect(204);
+    const laterRun = (file: SessionFile, over: Partial<ExportRun> = {}) => {
+      const run = buildRun({ phase: "job-done", since: AFTER_MERGE, updatedAt: AFTER_MERGE, ...over });
+      ctx.seed.session({ ...file, current: run, runs: [file.current!, run] });
+      return run;
+    };
+    const queued = (id: string) => createAppSettingsRepository(ctx.db).write("queuedReplies", { [id]: [{ id: "0b9d6f2e-3c1a-4e57-8a0f-6d2b9c4e1a73", prompt: "Et le filtre ?", attachments: [], queuedAt: ctx.clock.now().toISOString() }] });
+
+    it("archives a landing and the work it merged, never consulted, once the setting is on, and nothing while it is off", async () => {
+      // Arrange
+      work();
+      await landing([WORK_ID]);
+      const watch = ctx.watch();
+
+      // Act
+      await watch.tick();
+      const off = await archived();
+      await setting("on");
+      await watch.tick();
+
+      // Assert
+      expect(off).toEqual([]);
+      expect(await archived()).toEqual([WORK_ID, LAND_ID].sort());
+    });
+
+    it("leaves another project's merged sessions listed", async () => {
+      // Arrange
+      const elsewhere = slash(ctx.code.repo("billing-web"));
+      ctx.seed.project(buildProjectFile({ root: elsewhere }));
+      work({}, WORK_ID, elsewhere);
+      await landing([WORK_ID], { folder: elsewhere });
+      await setting("on");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(await archived()).toEqual([]);
+    });
+
+    it.each(["working", "awaiting-answer", "stopped"] as const)("leaves a merged session « %s » listed", async (phase) => {
+      // Arrange
+      work({ phase });
+      await landing([WORK_ID]);
+      await setting("on");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(await archived()).toEqual([LAND_ID]);
+    });
+
+    it("leaves a pinned session, a dev agent and an orchestrator listed", async () => {
+      // Arrange
+      const PINNED_ID = "8c4b1e63-0f5a-4d79-83e2-1a0f9b8d7c65";
+      await recordDevAgent(ORCHESTRATOR_ID, []);
+      const works = [PINNED_ID, ORCHESTRATOR_ID, OTHER_ORCHESTRATOR_ID];
+      for (const id of works) work({}, id);
+      await landing(works);
+      await createAppSettingsRepository(ctx.db).write("notifyChoice", { states: [], flagged: [PINNED_ID], notify: [], projects: {} });
+      await setting("on");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(await archived()).toEqual([LAND_ID]);
+    });
+
+    it("leaves a landing listed while one of its works is not merged, and that work with it", async () => {
+      // Arrange
+      work();
+      work({}, FREE_ID);
+      await landing([WORK_ID, FREE_ID], { unmerged: [FREE_ID] });
+      await setting("on");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(await archived()).toEqual([WORK_ID]);
+    });
+
+    it("leaves a landing still running, and its work, listed", async () => {
+      // Arrange
+      work();
+      await landing([WORK_ID], { over: { phase: "working" } });
+      await setting("on");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(await archived()).toEqual([]);
+    });
+
+    it("leaves a merged session listed while a child its launch named is not archived", async () => {
+      // Arrange
+      work();
+      await landing([WORK_ID]);
+      await session(CHILD_ID, "working", WORK_ID);
+      await setting("on");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(await archived()).toEqual([LAND_ID]);
+    });
+
+    it("never archives again a session the person unarchived, until a new run of it ends and is consulted", async () => {
+      // Arrange
+      const file = work();
+      await landing([WORK_ID]);
+      await setting("on");
+      const watch = ctx.watch();
+      await watch.tick();
+      await request(ctx.app).delete(`/v1/sessions/${WORK_ID}/archive`).expect(204);
+
+      // Act
+      await consult(WORK_ID, file.current!.id);
+      await watch.tick();
+      await ctx.restartedWatch().tick();
+      const unarchived = await archived();
+      const next = laterRun(file);
+      await watch.tick();
+      const unread = await archived();
+      await consult(WORK_ID, next.id);
+      await watch.tick();
+
+      // Assert
+      expect(unarchived).toEqual([LAND_ID]);
+      expect(unread).toEqual([LAND_ID]);
+      expect(await archived()).toEqual([WORK_ID, LAND_ID].sort());
+    });
+
+    it("leaves a landing the person unarchived listed, across a restart, its work archived still", async () => {
+      // Arrange: with its CLI link, the archive stopped it; the work, at work, had not followed.
+      const file = work({ phase: "working" });
+      await landing([WORK_ID]);
+      await linked(LAND_ID);
+      await setting("on");
+      const watch = ctx.watch();
+      await watch.tick();
+      const first = await archived();
+      await request(ctx.app).delete(`/v1/sessions/${LAND_ID}/archive`).expect(204);
+      ctx.seed.session({ ...file, current: { ...file.current!, phase: "job-done" }, runs: [] });
+
+      // Act
+      await watch.tick();
+      await ctx.restartedWatch().tick();
+
+      // Assert
+      expect(first).toEqual([LAND_ID]);
+      expect(ctx.stops).toEqual([LAND_ID.slice(0, 8)]);
+      expect(await archived()).toEqual([WORK_ID]);
+    });
+
+    it("archives, once consulted, a new run of a session archived and never unarchived", async () => {
+      // Arrange
+      const file = work();
+      await landing([WORK_ID]);
+      await setting("on");
+      const watch = ctx.watch();
+      await watch.tick();
+      const next = laterRun(file);
+
+      // Act
+      await watch.tick();
+      const unread = (await ctx.db.select().from(sessionArchives)).find((a) => a.sessionId === WORK_ID)?.runId;
+      await consult(WORK_ID, next.id);
+      await watch.tick();
+
+      // Assert
+      expect(unread).toBe(file.current!.id);
+      expect((await ctx.db.select().from(sessionArchives)).find((a) => a.sessionId === WORK_ID)?.runId).toBe(next.id);
+    });
+
+    it("leaves listed until consulted a session the person wrote to since its merge, in a new run or in the same one", async () => {
+      // Arrange: the landing answers in a new run, the work in its own.
+      const prompts = [MERGED_AT, AFTER_MERGE].map((at) => ({ at, calls: 1, tokens: { input: 1, cacheRead: 0, cacheWrite: 0, output: 1 } }));
+      const file = work({ usage: buildRunUsage({ prompts }) });
+      await landing([WORK_ID]);
+      const land = laterRun(landingFile());
+      await setting("on");
+      const watch = ctx.watch();
+
+      // Act
+      await watch.tick();
+      const unread = await archived();
+      await consult(WORK_ID, file.current!.id);
+      await consult(LAND_ID, land.id);
+      await watch.tick();
+
+      // Assert
+      expect(unread).toEqual([]);
+      expect(await archived()).toEqual([WORK_ID, LAND_ID].sort());
+    });
+
+    it("leaves listed until consulted a session whose merge has no known time", async () => {
+      // Arrange
+      work();
+      await landing([WORK_ID], { over: { commits: [{ sha: "1111110", subject: `feat(x): ${WORK_ID}` }] } });
+      await setting("on");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(await archived()).toEqual([]);
+    });
+
+    it("archives a work and a landing « Tour terminé »", async () => {
+      // Arrange
+      work({ phase: "turn-ended" });
+      await landing([WORK_ID], { over: { phase: "turn-ended" } });
+      await setting("on");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(await archived()).toEqual([WORK_ID, LAND_ID].sort());
+    });
+
+    it.each(["working", "stopped"] as const)("leaves listed the work of a landing archived « %s », its run never ended", async (phase) => {
+      // Arrange
+      work();
+      await landing([WORK_ID], { over: { phase } });
+      await linked(LAND_ID);
+      await request(ctx.app).put(`/v1/sessions/${LAND_ID}/archive`).expect(204);
+      await setting("on");
+
+      // Act
+      await ctx.watch().tick();
+      await recordDevAgent(ORCHESTRATOR_ID, []);
+      const byHand = await tool("archive_merged_sessions", {});
+
+      // Assert
+      expect(await archived()).toEqual([LAND_ID]);
+      expect(byHand.body).toEqual({ archived: [], failed: [] });
+    });
+
+    it("leaves listed a session holding a queued message, the message kept while the quota holds it", async () => {
+      // Arrange
+      work();
+      await landing([WORK_ID]);
+      await linked(WORK_ID);
+      await setting("on");
+      await queued(WORK_ID);
+      ctx.clock.set("2025-12-31T00:00:00.000Z");
+      ctx.answerUsage(() => Promise.resolve({ fiveHour: { utilization: 95, resetsAt: "2025-12-31T01:00:00.000Z" }, sevenDay: null }));
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(ctx.resumes).toEqual([]);
+      expect(await archived()).toEqual([LAND_ID]);
+      expect(await createAppSettingsRepository(ctx.db).read("queuedReplies")).toHaveProperty(WORK_ID);
+    });
+
+    it("never archives a session whose queued message leaves on that same tick", async () => {
+      // Arrange
+      work();
+      await landing([WORK_ID]);
+      await linked(WORK_ID);
+      await setting("on");
+      await queued(WORK_ID);
+      const watch = ctx.watch();
+
+      // Act
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      await watch.tick();
+
+      // Assert
+      expect(ctx.resumes[0]).toMatchObject({ sessionId: WORK_ID });
+      expect(await archived()).toEqual([LAND_ID]);
+    });
+
+    it.each([
+      ["went back to work on the same run", (file: SessionFile) => ctx.seed.session({ ...file, current: { ...file.current!, phase: "working" }, runs: [] })],
+      ["started a new run", (file: SessionFile) => void laterRun(file)],
+      ["was pinned", (file: SessionFile) => createAppSettingsRepository(ctx.db).write("notifyChoice", { states: [], flagged: [file.sessionId], notify: [], projects: {} })],
+    ])("leaves listed a session that %s while the one before it was archived", async (_how, change) => {
+      // Arrange: whichever goes first, its stop changes the other.
+      const files = [work(), work({}, FREE_ID)];
+      await landing([WORK_ID, FREE_ID]);
+      await linked(WORK_ID, FREE_ID);
+      await setting("on");
+      ctx.answerStop(async () => {
+        if (ctx.stops.length === 1) await change(files.find((f) => !ctx.stops[0]!.startsWith(f.sessionId.slice(0, 8)))!);
+      });
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      const first = files.find((f) => ctx.stops[0]!.startsWith(f.sessionId.slice(0, 8)))!.sessionId;
+      expect(ctx.stops).toHaveLength(1);
+      expect(await archived()).toEqual([first, LAND_ID].sort());
+    });
+
+    it("leaves listed a session with another work not merged (`session` BR-117), and one whose launched review is open (BR-110)", async () => {
+      // Arrange
+      const merged = (await listOf([WORK_ID, FREE_ID]));
+
+      // Act
+      const ids = (over: Partial<Session>) => autoArchivedOf(merged.map((s) => (s.id === WORK_ID ? { ...s, ...over } : s)), new Set(), new Map()).map((s) => s.id).sort();
+
+      // Assert
+      const review = { failure: null, detail: null, fileCount: 1, isMerged: true, followUpId: null, at: MERGED_AT };
+      expect(ids({})).toEqual([WORK_ID, FREE_ID, LAND_ID].sort());
+      for (const pendingWork of ["open", "ended"] as const) expect(ids({ pendingWork })).toEqual([FREE_ID, LAND_ID].sort());
+      for (const state of ["preparing", "ready", "failed"] as const) expect(ids({ launchedReview: { ...review, state } })).toEqual([FREE_ID, LAND_ID].sort());
+      expect(ids({ launchedReview: { ...review, state: "sent" } })).toEqual([WORK_ID, FREE_ID, LAND_ID].sort());
+    });
+
+    it("reads an unreadable settings file as off", async () => {
+      // Arrange
+      work();
+      await landing([WORK_ID]);
+      mkdirSync(join(root, ".claude"), { recursive: true });
+      writeFileSync(join(root, ".claude", "settings.local.json"), '{ "env": { "SELO_AUTO_ARCHIVE": "on" ');
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect(await archived()).toEqual([]);
+    });
+
+    it("gives the work chained after a session to its dev agent before archiving it (`session` BR-71)", async () => {
+      // Arrange
+      await recordDevAgent(ORCHESTRATOR_ID, []);
+      await session(ORCHESTRATOR_ID, "working");
+      const file = work({ phase: "working" });
+      await createSessionParentRepository(ctx.db).save({ sessionId: WORK_ID, parentId: ORCHESTRATOR_ID, how: "named", linkedAt: ctx.clock.now() });
+      await landing([WORK_ID]);
+      await setting("on");
+      const watch = ctx.watch();
+      await watch.tick();
+      await tool("chain_after", { childId: WORK_ID, work: "Ajoute le filtre" }).expect(200);
+
+      // Act
+      ctx.seed.session({ ...file, current: { ...file.current!, phase: "job-done" }, runs: [] });
+      await watch.tick();
+
+      // Assert
+      const queue = (await createAppSettingsRepository(ctx.db).read("orchestratorEvents")) as Record<string, object[]>;
+      expect(queue[ORCHESTRATOR_ID]).toContainEqual(expect.objectContaining({ sessionId: WORK_ID, state: "job-done", chained: ["Ajoute le filtre"] }));
+      expect(await archived()).toContain(WORK_ID);
+    });
+
+    it("leaves listed a session whose stop fails, never tried again on that run, the others archived", async () => {
+      // Arrange
+      work();
+      await landing([WORK_ID]);
+      await createSessionLinkRepository(ctx.db).saveMany([{ sessionId: WORK_ID, origin: "cli", jobId: "5e1d8b30", bridgeSessionId: null, desktopSessionId: null }]);
+      ctx.answerStop(() => Promise.reject(new StopError("stop-failed", "No background session")));
+      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      await setting("on");
+      const watch = ctx.watch();
+
+      // Act
+      await watch.tick();
+      await watch.tick();
+
+      // Assert
+      expect(await archived()).toEqual([LAND_ID]);
+      expect(ctx.stops).toHaveLength(1);
+      error.mockRestore();
     });
   });
 

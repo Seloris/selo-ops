@@ -5,7 +5,7 @@ import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { InfoIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
-import { FLOW, INHERIT, isBranchName, isOutputStyle, outputStyleLabel, outputStyleOptions, REVIEW_CHOICES, shownChoiceOf, shownFlowOf, shownOutputStyleOf, shownTestQueueOf, TEST_QUEUE, type FlowSetting } from "../../settings/ui/settingsForm.ts";
+import { FLOW, INHERIT, isBranchName, isOutputStyle, outputStyleLabel, OFF_ON, outputStyleOptions, REVIEW_CHOICES, shownAutoArchiveOf, shownChoiceOf, shownFlowOf, shownOutputStyleOf, shownTestQueueOf, type FlowSetting } from "../../settings/ui/settingsForm.ts";
 import { changedCount, flowHeadText } from "./projectSettings.ts";
 import { Mono } from "./SettingsPlaces.tsx";
 import styles from "./ProjectSettingsDialog.module.css";
@@ -29,7 +29,7 @@ export interface SeloSettingsState {
 const flowWord = (setting: FlowSetting, value: string) => t(`settings.flow.${setting.name}.${value}` as MessageKey);
 const byName = (name: string) => FLOW.filter((f) => f.name === name);
 // projects FR-26: the ten flow settings in three themes; « Verbosité des agents » closes « Questions et réflexion »,
-// « Branche cible » « Commits et branches », « File de test » stands before « Merge ».
+// « Branche cible » « Commits et branches », « File de test » stands before « Merge », « Archivage des sessions mergées » after.
 const THEMES = [
   { title: "projects.flow.theme.questions", settings: [...byName("questions"), ...byName("reflection")], hasTarget: false, hasStyle: true },
   { title: "projects.flow.theme.commits", settings: [...byName("commits"), ...byName("singleCommit"), ...byName("commitMessage"), ...byName("worktree")], hasTarget: true, hasStyle: false },
@@ -125,8 +125,9 @@ export function FlowSettings({ state }: { state: SeloSettingsState }) {
               <h4 className={styles.sub}>{t(theme.title)}</h4>
               {theme.settings.map((setting) => (
                 <Fragment key={setting.key}>
-                  {setting.key === "SELO_MERGE" && <TestQueueRow settings={settings} saving={saving} onSave={onSave} />}
+                  {setting.key === "SELO_MERGE" && <OwnRow name="testQueue" value={shownTestQueueOf(settings, saving)} onChange={(v) => onSave({ SELO_TEST_QUEUE: v })} />}
                   {row(setting)}
+                  {setting.key === "SELO_MERGE" && <OwnRow name="autoArchive" value={shownAutoArchiveOf(settings, saving)} onChange={(v) => onSave({ SELO_AUTO_ARCHIVE: v })} />}
                 </Fragment>
               ))}
               {theme.hasStyle && <StyleRow settings={settings} saving={saving} onSave={onSave} />}
@@ -149,21 +150,21 @@ export function FlowSettings({ state }: { state: SeloSettingsState }) {
   );
 }
 
-// projects FR-26, `settings` BR-41: « File de test », « Non » or « Oui », never « Hérité ».
-function TestQueueRow({ settings, saving, onSave }: { settings: Settings; saving: Changes | undefined; onSave: (changes: Changes) => void }) {
-  const label = t("settings.flow.testQueue.label");
+// projects FR-26, `settings` BR-41, BR-42: a project's own setting, « Non » (null, its key removed) or « Oui », never « Hérité ».
+function OwnRow({ name, value, onChange }: { name: "testQueue" | "autoArchive"; value: (typeof OFF_ON)[number]; onChange: (value: "on" | null) => void }) {
+  const label = t(`settings.flow.${name}.label`);
   return (
     <div className={styles.row}>
       <div className={styles.rowText}>
         <span className={styles.rowLabel}>{label}</span>
-        <span className={styles.help}>{t("projects.flow.help.testQueue")}</span>
+        <span className={styles.help}>{t(`projects.flow.help.${name}`)}</span>
       </div>
       <div className={styles.control}>
         <Segmented
           label={label}
-          value={shownTestQueueOf(settings, saving)}
-          onChange={(v) => onSave({ SELO_TEST_QUEUE: v === "on" ? "on" : null })}
-          options={TEST_QUEUE.map((v) => ({ value: v, label: t(`settings.flow.testQueue.${v}`) }))}
+          value={value}
+          onChange={(v) => onChange(v === "on" ? "on" : null)}
+          options={OFF_ON.map((v) => ({ value: v, label: t(`settings.flow.${name}.${v}`) }))}
         />
       </div>
     </div>

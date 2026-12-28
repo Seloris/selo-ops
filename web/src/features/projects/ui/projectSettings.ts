@@ -4,8 +4,8 @@ import { FLOW } from "../../settings/ui/settingsForm.ts";
 
 type ChangelogMode = NonNullable<components["schemas"]["SettingsOverview"]["manifest"]>["changelog"];
 type LocalSettings = components["schemas"]["SettingsOverview"]["localSettings"];
-// What the project's own file sets (`settings` BR-08, BR-38, BR-41).
-type OwnSettings = Pick<components["schemas"]["ProjectSeloSettings"], "values" | "outputStyle" | "isTestQueueOn">;
+// What the project's own file sets (`settings` BR-08, BR-38, BR-41, BR-42).
+type OwnSettings = Pick<components["schemas"]["ProjectSeloSettings"], "values" | "outputStyle" | "isTestQueueOn" | "isAutoArchiveOn">;
 type Levels = components["schemas"]["FlowLevels"];
 
 // projects FR-31: the window's sections in order, « Fichiers du compagnon » for a detached project only.
@@ -43,9 +43,10 @@ export interface PlaceLine {
 // The flow settings in `settings` BR-32's order, « Branche cible » last.
 const SETTINGS = [...FLOW.map((f) => ({ key: f.key, name: f.name })), { key: "SELO_TARGET" as const, name: "target" }];
 const labelOf = (name: string) => t(`settings.flow.${name}.label` as MessageKey);
-// « Verbosité des agents » and « File de test », beside the flow settings (`settings` BR-38, BR-41), last.
-const TOTAL = SETTINGS.length + 2;
-const setLabelsOf = ({ values, outputStyle, isTestQueueOn }: OwnSettings) => [...SETTINGS.filter((s) => values[s.key] !== null).map((s) => labelOf(s.name)), ...(outputStyle.value === null ? [] : [t("settings.outputStyle.label")]), ...(isTestQueueOn ? [t("settings.flow.testQueue.label")] : [])];
+// « Verbosité des agents », « File de test » and « Archivage des sessions mergées », beside the flow settings (`settings`
+// BR-38, BR-41, BR-42), last.
+const TOTAL = SETTINGS.length + 3;
+const setLabelsOf = ({ values, outputStyle, isTestQueueOn, isAutoArchiveOn }: OwnSettings) => [...SETTINGS.filter((s) => values[s.key] !== null).map((s) => labelOf(s.name)), ...(outputStyle.value === null ? [] : [t("settings.outputStyle.label")]), ...(isTestQueueOn ? [t("settings.flow.testQueue.label")] : []), ...(isAutoArchiveOn ? [t("settings.flow.autoArchive.label")] : [])];
 
 // projects FR-26: the settings this project's file sets.
 export const changedCount = (settings: OwnSettings) => setLabelsOf(settings).length;
