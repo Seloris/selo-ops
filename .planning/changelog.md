@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.193 — 2026-12-28
+
+- Ajouté — Dans les réglages d'un projet, « Archivage des sessions mergées » range tout seul la session d'un merge réussi et celles dont il a mergé le travail, sans que tu aies à les ouvrir, sauf si tu leur as écrit depuis le merge ; désactivé par défaut. « Archiver les sessions mergées » s'affiche enfin dans la « File de merge » du Dashboard Projet et n'oublie plus celles dont la session de merge était déjà archivée.
+- Corrigé — Un merge vérifié dans un worktree recréé ne réinstalle plus les paquets npm quand les dépendances n'ont pas changé : il reprend ceux du checkout principal, sans jamais y toucher. Dans un monorepo Nx, il trouve maintenant ces paquets au lieu d'échouer.
+
 ## 0.192 — 2026-12-27
 
 - Corrigé — Un merge ne laisse plus la branche de base avec un code qui ne compile pas : chaque travail est d'abord compilé avec ceux mergés avant lui. S'il ne compile plus, il est corrigé dans son worktree, ou passe en « Échec » avec l'erreur, et les autres continuent.
