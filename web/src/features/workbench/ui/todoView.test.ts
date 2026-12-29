@@ -7,9 +7,9 @@ const badge = (it: Parameters<typeof sizeParts>[0]) => sizeParts(it).map((p) => 
 const tints = (it: Parameters<typeof sizeParts>[0]) => sizeParts(it).map((p) => p.tint);
 
 describe("sizeParts (workbench FR-60, todo BR-02, BR-03)", () => {
-  it("shows the size and its shares of the weekly and 5-hour quotas, a decimal with a comma", () => {
-    expect(badge({ ...item, size: "M", weeklyPercent: 3, fiveHourPercent: 30 })).toBe("M · 3 % sem. · 30 % 5 h");
-    expect(badge({ ...item, size: "S", weeklyPercent: 0.5, fiveHourPercent: 12.5 })).toBe("S · 0,5 % sem. · 12,5 % 5 h");
+  it("shows the size and its shares of the weekly and 5-hour quotas, marked as an estimate, a decimal with a comma", () => {
+    expect(badge({ ...item, size: "M", weeklyPercent: 3, fiveHourPercent: 30 })).toBe("M · ~3 % sem. · ~30 % 5 h");
+    expect(badge({ ...item, size: "S", weeklyPercent: 0.5, fiveHourPercent: 12.5 })).toBe("S · ~0,5 % sem. · ~12,5 % 5 h");
   });
 
   it("tints each size from light to strong, no size apart, an earlier duration not at all", () => {
@@ -19,9 +19,16 @@ describe("sizeParts (workbench FR-60, todo BR-02, BR-03)", () => {
   });
 
   it("tints each quota share by its own thresholds, whatever the size", () => {
-    expect(tints({ ...item, size: "S", weeklyPercent: 0.9, fiveHourPercent: 29.9 })).toEqual(["s", "s", "s"]);
-    expect(tints({ ...item, size: "S", weeklyPercent: 1, fiveHourPercent: 30 })).toEqual(["s", "m", "m"]);
-    expect(tints({ ...item, size: "S", weeklyPercent: 2, fiveHourPercent: 100 })).toEqual(["s", "l", "l"]);
+    expect(tints({ ...item, size: "S", weeklyPercent: 0.9, fiveHourPercent: 4.9 })).toEqual(["s", "s", "s"]);
+    expect(tints({ ...item, size: "S", weeklyPercent: 1, fiveHourPercent: 5 })).toEqual(["s", "m", "m"]);
+    expect(tints({ ...item, size: "S", weeklyPercent: 2, fiveHourPercent: 10 })).toEqual(["s", "l", "l"]);
+  });
+
+  it("keeps each size's tints on the measured shares (todo BR-02)", () => {
+    expect(tints({ ...item, size: "S", weeklyPercent: 0.6, fiveHourPercent: 4 })).toEqual(["s", "s", "s"]);
+    expect(tints({ ...item, size: "M", weeklyPercent: 0.9, fiveHourPercent: 6 })).toEqual(["m", "s", "m"]);
+    expect(tints({ ...item, size: "L", weeklyPercent: 1.3, fiveHourPercent: 10 })).toEqual(["l", "m", "l"]);
+    expect(tints({ ...item, size: "XL", weeklyPercent: 4, fiveHourPercent: 30 })).toEqual(["xl", "l", "l"]);
   });
 
   it("shows a duration written before the shares as it is, and a size chosen with neither alone", () => {

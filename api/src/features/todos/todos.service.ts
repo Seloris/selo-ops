@@ -10,7 +10,7 @@ import { IDEAS_FILE } from "../projects/projects.service.js";
 import { seloPath } from "../projects/projects.home.js";
 import type { QuestionRunner } from "../questions/questions.runner.js";
 import type { DevAgentWork } from "../sessions/sessions.schema.js";
-import { appended, itemsOf, readTodos, withItem, withoutItem, writeAtomically, writeTodos, type TodoDoc, type TodoItem } from "./todos.file.js";
+import { appended, estimateOf, itemsOf, readTodos, withItem, withoutItem, writeAtomically, writeTodos, type TodoDoc, type TodoItem } from "./todos.file.js";
 import { ESTIMATE_JSON_SCHEMA, ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "./todos.estimate.js";
 import type { IdeaToConvert, TodoInput, TodoItemView, TodoPatch } from "./todos.schema.js";
 
@@ -77,11 +77,11 @@ export function createTodoService({
     estimateRuns.add(sessionId);
     try {
       const { structuredOutput } = await runner.run({ cwd: tmpdir(), prompt: estimatePromptOf(item.title, item.description), sessionId, signal: AbortSignal.timeout(estimateTimeoutMs), jsonSchema: ESTIMATE_JSON_SCHEMA });
-      const estimated = parseEstimate(structuredOutput);
-      if (estimated === null) return;
+      const size = parseEstimate(structuredOutput);
+      if (size === null) return;
       update(root, (doc) => {
         const current = itemsOf(doc).find((i) => i.id === item.id);
-        return current === undefined || current.isSizeChosen ? doc : withItem(doc, { ...current, ...estimated, duration: null, isSizeChosen: false });
+        return current === undefined || current.isSizeChosen ? doc : withItem(doc, { ...current, ...estimateOf(size, null, false) });
       });
     } catch (error) {
       console.error(`todo ${item.id} not estimated:`, error instanceof Error ? error.message : error);
@@ -92,7 +92,7 @@ export function createTodoService({
   };
 
   const addTo = (root: string, input: { title: string; description: string | null }): TodoItemView => {
-    const item: TodoItem = { id: randomBytes(4).toString("hex"), title: input.title, description: input.description, size: null, weeklyPercent: null, fiveHourPercent: null, duration: null, isSizeChosen: false, launchedOn: null };
+    const item: TodoItem = { id: randomBytes(4).toString("hex"), title: input.title, description: input.description, ...estimateOf(null, null, false), launchedOn: null };
     update(root, (doc) => appended(doc, item));
     void estimate(root, item);
     return view(root, item);
@@ -117,7 +117,7 @@ export function createTodoService({
     // `workbench` FR-20.
     add: (projectId: string, input: TodoInput): TodoItemView => addTo(projects.rootOf(projectId), { title: input.title, description: input.description || null }),
 
-    // `workbench` FR-21; BR-02: an edit never estimates again; BR-03: a chosen size keeps the shares already estimated.
+    // `workbench` FR-21; BR-02: an edit never estimates again; BR-03: a chosen size takes its own shares.
     update: (projectId: string, id: string, patch: TodoPatch): TodoItemView => {
       const root = projects.rootOf(projectId);
       const current = find(root, id);
@@ -125,7 +125,7 @@ export function createTodoService({
         ...current,
         ...(patch.title === undefined ? {} : { title: patch.title }),
         ...(patch.description === undefined ? {} : { description: patch.description || null }),
-        ...(patch.size === undefined ? {} : { size: patch.size, isSizeChosen: true }),
+        ...(patch.size === undefined ? {} : estimateOf(patch.size, current.duration, true)),
       };
       replace(root, next);
       return view(root, next);

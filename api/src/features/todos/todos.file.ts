@@ -10,6 +10,13 @@ import { AppError } from "../../shared/errors.js";
 export const TODO_FILE = ".planning/todo.md";
 export const SIZES = ["S", "M", "L", "XL"] as const;
 export type Size = (typeof SIZES)[number];
+// BR-02: each size's share of the weekly and 5-hour quotas, the median use of 121 landed tickets, at the quotas' normal rate.
+const SHARES: Record<Size, { weeklyPercent: number; fiveHourPercent: number }> = {
+  S: { weeklyPercent: 0.6, fiveHourPercent: 4 },
+  M: { weeklyPercent: 0.9, fiveHourPercent: 6 },
+  L: { weeklyPercent: 1.3, fiveHourPercent: 10 },
+  XL: { weeklyPercent: 4, fiveHourPercent: 30 },
+};
 export const TODO_ID = /^[a-z0-9]{1,32}$/;
 
 export interface TodoItem {
@@ -17,13 +24,18 @@ export interface TodoItem {
   title: string;
   description: string | null;
   size: Size | null;
-  // BR-02: the shares of the plan's weekly and 5-hour quotas the item would take.
+  // BR-02: the shares of the plan's weekly and 5-hour quotas the item would take, always its size's.
   weeklyPercent: number | null;
   fiveHourPercent: number | null;
   // A duration written before the quota shares, shown as it is, never rewritten.
   duration: string | null;
   isSizeChosen: boolean;
   launchedOn: string | null;
+}
+
+// BR-02, BR-03: a size with its shares, never those written in a file; a duration written before them stays in their place.
+export function estimateOf(size: Size | null, duration: string | null, isSizeChosen: boolean): Pick<TodoItem, "size" | "weeklyPercent" | "fiveHourPercent" | "duration" | "isSizeChosen"> {
+  return { size, ...(size === null || duration !== null ? { weeklyPercent: null, fiveHourPercent: null } : SHARES[size]), duration, isSizeChosen };
 }
 
 interface Section {
@@ -42,7 +54,7 @@ const INTRO = [
   "",
   "The project's to-do list, read and written by Selo Ops, which never commits it. One item per section:",
   "a `## {title}` heading, then `- Id: {id}`, `- Size: {S|M|L|XL} · {w}% week, {f}% 5h · {estimated|chosen}`",
-  "(the shares of the weekly and 5-hour quotas; `- Size: {S|M|L|XL} · chosen` without them) and",
+  "(the shares of the weekly and 5-hour quotas, read from the size whatever is written; `- Size: {S|M|L|XL} · chosen` without them) and",
   "`- Launched: {YYYY-MM-DD}` lines, then a blank line and the description.",
   "",
   "",
@@ -51,7 +63,7 @@ const INTRO = [
 const HEADING = /^##[ \t]+(.*?)\s*$/;
 const META = /^-[ \t]+(Id|Size|Launched):[ \t]*(.*?)\s*$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const SHARES = /^(\d+(?:\.\d+)?)% week, (\d+(?:\.\d+)?)% 5h$/;
+const WRITTEN_SHARES = /^\d+(?:\.\d+)?% week, \d+(?:\.\d+)?% 5h$/;
 // A description line that would read as a section heading carries one more backslash in the file.
 const escapeLine = (line: string) => (/^\\*##[ \t]/.test(line) ? `\\${line}` : line);
 const unescapeLine = (line: string) => (/^\\+##[ \t]/.test(line) ? line.slice(1) : line);
@@ -75,18 +87,14 @@ function parseSection(raw: string): TodoItem | null {
   // `{size} · chosen` has no estimate; `{size} · {middle} · {source}`, its middle the shares, else an old-format duration.
   const [size, middle, source] = parts.length === 2 ? [parts[0], null, parts[1]] : parts;
   const isSized = isSize(size) && (parts.length === 2 ? source === "chosen" : parts.length === 3 && middle !== "" && (source === "estimated" || source === "chosen"));
-  const shares = isSized && typeof middle === "string" ? SHARES.exec(middle) : null;
+  const duration = isSized && typeof middle === "string" && !WRITTEN_SHARES.test(middle) ? middle : null;
   const launched = meta.get("Launched");
   const description = lines.slice(i).map(unescapeLine).join("\n").trim();
   return {
     id,
     title,
     description: description === "" ? null : description,
-    size: isSized ? size : null,
-    weeklyPercent: shares === null ? null : Number(shares[1]),
-    fiveHourPercent: shares === null ? null : Number(shares[2]),
-    duration: isSized && shares === null ? (middle ?? null) : null,
-    isSizeChosen: isSized && source === "chosen",
+    ...estimateOf(isSized ? size : null, duration, isSized && source === "chosen"),
     launchedOn: launched !== undefined && DAY.test(launched) ? launched : null,
   };
 }

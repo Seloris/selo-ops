@@ -116,7 +116,7 @@ describe("tickets", () => {
       // Act
       const idea = await create({ type: "idea", title: "Raccourci", fields: { text: "Ctrl+K", scope: "app" } });
       const dev = await create({ type: "dev", title: "Export", status: "accepted", intake: "auto", rawText: "exporter le journal", suggestedType: "dev" });
-      ctx.todoRuns[0]?.resolve({ answer: "", structuredOutput: { size: "S", weekly: 1, fiveHour: 8 }, model: "haiku", durationMs: 5, tokens: null });
+      ctx.todoRuns[0]?.resolve({ answer: "", structuredOutput: { size: "S" }, model: "haiku", durationMs: 5, tokens: null });
 
       // Assert
       expect(idea.status).toBe(201);
@@ -124,6 +124,34 @@ describe("tickets", () => {
       expect(ticketViewSchema.parse(dev.body)).toMatchObject({ id: 2, status: "accepted", intake: "auto", isEstimating: true });
       expect(ctx.todoRuns[0]?.input.jsonSchema).toBe(ESTIMATE_JSON_SCHEMA);
       await expect.poll(async () => (await list())[1]?.estimate?.size).toBe("S");
+    });
+
+    it("shows a ticket's shares as its size's, the ones written before included, an earlier duration kept (`todo` BR-02, BR-03)", async () => {
+      // Arrange: an M's old shares under a size since chosen S, delivered or not; an old M; a duration.
+      const estimates = [
+        { size: "S", weeklyPercent: 0.7, fiveHourPercent: 30, duration: null, isSizeChosen: true },
+        { size: "M", weeklyPercent: 0.7, fiveHourPercent: 30, duration: null, isSizeChosen: false },
+        { size: "L", weeklyPercent: null, fiveHourPercent: null, duration: null, isSizeChosen: true },
+        { size: "L", weeklyPercent: null, fiveHourPercent: null, duration: "~1 j", isSizeChosen: true },
+        null,
+      ];
+      const ticket = (estimate: object | null, i: number) => ({
+        id: i + 1, type: "bug", status: i === 1 ? "done" : "accepted", isStatusManual: false, title: "Rendu du logo", fields: {}, estimate, intake: "manual", rawText: null, suggestedType: null, source: null,
+        createdAt: "2026-11-20T10:00:00.000Z", handedAt: null, sessionId: null, landed: i === 1 ? { sha: "abc1234", at: null } : null, researchSessionId: null, history: [],
+      });
+      writeFile(".planning/tickets.json", JSON.stringify({ next: 6, tickets: estimates.map(ticket) }));
+      const sharesOf = (estimate: { size: string | null; weeklyPercent: number | null; fiveHourPercent: number | null; duration: string | null } | null | undefined) => estimate && [estimate.size, estimate.weeklyPercent, estimate.fiveHourPercent, estimate.duration];
+
+      // Act
+      const read = await list();
+      const resized = await Promise.all([1, 4].map((n) => request(ctx.app).patch(`/v1/projects/${id}/tickets/${String(n)}`).send({ size: "M" }).expect(200)));
+
+      // Assert
+      expect([1, 2, 3, 4, 5].map((n) => sharesOf(read.find((t) => t.id === n)?.estimate))).toEqual([["S", 0.6, 4, null], ["M", 0.9, 6, null], ["L", 1.3, 10, null], ["L", null, null, "~1 j"], null]);
+      expect(resized.map((r) => sharesOf(ticketViewSchema.parse(r.body).estimate))).toEqual([["M", 0.9, 6, null], ["M", null, null, "~1 j"]]);
+      const written = JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { tickets: { id: number; estimate: Parameters<typeof sharesOf>[0] }[] };
+      expect([1, 4].map((n) => sharesOf(written.tickets.find((w) => w.id === n)?.estimate))).toEqual([["M", 0.9, 6, null], ["M", null, null, "~1 j"]]);
+      expect(ctx.todoRuns).toHaveLength(0);
     });
 
     it("refuses an empty title or an unknown type with 400, an unknown ticket with 404", async () => {

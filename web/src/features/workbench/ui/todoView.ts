@@ -21,7 +21,7 @@ export const sizeTint = (size: TodoSize) => size.toLowerCase() as Lowercase<Todo
 
 // `workbench` FR-60: the shares from which a quota share reads medium, then heavy, in %.
 const WEEKLY_TINTS = { medium: 1, heavy: 2 };
-const FIVE_HOUR_TINTS = { medium: 30, heavy: 100 };
+const FIVE_HOUR_TINTS = { medium: 5, heavy: 10 };
 const shareTint = (value: number, { medium, heavy }: { medium: number; heavy: number }): EffortTint => (value >= heavy ? "l" : value >= medium ? "m" : "s");
 
 // `workbench` FR-60, `todo` BR-02, BR-03: a size shown first, even one chosen while its estimate still runs; its quota

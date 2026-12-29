@@ -1,7 +1,7 @@
 import { RunError, type QuestionRunner } from "../features/questions/questions.runner.js";
 import { intakePromptOf } from "../features/tickets/tickets.intake.js";
 import { demoListAnswerOf } from "./demo.guided.js";
-import { appended, readTodos, writeTodos, type TodoItem } from "../features/todos/todos.file.js";
+import { appended, estimateOf, readTodos, writeTodos, type TodoItem } from "../features/todos/todos.file.js";
 
 // The demo never starts Claude Code: its estimator answers a fixed size after 2 s, long enough to show « Estimation… ».
 const DEMO_ESTIMATE_DELAY_MS = 2000;
@@ -15,7 +15,7 @@ const DEMO_SUGGESTION = {
     steps: ["1. Ouvrir une session terminée dans Sessions live.", "2. « Faire un retour » › « Bug », écrire le retour, envoyer.", "3. Regarder la pastille du bug-monitor."].join("\n"),
     expected: "La pastille passe à 1.", observed: "Elle reste à 0 jusqu’au rechargement de la page.", where: "Sessions live · ligne du bug-monitor" },
 };
-const DEMO_SIZE = { size: "M", weekly: 0.7, fiveHour: 30 };
+const DEMO_SIZE = { size: "M" };
 
 export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionRunner {
   return {
@@ -37,10 +37,10 @@ export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionR
 }
 
 const ITEMS: TodoItem[] = [
-  { id: "d3m0a001", title: "Filtrer la liste par branche", description: "Un sélecteur de branche au-dessus de la liste.", size: "M", weeklyPercent: 0.7, fiveHourPercent: 30, duration: null, isSizeChosen: false, launchedOn: null },
+  { id: "d3m0a001", title: "Filtrer la liste par branche", description: "Un sélecteur de branche au-dessus de la liste.", ...estimateOf("M", null, false), launchedOn: null },
   // An item sized before the quota shares: its duration stays, shown as it is.
-  { id: "d3m0a002", title: "Exporter les statistiques en CSV", description: null, size: "L", weeklyPercent: null, fiveHourPercent: null, duration: "~1 j", isSizeChosen: true, launchedOn: "2026-10-20" },
-  { id: "d3m0a003", title: "Revoir les libellés des erreurs", description: "Certains messages restent en anglais.", size: null, weeklyPercent: null, fiveHourPercent: null, duration: null, isSizeChosen: false, launchedOn: null },
+  { id: "d3m0a002", title: "Exporter les statistiques en CSV", description: null, ...estimateOf("L", "~1 j", true), launchedOn: "2026-10-20" },
+  { id: "d3m0a003", title: "Revoir les libellés des erreurs", description: "Certains messages restent en anglais.", ...estimateOf(null, null, false), launchedOn: null },
 ];
 
 // `todo` BR-01: every demo project's `.planning/todo.md`.

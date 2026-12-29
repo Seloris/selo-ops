@@ -1088,7 +1088,7 @@ describe("agent tools", () => {
 
       // Assert
       expect(res.status).toBe(201);
-      expect(await whole(1)).toMatchObject({ dueDate: "2026-12-24", estimate: { size: "L", isSizeChosen: true }, isEstimating: false });
+      expect(await whole(1)).toMatchObject({ dueDate: "2026-12-24", estimate: { size: "L", weeklyPercent: 1.3, fiveHourPercent: 10, isSizeChosen: true }, isEstimating: false });
       expect(ctx.todoRuns).toHaveLength(0);
     });
 

@@ -18,7 +18,7 @@ import type { SessionTestChoiceRepository } from "../sessions/sessions.repositor
 import { worktreeKeyOf } from "../sessions/sessions.service.js";
 import { TICKET_MODEL_KEY, ticketModelOf } from "../settings/settings.models.js";
 import { ESTIMATE_JSON_SCHEMA, ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "../todos/todos.estimate.js";
-import { itemsOf, readTodos, writeAtomically, type TodoItem } from "../todos/todos.file.js";
+import { estimateOf, itemsOf, readTodos, writeAtomically, type TodoItem } from "../todos/todos.file.js";
 import { INTAKE_IMAGES_TIMEOUT_MS, INTAKE_JSON_SCHEMA, INTAKE_TIMEOUT_MS, intakePromptOf, parseSuggestion } from "./tickets.intake.js";
 import { RETIRED_TICKET_STATUSES, ticketSchema, type StoredTicket, TICKET_HOLDS, type TICKET_STALLS, type TicketBatch, type TicketGap, type TicketInput, type TicketMove, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
 import type { SessionStepRepository } from "./tickets.repository.js";
@@ -37,6 +37,12 @@ interface TicketDoc {
 }
 const ticketsOf = (doc: TicketDoc): StoredTicket[] => doc.entries.flatMap((e) => (ticketSchema.safeParse(e).success ? [e as StoredTicket] : []));
 
+// `todo` BR-02: a ticket's shares are its size's, never those the file holds.
+function withShares(entry: unknown): unknown {
+  const { success, data } = ticketSchema.safeParse(entry);
+  return !success || data.estimate === null ? entry : { ...(entry as StoredTicket), estimate: estimateOf(data.estimate.size, data.estimate.duration, data.estimate.isSizeChosen) };
+}
+
 function readDoc(root: string): TicketDoc {
   let text: string;
   try {
@@ -50,7 +56,7 @@ function readDoc(root: string): TicketDoc {
     if (!Array.isArray(data.tickets)) throw new Error("no tickets array");
     const highest = Math.max(0, ...ticketsOf({ next: 1, entries: data.tickets, removed: [] }).map((t) => t.id));
     const removed = Array.isArray(data.removed) ? data.removed.filter((r): r is string => typeof r === "string") : [];
-    return { next: Math.max(typeof data.next === "number" && Number.isInteger(data.next) ? data.next : 1, highest + 1), entries: data.tickets, removed };
+    return { next: Math.max(typeof data.next === "number" && Number.isInteger(data.next) ? data.next : 1, highest + 1), entries: data.tickets.map(withShares), removed };
   } catch (error) {
     // Never overwritten: an empty read would lose the tickets.
     throw new AppError(503, "tickets_unreadable", `${TICKETS_FILE} is not a tickets file: ${error instanceof Error ? error.message : String(error)}`);
@@ -653,11 +659,11 @@ export function createTicketService({
     estimateRuns.add(sessionId);
     try {
       const { structuredOutput } = await runner.run({ cwd: tmpdir(), prompt: estimatePromptOf(ticket.title, ticket.fields.description ?? null), sessionId, signal: AbortSignal.timeout(estimateTimeoutMs), jsonSchema: ESTIMATE_JSON_SCHEMA });
-      const estimated = parseEstimate(structuredOutput);
-      if (estimated === null) return;
+      const size = parseEstimate(structuredOutput);
+      if (size === null) return;
       update(root, (doc) => {
         const current = ticketsOf(doc).find((t) => t.id === ticket.id);
-        return current === undefined || current.estimate?.isSizeChosen === true ? null : replace(doc, { ...current, estimate: { ...estimated, duration: null, isSizeChosen: false } });
+        return current === undefined || current.estimate?.isSizeChosen === true ? null : replace(doc, { ...current, estimate: estimateOf(size, null, false) });
       });
     } catch (error) {
       console.error(`ticket ${String(ticket.id)} not estimated:`, error instanceof Error ? error.message : error);
@@ -712,7 +718,7 @@ export function createTicketService({
           status,
           title: item.title,
           fields: item.description === null ? {} : { description: item.description },
-          estimate: { size: item.size, weeklyPercent: item.weeklyPercent, fiveHourPercent: item.fiveHourPercent, duration: item.duration, isSizeChosen: item.isSizeChosen },
+          estimate: estimateOf(item.size, item.duration, item.isSizeChosen),
           intake: "import",
           source: { kind: "todo", key: item.id },
           handedAt: item.launchedOn === null ? null : `${item.launchedOn}T00:00:00.000Z`,
@@ -963,7 +969,7 @@ export function createTicketService({
           ...(input.source === undefined ? {} : { source: input.source }),
           ...(input.reportedSessionId === undefined ? {} : { reportedSessionId: input.reportedSessionId }),
           ...(input.dueDate === undefined ? {} : { dueDate: input.dueDate }),
-          ...(input.size === undefined ? {} : { estimate: { size: input.size, weeklyPercent: null, fiveHourPercent: null, duration: null, isSizeChosen: true } }),
+          ...(input.size === undefined ? {} : { estimate: estimateOf(input.size, null, true) }),
           history: [event("created", null, status)],
         });
         return { ...doc, next: doc.next + 1, entries: [...doc.entries, ticket] };
@@ -1055,7 +1061,7 @@ export function createTicketService({
           ...(patch.status === undefined ? {} : { status: patch.status as StoredTicket["status"], isStatusManual: true }),
           ...(files === undefined ? {} : { attachments: files }),
           ...(patch.dueDate === undefined ? {} : { dueDate: patch.dueDate }),
-          ...(patch.size === undefined ? {} : { estimate: { size: patch.size, weeklyPercent: t.estimate?.weeklyPercent ?? null, fiveHourPercent: t.estimate?.fiveHourPercent ?? null, duration: t.estimate?.duration ?? null, isSizeChosen: true } }),
+          ...(patch.size === undefined ? {} : { estimate: estimateOf(patch.size, t.estimate?.duration ?? null, true) }),
           history,
         };
         return isAccepted ? { ...edited, ...asDev(edited) } : edited;
