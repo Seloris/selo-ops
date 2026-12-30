@@ -19,6 +19,8 @@ export const workbenchKeys = {
   entryFiles: (projectId: string, worktree: string, sha: string) => [...workbenchKeys.all, "entryFiles", projectId, worktree, sha] as const,
   baseBranch: (projectId: string) => [...workbenchKeys.all, "baseBranch", projectId] as const,
   cleanup: (projectId: string) => [...workbenchKeys.all, "cleanup", projectId] as const,
+  push: (projectId: string) => [...workbenchKeys.all, "push", projectId] as const,
+  pushPreview: (projectId: string) => [...workbenchKeys.all, "pushPreview", projectId] as const,
 };
 
 // `workbench` FR-10: a failed call keeps the problem's code, which the page words; the message is never shown.
@@ -27,16 +29,19 @@ export class WorkbenchFailure extends Error {
   readonly code: string | null;
   // FR-80: the files not committed a test is refused for.
   readonly files: UncommittedFile[];
+  // FR-88: the last lines the remote, the pre-push hook or git said of a refused push.
+  readonly output: string[];
 
-  constructor(code: string | null, message: string, files: UncommittedFile[] = []) {
+  constructor(code: string | null, message: string, files: UncommittedFile[] = [], output: string[] = []) {
     super(message);
     this.code = code;
     this.files = files;
+    this.output = output;
     this.name = "WorkbenchFailure";
   }
 }
 
-export const failureOf = (error: { code?: string; files?: UncommittedFile[] }) => new WorkbenchFailure(error.code ?? null, problemMessage(error), error.files);
+export const failureOf = (error: { code?: string; files?: UncommittedFile[]; pushOutput?: string[] }) => new WorkbenchFailure(error.code ?? null, problemMessage(error), error.files, error.pushOutput);
 
 // `workbench` FR-02: the entries read again every 5 s; a failed refresh keeps the last ones read. None read while no
 // project is known (`sessions-live` FR-116).
@@ -230,6 +235,58 @@ export function useCleanupMutation(projectId: string) {
       return data;
     },
     onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: workbenchKeys.cleanup(projectId) }), queryClient.invalidateQueries({ queryKey: projectsKeys.list() })]),
+  });
+}
+
+// `workbench` FR-86: the base branch's commits to push, the remote not asked; git runs behind it (`session` BR-01), so every
+// 30 s and on focus, never on the 5 s refresh.
+export function usePushStateQuery(projectId: string) {
+  return useQuery({
+    queryKey: workbenchKeys.push(projectId),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/v1/projects/{id}/push", { params: { path: { id: projectId } } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    refetchInterval: 30_000,
+  });
+}
+
+// `workbench` FR-87: the remote asked once per opening; the list a person reads never changes by itself.
+export function usePushPreviewQuery(projectId: string) {
+  return useQuery({
+    queryKey: workbenchKeys.pushPreview(projectId),
+    queryFn: async () => {
+      const { data, error, response } = await api.GET("/v1/projects/{id}/push/preview", { params: { path: { id: projectId } } });
+      if (!response.ok || error !== undefined) throw failureOf(error ?? {});
+      return data;
+    },
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+// `workbench` FR-88: the commit shown pushed; the button and the projects' « commits non poussés » read again whatever the
+// outcome. An answer with no body (the API gone behind the proxy) is a failure, never a push done.
+export function usePushMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (shown: components["schemas"]["PushRequest"]) => {
+      const { data, error, response } = await api.POST("/v1/projects/{id}/push", { params: { path: { id: projectId } }, body: shown });
+      if (!response.ok || error !== undefined) throw failureOf(error ?? {});
+      return data;
+    },
+    onMutate: () => {
+      queryClient.setQueryData<components["schemas"]["PushState"]>(workbenchKeys.push(projectId), (state) => state && { ...state, isRunning: true });
+    },
+    // FR-87: the list shown is no longer true: a new one is asked, the old one gone meanwhile.
+    onError: (error) => {
+      if (error instanceof WorkbenchFailure && error.code === "push_changed") void queryClient.resetQueries({ queryKey: workbenchKeys.pushPreview(projectId) });
+    },
+    onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: workbenchKeys.push(projectId) }), queryClient.invalidateQueries({ queryKey: projectsKeys.list() })]),
   });
 }
 

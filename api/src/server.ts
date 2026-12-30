@@ -93,6 +93,7 @@ const app = createApp({
   serverRunner: createPluginRunner({ pluginsFile: config.claudePluginsFile, apiUrl: config.apiUrl }),
   serverSystem: createSystem(),
   prerequisiteTools: createPrerequisiteTools({ bin: config.CLAUDE_BIN }),
+  pushReach: { reach: "base-checkout" },
   sharedReadsMs: 1000,
   processKeptMs: 30_000,
 });

@@ -1,0 +1,1 @@
+- Ajouté — Dans le Dashboard Projet, « Push » pousse la branche de base du projet vers son dépôt distant : le bouton compte les commits à pousser, puis tu relis leur liste et tu confirmes. Rien n'est jamais forcé, et un refus (dépôt distant en avance, identifiants, branche protégée…) est expliqué sur place. ([blueprint](blueprints/2026-12-30-push-button.md))

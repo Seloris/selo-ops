@@ -44,6 +44,7 @@ import {
   useLaunchQaMutation,
   useCleanupMutation,
   useCleanupQuery,
+  usePushStateQuery,
   useOpenWorktreeMutation,
   useQaRunQuery,
   useQaRunsQuery,
@@ -88,6 +89,8 @@ import { useTestQueueActions } from "./useTestQueueActions.ts";
 import { errorText, launchAvailability, moveErrorText, queueCount, queueErrorText, reviewSessionOf, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
 import { CleanupDialog } from "../ui/CleanupDialog.tsx";
 import { autoCleanupText, cleanupToastOf } from "../ui/cleanup.ts";
+import { pushButtonOf } from "../ui/push.ts";
+import { PushWindow } from "./PushWindow.tsx";
 import styles from "./WorkbenchModal.module.css";
 
 interface ToastState {
@@ -164,6 +167,10 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const [isCleanupOpen, setCleanupOpen] = useState(false);
   const cleanupList = useCleanupQuery(projectId, isCleanupOpen);
   const cleanup = useCleanupMutation(projectId);
+  // `workbench` FR-86: « Push », and FR-87's window with the branch it was opened on.
+  const pushState = usePushStateQuery(projectId);
+  const pushButton = pushButtonOf(pushState.data, pushState.isError);
+  const [pushing, setPushing] = useState<string | null>(null);
   const launch = useLaunchSessionMutation({ opensTrustStep: true });
   // sessions-live FR-61: the recap's « Modèle » preset (`settings` BR-11, BR-12).
   const cliLaunch = useCliLaunchQuery();
@@ -804,10 +811,23 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       title={t("workbench.page.title", { project: project?.name ?? "…" })}
       subtitle={[choice === null ? null : t("settings.choice.shown", { choice: t(`settings.choice.${choice}`) }), autoCleanupText(project?.autoCleanup ?? null)].filter((s) => s !== null).join(" · ") || undefined}
       aside={
-        <Button size="sm" onClick={() => setCleanupOpen(true)}>
-          {t("workbench.cleanup.open")}
-        </Button>
+        <>
+          <Button
+            size="sm"
+            aria-disabled={!pushButton.isEnabled || undefined}
+            title={pushButton.title}
+            onClick={() => {
+              if (pushButton.isEnabled && pushState.data) setPushing(pushState.data.branch);
+            }}
+          >
+            {pushButton.label}
+          </Button>
+          <Button size="sm" onClick={() => setCleanupOpen(true)}>
+            {t("workbench.cleanup.open")}
+          </Button>
+        </>
       }
+      isTitleWrapped
       size="wide"
       inline={isInline}
       closeLabel={t("workbench.page.close")}
@@ -1086,6 +1106,17 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             cleanup.reset();
             setCleanupOpen(false);
           }}
+        />
+      )}
+      {pushing !== null && (
+        <PushWindow
+          projectId={projectId}
+          branch={pushing}
+          onDone={(title) => {
+            setPushing(null);
+            showToast(title, "done");
+          }}
+          onClose={() => setPushing(null)}
         />
       )}
       {toast && (

@@ -27,6 +27,7 @@ import { createSessionStepRepository } from "../features/tickets/tickets.reposit
 import type { Clock } from "../shared/clock.js";
 import { DEMO_STUCK_JOB_ID } from "./demo.launcher.js";
 import { OPEN_PR_SHA, seedLandedWorktrees, seedPrs, STATS_ENTRY, STATS_PR_SHA } from "./demo.prs.js";
+import { demoUnpushedOf, seedDemoRemotes } from "./demo.push.js";
 
 // The demo's data, inserted at each start of `npm run demo`: each feature adds the rows its browser
 // tests need, through its repository, so the demo shows every screen with something on it.
@@ -759,11 +760,13 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       // Without git the Journal shows no link, as for the other projects.
     }
   }
+  // `workbench` FR-86: last, so that each remote is cloned from the history above.
+  seedDemoRemotes(ROOT, join(folders.codeDir, "..", "remotes"));
   // projects FR-05: the selo-feed that wrote each export, the developed one but for one project behind.
   const projectFiles: ProjectFileInput[] = [
     ...Object.entries(PROJECTS).map(([name, p], i) => ({
       schemaVersion: 1 as const, root: `${ROOT}/${name}`, repo: repoOf(name), branch: p.branch, changedCount: p.changed, manifest: { name, selo: DEMO_SELO_OF[name] ?? null },
-      selo: i === 1 ? "3.12.0" : DEMO_SELO_FEED_VERSION, baseBranch: p.branch, aheadCount: null, unpushedCount: i, error: null,
+      selo: i === 1 ? "3.12.0" : DEMO_SELO_FEED_VERSION, baseBranch: p.branch, aheadCount: null, unpushedCount: demoUnpushedOf(name), error: null,
       sheets: planning.get(name)?.sheets ?? [], blueprints: planning.get(name)?.blueprints ?? [], mockups: planning.get(name)?.mockups ?? [],
     })),
     ...SESSIONS.filter((s) => s.worktree && !s.isWorktreeGone).map((s) => ({

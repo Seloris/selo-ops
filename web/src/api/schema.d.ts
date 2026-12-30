@@ -7274,6 +7274,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The base branch's commits to push as git has them, the remote not asked, and why it cannot be pushed */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PushState"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Push the base branch at the commit shown, on the person's click alone; answers once the push ended */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PushRequest"];
+                };
+            };
+            responses: {
+                /** @description Pushed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PushResult"];
+                    };
+                };
+                /** @description A value of the preview missing or malformed */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not asked by a page of Selo Ops */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Nothing pushed: the branch, the remote or what it holds is not what was shown (push_changed), another push runs (push_running), a landing session of the project runs (landing_running). The remote has commits the branch lacks (remote_ahead), or nothing can be pushed (push_unavailable, no_remote, branch_missing, upstream_other_name, nothing_to_push) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Refused by the remote (credentials_refused, branch_protected, push_rejected), by the project's pre-push hook (hook_refused), the remote out of reach (remote_unreachable), the push never confirmed by it and maybe through (push_unconfirmed), or git failed (git_failed); pushOutput holds what was said */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Stopped after 4 minutes, the push may have gone through (push_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/push/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ask the remote where the base branch stands and list the commits a push would send, nothing fetched nor written */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What a push would send */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PushPreview"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The remote has commits the branch lacks (remote_ahead), or nothing can be pushed (push_unavailable, no_remote, branch_missing, upstream_other_name, nothing_to_push) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Credentials missing or refused (credentials_refused), the remote out of reach or silent for 30 s (remote_unreachable), or git failed (git_failed); pushOutput holds what was said */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/worktrees/cleanup": {
         parameters: {
             query?: never;
@@ -13647,6 +13839,7 @@ export interface components {
                 /** @enum {string} */
                 change: "modified" | "new" | "deleted";
             }[];
+            pushOutput?: string[];
         };
         PendingBuilds: {
             pending: components["schemas"]["PendingBuild"][];
@@ -15076,6 +15269,39 @@ export interface components {
         };
         ProjectScratchpad: {
             text: string;
+        };
+        PushState: {
+            branch: string;
+            remote: string | null;
+            count: number | null;
+            isRunning: boolean;
+            /** @enum {string|null} */
+            reason: "push_unavailable" | "branch_missing" | "upstream_other_name" | "no_remote" | "nothing_to_push" | "git_failed" | null;
+            detail: string | null;
+        };
+        PushPreview: {
+            branch: string;
+            commit: string;
+            remote: string;
+            address: string;
+            remoteCommit: string | null;
+            count: number;
+            commits: {
+                shortSha: string;
+                subject: string;
+            }[];
+        };
+        PushResult: {
+            branch: string;
+            remote: string;
+            count: number;
+        };
+        PushRequest: {
+            branch: string;
+            commit: string;
+            remote: string;
+            address: string;
+            remoteCommit: string | null;
         };
         CleanupPreview: {
             worktrees: components["schemas"]["CleanupWorktree"][];

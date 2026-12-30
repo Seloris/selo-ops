@@ -47,6 +47,7 @@ import { createProjectAddService } from "./features/projects/projects.add.js";
 import { createFolderService, createNewProjectParentStore } from "./features/projects/projects.folders.js";
 import { createProjectSetupService } from "./features/projects/projects.setups.js";
 import { createSeloUpdateService, createSeloUpdateStore } from "./features/projects/projects.update.js";
+import { createProjectPushService, type PushReach } from "./features/projects/projects.push.js";
 import { createProjectScanner, type ProjectScanner } from "./features/projects/projects.scanner.js";
 import { createSeloFeedManifestReader, createSettingsOverviewService, type SettingsOverviewService } from "./features/projects/projects.settings.js";
 import { createAbandonedMigrationRepository, createProjectScratchpadRepository, createProjectTestBranchRepository } from "./features/projects/projects.repository.js";
@@ -224,6 +225,8 @@ export interface AppContext {
   // `project` BR-67, BR-68: Claude Code found, git's identity, and what installs a selo plugin. Never a default: the tests and
   // the demo give a fake.
   prerequisiteTools: PrerequisiteTools;
+  // `project` BR-81: the pushes this API may do. Never a default: the tests and the demo push to folders of this machine alone.
+  pushReach: PushReach;
   // `project` BR-32: a project's settings, read through the installed selo-feed and git; a fixed one in the demo.
   settingsOverview?: SettingsOverviewService;
   // stats FR-12: the database's, builds', installers' and local files' folders to measure; none (tests, the demo): not shown.
@@ -231,7 +234,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, homeDir, folderOpener, claudeTerminal, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, settlePoll, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, instanceTool = createInstanceTool({ pluginsFile: claudePluginsFile, apiUrl }), projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), prerequisiteTools, settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, claudeConfigFile, todoEstimator, todoEstimateTimeoutMs, guidedListTimeoutMs, sessionLauncher, sessionStopper, pusher, transcriber, usageReader, homeDir, folderOpener, claudeTerminal, replyStopPoll, handoverPollMs, appFrameTimeoutMs, appFrameProxies, eventDebounce, settlePoll, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem, instanceTool = createInstanceTool({ pluginsFile: claudePluginsFile, apiUrl }), projectScanner = createProjectScanner({ pluginsFile: claudePluginsFile, opsDir }), prerequisiteTools, pushReach, settingsOverview, diskFolders = {}, sharedReadsMs = 0, processKeptMs = 0 }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -499,7 +502,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
       isMergeAuto: (id) => settings.isAutoLanding(id),
       isLandingRunning,
     });
-  app.use(landRoutes({ land, baseBranch, cleanup, testQueue, testRuns }));
+  // `workbench` FR-86 to FR-88: a base branch pushed; no launch, timer nor agent's tool is given it (`project` BR-81).
+  const projectPush = createProjectPushService({ projects, isLandingRunning, scanner: projectScanner, ownRoot: bugMonitor.root, reach: pushReach });
+  app.use(landRoutes({ land, baseBranch, cleanup, projectPush, testQueue, testRuns }));
   app.use(launchesRoutes({ launches }));
   const prerequisites = createPrerequisiteService({ tools: prerequisiteTools, plugins: createSeloPluginReader({ pluginsFile: claudePluginsFile, settingsFile: claudeSettingsFile, mainCheckout: mainOf(bugMonitor.root) }) });
   app.use(prerequisitesRoutes({ prerequisites }));

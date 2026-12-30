@@ -11,6 +11,7 @@ import { seedDemoServers } from "../../src/seed/demo.servers.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { normRoot } from "../../src/features/sessions/sessions.outside.js";
 import { createDemoPrerequisites } from "../../src/seed/demo.prerequisites.js";
+import { createDemoScanner } from "../../src/seed/demo.push.js";
 import { createDemoSettingsOverview } from "../../src/seed/demo.settings.js";
 
 // A demo seeded from nothing, its real repositories included (git processes): seconds, so the tests that only read share one.
@@ -34,5 +35,5 @@ export async function demoApp(seedMore: (db: Database, now: number, folders: Dem
   await seedDemo(db, clock, folders);
   const servers = await seedDemoServers(normRoot(folders.codeDir), clock.now().getTime(), createAppSettingsRepository(db));
   await seedMore(db, clock.now().getTime(), folders);
-  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), homeDir: dir, folderOpener: demoFolderOpener, claudeTerminal: demoTerminal, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, prerequisiteTools: createDemoPrerequisites(folders, undefined, 0), settingsOverview: createDemoSettingsOverview(folders.codeDir) });
+  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(folders.claudeSessionsDir, 0), isProcessAlive: () => false, pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), homeDir: dir, folderOpener: demoFolderOpener, claudeTerminal: demoTerminal, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, prerequisiteTools: createDemoPrerequisites(folders, undefined, 0), projectScanner: createDemoScanner(folders.opsDir), pushReach: { reach: "local-only" }, settingsOverview: createDemoSettingsOverview(folders.codeDir) });
 }

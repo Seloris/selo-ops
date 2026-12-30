@@ -1,0 +1,77 @@
+/* `workbench` FR-87: where the push goes, then its commits, which scroll on their own so that « Pousser » stays in sight. */
+.target {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 4px 0;
+}
+
+.target dt {
+  color: var(--text-muted);
+}
+
+.target dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.address {
+  color: var(--text-muted);
+}
+
+.heading {
+  margin: 4px 0 0;
+  font-size: 1em;
+}
+
+.commits {
+  display: grid;
+  gap: 6px;
+  max-height: 36dvh;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.commits li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.sha {
+  flex: none;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.subject {
+  min-width: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.commits .more {
+  color: var(--text-muted);
+}
+
+/* FR-88: the last lines of the remote, the hook or git, under the reason. */
+.output {
+  max-height: 24dvh;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--surface-2);
+  border-radius: var(--radius-control);
+}

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { sql } from "drizzle-orm";
 import { createFrameProxies, type FrameProxies } from "../src/features/apps/apps.proxy.js";
 import { createApp } from "../src/app.js";
+import type { PushReach } from "../src/features/projects/projects.push.js";
 import { migrateDatabase, openDatabase, type Database } from "../src/db/client.js";
 import type { Transcriber } from "../src/features/dictation/dictation.transcriber.js";
 import type { FolderOpener } from "../src/features/bugs/bugs.opener.js";
@@ -622,7 +623,7 @@ const inOwnTurn = (watch: { tick(): Promise<void> }) => ({
   },
 });
 
-export async function createTestContext({ sharedReadsMs, processKeptMs, replyStopPoll, guidedListTimeoutMs, webDir, withoutRestarter = false, seloOpsRoot = BUG_MONITOR_ROOT, allowedHosts, appFrameProxies = createFrameProxies({ recheckMs: 0 }), apiUrl = API_URL }: { sharedReadsMs?: number; processKeptMs?: number; replyStopPoll?: { intervalMs: number; attempts: number; settleMs?: number }; guidedListTimeoutMs?: number; webDir?: string; withoutRestarter?: boolean; seloOpsRoot?: string; allowedHosts?: string[]; appFrameProxies?: FrameProxies; apiUrl?: string } = {}) {
+export async function createTestContext({ sharedReadsMs, processKeptMs, replyStopPoll, guidedListTimeoutMs, webDir, withoutRestarter = false, seloOpsRoot = BUG_MONITOR_ROOT, allowedHosts, appFrameProxies = createFrameProxies({ recheckMs: 0 }), apiUrl = API_URL, pushReach = { reach: "local-only" } }: { sharedReadsMs?: number; processKeptMs?: number; replyStopPoll?: { intervalMs: number; attempts: number; settleMs?: number }; guidedListTimeoutMs?: number; webDir?: string; withoutRestarter?: boolean; seloOpsRoot?: string; allowedHosts?: string[]; appFrameProxies?: FrameProxies; apiUrl?: string; pushReach?: PushReach } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
@@ -696,6 +697,7 @@ export async function createTestContext({ sharedReadsMs, processKeptMs, replySto
     serverRunner: servers.runner,
     serverSystem: servers.system,
     prerequisiteTools: prerequisites.tools,
+    pushReach,
   });
   const app = create();
   const seed = {

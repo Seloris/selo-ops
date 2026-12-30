@@ -409,6 +409,45 @@ export const settingsOverviewSchema = z
 export type SettingsOverview = z.infer<typeof settingsOverviewSchema>;
 export type SettingsManifest = z.infer<typeof settingsManifestSchema>;
 
+// `workbench` FR-86, `project` BR-80: why « Push » is disabled; `detail` the tracked branch of another name, or git's message.
+const pushReasonSchema = z.enum(["push_unavailable", "branch_missing", "upstream_other_name", "no_remote", "nothing_to_push", "git_failed"]);
+export const pushStateSchema = z
+  .object({
+    branch: z.string(),
+    remote: z.string().nullable(),
+    // The commits to push as the remote was last known; null while git gave none.
+    count: z.number().int().nonnegative().nullable(),
+    // A push of the project runs, whichever window started it.
+    isRunning: z.boolean(),
+    reason: pushReasonSchema.nullable(),
+    detail: z.string().nullable(),
+  })
+  .meta({ id: "PushState" });
+const COMMIT_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+// `workbench` FR-87: what the person is shown; `remoteCommit` null while the branch is not on the remote.
+export const pushPreviewSchema = z
+  .object({
+    branch: z.string(),
+    commit: z.string(),
+    remote: z.string(),
+    // Without credentials.
+    address: z.string(),
+    remoteCommit: z.string().nullable(),
+    count: z.number().int().positive(),
+    // The newest first, 200 at most.
+    commits: z.array(z.object({ shortSha: z.string(), subject: z.string() })),
+  })
+  .meta({ id: "PushPreview" });
+// The preview's own values, each compared with a fresh read.
+export const pushRequestSchema = z
+  .strictObject({ branch: z.string().min(1).max(255), commit: z.string().regex(COMMIT_SHA), remote: z.string().min(1).max(255), address: z.string().min(1).max(2000), remoteCommit: z.string().regex(COMMIT_SHA).nullable() })
+  .meta({ id: "PushRequest" });
+export const pushResultSchema = z.object({ branch: z.string(), remote: z.string(), count: z.number().int().positive() }).meta({ id: "PushResult" });
+export type PushState = z.infer<typeof pushStateSchema>;
+export type PushPreview = z.infer<typeof pushPreviewSchema>;
+export type PushRequest = z.infer<typeof pushRequestSchema>;
+export type PushResult = z.infer<typeof pushResultSchema>;
+
 // `workbench` FR-59, `project` BR-16: why a worktree whose work landed is not removed.
 const cleanupSkipSchema = z.enum(["merge_queue", "guided_review", "live_session", "running_app", "locked", "uncommitted"]);
 export const cleanupWorktreeSchema = z
@@ -880,6 +919,47 @@ registry.registerPath({
   summary: "Replace the project's « Bloc-notes »",
   request: { params: projectParamsSchema, body: { content: { "application/json": { schema: projectScratchpadSchema } } } },
   responses: { 200: { description: "The text saved", content: { "application/json": { schema: projectScratchpadSchema } } }, 400: problem("A text missing or over 20 000 characters"), 404: problem("No such project") },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/push",
+  summary: "The base branch's commits to push as git has them, the remote not asked, and why it cannot be pushed",
+  request: { params: projectParamsSchema },
+  responses: {
+    200: { description: "The state", content: { "application/json": { schema: pushStateSchema } } },
+    404: problem("No such project"),
+  },
+});
+
+const PUSH_REFUSED = "The remote has commits the branch lacks (remote_ahead), or nothing can be pushed (push_unavailable, no_remote, branch_missing, upstream_other_name, nothing_to_push)";
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/push/preview",
+  summary: "Ask the remote where the base branch stands and list the commits a push would send, nothing fetched nor written",
+  request: { params: projectParamsSchema },
+  responses: {
+    200: { description: "What a push would send", content: { "application/json": { schema: pushPreviewSchema } } },
+    404: problem("No such project"),
+    409: problem(PUSH_REFUSED),
+    502: problem("Credentials missing or refused (credentials_refused), the remote out of reach or silent for 30 s (remote_unreachable), or git failed (git_failed); pushOutput holds what was said"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/push",
+  summary: "Push the base branch at the commit shown, on the person's click alone; answers once the push ended",
+  request: { params: projectParamsSchema, body: { content: { "application/json": { schema: pushRequestSchema } } } },
+  responses: {
+    200: { description: "Pushed", content: { "application/json": { schema: pushResultSchema } } },
+    400: problem("A value of the preview missing or malformed"),
+    403: problem("Not asked by a page of Selo Ops"),
+    404: problem("No such project"),
+    409: problem(`Nothing pushed: the branch, the remote or what it holds is not what was shown (push_changed), another push runs (push_running), a landing session of the project runs (landing_running). ${PUSH_REFUSED}`),
+    502: problem("Refused by the remote (credentials_refused, branch_protected, push_rejected), by the project's pre-push hook (hook_refused), the remote out of reach (remote_unreachable), the push never confirmed by it and maybe through (push_unconfirmed), or git failed (git_failed); pushOutput holds what was said"),
+    504: problem("Stopped after 4 minutes, the push may have gone through (push_timeout)"),
+  },
 });
 
 registry.registerPath({

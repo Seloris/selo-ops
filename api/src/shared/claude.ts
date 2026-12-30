@@ -1,4 +1,4 @@
-import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams, type SpawnOptionsWithoutStdio } from "node:child_process";
+import { spawn as nodeSpawn, type ChildProcess, type ChildProcessWithoutNullStreams, type SpawnOptionsWithoutStdio } from "node:child_process";
 
 // One Claude Code command run to its end (`claude --bg …`, `claude stop …`): no shell, the arguments as they are, its
 // output's tail kept, its whole tree ended on a timeout so that a command given up on never goes on.
@@ -17,7 +17,7 @@ export function runEnvOf(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 // On Windows `kill` ends `claude.exe` alone, not the processes it started: `taskkill /T` ends the tree, no shell.
-export function killTree(child: ChildProcessWithoutNullStreams): void {
+export function killTree(child: Pick<ChildProcess, "pid" | "kill">): void {
   if (process.platform === "win32" && child.pid !== undefined) {
     const killer = nodeSpawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
     killer.on("error", () => child.kill());

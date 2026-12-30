@@ -1,12 +1,14 @@
 import { Router } from "express";
+import { requireOrigin } from "../../shared/hosts.js";
 import { inputOf, validate } from "../../shared/validate.js";
 import type { JournalService } from "./projects.journal.js";
 import type { LandService } from "./projects.land.js";
 import type { BaseBranchService } from "./projects.basebranch.js";
 import type { CleanupService } from "./projects.cleanup.js";
+import type { ProjectPushService } from "./projects.push.js";
 import type { ProjectAddService } from "./projects.add.js";
 import type { FolderService } from "./projects.folders.js";
-import { addProjectSchema, blueprintParamsSchema, cleanupRequestSchema, folderCheckQuerySchema, folderListQuerySchema, landingChoiceSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, migrationsDoneSchema, projectFileQuerySchema, projectParamsSchema, projectScratchpadSchema, projectSetupParamsSchema, reportProblemSchema, resumeProjectSetupSchema, saveBaseBranchSchema, seloUpdateSchema } from "./projects.schema.js";
+import { addProjectSchema, blueprintParamsSchema, cleanupRequestSchema, folderCheckQuerySchema, folderListQuerySchema, landingChoiceSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, migrationsDoneSchema, projectFileQuerySchema, projectParamsSchema, projectScratchpadSchema, projectSetupParamsSchema, pushRequestSchema, reportProblemSchema, resumeProjectSetupSchema, saveBaseBranchSchema, seloUpdateSchema } from "./projects.schema.js";
 import type { ProjectScratchpadService } from "./projects.scratchpad.js";
 import type { ProjectService } from "./projects.service.js";
 import type { ProjectSetupService } from "./projects.setups.js";
@@ -28,6 +30,7 @@ const blueprint = { params: blueprintParamsSchema };
 const train = { params: projectParamsSchema, body: launchTrainSchema };
 const saveScratchpad = { params: projectParamsSchema, body: projectScratchpadSchema };
 const saveBase = { params: projectParamsSchema, body: saveBaseBranchSchema };
+const push = { params: projectParamsSchema, body: pushRequestSchema };
 const clean = { params: projectParamsSchema, body: cleanupRequestSchema };
 const folderCheck = { query: folderCheckQuerySchema };
 const folderList = { query: folderListQuerySchema };
@@ -90,7 +93,7 @@ export function projectsRoutes({ projects, journal, settingsOverview, scratchpad
 }
 
 // Public, like the whole application (see app.ts). Apart: it reaches the dev agents, built after the projects.
-export function landRoutes({ land, baseBranch, cleanup, testQueue, testRuns }: { land: LandService; baseBranch: BaseBranchService; cleanup: CleanupService; testQueue: Pick<TestQueueService, "removeEntry" | "setForEntry" | "migrationsDone">; testRuns: TestRunService }): Router {
+export function landRoutes({ land, baseBranch, cleanup, projectPush, testQueue, testRuns }: { land: LandService; baseBranch: BaseBranchService; cleanup: CleanupService; projectPush: ProjectPushService; testQueue: Pick<TestQueueService, "removeEntry" | "setForEntry" | "migrationsDone">; testRuns: TestRunService }): Router {
   const router = Router();
   router.get("/v1/projects/:id/worktrees/cleanup", validate(project), async (_req, res) => {
     res.json(await cleanup.preview(inputOf<typeof project>(res).params.id));
@@ -105,6 +108,17 @@ export function landRoutes({ land, baseBranch, cleanup, testQueue, testRuns }: {
   router.put("/v1/projects/:id/base-branch", validate(saveBase), async (_req, res) => {
     const { params, body } = inputOf<typeof saveBase>(res);
     res.json(await baseBranch.save(params.id, body.branch));
+  });
+  // `workbench` FR-86 to FR-88, `project` BR-81: a push on the person's click alone, never an agent's request.
+  router.get("/v1/projects/:id/push", validate(project), async (_req, res) => {
+    res.json(await projectPush.state(inputOf<typeof project>(res).params.id));
+  });
+  router.get("/v1/projects/:id/push/preview", validate(project), async (_req, res) => {
+    res.json(await projectPush.preview(inputOf<typeof project>(res).params.id));
+  });
+  router.post("/v1/projects/:id/push", requireOrigin, validate(push), async (_req, res) => {
+    const { params, body } = inputOf<typeof push>(res);
+    res.json(await projectPush.push(params.id, body));
   });
   router.get("/v1/projects/:id/landings", validate(project), async (_req, res) => {
     res.json(await land.landings(inputOf<typeof project>(res).params.id));

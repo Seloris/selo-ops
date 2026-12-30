@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createAgentToolService } from "../../src/features/agent-tools/agent-tools.service.js";
+import { AGENT_TOOLS } from "../../src/features/agent-tools/agent-tools.schema.js";
 import type { Session } from "../../src/features/sessions/sessions.schema.js";
 import { NotFoundError } from "../../src/shared/errors.js";
 
@@ -86,5 +87,12 @@ describe("the project's sessions", () => {
     // Assert
     expect(archivedIds).toEqual(["land-1", "land-2"]);
     expect(reads).toHaveLength(1);
+  });
+});
+
+// `project` BR-81: a push is the person's click alone.
+describe("the tools given to agents", () => {
+  it("hold no push", () => {
+    expect(AGENT_TOOLS.filter((t) => /push/i.test(`${t.name} ${t.description}`))).toEqual([]);
   });
 });

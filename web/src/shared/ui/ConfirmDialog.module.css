@@ -10,6 +10,10 @@
   backdrop-filter: var(--blur);
 }
 
+.lg {
+  width: min(600px, calc(100% - 32px));
+}
+
 .dialog::backdrop {
   background: var(--scrim);
 }
@@ -17,6 +21,8 @@
 /* Qualified by [open]: a closed dialog stays hidden. */
 .dialog[open] {
   display: grid;
+  /* One track no wider than the dialog: a long text wraps, never widens it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   animation: fade 0.15s ease-out;
 }

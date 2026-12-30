@@ -344,6 +344,12 @@
                 "change"
               ]
             }
+          },
+          "pushOutput": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -7160,6 +7166,172 @@
         "required": [
           "text"
         ]
+      },
+      "PushState": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "remote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "isRunning": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "push_unavailable",
+              "branch_missing",
+              "upstream_other_name",
+              "no_remote",
+              "nothing_to_push",
+              "git_failed",
+              null
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "branch",
+          "remote",
+          "count",
+          "isRunning",
+          "reason",
+          "detail"
+        ]
+      },
+      "PushPreview": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "remoteCommit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "commits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "shortSha": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "shortSha",
+                "subject"
+              ]
+            }
+          }
+        },
+        "required": [
+          "branch",
+          "commit",
+          "remote",
+          "address",
+          "remoteCommit",
+          "count",
+          "commits"
+        ]
+      },
+      "PushResult": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "branch",
+          "remote",
+          "count"
+        ]
+      },
+      "PushRequest": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "remoteCommit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+          }
+        },
+        "required": [
+          "branch",
+          "commit",
+          "remote",
+          "address",
+          "remoteCommit"
+        ],
+        "additionalProperties": false
       },
       "CleanupPreview": {
         "type": "object",
@@ -20486,6 +20658,197 @@
           },
           "404": {
             "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/push": {
+      "get": {
+        "summary": "The base branch's commits to push as git has them, the remote not asked, and why it cannot be pushed",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Push the base branch at the commit shown, on the person's click alone; answers once the push ended",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pushed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A value of the preview missing or malformed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not asked by a page of Selo Ops",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing pushed: the branch, the remote or what it holds is not what was shown (push_changed), another push runs (push_running), a landing session of the project runs (landing_running). The remote has commits the branch lacks (remote_ahead), or nothing can be pushed (push_unavailable, no_remote, branch_missing, upstream_other_name, nothing_to_push)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Refused by the remote (credentials_refused, branch_protected, push_rejected), by the project's pre-push hook (hook_refused), the remote out of reach (remote_unreachable), the push never confirmed by it and maybe through (push_unconfirmed), or git failed (git_failed); pushOutput holds what was said",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Stopped after 4 minutes, the push may have gone through (push_timeout)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/push/preview": {
+      "get": {
+        "summary": "Ask the remote where the base branch stands and list the commits a push would send, nothing fetched nor written",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What a push would send",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushPreview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The remote has commits the branch lacks (remote_ahead), or nothing can be pushed (push_unavailable, no_remote, branch_missing, upstream_other_name, nothing_to_push)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Credentials missing or refused (credentials_refused), the remote out of reach or silent for 30 s (remote_unreachable), or git failed (git_failed); pushOutput holds what was said",
             "content": {
               "application/problem+json": {
                 "schema": {

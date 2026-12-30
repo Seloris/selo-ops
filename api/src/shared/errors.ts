@@ -24,6 +24,8 @@ export const problemDetailsSchema = z
     untrusted: z.object({ id: z.string(), root: z.string() }).optional(),
     // `workbench` FR-80: a checkout_dirty or worktree_not_freed refusal's files not committed (an RFC 9457 extension).
     files: z.array(z.object({ file: z.string(), change: z.enum(["modified", "new", "deleted"]) })).optional(),
+    // `workbench` FR-88: the last lines the remote, the pre-push hook or git said of a refused push, credentials removed (an RFC 9457 extension).
+    pushOutput: z.array(z.string()).optional(),
   })
   .meta({ id: "ProblemDetails" });
 

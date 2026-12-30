@@ -1,6 +1,6 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
+import { projectsResponseSchema, pushPreviewSchema, pushStateSchema } from "../../src/features/projects/projects.schema.js";
 import { todosResponseSchema } from "../../src/features/todos/todos.schema.js";
 import { serversResponseSchema } from "../../src/features/servers/servers.schema.js";
 import { appsResponseSchema } from "../../src/features/apps/apps.schema.js";
@@ -86,5 +86,32 @@ describe("the projects of the demo, acted on", { timeout: 30_000 }, () => {
     // Assert
     expect(ledger.status).toBe(201);
     expect([harbor.status, harbor.body.code]).toEqual([409, "landing_running"]);
+  });
+
+  it("pushes to its own remotes, one of each state (`workbench` FR-86 to FR-88)", async () => {
+    // Arrange
+    const app = await demoApp();
+    const list = async () => projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects;
+    const projects = await list();
+    const pathOf = (name: string) => `/v1/projects/${projects.find((p) => p.name === name)?.id ?? ""}/push`;
+    const stateOf = async (name: string) => pushStateSchema.parse((await request(app).get(pathOf(name)).expect(200)).body);
+    const push = async (name: string) => {
+      const { branch, commit, remote, address, remoteCommit } = pushPreviewSchema.parse((await request(app).get(`${pathOf(name)}/preview`).expect(200)).body);
+      return request(app).post(pathOf(name)).set("Origin", "http://localhost").send({ branch, commit, remote, address, remoteCommit });
+    };
+
+    // Act
+    const states = await Promise.all(["ledger-api", "harbor-mobile", "atelier-web", "selo-ops"].map(stateOf));
+    const pushed = await push("ledger-api");
+    const refused = await push("selo-ops");
+    const ahead = await request(app).get(`${pathOf("harbor-mobile")}/preview`);
+
+    // Assert
+    expect(states.map((s) => [s.count, s.reason])).toEqual([[3, null], [1, null], [0, "nothing_to_push"], [1, null]]);
+    expect([pushed.status, (pushed.body as { count: number }).count]).toEqual([200, 3]);
+    expect(await stateOf("ledger-api")).toMatchObject({ count: 0, reason: "nothing_to_push" });
+    expect((await list()).find((p) => p.name === "ledger-api")?.unpushedCount).toBe(0);
+    expect([refused.status, (refused.body as { code: string }).code]).toEqual([502, "branch_protected"]);
+    expect([ahead.status, (ahead.body as { code: string }).code]).toEqual([409, "remote_ahead"]);
   });
 });

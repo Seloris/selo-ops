@@ -15,9 +15,9 @@ interface GitResult {
 }
 
 // No shell; no fsmonitor hook.
-export const git = (cwd: string, args: string[]): Promise<GitResult> =>
+export const git = (cwd: string, args: string[], env?: NodeJS.ProcessEnv): Promise<GitResult> =>
   new Promise((resolve) => {
-    execFile("git", ["-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "--no-pager", ...args], { cwd, timeout: 120_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true, encoding: "utf8" }, (error, stdout, stderr) =>
+    execFile("git", ["-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "--no-pager", ...args], { cwd, timeout: 120_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true, encoding: "utf8", ...(env === undefined ? {} : { env: { ...process.env, ...env } }) }, (error, stdout, stderr) =>
       resolve({ isOk: error === null, out: stdout, err: (stderr.trim() || error?.message) ?? "" }),
     );
   });

@@ -6,6 +6,7 @@ import { ErrorMessage } from "./ErrorMessage.tsx";
 
 export function ConfirmDialog({
   isOpen,
+  size = "md",
   title,
   message,
   confirmLabel,
@@ -19,6 +20,8 @@ export function ConfirmDialog({
   choices,
 }: {
   isOpen: boolean;
+  // "lg": wide enough for a list to read before confirming (`workbench` FR-87).
+  size?: "md" | "lg";
   title: string;
   message: string;
   // None: the dialog's own buttons are its `choices` (`workbench` FR-44).
@@ -48,22 +51,39 @@ export function ConfirmDialog({
       keepOpener();
       dialog.showModal();
     } else if (!isOpen && dialog.open) dialog.close();
+    // What had the focus went with a render (a confirmation shown no more): the focus stays in the dialog.
+    else if (isOpen && document.activeElement === document.body) dialog.focus();
   });
+
+  // Escape does nothing while the action runs. Stopped at the key: a repeated one closes the dialog whatever `onCancel`
+  // does, and once opened again by `onClose`, the browser may close with it the window it was opened from.
+  const isHeld = isOpen && isPending;
+  useEffect(() => {
+    if (!isHeld) return;
+    const hold = (event: KeyboardEvent) => {
+      if (event.key === "Escape") event.preventDefault();
+    };
+    document.addEventListener("keydown", hold, true);
+    return () => document.removeEventListener("keydown", hold, true);
+  }, [isHeld]);
 
   return (
     <dialog
       ref={ref}
-      className={styles.dialog}
+      className={size === "lg" ? `${styles.dialog} ${styles.lg}` : styles.dialog}
       aria-labelledby={titleId}
+      tabIndex={-1}
       onCancel={(event) => {
         // Escape: the page decides whether the dialog closes; never while the action runs.
         event.preventDefault();
         if (!isPending) onCancel();
       }}
-      // The browser may still close it (a repeated Escape cannot be prevented): the page decides, and the
-      // effect, run on every render, opens it again if the page keeps it open (a failed action shows its error).
+      // The browser may still close it (a repeated Escape, a phone's back gesture): opened again at once while the action
+      // runs, else the page decides, and the effect, run on every render, opens it again if the page keeps it open.
       onClose={() => {
-        if (isOpen) onCancel();
+        if (!isOpen) return;
+        if (isPending) ref.current?.showModal();
+        else onCancel();
       }}
     >
       <h2 id={titleId}>{title}</h2>
@@ -76,7 +96,8 @@ export function ConfirmDialog({
         </Button>
         {choices}
         {confirmLabel !== undefined && (
-          <Button variant={confirmVariant} onClick={onConfirm} disabled={isPending}>
+          // Never `disabled`: the browser would take the focus out of the dialog while the action runs.
+          <Button variant={confirmVariant} onClick={isPending ? undefined : onConfirm} aria-disabled={isPending || undefined}>
             {confirmLabel}
           </Button>
         )}
