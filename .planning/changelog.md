@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.195 — 2026-12-30
+
+- Ajouté — Dans le Dashboard Projet, « Push » pousse la branche de base du projet vers son dépôt distant : le bouton compte les commits à pousser, puis tu relis leur liste et tu confirmes. Rien n'est jamais forcé, et un refus (dépôt distant en avance, identifiants, branche protégée…) est expliqué sur place. ([blueprint](blueprints/2026-12-30-push-button.md))
+
 ## 0.194 — 2026-12-29
 
 - Corrigé — Les parts de quota affichées à côté de la taille d'un ticket ou d'un à-faire viennent de la consommation mesurée sur 121 tickets livrés : la part du quota 5 h, jusqu’à dix fois trop haute, baisse nettement (S 4 %, M 6 %, L 10 %, XL 30 %), celle du quota hebdo change peu, sauf XL (4 %). Changer la taille à la main change aussi les parts, et les tickets déjà estimés sont corrigés.
